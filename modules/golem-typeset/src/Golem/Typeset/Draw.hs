@@ -244,7 +244,7 @@ preparePdfComposition obs wantPrint wantScreen provider input = do
     laid <- (if wantPrint then layoutPrintPdfCached else layoutPdfCached) stages Nothing inp geom loaded
     case laid of
       Left ds
-        | wantPrint && wantScreen && any ((== DiagnosticCode "G07154") . diagCode) ds ->
+        | wantPrint && wantScreen && any ((`elem` [DiagnosticCode "G07154", DiagnosticCode "G08160"]) . diagCode) ds ->
             (,ds) <$> layoutPdfCached stages Nothing inp geom loaded
       _ -> pure (laid, [])
   pure $
@@ -1364,6 +1364,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.vwPageImages = [i | i <- P.pageImagesOf objects, P.pimName i `notElem` figureImageNames],
                   V.vwTransparencies = P.transparenciesOf objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
+                  V.vwPaintedPlates = P.paintedPlates objects,
                   V.vwFrames = frames,
                   V.vwFontExpectations = fontExpectations
                 }
@@ -3144,7 +3145,7 @@ drawColumn env p =
               (iw, ih) = pageFigureSize (pfContent pf)
               (imageR, clipR) = pageFigureRects (q pw, q ph) (q bleed) (pgfExtent pgf) (pgfSpread pgf) isLeft (iw, ih)
               (image, imageUses) = case (pfContent pf, labelledMarks env (pfSource pf) (pfSpan pf)) of
-                (P.RasterFigure _, _) -> ([P.Image (P.ImageRef (if pgfHalf pgf == 0 then fid else fid - 1)) (r imageR)], [])
+                (P.RasterFigure raster, _) -> ([rasterMark raster (P.ImageRef (if pgfHalf pgf == 0 then fid else fid - 1)) (r imageR)], [])
                 (_, Just draw) -> draw (r imageR)
                 _ -> ([P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) (r imageR)], [])
               leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
@@ -3383,7 +3384,7 @@ drawPage env clip ps named bodyFrame = case ps of
         frameImagesOn = [(i, f) | not coveredPage, f <- Map.findWithDefault [] n (plFrames layout), Just i <- [pfrImage f]]
         frameImageMarksOf f = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) marks] | Just i <- [pfrImage f], Just marks <- [fst <$> frameImageMark f i]]
         frameImageMark f i = case (fiContent i, labelledMarks env (fst (fiKey i)) (pfrSpan f)) of
-          (P.RasterFigure _, _) -> (\image -> ([P.Image image (fiRect i)], [])) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
+          (P.RasterFigure raster, _) -> (\image -> ([rasterMark raster image (fiRect i)], [])) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
           (_, Just draw) -> Just (draw (fiRect i))
           _ -> (\form -> ([P.Form form (fiRect i)], [])) <$> Map.lookup (fiKey i) (deFormRefs env)
         -- the labels of the drawings in the frames (root ADR 0808)
@@ -3907,8 +3908,14 @@ figureMark env fid r pf = case pfPart pf of
   where
     leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
     image imageId rect = case pfContent pf of
-      P.RasterFigure _ -> P.Image (P.ImageRef imageId) rect
+      P.RasterFigure raster -> rasterMark raster (P.ImageRef imageId) rect
       _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) rect
+
+-- | An image; one on plates has the overprint of its swatch, which the colour of the fill sets (root ADR 0837).
+rasterMark :: P.ImageData -> P.ImageRef -> Rect -> P.Mark
+rasterMark raster ref' rect = case P.imgColor raster of
+  P.CsInks inks overprint -> P.Saved [P.SetColor (P.PrintSwatch (0, 0, 0, 0) [(ink, 0) | ink <- inks] overprint), P.Image ref' rect]
+  _ -> P.Image ref' rect
 
 -- | The lines of a page as the source map and the checks read them.
 summaryLines :: PageDrawn -> [SummaryLine]

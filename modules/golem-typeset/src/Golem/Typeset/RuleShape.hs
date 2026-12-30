@@ -13,6 +13,7 @@ module Golem.Typeset.RuleShape
     shapeMarks,
     pathFillMarks,
     pdfSwatch,
+    printInks,
     ruleShape,
     BandSide (..),
     bandShape,
@@ -23,6 +24,7 @@ import Data.Bifunctor (bimap, first, second)
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Golem.Doc.Drawing (PrintInks (..))
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
@@ -147,6 +149,18 @@ ruleThinnest w = \case
      in minimum (w : [b - a | (i, a, b) <- zip3 [0 :: Int ..] edges (drop 1 edges), even i])
   RuleWavy -> w `divSp` 4
   _ -> w
+
+{- | What the PDF for print paints a swatch with, by its name: its plates and
+its overprint; nothing for a process colour whose overprint keys say no
+(root ADR 0792).
+-}
+printInks :: Style -> Text -> Maybe PrintInks
+printInks style name = do
+  (_, paint) <- swatchInput style name
+  PrintPaint tints stroke fill mode <- paint
+  if Map.null tints && not stroke && not fill
+    then Nothing
+    else Just (PrintInks [(n, plateCmyk plate, tint) | (n, tint) <- Map.toAscList tints, Just plate <- [Map.lookup n (stPlates style)]] stroke fill mode)
 
 -- | A swatch of the ink and graphics state used by PDF marks.
 pdfSwatch :: Style -> Text -> Maybe P.Swatch

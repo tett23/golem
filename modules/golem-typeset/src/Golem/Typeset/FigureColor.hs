@@ -1,6 +1,12 @@
--- | Monochrome figure colours shared by raster and PDF import (root ADR 0403).
+-- | Monochrome figure colours shared by raster and PDF import (root ADR 0403), in process colour or on plates (root ADR 0837).
 module Golem.Typeset.FigureColor
   ( Cmyk,
+    FigureTint (..),
+    tintInks,
+    tintColor,
+    tintSpots,
+    tintRaster,
+    seeThrough,
     RasterKind (..),
     RasterAnalysis (..),
     analyzeRaster,
@@ -31,6 +37,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector.Storable qualified as V
 import Golem.Color qualified as Color
+import Golem.Doc.Drawing qualified as D
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Typeset.JpegFrames (JpegFrameInfo (..), checkJpegFrames, inspectJpegFrames, maxColorBytes)
@@ -38,6 +45,30 @@ import Golem.Typeset.PdfDct (DctSamples (..), PdfDctSpec (..), decodePdfDct)
 
 -- | The selected swatch, each component as a percentage from zero to one hundred.
 type Cmyk = (Int, Int, Int, Int)
+
+{- | What a single-colour figure is painted with (root ADR 0837): the process
+colour of the swatch, or the plates of a swatch of plates in the PDF for
+print, in the order of their names.
+-}
+data FigureTint = Process !Cmyk | Plates !D.PrintInks
+  deriving stock (Eq, Show)
+
+{- | The inks of a tone from 0, black, to 1, white, each from 0 to 1: the
+swatch at black and none at white, in proportion between them.
+-}
+tintInks :: FigureTint -> Rational -> [Rational]
+tintInks tint brightness = case tint of
+  Process swatch -> let (c, m, y, k) = Color.tintPercent swatch brightness in [c, m, y, k]
+  Plates inks -> [fromIntegral amount / 65535 * (1 - brightness) | (_, _, amount) <- D.piPlates inks]
+
+-- | The colour space of an image in a tint.
+tintColor :: FigureTint -> P.ColorSpace
+tintColor = \case
+  Process _ -> P.CsCmyk
+  Plates inks -> P.CsInks (tintSpots inks) (P.Overprint (D.piOverprintStroke inks) (D.piOverprintFill inks) (D.piOverprintMode inks))
+
+tintSpots :: D.PrintInks -> [P.SpotInk]
+tintSpots inks = [P.SpotInk name alternate | (name, alternate, _) <- D.piPlates inks]
 
 data RasterKind
   = Unpainted
@@ -51,7 +82,7 @@ data RasterKind
 
 data RasterAnalysis = RasterAnalysis
   { raKind :: !RasterKind,
-    -- | Converted uncompressed DeviceCMYK pixels, with dimensions and alpha unchanged.
+    -- | Converted uncompressed pixels, DeviceCMYK or of plates, with dimensions and alpha unchanged.
     raImage :: !(Maybe P.ImageData)
   }
   deriving stock (Eq, Show)
@@ -63,11 +94,15 @@ data Pixel = Gray !Int !Int | Rgb !Int !Int !Int !Int | Cmyk !Int !Int !Int !Int
 data Seen = NoPixels | Grays | One !Pixel | Many
 
 analyzeRaster :: Cmyk -> P.ImageData -> Either Text RasterAnalysis
-analyzeRaster swatch image = fst <$> recolorRaster swatch image
+analyzeRaster = tintRaster . Process
+
+-- | A raster in a tint, when it is a single colour or gray.
+tintRaster :: FigureTint -> P.ImageData -> Either Text RasterAnalysis
+tintRaster tint image = (\recolored -> RasterAnalysis (rrKind recolored) (rrImage recolored)) <$> recolorRaster tint image
 
 -- | Catch synchronous codec failures while forcing every returned raster buffer.
-safeAnalyzeRaster :: Cmyk -> P.ImageData -> IO (Either Text RasterAnalysis)
-safeAnalyzeRaster swatch image = guardColorConversion forceRasterAnalysis (analyzeRaster swatch image)
+safeAnalyzeRaster :: FigureTint -> P.ImageData -> IO (Either Text RasterAnalysis)
+safeAnalyzeRaster tint image = guardColorConversion forceRasterAnalysis (tintRaster tint image)
 
 safeRecolorRasterBytes :: Cmyk -> BS.ByteString -> IO (Either Text (Maybe (P.ImageData, BS.ByteString)))
 safeRecolorRasterBytes swatch bytes = guardColorConversion forceChanged (recolorRasterBytes swatch bytes)
@@ -136,11 +171,18 @@ forceImportedPage page =
 recolorRasterBytes :: Cmyk -> BS.ByteString -> Either Text (Maybe (P.ImageData, BS.ByteString))
 recolorRasterBytes swatch bytes = do
   original <- either (Left . T.pack) Right (P.readImage bytes)
-  (analysis, png) <- recolorRaster swatch original
-  pure ((,) <$> raImage analysis <*> png)
+  recolored <- recolorRaster (Process swatch) original
+  pure ((,) <$> rrImage recolored <*> ((\png -> png swatch) <$> rrPng recolored))
 
-recolorRaster :: Cmyk -> P.ImageData -> Either Text (RasterAnalysis, Maybe BS.ByteString)
-recolorRaster swatch original = do
+data Recolored = Recolored
+  { rrKind :: !RasterKind,
+    rrImage :: !(Maybe P.ImageData),
+    -- | the PNG for the screen, made from the process colour when it is read
+    rrPng :: Maybe (Cmyk -> BS.ByteString)
+  }
+
+recolorRaster :: FigureTint -> P.ImageData -> Either Text Recolored
+recolorRaster tint original = do
   checkDimensions original
   image <- if P.imgDct original then decodeDct original else pure original
   validateSamples image
@@ -152,28 +194,28 @@ recolorRaster swatch original = do
         One (Cmyk c m y k top) -> SolidCmyk (ratio c top, ratio m top, ratio y top, ratio k top)
         _ -> Multicolor
   if kind == Multicolor || kind == Unpainted
-    then pure (RasterAnalysis kind Nothing, Nothing)
+    then pure (Recolored kind Nothing Nothing)
     else do
       let bits = if P.imgBits image == 16 || maybe False ((== 16) . P.alphaBits) (P.imgAlpha image) then 16 else 8
           maximumSample = 2 ^ bits - 1 :: Int
           pixels = P.imgWidth image * P.imgHeight image
           brightness pixel = if kind == Grayscale then grayValue (pixelAt image pixel) else 0
-          components pixel = Color.tintPercent swatch (brightness pixel)
-          component pixel channel = case components pixel of (c, m, y, k) -> [c, m, y, k] !! channel
+          channels = length (tintInks tint 0)
+          component pixel channel = tintInks tint (brightness pixel) !! channel
           sample pixel channel = Color.quantizeEven maximumSample (component pixel channel)
           byteAt i =
             let sampleIndex = if bits == 16 then i `div` 2 else i
-                value = sample (sampleIndex `div` 4) (sampleIndex `mod` 4)
+                value = sample (sampleIndex `div` channels) (sampleIndex `mod` channels)
              in fromIntegral (if bits == 16 && even i then value `shiftR` 8 else value .&. 255)
-          size = pixels * 4 * (bits `div` 8)
+          size = pixels * channels * (bits `div` 8)
           bytes = fst (BS.unfoldrN size (\i -> Just (byteAt i, i + 1)) 0)
-          converted = image {P.imgBits = bits, P.imgColor = P.CsCmyk, P.imgIcc = Nothing, P.imgData = bytes, P.imgDct = False, P.imgInvertedCmyk = False}
-          rgb8 pixel channel = case Color.rgb8OfTintPercent swatch (brightness pixel) of (r, g, b) -> [r, g, b] !! channel
-          rgb16 pixel channel = case Color.rgb16OfTintPercent swatch (brightness pixel) of (r, g, b) -> [r, g, b] !! channel
+          converted = image {P.imgBits = bits, P.imgColor = tintColor tint, P.imgIcc = Nothing, P.imgData = bytes, P.imgDct = False, P.imgInvertedCmyk = False}
+          rgb8 swatch pixel channel = case Color.rgb8OfTintPercent swatch (brightness pixel) of (r, g, b) -> [r, g, b] !! channel
+          rgb16 swatch pixel channel = case Color.rgb16OfTintPercent swatch (brightness pixel) of (r, g, b) -> [r, g, b] !! channel
           alpha pixel = maybe maximumSample (\a -> let (v, m) = alphaAt image a pixel in Color.quantizeEven maximumSample (ratio v m)) (P.imgAlpha image)
-          png8 = Png.encodePng (J.Image (P.imgWidth image) (P.imgHeight image) (V.generate (pixels * 4) (\i -> if i `mod` 4 == 3 then fromIntegral (alpha (i `div` 4)) else fromIntegral (rgb8 (i `div` 4) (i `mod` 4)))) :: J.Image J.PixelRGBA8)
-          png16 = Png.encodePng (J.Image (P.imgWidth image) (P.imgHeight image) (V.generate (pixels * 4) (\i -> if i `mod` 4 == 3 then fromIntegral (alpha (i `div` 4)) else fromIntegral (rgb16 (i `div` 4) (i `mod` 4)))) :: J.Image J.PixelRGBA16)
-      pure (RasterAnalysis kind (Just converted), Just (BL.toStrict (if bits == 16 then png16 else png8)))
+          png8 swatch = Png.encodePng (J.Image (P.imgWidth image) (P.imgHeight image) (V.generate (pixels * 4) (\i -> if i `mod` 4 == 3 then fromIntegral (alpha (i `div` 4)) else fromIntegral (rgb8 swatch (i `div` 4) (i `mod` 4)))) :: J.Image J.PixelRGBA8)
+          png16 swatch = Png.encodePng (J.Image (P.imgWidth image) (P.imgHeight image) (V.generate (pixels * 4) (\i -> if i `mod` 4 == 3 then fromIntegral (alpha (i `div` 4)) else fromIntegral (rgb16 swatch (i `div` 4) (i `mod` 4)))) :: J.Image J.PixelRGBA16)
+      pure (Recolored kind (Just converted) (Just (\swatch -> BL.toStrict (if bits == 16 then png16 swatch else png8 swatch))))
   where
     scan image i seen
       | i == P.imgWidth image * P.imgHeight image = pure seen
@@ -186,6 +228,10 @@ recolorRaster swatch original = do
             (Grays, True) -> scan image (i + 1) Grays
             (One first, False) | pixel == first -> scan image (i + 1) seen
             _ -> pure Many
+
+-- | Whether some pixel of an image is not opaque.
+seeThrough :: P.ImageData -> Bool
+seeThrough image = or [any (\pixel -> let (level, top) = alphaAt image alpha pixel in level < top) [0 .. P.imgWidth image * P.imgHeight image - 1] | Just alpha <- [P.imgAlpha image]]
 
 ratio :: Int -> Int -> Rational
 ratio = Color.sampleRatio
@@ -218,7 +264,7 @@ checkDimensions image = do
 validateSamples :: P.ImageData -> Either Text ()
 validateSamples image = do
   unless (P.imgBits image `elem` [1, 2, 4, 8, 16]) (Left "図版の画素のビット数を扱えません")
-  let channels = case P.imgColor image of P.CsGray -> 1; P.CsRgb -> 3; P.CsCmyk -> 4; P.CsIndexed _ -> 1
+  let channels = case P.imgColor image of P.CsGray -> 1; P.CsRgb -> 3; P.CsCmyk -> 4; P.CsIndexed _ -> 1; P.CsInks inks _ -> toInteger (length inks)
   unless (toInteger (BS.length (P.imgData image)) >= sampleBytes (P.imgBits image) channels) (Left "図版の画素が途中で終わっています")
   case P.imgAlpha image of
     Nothing -> pure ()
@@ -237,6 +283,7 @@ pixelAt image pixel =
         P.CsGray -> Gray (at 1 0) top
         P.CsRgb -> Rgb (at 3 0) (at 3 1) (at 3 2) top
         P.CsCmyk -> Cmyk (at 4 0) (at 4 1) (at 4 2) (at 4 3) top
+        P.CsInks {} -> InvalidPixel -- a figure is read before it is on plates
         P.CsIndexed palette ->
           let index = at 1 0 * 3
            in if index + 2 >= BS.length palette then InvalidPixel else Rgb (fromIntegral (BS.index palette index)) (fromIntegral (BS.index palette (index + 1))) (fromIntegral (BS.index palette (index + 2))) 255

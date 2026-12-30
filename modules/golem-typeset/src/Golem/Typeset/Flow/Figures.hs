@@ -35,6 +35,7 @@ module Golem.Typeset.Flow.Figures
     loadResolutions,
     frameImageFiles,
     figureDiagnostics,
+    unplatedNotices,
     halftoneSourceDiagnostics,
     halftonePlacements,
     figureRectAt,
@@ -90,7 +91,7 @@ import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Fr
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins, withOrigins)
-import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
+import Golem.Typeset.FigureColor (Cmyk, FigureTint (..), RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes, seeThrough)
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
@@ -98,9 +99,9 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
-import Golem.Typeset.PdfColor (recolorImportedPage)
+import Golem.Typeset.PdfColor (PlatedPage (..), plateImportedPage, recolorImportedPage)
 import Golem.Typeset.RuleShape (pdfSwatch)
-import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, recolorFigure, svgDrawing, svgProblemMessages)
+import Golem.Typeset.Svg (drawingImportedPage, figureColor, figureTint, layoutDrawing, recolorFigure, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtMinScale)
 import Golem.Typeset.Tikz (isTikzSource)
 import Golem.Unicode.CharClass (isLatinClass)
@@ -1001,17 +1002,22 @@ keepLastTwo items = case reverse boxes of
 {- | The figures, read once by file and page; why one cannot be placed
 (golem-pdf ADR 0008). The format follows the extension, as golem-eval
 checked it: a PDF page, an SVG drawing (golem-pdf ADR 0009), or a PNG or
-JPEG image.
+JPEG image. For print, [figures] color of a swatch of plates paints the
+figures of one colour on its plates; those that kept their colours are the
+second result (root ADR 0837).
 -}
-loadFigures :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent))
-loadFigures inp = do
-  pairs <- mapM loadOne (figureKeys inp)
-  pure (Map.fromList pairs)
+loadFigures :: Bool -> PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent), Set.Set (Text, Int))
+loadFigures printed inp = do
+  loaded <- mapM loadOne (figureKeys inp)
+  pure (Map.fromList [(k, fst <$> content) | (k, content) <- loaded], Set.fromList [k | (k, Right (_, True)) <- loaded])
   where
+    -- each figure with whether it kept its colours under a tint of plates
+    tint = if printed then figureTint (piStyle inp) else Process <$> figureColor (piStyle inp)
+    kept = (,False)
     loadOne k@(s, page)
-      | isTikzSource s = pure (k, Right (P.SvgFigure (P.Drawing (1, 1) [] [])))
+      | isTikzSource s = pure (k, Right (kept (P.SvgFigure (P.Drawing (1, 1) [] []))))
       | otherwise = case Map.lookup s (bookDrawings (piBook inp)) of
-          Just drawing -> pure (k, Right (P.SvgFigure (layoutDrawing drawing)))
+          Just drawing -> pure (k, Right (kept (P.SvgFigure (layoutDrawing drawing))))
           Nothing -> do
             bytes <- figureBytes inp s
             (k,) <$> decode s page bytes
@@ -1038,13 +1044,20 @@ loadFigures inp = do
                in recolorPdf (P.SvgFigure drawing) (drawingImportedPage drawing)
         | otherwise -> case P.readImage bytes of
             Left why -> pure (Left (Unplaced (T.pack why)))
-            Right image -> case figureColor (piStyle inp) of
-              Nothing -> pure (Right (P.RasterFigure image))
-              Just swatch -> do
-                analysis <- safeAnalyzeRaster swatch image
-                pure $ case analysis of
-                  Left why -> Left (ColorConversion why)
-                  Right result -> Right (P.RasterFigure (fromMaybe image (raImage result)))
+            Right image -> case tint of
+              Nothing -> pure (Right (kept (P.RasterFigure image)))
+              Just wanted -> do
+                analysis <- safeAnalyzeRaster wanted image
+                pure $ case (analysis, wanted) of
+                  (Left why, _) -> Left (ColorConversion why)
+                  (Right result, Process _) -> Right (kept (P.RasterFigure (fromMaybe image (raImage result))))
+                  (Right RasterAnalysis {raImage = Nothing}, Plates _) -> Right (P.RasterFigure image, True)
+                  -- an image without a transparent pixel needs no soft mask, which plates cannot have (root ADR 0837)
+                  (Right RasterAnalysis {raImage = Just plated}, Plates inks)
+                    | seeThrough image -> Left (Unplated (plateNames inks) "画素の不透明度")
+                    | otherwise -> Right (kept (P.RasterFigure plated {P.imgAlpha = Nothing}))
+
+    plateNames inks = [name | (name, _, _) <- D.piPlates inks]
 
     -- the features of a PDF Golem does not import (G08123, root ADR 0547)
     unsupportedPdf = \case
@@ -1056,13 +1069,20 @@ loadFigures inp = do
       P.UnsupportedUserUnit -> True
       _ -> False
 
-    recolorPdf original page = case figureColor (piStyle inp) of
-      Nothing -> pure (Right original)
-      Just swatch -> do
-        changed <- guardColorConversion (maybe () forceImportedPage) (recolorImportedPage swatch (analyzeRaster swatch) page)
+    recolorPdf original page = case tint of
+      Nothing -> pure (Right (kept original))
+      Just (Process swatch) -> fmap (kept . maybe original P.VectorFigure) <$> recolorPageIn swatch page
+      Just (Plates inks) -> do
+        changed <- guardColorConversion (\case PlatesUnused -> (); PlatesUnfit why -> T.length why `seq` (); OnPlates plated -> forceImportedPage plated) (plateImportedPage inks page)
         pure $ case changed of
           Left why -> Left (ColorConversion why)
-          Right result -> Right (maybe original P.VectorFigure result)
+          Right PlatesUnused -> Right (original, True)
+          Right (PlatesUnfit why) -> Left (Unplated (plateNames inks) why)
+          Right (OnPlates plated) -> Right (kept (P.VectorFigure plated))
+
+-- | A page in the process colour of a swatch; nothing when its colours do not change.
+recolorPageIn :: Cmyk -> P.ImportedPage -> IO (Either Unplaced (Maybe P.ImportedPage))
+recolorPageIn swatch page = first ColorConversion <$> guardColorConversion (maybe () forceImportedPage) (recolorImportedPage swatch (analyzeRaster swatch) page)
 
 -- | Read each original file once, even when more than one of its pages is used.
 loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)
@@ -1080,7 +1100,8 @@ changes as HTML changes them (root ADR 0445), by file and page: an SVG
 figure recoloured in sRGB as the SVG of HTML, a PNG or JPEG figure as the
 pixels of the PNG of HTML, its alpha with them. PDF figures, and a figure
 whose colours do not change or cannot be read, are not here: the PDF for
-the screen keeps those of the PDF for print.
+the screen keeps those of the PDF for print. With a swatch of plates the PDF
+figures are here too, in its process colour (root ADR 0837).
 -}
 loadScreenFigures :: PdfInput -> IO (Map (Text, Int) P.FigureContent)
 loadScreenFigures inp = do
@@ -1092,12 +1113,14 @@ loadScreenFigures inp = do
     drawings = bookDrawings (piBook inp)
     native = [((s, page), P.SvgFigure (P.screenDrawing (layoutDrawing drawing))) | (s, page) <- figureKeys inp, Just drawing <- [Map.lookup s drawings]]
     files = filter (\k -> Map.notMember (fst k) drawings && not (isTikzSource (fst k))) (figureKeys inp)
-    loadOne swatch (s, _) = do
+    loadOne swatch (s, page) = do
       let path = T.unpack s
           lower = T.toLower s
       bytes <- maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup s (bookImages (piBook inp)))
       if
-        | ".pdf" `T.isSuffixOf` lower -> pure Nothing
+        | ".pdf" `T.isSuffixOf` lower -> case (figureTint (piStyle inp), P.importPage page bytes) of
+            (Just (Plates _), Right ip) -> either (const Nothing) (Just . maybe (P.VectorFigure ip) P.VectorFigure) <$> recolorPageIn swatch ip
+            _ -> pure Nothing
         | ".svg" `T.isSuffixOf` lower -> pure $ case S.readSvg bytes of
             Right svg -> Just (recolorFigure swatch (P.SvgFigure (svgDrawing svg)))
             Left _ -> Nothing
@@ -1224,12 +1247,13 @@ stream numbered over 2^31 - 1; one of each per @figure (golem-pdf ADR 0008,
 figureDiagnostics :: PdfInput -> Map (Text, Int) (Either Unplaced P.FigureContent) -> [Diagnostic]
 figureDiagnostics inp loaded =
   [ d
-  | (sp, source, key) <- [(sp, src, figureKey f) | (sp, f) <- figureBlocks (piBook inp), Just src <- [figureFileSource (figSource f)]] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
+  | (sp, source, key) <- figurePlaces inp,
     Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
       Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
       UnsupportedPdf reason -> [diagnostic "G08123" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
       UnsizedSvg reason -> [diagnostic "G08137" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      Unplated plates reason -> [diagnostic "G08160" Error sp ("版で表せない塗りです: " <> source <> "（版 " <> T.intercalate "、" plates <> "、" <> reason <> "）。gold!50 のように、スウォッチの濃度で書きます")]
       ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> source <> "（" <> reason <> "）")]
       EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> source)]
       MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> source)]
@@ -1237,6 +1261,20 @@ figureDiagnostics inp loaded =
       ContentTooLarge -> [diagnostic "G08015" Error sp ("図版の PDF のページの内容をつなぐと 256 MiB を超えます: " <> source)]
       StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> source <> "（" <> T.pack (show k) <> "）")]
   ]
+
+{- | G08161: a figure that kept its colours though [figures] color is a swatch
+of plates, one for each @figure (root ADR 0837).
+-}
+unplatedNotices :: PdfInput -> Set.Set (Text, Int) -> [Diagnostic]
+unplatedNotices inp unchanged =
+  [ diagnostic "G08161" Warning sp ("図版を [figures] の color の版で塗りませんでした。元の色のまま置きます: " <> source)
+  | (sp, source, key) <- figurePlaces inp,
+    Set.member key unchanged
+  ]
+
+-- | The files of the @figure blocks and of the images of the frames, with where they are written.
+figurePlaces :: PdfInput -> [(SrcSpan, Text, (Text, Int))]
+figurePlaces inp = [(sp, src, figureKey f) | (sp, f) <- figureBlocks (piBook inp), Just src <- [figureFileSource (figSource f)]] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp]
 
 {- | The rectangle of a figure's image on page @page@, @slot@ below the
 top of the column @ta@ (golem-driver ADR 0005, 0034). A figure turned onto a

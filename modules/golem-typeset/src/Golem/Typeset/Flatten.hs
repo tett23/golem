@@ -366,6 +366,7 @@ pixelsOf img i j =
       (r, g, b) = case P.imgColor img of
         P.CsGray -> let v = at 1 0 in (v, v, v)
         P.CsRgb -> (at 3 0, at 3 1, at 3 2)
+        P.CsInks {} -> (1, 1, 1) -- of a figure, never of a glyph
         P.CsCmyk ->
           let (c, m, y, k) = (at 4 0, at 4 1, at 4 2, at 4 3)
               inv v = if P.imgInvertedCmyk img then 1 - v else v

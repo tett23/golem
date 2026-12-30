@@ -31,6 +31,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LinePicture (..), bookTexts)
 import Golem.Color qualified as Color
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Doc.Made (documentPictures, pictureKey)
 import Golem.Font (GlyphOutline (..), OutlineSegment (..))
@@ -50,6 +51,7 @@ import Golem.Tikz.IR
 import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), bodyRole, docStyle, loadPdfFonts)
 import Golem.Typeset.Label (LabelPiece (..), Placed (..), PlacedPart (..), SetPiece (..), placePart, setPiece)
 import Golem.Typeset.Math (inlineMathBoxOf, mathFontOf)
+import Golem.Typeset.RuleShape (printInks)
 import Golem.Typeset.TikzText
 
 tikzPrefix :: Text
@@ -61,16 +63,20 @@ tikzSource n = tikzPrefix <> T.pack (show n)
 isTikzSource :: Text -> Bool
 isTikzSource = T.isPrefixOf tikzPrefix
 
-tikzColorOf :: Style -> Text -> Maybe CmykColor
-tikzColorOf style name = case Map.lookup name (stSwatches style) of
-  Just (Swatch (c, m, y, k)) -> Just (CmykColor (c * 100) (m * 100) (y * 100) (k * 100))
-  Nothing -> Nothing
+{- | The colour of a swatch: for the PDF for print with its plates and its
+overprint (root ADR 0837), for the others its process colour.
+-}
+tikzColorOf :: Bool -> Style -> Text -> Maybe TikzColor
+tikzColorOf printed style name = do
+  Swatch (c, m, y, k) <- Map.lookup name (stSwatches style)
+  pure (TikzColor (CmykColor (c * 100) (m * 100) (y * 100) (k * 100)) (if printed then printInks style name else Nothing))
 
 -- | The compilation of the pictures of a file, whose character styles and hyphenation their type has (root ADR 0805).
-tikzEnv :: PdfInput -> PageGeometry -> LoadedFonts -> FileId -> TikzEnv
-tikzEnv inp geom fonts fid =
+tikzEnv :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> FileId -> TikzEnv
+tikzEnv printed inp geom fonts fid =
   TikzEnv
-    { teColor = tikzColorOf style,
+    { teColor = tikzColorOf printed style,
+      teStyleColor = \names -> lkColor (typeLook style size names) >>= tikzColorOf printed style,
       teNode = measureNode fonts style size,
       teLines = textLines inp geom fonts fid,
       teFile = fid,
@@ -160,10 +166,11 @@ tikzFigureLabelTexts inp tf =
 
 {- | Compile all FigureTikz in a Book, replacing them with FigureFile
 "golem-tikz:N", and the pictures in the lines (root ADR 0786), whose
-drawings are by their names and whose sizes the book takes.
+drawings are by their names and whose sizes the book takes. For print the
+colours are on their plates (root ADR 0837).
 -}
-tikzBook :: PdfInput -> PageGeometry -> LoadedFonts -> Book -> Either [Diagnostic] (Book, Map Text TikzFigure)
-tikzBook inp geom fonts book =
+tikzBook :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Book -> Either [Diagnostic] (Book, Map Text TikzFigure)
+tikzBook printed inp geom fonts book =
   case concat errors <> lineErrors of
     [] -> Right (book {bookDocs = docs, bookLinePictures = Map.map (linePicture size) lines'}, Map.union lines' (Map.fromList (concat figs)))
     ds -> Left ds
@@ -171,7 +178,7 @@ tikzBook inp geom fonts book =
     style = piStyle inp
     size = pgFontSize geom
     macros = fst (parseStyleMacros (stMathMacros style))
-    (lines', lineErrors) = foldl' line (Map.empty, []) [(tikzEnv inp geom fonts fid, picture) | d@(Document fid _) <- bookTexts book, picture <- documentPictures d]
+    (lines', lineErrors) = foldl' line (Map.empty, []) [(tikzEnv printed inp geom fonts fid, picture) | d@(Document fid _) <- bookTexts book, picture <- documentPictures d]
     line (done, es) (env, (body, opts))
       | Map.member key done = (done, es)
       | otherwise = case compileInlineTikz env opts body of
@@ -181,7 +188,7 @@ tikzBook inp geom fonts book =
         key = pictureKey body opts
     tikzDiagnostic d = diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)
     (docs, figs, errors) = unzip3 (snd (mapAccumL doc 1 (bookDocs book)))
-    doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks (tikzEnv inp geom fonts fid) k bs in (k', (Document fid bs', fs, es))
+    doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks (tikzEnv printed inp geom fonts fid) k bs in (k', (Document fid bs', fs, es))
     blocks env k bs =
       let (k', rs) = mapAccumL (block env) k bs
        in (k', ([b | (b, _, _) <- rs], concat [f | (_, f, _) <- rs], concat [e | (_, _, e) <- rs]))
@@ -280,7 +287,7 @@ tikzWebBook provider inp
         loaded <- loadPdfFonts provider inp
         pure $ do
           fonts <- loaded
-          (drawn, tfMap) <- tikzBook inp geom fonts book
+          (drawn, tfMap) <- tikzBook False inp geom fonts book
           let existingUsed = Set.fromList (Map.keys (bookImages book))
               (st', results) = mapAccumL (rewriteDoc fonts (pgFontSize geom) tfMap) (existingUsed, Map.empty) (bookDocs drawn)
               (docs', svgsList, foundList) = unzip3 results
@@ -382,11 +389,17 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
           scaleLen v = Sp (max 0 (round (toRational v * sx)))
           ref ix = P.FontRef (2 * ix)
           style = docStyle inp (tfFile tf)
-          toPdfColor (CmykColor c m y k)
+          -- of an item: once one of its colours sets an overprint, the others set theirs back (root ADR 0837)
+          toPdfColor inks (TikzColor (CmykColor c m y k) printPaint)
             | isScreen =
                 let (r8, g8, b8) = Color.cmykPercentToRgb8 (div100 c, div100 m, div100 y, div100 k)
                  in P.SetRgbColor r8 g8 b8
-            | otherwise = P.SetColor (P.Swatch (div100 c) (div100 m) (div100 y) (div100 k))
+            | Just (D.PrintInks plates stroke fill mode) <- printPaint =
+                P.SetColor (P.PrintSwatch process [(P.SpotInk name alternate, amount) | (name, alternate, amount) <- plates] (P.Overprint stroke fill mode))
+            | any (isJust . tcPrint) inks = P.SetColor (P.PrintSwatch process [] P.knockout)
+            | otherwise = let (c', m', y', k') = process in P.SetColor (P.Swatch c' m' y' k')
+            where
+              process = (div100 c, div100 m, div100 y, div100 k)
           div100 v = round (fromIntegral v / 100 :: Rational)
           toPdfPath segs = P.Path (goSub Nothing segs)
           goSub cur = \case
@@ -413,12 +426,13 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
                       (case lsCap ls of TikzCapButt -> P.ButtCap; TikzCapRound -> P.RoundCap; TikzCapSquare -> P.SquareCap)
                       (case lsJoin ls of TikzJoinMiter -> P.MiterJoin; TikzJoinRound -> P.RoundJoin; TikzJoinBevel -> P.BevelJoin)
                   lineStroke = P.LineStroke stroke (map scaleLen (lsDash ls)) (scaleLen (lsDashPhase ls))
+                  itemColor = toPdfColor (mapMaybe ($ tp) [tpFill, tpStroke])
                   fillMarks = case tpFill tp of
                     Nothing -> []
-                    Just c -> [toPdfColor c, P.FilledPath P.NonZero pdfPath]
+                    Just c -> [itemColor c, P.FilledPath P.NonZero pdfPath]
                   strokeMarks = case tpStroke tp of
                     Nothing -> []
-                    Just c -> [toPdfColor c, P.StrokedPath lineStroke pdfPath]
+                    Just c -> [itemColor c, P.StrokedPath lineStroke pdfPath]
                   bodyMarks =
                     [P.SetOpacity (toRational (tpOpacity tp)) | tpOpacity tp < 1]
                       <> fillMarks
@@ -431,6 +445,8 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
               let (lx, ly) = tlAt tl
                   ox = ptX lx
                   oy = ptY ly
+                  styleColor run = lkColor (typeLook style size (lrStyle run)) >>= tikzColorOf True style
+                  itemColor = toPdfColor (tlColor tl : mapMaybe styleColor (filter styledRun (tlContent tl)))
                   (_, drawnRuns) = mapAccumL drawRun ox (tlContent tl)
                   (lMarks, lUses) = unzip drawnRuns
                   drawRun before run =
@@ -444,12 +460,12 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
                   -- as the body sets it, in the colour of its style (root ADR 0805)
                   styledMarks start look txt =
                     let (width, gs) = typeGlyphs fonts look txt
-                        colour = lkColor look >>= tikzColorOf style
+                        colour = lkColor look >>= tikzColorOf True style
                         placed = [(g, start + fst (tgAt g), oy + snd (tgAt g)) | g <- gs]
                      in ( start + width,
-                          ( [toPdfColor c | Just c <- [colour]]
+                          ( [itemColor c | Just c <- [colour]]
                               <> [typeMark (ref (tgFace g)) (lfCode fonts (tgFace g) (tgGlyph g)) g x y | (g, x, y) <- placed]
-                              <> [toPdfColor (tlColor tl) | isJust colour],
+                              <> [itemColor (tlColor tl) | isJust colour],
                             [(ref (tgFace g), tgGlyph g, tgText g, Rect x oy (tgSize g) (tgSize g)) | (g, x, _) <- placed]
                           )
                         )
@@ -468,7 +484,7 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
                       <> [(ref face, 0, T.singleton c, Rect (ppStart placed) oy scaledPt scaledPt) | (face, c) <- ppMissing placed]
                   inked =
                     [P.SetOpacity (toRational (tlOpacity tl)) | tlOpacity tl < 1]
-                      <> [toPdfColor (tlColor tl)]
+                      <> [itemColor (tlColor tl)]
                       <> map (turnedMark (tlMatrix tl) (ox, oy)) (concat lMarks)
                   marks' = case tlClip tl of
                     [] -> inked
@@ -561,7 +577,7 @@ tikzFigureSvg fonts inp size turned alt tf = do
     pt = realToFrac (fromSp Pt size) :: Double
     zipWithM' = zipWithM
     fmtD d = showRationalDigits 6 (toRational d)
-    rgbAttr (CmykColor c m y k) =
+    rgbAttr (TikzColor (CmykColor c m y k) _) =
       let (r8, g8, b8) = Color.cmykPercentToRgb8 (round (fromIntegral c / 100 :: Rational), round (fromIntegral m / 100 :: Rational), round (fromIntegral y / 100 :: Rational), round (fromIntegral k / 100 :: Rational))
        in "rgb(" <> T.intercalate "," (map (T.pack . show) [r8, g8, b8]) <> ")"
     segD = \case
@@ -615,7 +631,7 @@ tikzFigureSvg fonts inp size turned alt tf = do
         Literal txt | styledRun run -> do
           let look = typeLook style (Sp (round (toRational (unSp size) * toRational (lrScale run)))) (lrStyle run)
               (width, gs) = typeGlyphs fonts look txt
-              color = fromMaybe (tlColor tl) (lkColor look >>= tikzColorOf style)
+              color = fromMaybe (tlColor tl) (lkColor look >>= tikzColorOf False style)
               points = realToFrac . fromSp Pt :: Sp -> Double
               strokeOf g
                 | tgStroke g > 0 = inkOf "stroke" tl color <> " stroke-width=\"" <> fmtD (points (tgStroke g) * scaleOf (tlMatrix tl)) <> "\""

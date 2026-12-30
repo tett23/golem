@@ -540,7 +540,9 @@ data Built = Built
     size at 100% in sp (root ADR 0527); set once the pages are settled
     -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
     bFigureDigests :: Map Text ByteString,
-    bTikz :: Map Text TikzFigure
+    bTikz :: Map Text TikzFigure,
+    -- | the figures that kept their colours under [figures] color of plates (G08161, root ADR 0837)
+    bFigureNotices :: [Diagnostic]
   }
 
 -- | The leader and the page number of the last line of an entry.
@@ -1500,6 +1502,7 @@ with a number of its size out of range, both with the reason (root ADR
 0547), what an SVG
 figure cannot be drawn for, G08011, G08016, G08017 and G08101 (golem-pdf ADR
 0008, 0009, docs/adr ADR 0054, 0084), or G08015, the joined content of a PDF page over
-256 MiB (docs/adr ADR 0051).
+256 MiB (docs/adr ADR 0051). Unplated is a figure in one colour that the plates
+it names cannot have, and why (root ADR 0837).
 -}
-data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64
+data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | Unplated ![Text] !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64

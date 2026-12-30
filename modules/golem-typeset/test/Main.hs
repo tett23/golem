@@ -34,6 +34,7 @@ import PdfColorImageSpec (pdfColorImageTests)
 import PdfColorMaskSpec (pdfColorMaskTests)
 import PdfColorMeshSpec (pdfColorMeshTests)
 import PdfColorPatternSpec (pdfColorPatternTests)
+import PdfColorPlatesSpec (pdfColorPlatesTests)
 import PdfColorRangeSpec (pdfColorRangeTests)
 import PdfColorShadingSpec (pdfColorShadingTests)
 import PdfColorSpec (pdfColorTests)
@@ -78,6 +79,7 @@ tests =
       testGroup "PDF figure shadings (root ADR 0425)" pdfColorShadingTests,
       testGroup "PDF figure mesh shadings (root ADR 0425)" pdfColorMeshTests,
       testGroup "PDF figure patterns (root ADR 0425)" pdfColorPatternTests,
+      testGroup "PDF figures on plates (root ADR 0837)" pdfColorPlatesTests,
       testGroup "PDF figure Type 3 glyphs (root ADR 0425)" pdfColorType3Tests,
       memoTests,
       testGroup "the shapes of the line styles of a rule (ADR 0028)" ruleShapeTests,

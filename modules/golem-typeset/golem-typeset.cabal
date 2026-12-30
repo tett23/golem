@@ -150,6 +150,7 @@ test-suite golem-typeset-test
     PdfColorMaskSpec
     PdfColorMeshSpec
     PdfColorPatternSpec
+    PdfColorPlatesSpec
     PdfColorRangeSpec
     PdfColorShadingSpec
     PdfColorType3Spec

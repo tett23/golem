@@ -1,7 +1,7 @@
 {-# LANGUAGE MultiWayIf #-}
 
--- | Process-colour conversion of imported figures (root ADR 0403).
-module Golem.Typeset.PdfColor (recolorImportedPage, maskCoverage) where
+-- | Conversion of imported figures to one process colour (root ADR 0403), or to the plates of one swatch (root ADR 0837).
+module Golem.Typeset.PdfColor (recolorImportedPage, PlatedPage (..), plateImportedPage, maskCoverage) where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData)
@@ -14,7 +14,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.Char (isDigit)
 import Data.List (transpose)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -22,9 +22,11 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Generics (Generic)
 import Golem.Color qualified as Color
+import Golem.Doc.Drawing qualified as D
 import Golem.Pdf qualified as P
+import Golem.Pdf.PlateSpace qualified as P
 import Golem.Typeset.Ccitt (CcittParams (..), decodeCcitt)
-import Golem.Typeset.FigureColor (Cmyk, RasterAnalysis (..), RasterKind (..))
+import Golem.Typeset.FigureColor (Cmyk, FigureTint (..), RasterAnalysis (..), RasterKind (..), tintColor, tintInks, tintRaster, tintSpots)
 import Golem.Typeset.PdfDct (DctSamples (..), PdfDctSpec (..), decodePdfDct)
 import Golem.Typeset.PdfShading qualified as S
 
@@ -58,6 +60,9 @@ data Graphics = Graphics
     overprintStroke :: !Bool,
     overprintFill :: !Bool,
     overprintMode :: !Int,
+    -- A blend mode other than Normal and a soft mask, which plates cannot have (root ADR 0837).
+    blendMode :: !(Maybe Text),
+    softMasked :: !Bool,
     -- The Type 3 font that Tf selected, or Nothing for other fonts.
     textFont :: !(Maybe TextFont)
   }
@@ -73,39 +78,118 @@ data TextFont = TextFont {fontScope :: !Scope, fontName :: !Text, fontOwnColours
 
 data Scan = Scan !Graphics ![Graphics] !RasterKind ![ByteString] !(Maybe Int)
 
+{- | What the operators of a converted figure paint with (root ADR 0837): the
+tint, its colour space as an object, and the names of the colour space and
+of the graphics state of overprint in the resources of a scope. A process
+colour has no names, as k and K need none.
+-}
+data Painter = Painter
+  { painterTint :: !FigureTint,
+    painterSpace :: !(P.ObjOf P.ObjNum),
+    -- | the objects of the colour space and the graphics state of plates
+    painterObjects :: !(Maybe (P.ObjNum, P.ObjNum)),
+    painterNames :: !(Maybe (ByteString, ByteString))
+  }
+
 {- | Nothing means that actual painting uses multiple colours, or paints nothing.
 Form resources are cloned so that references from soft masks remain unchanged.
 -}
 recolorImportedPage :: Cmyk -> (P.ImageData -> Either Text RasterAnalysis) -> P.ImportedPage -> Either Text (Maybe P.ImportedPage)
-recolorImportedPage swatch analyze page = do
+recolorImportedPage swatch analyze page = snd <$> recolorPage (Process swatch) analyze page
+
+-- | A figure in the single colour of a swatch of plates (root ADR 0837).
+data PlatedPage
+  = -- | it is of many colours, or paints nothing
+    PlatesUnused
+  | -- | it is of one colour or gray, and has what plates cannot have
+    PlatesUnfit !Text
+  | OnPlates !P.ImportedPage
+
+plateImportedPage :: D.PrintInks -> P.ImportedPage -> Either Text PlatedPage
+plateImportedPage inks page = do
+  (unfit, converted) <- recolorPage (Plates inks) (tintRaster (Plates inks)) page
+  Right $ case (unfit, converted) of
+    (Just why, _) -> PlatesUnfit why
+    (_, Nothing) -> PlatesUnused
+    (_, Just plated) -> OnPlates plated
+
+-- | The page in a tint, or what the plates of the tint cannot have.
+recolorPage :: FigureTint -> (P.ImageData -> Either Text RasterAnalysis) -> P.ImportedPage -> Either Text (Maybe Text, Maybe P.ImportedPage)
+recolorPage tint analyze page = do
   if P.ipDecodedBytes page < 0 || P.ipDecodedBytes page > P.maxDecodedBytes
     then Left "PDF 図版の展開済みサイズが不正です"
     else Right ()
   let source = Map.fromList (P.ipObjects page)
-      initialState = Resources {sourceObjects = source, decodedStreams = Map.empty, formSummaries = Map.empty, convertedForms = Map.empty, convertedObjects = Map.empty, scopeBindings = Map.empty, sourceTables = Map.empty, categoryBindings = Map.empty, categoryTables = Map.empty, patternSpaces = Map.empty, scopeResources = Map.empty, unreplaceableShading = False, clonedResources = Map.empty, rasterAnalyzer = analyze, rasterResults = Map.empty, convertedImages = Map.empty, inlineSources = Map.empty, remainingBytes = P.maxDecodedBytes - P.ipDecodedBytes page, figureSwatch = swatch, mappedMattes = Map.empty, convertedFonts = Map.empty, fontScopes = Map.empty}
+      (swatch, spaceObjects) = newPainter tint (min 0 (maybe 0 fst (Map.lookupMin source)))
+      initialState = Resources {sourceObjects = source, decodedStreams = Map.empty, formSummaries = Map.empty, convertedForms = Map.empty, convertedObjects = Map.fromList spaceObjects, scopeBindings = Map.empty, sourceTables = Map.empty, categoryBindings = Map.empty, categoryTables = Map.empty, patternSpaces = Map.empty, scopeResources = Map.empty, unreplaceableShading = False, clonedResources = Map.empty, rasterAnalyzer = analyze, rasterResults = Map.empty, convertedImages = Map.empty, inlineSources = Map.empty, remainingBytes = P.maxDecodedBytes - P.ipDecodedBytes page, figurePainter = swatch, scopeNames = Map.empty, unplated = Nothing, mappedMattes = Map.empty, convertedFonts = Map.empty, fontScopes = Map.empty}
   scope <- resourceScope PageResources (P.ipResources page) initialState
   (Scan _ _ kind _ _, analyzed) <- scanForms swatch False Set.empty scope (P.ipResources page) initial (P.ipContent page) initialState
   if kind == Grayscale && unreplaceableShading analyzed then Left "PDF 図版の濃淡のシェーディングを指定色に置き換えられません" else Right ()
   case kind of
-    Multicolor -> Right Nothing
-    Unpainted -> Right Nothing
+    Multicolor -> Right (Nothing, Nothing)
+    Unpainted -> Right (Nothing, Nothing)
+    _ | Plates _ <- tint, Just why <- unplated analyzed -> Right (Just why, Nothing)
     _ -> do
-      let prefix = BC.unlines [paint swatch (Gray 0) False, paint swatch (Gray 0) True]
-      charged <- charge (BS.length prefix) analyzed
+      (painter, named) <- scopePainter swatch scope (P.ipResources page) analyzed
+      let prefix = BC.unlines (overprintLines painter <> [paint painter (Gray 0) False, paint painter (Gray 0) True])
+      charged <- charge (BS.length prefix) named
       (content, _, rendered) <- renderForms swatch Set.empty scope (P.ipResources page) initial (P.ipContent page) charged
       finalized <- cloneResourceDictionaries rendered
       resources <- bindScope scope (P.ipResources page) finalized
       let scopes = Map.union (fontScopes rendered) (Map.fromList [(clone, childScope) | ((_, childScope), clone) <- Map.toList (convertedForms rendered)])
       objects <- traverse (finalizeClone scopes finalized) (Map.toAscList (convertedObjects finalized))
       let result = prefix <> content
-          identity = P.sha256 (P.ipFile page <> BC.pack (show (P.ipPage page, swatch)) <> P.sha256 result)
-      Right (Just page {P.ipContent = result, P.ipResources = resources, P.ipObjects = P.ipObjects page <> objects, P.ipFile = identity, P.ipColors = [P.UseCmyk], P.ipDecodedBytes = P.maxDecodedBytes - remainingBytes rendered})
+          identity = P.sha256 (P.ipFile page <> BC.pack (either (\cmyk -> show (P.ipPage page, cmyk)) (\inks -> show (P.ipPage page, inks)) (case tint of Process cmyk -> Left cmyk; Plates inks -> Right inks)) <> P.sha256 result)
+      Right (Nothing, Just page {P.ipContent = result, P.ipResources = resources, P.ipObjects = P.ipObjects page <> objects, P.ipFile = identity, P.ipColors = [P.UseCmyk | Process _ <- [tint]], P.ipDecodedBytes = P.maxDecodedBytes - remainingBytes rendered})
   where
     initial = initialGraphics
 
+-- | The painter of a tint without the names of a scope, and the objects it needs, numbered down from the lowest number in use.
+newPainter :: FigureTint -> P.ObjNum -> (Painter, [(P.ObjNum, P.ObjOf P.ObjNum)])
+newPainter tint lowest = case tint of
+  Process _ -> (Painter tint (P.OName "DeviceCMYK") Nothing Nothing, [])
+  Plates inks ->
+    let spots = tintSpots inks
+        separations = zip spots (map (lowest -) [3 ..])
+        reference ink = maybe P.ONull P.ORef (lookup ink separations)
+        (state, space, calculator) = (lowest - 1, lowest - 2, lowest - 3 - fromIntegral (length spots))
+        spaceObjects = case spots of
+          [ink] -> [(space, P.separationSpace ink)]
+          _ -> (space, P.deviceNSpace reference (P.ORef calculator) spots) : (calculator, P.tintCalculator spots) : [(number, P.separationSpace ink) | (ink, number) <- separations]
+        overprint = P.Overprint (D.piOverprintStroke inks) (D.piOverprintFill inks) (D.piOverprintMode inks)
+     in (Painter tint (P.ORef space) (Just (space, state)) Nothing, (state, P.overprintState overprint) : spaceObjects)
+
+-- | The painter with its names in a scope, which are bound there once.
+scopePainter :: Painter -> Scope -> P.ObjOf P.ObjNum -> Resources -> Either Text (Painter, Resources)
+scopePainter painter scope resources state = case (painterObjects painter, Map.lookup scope (scopeNames state)) of
+  (Nothing, _) -> Right (painter, state)
+  (_, Just names) -> Right (painter {painterNames = Just names}, state)
+  (Just (space, overprint), Nothing) -> do
+    (spaceName, spaced) <- bindCategory "ColorSpace" scope resources space state
+    (stateName, bound) <- bindCategory "ExtGState" scope resources overprint spaced
+    let names = ("/" <> TE.encodeUtf8 spaceName, "/" <> TE.encodeUtf8 stateName)
+    Right (painter {painterNames = Just names}, bound {scopeNames = Map.insert scope names (scopeNames bound)})
+
+-- | The overprint of the swatch, which the overprint of the figure does not change.
+overprintLines :: Painter -> [ByteString]
+overprintLines painter = [name <> " gs" | Just (_, name) <- [painterNames painter]]
+
+-- | The first thing in the figure that plates cannot have.
+noteUnplated :: [Text] -> Resources -> Resources
+noteUnplated whys state = state {unplated = unplated state <|> listToMaybe whys}
+
+-- | What of the graphics state plates cannot have, for a fill and a stroke.
+unplatedState :: Graphics -> (Bool, Bool) -> [Text]
+unplatedState graphics (fills, strokes)
+  | not (fills || strokes) = []
+  | otherwise =
+      ["soft mask" | softMasked graphics]
+        <> ["描画モード " <> mode | Just mode <- [blendMode graphics]]
+        <> ["不透明度 " <> P.showRationalDigits 4 alpha | alpha <- [fillAlpha graphics | fills] <> [strokeAlpha graphics | strokes], alpha < 1]
+
 -- | The graphics state at the start of a page, a Form or a pattern cell.
 initialGraphics :: Graphics
-initialGraphics = Graphics (Gray 0) (Gray 0) GraySpace GraySpace 0 1 1 False False 0 Nothing
+initialGraphics = Graphics (Gray 0) (Gray 0) GraySpace GraySpace 0 1 1 False False 0 Nothing False Nothing
 
 -- A Type 3 font's own direct resources are named by where it was selected.
 data Scope = PageResources | InlineResources !P.ObjNum | IndirectResources !P.ObjNum | FontResources !Scope !Text
@@ -138,8 +222,12 @@ data Resources = Resources
     -- An inline image is read as an image XObject numbered like a clone.
     inlineSources :: !(Map.Map ByteString P.ObjNum),
     remainingBytes :: !Int,
-    -- The swatch, for images classified from exact values (root ADR 0425).
-    figureSwatch :: !Cmyk,
+    -- The painter, for images classified from exact values (root ADR 0425).
+    figurePainter :: !Painter,
+    -- The names of the colour space and the graphics state of the plates in each scope.
+    scopeNames :: !(Map.Map Scope (ByteString, ByteString)),
+    -- What plates cannot have, met in the scan (root ADR 0837).
+    unplated :: !(Maybe Text),
     -- The mapped Matte of each converted image with one (root ADR 0425).
     mappedMattes :: !(Map.Map (P.ObjNum, Scope) [Rational]),
     -- The converted Type 3 font of each font selected in a scope, and the
@@ -155,7 +243,7 @@ charge bytes state
 
 -- The same saved graphics context reuses a summary; shared Form graphs are
 -- not expanded once for every path through them.
-scanForms :: Cmyk -> Bool -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> ByteString -> Resources -> Either Text (Scan, Resources)
+scanForms :: Painter -> Bool -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> ByteString -> Resources -> Either Text (Scan, Resources)
 scanForms swatch emit active scope resources graphics content state0 = do
   operations <- maybe (Left "PDF 図版の描画命令を読めません") Right (P.contentOperations content)
   let state = state0 {scopeResources = Map.insert scope resources (scopeResources state0)}
@@ -175,7 +263,8 @@ scanForms swatch emit active scope resources graphics content state0 = do
             | overprintMode current /= 0 && overprintFill current = Left overprintError
             | otherwise = do
                 (kind, decoded) <- pdfImageKind fillKind imageScope imageResources key fields prepared
-                Right (Just kind, decoded)
+                Right (Just kind, noteUnplated (["soft mask" | softMasked' fields] <> unplatedState current (True, False)) decoded)
+          softMasked' fields = maybe False (`notElem` [P.ONull, P.OName "None"]) (lookup "SMask" fields)
       (external, updated) <- case operator of
         "Do" -> do
           (key, fields, childResources, childScope, prepared) <- xObjectResource resources scope args st
@@ -199,7 +288,7 @@ scanForms swatch emit active scope resources graphics content state0 = do
           if
             | fillAlpha current == 0 -> Right (Just Unpainted, analyzed)
             | overprintMode current /= 0 && overprintFill current -> Left overprintError
-            | otherwise -> Right (Just (shadingKind shading), analyzed {unreplaceableShading = unreplaceableShading analyzed || shadingBlocked shading})
+            | otherwise -> Right (Just (shadingKind shading), noteUnplated (unplatedState current (True, False)) analyzed {unreplaceableShading = unreplaceableShading analyzed || shadingBlocked shading})
         _
           | operator `elem` textOperators,
             Just font <- textFont current,
@@ -208,15 +297,26 @@ scanForms swatch emit active scope resources graphics content state0 = do
               Right (Just kind, scanned)
         _ -> Right (Nothing, st)
       -- The patterns this operation paints with (root ADR 0425).
-      (kinds, patterned) <- foldM (\(found, st') (colour, isStroke) -> (\(kind, st'') -> (Map.insertWith mergeKind colour kind found, st'')) <$> patternKind swatch active scope resources current isStroke colour st') (Map.empty, updated) (paintedPatterns current operator)
+      (kinds, patterned) <- foldM (\(found, st') (colour, isStroke) -> (\(kind, st'') -> (Map.insertWith mergeKind colour kind found, st'')) <$> patternKind swatch active scope resources current isStroke colour st') (Map.empty, noteUnplated (unplatedPaint current operator) updated) (paintedPatterns current operator)
       let synced = Scan current saved seen output (if emit then Just (remainingBytes patterned) else Nothing)
       next@(Scan _ _ _ _ budget) <- stampScope scope <$> stepWith kinds external space swatch synced operation
       go next (case budget of Nothing -> patterned; Just remaining -> patterned {remainingBytes = remaining}) rest
 
-renderForms :: Cmyk -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> ByteString -> Resources -> Either Text (ByteString, P.ObjOf P.ObjNum, Resources)
-renderForms swatch active scope resources graphics content state0 = do
+-- | What a painting operator uses that plates cannot have: the graphics state, and the glyphs of a Type 3 font.
+unplatedPaint :: Graphics -> ByteString -> [Text]
+unplatedPaint graphics operator =
+  ["Type3 の字形" | operator `elem` textOperators, isJust (textFont graphics)]
+    <> maybe [] (unplatedState graphics) (paintsWith graphics operator)
+
+renderForms :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> ByteString -> Resources -> Either Text (ByteString, P.ObjOf P.ObjNum, Resources)
+renderForms unnamed active scope resources graphics content state0 = do
+  (swatch, state) <- scopePainter unnamed scope resources state0 {scopeResources = Map.insert scope resources (scopeResources state0)}
+  renderScoped swatch active scope resources graphics content state
+
+-- | 'renderForms' with the names of the painter in the scope.
+renderScoped :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> ByteString -> Resources -> Either Text (ByteString, P.ObjOf P.ObjNum, Resources)
+renderScoped swatch active scope resources graphics content state = do
   operations <- maybe (Left "PDF 図版の描画命令を読めません") Right (P.contentOperations content)
-  let state = state0 {scopeResources = Map.insert scope resources (scopeResources state0)}
   go (Scan graphics [] Unpainted [] (Just (remainingBytes state))) resources state operations
   where
     go (Scan _ saved _ output _) bound st []
@@ -279,6 +379,11 @@ renderForms swatch active scope resources graphics content state0 = do
         -- An uncoloured tiling pattern's space becomes [/Pattern /DeviceCMYK].
         _
           | operator `elem` ["cs", "CS"],
+            Just (PatternSpace (Just _)) <- space,
+            Plates _ <- painterTint swatch ->
+              -- on plates only shading patterns are left, which have no colour of their own
+              Right (Nothing, bound, st, (operator, ["/Pattern"]))
+          | operator `elem` ["cs", "CS"],
             Just (PatternSpace (Just _)) <- space -> do
               (alias, aliased) <- cmykPatternSpace scope resources st
               Right (Nothing, bound, aliased, (operator, ["/" <> TE.encodeUtf8 alias]))
@@ -325,7 +430,11 @@ applyExtGState current selected state = do
   -- Normal compositing is affine in each colour, so recoloring each object
   -- equals recoloring the composite. Other blend modes and transfer
   -- functions are not, and are not recolored per object.
-  mapM_ (\key -> traverse (named key ["Normal", "Compatible"]) (lookup key selected)) ["BM"]
+  -- Plates cannot have them in a figure of one colour, which is judged after the scan (root ADR 0837).
+  blended <- case painterTint (figurePainter state) of
+    Process _ -> Nothing <$ traverse (named "BM" ["Normal", "Compatible"]) (lookup "BM" selected)
+    Plates _ -> maybe (Right (blendMode current)) blend (lookup "BM" selected)
+  masked <- maybe (Right (softMasked current)) (\value -> (`notElem` [P.OName "None", P.ONull]) <$> dereference Set.empty value state) (lookup "SMask" selected)
   mapM_ (\key -> traverse (named key ["Identity", "Default"]) (lookup key selected)) ["TR", "TR2"]
   -- OP sets both overprints unless op is in the same dictionary (root ADR 0425).
   strokeOverprint <- flag "OP" selected
@@ -337,7 +446,9 @@ applyExtGState current selected state = do
         strokeAlpha = stroke,
         overprintStroke = fromMaybe (overprintStroke current) strokeOverprint,
         overprintFill = fromMaybe (fromMaybe (overprintFill current) strokeOverprint) fillOverprint,
-        overprintMode = fromMaybe (overprintMode current) mode
+        overprintMode = fromMaybe (overprintMode current) mode,
+        blendMode = blended,
+        softMasked = masked
       }
   where
     overprintInvalid = "PDF 図版のオーバープリントの指定が不正です"
@@ -349,6 +460,11 @@ applyExtGState current selected state = do
             P.OArr values -> not (null values) && all ok values
             _ -> False
       if ok resolved then Right () else Left ("PDF 図版の " <> key <> " を保って色を置き換えられません")
+    blend value =
+      dereference Set.empty value state >>= \case
+        P.OArr (first' : _) -> blend first'
+        P.OName mode -> Right (if mode `elem` ["Normal", "Compatible"] then Nothing else Just mode)
+        _ -> Left "PDF 図版の BM を保って色を置き換えられません"
     alpha name fallback fields = case lookup name fields of
       Nothing -> Right fallback
       Just value -> do
@@ -434,7 +550,7 @@ type3Missing = "PDF 図版の Type 3 フォントが見つかりません"
 glyph counts, whether the text shows it or not, and is scanned like a Form
 in the graphics state of the text (root ADR 0425).
 -}
-glyphKinds :: Cmyk -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> TextFont -> Resources -> Either Text (RasterKind, Resources)
+glyphKinds :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> TextFont -> Resources -> Either Text (RasterKind, Resources)
 glyphKinds swatch active scope resources current font state = do
   (info, found) <- selectedType3 scope resources font state
   let glyph (kind, st) (_, key, _, body, own)
@@ -453,7 +569,7 @@ glyphKinds swatch active scope resources current font state = do
 in the scope's Font resources. Its d0 glyphs are rendered like Forms; its
 other glyphs paint the text's colour and stay as they are.
 -}
-convertType3 :: Cmyk -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> Text -> Resources -> Either Text (Text, Resources)
+convertType3 :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> Text -> Resources -> Either Text (Text, Resources)
 convertType3 swatch active scope resources current font state = do
   (fresh, converted) <- case Map.lookup (scope, font) (convertedFonts state) of
     Just done -> Right (done, state)
@@ -742,7 +858,7 @@ devicePdfImage scope resources key fields state = do
   let pixels = width * height
       inputBytes = ((width * toInteger sampleComponents * bits + 7) `div` 8) * height
       expandedBytes = if expanded then pixels * toInteger components * (expandedBits `div` 8) else 0
-      minimumOutputBytes = pixels * 4 * (if bits == 16 then 2 else 1)
+      minimumOutputBytes = pixels * tintChannels state * (if bits == 16 then 2 else 1)
   if inputBytes + expandedBytes + minimumOutputBytes > toInteger (remainingBytes colored) || width > toInteger (maxBound :: Int) || height > toInteger (maxBound :: Int)
     then Left budgetError
     else Right ()
@@ -759,7 +875,7 @@ devicePdfImage scope resources key fields state = do
       | otherwise -> Right (bytes, decoded)
   (alpha, masked) <- pdfImageAlpha width height bits sampleComponents bytes fields sampled
   let outputBits = if bits == 16 || maybe False ((== 16) . P.alphaBits) alpha then 16 else 8
-      outputBytes = pixels * 4 * (outputBits `div` 8)
+      outputBytes = pixels * tintChannels state * (outputBits `div` 8)
       sampleBits = fromInteger (if expanded then expandedBits else bits)
   reserved <- charge (fromInteger outputBytes) masked
   let input = P.ImageData (fromInteger width) (fromInteger height) sampleBits space profile samples False False alpha
@@ -770,7 +886,7 @@ devicePdfImage scope resources key fields state = do
       | P.imgWidth converted == P.imgWidth input,
         P.imgHeight converted == P.imgHeight input,
         P.imgBits converted == fromInteger outputBits,
-        P.imgColor converted == P.CsCmyk,
+        P.imgColor converted == tintColor (painterTint (figurePainter state)),
         isNothing (P.imgIcc converted),
         not (P.imgDct converted),
         not (P.imgInvertedCmyk converted),
@@ -781,6 +897,10 @@ devicePdfImage scope resources key fields state = do
   Right (analysis, reserved {rasterResults = Map.insert (key, scope) analysis (rasterResults reserved)})
   where
     positive name = imageDimension name fields state
+
+-- | How many samples a pixel of a converted image has.
+tintChannels :: Resources -> Integer
+tintChannels state = toInteger (length (tintInks (painterTint (figurePainter state)) 0))
 
 unsupportedMask :: (Text, P.ObjOf P.ObjNum) -> Bool
 unsupportedMask ("ImageMask", P.OBool False) = False
@@ -883,7 +1003,7 @@ exactPdfImage space key fields state = do
   let decode = fromMaybe defaults written
       pixels = width * height
       inputBytes = ((width * toInteger components * bits + 7) `div` 8) * height
-      minimumOutputBytes = pixels * 4 * (if bits == 16 then 2 else 1)
+      minimumOutputBytes = pixels * tintChannels state * (if bits == 16 then 2 else 1)
   if inputBytes + minimumOutputBytes > toInteger (remainingBytes state) || width > toInteger (maxBound :: Int) || height > toInteger (maxBound :: Int)
     then Left budgetError
     else Right ()
@@ -895,7 +1015,7 @@ exactPdfImage space key fields state = do
     Just values | isJust palette || length values /= components -> Left matteInvalid
     _ -> Right ()
   let outputBits = if bits == 16 || maybe False ((== 16) . P.alphaBits) alpha then 16 else 8 :: Int
-      outputBytes = pixels * 4 * toInteger (outputBits `div` 8)
+      outputBytes = pixels * tintChannels state * toInteger (outputBits `div` 8)
   reserved <- charge (fromInteger outputBytes) masked
   let total = fromInteger pixels :: Int
       w = fromInteger width :: Int
@@ -949,9 +1069,9 @@ exactPdfImage space key fields state = do
   if kind `elem` [Multicolor, Unpainted]
     then Right (RasterAnalysis kind Nothing, Nothing, reserved)
     else do
-      let (c, m, y, k) = figureSwatch state
+      let painter = figurePainter state
           top = 2 ^ outputBits - 1 :: Integer
-          inksOf colour = if kind == Grayscale then inkValues (figureSwatch state) colour else map Color.percentRatio [c, m, y, k]
+          inksOf colour = if kind == Grayscale then inkValues painter colour else tintInks (painterTint painter) 0
           encode colour = BS.pack (concatMap (\ink -> let v = Color.quantizeEven (fromInteger top) ink in if outputBits == 16 then [fromIntegral (v `shiftR` 8), fromIntegral (v .&. 255)] else [fromIntegral v]) (inksOf colour))
           pixelBytes (cache, encoded, acc) pixel = do
             let samples = samplesOf pixel
@@ -959,7 +1079,7 @@ exactPdfImage space key fields state = do
             let out = Map.findWithDefault (encode colour) samples encoded
             Right (cache', Map.insert samples out encoded, out : acc)
       (_, _, chunks) <- foldM pixelBytes (Map.empty, Map.empty, []) [0 .. total - 1]
-      let converted = P.ImageData w (fromInteger height) outputBits P.CsCmyk Nothing (BS.concat (reverse chunks)) False False alpha
+      let converted = P.ImageData w (fromInteger height) outputBits (tintColor (painterTint painter)) Nothing (BS.concat (reverse chunks)) False False alpha
       Right (RasterAnalysis kind (Just converted), inksOf <$> matteColour, reserved)
   where
     matteInvalid = "PDF 図版の Matte を持つソフトマスクを保って色を置き換えられません"
@@ -1495,6 +1615,17 @@ convertedImageMask _ image fields state
   | Just reference <- lookup "Mask" fields,
     Right (P.OStream _ _) <- dereference Set.empty reference state =
       Right (fields, state)
+  -- on plates a stencil, as a soft mask is transparency (root ADR 0837)
+  | Just _ <- lookup "Mask" fields,
+    Just alpha <- P.imgAlpha image,
+    Plates _ <- painterTint (figurePainter state) = do
+      fresh <- freshObject state
+      let (width, height) = (P.imgWidth image, P.imgHeight image)
+          rowBytes = (width + 7) `div` 8
+          hidden row column = column < width && BS.index (P.alphaSamples alpha) (row * width + column) == 0
+          packed = fst (BS.unfoldrN (rowBytes * height) (\i -> let (row, byte) = i `divMod` rowBytes in Just (foldl (\bits bit -> bits * 2 + (if hidden row (byte * 8 + bit) then 1 else 0)) 0 [0 .. 7], i + 1)) 0)
+          entries = [("Type", P.OName "XObject"), ("Subtype", P.OName "Image"), ("Width", P.OInt (toInteger width)), ("Height", P.OInt (toInteger height)), ("ImageMask", P.OBool True), ("BitsPerComponent", P.OInt 1)] <> [("Interpolate", value) | Just value <- [lookup "Interpolate" fields]]
+      Right (("Mask", P.ORef fresh) : withoutKey, state {convertedObjects = Map.insert fresh (P.OStream entries packed) (convertedObjects state)})
   | Just _ <- lookup "Mask" fields,
     Just alpha <- P.imgAlpha image = do
       fresh <- freshObject state
@@ -1515,12 +1646,13 @@ convertPdfImage scope resources key fields state = case Map.lookup (key, scope) 
     -- The encoded samples stay; an Indexed CMYK table gives each of the two
     -- tones the colour the shared raster analyzer gives black and white.
     convertCcitt checked reversed = do
+      let channels = fromInteger (tintChannels checked) :: Int
       analysis <- rasterAnalyzer checked (P.ImageData 2 1 8 P.CsGray Nothing (BS.pack [0, 255]) False False Nothing)
       tones <- case raImage analysis of
-        Just image | P.imgColor image == P.CsCmyk, P.imgBits image == 8, BS.length (P.imgData image) == 8 -> Right (P.imgData image)
+        Just image | P.imgColor image == tintColor (painterTint (figurePainter checked)), P.imgBits image == 8, BS.length (P.imgData image) == 2 * channels -> Right (P.imgData image)
         _ -> Left "PDF 図版の画像の色置換結果が不正です"
-      let table = if reversed then BS.drop 4 tones <> BS.take 4 tones else tones
-          space = P.OArr [P.OName "Indexed", P.OName "DeviceCMYK", P.OInt 1, P.OHex table]
+      let table = if reversed then BS.drop channels tones <> BS.take channels tones else tones
+          space = P.OArr [P.OName "Indexed", painterSpace (figurePainter checked), P.OInt 1, P.OHex table]
           fieldsOut = [(name, value) | (name, value) <- fields, name `notElem` ["Length", "Decode", "ColorSpace", "BitsPerComponent"]] <> [("ColorSpace", space), ("BitsPerComponent", P.OInt 1)]
       source <- case Map.lookup key (sourceObjects checked) of
         Just (P.OStream _ bytes) -> Right bytes
@@ -1534,7 +1666,7 @@ convertPdfImage scope resources key fields state = case Map.lookup (key, scope) 
         Just image -> do
           (maskedFields, masked) <- convertedImageMask (Map.lookup (key, scope) (mappedMattes decoded)) image fields decoded
           fresh <- freshObject masked
-          let fieldsOut = [(name, value) | (name, value) <- maskedFields, name `notElem` ["Length", "Filter", "DecodeParms", "DL", "Decode", "ColorSpace", "BitsPerComponent", "Resources"]] <> [("ColorSpace", P.OName "DeviceCMYK"), ("BitsPerComponent", P.OInt (toInteger (P.imgBits image)))]
+          let fieldsOut = [(name, value) | (name, value) <- maskedFields, name `notElem` ["Length", "Filter", "DecodeParms", "DL", "Decode", "ColorSpace", "BitsPerComponent", "Resources"]] <> [("ColorSpace", painterSpace (figurePainter masked)), ("BitsPerComponent", P.OInt (toInteger (P.imgBits image)))]
           Right (fresh, masked {convertedImages = Map.insert (key, scope) fresh (convertedImages masked), convertedObjects = Map.insert fresh (P.OStream fieldsOut (P.imgData image)) (convertedObjects masked)})
 
 freshObject :: Resources -> Either Text P.ObjNum
@@ -1592,7 +1724,7 @@ finalizeClone _ _ object = Right object
 budgetError :: Text
 budgetError = "PDF 図版の色変換が展開上限を超えます"
 
-stepWith :: Map.Map Color RasterKind -> Maybe RasterKind -> Maybe Space -> Cmyk -> Scan -> (ByteString, [ByteString]) -> Either Text Scan
+stepWith :: Map.Map Color RasterKind -> Maybe RasterKind -> Maybe Space -> Painter -> Scan -> (ByteString, [ByteString]) -> Either Text Scan
 stepWith patterns external resolved swatch (Scan graphics stack kind output budget) (operator, args) = do
   let keep state saved seen bytes = case budget of
         Nothing -> Right (Scan state saved seen [] Nothing)
@@ -1645,6 +1777,7 @@ stepWith patterns external resolved swatch (Scan graphics stack kind output budg
       _ -> Left "PDF 図版のテキスト描画モードが不正です"
     _
       | Just (fills, strokes) <- paintsWith graphics operator -> painted [fillColor graphics | fills] [strokeColor graphics | strokes]
+      | operator == "gs" -> keep graphics stack kind (BC.intercalate "\n" (original : overprintLines swatch))
       | operator `elem` ["Do", "sh", "BI"] -> Left "PDF 図版の画像・Form・シェーディングの色変換は未完了です"
       | otherwise -> same
 
@@ -1825,20 +1958,23 @@ mergeKind previous Unpainted = previous
 mergeKind previous next | previous == next = previous
 mergeKind _ _ = Multicolor
 
-paint :: Cmyk -> Color -> Bool -> ByteString
-paint swatch source isStroke = BC.unwords (map (TE.encodeUtf8 . P.showRationalDigits 8) (inkValues swatch source) <> [if isStroke then "K" else "k"])
+paint :: Painter -> Color -> Bool -> ByteString
+paint painter source isStroke = case painterNames painter of
+  Just (space, _) -> BC.unwords ([space, if isStroke then "CS" else "cs"] <> values <> [if isStroke then "SCN" else "scn"])
+  Nothing -> BC.unwords (values <> [if isStroke then "K" else "k"])
+  where
+    values = map (TE.encodeUtf8 . P.showRationalDigits 8) (inkValues painter source)
 
--- | The four inks that a colour of a converted figure paints.
-inkValues :: Cmyk -> Color -> [Rational]
-inkValues swatch source =
+-- | The inks that a colour of a converted figure paints.
+inkValues :: Painter -> Color -> [Rational]
+inkValues painter source =
   let brightness = case source of
         Gray g -> g
         Rgb r g b | r == g && g == b -> g
         CmykColor a b d e | a == b && b == d -> Color.neutralCmykGrayRaw a e
         Cie _ _ (Just g) -> g
         _ -> 0
-      (c, m, y, k) = Color.tintPercent swatch brightness
-   in [c, m, y, k]
+   in tintInks (painterTint painter) brightness
 
 -- Function-based shadings (root ADR 0425) ---------------------------------
 
@@ -1972,7 +2108,7 @@ cell is scanned like a Form from the initial graphics state; an uncoloured
 one paints the colour given with it; a shading pattern paints its shading
 under its own ExtGState.
 -}
-patternKind :: Cmyk -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> Bool -> Color -> Resources -> Either Text (RasterKind, Resources)
+patternKind :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Graphics -> Bool -> Color -> Resources -> Either Text (RasterKind, Resources)
 patternKind swatch active scope resources current isStroke colour state = do
   (base, key, resolved, found) <- patternOf scope resources colour state
   case (resolved, key) of
@@ -1980,10 +2116,10 @@ patternKind swatch active scope resources current isStroke colour state = do
       patternType <- maybe (Left invalidPattern) (\v -> dereference Set.empty v found) (lookup "PatternType" fields)
       paintType <- maybe (Left invalidPattern) (\v -> dereference Set.empty v found) (lookup "PaintType" fields)
       case (patternType, paintType, base) of
-        (P.OInt 1, P.OInt 2, Just under) -> Right (colorKind under, found)
+        (P.OInt 1, P.OInt 2, Just under) -> Right (colorKind under, noteUnplated ["Tiling Pattern"] found)
         (P.OInt 1, P.OInt 1, Nothing) -> do
           guardForm active k
-          (own, childScope, body, decoded) <- tilingCell k fields found
+          (own, childScope, body, decoded) <- tilingCell k fields (noteUnplated ["Tiling Pattern"] found)
           let cacheKey = (k, childScope, initialGraphics)
           case Map.lookup cacheKey (formSummaries decoded) of
             Just kind -> Right (kind, decoded)
@@ -2003,13 +2139,13 @@ patternKind swatch active scope resources current isStroke colour state = do
       let alpha = if isStroke then strokeAlpha painting else fillAlpha painting
       if alpha == 0
         then Right (Unpainted, analyzed)
-        else Right (shadingKind shading, analyzed {unreplaceableShading = unreplaceableShading analyzed || shadingBlocked shading})
+        else Right (shadingKind shading, noteUnplated (unplatedState painting (not isStroke, isStroke)) analyzed {unreplaceableShading = unreplaceableShading analyzed || shadingBlocked shading})
     _ -> Left invalidPattern
 
 {- | The converted coloured tiling pattern or shading pattern, bound to a
 fresh name in the scope's Pattern resources.
 -}
-convertPattern :: Cmyk -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Color -> Resources -> Either Text (Text, Resources)
+convertPattern :: Painter -> Set.Set P.ObjNum -> Scope -> P.ObjOf P.ObjNum -> Color -> Resources -> Either Text (Text, Resources)
 convertPattern swatch active scope resources colour state = do
   (_, key, resolved, found) <- patternOf scope resources colour state
   (fresh, converted) <- case (resolved, key) of
@@ -2030,7 +2166,11 @@ convertPattern swatch active scope resources colour state = do
         (shading, analyzed) <- analyzeShading shadingValue found
         (object, materialized) <- materialize (convertShading swatch shading) analyzed
         new <- freshObject materialized
-        let dictionaryOut = P.ODict ([(name', v) | (name', v) <- fields, name' /= "Shading"] <> [("Shading", object)])
+        states <- case (painterTint swatch, lookup "ExtGState" fields) of
+          -- the overprint is that of the swatch
+          (Plates _, Just value) -> (\entries -> [("ExtGState", P.ODict [(name', v) | (name', v) <- entries, name' `notElem` ["OP", "op", "OPM"]])]) <$> dictionary value found
+          (_, value) -> Right [("ExtGState", v) | Just v <- [value]]
+        let dictionaryOut = P.ODict ([(name', v) | (name', v) <- fields, name' `notElem` ("Shading" : map fst states)] <> states <> [("Shading", object)])
             cached = maybe id (\k -> Map.insert (k, scope) new) key
         Right (new, materialized {convertedForms = cached (convertedForms materialized), convertedObjects = Map.insert new dictionaryOut (convertedObjects materialized)})
     _ -> Left invalidPattern
@@ -2189,18 +2329,21 @@ rawColor space values = case (space, values) of
 {- | The recoloured shading: a gray one maps the output of its gray value,
 a one-colour one paints the swatch.
 -}
-convertShading :: Cmyk -> ShadingInfo -> P.ObjOf P.ObjNum
-convertShading (c, m, y, k) shading =
-  let replaced = [("ColorSpace", P.OName "DeviceCMYK")] <> [("Function", f) | Just f <- [newFunction]] <> [("Decode", d) | Just d <- [newDecode]] <> [("Background", b) | Just b <- [newBackground]]
+convertShading :: Painter -> ShadingInfo -> P.ObjOf P.ObjNum
+convertShading painter shading =
+  let replaced = [("ColorSpace", painterSpace painter)] <> [("Function", f) | Just f <- [newFunction]] <> [("Decode", d) | Just d <- [newDecode]] <> [("Background", b) | Just b <- [newBackground]]
       kept = [(key, value) | (key, value) <- shadingFields shading, key `notElem` map fst replaced, isNothing (shadingBody shading) || key `notElem` ["Length", "Filter", "DecodeParms", "DL"]]
    in case shadingBody shading of
         Nothing -> P.ODict (kept <> replaced)
         Just body -> P.OStream (kept <> replaced) (fromMaybe body newBody)
   where
-    inks = map Color.percentRatio [c, m, y, k] :: [Rational]
+    inks = tintInks (painterTint painter) 0
+    tintMaps alpha beta = case painterTint painter of
+      Process swatch -> Color.shadingTintMap swatch alpha beta
+      Plates _ -> [(negate (s * alpha), s * (1 - beta)) | s <- inks]
     apply = Color.affine
     grayMaps = case shadingGray shading of
-      Just (S.Gray output alpha beta) | allGray shading -> Just (output, Color.shadingTintMap (c, m, y, k) alpha beta)
+      Just (S.Gray output alpha beta) | allGray shading -> Just (output, tintMaps alpha beta)
       _ -> Nothing
     -- A mesh without a function repeats the samples of one output; its
     -- coordinate Decode pairs stay as written.
