@@ -1,6 +1,6 @@
 # ADR 0862: プレビューのために GHC の実行時の設定を変えない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 

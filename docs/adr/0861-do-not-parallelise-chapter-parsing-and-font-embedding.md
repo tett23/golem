@@ -1,6 +1,6 @@
 # ADR 0861: 章の構文解析と書体の埋め込みを並列にしない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 

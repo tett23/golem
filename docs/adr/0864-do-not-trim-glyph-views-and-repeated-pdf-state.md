@@ -1,6 +1,6 @@
 # ADR 0864: 読まれない GlyphView、PDF の状態の繰り返し、字の収集の回数を単独では減らさない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 

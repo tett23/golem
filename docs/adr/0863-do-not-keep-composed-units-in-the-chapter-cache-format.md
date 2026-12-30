@@ -1,6 +1,6 @@
 # ADR 0863: 組んだ単位を章ごとのキャッシュの書式のまま残さない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 
