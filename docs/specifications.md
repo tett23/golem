@@ -9161,6 +9161,8 @@ notice を出すのは、次のものである。
 - `table` の 0 の字下げ（G03100）
 - `[source]` に `paragraph-separator` を書いていないプロジェクト（G03120）
 - `golem new` が書かずに残した既存の `.gitignore`（G03134）
+- エディションとルートの `manifest.toml` のシートの違い（G03440）
+- エディションと共有するシートの手の調整（G03441）
 - 自動の番号と同じ `@number`（G04007）
 - 本の最後の改ページ（G04008）
 - 本の最後の行アキ（G04009）
@@ -12784,6 +12786,26 @@ LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペ
 スナップショットには文書の本文と版、ディレクトリの項目、プロジェクトと可視シートの一覧を含める。
 クライアントは適用直前にスナップショットを照合し、一致すれば編集を適用し、項目を移す。
 サーバーの要求処理は読み取りだけを行う。
+
+### エディションの選択
+
+LSP の要求 `golem/setPublication` は、プロジェクトを読む出版プロファイルを選ぶ（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+引数は `{ root, publication }` である。
+`root` はプロジェクトのルートの URI、`publication` は出版プロファイルの、ルートからのパスか `null` である。
+結果は `null` で、評価が終わってから返す。
+`root` がその接続のプロジェクトでないときと、`publication` がルートの外を指すときは、`InvalidParams` のエラーを返す。
+
+初めは `null` で、ルートの `manifest.toml` と `style.toml` を使う。
+選んだ後は、diagnostics、補完、参照先を、解決したマニフェストと体裁から求め、設定の誤りは選んだファイルの URI に送る。
+出版プロファイルを解決できなければ、その誤りを出版プロファイルのファイルに送る。
+固定した入力のファイルは読まず、書かない。
+G03440 から G03442 は送らない。
+出版プロファイルと選んだファイルも、`manifest.toml` と `style.toml` と同じく監視し、変われば評価し直す。
+
+名前の変更は、選んだマニフェストとルートの `manifest.toml` のどちらかに載るシートのすべてを書き換える。
+どちらの本にも同じ名前があることは、共通のシートの中の場所で見分ける。
+シートのファイルの移動と名前の変更も、二つのマニフェストと二つの体裁の両方を書き換える。
+どちらでもないエディションに残った古い名前は、そのエディションを組むときのエラーで分かる。
 
 ### 移動し終えたファイルの参照の編集
 
@@ -16597,14 +16619,14 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
 | `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE [--timings-detail]] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
-| `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
+| `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--publication FILE]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json] [--force-print CODE]...` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
 | `golem pdf replace BASE --page N=FILE[:M]... --output OUT [--plates FILE] [--format human\|json]` | 完成した PDF のページを、組版せずにほかの PDF のページに差し替える。「[golem pdf replace](#golem-pdf-replace)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem emet compile FILE --output FILE.wasm` | Emet の入口ファイルが公開する一つのインラインコマンド（`String -> Inlines`）を、ホスト関数を取り込まない Wasm プラグインにコンパイルする（[root ADR 0557](adr/0557-compile-emet-to-wasm-plugins.md)） |
-| `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
+| `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json] [--publication FILE]` | lint を実行する。`--publication` は、選んだマニフェストと体裁で検査する（「[出版プロファイル](#出版プロファイル)」） |
 | `golem fmt [--check] [<file>...]` | 整形する。引数のファイルがないか通常のファイルでなければ G03002 とし、そのファイルを飛ばして残りを整形し、終了コードを 1 とする（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)） |
 | `golem migrate [--rule <名前>]... [--check] [<file>...]`、`golem migrate --list` | 旧記法を、名前の付いた規則で今の記法に書き換える（[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。「[migrate](#migrate)」の節を参照 |
 | `golem lsp` | LSP サーバーを起動する |
@@ -16896,6 +16918,7 @@ PDF と隣のファイルの名前は `build` の中と同じなので、`plates
 `.gitignore` は、無いときだけ Golem が書く。
 
 出力ごとに、prod の新しいものから 3 件、dev の新しいものから 1 件を残し、ほかは消す。
+[エディション](#エディション) の控えは `.golem/kept-pdf/editions/<名前>/` の下に同じ形で置き、エディションごとに数える（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
 同じプロファイルの最も新しい控えと、PDF と隣のファイルのバイト列がすべて等しければ、控えを足さない。
 名前が `.` で始まるファイル（Finder の `.DS_Store` など）は比べない。
 
@@ -17681,9 +17704,9 @@ C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりう�
 ### 出版プロファイル
 
 出版プロファイルは、同じレーベルやシリーズの本で判型や体裁を共通にしながら、本ごと、作業ごと、著者ごとに入力を選ぶための TOML のファイルである（[root ADR 0664](adr/0664-publication-profiles.md)）。
-`golem build --publication FILE` と `golem preflight --publication FILE` で指定する。
+`golem build`、`golem preflight`、`golem check`、`golem lint` の `--publication FILE` で指定する。
 `FILE` は作業ディレクトリからのパスである。
-指定しなければ、プロジェクトの `style.toml` と `preflight.toml` をそのまま読む。
+指定しなければ、プロジェクトの `manifest.toml`、`style.toml`、`preflight.toml` をそのまま読む。
 
 ファイルは版 1 の形で、`version`、`[selection]`、`[profiles.<ID>]` の三つのキーだけを持つ。
 
@@ -17736,6 +17759,8 @@ ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
 | `lint` | 校正の設定のファイルのパス | 設定の全体 |
 | `extensions` | パスの配列 | 一覧の全体 |
 | `regex` | 段落スタイルの名前ごとの規則の配列 | 段落スタイルごと |
+| `manifest` | マニフェストのファイルのパス | `manifest.toml` の全体 |
+| `output` | [エディション](#エディション) の名前 | 名前 |
 
 パスはどれもプロジェクトのルートからの相対パスで、無いファイル、リンクでルートの外に出るファイル、TOML として読めない体裁のファイルは G03422 とする。
 `style` のファイルは `style.toml` の代わりに読むので、その中のパスも `style.toml` と同じくルートからの相対パスである。
@@ -17747,7 +17772,8 @@ ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
 `trim`、`style`、`fonts`、`regex` のどれも書いた層が無ければ、プロジェクトの `style.toml` をそのまま読む。
 `preflight` を書いた層があれば、`golem preflight` はそのファイルを規則として読み、無ければ `--rules` を付けないときと同じに読む。
 `--publication` と `--rules` を一緒に付けると使い方の誤りで、終了コードは 2 になる。
-`golem build` の `--snapshot-stdin` とも一緒に使えない。
+`golem build` の `--snapshot-stdin` とは一緒に使える（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+標準入力の `files` にあれば、出版プロファイルのファイルと、それが指すマニフェストと体裁も、未保存の中身で読む。
 
 `locked` に書いたキーは、後の層で値を変えると G03421 で拒む。
 同じ値を書き直すのは変更ではない。
@@ -17759,7 +17785,12 @@ ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
 Golem は組版の中で校正のツールを動かさず、ktav のカタログも更新しない。
 `extensions` の一覧を組版に渡すことと ABI の記録、外部の校正に lint と原稿のハッシュを渡すことは、[ロードマップ](roadmap.md) の「出版プロファイルの残り」に載せている。
 
-解決した入力は、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
+`golem build` と `golem preflight` は、解決した入力を、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
+`output` のある出版プロファイルでは、ファイルの名前を `<出版プロファイルの幹>.edition.lock.json` とする（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+`editions/bunko.toml` なら `editions/bunko.edition.lock.json` になり、一つのフォルダーに出版プロファイルをいくつ置いても、固定した入力を取り合わない。
+以下の `publication.lock.json` についての決まりは、この名前のファイルにも当てはまる。
+`golem check`、`golem lint`、`--snapshot-stdin` のビルドは、編集の途中で何度も動かすので、固定した入力のファイルを読まず、書かない。
+
 `publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
 `files` には、解決したリソースのファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
@@ -17778,8 +17809,82 @@ G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.j
 
 #### 出版 CI イメージの共通実行手順
 
+#### エディション
+
+一つの原稿から出す別々の本を**エディション**と呼ぶ（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+単行本を先に出し、解説を足して判型を変えた文庫を後から出す場合が当たる。
+エディションは、`output` を持つ出版プロファイルとして、一つに一つのファイルで書く。
+
+```toml
+# editions/bunko.toml
+version = 1
+
+[selection]
+book = "bunko"
+
+[profiles.bunko]
+kind = "book"
+manifest = "editions/bunko-manifest.toml"
+style = "editions/bunko-style.toml"
+preflight = "editions/bunko-preflight.toml"
+output = "bunko"
+```
+
+`manifest` と `style` のファイルは、それぞれ一つの完結したファイルであり、ほかのファイルを継承したり、差分だけを書いたりはできない。
+選んだマニフェストの中のパスも、プロジェクトのルートから読む。
+`output` の名前は、名前付き PDF の名前と同じ形で、同じ予約名を拒む（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md)）。
+`output` だけを書いて、`manifest.toml` を共有してもよい。
+
+次の指定は G03420 で拒み、何も書かない。
+
+- 解決した結果に `manifest` があり、`output` が無い。
+- `output` の名前が、書ける形でない。
+- `manifest` が、ルートの `manifest.toml` でない `manifest.toml` という名前のファイルを指す。そのディレクトリが別のプロジェクトとして扱われるためである。
+
+エディションのビルドは、次の場所に書く。
+
+| 書くもの | `output` が無いとき | `output = "bunko"` |
+| --- | --- | --- |
+| ターゲットごとの出力 | `build/<ターゲット>/` | `build/editions/bunko/<ターゲット>/` |
+| 名前付き PDF、ゲラ、強制出力 | `build/pdf-outputs/`、`build/galley/`、`build/pdf-forced/` | `build/editions/bunko/` の同じ名前のフォルダー |
+| [書き出せた PDF の控え](#書き出せた-pdf-の控え) | `.golem/kept-pdf/` | `.golem/kept-pdf/editions/bunko/` |
+
+消すのも、このフォルダーの、書くターゲットの分だけである。
+エディションのビルドは、成功しても失敗しても、`build/` のほかのファイルを変えない。
+
+`build/editions/<名前>/edition.json` には、書いた出版プロファイルの、ルートからのパスを `publication` に記録する。
+違う出版プロファイルが同じ名前に書こうとしたら、組む前に G03443 で止め、二つのパスを示す。
+出版プロファイルの名前を変えたときは、そのフォルダーを消して組み直す。
+
+ルートの `manifest.toml` とエディションのマニフェストの両方の `chapters` に載るシートが、共通の原稿である。
+片方だけに載るシートは、その本だけのものである。
+目次、索引、相互参照は、選んだマニフェストのシートだけから決まり、別のエディションの組みの結果は使わない。
+共通のシートが、選んだマニフェストに無いシートのラベルを参照していれば、未定義のラベルのエラーになる。
+
+エディションを読むコマンドは、選んだマニフェストをルートの `manifest.toml` と比べ、次の三つを知らせる。
+エディションどうしは比べず、ルートの `manifest.toml` で組むときは何も出さない。
+ルートの `manifest.toml` を読めないときも出さない。
+
+| コード | 重大度 | 知らせること | 出すコマンド |
+| --- | --- | --- | --- |
+| G03440 | notice | 片方だけに載るシートと、共通のシートの順の違い | `build`、`check`、`preflight` |
+| G03441 | notice | 共通のシートに手で入れた調整の数と、最初の位置。シートごとに一つ | `build`、`check` |
+| G03442 | 警告 | `metadata.id` がルートの `manifest.toml` と同じ | `build`、`check`、`preflight` |
+
+G03441 は、`@page-break`、`@column-break`、`@page-lines`、`@need-lines`、`@no-page-break` を数える。
+`[aki …]`、文字スタイルの `tracking`、`@blank-line`、`@columns` は、体裁として決めた指定と区別できないので数えない。
+ルートと同じマニフェストを使うエディションでは、出るのは G03441 だけである。
+
+エディションのマニフェストと体裁の誤りは、`manifest.toml` や `style.toml` ではなく、選んだファイルのパスと位置に出る。
+`trim`、`fonts`、`regex` で上書きした値の誤りは、体裁のファイルにその値があれば、その位置に出る。
+`golem preflight` の赤字の検査は、`manifest` のあるエディションでは、選んだマニフェストのシートの赤字だけを数える（[赤字の検査](#赤字の検査)）。
+言語サーバーでは、`golem/setPublication` でエディションを選ぶ（「[エディションの選択](#エディションの選択)」）。
+
+#### 出版 CI の実行部
+
 公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
 出版プロファイルの隣または作業領域のルートに `suite.lock.toml` があるときは、各工程の前に `golem suite-lock verify --lock <path>` を実行してロックの妥当性を確かめる。
+`output` のある出版プロファイルでは、固定した入力を `<出版プロファイルの幹>.edition.lock.json` から読み、PDF と EPUB を `build/editions/<名前>/` から取る（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
 実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
 いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
 GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
@@ -18032,6 +18137,8 @@ PDF とページ情報を作れないときも、読めるチケットを検査�
 
 検査の対象は本全体で、表示中の章、担当者、ゲラに出した範囲に限らない。
 `.golem/redlines/` が無い本は赤字なしとする。
+`manifest` のある [エディション](#エディション) では、選んだマニフェストのシートと、そこから読むファイルの赤字だけを数える（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+どの原稿の赤字か分からないチケットは、エディションでも数える。
 `.golem/redlines/` 自体がリンクかディレクトリでないとき、一覧を読めないとき、一覧にリンク、ディレクトリ、拡張子が `.json` でないファイル、読めないファイルがあるときは、それぞれを G09116 にし、空とはみなさない。
 チケットはパスの UTF-8 の順に検査するので、ファイルを書いた順や列挙の順で diagnostics は変わらない。
 Git の履歴、システム時計、ログイン名、ファイルの更新日時は読まない。
