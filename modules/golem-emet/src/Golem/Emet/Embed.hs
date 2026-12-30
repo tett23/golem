@@ -1316,7 +1316,7 @@ parserInitLock :: MVar Bool
 parserInitLock = unsafePerformIO (newMVar False)
 
 {-# NOINLINE globalParserState #-}
-globalParserState :: IORef (Maybe (PGInterp.Interpreter, Maybe FilePath, IORef (Map ByteString (Int, ByteString))))
+globalParserState :: IORef (Maybe (Maybe PGInterp.Interpreter, Maybe FilePath, IORef (Map ByteString (Int, ByteString))))
 globalParserState = unsafePerformIO (newIORef Nothing)
 
 sha256Hex :: ByteString -> String
@@ -1367,10 +1367,14 @@ hsParseCallback srcPtr srcLen outPtr outLen = do
       poke outPtr nullPtr
       poke outLen 0
       pure 2
-    Just (ip, mCacheDir, cstCache) -> inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen
+    Just (mInterp, mCacheDir, cstCache) -> inProcessParser mInterp mCacheDir cstCache srcPtr srcLen outPtr outLen
 
-inProcessParser :: PGInterp.Interpreter -> Maybe FilePath -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
-inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
+{- | Answers from the memory or the disk when it can. The interpreter is a thunk
+that prepares the grammar of emet, and only a source without a kept tree
+needs it.
+-}
+inProcessParser :: Maybe PGInterp.Interpreter -> Maybe FilePath -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
+inProcessParser mInterp mCacheDir cstCache srcPtr srcLen outPtr outLen = do
   if srcPtr == nullPtr
     then pure 2
     else do
@@ -1384,10 +1388,12 @@ inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
             Nothing -> pure Nothing
           res <- case diskHit of
             Just cached -> pure cached
-            Nothing -> do
-              let parsed = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
-              for_ mCacheDir (\dir -> writeDiskCst dir bs parsed)
-              pure parsed
+            Nothing -> case mInterp of
+              Nothing -> pure (2, BS.empty)
+              Just ip -> do
+                let parsed = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+                for_ mCacheDir (\dir -> writeDiskCst dir bs parsed)
+                pure parsed
           when (Map.size cache < 2048) $ do
             let !key = BS.copy bs
             atomicModifyIORef' cstCache (\m -> if Map.size m < 2048 then (Map.insert key res m, ()) else (m, ()))
@@ -1417,19 +1423,19 @@ ensureInProcessParser = do
           (_, gramBytes) <- callOutBytes (\p l c -> c_grammarSource p l c >> pure 0)
           case TE.decodeUtf8' gramBytes of
             Left _ -> pure (False, False)
-            Right gramTxt ->
-              case PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a) of
-                Left _ -> pure (False, False)
-                Right ip -> do
-                  mCacheDir <- resolveCstCacheDir gramBytes
-                  cstCache <- newIORef Map.empty
-                  writeIORef globalParserState (Just (ip, mCacheDir, cstCache))
-                  rc <- c_setParserCallback c_hsParseCallback
-                  if rc == 0
-                    then pure (True, True)
-                    else do
-                      writeIORef globalParserState Nothing
-                      pure (False, False)
+            Right gramTxt -> do
+              let mInterp =
+                    either (const Nothing) Just $
+                      PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a)
+              mCacheDir <- resolveCstCacheDir gramBytes
+              cstCache <- newIORef Map.empty
+              writeIORef globalParserState (Just (mInterp, mCacheDir, cstCache))
+              rc <- c_setParserCallback c_hsParseCallback
+              if rc == 0
+                then pure (True, True)
+                else do
+                  writeIORef globalParserState Nothing
+                  pure (False, False)
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do
