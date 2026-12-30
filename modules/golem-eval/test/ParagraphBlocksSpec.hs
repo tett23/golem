@@ -135,7 +135,7 @@ tests =
         codes c (withFunctions "@style body\n@sample.empty\n") @?= ["G02046"],
       testCase "root ADR 0473 I5: unknown and bodyless commands never get G01031" $ do
         assertBool "unknown has no G01031" ("G01031" `notElem` codes ctx "@not-a-command\n:::\nAlpha\n:::\n")
-        codes ctx "@toc\n:::\nAlpha\n:::\n" @?= ["G02123"],
+        codes ctx "@index\n:::\nAlpha\n:::\n" @?= ["G02123"],
       testCase "root ADR 0473 I5: an unclosed single-block fence gets G01030 alone" $
         mapM_ (\ending -> codes ctx ("@style body\n:::\nAlpha" <> ending) @?= ["G01030"]) ["\n", "\n\n\n", "\n  \n\n"],
       testCase "root ADR 0473 I5: a rejected style never gets redundant-fence info" $

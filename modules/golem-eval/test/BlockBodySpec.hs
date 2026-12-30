@@ -253,7 +253,7 @@ tocTests =
         held "@toc\n段落\n" @?= ([Nothing, Nothing], ["G02011"])
         held "@toc\n@style quote\n段落\n" @?= ([Nothing, Nothing], []),
       testCase "root ADR 0850: a body without a block is G02010 once, and @toc puts out nothing" $
-        forM_ ["@toc\n:::\n:::\n", "@toc\n:::\n@set a = 1\n:::\n"] $
+        forM_ ["@toc\n:::\n:::\n", "@toc\n:::\n@set a = 1\n\n:::\n"] $
           \s -> held s @?= ([], ["G02010"]),
       testCase "root ADR 0850: two indented blocks need ::: lines, as in any body" $
         held "@toc\n  一\n\n  二\n" @?= ([], ["G02290"]),
@@ -261,7 +261,7 @@ tocTests =
         codes ctx "@toc depth=9\n:::\n一\n:::\n" @?= ["G02025"],
       testCase "root ADR 0850: breaks and blank lines stand in the body as at the top of the file, not in a list" $ do
         held "@toc\n:::\n一\n\n@page-break\n\n@blank-line 1\n\n二\n:::\n" @?= ([Just (2, 4)], [])
-        held "- @toc\n  :::\n  一\n\n  @page-break\n  :::\n" @?= ([Nothing], ["G02059"]),
+        held "- @toc\n  :::\n  一\n\n  @page-break\n\n  :::\n" @?= ([Nothing], ["G02059"]),
       testCase "root ADR 0850: blank lines written in a row in the body are one" $
         held "@toc\n:::\n一\n\n@blank-line 1\n\n@blank-line 2\n\n二\n:::\n" @?= ([Just (2, 3)], ["G02094"]),
       testCase "root ADR 0850: a function listed over @toc still takes the body and the next block" $
