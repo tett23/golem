@@ -1,0 +1,13 @@
+%module Golem.Highlight.Grammar.Sql
+%import Kinds.hpeg
+
+%{
+import Data.Text (Text)
+import Golem.Highlight.Token
+}%
+
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<.>

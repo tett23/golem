@@ -1,0 +1,98 @@
+cabal-version:      3.0
+name:               golem-highlight
+version:            0.1.0
+synopsis:           The colours of code for Golem, from peg-hs grammars
+license:            MIT
+author:             tett23
+maintainer:         tett23@gmail.com
+category:           Text
+build-type:         Simple
+
+common warnings
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+
+library
+  import:           warnings
+  -- An eighth of the size of -O1 and a twentieth of its time to compile, for
+  -- at most twice the time to run (root ADR 0856).
+  ghc-options:      -O0
+  hs-source-dirs:   src
+  exposed-modules:  Golem.Highlight
+  other-modules:    Golem.Highlight.Grammar.C
+                    Golem.Highlight.Grammar.CSharp
+                    Golem.Highlight.Grammar.Cpp
+                    Golem.Highlight.Grammar.Css
+                    Golem.Highlight.Grammar.Diff
+                    Golem.Highlight.Grammar.Go
+                    Golem.Highlight.Grammar.Haskell
+                    Golem.Highlight.Grammar.Html
+                    Golem.Highlight.Grammar.Java
+                    Golem.Highlight.Grammar.JavaScript
+                    Golem.Highlight.Grammar.Json
+                    Golem.Highlight.Grammar.Kotlin
+                    Golem.Highlight.Grammar.Lua
+                    Golem.Highlight.Grammar.Markdown
+                    Golem.Highlight.Grammar.Php
+                    Golem.Highlight.Grammar.PowerShell
+                    Golem.Highlight.Grammar.Python
+                    Golem.Highlight.Grammar.Ruby
+                    Golem.Highlight.Grammar.Rust
+                    Golem.Highlight.Grammar.Shell
+                    Golem.Highlight.Grammar.Sql
+                    Golem.Highlight.Grammar.Tex
+                    Golem.Highlight.Grammar.Toml
+                    Golem.Highlight.Grammar.TypeScript
+                    Golem.Highlight.Grammar.Xml
+                    Golem.Highlight.Grammar.Yaml
+                    Golem.Highlight.Token
+  build-depends:
+    , base          >=4.20 && <4.21
+    , containers    >=0.6  && <0.8
+    , peg-runtime
+    , text          >=2.0  && <2.2
+  default-language: GHC2021
+
+test-suite golem-highlight-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:
+    CSharpSpec
+    CSpec
+    CppSpec
+    CssSpec
+    DiffSpec
+    GoSpec
+    HaskellSpec
+    HtmlSpec
+    InvariantsSpec
+    JavaScriptSpec
+    JavaSpec
+    JsonSpec
+    KotlinSpec
+    LuaSpec
+    MarkdownSpec
+    PhpSpec
+    PowerShellSpec
+    PythonSpec
+    RubySpec
+    RustSpec
+    ShellSpec
+    SqlSpec
+    Support
+    TexSpec
+    TomlSpec
+    TypeScriptSpec
+    XmlSpec
+    YamlSpec
+  build-depends:
+    , base
+    , golem-highlight
+    , hedgehog       >=1.4 && <1.6
+    , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4 && <1.5
+    , tasty-hunit    >=0.10 && <0.11
+    , text
+  default-language: GHC2021
