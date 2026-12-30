@@ -7,6 +7,7 @@ module PlatesSpec (tests, viewWith) where
 import Control.Monad (replicateM)
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Length (Sp (..))
@@ -125,7 +126,7 @@ g09020Tests =
     "G09020"
     [ testCase "root ADR 0837 I5: G09117 is one per declared plate that no page paints, an error in print and basic and off in screen and none" $ do
         let view = (viewWith [] [] []) {vwSpotRoles = Map.fromList [("Gold", "foil"), ("Silver", "spot"), ("White", "white")], vwPaintedPlates = Set.fromList ["Silver", "All"]}
-            screen = maybe noneRules id (lookup "screen" builtinRules)
+            screen = fromMaybe noneRules (lookup "screen" builtinRules)
             expected = [("G09117", Error, styleSpan, "どのページも塗らない版があります: " <> name, [("colorant", FactText name)]) | name <- ["Gold", "White"]]
         [map described (only "G09117" (check rules view)) | rules <- [printRules, basicRules, screen, noneRules]] @?= [expected, expected, [], []]
         only "G09117" (check printRules view {vwSpotRoles = Map.empty}) @?= [],

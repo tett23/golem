@@ -7,6 +7,7 @@ module PdfColorPlatesSpec (pdfColorPlatesTests) where
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Golem.Doc.Drawing (PrintInks (..))
 import Golem.Pdf qualified as P
@@ -42,7 +43,7 @@ pdfColorPlatesTests =
     testCase "root ADR 0837 I1: a colour key mask is a stencil, not a soft mask" $ do
       let image = P.OStream (imageFields 2 1 <> [("Mask", P.OArr (map P.OInt [255, 255]))]) (BS.pack [0, 255])
       p <- plated gold (page "/Im Do" [("XObject", P.ODict [("Im", P.ORef 1)])] [(1, image)])
-      let images = [fields | (key, P.OStream fields _) <- P.ipObjects p, key < 0, lookup "ColorSpace" fields /= Nothing]
+      let images = [fields | (key, P.OStream fields _) <- P.ipObjects p, key < 0, isJust (lookup "ColorSpace" fields)]
       map (lookup "SMask") images @?= [Nothing]
       [bytes | fields <- images, Just (P.ORef key) <- [lookup "Mask" fields], (key', P.OStream stencil bytes) <- P.ipObjects p, key == key', lookup "ImageMask" stencil == Just (P.OBool True)] @?= [BS.pack [0x40]],
     testCase "root ADR 0837 I1: what plates cannot have is named for a figure of one colour, and left alone in one of many" $ do

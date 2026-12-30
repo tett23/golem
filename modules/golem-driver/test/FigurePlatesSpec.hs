@@ -13,6 +13,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.List (isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isNothing)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -176,7 +177,7 @@ tikzPlates =
     testCase "root ADR 0837 I1: a mix of plates with a process colour, or an opacity under 1, is G08160 and no PDF" $
       forM_ ["\\fill[gold!50!black] (0,0) rectangle (1,1);", "\\fill[gold,opacity=0.5] (0,0) rectangle (1,1);", "\\fill[gold!50!varnish] (0,0) rectangle (1,1);"] $ \line -> do
         p <- printed (plateStyle Nothing) (tikz [line]) []
-        assertBool "no PDF" (maybe True (const False) (pView p))
+        assertBool "no PDF" (isNothing (pView p))
         case messagesOf "G08160" (pDiagnostics p) of
           [m] -> assertBool (T.unpack m) ("P gold" `T.isInfixOf` m && "gold" `T.isInfixOf` m)
           other -> assertFailure (show (line, other, pDiagnostics p)),
@@ -226,7 +227,7 @@ figurePlates =
       pdf <- buildPdf (plateStyle (Just "both")) (figuresOf ["c.png"]) (filesOf [("c.png", grayPng)])
       streams <- inflateAll pdf
       -- the gold of both is half: 128, 85, 43, 0 of 255 beside 255, 170, 85, 0
-      assertBool "samples" (any (`elem` streams) [BS.pack [128, 255, 85, 170, 43, 85, 0, 0]])
+      assertBool "samples" (BS.pack [128, 255, 85, 170, 43, 85, 0, 0] `elem` streams)
       assertBool "DeviceN" ("/DeviceN" `BS.isInfixOf` pdf),
     testCase "root ADR 0837 I1: a figure in one colour has the overprint of its swatch" $
       forM_ [("a.svg", graySvg), ("b.pdf", grayPdf), ("c.png", grayPng)] $ \file -> do
@@ -238,7 +239,7 @@ figurePlates =
           files = [("p.png", clearPng), ("q.pdf", clear), ("r.pdf", multiply), ("s.pdf", tilingPdf)]
       forM_ files $ \file -> do
         p <- printed (plateStyle (Just "gold")) (figuresOf [fst file]) (filesOf [file])
-        assertBool "no PDF" (maybe True (const False) (pView p))
+        assertBool "no PDF" (isNothing (pView p))
         case [d | d <- pDiagnostics p, diagCode d == DiagnosticCode "G08160"] of
           [d] -> do
             assertBool (show d) (all (`T.isInfixOf` diagMessage d) [fst file, "P gold", "gold!50"])
@@ -251,7 +252,7 @@ figurePlates =
       let files = [("a.svg", graySvg), ("b.pdf", grayPdf), ("c.png", grayPng), ("m.svg", redBlueSvg), ("n.pdf", redBluePdf), ("o.png", redBluePng)]
       p <- printed (plateStyle (Just "gold")) (figuresOf (map fst files <> ["m.svg"])) (filesOf files)
       v <- viewOf p
-      let kept = [name | name <- ["m.svg", "n.pdf", "o.png", "m.svg"]]
+      let kept = ["m.svg", "n.pdf", "o.png", "m.svg"]
           warned = [name | m <- messagesOf "G08161" (pDiagnostics p), (name, _) <- files, ("images/" <> name) `T.isSuffixOf` m]
       sort warned @?= sort kept
       vwPaintedPlates v @?= Set.singleton "P gold"
@@ -281,7 +282,7 @@ plateRules =
     testCase "root ADR 0837 A1, A2: golem preflight passes the plate of a TikZ picture, and stops on its name without the picture" $ do
       let style = horizontalStyle <> "\n[color.swatches.gold]\nplates = { \"P gold\" = 65535 }\noverprint-fill = false\noverprint-stroke = false\n\n[[plate]]\nname = \"P gold\"\nrole = \"foil\"\ncmyk = [0, 19660, 52428, 0]\n"
       drawn <- printed style ("一\n\n" <> tikz ["\\fill[gold] (0,0) rectangle (3,3);"]) []
-      platePaints <$> viewOf drawn >>= (@?= [("f", PsSeparation "P gold", ["1"])])
+      viewOf drawn >>= (@?= [("f", PsSeparation "P gold", ["1"])]) . platePaints
       messagesOf "G09117" (pDiagnostics drawn) @?= []
       empty <- printed style "一\n" []
       [(diagSeverity d, diagMessage d) | d <- pDiagnostics empty, diagCode d == DiagnosticCode "G09117"] @?= [(Error, "どのページも塗らない版があります: P gold")],

@@ -67,7 +67,7 @@ tests =
         let gold = OArr [OName "Separation", OName "P#20gold", OName "DeviceCMYK", ORef 99]
             two = OArr [OName "DeviceN", OArr [OName "Gold", OName "Silver"], OName "DeviceCMYK", ORef 99]
             exponential c0 c1 = ODict [("FunctionType", OInt 2), ("C0", OArr (map OInt c0)), ("C1", OArr (map OInt c1))]
-            image space bytes = OStream [("Subtype", OName "Image"), ("ColorSpace", space), ("BitsPerComponent", OInt 8)] bytes
+            image space = OStream [("Subtype", OName "Image"), ("ColorSpace", space), ("BitsPerComponent", OInt 8)]
             shading c0 c1 = ODict [("ColorSpace", two), ("Function", ODict [("FunctionType", OInt 3), ("Functions", OArr [exponential c0 c1, exponential c1 c0])])]
             resources =
               [ ("ColorSpace", ODict [("G", gold), ("T", two)]),

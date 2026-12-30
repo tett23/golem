@@ -255,7 +255,7 @@ main =
               drawn expr =
                 either
                   (map (Left . tdCode))
-                  (\fig -> concat [[Right (inks c) | PathItem p <- tfItems fig, c <- concatMap (foldMap pure) [tpFill p, tpStroke p]], [Right (inks (tlColor l)) | LabelItem l <- tfItems fig]])
+                  (\fig -> [Right (inks c) | PathItem p <- tfItems fig, c <- concatMap (foldMap pure) [tpFill p, tpStroke p]] <> [Right (inks (tlColor l)) | LabelItem l <- tfItems fig])
                   (platedCompile ("\\filldraw[" <> expr <> "] (0,0) rectangle (1,1); \\node[" <> expr <> "] at (3,3) {A};"))
               on expr want = (expr, drawn expr) @?= (expr, replicate 3 (Right want))
               no = (False, False, 0)
