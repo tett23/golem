@@ -29,7 +29,7 @@ import GHC.Conc (par)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
-import Golem.Preflight.PageRuns (pageRuns, runCount)
+import Golem.Preflight.PageRuns (bodyLines, pageRuns, runCount)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex, offsetToUtf16LineCol)
 import Golem.Syntax.Sha256 (sha256)
@@ -69,11 +69,11 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       ([], _) -> []
       (a, b) -> a : chunksOf n b
     -- each page with the ids of its first run and of its lines, numbered on from those of the pages before it
-    numbered = snd (mapAccumL numberPage (0, 0) (zip [1 ..] (zip frames bodyLines)))
+    numbered = snd (mapAccumL numberPage (0, 0) (zip [1 ..] (zip frames lineOrder)))
     numberPage (first, firstLine) (n, (f, ls)) =
       ((first + runCount (pfRuns f), firstLine + length ls), NumberedPage f n first (IntMap.fromList (zip ls [firstLine ..])))
     -- the lines of each page with a run of the body, in the order of their first such runs
-    bodyLines = map (nubInt . map srLine . filter ((== RoleBody) . srRole) . pageRuns . pfRuns) frames
+    lineOrder = map (nubInt . bodyLines . pfRuns) frames
     nubInt = go IntSet.empty
       where
         go _ [] = []
