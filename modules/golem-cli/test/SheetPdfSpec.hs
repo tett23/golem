@@ -241,8 +241,8 @@ pagesOf path = do
         J.Object o -> J.Object (foldr (KeyMap.delete . Key.fromText) o ks)
         v -> v
   pure
-    [ (without ["firstRunByColumn"] page, [without ["id", "lineId", "page"] r | r <- items "runs", at ["page"] r == Just (J.Number n)])
-    | (n, page) <- zip [1 ..] (items "pages")
+    [ (without ["firstRunByColumn"] page, [without ["id", "lineId", "page"] r | r <- items "runs", at ["page"] r == Just (J.toJSON n)])
+    | (n, page) <- zip [1 :: Int ..] (items "pages")
     ]
 
 -- | Whether a run has a place in a sheet.
