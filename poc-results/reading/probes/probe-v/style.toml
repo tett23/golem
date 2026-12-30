@@ -1,0 +1,137 @@
+[page]
+size = "A5"
+bleed = "3mm"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "9.5pt"
+characters = 50
+lines = 18
+line-pitch = "16.5pt"
+position = { top = "20mm", gutter = "18mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSansPro-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSansPro.txt"
+
+# PROTOTYPE: the math font as the Latin face of the role "math"
+[fonts.math]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/STIX2Math.otf"
+latin-license = "fonts/LICENSE-STIX.txt"
+
+[headings.1]
+number = "第{n}章"
+font = "heading"
+size = "1.5zw"
+page-break = "recto"
+rule-after = { weight = "0.4pt", space-before = "0.5zw" }
+
+[headings.2]
+number = "{1}.{n}"
+font = "heading"
+size = "1.15zw"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+# 定理のような段落：行頭の「定理 1.2」などを太字にし、字下げする
+[paragraph-styles.theorem]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.definition]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.proposition]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.lemma]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.corollary]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.example]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.proof]
+first-line-indent = "0zw"
+indent = "1zw"
+
+[paragraph-styles.title]
+first-line-indent = "0zw"
+align = "center"
+font = "heading"
+
+[paragraph-styles.subtitle]
+first-line-indent = "0zw"
+align = "center"
+
+[figures]
+align = "center"
+
+# 柱とノンブルの段落：小口の側に寄せる
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "right"
+
+# 柱とノンブルを並べるフレーム：版面のすぐ上に、版面と同じ幅で置く
+[frames.header]
+x = "18mm"
+y = "11.6mm"
+width = "113.95mm"
+height = "5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
+[masters.body]
+frames = ["header"]
+running-head = { position = "frame", content = ["{heading.1.number?}　{heading.1.short}"] }
+folio = { position = "frame", format = "{n}" }
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+[color.swatches.ink]
+cmyk = [0, 0, 0, 100]
+
+[color.swatches.blue]
+cmyk = [0, 0, 0, 70]
+
+[color.swatches.red]
+cmyk = [0, 0, 0, 40]
+
+# PROTOTYPE: theorem-like paragraph styles, numbered per chapter on one counter
+[theorems.definition]
+name = "定義"
+[theorems.theorem]
+name = "定理"
+[theorems.proposition]
+name = "命題"
+[theorems.lemma]
+name = "補題"
+[theorems.corollary]
+name = "系"
+[theorems.example]
+name = "例"
+[theorems.proof]
+name = "証明"
+numbered = false
+qed = true

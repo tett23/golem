@@ -1,0 +1,44 @@
+# 読み上げの[ruby しけん: 試験]
+
+見る目[ruby さみだれ: 五月雨]と[ruby とう: 東][ruby きょう: 京]と[ruby とうきょう other=Tokyo: 東京]と[ruby [kenten: とう]: 東]、お[ruby とう: 父]さん。
+[kenten: 強調する語]と[kenten shape=circle: 丸の語]と[strong: 太い字 bold office]と[italic: 傾き em]、[dakuten: あ]と[dakuten: ン]、か゚き゚。
+
+縦中横は本当か[tcy: !?]、[tcy: 12]月[tcy: 31]日、[number-text 10 style=tcy]個、正立は[upright: ABC]、割注は[warichu: 小さい注記がここに入る]の後。
+
+合字は office、ffi、ffl、fine、difficult、waffle、flight、efficient であり、和文の中の offices も同じ。[code: code ffi -> x]と、[link "https://example.com/": 外の頁]も置く。
+
+同じ字形の字は、一と⼀、人と⼈、ÅとÅ、ΩとΩ、μとµ、日と⽇、 の後。異体字は葛󠄀と葛、辻󠄁と辻、﨑と崎。
+結合文字は é、ǟ、ñ、[lang en: Lorem].
+
+脚注がある[note: 同じ入力から[ruby おな: 同]じ出力を得る [math: x^2] の efficient な性質。]。次の脚注[note: 二つ目の注は office と[kenten: 強調]を含み、行をまたぐほどに長い本文を持っていて、折り返しも起きる。]も置く。
+
+数式は [math: \sum_{i=1}^{n} x_i^2 = \frac{a+b}{\sqrt{c}}] と [math: K[X]] である。
+
+@math
+```tex
+\int_0^1 \frac{f(x)}{g(x)}\,dx = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+```
+
+in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity を続けて in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity と in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity と in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity と in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity と書く。
+
+The international organization of the characteristically incomprehensible administration, notwithstanding extraordinary circumstances, demonstrated unquestionable responsibility; furthermore, the well-known self-sufficient representatives communicated straightforwardly and enthusiastically about efficient offices and difficult configurations.
+
+- 項目の一つ目。[tcy: 1]番
+- 項目の[ruby ふた: 二]つ目 office
+
+1. 番号の一つ目
+2. 番号の二つ目
+
+| 形式 | 用途 |
+|---|---:|
+| PDF ffi | [ruby いんさつ: 印刷] |
+| EPUB | 12.5 |
+
+@figure images/a.png alt="試験の図の代替テキスト"
+  図のキャプション、office と[ruby ず: 図]。
+
+```haskell
+main = print "ffi" -- 注釈
+```
+
+最後の段落。空白  二つ、（括弧）「鉤」……――と、句読点、。
