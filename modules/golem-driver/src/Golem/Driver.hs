@@ -2276,6 +2276,8 @@ htmlConfig dev embed e book missing bib resolver =
       hcFigureCaptionGap = case stFigureCaptionGap style of
         Abs x -> WidthLength x
         Zw r -> WidthZw r,
+      -- [figures] align for the figures that do not write their own (root ADR 0641)
+      hcFigureAlign = fromMaybe FigCaptionStart (lookup (stFigureAlign style) figureCaptionAlignNames),
       hcFigureNumberStyle = stFigureNumberStyle style,
       hcFigureTitleStyle = stFigureTitleStyle style,
       hcIndexSectionHeadings = indexSectionHeadings style,

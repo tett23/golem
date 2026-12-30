@@ -169,6 +169,8 @@ data HtmlConfig = HtmlConfig
     hcFigureCaptionPosition :: !FigureCaptionPosition,
     hcFigureCaptionAlign :: !(Maybe FigureCaptionAlign),
     hcFigureCaptionGap :: !FigureWidth,
+    -- | [figures] align: the alignment of the image of a figure that does not write its own (root ADR 0641)
+    hcFigureAlign :: !FigureCaptionAlign,
     -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
     hcFigureNumberStyle :: !(Maybe Text),
     hcFigureTitleStyle :: !(Maybe Text),
@@ -1075,7 +1077,7 @@ blockHtml c (Block sp lbl blang body) = case body of
           Nothing -> CaptionPara l ls
         paras = captionParasWith (hcFigureNumberStyle (cCfg c)) (hcLanguage (cCfg c)) (cBook c) (spanFile sp) True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) [titled (captionPara c pl is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
         -- no figcaption without a number and a caption (docs/adr/0200)
-        (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
+        (position, captionStyle) = figureCaptionStyle (cCfg c) (isJust (figWrap f)) (figPlacement f)
         figcaption = if writesNothing (concat [concat ls | CaptionPara _ ls <- paras]) then [] else [el "figcaption" captionStyle (captionNodes c paras), nl]
         image = [el "img" ([("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
         -- the caption before the image, or beside it along the lines (root ADR 0509)
@@ -1083,10 +1085,10 @@ blockHtml c (Block sp lbl blang body) = case body of
           FigCaptionAbove -> (figcaption <> image, alignStyle)
           FigCaptionSide | not (null figcaption) -> (image <> figcaption, [("style", "display: flex")])
           _ -> (image <> figcaption, alignStyle)
-        alignStyle = case fpAlign (figPlacement f) of
-          Just FigCaptionCenter -> [("style", "text-align:center")]
-          Just FigCaptionEnd -> [("style", "text-align:end")]
-          _ -> []
+        alignStyle = case figureImageAlign (cCfg c) (isJust (figWrap f)) position (figPlacement f) of
+          FigCaptionCenter -> [("style", "text-align:center")]
+          FigCaptionEnd -> [("style", "text-align:end")]
+          FigCaptionStart -> []
      in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl] <> concat [sidenotes c (pl <|> blang) is | Block _ _ pl (Paragraph _ is) <- figCaption f]
   ChannelOutput (TocOutput d) -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
@@ -3031,10 +3033,12 @@ columnWidthCss = \case
 (root ADR 0509): the argument of the figure, or [figures]; caption-align
 as its text-align, the gap as its margin on the side of the image. Start
 and a gap of 0 write no style; without caption-align the caption is
-centred before or after the image (root ADR 0645).
+centred before or after the image (root ADR 0645). A caption at the start
+of a figure whose image is not at the start says so, or it would inherit the
+alignment of the image. The flag is whether the figure is wrapped.
 -}
-figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
-figureCaptionStyle cfg placement =
+figureCaptionStyle :: HtmlConfig -> Bool -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
+figureCaptionStyle cfg wrapped placement =
   let pageFigure = fpSpread placement || isJust (fpExtent placement)
       -- [figures] side is below for a figure of extent or spread (root ADR 0509)
       position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
@@ -3044,7 +3048,7 @@ figureCaptionStyle cfg placement =
       align = fromMaybe (defaultFigureCaptionAlign position) (fpCaptionAlign placement <|> hcFigureCaptionAlign cfg)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of
-        FigCaptionStart -> []
+        FigCaptionStart -> ["text-align: start" | figureImageAlign cfg wrapped position placement /= FigCaptionStart]
         FigCaptionCenter -> ["text-align: center"]
         FigCaptionEnd -> ["text-align: end"]
       side = case position of
@@ -3057,6 +3061,15 @@ figureCaptionStyle cfg placement =
         _ -> []
       decls = alignDecl <> gapDecl
    in (position, [("style", T.intercalate "; " decls) | not (null decls)])
+
+{- | The alignment of the image of a figure: its align, or that of [figures]
+(root ADR 0641). An image with its caption beside it and a wrapped one are at
+the start, as in the PDF.
+-}
+figureImageAlign :: HtmlConfig -> Bool -> FigureCaptionPosition -> FigurePlacement -> FigureCaptionAlign
+figureImageAlign cfg wrapped position placement
+  | wrapped || position == FigCaptionSide = FigCaptionStart
+  | otherwise = fromMaybe (hcFigureAlign cfg) (fpAlign placement)
 
 {- | The size of the image of a figure with a width (docs/adr/0190): in a
 horizontal book its width, in a vertical one its height, each with the
