@@ -2,7 +2,8 @@
 converts Markdown (GFM / Zenn), LaTeX, and standalone TikZ into a shared
 intermediate representation and writes a Golem @.gm@ source with a single
 writer. What is not converted is a mark that has its source as a value
-(root ADR 0834).
+(root ADR 0834). LaTeX is read with the files beside it, and its macros that
+only insert their arguments are expanded (root ADR 0835).
 -}
 module Golem.Markdown.Convert
   ( MarkdownDialect (..),
@@ -13,7 +14,13 @@ module Golem.Markdown.Convert
     IRBlock (..),
     ConversionWarning (..),
     Unwritten (..),
+    Sources (..),
     importManuscript,
+    LatexFile (..),
+    largestFile,
+    LatexImport (..),
+    Treatment (..),
+    importLatex,
     conversionSummary,
     writeGm,
   )
@@ -27,10 +34,11 @@ import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, isSpace)
-import Data.List (nub)
+import Data.Functor.Identity (runIdentity)
+import Data.List (nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -39,6 +47,8 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Unconverted (unconvertedCommands, unconvertedName)
 import Golem.Markdown.Generated qualified as MdGen
 import Golem.Markdown.Import (convertMarkdown, convertParts, importMarkdown, startEscape)
+import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, labelNames, placedLabels, texNodeSpan, texSubnodes)
+import Golem.Markdown.LaTeX.Expand
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
@@ -49,7 +59,7 @@ import Golem.Markdown.TikZ.Syntax (TikzItem (..))
 import Golem.Markdown.Tree (Alignment (..), Block, BlockOf (..), Inline (..), ItemOf (..), ListKind (..))
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic)
 import Golem.Syntax.Position (LineCol (..), LineIndex, mkLineIndex, offsetToLineCol)
-import Golem.Syntax.Span (FileId, mkSpan)
+import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.Syntax.Text (tshow)
 import Peg.Runtime (Pos (..), Span (..))
 
@@ -69,7 +79,8 @@ data ByteSpan = ByteSpan
   deriving stock (Eq, Ord, Show)
 
 data FigureSpec
-  = FigureFile !Text !Text !Bool
+  = -- | its path, its alternative text, whether that is missing, and its caption
+    FigureFile !Text !Text !Bool !(Maybe Text)
   | FigureTikz !(Maybe Text) !Text !Text !Bool
   deriving stock (Eq, Show)
 
@@ -84,9 +95,14 @@ data IRBlockValue
   | IRMath !Text
   | IRFigure !FigureSpec
   | IRNote !Text ![IRBlock]
-  | IRLabel !Text
+  | -- | a block with the lines of its attributes before it, such as its label
+    IRAttributed ![Text] !IRBlockValue
+  | -- | the paragraphs of a style, with the arguments of it
+    IRStyled !Text ![IRBlock]
   | IRRaw !ByteSpan !Text
   | IRPreamble !ByteSpan !Text
+  | -- | the preamble, from ranges that do not follow one another (root ADR 0835)
+    IROutside !Outside !Text
   | -- | a block with what was left out of it, by the numbers of 'Unwritten'
     IRNoted ![Int] !IRBlockValue
   deriving stock (Eq, Show)
@@ -108,6 +124,8 @@ data IRBlock = IRBlock
 
 data ConversionWarning = ConversionWarning
   { cwCode :: !Text,
+    -- | the file of the source, 0 being the input
+    cwFile :: !Int,
     cwSource :: !ByteSpan,
     cwOutput :: !ByteSpan,
     cwReason :: !Text,
@@ -150,17 +168,16 @@ importManuscript dialect figureAlts name fid bytes = case TE.decodeUtf8' bytes o
        in (fmap TE.encodeUtf8 mOut, [], ds)
     Markdown Zenn ->
       let (blocks, extraDs) = parseZennBlocks fid figureAlts text
-          (outBytes, ws) = writeGm name "markdown" bytes Map.empty blocks
+          (outBytes, ws) = writeGm (oneSource name bytes) "markdown" Map.empty blocks
           ds = extraDs <> map (warningToDiagnostic fid) ws
        in (Just outBytes, ws, ds)
+    -- without the files beside it
     Latex ->
-      let (blocks, unwritten) = parseLatexBlocks figureAlts bytes text
-          (outBytes, ws) = writeGm name "tex" bytes unwritten blocks
-          ds = map (warningToDiagnostic fid) ws
-       in (Just outBytes, ws, ds)
+      let r = runIdentity (importLatex (const (pure LatexFileMissing)) figureAlts name fid bytes)
+       in (liSource r, liWarnings r, liDiagnostics r)
     Tikz ->
       let blocks = parseTikzBlocks figureAlts bytes text
-          (outBytes, ws) = writeGm name "tex" bytes Map.empty blocks
+          (outBytes, ws) = writeGm (oneSource name bytes) "tex" Map.empty blocks
           ds = map (warningToDiagnostic fid) ws
        in (Just outBytes, ws, ds)
 
@@ -170,8 +187,112 @@ warningToDiagnostic fid cw =
    in diagnostic
         (cwCode cw)
         Warning
-        (mkSpan fid (byteSpanStart sp) (byteSpanEnd sp))
+        (mkSpan (fileBeside fid (cwFile cw)) (byteSpanStart sp) (byteSpanEnd sp))
         (cwReason cw)
+
+-- | The files beside the input have the numbers after its own.
+fileBeside :: FileId -> Int -> FileId
+fileBeside (FileId n) file = FileId (n + file)
+
+{- | An import of LaTeX: the source, unless an error stops it, the warnings,
+the diagnostics, the files that were read, the input first, and what became
+of each byte of the input (root ADR 0835).
+-}
+data LatexImport = LatexImport
+  { liSource :: !(Maybe ByteString),
+    liWarnings :: ![ConversionWarning],
+    liDiagnostics :: ![Diagnostic],
+    liFiles :: ![(Text, ByteString)],
+    liTreatments :: [(ByteSpan, Treatment)]
+  }
+
+{- | Convert LaTeX with the files beside it, which the reader gives for a path
+from the folder of the input. The reader is never asked for a path that
+leaves the folder; what a link leads to is for the reader to see.
+
+The calls whose text cannot be converted stay as they are, so the text is
+expanded again without them until every mark has a source.
+-}
+importLatex :: (Monad m) => (FilePath -> m LatexFile) -> [Text] -> Text -> FileId -> ByteString -> m LatexImport
+importLatex reader figureAlts name fid bytes
+  | BS.length bytes > largestFile = pure (failed [(name, bytes)] (limitDiagnostic "一つのファイルの大きさの上限 4 MiB" 0 (0, 0)))
+  | otherwise = case TE.decodeUtf8' bytes of
+      Left _ -> pure (failed [(name, bytes)] (notUtf8 0 bytes))
+      Right text -> readManuscript reader name bytes text >>= either (pure . stopped) (attempt (0 :: Int) Map.empty)
+  where
+    failed files d = LatexImport Nothing [] [d] files []
+
+    stopped (manuscript, stop) =
+      let files = manuscriptFiles manuscript
+       in failed files $ case stop of
+            StopAtLimit limit file range -> limitDiagnostic limit file range
+            StopAtBytes file -> notUtf8 file (maybe "" snd (lookup file (zip [0 ..] files)))
+
+    notUtf8 file content = let at = invalidUtf8 content in diagnostic "G10001" Error (mkSpan (fileBeside fid file) at at) "入力を UTF-8 として読めません"
+
+    limitDiagnostic limit file (from, to) = diagnostic "G10108" Error (mkSpan (fileBeside fid file) from to) (limit <> "を超えたので、変換を止めました")
+
+    attempt rounds refused manuscript =
+      expandManuscript reader manuscript refused >>= \case
+        Left stop -> pure (stopped stop)
+        Right expansion ->
+          let conversion = parseLatexBlocks figureAlts expansion
+              offending = Map.fromListWith (\_ old -> old) [(place, "中身の " <> unconvertedName (expandedText expansion sp) <> " を変換できません") | (sp, _) <- lcMarks conversion, Left places <- [originOf expansion (spanPair sp)], place <- places]
+              -- a manuscript that goes on so keeps every call as it is
+              every = Map.fromList [((file, from), "中身を変換できません") | not (Map.null offending), rounds >= 20, (Origin file (from, _), t) <- exTaken expansion, t `elem` [Expanded, Converted]]
+              more = (offending <> every) `Map.difference` refused
+           in if Map.null more then pure (finished expansion conversion) else attempt (rounds + 1) (refused <> more) manuscript
+
+    finished expansion conversion =
+      let marks = lcMarks conversion
+          markOrigins = maybe id ((:) . outsideOrigin) (exOutside expansion) [origin | (sp, _) <- marks, Right origin <- [originOf expansion (spanPair sp)]]
+          sources = expansionSources expansion
+          (out, ws) = writeGm sources "tex" (lcUnwritten conversion) (lcBlocks conversion)
+          inMark at = any (\(ByteSpan from to, _) -> from <= at && at < to) marks
+          unused = concat [if all inMark (useCalls u) then [useNotice u] else [n | all inMark (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
+          styles = [theoremNotice t | t <- Map.elems (manuscriptTheorems (exManuscript expansion)), theoremInStyle t, theoremName t `Set.member` lcTheorems conversion]
+          -- what stands in a mark is in its source
+          said = [ConversionWarning (noticeCode n) (noticeFile n) (uncurry ByteSpan (noticeRange n)) (ByteSpan 0 0) (noticeText n) Nothing | n <- exNotices expansion <> unused <> styles <> lcNotices conversion, not (any (within n) markOrigins)]
+          within n (Origin file (from, to)) = noticeFile n == file && from <= fst (noticeRange n) && snd (noticeRange n) <= to && not (isOutside (Origin file (from, to)))
+          isOutside origin = Just origin == (outsideOrigin <$> exOutside expansion)
+          warnings = said <> ws
+       in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) (manuscriptFiles (exManuscript expansion)) (treatments expansion conversion)
+
+spanPair :: ByteSpan -> (Int, Int)
+spanPair (ByteSpan from to) = (from, to)
+
+expandedText :: Expansion -> ByteSpan -> Text
+expandedText expansion sp = TE.decodeUtf8Lenient (sliceBytes sp (TE.encodeUtf8 (exText expansion)))
+
+{- | What became of each byte of the input, in order (root ADR 0835 I1): the
+ranges that the expansion took, and the ranges of the text that the grammar
+read, with the marks over both.
+-}
+treatments :: Expansion -> LatexConversion -> [(ByteSpan, Treatment)]
+treatments expansion conversion = joined (overlaid (sortOn (byteSpanStart . fst) (taken <> copied)))
+  where
+    taken = [(uncurry ByteSpan range, t) | (Origin 0 range, t) <- exTaken expansion]
+    copied =
+      [ (ByteSpan (o + max from start - from) (o + min to end - from), t)
+      | ((from, to), Origin 0 (o, _)) <- copiedRanges expansion,
+        (ByteSpan start end, t) <- takeWhile ((< to) . byteSpanStart . fst) (dropWhile ((<= from) . byteSpanEnd . fst) (lcRead conversion))
+      ]
+    marks = sortOn byteSpanStart [uncurry ByteSpan range | (sp, _) <- lcMarks conversion, Right (Origin 0 range) <- [originOf expansion (spanPair sp)]]
+
+    -- the ranges cut at the marks
+    overlaid = concatMap $ \(sp@(ByteSpan from to), t) ->
+      let inside = [ByteSpan (max from s) (min to e) | ByteSpan s e <- marks, s < to, e > from]
+       in if null inside then [(sp, t)] else cut from to t inside
+    cut from to t = \case
+      ByteSpan s e : rest
+        | e <= from -> cut from to t rest
+        | otherwise -> [(ByteSpan from s, t) | s > from] <> [(ByteSpan (max from s) e, Marked)] <> cut e to t rest
+      [] -> [(ByteSpan from to, t) | from < to]
+
+    joined = \case
+      (ByteSpan a b, t) : (ByteSpan c d, u) : rest | b == c, t == u -> joined ((ByteSpan a d, t) : rest)
+      x : rest -> x : joined rest
+      [] -> []
 
 -- | The offset of the first byte that is not part of a UTF-8 sequence.
 invalidUtf8 :: ByteString -> Int
@@ -206,19 +327,45 @@ data WriteState = WriteState
     wsHasOutput :: !Bool
   }
 
-{- | Single .gm writer for all dialects. Raw and Preamble blocks are marks
-whose values are the slices of the original UTF-8 input bytes, their newlines
-LF (root ADR 0834). It takes the name of the input, the language of the fences
-of the marks, and what the texts of the blocks refer to.
+{- | Where the ranges of the blocks were read: the source of a range, the file
+and the range of it there, and how a mark says where that is.
 -}
-writeGm :: Text -> Text -> ByteString -> Map Int Unwritten -> [IRBlock] -> (ByteString, [ConversionWarning])
-writeGm inputName rawLanguage inputBytes unwritten blocks =
+data Sources = Sources
+  { sourceText :: ByteSpan -> Text,
+    sourceRange :: ByteSpan -> (Int, ByteSpan),
+    sourcePlace :: Int -> ByteSpan -> Text
+  }
+
+-- | The ranges of one file, by its name.
+oneSource :: Text -> ByteString -> Sources
+oneSource name bytes = Sources (\sp -> TE.decodeUtf8Lenient (sliceBytes sp bytes)) (0,) (const (sourceOf name inputLines))
+  where
+    inputLines = mkLineIndex (TE.decodeUtf8Lenient bytes)
+
+-- | The ranges of a text that was read from files and expanded (root ADR 0835).
+expansionSources :: Expansion -> Sources
+expansionSources expansion =
+  Sources
+    { sourceText = \sp -> case originOf expansion (spanPair sp) of
+        Right (Origin file (from, to)) -> maybe "" (\(_, bytes, _) -> TE.decodeUtf8Lenient (sliceBytes (ByteSpan from to) bytes)) (Map.lookup file files)
+        Left _ -> expandedText expansion sp,
+      sourceRange = \sp -> let Origin file (from, to) = nearestOrigin expansion (spanPair sp) in (file, ByteSpan from to),
+      sourcePlace = \file sp -> maybe "" (\(name, _, ix) -> sourceOf name ix sp) (Map.lookup file files)
+    }
+  where
+    files = Map.fromList [(file, (name, bytes, mkLineIndex (TE.decodeUtf8Lenient bytes))) | (file, (name, bytes)) <- zip [0 ..] (manuscriptFiles (exManuscript expansion))]
+
+{- | Single .gm writer for all dialects. Raw and Preamble blocks are marks
+whose values are the sources of their ranges, their newlines LF (root ADR
+0834). It takes where the ranges were read, the language of the fences of the
+marks, and what the texts of the blocks refer to.
+-}
+writeGm :: Sources -> Text -> Map Int Unwritten -> [IRBlock] -> (ByteString, [ConversionWarning])
+writeGm sources rawLanguage unwritten blocks =
   let finalSt = execState (mapM_ emitTop blocks) (WriteState 0 mempty [] False False)
       outBytes = BL.toStrict (B.toLazyByteString (wsBuilder finalSt))
    in (outBytes, reverse (wsWarnings finalSt))
   where
-    inputLines = mkLineIndex (TE.decodeUtf8Lenient inputBytes)
-
     emitTop blk = do
       st <- get
       whenSep st
@@ -256,19 +403,21 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
 
     emitUnwritten = \case
       UnwrittenMark sp reason -> do
-        ((), out) <- written (emitText ("[unconverted " <> rawString (rawText sp) <> " source=" <> quoted (sourceOf inputName inputLines sp) <> "]"))
-        addMark "G10100" sp out reason
+        ((), out) <- written (emitText ("[unconverted " <> rawString (rawText sp) <> " source=" <> quoted (placeOf sp) <> "]"))
+        addMark "G10100" (sourceRange sources sp) (rawText sp) out reason
       LeftOut sp reason -> do
         at <- gets wsPos
-        addWarning "G10103" sp (ByteSpan at at) reason
+        addWarning "G10103" (sourceRange sources sp) (ByteSpan at at) reason
 
     -- a mark in a fence of its own (root ADR 0834)
-    emitMarkBlock pad code sp reason = do
-      safeLines <- mapM (guardCodeLine sp) (T.splitOn "\n" (rawText sp))
+    emitMarkBlock pad code from@(file, range) raw reason = do
+      safeLines <- mapM (guardCodeLine from) (T.splitOn "\n" raw)
       ((), out) <-
         written . emitText . (<> "\n") . T.intercalate "\n" $
-          (pad <> "@unconverted source=" <> quoted (sourceOf inputName inputLines sp)) : (pad <> "```" <> rawLanguage) : map (prefixPad pad) safeLines <> [pad <> "```"]
-      addMark code sp out reason
+          (pad <> "@unconverted source=" <> quoted (sourcePlace sources file range)) : (pad <> "```" <> rawLanguage) : map (prefixPad pad) safeLines <> [pad <> "```"]
+      addMark code from raw out reason
+
+    placeOf sp = uncurry (sourcePlace sources) (sourceRange sources sp)
 
     written act = do
       start <- gets wsPos
@@ -276,16 +425,21 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
       end <- gets wsPos
       pure (r, ByteSpan start end)
 
-    rawText sp = lfNewlines (TE.decodeUtf8Lenient (sliceBytes sp inputBytes))
+    rawText = lfNewlines . sourceText sources
 
-    addMark code src out reason =
-      modify $ \st -> st {wsWarnings = ConversionWarning code src out reason (Just (unconvertedName (rawText src))) : wsWarnings st}
+    addMark code (file, src) raw out reason =
+      modify $ \st -> st {wsWarnings = ConversionWarning code file src out reason (Just (unconvertedName raw)) : wsWarnings st}
 
-    addWarning code src out reason =
-      modify $ \st -> st {wsWarnings = ConversionWarning code src out reason Nothing : wsWarnings st}
+    addWarning code (file, src) out reason =
+      modify $ \st -> st {wsWarnings = ConversionWarning code file src out reason Nothing : wsWarnings st}
+
+    -- blocks that stand in another, with a blank line between them
+    emitInner indent = \case
+      [] -> pure ()
+      b : rest -> emitBlock indent b >> mapM_ (\b' -> emitBytes "\n" >> emitBlock indent b') rest
 
     emitBlock indent blk =
-      let sp = irSource blk
+      let sp = sourceRange sources (irSource blk)
           pad = T.replicate indent "  "
        in case irValue blk of
             IRParagraph t ->
@@ -295,8 +449,12 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
               emitText (T.intercalate "\n" (map (prefixPad pad) ls) <> "\n")
             IRHeading lvl t ->
               emitInlines (pad <> T.replicate (max 1 (min 6 lvl)) "#" <> " " <> t <> "\n")
-            IRLabel lbl ->
-              emitText (pad <> "@label " <> argument lbl <> "\n")
+            IRAttributed ls value -> do
+              mapM_ (\l -> emitInlines (pad <> l <> "\n")) ls
+              emitBlock indent blk {irValue = value}
+            IRStyled style inner -> do
+              emitText (pad <> "@style " <> style <> "\n")
+              emitInner (indent + 1) inner
             IRCode mLang mCap body -> do
               case mCap of
                 Just cap | not (T.null cap) -> emitText (pad <> "@caption " <> escapeBody cap <> "\n")
@@ -311,12 +469,13 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
                   outLines = (pad <> "@math") : (pad <> "```tex") : map (prefixPad pad) bodyLines <> [pad <> "```"]
                in emitText (T.intercalate "\n" outLines <> "\n")
             IRFigure spec -> case spec of
-              FigureFile path alt warnMissing -> do
+              FigureFile path alt warnMissing mCaption -> do
                 outStart <- wsPos <$> get
                 emitText (pad <> "@figure " <> argument path <> " alt=" <> quoted alt <> "\n")
                 outEnd <- wsPos <$> get
                 when (warnMissing && T.null alt) $
                   addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
+                forM_ mCaption $ \cap -> emitInlines (T.concat [prefixPad (pad <> "  ") l <> "\n" | l <- T.splitOn "\n" cap])
               FigureTikz mOpts alt body warnMissing -> do
                 emitText (pad <> "@math\n")
                 outStart <- wsPos <$> get
@@ -344,9 +503,10 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
                 [] -> pure ()
             IRNote name bodyBlocks -> do
               emitText (pad <> "@note " <> name <> "\n")
-              mapM_ (emitBlock (indent + 1)) bodyBlocks
-            IRRaw rawSp reason -> emitMarkBlock pad "G10100" rawSp reason
-            IRPreamble preSp reason -> emitMarkBlock pad "G10102" preSp reason
+              emitInner (indent + 1) bodyBlocks
+            IRRaw rawSp reason -> emitMarkBlock pad "G10100" (sourceRange sources rawSp) (rawText rawSp) reason
+            IRPreamble preSp reason -> emitMarkBlock pad "G10102" (sourceRange sources preSp) (rawText preSp) reason
+            IROutside (Outside (Origin file range) raw) reason -> emitMarkBlock pad "G10102" (file, uncurry ByteSpan range) (lfNewlines raw) reason
             IRNoted numbers value -> do
               forM_ numbers $ \n -> mapM_ emitUnwritten (Map.lookup n unwritten)
               emitBlock indent blk {irValue = value}
@@ -504,12 +664,28 @@ figureAlt = \case
 
 -- ------------------------------------------------------------ LaTeX adapter
 
+-- | What the grammar makes of the text of a LaTeX manuscript.
+data LatexConversion = LatexConversion
+  { lcBlocks :: ![IRBlock],
+    lcUnwritten :: !(Map Int Unwritten),
+    -- | the ranges of the marks in the text, and why
+    lcMarks :: ![(ByteSpan, Text)],
+    lcNotices :: ![Notice],
+    lcTheorems :: !(Set Text),
+    -- | the ranges of the text, in order, and what became of each but for the marks
+    lcRead :: ![(ByteSpan, Treatment)]
+  }
+
 data TexEnv = TexEnv
   { teAlts :: ![Text],
     teNoteCount :: !Int,
     teNotes :: ![IRBlock],
     -- | what the texts refer to, by their numbers (root ADR 0834)
-    teUnwritten :: !(Map Int Unwritten)
+    teUnwritten :: !(Map Int Unwritten),
+    teMarks :: ![(ByteSpan, Text)],
+    teNotices :: ![Notice],
+    -- | whether the table of contents is written: a book has one
+    teHasContents :: !Bool
   }
 
 {- | Where the nodes stand (root ADR 0834): a command alone in the body is a
@@ -519,212 +695,47 @@ only.
 data TexPlace = InBody | InItem | InNote
   deriving stock (Eq)
 
-parseLatexBlocks :: [Text] -> ByteString -> Text -> ([IRBlock], Map Int Unwritten)
-parseLatexBlocks figureAlts bytes input = case TexGen.parse input of
+-- | Where a text stands: only a paragraph has forced line breaks.
+data TexTextPlace = InParagraph | InHeading | InCell | InSlot
+  deriving stock (Eq)
+
+escapeAt :: TexTextPlace -> Text -> Text
+escapeAt = \case
+  InParagraph -> escapeBody
+  InHeading -> escapeBody
+  InCell -> escapeCell
+  InSlot -> escapeSlot
+
+parseLatexBlocks :: [Text] -> Expansion -> LatexConversion
+parseLatexBlocks figureAlts expansion = case TexGen.parse input of
   Left _ ->
     let commands = unconvertedCommands input
         why = "LaTeX を最後まで読めませんでした" <> if null commands then "" else "。中の命令: " <> T.intercalate "、" (map (\c -> "`" <> c <> "`") commands)
-     in ([IRBlock whole (IRRaw whole (markReason input why)) | Just whole <- [trimmed (ByteSpan 0 (BS.length bytes))]], Map.empty)
-  Right doc -> fmap teUnwritten . flip runState (TexEnv figureAlts 0 [] Map.empty) $ case doc of
-    TexWithDocument mPre body mPost -> do
-      bodyBlks <- texNodesToBlocks InBody body
-      notes <- wsNotes
-      pure (outside "document 環境の前です" mPre <> bodyBlks <> notes <> outside "document 環境の後ろです" mPost)
-    TexBodyOnly body -> do
-      bodyBlks <- texNodesToBlocks InBody body
-      notes <- wsNotes
-      pure (bodyBlks <> notes)
-    where
-      outside why mSpan = [IRBlock sp (IRPreamble sp (markReason (sourceText sp) why)) | Just sp <- [trimmed . toByteSpan =<< mSpan]]
-
-      {- whether a label is in the marks only, as the argument of \label or of
-      a command of the manuscript that writes one: a reference to it has
-      nothing to refer to, and is a mark too (root ADR 0834) -}
-      lost :: Text -> Bool
-      lost lbl = not (lbl `Set.member` labels) && any defines sources
-        where
-          defines t = not (all ("ref" `T.isSuffixOf`) (drop 1 (reverse (T.splitOn ("{" <> lbl <> "}") t))))
-
-      labels :: Set Text
-      labels = Set.fromList [lbl | TexLabel _ lbl <- everyNode]
-
-      sources :: [Text]
-      sources = map (sourceText . toByteSpan) ([sp | TexRaw sp _ <- everyNode] <> outer)
-
-      (everyNode, outer) = case doc of
-        TexWithDocument mPre body mPost -> (concatMap texSubnodes body, catMaybes [mPre, mPost])
-        TexBodyOnly body -> (concatMap texSubnodes body, [])
-
-      wsNotes = reverse . teNotes <$> get
-
-      nextAlt :: State TexEnv (Text, Bool)
-      nextAlt = do
-        st <- get
-        case teAlts st of
-          a : as -> put st {teAlts = as} >> pure (a, False)
-          [] -> pure ("", True)
-
-      addNote :: ByteSpan -> [TexNode] -> State TexEnv Text
-      addNote sp content = do
-        bodyBlks <- texNodesToBlocks InNote content
-        st <- get
-        let k = teNoteCount st + 1
-            name = "fn-" <> T.pack (show k)
-            noteBlk = IRBlock sp (IRNote name bodyBlks)
-        put st {teNoteCount = k, teNotes = noteBlk : teNotes st}
-        pure name
-
-      -- the number of what a text or a block refers to
-      refer :: Unwritten -> State TexEnv Int
-      refer u = do
-        st <- get
-        let k = Map.size (teUnwritten st)
-        put st {teUnwritten = Map.insert k u (teUnwritten st)}
-        pure k
-
-      mark :: ByteSpan -> Text -> State TexEnv [ProsePart]
-      mark sp why = (\k -> [Markup ("\r" <> tshow k <> "\r")]) <$> refer (UnwrittenMark sp (markReason (sourceText sp) why))
-
-      leftOut :: Span -> Text -> [Text] -> State TexEnv [Int]
-      leftOut sp item = \case
-        [] -> pure []
-        parts -> pure <$> refer (LeftOut (toByteSpan sp) ("`" <> item <> "` の" <> T.intercalate "、" parts <> (if "`" `T.isSuffixOf` last parts then " " else "") <> "を落としました"))
-
-      texNodesToBlocks :: TexPlace -> [TexNode] -> State TexEnv [IRBlock]
-      texNodesToBlocks place = go []
-        where
-          go acc [] = flushPara acc []
-          go acc (n : ns) = case n of
-            TexComment _ -> go acc ns
-            TexParagraphBreak _ -> flushPara acc =<< go [] ns
-            TexSection sp lvl star content -> do
-              hdrText <- renderTexInlines content
-              dropped <- leftOut sp ("\\" <> T.replicate (lvl - 1) "sub" <> "section*") ["星印" | star]
-              block acc ns sp (IRNoted dropped (IRHeading lvl hdrText))
-            TexDisplayMath sp _env body -> block acc ns sp (IRMath body)
-            TexVerbatim sp body -> block acc ns sp (IRCode Nothing Nothing body)
-            TexItemize sp items -> do
-              irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
-              block acc ns sp (IRItems (Bullet '-') irItems)
-            TexEnumerate sp items -> do
-              irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
-              block acc ns sp (IRItems (Ordered 1 '.') irItems)
-            TexDescription sp items -> do
-              irItems <- mapM descToItem items
-              block acc ns sp (IRItems (Bullet '-') irItems)
-            TexTabular sp pos spec parts -> do
-              let (aligns, droppedColumns) = tabularColumns spec
-                  (rows, droppedGaps) = tabularRows parts
-                  colCount = maximum (length aligns : map length rows)
-                  padded r = take colCount (r <> repeat "")
-              cells <- mapM (mapM renderCell) rows
-              dropped <- leftOut sp "tabular" (["縦の位置 `[" <> p <> "]`" | Just p <- [pos]] <> droppedColumns <> droppedGaps)
-              block acc ns sp (IRNoted dropped (IRTable (take colCount (aligns <> repeat AlignNone)) (map padded cells)))
-            TexIncludeGraphics sp opts path -> do
-              (alt, warnMissing) <- nextAlt
-              dropped <- leftOut sp "\\includegraphics" ["指定 " <> T.intercalate "、" ["`" <> o <> "`" | o <- options] | Just o' <- [opts], options@(_ : _) <- [splitOptions o']]
-              block acc ns sp (IRNoted dropped (IRFigure (FigureFile path alt warnMissing)))
-            TexTikz _ item -> do
-              blk <- tikzItemToBlock item
-              rest <- go [] ns
-              flushPara acc (maybe id (:) blk rest)
-            TexRaw sp why
-              | place /= InNote, displayed (sourceText (toByteSpan sp)) -> block acc ns sp (rawBlock sp why)
-            _ -> go (n : acc) ns
-
-          itemPlace = if place == InNote then InNote else InItem
-
-          block acc ns sp value = do
-            rest <- go [] ns
-            flushPara acc (IRBlock (toByteSpan sp) value : rest)
-
-          rawBlock sp why = IRRaw (toByteSpan sp) (markReason (sourceText (toByteSpan sp)) why)
-
-          -- an environment and a displayed formula are no part of a line of text
-          displayed t = any (`T.isPrefixOf` t) ["\\begin{", "$$", "\\["]
-
-          flushPara [] rest = pure rest
-          flushPara acc rest
-            | place == InBody, all rawOrBlank acc = pure ([IRBlock (toByteSpan sp) (rawBlock sp why) | TexRaw sp why <- reverse acc] <> rest)
-            | otherwise = do
-                let inls = reverse acc
-                txt <- renderTexInlines inls
-                -- a line of text that would start a block, such as a fence, could take the marks after it in
-                let stripped = T.intercalate "\n" (map (\l -> let (spaces, t) = T.span (== ' ') l in spaces <> startEscape t) (T.lines (stripText txt)))
-                if T.null stripped
-                  then pure rest
-                  else
-                    let sp = case inls of
-                          x : _ -> texNodeSpan x
-                          [] -> ByteSpan 0 0
-                     in pure (IRBlock sp (IRParagraph stripped) : rest)
-
-          rawOrBlank = \case
-            TexRaw _ _ -> True
-            TexText _ t -> T.all isSpace t
-            _ -> False
-
-          descToItem (TexDescItem mLbl body) = do
-            blks <- texNodesToBlocks itemPlace body
-            case mLbl of
-              Nothing -> pure blks
-              Just lblNodes -> do
-                lblTxt <- renderTexSlot "[strong: " lblNodes
-                case blks of
-                  IRBlock sp (IRParagraph t) : rest ->
-                    pure (IRBlock sp (IRParagraph (lblTxt <> " " <> t)) : rest)
-                  _ ->
-                    pure (IRBlock (ByteSpan 0 0) (IRParagraph lblTxt) : blks)
-
-      renderTexInlines :: [TexNode] -> State TexEnv Text
-      renderTexInlines nodes = proseWithMath . concat <$> mapM (renderTexInline escapeBody) nodes
-
-      renderCell :: [TexNode] -> State TexEnv Text
-      renderCell nodes = stripText . proseWithMath . concat <$> mapM (renderTexInline escapeCell) nodes
-
-      renderTexSlot :: Text -> [TexNode] -> State TexEnv Text
-      renderTexSlot open nodes = proseWithMath <$> texSlot open nodes
-
-      -- the prose of a slot is escaped by itself, and the commands in it are not
-      texSlot :: Text -> [TexNode] -> State TexEnv [ProsePart]
-      texSlot open nodes = (\parts -> [Markup open] <> concat parts <> [Markup "]"]) <$> mapM (renderTexInline escapeSlot) nodes
-
-      renderTexInline :: (Text -> Text) -> TexNode -> State TexEnv [ProsePart]
-      renderTexInline escape = \case
-        TexComment _ -> pure []
-        TexText _ t -> pure [Prose (escape (collapseTeXSpaces t))]
-        TexEmph _ xs -> texSlot "[italic: " xs
-        TexStrong _ xs -> texSlot "[strong: " xs
-        TexFootnote sp xs -> do
-          name <- addNote (toByteSpan sp) xs
-          pure [Markup ("[note " <> name <> "]")]
-        TexLabel _ lbl -> pure [Markup ("[label " <> argument lbl <> "]")]
-        TexRef sp lbl
-          | lost lbl -> mark (toByteSpan sp) "行き先が、変換できなかった箇所の中にあります"
-          | otherwise -> pure [Markup ("[ref-number " <> argument lbl <> "]")]
-        TexHref _ url xs -> texSlot ("[link " <> quoted url <> ": ") xs
-        TexUrl _ url -> pure [Markup ("[link " <> quoted url <> "]")]
-        TexInlineMath _ body -> pure [Markup (mathCommand body)]
-        TexRaw sp why -> mark (toByteSpan sp) why
-        -- a figure or another block has no place in a line of text
-        other -> mark (texNodeSpan other) "文の中には置けません"
-
-      tikzItemToBlock :: TikzItem -> State TexEnv (Maybe IRBlock)
-      tikzItemToBlock = \case
-        TikzSpace _ -> pure Nothing
-        TikzPicture sp mOpts body -> do
-          (alt, warnMissing) <- nextAlt
-          pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz mOpts alt body warnMissing))))
-        TikzCd sp raw -> do
-          (alt, warnMissing) <- nextAlt
-          pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz Nothing alt raw warnMissing))))
-        TikzAxis sp raw -> do
-          (alt, warnMissing) <- nextAlt
-          pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz Nothing alt raw warnMissing))))
-        TikzRaw sp reason ->
-          pure (Just (IRBlock (toByteSpan sp) (IRRaw (toByteSpan sp) (markReason (sourceText (toByteSpan sp)) reason))))
+        whole = trimmed (ByteSpan 0 (BS.length bytes))
+     in LatexConversion
+          { lcBlocks = [IRBlock sp (IRRaw sp (markReason (rawAt sp) why)) | Just sp <- [whole]],
+            lcUnwritten = Map.empty,
+            lcMarks = [(sp, why) | Just sp <- [whole]],
+            lcNotices = [],
+            lcTheorems = Set.empty,
+            lcRead = [(ByteSpan 0 (BS.length bytes), CommentOrBlank)]
+          }
+  Right doc ->
+    let (blocks, st) = runState (documentBlocks doc) (TexEnv figureAlts 0 [] Map.empty [] [] False)
+     in LatexConversion
+          { lcBlocks = blocks,
+            lcUnwritten = teUnwritten st,
+            lcMarks = reverse (teMarks st),
+            lcNotices = renamed doc <> reverse (teNotices st),
+            lcTheorems = Set.fromList [name | TexTheorem _ name _ _ <- everyNode doc],
+            lcRead = readRanges doc
+          }
   where
-    sourceText sp = TE.decodeUtf8Lenient (sliceBytes sp bytes)
+    input = exText expansion
+    bytes = TE.encodeUtf8 input
+    sources = expansionSources expansion
+    rawAt = sourceText sources
+    textAt sp = TE.decodeUtf8Lenient (sliceBytes sp bytes)
 
     -- a range without the blanks at its ends; nothing for blanks alone
     trimmed (ByteSpan from to)
@@ -735,52 +746,351 @@ parseLatexBlocks figureAlts bytes input = case TexGen.parse input of
         inner = BS.dropWhileEnd blankByte atStart
         blankByte = (`elem` [9, 10, 13, 32])
 
--- | A node and the nodes in it.
-texSubnodes :: TexNode -> [TexNode]
-texSubnodes n =
-  n
-    : concatMap
-      texSubnodes
-      ( case n of
-          TexSection _ _ _ xs -> xs
-          TexEmph _ xs -> xs
-          TexStrong _ xs -> xs
-          TexFootnote _ xs -> xs
-          TexHref _ _ xs -> xs
-          TexItemize _ items -> concat [xs | TexItem xs <- items]
-          TexEnumerate _ items -> concat [xs | TexItem xs <- items]
-          TexDescription _ items -> concat [fromMaybe [] l <> xs | TexDescItem l xs <- items]
-          TexTabular _ _ _ parts -> [x | TexCellNode x <- parts]
-          _ -> []
-      )
+    parsedNodes = \case
+      TexWithDocument _ body _ -> body
+      TexBodyOnly body -> body
+
+    outer = \case
+      TexWithDocument _ _ mPost -> toByteSpan <$> mPost
+      TexBodyOnly _ -> Nothing
+
+    arranged = arrange (\sp -> T.any (`elem` ("\r\n" :: String)) (textAt (toByteSpan sp))) (Map.keysSet (manuscriptTheorems (exManuscript expansion))) . parsedNodes
+
+    everyNode = concatMap texSubnodes . arranged
+
+    -- the ranges of the nodes as the grammar read them, and what is between them
+    readRanges doc = go 0 [(toByteSpan (texNodeSpan n), treatment n) | n <- parsedNodes doc]
+      where
+        go at = \case
+          (sp@(ByteSpan from to), t) : rest -> [(ByteSpan at from, Converted) | from > at] <> [(sp, t) | to > from] <> go to rest
+          -- the end of the document environment, and the blanks after it
+          [] -> [(ByteSpan at (BS.length bytes), Converted) | at < BS.length bytes]
+        treatment = \case
+          TexComment _ -> CommentOrBlank
+          TexParagraphBreak _ -> CommentOrBlank
+          TexText _ t | T.all isSpace t -> CommentOrBlank
+          TexDropped _ _ -> LeftOutWithWarning
+          _ -> Converted
+
+    -- the names of the labels, those that name something first (root ADR 0835)
+    labels doc = placedLabels (arranged doc) <> [(l, sp) | TexRef sp l <- everyNode doc]
+
+    renamed doc = [noticeAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l]
+      where
+        names = labelNames (map fst (labels doc))
+
+    noticeAt code sp = let (file, ByteSpan from to) = sourceRange sources sp in Notice code file (from, to)
+
+    documentBlocks doc = do
+      bodyBlocks <- texNodesToBlocks InBody (arranged doc)
+      notes <- gets (reverse . teNotes)
+      after <- traverse (\sp -> IRBlock sp (IRPreamble sp (markReason (rawAt sp) "document 環境の後ろです")) <$ recordMark sp "document 環境の後ろです") (trimmed =<< outer doc)
+      pure ([IRBlock (ByteSpan 0 0) (IROutside o (markReason (outsideSource o) "document 環境の前です")) | Just o <- [exOutside expansion]] <> bodyBlocks <> notes <> catMaybes [after])
+      where
+        {- whether a label is in the marks only, as the argument of \label or of
+        a command of the manuscript that writes one: a reference to it has
+        nothing to refer to, and is a mark too (root ADR 0834) -}
+        lost :: Text -> Bool
+        lost lbl = not (lbl `Set.member` placed) && (lbl `Set.member` unplaced || any defines marked)
+          where
+            defines t = not (all ("ref" `T.isSuffixOf`) (drop 1 (reverse (T.splitOn ("{" <> lbl <> "}") t))))
+
+        placed = Set.fromList (map fst (placedLabels (arranged doc)))
+        unplaced = Set.fromList [l | TexLabel _ l <- everyNode doc]
+
+        marked :: [Text]
+        marked = map rawAt ([toByteSpan sp | TexRaw sp _ <- everyNode doc] <> catMaybes [outer doc]) <> map outsideSource (catMaybes [exOutside expansion])
+
+        names = labelNames (map fst (labels doc))
+        labelName l = word (Map.findWithDefault l l names)
+        labelLine = maybe [] (\l -> ["@label " <> labelName l])
+
+        -- the first level is that of the chapters where there are any
+        firstLevel = if or [level == 0 | TexSection _ level _ _ _ <- everyNode doc] then 1 else 0
+
+        nextAlt :: State TexEnv (Text, Bool)
+        nextAlt = do
+          st <- get
+          case teAlts st of
+            a : as -> put st {teAlts = as} >> pure (a, False)
+            [] -> pure ("", True)
+
+        addNote :: ByteSpan -> [TexNode] -> State TexEnv Text
+        addNote sp content = do
+          bodyBlks <- texNodesToBlocks InNote content
+          st <- get
+          let k = teNoteCount st + 1
+              name = "fn-" <> T.pack (show k)
+              noteBlk = IRBlock sp (IRNote name bodyBlks)
+          put st {teNoteCount = k, teNotes = noteBlk : teNotes st}
+          pure name
+
+        recordMark :: ByteSpan -> Text -> State TexEnv ()
+        recordMark sp why = modify $ \st -> st {teMarks = (sp, why) : teMarks st}
+
+        -- why a range is a mark: what the expansion says of the call there, or the reason given
+        whyAt sp why = fromMaybe why (either (const Nothing) (\(Origin file (from, _)) -> Map.lookup (file, from) (exReasons expansion)) (originOf expansion (spanPair sp)))
+
+        -- the number of what a text or a block refers to
+        refer :: Unwritten -> State TexEnv Int
+        refer u = do
+          st <- get
+          let k = Map.size (teUnwritten st)
+          put st {teUnwritten = Map.insert k u (teUnwritten st)}
+          pure k
+
+        mark :: ByteSpan -> Text -> State TexEnv [ProsePart]
+        mark sp why = do
+          recordMark sp why
+          k <- refer (UnwrittenMark sp (markReason (rawAt sp) (whyAt sp why)))
+          pure [Markup ("\r" <> tshow k <> "\r")]
+
+        rawBlock :: Span -> Text -> State TexEnv IRBlockValue
+        rawBlock sp why = do
+          let range = toByteSpan sp
+          recordMark range why
+          pure (IRRaw range (markReason (rawAt range) (whyAt range why)))
+
+        leftOutText item parts = "`" <> item <> "` の" <> T.intercalate "、" parts <> (if "`" `T.isSuffixOf` last' parts then " " else "") <> "を落としました"
+          where
+            last' xs = T.concat (take 1 (reverse xs))
+
+        leftOut :: Span -> Text -> [Text] -> State TexEnv [Int]
+        leftOut sp item = \case
+          [] -> pure []
+          parts -> pure <$> refer (LeftOut (toByteSpan sp) (leftOutText item parts))
+
+        notice :: Span -> Text -> State TexEnv ()
+        notice sp text = modify $ \st -> st {teNotices = noticeAt "G10103" (toByteSpan sp) text : teNotices st}
+
+        -- a command that is left out whole (root ADR 0835)
+        dropCommand :: TexNode -> State TexEnv ()
+        dropCommand n = notice (texNodeSpan n) ("`" <> T.unwords (T.words (rawAt (toByteSpan (texNodeSpan n)))) <> "` を落としました")
+
+        texNodesToBlocks :: TexPlace -> [TexNode] -> State TexEnv [IRBlock]
+        texNodesToBlocks place = go []
+          where
+            go acc [] = flushPara acc []
+            go acc (n : ns) = case n of
+              TexComment _ -> go acc ns
+              TexParagraphBreak _ -> flushPara acc =<< go [] ns
+              TexDropped _ _ -> dropCommand n >> go acc ns
+              TexSection sp level star label content -> do
+                heading <- renderTexInlines content
+                block acc ns sp (attributed (labelLine label <> (if star then ["@nonumber", "@notoc"] else [])) (IRHeading (level + firstLevel) heading))
+              TexDisplayMath sp _env label body -> block acc ns sp (attributed (labelLine label) (IRMath body))
+              TexVerbatim sp body -> block acc ns sp (IRCode Nothing Nothing body)
+              TexItemize sp items -> do
+                irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
+                block acc ns sp (IRItems (Bullet '-') irItems)
+              TexEnumerate sp items -> do
+                irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
+                block acc ns sp (IRItems (Ordered 1 '.') irItems)
+              TexDescription sp items -> do
+                irItems <- mapM descToItem items
+                block acc ns sp (IRItems (Bullet '-') irItems)
+              TexTabular sp pos spec parts -> block acc ns sp =<< table sp pos spec parts
+              TexIncludeGraphics sp opts path -> block acc ns sp =<< image sp opts path Nothing
+              TexFigure sp f | place /= InNote -> do
+                floatDrops sp "figure" f
+                caption <- traverse (fmap paragraphText . renderTexInlines) (floatCaption f)
+                value <- case floatContent f of
+                  TexIncludeGraphics gsp opts path -> image gsp opts path (if maybe True T.null caption then Nothing else caption)
+                  _ -> rawBlock sp "対応していません"
+                block acc ns sp (attributed (labelLine (floatLabel f)) value)
+              TexTable sp f | place /= InNote -> do
+                floatDrops sp "table" f
+                caption <- traverse (fmap stripText . renderTexInlines) (floatCaption f)
+                value <- case floatContent f of
+                  TexTabular tsp pos spec parts -> table tsp pos spec parts
+                  _ -> rawBlock sp "対応していません"
+                block acc ns sp (attributed (labelLine (floatLabel f) <> ["@caption " <> c | Just c <- [caption], not (T.null c)]) value)
+              TexTheorem sp name label content | place /= InNote -> do
+                inner <- texNodesToBlocks InItem content
+                block acc ns sp (attributed (labelLine label) (IRStyled name inner))
+              TexAligned sp name content | place /= InNote -> do
+                inner <- texNodesToBlocks InItem content
+                if all (\b -> case irValue b of IRParagraph _ -> True; _ -> False) inner
+                  then if null inner then flushPara acc =<< go [] ns else block acc ns sp (IRStyled ("body align=" <> quoted (if name == "center" then "center" else "right")) inner)
+                  else do
+                    -- the style of a paragraph has no place for a figure or a table
+                    notice sp (leftOutText name ["寄せ"])
+                    rest <- go [] ns
+                    flushPara acc (inner <> rest)
+              TexContents sp | place == InBody -> do
+                again <- gets teHasContents
+                modify (\st -> st {teHasContents = True})
+                value <- if again then rawBlock sp "目次は一つだけ置けます" else pure (IRLines ["@toc"])
+                block acc ns sp value
+              TexBibliography sp files | place == InBody -> do
+                notice sp (leftOutText "\\bibliography" ["ファイル `" <> T.unwords (T.words files) <> "`"])
+                block acc ns sp (IRLines ["@bibliography"])
+              TexPageBreak sp | place == InBody -> do
+                -- a page that has nothing on it is not broken again by TeX
+                let (between, after) = span emptyNode ns
+                case after of
+                  TexPageBreak _ : _ -> do
+                    dropCommand n
+                    go acc ns
+                  _ -> mapM_ dropCommand [d | d@TexDropped {} <- between] >> block acc after sp (IRLines ["@page-break"])
+              TexTikz _ item -> do
+                blk <- tikzItemToBlock item
+                rest <- go [] ns
+                flushPara acc (maybe id (:) blk rest)
+              TexRaw sp why
+                | place /= InNote, displayed (rawAt (toByteSpan sp)) -> block acc ns sp =<< rawBlock sp why
+              _ -> go (n : acc) ns
+
+            itemPlace = if place == InNote then InNote else InItem
+
+            attributed ls value = if null ls then value else IRAttributed ls value
+
+            emptyNode = \case
+              TexDropped _ _ -> True
+              n -> blankNode n
+
+            block acc ns sp value = do
+              rest <- go [] ns
+              flushPara acc (IRBlock (toByteSpan sp) value : rest)
+
+            -- an environment and a displayed formula are no part of a line of text
+            displayed t = any (`T.isPrefixOf` t) ["\\begin{", "$$", "\\["]
+
+            flushPara [] rest = pure rest
+            flushPara acc rest
+              | place == InBody, all rawOrBlank acc = do
+                  raws <- mapM (\(sp, why) -> IRBlock (toByteSpan sp) <$> rawBlock sp why) [(sp, why) | TexRaw sp why <- reverse acc]
+                  pure (raws <> rest)
+              | otherwise = do
+                  let inls = reverse acc
+                  txt <- lineBreaks inls >>= fmap proseWithMath . texInlines InParagraph
+                  let stripped = paragraphText txt
+                  if T.null stripped
+                    then pure rest
+                    else
+                      let sp = case inls of
+                            x : _ -> toByteSpan (texNodeSpan x)
+                            [] -> ByteSpan 0 0
+                       in pure (IRBlock sp (IRParagraph stripped) : rest)
+
+            rawOrBlank = \case
+              TexRaw _ _ -> True
+              TexText _ t -> T.all isSpace t
+              _ -> False
+
+            -- a line break needs a line before it and one after it
+            lineBreaks = keepBreaks False
+            keepBreaks hasLine = \case
+              [] -> pure []
+              n@(TexLineBreak sp) : after
+                | hasLine && any hasText after -> (n :) <$> keepBreaks False after
+                | otherwise -> do
+                    notice sp "`\\\\` の前か後ろに行がないので、強制改行を落としました"
+                    keepBreaks hasLine after
+              n : after -> (n :) <$> keepBreaks (hasLine || hasText n) after
+            hasText = \case
+              TexLineBreak _ -> False
+              n -> not (emptyNode n)
+
+            descToItem (TexDescItem mLbl body) = do
+              blks <- texNodesToBlocks itemPlace body
+              case mLbl of
+                Nothing -> pure blks
+                Just lblNodes -> do
+                  lblTxt <- renderTexSlot "[strong: " lblNodes
+                  case blks of
+                    IRBlock sp (IRParagraph t) : rest ->
+                      pure (IRBlock sp (IRParagraph (lblTxt <> " " <> t)) : rest)
+                    _ ->
+                      pure (IRBlock (ByteSpan 0 0) (IRParagraph lblTxt) : blks)
+
+        -- a line of text that would start a block, such as a fence, could take the marks after it in
+        paragraphText txt = T.intercalate "\n" (map (\l -> let (spaces, t) = T.span (== ' ') l in spaces <> startEscape t) (T.lines (stripText txt)))
+
+        floatDrops sp name f = do
+          forM_ (floatPlacement f) $ \p -> notice sp (leftOutText name ["置き場所 `[" <> T.unwords (T.words p) <> "]`"])
+          mapM_ dropCommand (floatDropped f)
+
+        image sp opts path caption = do
+          (alt, warnMissing) <- nextAlt
+          dropped <- leftOut sp "\\includegraphics" ["指定 " <> T.intercalate "、" ["`" <> o <> "`" | o <- options] | Just o' <- [opts], options@(_ : _) <- [splitOptions o']]
+          pure (IRNoted dropped (IRFigure (FigureFile path alt warnMissing caption)))
+
+        table sp pos spec parts = do
+          let (aligns, droppedColumns) = tabularColumns spec
+              (rows, droppedGaps) = tabularRows parts
+              colCount = maximum (length aligns : map length rows)
+              padded r = take colCount (r <> repeat "")
+          cells <- mapM (mapM renderCell) rows
+          dropped <- leftOut sp "tabular" (["縦の位置 `[" <> p <> "]`" | Just p <- [pos]] <> droppedColumns <> droppedGaps <> ["横罫 `\\hline`" | TexRowRule "\\hline" `elem` parts])
+          pure (IRNoted dropped (IRTable (take colCount (aligns <> repeat AlignNone)) (map padded cells)))
+
+        renderTexInlines :: [TexNode] -> State TexEnv Text
+        renderTexInlines nodes = proseWithMath <$> texInlines InHeading nodes
+
+        renderCell :: [TexNode] -> State TexEnv Text
+        renderCell nodes = stripText . proseWithMath <$> texInlines InCell nodes
+
+        renderTexSlot :: Text -> [TexNode] -> State TexEnv Text
+        renderTexSlot open nodes = proseWithMath <$> texSlot open nodes
+
+        -- the prose of a slot is escaped by itself, and the commands in it are not
+        texSlot :: Text -> [TexNode] -> State TexEnv [ProsePart]
+        texSlot open nodes = (\parts -> [Markup open] <> parts <> [Markup "]"]) <$> texInlines InSlot nodes
+
+        texInlines :: TexTextPlace -> [TexNode] -> State TexEnv [ProsePart]
+        texInlines at nodes = concat <$> mapM (renderTexInline at) nodes
+
+        renderTexInline :: TexTextPlace -> TexNode -> State TexEnv [ProsePart]
+        renderTexInline at = \case
+          TexComment _ -> pure []
+          TexText _ t -> pure [Prose (escapeAt at (collapseTeXSpaces t))]
+          TexEmph _ xs -> texSlot "[italic: " xs
+          TexStrong _ xs -> texSlot "[strong: " xs
+          TexFootnote sp xs -> do
+            name <- addNote (toByteSpan sp) xs
+            pure [Markup ("[note " <> name <> "]")]
+          TexLabel sp _ -> mark (toByteSpan sp) "見出し、図、表、式、定理のどれにも付いていないラベルです"
+          TexRef sp lbl
+            | lost lbl -> mark (toByteSpan sp) "行き先が、変換できなかった箇所の中にあります"
+            | otherwise -> pure [Markup ("[ref-number " <> labelName lbl <> "]")]
+          TexHref _ url xs -> texSlot ("[link " <> quoted url <> ": ") xs
+          TexUrl _ url -> pure [Markup ("[link " <> quoted url <> "]")]
+          TexInlineMath _ body -> pure [Markup (mathCommand body)]
+          TexCite _ keys -> pure [Markup ("[cite " <> T.unwords (map (word . T.strip) (T.splitOn "," keys)) <> "]")]
+          TexVerb _ body
+            | T.null body -> pure []
+            | otherwise -> pure [Markup "[code: ", Prose (escapeSlot body), Markup "]"]
+          TexRuby _ base reading -> texSlot ("[ruby " <> argument (T.strip reading) <> ": ") base
+          TexLineBreak _ | at == InParagraph -> pure [Markup "\\\n"]
+          n@(TexDropped _ _) -> [] <$ dropCommand n
+          TexRaw sp why -> mark (toByteSpan sp) why
+          -- a figure or another block has no place in a line of text
+          other -> mark (toByteSpan (texNodeSpan other)) "文の中には置けません"
+
+        tikzItemToBlock :: TikzItem -> State TexEnv (Maybe IRBlock)
+        tikzItemToBlock = \case
+          TikzSpace _ -> pure Nothing
+          TikzPicture sp mOpts body -> do
+            (alt, warnMissing) <- nextAlt
+            pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz mOpts alt body warnMissing))))
+          TikzCd sp raw -> do
+            (alt, warnMissing) <- nextAlt
+            pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz Nothing alt raw warnMissing))))
+          TikzAxis sp raw -> do
+            (alt, warnMissing) <- nextAlt
+            pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz Nothing alt raw warnMissing))))
+          TikzRaw sp reason -> Just . IRBlock (toByteSpan sp) <$> rawBlock sp reason
+
+-- | An argument that is a word only when it starts with a letter: a number is no name.
+word :: Text -> Text
+word t = case T.uncons t of
+  Just (c, _) | isAsciiLower c || isAsciiUpper c -> argument t
+  _ -> quoted t
 
 -- | The text without the spaces at its ends; a CR is part of a reference to an 'Unwritten'.
 stripText :: Text -> Text
 stripText = T.dropAround (\c -> isSpace c && c /= '\r')
-
-texNodeSpan :: TexNode -> ByteSpan
-texNodeSpan = \case
-  TexSection sp _ _ _ -> toByteSpan sp
-  TexParagraphBreak sp -> toByteSpan sp
-  TexText sp _ -> toByteSpan sp
-  TexEmph sp _ -> toByteSpan sp
-  TexStrong sp _ -> toByteSpan sp
-  TexFootnote sp _ -> toByteSpan sp
-  TexLabel sp _ -> toByteSpan sp
-  TexRef sp _ -> toByteSpan sp
-  TexIncludeGraphics sp _ _ -> toByteSpan sp
-  TexHref sp _ _ -> toByteSpan sp
-  TexUrl sp _ -> toByteSpan sp
-  TexInlineMath sp _ -> toByteSpan sp
-  TexDisplayMath sp _ _ -> toByteSpan sp
-  TexItemize sp _ -> toByteSpan sp
-  TexEnumerate sp _ -> toByteSpan sp
-  TexDescription sp _ -> toByteSpan sp
-  TexVerbatim sp _ -> toByteSpan sp
-  TexTabular sp _ _ _ -> toByteSpan sp
-  TexTikz sp _ -> toByteSpan sp
-  TexRaw sp _ -> toByteSpan sp
-  TexComment sp -> toByteSpan sp
 
 collapseTeXSpaces :: Text -> Text
 collapseTeXSpaces = T.map (\c -> if c == '\n' || c == '\r' || c == '\t' then ' ' else c)

@@ -1,5 +1,6 @@
 # LaTeX manuscript grammar (root ADR 0666). It reads every text to its end:
-# what no other rule reads is a TexRaw of one character (root ADR 0834).
+# what no other rule reads is a TexRaw of one character (root ADR 0834). The
+# commands are those of the range of root ADR 0835.
 %module Golem.Markdown.LaTeX.Generated
 %language OverloadedStrings
 
@@ -49,6 +50,7 @@ BodyNode <- Comment
           / InlineMath
           / TikzEnv
           / SupportedEnv
+          / OtherEnv
           / UnsupportedEnv
           / SupportedInlineCmd
           / UnsupportedCmd
@@ -66,9 +68,10 @@ BlankLine :: TexNode
 BlankLine <- [ \t]* ("\r\n" / [\r\n]) ([ \t]* ("\r\n" / [\r\n]))+ { TexParagraphBreak _span }
 
 SectionCmd :: TexNode
-SectionCmd <- "\\section" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 1 (not (T.null star)) content }
-            / "\\subsection" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 2 (not (T.null star)) content }
-            / "\\subsubsection" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 3 (not (T.null star)) content }
+SectionCmd <- "\\chapter" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 0 (not (T.null star)) Nothing content }
+            / "\\section" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 1 (not (T.null star)) Nothing content }
+            / "\\subsection" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 2 (not (T.null star)) Nothing content }
+            / "\\subsubsection" star:$("*"?) "{" content:BraceNodes "}" { TexSection _span 3 (not (T.null star)) Nothing content }
 
 BraceNodes :: [TexNode]
 BraceNodes <- BraceNode*
@@ -90,12 +93,12 @@ BraceGroupRaw :: TexNode
 BraceGroupRaw <- "{" BraceInner* "}" { TexRaw _span "対応していません" }
 
 MathBlock :: TexNode
-MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "equation" body }
+MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "" Nothing body }
            / "$$" .* { TexRaw _span "閉じていません" }
-           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "equation" body }
+           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "" Nothing body }
            / "\\[" .* { TexRaw _span "閉じていません" }
            / "\\begin{" env:MathEnvName "}" body:$(EnvBody(env)) "\\end{" env2:MathEnvName &{ env == env2 } "}"
-             { TexDisplayMath _span env body }
+             { TexDisplayMath _span env Nothing body }
            / "\\begin{" MathEnvName "}" .*
              { TexRaw _span "閉じていません" }
 
@@ -128,6 +131,18 @@ TikzEnv <- "\\begin{tikzpicture}" opts:OptArg? body:$(EnvBody("tikzpicture")) "\
          / raw:$("\\begin{axis}" OptArg? EnvBody("axis") "\\end{axis}")
            { TexTikz _span (TikzAxis _span raw) }
 
+# Any other environment that ends, its option and what is in it; the
+# conversion keeps those it writes. The rule has no parameter (see ClosedEnv).
+OtherEnv :: TexNode
+OtherEnv <- "\\begin{" name:EnvName "}" opt:OptArg? nodes:EnvNodes "\\end{" name2:EnvName &{ name == name2 } "}"
+            { TexEnvironment _span name opt nodes }
+
+EnvNodes :: [TexNode]
+EnvNodes <- EnvNode*
+
+EnvNode :: TexNode
+EnvNode <- !"\\end{" n:BodyNode { n }
+
 SupportedEnv :: TexNode
 SupportedEnv <- ItemizeEnv / EnumerateEnv / DescriptionEnv / VerbatimEnv / TabularEnv
 
@@ -142,7 +157,11 @@ ListItemList <- ListItemLeading items:ListItem(env)* { items }
 
 # Note: let's parse items inside itemize/enumerate cleanly
 ListItem(env :: T.Text) :: TexItem
-ListItem <- ItemCmd [ \t\r\n]* nodes:ListItemBody(env) { TexItem nodes }
+ListItem <- lbl:ItemOption [ \t\r\n]* nodes:ListItemBody(env) { TexItem (lbl : nodes) }
+          / ItemCmd [ \t\r\n]* nodes:ListItemBody(env) { TexItem nodes }
+
+ItemOption :: TexNode
+ItemOption <- ItemCmd HSpace* OptArgUnit { TexRaw _span "省ける引数の写し方が決まっていません" }
 
 ItemCmd :: ()
 ItemCmd <- "\\item" ![a-zA-Z] { () }
@@ -204,7 +223,7 @@ TabularPart <- !"\\end{tabular}" part:TabularPartOf { part }
 TabularPartOf :: TexCellPart
 TabularPartOf <- "&" { TexCellEnd }
                / "\\\\" "*"? gap:$(OptArg?) { TexRowEnd gap }
-               / ("\\toprule" / "\\midrule" / "\\bottomrule" / "\\hline") !NameChar { TexRowRule }
+               / rule:$("\\toprule" / "\\midrule" / "\\bottomrule" / "\\hline") !NameChar { TexRowRule rule }
                / n:CellNode { TexCellNode n }
 
 CellNode :: TexNode
@@ -237,6 +256,16 @@ SupportedInlineCmd <- "\\emph{" content:BraceNodes "}" { TexEmph _span content }
                     / "\\includegraphics" opts:OptArg? "{" path:$(BraceInner*) "}" { TexIncludeGraphics _span opts path }
                     / "\\href{" url:$(BraceInner*) "}{" text:BraceNodes "}" { TexHref _span url text }
                     / "\\url{" url:$(BraceInner*) "}" { TexUrl _span url }
+                    / "\\caption{" content:BraceNodes "}" { TexCaption _span content }
+                    / "\\cite{" keys:$(BraceInner*) "}" { TexCite _span keys }
+                    / "\\ruby{" base:BraceNodes "}" HSpace* "{" reading:$(BraceInner*) "}" { TexRuby _span base reading }
+                    / "\\verb" !NameChar !"*" ![ \t\r\n] d:$(.) body:$(VerbBody(d)) . { TexVerb _span body }
+                    / "\\LaTeX" !NameChar ("{}" / HSpace*) { TexText _span "LaTeX" }
+                    / ("\\newpage" / "\\clearpage") !NameChar { TexPageBreak _span }
+                    / "\\tableofcontents" !NameChar { TexContents _span }
+                    / "\\bibliography{" files:$(BraceInner*) "}" { TexBibliography _span files }
+                    / cmd:$(DroppedCmd) HSpace* { TexDropped _span cmd }
+                    / "\\\\" !"*" !(HSpace* "[") { TexLineBreak _span }
                     / "\\$" { TexText _span "$" }
                     / "\\%" { TexText _span "%" }
                     / "\\&" { TexText _span "&" }
@@ -244,6 +273,11 @@ SupportedInlineCmd <- "\\emph{" content:BraceNodes "}" { TexEmph _span content }
                     / "\\_" { TexText _span "_" }
                     / "\\{" { TexText _span "{" }
                     / "\\}" { TexText _span "}" }
+
+# The commands that say only how the page looks, which style.toml decides.
+DroppedCmd :: ()
+DroppedCmd <- ("\\centering" / "\\noindent") !NameChar { () }
+            / ("\\bibliographystyle" / "\\pagestyle" / "\\thispagestyle" / "\\pagenumbering") BraceArgUnit { () }
 
 UnsupportedCmd :: TexNode
 UnsupportedCmd <- UnsupportedCmdText { TexRaw _span "対応していません" }
@@ -257,7 +291,8 @@ UnsupportedCmdText <- "\\verb" "*"? !NameChar ![ \t\r\n] d:$(.) VerbBody(d) . { 
                     / "\\" [egx]? "def" HSpace* "\\" (NameChar+ / .) (!"{" !"\\" ![\r\n] .)* BraceArgUnit { () }
                     / "\\" NameChar+ "*"? (HSpace* (OptArgUnit / BraceArgUnit))+ { () }
                     / "\\" ["'`^~=.] (BraceArgUnit / [a-zA-Z]) { () }
-                    / "\\\\" "*"? OptArgUnit { () }
+                    / "\\\\" "*"? HSpace* OptArgUnit { () }
+                    / "\\\\*" { () }
 
 VerbBody(delimiter :: T.Text) :: ()
 VerbBody <- (!(VerbEnd(delimiter)) ![\r\n] .)* &(VerbEnd(delimiter)) { () }
