@@ -795,6 +795,7 @@ builtinNameValueDiagnostic ctx sp command name = do
     PositionalDistributeWidth -> Nothing
     RubySizeKeyword _ -> Nothing
     PositionalLabel -> Nothing
+    LabelAndNumberForm _ _ -> Nothing
     NoteLabels _ -> Nothing
     IndexRangeKeyword _ -> Nothing
     CitationKeywordValues _ -> Nothing
@@ -870,6 +871,15 @@ staticInlineValueDiagnostics ctx sp command args slots =
         ]
     Just PositionalLabel ->
       pure [referenceLabelDiagnostic sp | invalidPosition]
+    Just (LabelAndNumberForm key forms) ->
+      pure $
+        [referenceLabelDiagnostic sp | invalidPosition]
+          <> [ d
+             | Just argument <- [keywordAt key args],
+               isNothing (writtenChoice (A.locValue argument)),
+               Just value <- [nameArg (A.locValue argument)],
+               Left d <- [numberFormNamed sp forms value]
+             ]
     Just (NoteLabels acceptsName) ->
       pure $
         [noteNameCharactersDiagnostic sp | acceptsName, invalidPosition]
@@ -975,7 +985,14 @@ builtinWith ctx inHeading sp b args slots = do
               Right (n, Just StyleTcy) -> pure [Tcy sp (TcyNumber n)]
               Right (n, st) -> pure [Number sp n st]
       _ -> report (numberTextCountDiagnostic sp) >> pure []
-    BRefNumber -> refTo RefNumber pos
+    BRefNumber
+      | Just (LabelAndNumberForm key forms) <- signatureInlineArgument (inlineSignature b) -> do
+          kind <- maybe (pure (Right RefNumber)) (numberFormArgument ctx sp forms) (keywordAt key args)
+          case kind of
+            Right k -> refTo k pos
+            -- the label (G02026) and the form are two causes, each reported (root ADR 0547)
+            Left d -> refTo RefNumber pos >> report d >> pure []
+      | otherwise -> refTo RefNumber pos
     BRefTitle -> refTo RefTitle pos
     BRefPage -> refTo RefPage pos
     -- [note: body], or [note name] of the body of @note name (docs/adr/0263); label= gives it a label (root ADR 0422)
@@ -2064,6 +2081,25 @@ indexKindOf sp range see seeSub = case (range, see, seeSub) of
     nonEmptyText = \case
       Just u | not (T.null u) -> Just u
       _ -> Nothing
+
+-- | The kind of a [ref-number] by the value of its form= (root ADR 0851).
+numberFormNamed :: SrcSpan -> [(Text, RefKind)] -> Text -> Either Diagnostic RefKind
+numberFormNamed sp forms value =
+  maybe (Left (diagnostic "G02357" Error sp ("ref-number の form は auto、full、bare のどれかです: " <> value))) Right (lookup value forms)
+
+-- | The value of form= of [ref-number]: a word, or a string of an expression (root ADR 0851).
+numberFormArgument :: EvalContext -> SrcSpan -> [(Text, RefKind)] -> A.Located A.ArgValue -> M (Either Diagnostic RefKind)
+numberFormArgument ctx sp forms argument = case writtenChoice value of
+  Just choice -> pure (named (builtinChoiceName choice))
+  Nothing -> case value of
+    A.ExprArg _ -> plainArgValue ctx sp argument <&> (>>= fromValue)
+    _ -> pure (named (argText value))
+  where
+    value = A.locValue argument
+    named = numberFormNamed sp forms
+    fromValue = \case
+      VString name -> named name
+      other -> named (typeName other)
 
 indexRangeMessage :: Text -> Text
 indexRangeMessage r = "range は begin か end です: " <> r

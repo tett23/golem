@@ -503,6 +503,9 @@ tests =
         paraOf "@set n = 1\n\n[= doc.chapters.count + n]\n" @?= ["<deferred>"]
         errs "# 全 [= doc.chapters.count] 章\n" @?= ["G02014"]
         errs "# [ref-title intro]\n" @?= ["G02014"],
+      testCase "root ADR 0851 I1: form= of [ref-number] selects the kind of the reference, and form=auto is none" $ do
+        paraOf "[ref-number a form=auto]\n" @?= paraOf "[ref-number a]\n"
+        paraOf "[ref-number a form=full][ref-number a form=\"bare\"][ref-number a form=[= \"full\"]]\n" @?= ["<ref RefNumberFull a>", "<ref RefNumberBare a>", "<ref RefNumberFull a>"],
       testCase "notes are numbered per file" $
         paraOf "a[note: 一]b[note: 二]\n" @?= ["a", "<note 1>", "一", "b", "<note 2>", "二"],
       testCase "rubies (root ADR 0511)" $ do

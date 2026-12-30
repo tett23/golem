@@ -114,6 +114,15 @@ tests =
         let source = "[ref-title *[[\"Bad\"]]][note *[[\"Bad\"]]]\n"
         staticCodes baseCtx source @?= []
         runtimeCodes baseCtx source @?= ["G02026", "G02178"],
+      testCase "root ADR 0851: a form= of [ref-number] that is not auto, full or bare is one G02357, written or evaluated" $ do
+        let written = ["[ref-number a form=long]\n", "[ref-number a form=\"\"]\n", "[ref-number a form=Full]\n"]
+            evaluated = ["[ref-number a form=[= \"long\"]]\n", "[ref-number a **[{form: \"long\"}]]\n", "[ref-number a form=NumberStyle.Kanji]\n"]
+        map (staticCodes baseCtx) written @?= map (const ["G02357"]) written
+        map (runtimeCodes baseCtx) written @?= map (const ["G02357"]) written
+        map (runtimeCodes baseCtx) evaluated @?= map (const ["G02357"]) evaluated
+        runtimeCodes baseCtx "[ref-number Bad form=long]\n" @?= ["G02026", "G02357"]
+        runtimeCodes baseCtx "[ref-title a form=full][ref-page a form=full]\n" @?= ["G02339", "G02339"]
+        staticCodes baseCtx "[ref-number a][ref-number a form=auto][ref-number a form=full][ref-number a form=bare]\n" @?= [],
       testCase "root ADR 0518 I1, I3: an invalid written index range survives another index error" $ do
         let source = "[index range=start: entry][index range=\"middle\" reading=word: entry]\n"
         staticCodes baseCtx source @?= ["G02144", "G02144"]
