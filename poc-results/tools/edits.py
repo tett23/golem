@@ -18,6 +18,10 @@ def run():
     if r.returncode: sys.exit(f"{name} {edit} failed: {(r.stdout + r.stderr)[:600]}")
     m = json.load(open(f"{w}/build/pdf/layout-map.json")); d = defaultdict(list)
     for x in m["runs"]: d[x["page"]].append((tuple(x["rect"]), x["role"]))
+    h = hashlib.sha256()
+    for q in sorted(os.listdir(f"{w}/build/pdf")):
+        if q.endswith((".pdf", "layout-map.json", "pages.json")): h.update(open(f"{w}/build/pdf/{q}", "rb").read())
+    global H; H = h.hexdigest()[:10]
     return g(r"(\d+)  instructions") / 1e9, g(r"([\d.]+) user") + g(r"([\d.]+) sys"), g(r"([\d.]+) real"), len(m["pages"]), d
 E = {"manual": {"char": lambda: sub("chapters/02-basics.gm", r"^([ぁ-ん一-龥]{4})", r"\1々"),
   "para": lambda: sub("style.toml", r'(\[paragraph-styles.memo\]\nfont = "heading"\nsize = )"11Q"', r'\1"12Q"'),
@@ -35,4 +39,4 @@ base = run()
 if edit != "none": E[name][edit]()
 L = os.getloadavg()[0]; r = run(); ps = set(base[4]) | set(r[4])
 moved = sum(base[4].get(p) != r[4].get(p) for p in ps)
-print(f"{name}\t{edit}\tload={L:.0f}\tGinstr={base[0]:.1f}->{r[0]:.1f}\tcpu={r[1]:.1f}\treal={r[2]:.1f}\tpages={r[3]}\tmoved={moved}", flush=True)
+print(f"{name}\t{edit}\tload={L:.0f}\tGinstr={base[0]:.1f}->{r[0]:.1f}\tcpu={r[1]:.1f}\treal={r[2]:.1f}\tpages={r[3]}\tmoved={moved}\t{H}", flush=True)
