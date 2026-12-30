@@ -15,6 +15,24 @@ module Golem.Typeset.GalleyCache
     getMathBox,
     putMathExpr,
     getMathExpr,
+    hexKey,
+    putInt,
+    getInt,
+    putItem,
+    getItem,
+    putLook,
+    getLook,
+    putSizeSource,
+    getSizeSource,
+    putTableResult,
+    getTableResult,
+    plainAt,
+    putRare,
+    getRare,
+    putLineRest,
+    getLineRest,
+    putComposedRest,
+    getComposedRest,
   )
 where
 
@@ -44,7 +62,7 @@ import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.Length (Sp)
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle (..))
-import Golem.Syntax (SrcSpan (spanNth))
+import Golem.Syntax (FileId (..), SrcSpan (spanNth), mkSpan)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Typeset.Flow.Types (Composed (..), PartLine (..), TableRefusal (..), Unit (..), UnitKind (..))
 import Numeric (showHex)
@@ -816,3 +834,27 @@ putCellSpan = \case CellOrigin r c -> putWord8 0 >> putInt r >> putInt c; CellCo
 
 getCellSpan :: Get CellSpan
 getCellSpan = getWord8 >>= \case 0 -> CellOrigin <$> getInt <*> getInt; 1 -> pure CellCovered; _ -> fail "invalid CellSpan"
+
+-- PoC: the parts of the codec that 'Golem.Typeset.GalleyCompact' uses
+
+-- | A span written in the source, of nothing else.
+plainAt :: Int -> Int -> Int -> Int -> SrcSpan
+plainAt f a b nth = (mkSpan (FileId f) a b) {spanNth = nth}
+
+putRare :: (Maybe MarkBox, Maybe (T.Text, T.Text), Maybe (Sp, [Item]), Maybe MathBox) -> Put
+putRare (a, b, c, d) = putMaybe putMarkBox a >> putMaybe (putPair putText putText) b >> putMaybe (putPair putSp (putList putItem)) c >> putMaybe putMathBox d
+
+getRare :: Get (Maybe MarkBox, Maybe (T.Text, T.Text), Maybe (Sp, [Item]), Maybe MathBox)
+getRare = (,,,) <$> getMaybe getMarkBox <*> getMaybe (getPair getText getText) <*> getMaybe (getPair getSp (getList getItem)) <*> getMaybe getMathBox
+
+putLineRest :: Line -> Put
+putLineRest l = putLine l {lineItems = []}
+
+getLineRest :: Get ([Item] -> Line)
+getLineRest = (\l xs -> l {lineItems = xs}) <$> getLine
+
+putComposedRest :: Composed -> Put
+putComposedRest c = putComposed c {cLines = [], cNotes = [], cSidenotes = [], cItems = []}
+
+getComposedRest :: Get ([Line] -> [(NoteId, [Line])] -> [(Int, SrcSpan, [PartLine])] -> [Item] -> Composed)
+getComposedRest = (\c a b d e -> c {cLines = a, cNotes = b, cSidenotes = d, cItems = e}) <$> getComposed
