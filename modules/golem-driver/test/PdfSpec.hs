@@ -2009,7 +2009,7 @@ codeTests =
       uncoloured "```nosuchlanguage\nwhere\n```\n"
         @?=> [(Warning, 3, 17, "言語 nosuchlanguage の色分けはありません。コードを色なしで組みます")]
       -- a letter put for another, put in, left out, and two that changed places
-      forM_ ["rsut", "rist", "rrust", "rus", "RSUT"] $ \name ->
+      forM_ ["rsut", "rist", "rrust", "rut", "RSUT"] $ \name ->
         (map (\(_, _, _, m) -> m) <$> uncoloured ("```" <> name <> "\nx\n```\n"))
           @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます。rust の書き誤りではありませんか"]
       -- a name of two characters is near too many
@@ -2018,7 +2018,7 @@ codeTests =
           @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます"]
       -- one for each block, those in a list and in a quotation too
       (map (\(_, s, _, _) -> s) <$> uncoloured "```nope\na\n```\n\n```nope\nb\n```\n\n- x\n\n  ```nope\n  c\n  ```\n")
-        @?=> [3, 18, 37],
+        @?=> [3, 18, 40],
     testCase "root ADR 0856 I4: once for a book made as PDF and as HTML, and as a warning" $ do
       r <- buildAll colouredStyle "```nope\nx\n```\n" []
       [diagSeverity d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G04109"] @?= [Warning],

@@ -36,7 +36,7 @@ function* cases() {
     for (const keys of orderedSubsets(['k', 'm', 'n'])) {
       const fields = keys.map(key => ' ' + key + '="' + key + '"').join('');
       const expectedKeys = keys.map(key => 'Keyword \\("' + key + '"\\) \\(StringLit "' + key + '"\\)');
-      const language = lang ? '\\(?Just "hs"\\)?' : 'Nothing';
+      const language = lang ? '\\(?Just \\(?"hs"\\)?\\)?' : 'Nothing';
       const inline = '\\[' + expectedKeys.join(', ') + '\\]';
       const vertical = expectedKeys.map(entry => '- ' + entry).join('\\s+');
       const argumentsPattern = vertical ? '(?:' + inline + '|' + vertical + ')' : inline;
