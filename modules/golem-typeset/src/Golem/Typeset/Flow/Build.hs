@@ -79,7 +79,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), loadAssumed, loadUnits, saveAssumed, saveUnits, unitKey)
-import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
+import Golem.Typeset.GalleyCache (loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -2149,7 +2149,7 @@ composeUnits cacheDir globalKey fe images prev = do
   disk <- case cacheDir of
     Nothing -> pure Map.empty
     Just dir ->
-      Map.fromList . concat <$> (if piParallel inp then mapConcurrently else mapM) `flip` docGroups $ \(docIdx, docUnits) -> do
+      fmap (Map.fromList . concat) $ flip (if piParallel inp then mapConcurrently else mapM) docGroups $ \(docIdx, docUnits) -> do
         -- nothing to read when the round before gives every unit that the cache could
         let own = [(2 * i, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i wanted]]
             beside = [(2 * i + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i besideKeys]]

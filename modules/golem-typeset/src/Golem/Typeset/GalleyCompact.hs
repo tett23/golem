@@ -444,7 +444,7 @@ loadUnits cacheDir doc wanted = do
     go [] _ = pure []
     go (k : ks) left = do
       res <- try @IOException (BS.readFile (segmentPath cacheDir doc k))
-      let dir = either (const (const Map.empty, Map.empty)) (run directory) res
+      let dir = either (const (const (error "no kept units"), Map.empty)) (run directory) res
           (found, rest) = partitionEithers [maybe (Right x) (Left . (i,)) (hit (snd dir) w) | x@(i, w) <- left]
           ts = Map.fromList [(p, fst dir p) | (_, (p, _)) <- found]
       here <- mapM (\(i, (p, f)) -> (i,) <$> evaluate (f (ts Map.! p))) found
