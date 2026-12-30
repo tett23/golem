@@ -1,0 +1,49 @@
+@import generated/commands.gm * as sig
+
+# 和文の文字の組み方
+
+ルビや縦中横など、和文の文字の組み方を決める命令です。
+
+@label inline-ruby
+## [code: \[ruby\]] ルビ
+
+書き方：[code: [= sig.inline_ruby]]
+
+親文字にルビを振ります。
+読みは [code: reading] の位置に、親文字は [code: :] の後に書きます。
+
+@label inline-tcy
+## [code: \[tcy\]] 縦中横
+
+書き方：[code: [= sig.inline_tcy]]
+
+縦組みの中で、短い文字列を横に並べ、一字分の幅に組みます。
+
+@label inline-upright
+## [code: \[upright\]] 欧文の正立
+
+書き方：[code: [= sig.inline_upright]]
+
+縦組みの中で、欧文を一字ずつ、回転させずに並べます。
+
+@label inline-warichu
+## [code: \[warichu\]] 割注
+
+書き方：[code: [= sig.inline_warichu]]
+
+文章の途中に、小さい字で二行に分けた注を組みます。
+
+@label inline-dakuten
+## [code: \[dakuten\]] 濁点を付けた仮名
+
+書き方：[code: [= sig.inline_dakuten]]
+
+「あ」のように濁点の付いた一文字がない仮名にも、濁点を付けて一字として組みます。
+
+@label inline-number-text
+## [code: \[number-text\]] 数の表記
+
+書き方：[code: [= sig.inline_number_text]]
+
+書字方向に合わせて数を組みます。
+横組みでは算用数字に、縦組みでは漢数字や縦中横など、選んだ表記になります。

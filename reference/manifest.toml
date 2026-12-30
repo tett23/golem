@@ -1,0 +1,73 @@
+# リファレンス（docs/adr/0832-write-the-online-reference-in-gm.md）。
+# 順に読む本ではなく、一つの項目を引いて読む文書である。
+
+[[chapters]]
+file = "top.gm"
+
+[[chapters]]
+file = "commands/text-styles.gm"
+
+[[chapters]]
+file = "commands/japanese.gm"
+
+[[chapters]]
+file = "commands/spacing.gm"
+
+[[chapters]]
+file = "commands/glyphs.gm"
+
+[[chapters]]
+file = "commands/headings.gm"
+
+[[chapters]]
+file = "commands/paragraphs.gm"
+
+[[chapters]]
+file = "commands/figures-tables.gm"
+
+[[chapters]]
+file = "commands/math.gm"
+
+[[chapters]]
+file = "commands/notes.gm"
+
+[[chapters]]
+file = "commands/links.gm"
+
+[[chapters]]
+file = "commands/citations.gm"
+
+[[chapters]]
+file = "commands/book-index.gm"
+
+[[chapters]]
+file = "commands/language.gm"
+
+[[chapters]]
+file = "commands/page-breaks.gm"
+
+[[chapters]]
+file = "commands/page-layout.gm"
+
+[[chapters]]
+file = "commands/hide.gm"
+
+[[chapters]]
+file = "commands/variables.gm"
+
+[metadata]
+id = "urn:uuid:394d0b18-1a28-4963-b83e-0d09197ba7ab"
+title = "Golem リファレンス"
+title-reading = "ゴーレムりふぁれんす"
+language = "ja"
+date = 2026-12-30
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[targets.html]
+
+[source]
+paragraph-separator = "blank-line"

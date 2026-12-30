@@ -1,0 +1,35 @@
+@import generated/commands.gm * as sig
+
+# ページのレイアウト
+
+PDF の段組み、マスターページ、フレーム、線を、原稿の途中から選ぶ命令です。
+
+@label block-columns
+## [code: @columns] 段組みの切り替え
+
+書き方：[code: [= sig.block_columns]]
+
+その位置から後を、[code: style.toml] で名前を付けた段組みで組みます。
+名前を省くと、版面の段組みに戻します。
+
+@label block-master
+## [code: @master] マスターページの切り替え
+
+書き方：[code: [= sig.block_master]]
+
+この後に始まるページから、指定したマスターページを使います。
+
+@label block-frame
+## [code: @frame] テキストフレーム
+
+書き方：[code: [= sig.block_frame]]
+
+[code: style.toml] で位置を決めたフレームを置き、その中に本体の段落か図版を組みます。
+
+@label block-path
+## [code: @path] 線と図形
+
+書き方：[code: [= sig.block_path]]
+
+ページの上に、パスで決めた線や形を描きます。
+線の見た目は、前の行の[ref-title block-style]で選びます。

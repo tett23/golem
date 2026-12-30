@@ -1,0 +1,21 @@
+@import generated/commands.gm * as sig
+
+# 黒塗り
+
+公開しない内容を、出力に残さずに隠す命令です。
+
+@label inline-hide
+## [code: \[hide\]] 語句の黒塗り
+
+書き方：[code: [= sig.inline_hide]]
+
+語句を黒い矩形に置き換えます。
+隠した語句は、出力のファイルに残りません。
+
+@label block-hide
+## [code: @hide] ブロックの黒塗り
+
+書き方：[code: [= sig.block_hide]]
+
+本体を黒い矩形に置き換えます。
+ページと位置を指定して、PDF のページの一部を隠すこともできます。
