@@ -1,6 +1,6 @@
 # ADR 0856: コードの色分けを peg-hs の文法から生成し、skylighting を外す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
