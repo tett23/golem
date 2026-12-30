@@ -12,7 +12,7 @@ import Data.IORef (newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -464,7 +464,7 @@ styleFileTests =
       assertBool "the PDF of the pinned bytes" (isJust pdf)
       (wrongErrs, wrongPdf) <- buildMini fakeProvider False wrong "text\n" files
       wrongErrs @?= [DiagnosticCode "G08021"]
-      assertBool "no PDF of other bytes" (not (isJust wrongPdf))
+      assertBool "no PDF of other bytes" (isNothing wrongPdf)
       -- the PDF for the screen and the check report it too, once
       forM_ [(Just [TargetPdfScreen], False), (Just [TargetPdf, TargetPdfScreen], False), (Just [TargetPdf], True)] $ \(targets, checkOnly) ->
         withStyleProject wrong files $ \tmp -> do
