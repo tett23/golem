@@ -67,7 +67,9 @@ int main(int argc, char *argv[])
     RtsConfig config = defaultRtsConfig;
     config.rts_hs_main = true;
     config.rts_opts_enabled = RtsOptsAll;
-    config.rts_opts = "-N -A64m";
+    /* -I0: a build that waits for a processor is not idle, and a major
+     * collection in each such pause copies the whole book again. */
+    config.rts_opts = "-N -A64m -I0";
     if (strcmp(command, "lsp") == 0 || strcmp(command, "check") == 0 ||
         strcmp(command, "--version") == 0) {
         config.rts_opts = getNumberOfProcessors() == 1 ? "-N1 -A64m" : "-N2 -A64m";
