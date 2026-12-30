@@ -365,8 +365,10 @@ rItem (T looks sizes sites texts nodes small file delta) =
       s <- rNat
       st <- rNat
       li <- rInt
-      at <- rInt
+      at0 <- rInt
       src <- rSpan nodes file delta
+      -- the place of the first character is an offset in the file of the source
+      let !at = if at0 >= 0 && spanFile src == FileId file then at0 + delta else at0
       (e1, e2, e3, e4, e5, e6) <- if testBit flags 1 then (,,,,,) <$> rSp <*> rSp <*> rSp <*> rSp <*> rSp <*> rSp else pure (0, 0, 0, 0, 0, 0)
       bases <- if testBit flags 2 then rMany (indexSmallArray looks <$> rNat) else pure []
       tag <- if testBit flags 5 then rInt else pure 0
