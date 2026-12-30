@@ -153,7 +153,7 @@ import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, mis
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
-import Golem.Preflight.View (FontView (..), View (..))
+import Golem.Preflight.View (FontView (..), PageFrame, View (..))
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
@@ -1829,12 +1829,12 @@ cropMarkDiagnostics opts e fid targets =
 {- | G07173 (root ADR 0797) of a PDF for print written with crop marks: the
 folds that may spoil the print. They never hold back the PDF.
 -}
-foldWarnings :: BuildOptions -> Evaluated -> FileId -> View -> [Diagnostic]
-foldWarnings opts e fid view =
+foldWarnings :: BuildOptions -> Evaluated -> FileId -> Int -> [Diagnostic]
+foldWarnings opts e fid pageCount =
   [ d
   | Just style <- [markStyle (optMarks opts)],
     Just page <- [stPage (evStyle e)],
-    d <- foldMarkDiagnostics fid (evStyleText e) style page (length (vwFrames view))
+    d <- foldMarkDiagnostics fid (evStyleText e) style page pageCount
   ]
 
 -- | The crop marks of golem-pdf.
@@ -2529,6 +2529,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
           when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
           pure ([], notices <> fontNotice <> glyphs, Nothing)
       | otherwise -> do
+          -- what the files below read of the view, taken out of it now, so that its lines are not kept to the end
+          fontViews <- Exception.evaluate (vwFonts view)
+          frames <- Exception.evaluate (vwFrames view)
           confirmed <- maybe (pure (Right ())) (\confirm -> confirm fonts) approve
           case confirmed of
             Left refused -> pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
@@ -2546,7 +2549,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] else id
                     serialize [TTargetPdf] bytes
                     sourceMap <- mapStage $ do
-                      made <- sourceMapArtifact opts e bytes view
+                      made <- sourceMapArtifact opts e bytes (fontViews, frames)
                       -- the names alone, so that the bytes go as they are written
                       forM made $ \(file, json) -> file <$ BL.writeFile (dir </> file) json
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
@@ -2570,7 +2573,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid (length frames)], Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
@@ -2584,14 +2587,14 @@ extensions of the project by their names, the fonts embedded, and the
 version of Golem; and the places in the manuscripts of the clusters
 drawn.
 -}
-sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BL.ByteString)]
-sourceMapArtifact opts e pdf view
+sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> ([FontView], [PageFrame]) -> IO [(FilePath, BL.ByteString)]
+sourceMapArtifact opts e pdf drawn
   | not (optSourceMap opts) = pure []
-  | otherwise = pure . ("layout-map.json",) <$> layoutMapOf "final" [] opts e pdf view
+  | otherwise = pure . ("layout-map.json",) <$> layoutMapOf "final" [] opts e pdf drawn
 
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
-layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BL.ByteString
-layoutMapOf mode more opts e pdf view = do
+layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> ([FontView], [PageFrame]) -> IO BL.ByteString
+layoutMapOf mode more opts e pdf (fontViews, frames) = do
   root <- canonicalizePath (optRoot opts)
   let project = evProject e
       orNothing :: IO a -> IO (Maybe a)
@@ -2605,12 +2608,12 @@ layoutMapOf mode more opts e pdf view = do
         named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
   manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
   settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
-  fonts <- traverse fontInput (vwFonts view)
+  fonts <- traverse fontInput fontViews
   lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
   extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
   let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
       texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-  pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
+  pure (layoutMapJsonWith mode pdf inputs texts frames)
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final
@@ -2693,7 +2696,7 @@ buildGalleyWithApproval approval request opts = do
                         Left approvalStops -> stop (baseDiags <> approvalStops)
                         Right () -> do
                           let bytes = pdfBytes output
-                          json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes view
+                          json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes (vwFonts view, vwFrames view)
                           cleanDir dir
                           createDirectoryIfMissing True dir
                           -- the map before the PDF, as the final layout writes them (root ADR 0663)
@@ -2797,7 +2800,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid (length (vwFrames view))]
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
@@ -2838,7 +2841,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
               [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
               | resolvedPdfBase setting == PdfBasePrint
               ]
-        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then map (fmap BL.toStrict) <$> sourceMapArtifact opts e bytes view else pure []
+        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then map (fmap BL.toStrict) <$> sourceMapArtifact opts e bytes (vwFonts view, vwFrames view) else pure []
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of
           Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)

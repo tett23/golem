@@ -32,7 +32,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Concurrent.MVar (modifyMVar, newMVar)
 import Control.DeepSeq (NFData (..))
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, evaluate, try)
 import Control.Monad (forM, join)
 import Data.Bifunctor (bimap, first)
 import Data.ByteString (ByteString)
@@ -429,7 +429,12 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                                   -- G07101: dashes without ink (docs/adr ADR 0172)
                                   -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                                   -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                                  pure (Right ((output, passed <> passedMetrics <> plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
+                                  let notices = passed <> passedMetrics <> plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout
+                                      starts = pageStarts layout
+                                      packed = if sourceMap then foldr (seq . V.pfRuns) () (V.vwFrames view) else ()
+                                  -- what is still to be read of the layout is read now: held to the end, it would be copied by every collection
+                                  _ <- evaluate (rnf notices `seq` rnf starts `seq` packed)
+                                  pure (Right ((output, notices, view, starts, screenOutput), uses))
                                 (ds, passedMetrics) -> pure (Left (ds <> passed <> passedMetrics))
   where
     inp = codeInput inp0
