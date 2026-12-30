@@ -2623,11 +2623,12 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         recordOut = dir </> "forced-print.json"
                     when forced $
                       BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
-                    if null plates
+                    unless (null plates) $
+                      BL.writeFile platesOut (printPlatesJson bytes plates)
+                    -- the bytes made for a file next to the PDF are written as they are, and the PDF is not made again
+                    if null plates && not forced && not (optSourceMap opts)
                       then writePrepared output out
-                      else do
-                        BL.writeFile platesOut (printPlatesJson bytes plates)
-                        BS.writeFile out bytes
+                      else BS.writeFile out bytes
                     pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
