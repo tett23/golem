@@ -23,7 +23,7 @@ bytes = BS.length . TE.encodeUtf8
 genBox :: Gen (SrcSpan, Text)
 genBox = Gen.choice [written, tabled, generated]
   where
-    text = Gen.text (Range.linear 1 4) (Gen.element "aあ𠮟é")
+    text = Gen.text (Range.linear 1 4) (Gen.element ("aあ𠮟é" :: String))
     node sp = sp {spanSourceNode = Just (SourceNode [] (mkSpan (FileId 0) 0 1))}
     file = FileId <$> Gen.int (Range.linear 0 1)
     written = do
