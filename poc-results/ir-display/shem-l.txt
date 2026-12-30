@@ -1,0 +1,4 @@
+logic-off.pdf Ginstr [8.65] median 8.65 user 1.03
+logic-runs.pdf Ginstr [8.52] median 8.52 user 1.11
+logic-state.pdf Ginstr [8.51] median 8.51 user 1.34
+logic-tj.pdf Ginstr [8.34] median 8.34 user 1.7

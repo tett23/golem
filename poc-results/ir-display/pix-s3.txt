@@ -1,0 +1,6 @@
+golem-suite-slides-off.pdf shem Ginstr=38.12 cpu=6.89 pages=33
+golem-suite-slides-state.pdf shem Ginstr=38.11 cpu=5.69 pages=33
+pages 33 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+golem-suite-slides-off.pdf shem Ginstr=38.12 cpu=6.89 pages=33
+golem-suite-slides-tj.pdf shem Ginstr=38.08 cpu=4.53 pages=33
+pages 33 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
