@@ -1,0 +1,123 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-text
+# 文章の書き方（text）
+
+全角の英数字、「ママ」のルビ、題辞を組むプラグインです。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/text.emet": [code: text.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+
+```golem
+@import functions/text.emet * as text
+```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
+
+@label plugin-inline-text-zenkaku
+## [code: \[text.zenkaku\]] 全角の英数字
+
+書き方：[code: \[text.zenkaku: 本文\]]
+
+型：[code: [= ext.text_zenkaku]]
+
+本文の半角の英字と数字を、全角にします。
+縦組みで、英数字を一字ずつ立てて組むときに使います。
+
+変わるのは、英字と数字だけです。
+空白や記号は、半角のまま残ります。
+強調やルビなど、ほかの命令の中の字も変わらず、組んだときに知らせません。
+
+例：「Ａ５判、全３２０ページ」と組みます。
+
+```golem
+@import functions/text.emet * as text
+
+[text.zenkaku: A5判、全320ページ]
+```
+
+関係する項目：
+
+- [ref-title inline-upright]
+- [ref-title inline-tcy]
+- [ref-title function-types]
+
+@label plugin-inline-text-mama
+## [code: \[text.mama\]] 「ママ」のルビ
+
+書き方：[code: \[text.mama: 本文\]]
+
+型：[code: [= ext.text_mama]]
+
+本文に「ママ」というルビを振ります。
+引用した文章の誤字や古い表記を、直さずに載せたことを示します。
+
+例：「云う」に「ママ」と振ります。
+
+```golem
+@import functions/text.emet * as text
+
+彼は、そう[text.mama: 云う]。
+```
+
+関係する項目：
+
+- [ref-title inline-ruby]
+- [ref-title function-types]
+
+@label plugin-block-text-epigraph
+## [code: @text.epigraph] 題辞
+
+書き方：[code: @text.epigraph source= style=（本体）]
+
+型：[code: [= ext.text_epigraph]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: source=] | [code: 夏目漱石『草枕』] のような文字列。空白を含むときは [code: "] で囲む | 出典を出さない | 題辞の出典です |
+| [code: style=] | 段落スタイルの名前 | [code: epigraph] | 題辞を組む段落スタイルです |
+| （本体） | 段落 | 題辞が出ない | 題辞の文章です |
+
+章の初めなどに置く、短い引用を組みます。
+出典は、題辞の次の段落に、「――」に続けて出します。
+
+題辞は段落スタイル [code: epigraph] で、出典は [code: epigraph-source] で組みます。
+二つとも、[code: style.toml] に自分で書きます。
+使うスタイルが無いと、エラーになります。
+[code: style] に別の名前を書くと、出典のスタイルは、その名前に [code: -source] を付けたものになります。
+
+本体を書かないと、[code: source] に書いた出典だけが出ます。
+[code: source] も無ければ、何も出ません。
+どちらも、組んだときに知らせません。
+
+段落スタイルは、本体の段落だけに当たります。
+箇条書きや表には当たらず、組んだときに知らせません。
+
+例：題辞を二字下げ、出典を行の終わりにそろえます。
+
+```golem
+@import functions/text.emet * as text
+
+@text.epigraph source=夏目漱石『草枕』
+:::
+智に働けば角が立つ。
+:::
+```
+
+```toml
+[paragraph-styles.epigraph]
+indent = "2zw"
+
+[paragraph-styles.epigraph-source]
+align = "right"
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title function-types]

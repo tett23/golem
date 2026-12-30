@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 {- | The generated files of the user reference (reference/generated/,
 root ADR 0832): .gm files of variables that the reference imports, so that
 the forms of the commands it shows are those of the implementation.
@@ -8,7 +10,10 @@ with the committed one, as the other goldens: after a change of the data,
 use every variable (scripts/reference/build.sh).
 
 commands.gm has the form of every built-in command, by its
-'CommandSignature'.
+'CommandSignature'. plugins.gm has the names that the plugins of extensions/
+provide, by their descriptions, and the public declarations of its .emet
+files, but those of extensions/recipes/, which are examples to copy and
+change.
 -}
 module ReferenceTablesSpec (referenceTablesTests) where
 
@@ -24,6 +29,16 @@ import Golem.Eval.Builtin
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsStringDiff)
 import Test.Tasty.HUnit
+#ifdef GOLEM_PLUGINS
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Golem.Doc.IR (ChannelDecl (..))
+import Golem.Emet.Embed
+import Golem.Parser.Options (mathDelimiterText)
+import Golem.Plugin
+import System.Directory (listDirectory)
+import System.FilePath (dropExtension, takeExtension, (</>))
+#endif
 
 -- | A variable of a generated file: its name and its value.
 type Variable = (Text, Text)
@@ -69,7 +84,8 @@ referenceTablesTests =
             let ls = T.lines commandsFile
                 without i = T.unlines (take i ls <> drop (i + 1) ls)
             filter ((== commandsFile) . without) [0 .. length ls - 1] @?= []
-        ]
+        ],
+      withResource readPlugins (const (pure ())) (testGroup "plugins.gm" . pluginTests)
     ]
 
 commandsFile :: Text
@@ -135,3 +151,108 @@ isVariableName name = case T.uncons name of
   Nothing -> False
   where
     start c = isAsciiLower c || isAsciiUpper c || c == '_'
+
+-- | The tests of plugins.gm, none in a build that has no plugins.
+pluginTests :: IO [Variable] -> [TestTree]
+#ifdef GOLEM_PLUGINS
+pluginTests plugins =
+  [ testCase "root ADR 0832 I2, I3: the variable names of the plugins are distinct and valid" $ do
+      variables <- plugins
+      let names = map fst variables
+          is name value = lookup name variables @?= Just value
+      Set.size (Set.fromList names) @?= length names
+      filter (not . isVariableName) names @?= []
+      -- the boundary inputs of the ADR
+      "bar_chart_data_any" `is` "*"
+      "dollar_math_math" `is` "$ $$"
+      -- a name of each kind
+      "glossary_inline_term" `is` "term"
+      "tsv_table_block_tsv_table" `is` "tsv-table"
+      "auto_tcy_filter_auto_tcy" `is` "auto-tcy"
+      "glossary_channel_glossary" `is` "glossary"
+      "kansuji_context_writing_mode" `is` "writing-mode"
+      "glossary_data_terms" `is` "terms"
+      "dates_warekiString" `is` "warekiString :: (Nat -> String) -> Nat -> Nat -> Nat -> String"
+      "dates_Era" `is` "data Era = Era String Nat Nat Nat",
+    testCase "root ADR 0832 I4: a declaration of several lines is one line, and what is not public has no variable" $ do
+      let source =
+            T.unlines
+              [ "-- a comment",
+                "pub data Shape =",
+                "  Dot",
+                "  | Line Nat",
+                "",
+                "pub size ::",
+                "  Shape ->",
+                "  Nat",
+                "size Dot = 0",
+                "size (Line n) = n",
+                "",
+                "hidden :: Nat",
+                "hidden = 1"
+              ]
+      variables <- emetVariables "two-shapes.emet" source
+      variables @?= [("two_shapes_Shape", "data Shape = Dot | Line Nat"), ("two_shapes_size", "size :: Shape -> Nat")],
+    goldenVsStringDiff
+      "root ADR 0832 I4: plugins.gm matches the plugins"
+      (\ref new -> ["diff", "-u", ref, new])
+      (generated <> "plugins.gm")
+      (BL.fromStrict . TE.encodeUtf8 . variablesFile "extensions/ の .wasm と .emet" <$> plugins)
+  ]
+#else
+pluginTests _ = []
+#endif
+
+{- | The names that the plugins of extensions/ provide and the public
+declarations of its .emet files, in the order of the files; none in a build
+that has no plugins.
+-}
+readPlugins :: IO [Variable]
+#ifdef GOLEM_PLUGINS
+readPlugins = fmap concat . traverse variablesOf . sort =<< listDirectory extensions
+  where
+    variablesOf file = case takeExtension file of
+      ".wasm" -> wasmVariables file =<< BS.readFile (extensions </> file)
+      ".emet" -> emetVariables file . TE.decodeUtf8 =<< BS.readFile (extensions </> file)
+      _ -> pure []
+
+-- | The directory of the plugins, from the directory of golem-driver.
+extensions :: FilePath
+extensions = "../../extensions"
+
+-- | The names in the description of a plugin, as Golem reads it to call the plugin.
+wasmVariables :: FilePath -> BS.ByteString -> IO [Variable]
+wasmVariables file wasm = loadPlugin wasm >>= either (assertFailure . ((file <> ": ") <>) . T.unpack . describePluginError) (pure . names)
+  where
+    names plugin =
+      concat
+        [ named "inline" (pluginCommands plugin),
+          named "block" (pluginBlocks plugin),
+          named "filter" (pluginFilters plugin),
+          named "channel" (map channelName (pluginChannels plugin)),
+          named "context" (pluginContextNames plugin),
+          named "data" (pluginDataNames plugin),
+          [(prefix file <> "math", T.unwords (map mathDelimiterText delimiters)) | let delimiters = pluginMathDelimiters plugin, not (null delimiters)]
+        ]
+    named kind ns = [(prefix file <> kind <> "_" <> (if n == "*" then "any" else variablePart n), n) | n <- ns]
+
+{- | The public declarations of an .emet file: the declarations that the
+language server lists, as the file writes them. A declaration goes on over
+the lines that start with a space.
+-}
+emetVariables :: FilePath -> Text -> IO [Variable]
+emetVariables file source =
+  ideDocumentSymbols (Map.singleton file source) file
+    >>= either (assertFailure . ((file <> ": ") <>) . show) (pure . mapMaybe variable)
+  where
+    variable symbol = (prefix file <> variablePart (eidsName symbol),) <$> declaration (eipLine (eirStart (eidsSelectionRange symbol)))
+    declaration line = case drop line (T.lines source) of
+      first : rest -> T.unwords . T.words . T.unlines . (: takeWhile (" " `T.isPrefixOf`) rest) <$> T.stripPrefix "pub " first
+      [] -> Nothing
+
+-- | The start of the variables of a file: its name without the extension.
+prefix :: FilePath -> Text
+prefix file = variablePart (T.pack (dropExtension file)) <> "_"
+#else
+readPlugins = pure []
+#endif

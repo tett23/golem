@@ -1,0 +1,69 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-dollar-math
+# ドル記号で囲む数式（dollar-math）
+
+数式を、[code: $…$] と [code: $$…$$] で囲んで書けるようにするプラグインです。
+
+[code: dollar-math.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
+どの原稿で使うかは選べず、本のすべての原稿に働きます。
+
+```toml
+[plugins.dollar-math]
+path = "plugins/dollar-math.wasm"
+```
+
+@label plugin-math-dollar-math
+## [code: $] 数式の囲み
+
+使える記号：[code: [= ext.dollar_math_math]]
+
+[code: $式$] は、[code: \[math\]] と同じに、文章の途中の数式になります。
+[code: $$] だけの行で前後を囲んだ式は、[code: @math] と同じに、独立した行の数式になります。
+式は、TeX の記法で書きます。
+
+PDF では、[code: style.toml] に数式用のフォントの設定が要ります。
+独立した行の数式には番号が付くので、番号のある章の中に置きます。
+
+このプラグインを入れた本では、文章の中の [code: $] を [code: \\$] と書きます。
+[code: 値段は $5 です] のように一つだけ書くと、エラーになります。
+[code: $5 と $6] のように二つ書くと、あいだの文字が数式になります。
+組んだときに知らせるのは、PDF を作るときに、数式用のフォントに無い字があいだにある場合だけです。
+ほかの場合は、組んだときに知らせません。
+
+コードの中の [code: $] は、そのまま書けます。
+
+例：文章の中と、独立した行に、数式を置きます。
+
+```golem
+# 面積
+
+半径 $r$ の円の面積を求めます。
+入場料は、\$5 です。
+
+$$
+S = \pi r^2
+$$
+```
+
+数式用のフォントは、次のように決めます。
+
+```toml
+[fonts.math]
+latin = "fonts/STIX2Math.otf"
+```
+
+フォントは、このプラグインに付いていません。
+STIX Two Math は、[link "https://github.com/stipub/stixfonts": STIX Fonts の配布ページ]にあります。
+[code: latin] には、本のフォルダに置いたフォントのファイルを書きます。
+
+関係する項目：
+
+- [ref-title inline-math]
+- [ref-title block-math]

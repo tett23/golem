@@ -1,0 +1,67 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-number-sugar
+# 数の短い書き方（number-sugar）
+
+[code: \[number-text 6\]] を、[code: ##6##] と短く書けるようにするプラグインです。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/number-sugar.emet": [code: number-sugar.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[code: files] には、この書き方を使う原稿を並べます。
+
+```toml
+[[filters]]
+function = "functions/number-sugar.emet"
+filter = "number-sugar"
+files = ["chapters/01.gm"]
+```
+
+@label plugin-filter-number-sugar-number-sugar
+## [code: number-sugar] 数の短い書き方のフィルタ
+
+[code: manifest.toml] での書き方：[code: filter = "number-sugar"]
+
+型：[code: [= ext.number_sugar_numberSugar]]
+
+[code: files] に書いた原稿の [code: ##数##] を、[code: \[number-text 数\]] と同じに組みます。
+[code: ##数:表記##] と書くと、[code: \[number-text 数 style=表記\]] と同じになります。
+
+数には、0 以上の整数と小数を書けます。
+[code: 05] のように、0 で始まる二桁以上の整数は書けません。
+負の数も書けません。
+表記には、[code: kanji]、[code: kanji-digits]、[code: tcy] を書きます。
+
+[code: ##05##] のように数の形が合わないものは、書いたとおりに残し、警告を出します。
+知らない表記は、英字の小文字だけならエラーになります。
+[code: ##9:Kanji##] のように大文字があると、書いたとおりに残し、警告を出します。
+[code: ##-3##] のように、[code: ##] のすぐ後が数字でないものは、書いたとおりに残し、組んだときに知らせません。
+
+次の場所は書き換えず、組んだときに知らせません。
+
+- コード、ルビ、縦中横の中。
+- [code: \[outline\]]、割注（[code: \[warichu\]]）、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]]、[code: \[distribute\]] の中。
+- 図版のキャプション。
+- [code: >] で始まる引用。
+- 途中に命令がある [code: ##数##]。
+
+今の Golem には、行の初めに [code: ##3.14##] のように書くと、エラーになる不具合があります。
+行の初めでは、[code: \[number-text 3.14\]] と書きます。
+
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
+数にならないときは、まず [code: files] を確かめます。
+
+例：縦組みの本で、「令和六年十月、一二〇頁」と組みます。
+
+```golem
+令和##6##年##10##月、##120:kanji-digits##頁
+```
+
+関係する項目：
+
+- [ref-title inline-number-text]
+- [ref-title plugin-inline-kansuji-number-text]
+- [ref-title function-types]

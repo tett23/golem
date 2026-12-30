@@ -1,0 +1,61 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-kaomoji
+# 顔文字（kaomoji）
+
+顔文字を崩さずに組む命令を足すプラグインです。
+顔文字を文章の中にそのまま書くと、途中で行が分かれたり、字の間が空いたりします。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/kaomoji.emet": [code: kaomoji.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+
+```golem
+@import functions/kaomoji.emet { kaomoji }
+```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
+
+@label plugin-inline-kaomoji-kaomoji
+## [code: \[kaomoji\]] 顔文字
+
+書き方：[code: \[kaomoji font= vertical= alt=: 本文\]]
+
+型：[code: [= ext.kaomoji_kaomoji]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: font=] | フォントの役割の名前 | 本文のフォント | 顔文字を組むフォントです |
+| [code: vertical=] | [code: sideways] か [code: upright] | [code: sideways] | 縦組みでの向きです。[code: sideways] は全体を横に倒し、[code: upright] は和文の字を立てます |
+| [code: alt=] | [code: "喜ぶ顔"] のような文字列 | 説明を付けない | 読み上げで使う説明です |
+| [code: 本文] | 顔文字 | 省けません | 組む顔文字です |
+
+顔文字を一まとまりにして、途中で行を分けずに組みます。
+行に収まらない顔文字は、次の行の初めに送ります。
+一行より長い顔文字は、行からはみ出し、警告を出します。
+
+本文は、ただの文字として読みます。
+強調などの命令を中に書いても、効かずに文字だけが残ります。
+
+[code: vertical] に [code: upright] でない語を書くと、[code: sideways] として組み、組んだときに知らせません。
+
+今の Golem には、[code: font] に作っていない役割を書くと本文のフォントで組み、組んだときに知らせない不具合があります。
+
+例：文章の中に顔文字を置きます。
+
+```golem
+@import functions/kaomoji.emet { kaomoji }
+
+ありがとう[kaomoji: (´・ω・`)]。
+[kaomoji vertical=upright alt="喜ぶ顔": ヽ(°∀°)ノ]
+```
+
+関係する項目：
+
+- [ref-title plugin-block-aa-aa]
+- [ref-title plugin-inline-emoji-emoji]
+- [ref-title function-types]
