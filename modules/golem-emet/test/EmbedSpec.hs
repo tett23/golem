@@ -363,14 +363,14 @@ embedTests =
                 ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
           let callInlines fn = do
-                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig fn [ArgString "x"]
                 case raw of
-                  Right (val, _, _) -> pure (decodeInlinesValue emptyCarried zeroSpan val)
+                  Right (val, _) -> pure (decodeInlinesValue emptyCarried zeroSpan val)
                   Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
               callBlocks fn = do
-                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig fn [ArgString "x"]
                 case raw of
-                  Right (val, _, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
+                  Right (val, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
                   Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
           -- root ADR 0789 I7: round-trip marked-up terms
           callInlines "mkIndex" >>= \case

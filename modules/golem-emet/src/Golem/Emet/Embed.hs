@@ -57,7 +57,6 @@ module Golem.Emet.Embed
     callEntry,
     callEntryWithConfig,
     callEntryWithWarnings,
-    callEntryRawWithWarnings,
     callEntryCollecting,
     callEntryNamed,
     callEntryNamedWithConfig,
@@ -833,18 +832,13 @@ callEntryWithConfig entry cfg fnName args =
 
 -- | Call an exported function in the loaded entry module, returning value, steps, and host warnings.
 callEntryWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarnings = callEntryWithWarningsUsing decodeEmbedValue
-
--- | Like 'callEntryWithWarnings', but leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-side 'Carried' decoding.
-callEntryRawWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryRawWithWarnings = callEntryWithWarningsUsing (decodeEmbedValueWith False)
-
-callEntryWithWarningsUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarningsUsing decoder entry cfg fnName args = do
-  (res, warnings) <- callEntryCollectingUsing decoder entry cfg fnName args
+callEntryWithWarnings entry cfg fnName args = do
+  (res, warnings) <- callEntryCollectingUsing decodeEmbedValue entry cfg fnName args
   pure ((\(v, steps) -> (v, steps, warnings)) <$> res)
 
--- | Like 'callEntryRawWithWarnings', with the diagnostics of the call also when it stops with an error.
+{- | Like 'callEntryWithWarnings', but gives the diagnostics of the call also when it stops with an error,
+and leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-side 'Carried' decoding.
+-}
 callEntryCollecting :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 callEntryCollecting = callEntryCollectingUsing (decodeEmbedValueWith False)
 
