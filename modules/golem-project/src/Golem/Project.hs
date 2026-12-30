@@ -35,6 +35,7 @@ import GHC.Generics (Generic)
 import Golem.Parser (ParserOptions, noDelimiters, parseAstWith, parseWith)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
+import Golem.Parser.Conflict (isTextConflict)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile, readTomlFile)
 import Golem.Parser.SourceSettings (SourceSettings)
@@ -284,7 +285,8 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
-              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
+              -- the imports among the marks of a conflict are not chosen yet (root ADR 0853)
+              let failed ds = pure (Left (if any isTextConflict synDiags0 then synDiags else ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
                   (ast, cst, synDiags0) = parseAstWith opts fid txt
                   synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)

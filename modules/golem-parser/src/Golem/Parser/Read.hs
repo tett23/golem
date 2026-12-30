@@ -19,7 +19,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8', decodeUtf8Lenient)
 import Data.Text.Unsafe (lengthWord8)
+import Golem.Parser.Conflict (textConflict)
 import Golem.Syntax
+import Golem.Syntax.Conflict (conflictRegions)
 import Golem.Syntax.Read (bomDiagnostic, invalidOffset, readSourceBytes)
 
 {- | A failure of the reading stage ('readSource'). The file that failed is
@@ -63,11 +65,13 @@ readTableSource fid bs = case decodeUtf8' bs of
     ds -> Left ds
 
 {- | The check of 'readTableSource' left after decoding: the first CR that
-is not before an LF, G02082 (golem-eval ADR 0004). At most one diagnostic.
+is not before an LF, G02082 (golem-eval ADR 0004), or without one the
+conflicts Git left, G01104 each (root ADR 0853): no row is counted among them.
 -}
 checkTableText :: FileId -> Text -> [Diagnostic]
-checkTableText fid t =
-  [diagnostic "G02082" Error (mkSpan fid i (i + 1)) "単独の CR があります。表のファイルの改行は LF か CRLF に限ります" | Just i <- [bareCr t]]
+checkTableText fid t = case bareCr t of
+  Just i -> [diagnostic "G02082" Error (mkSpan fid i (i + 1)) "単独の CR があります。表のファイルの改行は LF か CRLF に限ります"]
+  Nothing -> map (textConflict fid) (conflictRegions t)
 
 -- | The byte offset of the first CR that is not before an LF.
 bareCr :: Text -> Maybe Int

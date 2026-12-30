@@ -8,6 +8,7 @@ module Golem.Parser
     parseFileWith,
     parseAst,
     parseAstWith,
+    parseMarkupWith,
     module Golem.Parser.Options,
     commentBoundaryInfos,
     labelCode,
@@ -24,6 +25,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..), Name, captionInlines)
 import Golem.Parser.CST
+import Golem.Parser.Conflict (isTextConflict, sourceConflicts)
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
 import Golem.Parser.Lower (concealedSpans, lower, lowerWithin)
@@ -40,7 +42,19 @@ parse = parseWith noDelimiters
 
 -- | Total and lossless: @render (fst (parseWith o f t)) == t@ for every input.
 parseWith :: ParserOptions -> FileId -> Text -> (Node, [Diagnostic])
-parseWith = parseIn FileText
+parseWith opts fid src = let (cst, ds) = parseIn FileText opts fid src in (cst, withConflicts fid src cst ds)
+
+{- | The diagnostics of a file with those of the conflicts Git left in it (root
+ADR 0853). Where a conflict is text, G01104, the others of the syntax are of
+its marks or of lines the author has not chosen yet, and only those of the
+conflicts are left.
+-}
+withConflicts :: FileId -> Text -> Node -> [Diagnostic] -> [Diagnostic]
+withConflicts fid src cst ds = case sourceConflicts fid src cst of
+  [] -> ds
+  conflicts
+    | any isTextConflict conflicts -> conflicts
+    | otherwise -> sortOn (spanStart . diagSpan) (conflicts <> ds)
 
 {- | What a source is: a file, or the string literal of an argument read
 again, in which the quotes of a string literal are written \" (root ADR 0787).
@@ -204,7 +218,15 @@ parseAst = parseAstWith noDelimiters
 -- | Parse and lower to the AST in one step.
 parseAstWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
 parseAstWith opts fid src =
-  let (cst, ds) = parseWith opts fid src
+  let (ast, cst, ds) = parseMarkupWith opts fid src
+   in (ast, cst, withConflicts fid src cst ds)
+
+{- | 'parseAstWith' of a text that is no file, the value of a setting: the
+conflicts of Git are not looked for in it (root ADR 0853).
+-}
+parseMarkupWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
+parseMarkupWith opts fid src =
+  let (cst, ds) = parseIn FileText opts fid src
       (ast, valueDs) = readValues opts fid src (lower fid cst)
    in (ast, cst, ds <> valueDs)
 
