@@ -12907,6 +12907,7 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 ### シートの PDF
 
 `golem/sheetPdf` は、開いているシート（`manifest.toml` の `chapters` に書いた一つの原稿）だけの PDF と、その `layout-map.json` を書く要求である（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
+`golem/setPublication` で出版プロファイルを選んでいれば、選んだマニフェストの `chapters` に書いた原稿を、その体裁とフォントで組む（「[エディションの選択](#エディションの選択)」の節、[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
 `initialize` の応答は、`capabilities.experimental.golem.sheetPdf` に契約の版 `1` を返す。
 この PDF は画面で見るためのもので、入稿のための検査をしない。
 
@@ -12937,6 +12938,7 @@ PDF には、指定されたシートの中身があるページだけを出す�
 | キー | 値 |
 | --- | --- |
 | `kind` | `built` |
+| `publication` | 組むのに使った出版プロファイルの、ルートからのパス。選んでいなければ `null` |
 | `pdf` | `outputDir` の `sheet.pdf` のパス |
 | `layoutMap` | `outputDir` の `layout-map.json` のパス |
 | `firstPage` | PDF の最初のページの `physical` と `shown` |
@@ -12951,6 +12953,11 @@ PDF には、指定されたシートの中身があるページだけを出す�
 
 埋め込むフォントが一つでも `approvedFonts` にないときは、何も書かず、`kind` が `font-approval` の応答を返す。
 その `fonts` は、足りないフォントを `font-plan.json` の `fonts` と同じ形で並べる（[root ADR 0591](adr/0591-build-with-externally-approved-font-inputs.md)）。
+この応答も、`built` と同じ `publication` を持つ。
+
+`publication` は、そのシートを組んだ評価が使った出版プロファイルであり、組んでいる間に `golem/setPublication` で選び直しても変わらない。
+選び直しても、走っている組みは止めない。
+選び直す前の出版プロファイルの応答は、`publication` の値で見分けて捨てる。
 
 書けない要求には、次のエラーを返し、`outputDir` のファイルを変えない。
 

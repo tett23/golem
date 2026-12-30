@@ -6,16 +6,22 @@ the style of an edition, and a new name in the book of manifest.toml too.
 -}
 module PublicationSpec (publicationTests) where
 
+import Control.Applicative ((<|>))
 import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar
 import Control.Monad (forM_, void)
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), object, (.=))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Server (runGolemLspWithHandles)
+import Golem.Lsp.SheetPdf (SheetAsk (..), SheetTypesetter)
 import Golem.Lsp.Workspace
+import Golem.Project.Files (Files (..))
 import Golem.Syntax qualified as S
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
@@ -82,6 +88,31 @@ publicationTests =
           writeText dir "editions/bunko.toml" "version = 2\n"
           reloadWorkspace ws >>= (@?= ["editions/bunko.toml"]) . Map.keys . codes
           selectPublication Nothing ws >>= (@?= []) . Map.keys . codes,
+      testCase "root ADR 0848: golem/sheetPdf is given the publication and the settings that it was evaluated by, and null after null" $ withBook [] $ \dir -> do
+        let typesetter ask = do
+              manifest <- filesRead (saFiles ask) "manifest.toml"
+              pure (Right (object ["publication" .= saPublication ask, "manifest" .= TE.decodeUtf8 manifest]))
+            given publication own = Right (object ["publication" .= (publication :: Maybe Text), "manifest" .= manifestOf own])
+        answers <- sessionWith (Just typesetter) dir $ do
+          a <- sheet dir "note.gm" >>= sheetAnswer
+          setPublication dir (String "editions/bunko.toml") >>= succeeded
+          b <- sheet dir "essay.gm" >>= sheetAnswer
+          setPublication dir Null >>= succeeded
+          c <- sheet dir "note.gm" >>= sheetAnswer
+          pure [a, b, c]
+        answers @?= [given Nothing "note.gm", given (Just "editions/bunko.toml") "essay.gm", given Nothing "note.gm"],
+      testCase "root ADR 0848: a sheet that is being set when another publication is chosen is answered with the one it was asked under" $ withBook [] $ \dir -> do
+        started <- newEmptyMVar
+        release <- newEmptyMVar
+        let typesetter ask = putMVar started () >> takeMVar release >> pure (Right (object ["publication" .= saPublication ask]))
+        r <- sessionWith (Just typesetter) dir $ do
+          setPublication dir (String "editions/bunko.toml") >>= succeeded
+          lid <- sheet dir "one.gm"
+          liftIO (takeMVar started)
+          setPublication dir Null >>= succeeded
+          liftIO (putMVar release ())
+          sheetAnswer lid
+        r @?= Right (object ["publication" .= ("editions/bunko.toml" :: Text)]),
       testCase "root ADR 0848: the publication and the files it chooses are watched, in place of manifest.toml and style.toml" $ withBook [] $ \dir -> do
         ws <- openWorkspace dir >>= selectPublication (Just "editions/bunko.toml")
         let watched = ws {wsWatchedTables = tablesToWatch ws}
@@ -97,6 +128,19 @@ type Answer = M.TResponseMessage ('M.Method_CustomMethod "golem/setPublication" 
 setPublication :: FilePath -> Value -> LT.Session Answer
 setPublication root publication =
   LT.request (M.SMethod_CustomMethod (Proxy @"golem/setPublication")) (object ["root" .= L.getUri (L.filePathToUri root), "publication" .= publication])
+
+type SheetMethod = 'M.Method_CustomMethod "golem/sheetPdf" :: M.Method 'M.ClientToServer 'M.Request
+
+sheet :: FilePath -> FilePath -> LT.Session (M.LspId SheetMethod)
+sheet dir path =
+  LT.sendRequest (M.SMethod_CustomMethod (Proxy @"golem/sheetPdf")) $
+    object ["textDocument" .= object ["uri" .= L.getUri (L.filePathToUri (dir </> path))], "outputDir" .= (dir </> "out"), "approvedFonts" .= ([] :: [Value])]
+
+-- | The answer to a request for a sheet, past whatever else the server sends, or the message of the error.
+sheetAnswer :: M.LspId SheetMethod -> LT.Session (Either Text Value)
+sheetAnswer lid = (resultOf <$> LT.responseForId (M.SMethod_CustomMethod (Proxy @"golem/sheetPdf")) lid) <|> (LT.anyMessage *> sheetAnswer lid)
+  where
+    resultOf (M.TResponseMessage _ _ r) = either (\(M.TResponseError _ message _) -> Left message) Right r
 
 succeeded :: Answer -> LT.Session ()
 succeeded (M.TResponseMessage _ _ r) = either (error . show) (const (pure ())) r
@@ -121,10 +165,13 @@ editsOf dir (L.WorkspaceEdit changes documents _) =
     path = maybe "" (makeRelative dir) . L.uriToFilePath
 
 session :: FilePath -> LT.Session a -> IO a
-session dir act = do
+session = sessionWith Nothing
+
+sessionWith :: Maybe SheetTypesetter -> FilePath -> LT.Session a -> IO a
+sessionWith typesetter dir act = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) typesetter serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 20, LT.initialWorkspaceFolders = Just [L.WorkspaceFolder (L.filePathToUri dir) "book"]} LT.fullLatestClientCaps dir act
   hClose clientOut
   pure r
@@ -142,13 +189,16 @@ withBook files act = withSystemTempDirectory "golem-lsp-publication" $ \tmp -> d
   act dir
   where
     book =
-      [ ("manifest.toml", manifest "note.gm"),
+      [ ("manifest.toml", manifestOf "note.gm"),
         ("style.toml", ""),
-        ("editions/bunko-manifest.toml", manifest "essay.gm"),
+        ("editions/bunko-manifest.toml", manifestOf "essay.gm"),
         ("editions/bunko-style.toml", ""),
         ("editions/bunko.toml", "version = 1\n[selection]\nbook = \"bunko\"\n[profiles.bunko]\nkind = \"book\"\nmanifest = \"editions/bunko-manifest.toml\"\nstyle = \"editions/bunko-style.toml\"\noutput = \"bunko\"\n"),
         ("one.gm", "@label one\n# One\n\nBody.\n\n[ref-title one]\n"),
         ("note.gm", "@label note\n# Note\n\n[ref-title one]\n"),
         ("essay.gm", "@label essay\n# Essay\n\n[ref-title one]\n")
       ]
-    manifest own = "chapters = [\"one.gm\", \"" <> own <> "\"]\n\n[metadata]\nid = \"urn:uuid:11111111-2222-4333-8444-555555555555\"\ntitle = \"T\"\nlanguage = \"en\"\ndate = 2026-10-11\n\n[source]\nparagraph-separator = \"blank-line\"\n"
+
+-- | The manifest of the shared sheet and another.
+manifestOf :: Text -> Text
+manifestOf own = "chapters = [\"one.gm\", \"" <> own <> "\"]\n\n[metadata]\nid = \"urn:uuid:11111111-2222-4333-8444-555555555555\"\ntitle = \"T\"\nlanguage = \"en\"\ndate = 2026-10-11\n\n[source]\nparagraph-separator = \"blank-line\"\n"

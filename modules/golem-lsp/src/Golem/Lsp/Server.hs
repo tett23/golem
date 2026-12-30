@@ -834,8 +834,11 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
       takeMVar evaluated
       workspace <- readTVarIO (pjWs proj)
       case workspace of
-        Just ws | Just e <- wsEvaluated ws -> setSheet (SheetAsk (pjRoot proj) (wsOverlay ws) e sheet (spOutputDir ask) (spPageValues ask) (spApprovedFonts ask))
+        Just ws | Just e <- wsEvaluated ws -> setSheet (SheetAsk (pjRoot proj) (wsPublication ws) (wsFiles ws) (texts ws) e sheet (spOutputDir ask) (spPageValues ask) (spApprovedFonts ask))
         _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
+      where
+        -- the settings that a publication resolved are not the texts of its files (root ADR 0848)
+        texts ws = if isJust (wsPublication ws) then Map.withoutKeys (wsOverlay ws) (Set.fromList ["manifest.toml", "style.toml"]) else wsOverlay ws
 
     dropProject proj = do
       liftIO (stopJobs (pjSheets proj) (const True))

@@ -112,6 +112,8 @@ data Workspace = Workspace
     wsPublication :: !(Maybe FilePath),
     -- | the files that the publication reads as manifest.toml and as style.toml, by those names and the other way
     wsChosen :: !(Map FilePath FilePath),
+    -- | the files that the last evaluation read, without the unsaved texts: with a publication its manifest.toml and style.toml
+    wsFiles :: !Files,
     -- | the places of the diagnostics in the files that the publication chose
     wsSites :: (Map FileId SourceInfo, [Diagnostic]) -> (Map FileId SourceInfo, [Diagnostic])
   }
@@ -149,7 +151,7 @@ summaryOf ast res =
 openWorkspace :: FilePath -> IO Workspace
 openWorkspace root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty id)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty (diskFiles root) id)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -174,7 +176,7 @@ fullEvaluate ws0 = do
   selected <- traverse (loadPublication WithoutLock disk (wsRoot ws0) . publicationPath) (wsPublication ws0)
   let inputs = maybe ownInputs (fromRight ownInputs) selected
       files = publicationFiles inputs disk
-      ws = (placedAs (publicationChosen inputs) ws0) {wsSites = publicationSites inputs}
+      ws = (placedAs (publicationChosen inputs) ws0) {wsFiles = files, wsSites = publicationSites inputs}
       readSetting path = do
         resolved <- filesResolve disk (chosenPath ws path)
         case resolved of

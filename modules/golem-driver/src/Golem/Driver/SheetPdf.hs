@@ -30,7 +30,7 @@ import Golem.Driver.Version (golemVersion)
 import Golem.Layout.PageLabel (PageLabel (..), pageLabelText)
 import Golem.Preflight.View (FontView (..), View (..))
 import Golem.Project
-import Golem.Project.Files (Files (..), diskFiles)
+import Golem.Project.Files (Files (..))
 import Golem.Project.Style.Fonts (FontFile (..), fontFilesWithLicenses)
 import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..))
 import Golem.Syntax
@@ -44,7 +44,9 @@ import System.IO.Temp (withTempDirectory)
 data SheetRequest = SheetRequest
   { -- | the folder of the project
     srRoot :: !FilePath,
-    -- | the texts of the editor, over the files of the disk
+    -- | the files that the evaluation read, with the settings of the publication chosen (root ADR 0848)
+    srFiles :: !Files,
+    -- | the texts of the editor, over those files
     srTexts :: !(Map FilePath Text),
     -- | the sheet, as a path of the project
     srSheet :: !FilePath,
@@ -76,7 +78,7 @@ data SheetOutcome
 -- | The PDF of the sheet, or why there is none; a file that is there stays then as it is.
 buildSheetPdf :: SheetRequest -> Evaluated -> IO (Either [Text] SheetOutcome)
 buildSheetPdf request e = do
-  (files, _, _) <- frozenFiles (withTexts (srTexts request) (diskFiles (srRoot request)))
+  (files, _, _) <- frozenFiles (withTexts (srTexts request) (srFiles request))
   let opts = (defaultOptions (srRoot request)) {optFiles = files, optSourceMap = True}
       project = evProject e
       paths = Map.map (T.map (\c -> if c == '\\' then '/' else c) . T.pack . sfPath) (projectSources project)

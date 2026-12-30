@@ -675,9 +675,12 @@ encodeFont f =
 setSheet :: SheetTypesetter
 setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
   where
+    -- a client tells by it an answer of the edition chosen before (root ADR 0848)
+    publication = "publication" J..= saPublication ask
     request =
       SheetRequest
         { srRoot = saRoot ask,
+          srFiles = saFiles ask,
           srTexts = saTexts ask,
           srSheet = saSheet ask,
           srOutputDir = saOutputDir ask,
@@ -685,10 +688,11 @@ setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
           srApproved = Set.fromList (saApprovedFonts ask)
         }
     result = \case
-      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), "fonts" J..= map encodeFont fonts]
+      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), publication, "fonts" J..= map encodeFont fonts]
       SheetBuilt pdf layoutMap (physical, shown) pages placeKnown ->
         J.object
           [ "kind" J..= ("built" :: T.Text),
+            publication,
             "pdf" J..= pdf,
             "layoutMap" J..= layoutMap,
             "firstPage" J..= J.object ["physical" J..= physical, "shown" J..= shown],
