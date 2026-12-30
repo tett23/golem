@@ -129,13 +129,13 @@ runForEditor putHuman (Editor input project mFigureAlt) =
           imported <- convert (readBeside (`Map.lookup` files) (takeDirectory input)) Latex input (alts altsResult) manuscript
           let theorems = map declared (imTheorems imported)
           plan <- case project of
-            Nothing -> pure (planWithout "本のフォルダ（--project）が指定されていません" theorems)
+            Nothing -> pure (planWithout "本のフォルダが指定されていません" theorems)
             Just book -> do
               manifest <- unsaved (book </> "manifest.toml")
               there <- maybe (doesFileExist (book </> "manifest.toml")) (const (pure True)) manifest
               if there
                 then unsaved (book </> "style.toml") >>= \style -> fst <$> planIn style theorems book
-                else pure (planWithout "--project のフォルダに manifest.toml がありません" theorems)
+                else pure (planWithout "本のフォルダに manifest.toml がありません" theorems)
           let ok = isJust (imSource imported) && not (hasErrors (imDiagnostics imported))
           putHuman (imSources imported) (imDiagnostics imported <> if ok then theoremDiagnostics Nothing (imTheorems imported) plan else [])
           summary imported
