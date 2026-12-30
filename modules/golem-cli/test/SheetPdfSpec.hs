@@ -133,15 +133,19 @@ sheetPdfTests =
             later <- tree root
             Map.filterWithKey (\p _ -> not (outDir root `isPrefixOf` p)) later @?= files
             sort [drop (length (outDir root) + 1) p | p <- Map.keys later, outDir root `isPrefixOf` p] @?= ["layout-map.json", "sheet.pdf"],
-      testCase "root ADR 0830 I4, I5: a request stops the one before it in the project, and it alone writes" $
+      testCase "root ADR 0830 I4, I5: a request stops the one before it in the project, whose folder keeps the files it had, and it alone writes" $
         withBook severalSheets $ \root -> inServer root $ \client -> do
           approved <- approvedFonts root
+          earlier <- send client "golem/sheetPdf" (params root "a.gm" Nothing (root </> "first") approved)
+          _ <- answer client earlier >>= built
+          files <- tree (root </> "first")
           first <- send client "golem/sheetPdf" (params root "b.gm" Nothing (root </> "first") approved)
           second <- send client "golem/sheetPdf" (params root "c.gm" Nothing (root </> "second") approved)
           stopped <- answer client first
           at ["error", "code"] stopped @?= Just (J.Number (-32800))
           _ <- answer client second >>= built
-          doesDirectoryExist (root </> "first") >>= (@?= False)
+          assertBool "files of the earlier request" (not (null files))
+          tree (root </> "first") >>= (@?= files)
           sort <$> listDirectory (root </> "second") >>= (@?= ["layout-map.json", "sheet.pdf"]),
       testCase "root ADR 0830 I7, I9: 30 pages together are laid out together, also when they have grown to 31, and 31 are not" $ do
         -- a.gm ends in the middle of its last page, where b.gm starts
