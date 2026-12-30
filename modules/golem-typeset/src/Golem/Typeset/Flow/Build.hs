@@ -2095,7 +2095,8 @@ composeUnits cacheDir globalKey fe images prev = do
     Nothing -> pure (Map.empty, Map.empty, Map.empty, Map.empty)
     Just dir -> do
       loaded <- forM docGroups $ \(docIdx, docUnits) ->
-        if any (refersToPage . snd) docUnits
+        -- nothing to read when the round before gives every unit that the cache could
+        if all (\(i, u) -> Set.member i unchanged || refersToPage u) docUnits
           then pure Nothing
           else do
             let key = docKeyFor docUnits
@@ -2127,7 +2128,9 @@ composeUnits cacheDir globalKey fe images prev = do
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
       reusedBesideDisk i =
         case Map.lookup i figures of
-          Just _ ->
+          Just _
+            | maybe True refersToPage (Map.lookup i unitAt) -> Nothing
+            | otherwise ->
             let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
                 cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
              in if not (null cached) && length cached == length afterIds then Just cached else Nothing
@@ -2183,7 +2186,8 @@ composeUnits cacheDir globalKey fe images prev = do
     if free && not (null jobs)
       then pure ()
       else forM_ (Map.elems diskMisses) $ \(key, docUnits) ->
-        let relOf = Map.fromList (zip (map fst docUnits) [0 ..])
+        -- a unit that refers to a page is of the pages of this round alone, and is left out
+        let relOf = Map.fromList [(i, rel) | ((i, u), rel) <- zip docUnits [0 ..], not (refersToPage u)]
             cSingles = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId singles]]
             cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
             cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
