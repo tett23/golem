@@ -1,15 +1,15 @@
 -- | Serialize a one-page cover and its finishing instructions (root ADR 0697).
-module Golem.Cli.Cover.Render (renderCover) where
+module Golem.Cli.Cover.Render (renderCover, sha256Hex) where
 
 import Control.Monad (unless)
-import Data.Aeson (Value, eitherDecodeStrict', object, (.=))
+import Data.Aeson (Value (..), eitherDecodeStrict', object, (.=))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing)
+import Data.Maybe (isJust, isNothing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -50,9 +50,9 @@ renderCover plan input = do
               Pdf.docScreen = False
             }
       finishing =
-        object
-          [ "version" .= (1 :: Int),
-            "pdfSha256" .= hex (Pdf.sha256 bytes),
+        object $
+          [ "version" .= (if produced then 2 else 1 :: Int),
+            "pdfSha256" .= sha256Hex bytes,
             "page" .= (1 :: Int),
             "kind" .= planKind plan,
             "trimBox" .= trimBox,
@@ -63,8 +63,11 @@ renderCover plan input = do
             "finish" .= planFinish plan,
             "template" .= isNothing artwork
           ]
+            <> concat [["binding" .= planBinding plan, "die" .= Null] | produced]
   pure (bytes, finishing)
   where
+    -- version 1 has no word for a spine read from production.json (root ADR 0842)
+    produced = isJust (planProduction plan)
     fromTopLeft = pdfRect (heightMm (planMedia plan))
     media = fromTopLeft (planMedia plan)
     trim = fromTopLeft (planTrim plan)
@@ -134,3 +137,6 @@ rectangleOutline (Rect x y w h) =
 
 hex :: ByteString -> Text
 hex = T.pack . concatMap (printf "%02x") . BS.unpack
+
+sha256Hex :: ByteString -> Text
+sha256Hex = hex . Pdf.sha256

@@ -37,6 +37,7 @@ module Golem.Project.Manifest
     ResolvedPdfOutput (..),
     resolvePdfOutput,
     manifestForPdfId,
+    manifestWithoutProduction,
     TextVariant (..),
     PluginDecl (..),
     PluginSource (..),
@@ -77,7 +78,8 @@ where
 import Control.DeepSeq (NFData)
 import Control.Monad (join, unless, when, zipWithM_)
 import Data.ByteString qualified as BS
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.ByteString.Char8 qualified as BC
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Int (Int32)
 import Data.List (isPrefixOf, sortOn)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -90,9 +92,12 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (Day)
+import Data.Word (Word8)
 import GHC.Generics (Generic)
 import Golem.Numerals.Notation (Notation, notationName, notationNamed, notations)
 import Golem.Parser.SourceSettings
+import Golem.Project.Paper (Paper (..), PaperWeight (..), decimalLimits, exactDecimal)
+import Golem.Project.Production (Production (..), methodWords)
 import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, syntaxMessage)
 import Golem.Project.TomlSchema (Node, unknownKeys)
 import Golem.Syntax
@@ -120,6 +125,8 @@ data Manifest = Manifest
     -- | Whether standalone builds check their output fonts with ktav (root ADR 0592).
     manifestCheckFontLicenses :: !Bool,
     manifestPdfOutputs :: !(Map PdfOutputName PdfOutput),
+    -- | [production]: how the book is bound (root ADR 0842)
+    manifestProduction :: !(Maybe Production),
     manifestPlugins :: !(Map Text PluginDecl),
     manifestFilters :: ![FilterDecl],
     -- | the book filters of [[book-filters]], in order (root ADR 0610)
@@ -503,11 +510,38 @@ expressions and their source offsets. Standalone comments and the bytes
 outside those ranges are preserved.
 -}
 manifestForPdfId :: Text -> Text
-manifestForPdfId source = case parseRawToml source of
+manifestForPdfId = withoutTables "pdf-outputs" (BS.all blankByte) (const id)
+
+{- | The manifest without [production], of which the PDF has nothing: its
+instance ID is the same with the table and without it (root ADR 0842).
+The blank lines before the table and the comments between its keys go
+with it.
+-}
+manifestWithoutProduction :: Text -> Text
+manifestWithoutProduction = withoutTables "production" (all blankOrComment . BC.lines) absorb
+  where
+    blankOrComment line = "#" `BS.isPrefixOf` BC.dropWhile isSpace line || BS.all blankByte line
+    absorb bytes (start, end)
+      | kept == 0 = (0, end + BS.length (BS.takeWhile blankByte (BS.drop end bytes)))
+      | otherwise = (kept, end)
+      where
+        before = BS.dropWhileEnd blankByte (BS.take start bytes)
+        -- the end of the last line that is not blank
+        kept = if BS.null before then 0 else min start (BS.length before + maybe 0 (+ 1) (BC.elemIndex '\n' (BS.drop (BS.length before) bytes)))
+
+blankByte :: Word8 -> Bool
+blankByte byte = byte `elem` [9, 10, 13, 32]
+
+{- | The source without the tables of a root key, found by the TOML
+expressions and their offsets: two of them with a gap that may go between
+them are one range, which may then grow.
+-}
+withoutTables :: Text -> (BS.ByteString -> Bool) -> (BS.ByteString -> (Int, Int) -> (Int, Int)) -> Text -> Text
+withoutTables name gap grown source = case parseRawToml source of
   Left _ -> source
   Right exprs -> case foldr joinNamed [] (ranges Nothing exprs) of
     [] -> source
-    excluded -> TE.decodeUtf8 (BS.concat (copyKept 0 excluded))
+    excluded -> TE.decodeUtf8 (BS.concat (copyKept 0 (map (grown bytes) excluded)))
   where
     bytes = TE.encodeUtf8 source
     index = mkLineIndex source
@@ -515,22 +549,21 @@ manifestForPdfId source = case parseRawToml source of
     copyKept offset [] = [BS.drop offset bytes]
     copyKept offset ((start, end) : rest) = bytesBetween offset start : copyKept end rest
     joinNamed (start, end) ((next, lastEnd) : rest)
-      | BS.all blank (bytesBetween end next) = (start, lastEnd) : rest
+      | gap (bytesBetween end next) = (start, lastEnd) : rest
     joinNamed range rest = range : rest
-    blank byte = byte `elem` [9, 10, 13, 32]
     ranges _ [] = []
     ranges section (expr : rest) = case expr of
       Raw.TableExpr key -> tableRange key rest
       Raw.ArrayTableExpr key -> tableRange key rest
       Raw.KeyValExpr key value ->
         let (pos, root) = NonEmpty.head key
-            named = section == Just "pdf-outputs" || (isNothing section && root == "pdf-outputs")
+            named = section == Just name || (isNothing section && root == name)
             end = spanEnd (pdfVersionValueSpan (FileId 0) source (Just (valueStart value)))
             LineCol lastLine _ = offsetToLineCol index end
          in [lineRange pos lastLine | named] <> ranges section rest
     tableRange key rest =
       let (pos@(Position _ line _), root) = NonEmpty.head key
-       in [lineRange pos (line - 1) | root == "pdf-outputs"] <> ranges (Just root) rest
+       in [lineRange pos (line - 1) | root == name] <> ranges (Just root) rest
     lineRange (Position _ firstLine _) lastLine =
       (lineStart (firstLine - 1), lineStart (lastLine + 1))
     lineStart line = fromMaybe (BS.length bytes) (lineColToOffset index (LineCol line 0))
@@ -633,6 +666,7 @@ instance FromValue Manifest where
     tg <- optKey "targets"
     fontLicenses <- optKeyOf "font-licenses" fontLicenseTable
     pdfOutputs <- optKeyOf "pdf-outputs" pdfOutputTable
+    production <- optKeyOf "production" productionTable
     pl <- optKey "plugins"
     fl <- optKey "filters"
     bfl <- optKey "book-filters"
@@ -648,6 +682,7 @@ instance FromValue Manifest where
           manifestTargets = fromMaybe defaultTargets tg,
           manifestCheckFontLicenses = fromMaybe False fontLicenses,
           manifestPdfOutputs = fromMaybe Map.empty pdfOutputs,
+          manifestProduction = production,
           manifestPlugins = fromMaybe Map.empty pl,
           manifestFilters = fromMaybe [] fl,
           manifestBookFilters = fromMaybe [] bfl,
@@ -659,6 +694,73 @@ instance FromValue Manifest where
           manifestRequiredFiles = fns >>= \(FunctionsTable fs) -> fs,
           manifestVars = fromMaybe Map.empty vs
         }
+
+-- | [production] (root ADR 0842). The decimals are read again as they are written by 'exactProduction'.
+productionTable :: Value' l -> Matcher l Production
+productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <*> optKeyOf "body-paper" paper)
+  where
+    method = \case
+      Text' _ v | Just m <- lookup v methodWords -> pure m
+      Text' l v -> failAtCode l "G03137" (T.unpack ("method に書けるのは " <> T.intercalate "、" ["\"" <> w <> "\"" | (w, _) <- methodWords] <> " のどれかです: " <> v))
+      v -> typeError "string" v
+    paper v = flip parseTableFromValue v $ do
+      name <- reqKeyOf "name" $ \case
+        Text' l n | T.null (T.strip n) -> failAtCode l "G03345" "body-paper の name には用紙の名前を書きます"
+        n -> fromValue n
+      grammage <- optKeyOf "grammage-gsm" measure
+      ream <- optKeyOf "ream" reamTable
+      thickness <- optKeyOf "thickness-mm" measure
+      weight <- case (grammage, ream) of
+        (Just gsm, Nothing) -> pure (GrammageGsm gsm)
+        (Nothing, Just sheets) -> pure sheets
+        _ -> liftMatcher (failAtCode (valueAnn v) "G03345" "body-paper の重さは、grammage-gsm か ream のどちらか一方で書きます")
+      pure (Paper name weight thickness)
+    reamTable = parseTableFromValue $ do
+      kg <- reqKeyOf "kg" measure
+      width <- reqKeyOf "width-mm" measure
+      height <- reqKeyOf "height-mm" measure
+      Ream kg width height <$> reqKeyOf "sheets" count
+    measure = \case
+      Integer' _ n -> pure (fromInteger n)
+      Double' l n
+        | isNaN n || isInfinite n -> failAtCode l "G03345" "用紙の数には有限の数を書きます"
+        | otherwise -> pure (toRational n)
+      v -> typeError "number" v
+    count = \case
+      Integer' _ n -> pure n
+      Double' l _ -> failAtCode l "G03345" "ream の sheets には 1 以上の整数を書きます"
+      v -> typeError "integer" v
+
+{- | [production] with the numbers of its paper as they are written, which
+the floating-point numbers of the reader of TOML are only near to, or
+G03345 at the first that a paper cannot have (root ADR 0842).
+-}
+exactProduction :: FileId -> Text -> Production -> Either [Diagnostic] Production
+exactProduction fid src production = (\paper -> production {prodBodyPaper = paper}) <$> traverse exactPaper (prodBodyPaper production)
+  where
+    exactPaper (Paper name weight thickness) =
+      Paper name
+        <$> ( case weight of
+                GrammageGsm gsm -> GrammageGsm <$> exact ["grammage-gsm"] gsm
+                Ream kg width height sheets ->
+                  Ream
+                    <$> exact ["ream", "kg"] kg
+                    <*> exact ["ream", "width-mm"] width
+                    <*> exact ["ream", "height-mm"] height
+                    <*> (sheets <$ exact ["ream", "sheets"] (fromInteger sheets))
+            )
+        <*> traverse (exact ["thickness-mm"]) thickness
+    exact keys near =
+      let site = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src (["production", "body-paper"] <> keys))
+          written = T.filter (/= '_') (T.takeWhile (\c -> isDigit c || c `elem` ("+-._eE" :: String)) (textFrom (spanStart site)))
+          -- an integer is exact already, and may be hexadecimal
+          number
+            | T.any (`elem` (".eE" :: String)) written, [(n, "")] <- reads (T.unpack (T.dropWhile (== '+') written)) = exactDecimal n
+            | otherwise = exactDecimal (fromRational near)
+       in case number of
+            Just n | n > 0 -> Right n
+            _ -> Left [diagnostic "G03345" Error site ("用紙の " <> T.intercalate "." keys <> " には、正の数で、" <> decimalLimits <> "を書きます")]
+    textFrom offset = TE.decodeUtf8 (BS.drop offset (TE.encodeUtf8 src))
 
 fontLicenseTable :: Value' l -> Matcher l Bool
 fontLicenseTable = parseTableFromValue (reqKeyOf "check" check)
@@ -1066,6 +1168,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
   (["font-licenses", "check"], False) -> ["ktav"]
+  (["production", "method"], False) -> map fst methodWords
   (["pdf-outputs", _, "from"], False) -> ["pdf", "pdf-screen"]
   (["pdf-outputs", _, "pdf-version"], False) -> ["default", "2.0"]
   (["pdf-outputs", _, "pdfa"], False) -> ["none", "2a"]
@@ -1427,10 +1530,11 @@ parseManifest fid src = do
       t = manifestTargets m
       tag = mdLanguage (manifestMetadata m)
       loc = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src ["metadata", "language"])
+  production <- traverse (exactProduction fid src) (manifestProduction m)
   unless (isLanguageTag tag) $
     Left [diagnostic "G03119" Error loc ("language を言語のタグの形で書きます: " <> tag)]
   if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
-    then Right m
+    then Right m {manifestProduction = production}
     else Left [diagnostic "G03138" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
 
 -- | Where the values function and filter of each item of [[book-filters]] start (root ADR 0610).

@@ -1062,6 +1062,7 @@ drawingManifest chapters =
       manifestTargets = Targets Nothing Nothing False [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric,
       manifestCheckFontLicenses = False,
       manifestPdfOutputs = Map.empty,
+      manifestProduction = Nothing,
       manifestPlugins = Map.empty,
       manifestFilters = [],
       manifestBookFilters = [],

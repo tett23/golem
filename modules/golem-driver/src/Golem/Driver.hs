@@ -163,6 +163,7 @@ import Golem.Parser.Lower (concealedSpans, numberWord)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
+import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
@@ -175,12 +176,13 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
+import Golem.Project.Production (Binding (..), instructionsJson, instructionsOf, instructionsText)
 import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -2738,6 +2740,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                       [(name, bytes), ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts))]
                         <> [(file, plate) | (_, file, plate) <- plateFiles]
                         <> json
+                        <> productionFiles e name bytes view
                         <> sourceMap
                         <> [("forced-print.json", BL.toStrict (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))) | not (Set.null (optForcePrint opts))]
                   else
@@ -2762,12 +2765,11 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                             recordOut = dir </> "forced-print.json"
                         when forced $
                           BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
-                        if null plates
-                          then writePrepared output out
-                          else do
-                            BL.writeFile platesOut (printPlatesJson bytes plates)
-                            BS.writeFile out bytes
-                        pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
+                        let instructions = productionFiles e name bytes view
+                        forM_ instructions $ \(file, content) -> BS.writeFile (dir </> file) content
+                        unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
+                        if null plates && null instructions then writePrepared output out else BS.writeFile out bytes
+                        pure ([out, pagesOut] <> [dir </> file | (file, _) <- instructions] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
                       else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
@@ -2784,6 +2786,24 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
+{- | production.json and production.txt of a PDF for print, by its name and
+its bytes, of a book with [production] (root ADR 0842).
+-}
+productionFiles :: Evaluated -> FilePath -> BS.ByteString -> View -> [(FilePath, BS.ByteString)]
+productionFiles e name bytes view =
+  [ file
+  | Just production <- [manifestProduction (projectManifest (evProject e))],
+    Rect x y w h : _ <- [map pfTrimBox (vwFrames view)],
+    let made = instructionsOf production side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h),
+    file <- [("production.json", BL.toStrict (instructionsJson made)), ("production.txt", TE.encodeUtf8 (instructionsText made))]
+  ]
+  where
+    side =
+      stPage (evStyle e) >>= \page -> case pageLayout page of
+        SinglePage -> Nothing
+        FacingLeft -> Just BoundLeft
+        FacingRight -> Just BoundRight
 
 {- | layout-map.json of a PDF for print when --source-map is given (root
 ADR 0663), with the inputs of the build: the manuscripts and the settings
@@ -3092,6 +3112,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
               [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
               | resolvedPdfBase setting == PdfBasePrint
               ]
+                <> concat [productionFiles e filename bytes view | resolvedPdfBase setting == PdfBasePrint]
         sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view Nothing else pure []
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of
@@ -3230,7 +3251,8 @@ pdfInputOf opts e diagFid book bib =
           let source = sfText sf,
           not (hasConcealmentSyntax source) || null (concealedSpans fid (sfCst sf))
         ]
-      manifestText = projectManifestText project
+      -- the instructions for the binder are not in the PDF (root ADR 0842)
+      manifestText = (if isJust (manifestProduction (projectManifest project)) then manifestWithoutProduction else id) (projectManifestText project)
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
       inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
