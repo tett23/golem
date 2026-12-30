@@ -1082,7 +1082,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
     | isJust (ceNoteRefOf env l) ->
         let link = started (lkLink (ceLook restyledEnv))
          in linkedElement link xs (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf (withLink link env) inl]))
-  -- [ref-number] and [ref-title] resolved: a reference, with what it holds inside (docs/adr/0215)
+  -- [ref-number] of any form and [ref-title] resolved: a reference, with what it holds inside (docs/adr/0215)
   Resolved _ kind _ xs ->
     let link = started (lkLink (ceLook restyledEnv))
      in linkedElement link xs (\st' -> walkAll (refNumberEnv kind (withLink link env)) st' xs)
@@ -1192,7 +1192,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
               continue = go current unused rNodes rOwners
            in case child of
                 Resolved _ kind _ xs
-                  | kind == RefNumber || kind == RefTitle ->
+                  | kind /= RefPage ->
                       let link = started (lkLink (ceRestyle env lk (withRuby child)))
                           content = NodeElem RoleReference (linkedNodes link (map withRuby xs) [NodeLeaf unused])
                        in (unused + 2, unused + 1, NodeLeaf (unused + 1) : content : rNodes, foldl' (\acc _ -> (unused, link) : acc) rOwners chars)
@@ -1220,8 +1220,13 @@ walk env st@(LeafState next cur seen) run inl = case inl of
 -}
 refNumberEnv :: RefKind -> ComposeEnv -> ComposeEnv
 refNumberEnv kind env = case kind of
-  RefNumber -> env {ceLook = (ceLook env) {lkRefNumber = True}}
-  _ -> env
+  RefNumber -> number
+  RefNumberFull -> number
+  RefNumberBare -> number
+  RefTitle -> env
+  RefPage -> env
+  where
+    number = env {ceLook = (ceLook env) {lkRefNumber = True}}
 
 -- | The end of a paragraph, and of a line broken by a hard break: the rest of the line is fill.
 lineEnd :: [Item]

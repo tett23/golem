@@ -1044,7 +1044,8 @@ verticalNumbersNamed = \case
   "auto-digits" -> VerticalAuto StyleKanjiDigits
   _ -> VerticalFixed StyleKanji
 
-data RefKind = RefNumber | RefTitle | RefPage
+-- | What a reference sets; the last two are @[ref-number]@ with @form=full@ and @form=bare@ (root ADR 0851).
+data RefKind = RefNumber | RefTitle | RefPage | RefNumberFull | RefNumberBare
   deriving stock (Eq, Show, Enum, Bounded, Generic)
   deriving anyclass (NFData)
 

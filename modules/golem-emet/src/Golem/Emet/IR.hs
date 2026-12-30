@@ -360,6 +360,8 @@ encodeInline = \case
       RefNumber -> "RefNumber"
       RefTitle -> "RefTitle"
       RefPage -> "RefPage"
+      RefNumberFull -> "RefNumberFull"
+      RefNumberBare -> "RefNumberBare"
     indexKind = \case
       IndexPoint -> con "IndexPoint" []
       IndexRangeBegin -> con "IndexRangeBegin" []
@@ -827,6 +829,8 @@ inlineD cx = \case
       RCon "RefNumber" [] -> pure RefNumber
       RCon "RefTitle" [] -> pure RefTitle
       RCon "RefPage" [] -> pure RefPage
+      RCon "RefNumberFull" [] -> pure RefNumberFull
+      RCon "RefNumberBare" [] -> pure RefNumberBare
       r -> bad ("参照の種類ではない値です: " <> shown r)
     deferred = \case
       RCon "Opaque" [RPrim (VNat j)] | Just e <- Seq.lookup (fromIntegral j) (cDeferred carried) -> pure e

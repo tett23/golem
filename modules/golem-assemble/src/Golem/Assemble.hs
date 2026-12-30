@@ -154,6 +154,22 @@ data HeadingInfo = HeadingInfo
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
+-- | A label as the references to it resolve: its target, and the texts of its number for @form=full@ and @form=bare@ (root ADR 0851).
+data ReferredLabel = ReferredLabel
+  { rlTarget :: !LabelTarget,
+    -- | Nothing for a target whose number is not set by a format: a note, or an element without a number
+    rlForms :: !(Maybe NumberForms)
+  }
+
+{- | The texts of a number set by a format (root ADR 0851): the whole of the
+format, and the format without the characters before its first slot and
+after its last.
+-}
+data NumberForms = NumberForms
+  { nfFull :: !Text,
+    nfBare :: !Text
+  }
+
 data LabelTarget = LabelTarget
   { ltSpan :: !SrcSpan,
     ltNumber :: !(Maybe Inline),
@@ -614,6 +630,10 @@ anchorsOf = Map.fromList . concatMap (concat . snd . mapAccumL named Map.empty .
 htmlIdAt :: Book -> SrcSpan -> Text
 htmlIdAt book sp = Map.findWithDefault "" sp (bookAnchors book)
 
+-- | The number format of the headings of a level.
+headingFormat :: AssembleConfig -> Int -> Text
+headingFormat cfg l = fromMaybe (defaultHeadingFormat l) (Map.lookup l (acHeadingFormats cfg))
+
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).
 defaultHeadingFormat :: Int -> Text
 defaultHeadingFormat l = T.intercalate "." ([T.pack ("{" <> show k <> "}") | k <- [1 .. min 5 (l - 1)]] <> ["{n}"])
@@ -671,7 +691,7 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
                       n = maybe (cur + 1) toInteger (haNumber a)
                       upd = take (l - 1) cs <> [n] <> replicate (headingLevels - l) 0
                    in (upd, Just (take l upd))
-            fmt = fromMaybe (defaultHeadingFormat l) (Map.lookup l (acHeadingFormats cfg))
+            fmt = headingFormat cfg l
             numWritten = (\ns -> formatNumber fmt ns (Just (head' ns))) <$> nums
             -- G04012: a number the format cannot write leaves the heading without its number text (docs/adr/0213)
             numText = numWritten >>= either (const Nothing) Just
@@ -856,7 +876,7 @@ assemble cfg evalDeferred docs0 =
             bookCitationPieces = Map.empty,
             bookNoteCitationPieces = Map.empty,
             bookCiteMarks = citeMarks,
-            bookLabels = labels,
+            bookLabels = rlTarget <$> labels,
             bookReferenced = refd,
             bookUnnamedPages = unnamed,
             bookChapterOf = acChapterOf cfg,
@@ -1127,7 +1147,7 @@ blocksWithin enters = concatMap go
         TocBlock _ bs -> within (NE.toList bs)
         _ -> []
 
-collectLabels :: AssembleConfig -> NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
+collectLabels :: AssembleConfig -> NumSt -> [Document] -> (Map Text ReferredLabel, [Diagnostic])
 collectLabels cfg ns docs = foldl add (Map.empty, []) targets
   where
     -- the label of each block, then those of the notes in it, in the order of the book (root ADR 0422)
@@ -1136,81 +1156,87 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       | (fid, whole@(Block sp l _ body), before) <- placed,
         let target = labelTarget before,
         t <-
-          [(name, target sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
+          [(name, ReferredLabel (target sp num title name fid Nothing) forms) | let (num, forms, title) = describe sp body, Just name <- [l]]
             <> concat
               [ -- the label of a formula in a paragraph is as that of a formula of its own (root ADR 0783)
-              [(name, target dsp (onlyNumber m) [] name fid Nothing) | Just name <- [lbl]]
-                <> [(name, target (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
+              [(name, ReferredLabel (target dsp num [] name fid Nothing) forms) | let (num, forms) = onlyNumber m, Just name <- [lbl]]
+                <> [(name, ReferredLabel (target (mathRowSpan r) num [] name fid Nothing) forms) | r <- mathBlockRows m, let (num, forms) = mathRowRef r, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]
-            <> [(name, target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- withInnerNotes (noteInlines Nothing (bodyInlineRoots body))]]
+            <> [(name, ReferredLabel (target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) Nothing) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- withInnerNotes (noteInlines Nothing (bodyInlineRoots body))]]
       ]
     -- each block with the title of the last heading before it that has one, in the order of the book (root ADR 0858)
     placed = snd (mapAccumL place [] [(fid, b) | Document fid bs <- docs, b <- allBlocks bs])
     place before (fid, b) = (if isHeading b && not (drawsNothing title) then title else before, (fid, b, before))
       where
-        (_, title) = describe (blockSpan b) (blockBody b)
+        (_, _, title) = describe (blockSpan b) (blockBody b)
     isHeading b = case blockBody b of
       Heading {} -> True
       _ -> False
     -- the number of a formula is that of its one row with a number (root ADR 0641); of two rows none is that of the whole
-    onlyNumber m = case mapMaybe mathRowRef (mathBlockRows m) of
-      [n] -> Just n
-      _ -> Nothing
+    onlyNumber m = case [ref | ref@(Just _, _) <- map mathRowRef (mathBlockRows m)] of
+      [ref] -> ref
+      _ -> (Nothing, Nothing)
     mathRowRef r = case mathRowTag r of
-      Just t | not ("\x1d" `T.isPrefixOf` t) -> Just (Text (mathRowSpan r) t)
+      Just t | not ("\x1d" `T.isPrefixOf` t) -> bareByDefault (mathRowSpan r) (Just (NumberForms (formatTagNumber (acMathNumber cfg) t) t))
       _
-        | mathRowNumbered r,
-          Just (ch, n) <- Map.lookup (mathRowSpan r) (nsMathRows ns),
-          Right t <- formatRefNumber (acMathNumber cfg) [n] ch ->
-            Just (Text (mathRowSpan r) t)
-        | otherwise -> Nothing
+        | mathRowNumbered r, Just chn <- Map.lookup (mathRowSpan r) (nsMathRows ns) -> formatted (mathRowSpan r) (acMathNumber cfg) chn
+        | otherwise -> (Nothing, Nothing)
     -- a note has a number and no title (root ADR 0422)
     noteLabel = \case
       Note nsp n (Just name) _ -> Just (nsp, FootnoteChannel, n, name)
       Sidenote nsp n (Just name) _ -> Just (nsp, SidenoteChannel, n, name)
       Endnote nsp n (Just name) _ -> Just (nsp, EndnoteChannel, n, name)
       _ -> Nothing
-    refText sp fmt (ch, n) = case formatRefNumber fmt [n] ch of
-      Right t -> Just (Text sp t)
-      Left _ -> Nothing
+    -- the number of a reference without form=, form=bare for all but the headings (root ADR 0641), and its forms
+    bareByDefault sp forms = (Text sp . nfBare <$> forms, forms)
+    formatted sp fmt (ch, n) = bareByDefault sp (numberForms fmt [n] ch)
+    titled (num, forms) title = (num, forms, title)
+    untitled = titled (Nothing, Nothing)
     describe sp = \case
       Heading _ _ is -> case Map.lookup sp (nsHeadings ns) of
-        Just HeadingInfo {hiNumbers = Just [n], hiTitle = t} -> (Just (Number sp (fromInteger n) Nothing), t)
-        Just HeadingInfo {hiNumbers = Just nums, hiTitle = t} -> (Just (Text sp (T.intercalate "." (map (T.pack . show) nums))), t)
-        Just h -> (Nothing, hiTitle h)
-        Nothing -> (Nothing, titleCopy is)
+        Just HeadingInfo {hiLevel = l, hiNumbers = Just nums, hiTitle = t} ->
+          let num = case nums of
+                [n] -> Number sp (fromInteger n) Nothing
+                _ -> Text sp (T.intercalate "." (map (T.pack . show) nums))
+           in (Just num, numberForms (headingFormat cfg l) nums (listToMaybe nums), t)
+        Just h -> untitled (hiTitle h)
+        Nothing -> untitled (titleCopy is)
       FigureBlock f -> case Map.lookup sp (nsFigures ns) of
-        Just chn -> (refText sp (acFigureFormat cfg) chn, [Text sp (figAlt f)])
-        Nothing -> (Nothing, [Text sp (figAlt f)])
+        Just chn -> titled (formatted sp (acFigureFormat cfg) chn) [Text sp (figAlt f)]
+        Nothing -> untitled [Text sp (figAlt f)]
       -- the number and the caption of a code block (golem-driver ADR 0023)
       CodeBlock c -> case Map.lookup sp (nsListings ns) of
-        Just chn -> (refText sp (acListingFormat cfg) chn, titleCopy (fromMaybe [] (codeCaption c)))
-        Nothing -> (Nothing, titleCopy (fromMaybe [] (codeCaption c)))
+        Just chn -> titled (formatted sp (acListingFormat cfg) chn) (titleCopy (fromMaybe [] (codeCaption c)))
+        Nothing -> untitled (titleCopy (fromMaybe [] (codeCaption c)))
       -- the number and the caption of a table (docs/adr/0262)
       TableBlock t -> case Map.lookup sp (nsTables ns) of
-        Just chn -> (refText sp (acTableFormat cfg) chn, titleCopy (fromMaybe [] (tableCaption t)))
-        Nothing -> (Nothing, titleCopy (fromMaybe [] (tableCaption t)))
+        Just chn -> titled (formatted sp (acTableFormat cfg) chn) (titleCopy (fromMaybe [] (tableCaption t)))
+        Nothing -> untitled (titleCopy (fromMaybe [] (tableCaption t)))
       -- a formula has no title
-      MathBlock m -> (onlyNumber m, [])
+      MathBlock m -> titled (onlyNumber m) []
       -- a paragraph that goes on with a theorem has neither (root ADR 0783)
       TheoremBlock _ hd _
         | Just title <- thTitle hd ->
             let num = case Map.lookup sp (nsTheorems ns) of
-                  Just (Just chn, ts) -> refText sp (thsNumber ts) chn
-                  _ -> Nothing
-             in (num, [Text sp (ttName title)])
-      _ -> (Nothing, [])
+                  Just (Just chn, ts) -> formatted sp (thsNumber ts) chn
+                  _ -> (Nothing, Nothing)
+             in titled num [Text sp (ttName title)]
+      _ -> untitled []
     add (m, ds) (l, t) = case Map.lookup l m of
       Just prev ->
         ( m,
           ds
-            <> [ (diagnostic "G04001" Error (ltSpan t) ("ラベルが重複しています: " <> l))
-                   { diagRelated = [(ltSpan prev, "最初の定義")]
+            <> [ (diagnostic "G04001" Error (ltSpan (rlTarget t)) ("ラベルが重複しています: " <> l))
+                   { diagRelated = [(ltSpan (rlTarget prev), "最初の定義")]
                    }
                ]
         )
       Nothing -> (Map.insert l t m, ds)
+
+-- | Both forms of a number set by a format; Nothing when a notation of it cannot write the number (G04012, G04013).
+numberForms :: Text -> [Integer] -> Maybe Integer -> Maybe NumberForms
+numberForms fmt levels chapter = either (const Nothing) Just (NumberForms <$> formatNumber fmt levels chapter <*> formatRefNumber fmt levels chapter)
 
 {- | The target of a label, with what [ref-page] writes for it in an output
 without pages (root ADR 0858): its title, its number, or the title given
@@ -1232,7 +1258,7 @@ type R = State (Set Text, [(SrcSpan, Text)], [Diagnostic])
 complain :: Diagnostic -> R ()
 complain d = modify' (\(refd, unnamed, ds) -> (refd, unnamed, ds <> [d]))
 
-resolveDoc :: Map Text LabelTarget -> DocValues -> (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) -> Document -> R Document
+resolveDoc :: Map Text ReferredLabel -> DocValues -> (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) -> Document -> R Document
 resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk bs
   where
     blk (Block sp l lang body) =
@@ -1254,10 +1280,10 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
     inls is = concat <$> mapM inl is
     baseRefs :: InlineNoRuby -> R [InlineNoRuby]
     baseRefs = \case
-      Ref sp kind target | kind == RefNumber || kind == RefTitle -> do
+      Ref sp kind target | kind /= RefPage -> do
         refs <- inl (Ref sp kind target)
         pure [Resolved pos k name (concatMap baseOnly xs) | Resolved pos k name xs <- refs]
-      Ref sp RefPage target -> [Ref sp RefPage target] <$ forM_ (Map.lookup target labels) (pageNamed sp target)
+      Ref sp RefPage target -> [Ref sp RefPage target] <$ forM_ (Map.lookup target labels) (pageNamed sp target . rlTarget)
       Kenten sp style xs -> pure . Kenten sp style <$> baseList xs
       Color sp color xs -> pure . Color sp color <$> baseList xs
       CharStyle sp style xs -> pure . CharStyle sp style <$> baseList xs
@@ -1295,13 +1321,13 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
         case (Map.lookup l labels, k) of
           (Nothing, _) -> [] <$ complain (diagnostic "G04003" Error sp ("存在しないラベルへの参照です: " <> l))
           -- the text of the number or the title, in the reference it resolves (docs/adr/0215)
-          (Just t, RefNumber) -> case ltNumber t of
-            Just n -> pure [Resolved sp RefNumber l [relocate sp n]]
-            Nothing -> [] <$ complain (diagnostic "G04005" Error sp ("番号を持たない要素への参照です: " <> l))
-          (Just t, RefTitle) -> case ltTitle t of
+          (Just t, RefNumber) -> numbered sp k l (relocate sp <$> ltNumber (rlTarget t))
+          (Just t, RefNumberFull) -> formOf sp k l nfFull t
+          (Just t, RefNumberBare) -> formOf sp k l nfBare t
+          (Just t, RefTitle) -> case ltTitle (rlTarget t) of
             [] -> [] <$ complain (diagnostic "G04006" Error sp ("題を持たない要素への参照です: " <> l))
             title -> pure [Resolved sp RefTitle l (map (relocate sp) title)]
-          (Just t, RefPage) -> [Ref sp k l] <$ pageNamed sp l t
+          (Just t, RefPage) -> [Ref sp k l] <$ pageNamed sp l (rlTarget t)
       Ruby sp unit a -> do
         resolved <- baseList (raBase a)
         pure [Ruby sp unit a {raBase = resolved}]
@@ -1328,6 +1354,13 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Sidenote sp n lbl body -> pure . Sidenote sp n lbl <$> traverseNoteBody inls body
       Endnote sp n lbl body -> pure . Endnote sp n lbl <$> traverseNoteBody inls body
       other -> pure [other]
+    -- the characters of the format, which [numbers] vertical does not rewrite; a note has no form (root ADR 0851)
+    formOf sp k l form t
+      | isJust (ltNote (rlTarget t)) = [] <$ complain (diagnostic "G04019" Error sp ("注への参照に form=full と form=bare は使えません: " <> l))
+      | otherwise = numbered sp k l (Text sp . form <$> rlForms t)
+    numbered sp k l = \case
+      Just n -> pure [Resolved sp k l [n]]
+      Nothing -> [] <$ complain (diagnostic "G04005" Error sp ("番号を持たない要素への参照です: " <> l))
 
 {- | The notes and the sidenotes numbered again over the range of
 'acNoteNumbering', in the order of the documents and of the notes in them
