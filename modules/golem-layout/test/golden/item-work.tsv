@@ -269,13 +269,14 @@
 ルビ	縦	7	glue	OtherGlue	0	1125899906842624	0	0
 ルビ	縦	8	penalty	-10000	0	NoHyphen
 縦中横	横	0	box	第	KindText	655360	0	0	0	0
-縦中横	横	1	glue	BetweenCharactersGlue	0	65536	0	655360
-縦中横	横	2	box	12	KindTcy	655360	0	0	0	0
-縦中横	横	3	glue	BetweenCharactersGlue	0	65536	0	655360
-縦中横	横	4	box	月	KindText	655360	0	0	0	0
-縦中横	横	5	penalty	10000	0	NoHyphen
-縦中横	横	6	glue	OtherGlue	0	1125899906842624	0	0
-縦中横	横	7	penalty	-10000	0	NoHyphen
+縦中横	横	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+縦中横	横	2	box	12	KindText	655360	0	0	0	0
+縦中横	横	3	penalty	10000	0	NoHyphen
+縦中横	横	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+縦中横	横	5	box	月	KindText	655360	0	0	0	0
+縦中横	横	6	penalty	10000	0	NoHyphen
+縦中横	横	7	glue	OtherGlue	0	1125899906842624	0	0
+縦中横	横	8	penalty	-10000	0	NoHyphen
 縦中横	縦	0	box	第	KindText	655360	0	0	0	0
 縦中横	縦	1	glue	BetweenCharactersGlue	0	65536	0	655360
 縦中横	縦	2	box	12	KindTcy	655360	0	0	0	0
