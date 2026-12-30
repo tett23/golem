@@ -1,6 +1,6 @@
 # ADR 0835: LaTeX の本文から取り込む命令とマクロの範囲を、使われている数で決める
 
-Status: proposed
+Status: accepted-pending {"depends":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"]}
 
 ## 文脈
 
