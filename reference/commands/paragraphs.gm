@@ -9,21 +9,327 @@
 
 書き方：[code: [= sig.block_style]]
 
+[code: name] の後の引数は、段落に付けるときだけ書けます。
+どれも省けます。
+省くと、スタイルに決めた値のままになります。
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | スタイルの名前 | 省けません | 本体に付けるスタイルです |
+| [code: font=] | フォントの役割の名前 | スタイルの値 | 字のフォントです |
+| [code: size=] | [code: 11Q] や [code: 0.9zw] のような寸法 | スタイルの値 | 字の大きさです。[code: 1zw] は版面の字の大きさです。それより大きくはできません |
+| [code: line-breaks=] | [code: join] か [code: keep] | スタイルの値 | [code: keep] なら、原稿の改行のとおりに行を分けます。[code: join] なら、改行をつなぎます |
+| [code: line-number-interval=] | 1 以上の整数 | スタイルの値 | [code: line-breaks] が [code: keep] の段落で、原稿の何行ごとに番号を付けるかです |
+| [code: line-pitch=] | [code: auto] か、[code: 8mm] のような寸法 | スタイルの値 | 行送りです。寸法は、行の格子にそろえない本でだけ使えます |
+| [code: space-between=] | 0 以上の行数 | スタイルの値 | 同じスタイルの段落が続くときの、段落のあいだの空きです |
+| [code: number-title-separator=] | 文字列 | スタイルの値 | 番号と題のあいだに置く字です。段落スタイル [code: caption] に決めたものが、キャプションに使われます |
+| [code: title-format=] | [code: "\{number\} \{title\}"] のような書式 | スタイルの値 | 番号と題の並べ方です。段落スタイル [code: caption] に決めたものが、キャプションに使われます |
+| [code: space-before=] | 0 以上の行数 | スタイルの値 | 段落の前の空きです |
+| [code: space-after=] | 0 以上の行数 | スタイルの値 | 段落の後の空きです |
+| [code: align=] | [code: left]、[code: center]、[code: right] など。下の表から選ぶ | スタイルの値 | 行のそろえ方です |
+| [code: indent=] | [code: 2zw] のような寸法 | スタイルの値 | すべての行の初めの字下げです |
+| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | スタイルの値 | 最初の行に加える字下げです。負の値なら、二行めからが下がります |
+| [code: end-indent=] | 0 以上の寸法 | スタイルの値 | すべての行の終わりの字下げです |
+| [code: aki-set=] | アキ量のセットの名前 | スタイルの値 | 字のあいだの空きの決まりです |
+| [code: kinsoku-set=] | 禁則の集合の名前か [code: none] | スタイルの値 | 行の初めと終わりに置かない字の決まりです |
+| [code: keep-with-next=] | 0 から 5 までの整数 | スタイルの値 | 次の段落の、何行めまでと離さないかです |
+| [code: keep-all-lines=] | [code: true] か [code: false] | スタイルの値 | [code: true] なら、段落をページの境で分けません |
+| [code: keep-first-lines=] | 1 以上の整数 | スタイルの値 | 段落をページの境で分けるとき、前のページに残す最小の行数です |
+| [code: keep-last-lines=] | 1 以上の整数 | スタイルの値 | 段落をページの境で分けるとき、次のページに送る最小の行数です |
+| [code: page-break=] | [code: any]、[code: column]、[code: page]、[code: recto]、[code: verso] | スタイルの値 | 段落を、次の段、次のページ、次の奇数ページ、次の偶数ページから始めます。[code: any] なら続けて置きます |
+| [code: line-adjustment=] | [code: pull-in-first] か [code: balanced] | スタイルの値 | 行の長さを合わせるとき、詰めるのを先にするか、詰めるのと空けるのを同じに扱うかです |
+| [code: stretch-limit=] | 0 以上の整数 | スタイルの値 | 行の中の空きを広げてよい割合の上限です。[code: 1000] で、アキ量のセットの限度までです |
+| [code: next-style=] | 段落スタイルの名前 | スタイルの値 | 直後の段落に付ける段落スタイルです |
+| [code: initial-style=] | 文字スタイルの名前 | スタイルの値 | 段落の最初の一字に付ける文字スタイルです |
+| [code: opening-indent=] | [code: normal]、[code: half]、[code: tight] | スタイルの値 | 字下げした段落が始め括弧で始まるときの、括弧の前の空きです。一字下げなら、順に 1.5 字、1 字、0.5 字です |
+| [code: drop-lines=] | 1 以上の整数 | スタイルの値 | 最初の一字を、その行数の高さのドロップキャップにします |
+| [code: drop-gap=] | 0 以上の寸法 | スタイルの値 | ドロップキャップと文章のあいだの空きです |
+| [code: fit-characters=] | 1 以上の整数 | スタイルの値 | 一行の段落を、その字数の幅に均等に割り付けます |
+| [code: kerning=] | [code: metrics]、[code: japanese-equal-width]、[code: none] | スタイルの値 | 字間の詰め方です。順に、フォントの情報を使う、和文だけ詰めない、どちらも詰めない、です |
+| [code: tracking=] | -1000 から 10000 までの整数 | スタイルの値 | 字ごとに足す空きです。[code: 1000] で一字分です |
+| [code: proportional-metrics=] | [code: true] か [code: false] | スタイルの値 | [code: true] なら、和文の字を、字ごとの幅に詰めます |
+| [code: baseline-shift=] | [code: 1pt] や [code: -0.1zw] のような寸法 | スタイルの値 | 字を、横組みでは上に、縦組みでは右にずらします |
+| [code: punctuation-width=] | [code: full-width] か [code: font] | スタイルの値 | 句読点や括弧を、全角の字形で組むか、フォントの字形のまま組むかです |
+| [code: background=] | スウォッチの名前か [code: false] | スタイルの値 | 段落の背景の色です |
+| [code: padding=] | 0 以上の寸法 | スタイルの値 | 背景や枠と、文章のあいだの余白です |
+| [code: border=] | スウォッチの名前か [code: false] | スタイルの値 | 段落を囲む枠の色です |
+| [code: border-width=] | [code: 0.25pt] のような寸法。[code: zw] は使えない | スタイルの値 | 枠の線の太さです |
+| [code: border-style=] | [code: solid]、[code: dashed]、[code: dotted] | スタイルの値 | 枠の線を、実線、破線、点線から選びます |
+| [code: border-radius=] | 0 以上の寸法 | スタイルの値 | 囲みの角の丸みです |
+| [code: features=] | [code: "smcp,-liga"] のような、OpenType の機能の並び | スタイルの値 | 使う機能と止める機能です。スタイルに決めた機能に足します |
+| [code: border-sides=] | [code: before]、[code: after]、[code: start]、[code: end] を [code: ,] で区切ったもの | スタイルの値 | 枠を描く辺です。横組みでは、順に上、下、左、右です |
+| [code: shrink-order=] | 空きの種類の名前を [code: ,] で区切ったもの | スタイルの値 | 行を詰めるとき、先に詰める空きの順です |
+| [code: stretch-order=] | 空きの種類の名前を [code: ,] で区切ったもの | スタイルの値 | 行を空けるとき、先に空ける空きの順です |
+| （本体） | 段落、表、[code: @path] | 省けません | スタイルを付けるブロックです |
+
 本体の段落に段落スタイルを付けます。
 本体が表一つなら表のスタイルを、[code: @path] なら線のスタイルを付けます。
+
+名前は、本体に合わせて次のところから引きます。
+
+| 本体 | 名前を決めるところ |
+|---|---|
+| 段落 | [code: style.toml] の [code: \[paragraph-styles\]] か、[code: @style-def] |
+| 表 | [code: style.toml] の [code: \[table-styles\]] |
+| [code: @path] | [code: style.toml] の [code: \[line-styles\]] |
+
+段落スタイルには、初めから使えるものもあります。
+[code: body] は、ふつうの段落のスタイルです。
+[code: verse] は、詩のように、原稿の改行のとおりに行を分けるスタイルです。
+
+[code: align] の値は、次のとおりです。
+
+| 値 | 段落の途中の行 | 最後の行 |
+|---|---|---|
+| [code: left-justified] | 両端をそろえる | 行の初めに寄せる |
+| [code: center-justified] | 両端をそろえる | 中央に置く |
+| [code: right-justified] | 両端をそろえる | 行の終わりに寄せる |
+| [code: fully-justified] | 両端をそろえる | 両端をそろえる |
+| [code: left] | 行の初めに寄せる | 行の初めに寄せる |
+| [code: center] | 中央に置く | 中央に置く |
+| [code: right] | 行の終わりに寄せる | 行の終わりに寄せる |
+| [code: towards-spine] | ノドの側に寄せる | ノドの側に寄せる |
+| [code: away-from-spine] | 小口の側に寄せる | 小口の側に寄せる |
+| [code: distributed] | 字のあいだを均等に空ける | 字のあいだを均等に空ける |
+
+[code: towards-spine] と [code: away-from-spine] は、見開きの本では横組みでだけ使えます。
+
+空きの種類には、[code: word-space]（語のあいだ）、[code: middle-dot]（中黒の前後）、[code: brackets]（括弧の外側）、[code: comma]（読点の後）、[code: full-stop]（句点の後）、[code: paragraph-start]（段落の初め）、[code: japanese-western]（和文と欧文のあいだ）、[code: between-characters]（和文の字のあいだ）があります。
+
+[code: space-between]、[code: space-before]、[code: space-after] に寸法を書けるのは、行の格子にそろえない本だけです。
+行の格子にそろえない本とは、[code: style.toml] の [code: \[page.grid\]] に [code: alignment = "free"] を書いた本です。
+
+背景、枠、ページの分け方の決まりは、リストの項目や表のセルの中の段落には当たりません。
+図版やコードブロックだけを本体にすると、エラーになります。
+
+二つ以上の段落を本体にするときは、[code: :::] だけの行で前後を囲みます。
+
+例：署名を行の終わりに寄せます。
+
+```golem
+@style body align=right
+編集部
+```
+
+組んだ結果：
+
+@style body align=right
+編集部
+
+例：詩を、原稿の改行のとおりに組みます。
+空行が、連の区切りになります。
+
+```golem
+@manifest paragraph-separator=blank-line
+
+@style verse
+:::
+山は暮れ
+野は黄昏の
+
+薄かな
+:::
+```
+
+組んだ結果：
+
+@style verse
+:::
+山は暮れ
+野は黄昏の
+
+薄かな
+:::
+
+例：注意書きのスタイルを作り、背景を敷きます。
+
+```golem
+@style caution
+作業の前に、電源を切ってください。
+```
+
+[code: style.toml] に、色とスタイルを書きます。
+
+```toml
+[color.swatches]
+pale = { cmyk = [0, 0, 0, 10] }
+
+[paragraph-styles.caution]
+font = "gothic"
+indent = "1zw"
+end-indent = "1zw"
+background = "pale"
+padding = "0.5zw"
+```
+
+関係する項目：
+
+- [ref-title block-style-def]
+- [ref-title inline-style]
+- [ref-title block-table]
+- [ref-title block-path]
 
 @label block-style-def
 ## [code: @style-def] スタイルの定義
 
 書き方：[code: [= sig.block_style_def]]
 
+[code: kind] の位置に、スタイルの種類を書きます。
+
+| 種類 | 定義するもの | [code: name] に書くもの |
+|---|---|---|
+| [code: character] | 文字スタイル | 新しいスタイルの名前 |
+| [code: paragraph] | 段落スタイル | 新しいスタイルの名前 |
+| [code: regex] | 正規表現に合う字に、文字スタイルを付ける決まり | 決まりを足す段落スタイルの名前 |
+| [code: gradient] | [code: @path] の塗りに使うグラデーション | 新しいグラデーションの名前 |
+
+使える引数は、種類で違います。
+表のはたらきの初めに、使える種類を書いています。
+「親の値」とは、[code: based-on] に書いたスタイルの値です。
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: kind] | [code: character]、[code: paragraph]、[code: regex]、[code: gradient] | 省けません | スタイルの種類です |
+| [code: name] | 英小文字で始まり、英小文字、数字、[code: -] だけの名前 | 省けません | スタイルの名前です |
+| [code: based-on=] | 同じ種類のスタイルの名前 | 段落は [code: body]。文字は親なし | 文字、段落：値を引き継ぐ親のスタイルです |
+| [code: font=] | フォントの役割の名前 | 親の値。無ければ外側のフォント | 文字、段落：字のフォントです |
+| [code: size=] | [code: 11Q] や [code: 0.9zw] のような寸法 | 親の値。無ければ外側の大きさ | 文字、段落：字の大きさです。[code: 1zw] は、文字では外側の字、段落では版面の字の大きさです |
+| [code: color=] | スウォッチの名前 | 親の値。無ければ外側の色 | 文字：字の色です |
+| [code: synthetic-bold=] | [code: true] か [code: false] | 親の値。無ければ太らせない | 文字：字の線を太らせます |
+| [code: synthetic-italic=] | [code: true] か [code: false] | 親の値。無ければ傾けない | 文字：字を傾けます |
+| [code: kerning=] | [code: metrics]、[code: japanese-equal-width]、[code: none] | 親の値。[code: body] は [code: metrics] | 文字、段落：字間の詰め方です。順に、フォントの情報を使う、和文だけ詰めない、どちらも詰めない、です |
+| [code: tracking=] | -1000 から 10000 までの整数 | 親の値。[code: body] は 0 | 文字、段落：字ごとに足す空きです。[code: 1000] で一字分です |
+| [code: proportional-metrics=] | [code: true] か [code: false] | 親の値。[code: body] は [code: false] | 文字、段落：和文の字を、字ごとの幅に詰めます |
+| [code: baseline-shift=] | [code: 1pt] や [code: -0.1zw] のような寸法 | 親の値。[code: body] は 0 | 文字、段落：字を、横組みでは上に、縦組みでは右にずらします |
+| [code: punctuation-width=] | [code: full-width] か [code: font] | 親の値。[code: body] は [code: full-width] | 文字、段落：句読点や括弧を、全角の字形で組むか、フォントの字形のまま組むかです |
+| [code: background=] | スウォッチの名前か [code: false] | 親の値。無ければ背景なし | 段落と、コード用の文字：背景の色です |
+| [code: padding=] | 0 以上の寸法 | 親の値。段落は [code: 0.5zw]、[code: code] は [code: 0.25zw] | 段落と、コード用の文字：背景や枠の内側の余白です |
+| [code: wrap-mark=] | 文字列 | 親の値。[code: code] は [code: "⏎"] | コード用の文字：和文の字のあいだで行を改めたときに描く印です。[code: ""] なら描きません |
+| [code: no-break=] | [code: true] か [code: false] | 親の値。無ければ行を分ける | 文字：中で行を分けません |
+| [code: position=] | [code: normal]、[code: superscript]、[code: subscript] | 親の値。無ければ外側と同じ | 文字：上付きか下付きにします |
+| [code: box=] | [code: fit] か [code: tcy] | 箱に入れない | 文字：正規表現に合った字を、決まった幅の箱に入れます。[code: tcy] は縦中横です |
+| [code: inner-tracking=] | -1000 から 10000 までの整数 | [code: tcy] は本の縦中横の設定、[code: fit] は 0 | 文字：箱の中の字のあいだに足す空きです |
+| [code: box-width=] | 0 より大きい数 | 1 | 文字：箱の幅を、本文の字数で書きます |
+| [code: features=] | [code: "smcp,-liga"] のような、OpenType の機能の並び | 親の値 | 文字、段落：使う機能と止める機能です。親の機能に足します |
+| [code: underline=] | [code: true] か [code: false] | 親の値。無ければ外側と同じ | 文字：下線を引きます |
+| [code: strikethrough=] | [code: true] か [code: false] | 親の値。無ければ外側と同じ | 文字：打ち消し線を引きます |
+| [code: line-breaks=] | [code: join] か [code: keep] | 親の値。[code: body] は [code: join] | 段落：[code: keep] なら、原稿の改行のとおりに行を分けます |
+| [code: line-number-interval=] | 1 以上の整数 | 親の値。無ければ番号なし | 段落：[code: line-breaks] が [code: keep] のとき、原稿の何行ごとに番号を付けるかです |
+| [code: line-pitch=] | [code: auto] か、[code: 8mm] のような寸法 | 親の値。[code: body] は [code: auto] | 段落：行送りです。寸法は、行の格子にそろえない本でだけ使えます |
+| [code: space-between=] | 0 以上の行数 | 親の値。[code: body] は 0 | 段落：同じスタイルの段落が続くときの、段落のあいだの空きです |
+| [code: number-title-separator=] | 文字列 | 親の値。無ければ本の言語で決まる空白 | 段落：番号と題のあいだに置く字です。[code: caption] に決めたものが、キャプションに使われます |
+| [code: title-format=] | [code: "\{number\} \{title\}"] のような書式 | 親の値。無ければ番号、空白、題の順 | 段落：番号と題の並べ方です。[code: caption] に決めたものが、キャプションに使われます |
+| [code: space-before=] | 0 以上の行数 | 親の値。[code: body] は 0 | 段落：段落の前の空きです |
+| [code: space-after=] | 0 以上の行数 | 親の値。[code: body] は 0 | 段落：段落の後の空きです |
+| [code: align=] | [code: left-justified]、[code: left]、[code: center]、[code: right]、[code: center-justified]、[code: right-justified]、[code: fully-justified]、[code: towards-spine]、[code: away-from-spine]、[code: distributed] | 親の値。[code: body] は [code: left-justified] | 段落：行のそろえ方です |
+| [code: indent=] | [code: 2zw] のような寸法 | 親の値。[code: body] は 0 | 段落：すべての行の初めの字下げです |
+| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | 親の値。[code: body] は 0 | 段落：最初の行に加える字下げです |
+| [code: end-indent=] | 0 以上の寸法 | 親の値。[code: body] は 0 | 段落：すべての行の終わりの字下げです |
+| [code: aki-set=] | アキ量のセットの名前 | 親の値。無ければ本の設定 | 段落：字のあいだの空きの決まりです |
+| [code: kinsoku-set=] | 禁則の集合の名前か [code: none] | 親の値。無ければ本の設定 | 段落：行の初めと終わりに置かない字の決まりです |
+| [code: keep-with-next=] | 0 から 5 までの整数 | 親の値。[code: body] は 0 | 段落：次の段落の、何行めまでと離さないかです |
+| [code: keep-all-lines=] | [code: true] か [code: false] | 親の値。[code: body] は [code: false] | 段落：段落をページの境で分けません |
+| [code: keep-first-lines=] | 1 以上の整数 | 親の値。[code: body] は 2 | 段落：ページの境で分けるとき、前のページに残す最小の行数です |
+| [code: keep-last-lines=] | 1 以上の整数 | 親の値。[code: body] は 2 | 段落：ページの境で分けるとき、次のページに送る最小の行数です |
+| [code: page-break=] | [code: any]、[code: column]、[code: page]、[code: recto]、[code: verso] | 親の値。[code: body] は [code: any] | 段落：次の段、次のページ、次の奇数ページ、次の偶数ページから始めます。[code: any] なら続けて置きます |
+| [code: line-adjustment=] | [code: pull-in-first] か [code: balanced] | 親の値。[code: body] は [code: pull-in-first] | 段落：行の長さを合わせるとき、詰めるのを先にするか、詰めるのと空けるのを同じに扱うかです |
+| [code: stretch-limit=] | 0 以上の整数 | 親の値。無ければ上限なし | 段落：行の中の空きを広げてよい割合の上限です。[code: 1000] で、アキ量のセットの限度までです |
+| [code: next-style=] | 段落スタイルの名前 | 親の値。無ければ付けない | 段落：直後の段落に付ける段落スタイルです |
+| [code: initial-style=] | 文字スタイルの名前 | 親の値。無ければ付けない | 段落：最初の一字に付ける文字スタイルです |
+| [code: opening-indent=] | [code: normal]、[code: half]、[code: tight] | 親の値。[code: body] は [code: tight] | 段落：字下げした段落が始め括弧で始まるときの、括弧の前の空きです。一字下げなら、順に 1.5 字、1 字、0.5 字です |
+| [code: drop-lines=] | 1 以上の整数 | 親の値。無ければ付けない | 段落：最初の一字を、その行数の高さのドロップキャップにします |
+| [code: drop-gap=] | 0 以上の寸法 | 親の値。無ければ 0 | 段落：ドロップキャップと文章のあいだの空きです |
+| [code: fit-characters=] | 1 以上の整数 | 親の値。無ければ割り付けない | 段落：一行の段落を、その字数の幅に均等に割り付けます |
+| [code: border=] | スウォッチの名前か [code: false] | 親の値。無ければ枠なし | 段落：段落を囲む枠の色です |
+| [code: border-width=] | [code: 0.25pt] のような寸法。[code: zw] は使えない | 親の値。無ければ [code: 0.25pt] | 段落：枠の線の太さです |
+| [code: border-style=] | [code: solid]、[code: dashed]、[code: dotted] | 親の値。無ければ [code: solid] | 段落：枠の線を、実線、破線、点線から選びます |
+| [code: border-radius=] | 0 以上の寸法 | 親の値。無ければ 0 | 段落：囲みの角の丸みです |
+| [code: border-sides=] | [code: before]、[code: after]、[code: start]、[code: end] を [code: ,] で区切ったもの | 親の値。無ければ四つの辺 | 段落：枠を描く辺です。横組みでは、順に上、下、左、右です |
+| [code: shrink-order=] | 空きの種類の名前を [code: ,] で区切ったもの | 親の値 | 段落：行を詰めるとき、先に詰める空きの順です |
+| [code: stretch-order=] | 空きの種類の名前を [code: ,] で区切ったもの | 親の値 | 段落：行を空けるとき、先に空ける空きの順です |
+| [code: pattern=] | [code: "\[0-9\]+"] のような正規表現 | 正規表現では省けません | 正規表現：字を探す形です |
+| [code: style=] | 文字スタイルの名前 | 正規表現では省けません | 正規表現：合った字に付ける文字スタイルです |
+| [code: kind=] | [code: linear] か [code: radial] | グラデーションでは省けません | グラデーション：直線か、円かです |
+| [code: from=] | [code: "20mm,30mm"] のような点 | 直線では省けません | グラデーション：直線の始まりの点です |
+| [code: to=] | [code: "100mm,30mm"] のような点 | 直線では省けません | グラデーション：直線の終わりの点です |
+| [code: center=] | [code: "60mm,47mm"] のような点 | 円では省けません | グラデーション：円の中心です |
+| [code: radius=] | 0 より大きい寸法 | 円では省けません | グラデーション：円の半径です |
+| [code: stops=] | [code: "0:peach,1:indigo"] のように、位置とスウォッチの名前を [code: :] で結び、[code: ,] で区切ったもの | グラデーションでは省けません | グラデーション：色の変わり目です。位置は、0 で始め、1 で終えます |
+
 そのファイルの中だけで使うスタイルを定義します。
 ファイルの初めに書きます。
+
+一つのスタイルは、一行で書きます。
+同じ種類の同じ名前を二度書くと、エラーになります。
+[code: style.toml] にある名前を書くと、書いた引数だけを、そのファイルの中で上書きします。
+見出しや段落の後に書くと、エラーになります。
+
+正規表現の中の [code: \\] は、[code: \\\\] と書きます。
+同じ段落スタイルに、正規表現の決まりを何行でも足せます。
+
+空きの種類の名前は、[code: @style] の項目に書いています。
+
+例：手紙の段落スタイルと、差出人の文字スタイルを作ります。
+
+```golem
+@style-def paragraph letter indent=2zw space-after=1
+@style-def character sender based-on=bold
+
+@style letter
+拝啓。先日はありがとうございました。
+
+[style sender: 浅川]
+```
+
+例：本文の数字を、すべて太字にします。
+
+```golem
+@style-def regex body pattern="[0-9]+" style=bold
+
+集合は 9 時、解散は 17 時です。
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title inline-style]
+- [ref-title block-path]
+- [ref-title block-manifest]
 
 @label block-manifest
 ## [code: @manifest] ファイルの設定
 
 書き方：[code: [= sig.block_manifest]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: paragraph-separator=] | [code: line] か [code: blank-line] | 省けません | 段落の区切り方です。[code: line] は一行を一つの段落に、[code: blank-line] は空行までを一つの段落にします |
+
 [code: manifest.toml] の [code: \[source\]] の設定を、そのファイルの中だけで上書きします。
 ファイルの初めに書きます。
+
+書けるのは、段落の区切り方だけです。
+書名や著者のように、本の全体で一つの値は書けません。
+見出しや段落の後に書くと、エラーになります。
+
+例：このファイルだけ、一行を一つの段落にします。
+
+```golem
+@manifest paragraph-separator=line
+
+雪がやんだ。
+翌朝、駅に着いた。
+```
+
+例：本の全体の区切り方は、[code: manifest.toml] で決めます。
+書かなければ、[code: line] になります。
+
+```toml
+[source]
+paragraph-separator = "blank-line"
+```
+
+関係する項目：
+
+- [ref-title block-style-def]
+- [ref-title block-hyphenation-exceptions]

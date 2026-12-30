@@ -9,15 +9,65 @@
 
 書き方：[code: [= sig.inline_aki]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: amount] | 空きの名前、[code: 0.2zw] のような字数、[code: 25%] のような割合、[code: 1mm] や [code: 2pt] のような長さ | 省けません | 入れる空きの幅です。[code: 1zw] と [code: 100%] は、その位置の一字分です |
+
 その位置に、決まった幅の空きを入れます。
 空きの前後では行を分けません。
+
+空きの名前は、[code: 全角]、[code: 二分]、[code: 三分]、[code: 四分]、[code: 五分]、[code: 六分]、[code: 八分]、[code: 二分四分]、[code: ベタ] です。
+[code: 二分四分] は一字の四分の三、[code: ベタ] は空き無しです。
+
+二つの字のあいだに入れると、もとからあった和文と欧文のあいだなどの空きは無くなります。
+そこで行を分けてもよい空きには、全角の空白を使います。
+
+例：章の番号と題のあいだと、数字と単位のあいだを空けます。
+
+```golem
+第一章[aki 全角]雪の朝
+
+重さは 3[aki 四分]kg です。
+```
+
+組んだ結果：
+
+第一章[aki 全角]雪の朝
+
+重さは 3[aki 四分]kg です。
+
+関係する項目：
+
+- [ref-title inline-kern]
+- [ref-title inline-fill]
+- [ref-title block-blank-line]
 
 @label inline-kern
 ## [code: \[kern\]] 字間の調整
 
 書き方：[code: [= sig.inline_kern]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: amount] | [code: 0.1zw] や [code: -0.05zw] のような、[code: zw] を付けた数か [code: 0] | 省けません | 二字のあいだに入れる量です。[code: 1zw] は一字分です。負の数なら詰めます |
+
 PDF で、隣り合う二字のカーニングを、指定した量に置き換えます。
+
+二字のあいだに書きます。
+段落の初めと終わり、空白、[code: \[aki\]]、ルビ、縦中横に接する位置に書くと、エラーになります。
+この命令を書いた二字は、同じ行に置かれます。
+HTML と EPUB では、何も変わりません。
+
+例：題字の二字を少し詰めます。
+
+```golem
+ハ[kern -0.08zw]ト時計
+```
+
+関係する項目：
+
+- [ref-title inline-aki]
+- [ref-title inline-distribute]
 
 @label inline-fill
 ## [code: \[fill\]] 伸びるアキ
@@ -28,12 +78,62 @@ PDF で、行の余りの分だけ伸びる空きを入れます。
 署名を行末に寄せるときなどに使います。
 HTML と EPUB では、空白一つになります。
 
+一つの行に二つ以上書くと、余りを等しく分けます。
+語句の前と後に書くと、語句が行の中央に来ます。
+ルビ、割注、縦中横、[code: \[distribute\]] の中には書けません。
+
+例：署名を行末に寄せ、語句を中央に置きます。
+
+```golem
+十二月三十日[fill]編集部
+
+[fill]第一部[fill]
+```
+
+関係する項目：
+
+- [ref-title inline-aki]
+- [ref-title inline-distribute]
+- [ref-title block-style]
+
 @label inline-distribute
 ## [code: \[distribute\]] 均等割り付け
 
 書き方：[code: [= sig.inline_distribute]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: width] | [code: 5zw] や [code: 30mm] のような、0 より大きい寸法 | 省けません | 割り付ける幅です。[code: 1zw] は一字分です |
+| [code: 本文] | 文章 | 省けません | 割り付ける語句です |
+
 語句を、指定した幅の中に均等に割り付けます。
+
+字のあいだだけを空け、両端は空けません。
+一字だけなら、幅の中央に置きます。
+途中で次の行に続くことはありません。
+
+語句が幅より長いと、PDF ではそのままの長さで組み、警告を出します。
+[code: \[fill\]]、ほかの [code: \[distribute\]]、改行は、中に書けません。
+
+例：項目の名前の幅を、四字分にそろえます。
+
+```golem
+[distribute 4zw: 氏名]：山田花子
+
+[distribute 4zw: 電話番号]：090-0000-0000
+```
+
+組んだ結果：
+
+[distribute 4zw: 氏名]：山田花子
+
+[distribute 4zw: 電話番号]：090-0000-0000
+
+関係する項目：
+
+- [ref-title inline-fill]
+- [ref-title inline-aki]
+- [ref-title block-style]
 
 @label inline-shy
 ## [code: \[shy\]] ソフトハイフン
@@ -43,10 +143,59 @@ HTML と EPUB では、空白一つになります。
 欧文の語の中で、行を分けてよい位置を示します。
 PDF では、その位置で行を分けたときだけ、行末にハイフンを描きます。
 
+この命令を書いた語は、書いた位置でだけ分けます。
+語の初めに書くと、その語を分けません。
+コード、URL、リンクの中では、分ける位置になりません。
+同じ語が何度も出るときは、[code: @hyphenation-exceptions] を使います。
+
+例：長い語に、分けてよい位置を示します。
+
+```golem
+in[shy]com[shy]pre[shy]hen[shy]si[shy]bil[shy]ity という語を引く。
+```
+
+関係する項目：
+
+- [ref-title block-hyphenation-exceptions]
+- [ref-title inline-style]
+
 @label block-hyphenation-exceptions
 ## [code: @hyphenation-exceptions] 分綴の例外
 
 書き方：[code: [= sig.block_hyphenation_exceptions]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: language] | [code: en] や [code: fr] のような、言語のタグ | 省けません | 語の言語です |
+| [code: word] | 分けてよい位置に [code: -] を入れた語 | 省けません | 分ける位置を決める語です。[code: -] を入れなければ、その語を分けません |
+| [code: word…] | 二つ目からの語 | 一語だけになる | 語を、空白で区切っていくつでも並べられます |
+
 欧文の語を分ける位置を、そのファイルの中だけで決めます。
 言語ごとに一行を、ファイルの初めに書きます。
+
+効くのは PDF だけです。
+本文や見出しより後に書くと、エラーになります。
+同じ語を二度書いても、エラーになります。
+大文字と小文字は区別しません。
+
+例：英語の二つの語の分け方を決め、「Golem」を分けないようにします。
+
+```golem
+@hyphenation-exceptions en ta-ble pro-ject Golem
+
+A project has a table.
+```
+
+例：本の全体の例外は、[code: style.toml] に書きます。
+同じ語があれば、ファイルに書いた例外を先に使います。
+
+```toml
+[composition.hyphenation-exceptions]
+en = ["ta-ble", "pro-ject", "Golem"]
+```
+
+関係する項目：
+
+- [ref-title inline-shy]
+- [ref-title block-lang]
+- [ref-title block-manifest]

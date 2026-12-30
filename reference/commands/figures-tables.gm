@@ -9,39 +9,239 @@
 
 書き方：[code: [= sig.block_figure]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: path?] | PDF、SVG、PNG、JPEG のファイルの場所 | Emet の関数で描いた図を、本体の初めに置く | 載せる画像です。場所は、本のフォルダから書きます |
+| [code: alt=] | [code: "] で囲んだ文章 | 省けません。Emet の図では、図に付けた説明を使う | 画像の内容の説明です。画像を見られない人に読み上げられます |
+| [code: web=] | PNG、JPEG、SVG のファイルの場所 | [code: path] の画像 | HTML と EPUB に載せる画像です。[code: path] が PDF なら省けません |
+| [code: page=] | 1 以上の整数 | 1 | [code: path] が PDF のとき、載せるページです |
+| [code: width=] | [code: 60mm] のような寸法か、[code: 50%] のような割合 | 行の長さいっぱい | 画像の幅です。縦組みでは高さです。割合は、行の長さに対するものです |
+| [code: wrap=] | [code: start] か [code: end] | 回り込ませない | PDF で、画像を行の初めか終わりの側に寄せ、脇に本文を流します。[code: width] も書きます |
+| [code: rotate=] | [code: true] か [code: false] | [code: false] | PDF で、画像を 90 度回し、一ページに置きます |
+| [code: outline=] | [code: style.toml] の [code: \[outlines\]] の名前 | 画像の四角に沿わせる | 回り込む本文を、画像の輪郭に沿わせます。[code: wrap] と一緒に書きます |
+| [code: split=] | 2 以上の整数 | 分けない | PDF で、縦に長い画像を、その数に分けて続くページに置きます |
+| [code: spread=] | [code: true] か [code: false] | [code: false] | PDF で、画像を見開きの二ページに置きます |
+| [code: extent=] | [code: trim] か [code: bleed] | 版面に置く。見開きでは [code: trim] | PDF で、画像をページいっぱいに置きます。[code: bleed] なら、裁ち落としまで広げます |
+| [code: caption-position=] | [code: above]、[code: below]、[code: side] | [code: style.toml] の設定。無ければ [code: below] | キャプションを、画像の前、後、横のどこに置くかです |
+| [code: caption-align=] | [code: start]、[code: center]、[code: end] | [code: style.toml] の設定。無ければ [code: center]。横に置くときは [code: start] | キャプションの行のそろえ方です |
+| [code: caption-gap=] | [code: 2mm] のような 0 以上の寸法 | [code: style.toml] の設定。無ければ 0 | 画像とキャプションのあいだの空きです |
+| [code: halftone=] | [code: style.toml] の [code: \[halftones\]] の名前 | 網点にしない | 印刷用の PDF で、写真を網点に変えます |
+| [code: align=] | [code: start]、[code: center]、[code: end] | [code: style.toml] の設定。無ければ [code: start] | 行の長さより狭い画像を、どこに寄せるかです |
+| [code: space-before=] | 0 以上の行数か寸法 | [code: style.toml] の設定。無ければ 0 | 図版の前の空きです |
+| [code: space-after=] | 0 以上の行数か寸法 | [code: style.toml] の設定。無ければ 0 | 図版の後の空きです |
+| （本体） | 段落 | キャプションを付けない | キャプションです |
+
 画像を図版として置きます。
 本体の段落がキャプションになります。
 画像の内容を文章で説明する [code: alt] は省けません。
+
+キャプションは、半角の空白二つで字下げします。
+図版には「図1-1」のような番号が付きます。
+番号に章の番号を使うので、図版は番号のある章の中に置きます。
+章の外に置くときは、前の行に [code: @nonumber] を書きます。
+
+[code: wrap]、[code: rotate]、[code: split]、[code: spread] は、どれか一つしか使えません。
+[code: extent] と一緒に使えるのは、このうち [code: spread] だけです。
+[code: extent] か [code: spread] を書くと、[code: width] は書けません。
+画像の幅が行の長さより大きいと、行の長さまで縮みます。
+
+[code: halftone] を使えるのは、グレースケールの PNG か JPEG と、CMYK の JPEG です。
+
+例：画像を行の長さの半分で中央に置き、本文から番号で指します。
+
+```golem
+# 工房
+
+[ref-number lathe]は、使いはじめる前の旋盤です。
+
+@label lathe
+@figure images/photo.png alt="窓際に置かれた木工用の旋盤" width=50% align=center
+  窓際の旋盤
+```
+
+例：画像の脇に本文を流します。
+
+```golem
+# 工房
+
+@figure images/photo.png alt="窓際に置かれた木工用の旋盤" width=40mm wrap=end
+  窓際の旋盤
+
+旋盤は、窓から光の入る場所に置きます。
+手元が明るいと、刃の当たりがよく見えます。
+```
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title inline-ref-number]
+- [ref-title block-nonumber]
+- [ref-title block-frame]
 
 @label block-table
 ## [code: @table] ファイルから作る表
 
 書き方：[code: [= sig.block_table]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: path] | CSV か TSV のファイルの場所 | 省けません | 表にするファイルです。場所は、本のフォルダから書きます |
+| [code: format=] | [code: csv] か [code: tsv] | 名前が [code: .tsv] で終われば TSV、ほかは CSV | ファイルの形です |
+| [code: align=] | [code: left]、[code: center]、[code: right]、[code: default] を [code: ,] で区切ったもの | すべて [code: default] | 列のそろえ方です。一つだけ書くと、すべての列に当たります |
+| [code: cells=] | [code: text] だけ | [code: text] | セルの中身を、書いたとおりの字として読みます |
+
 CSV か TSV のファイルを読み、表にします。
 ファイルの一行目が見出しの行になります。
+
+[code: align] に二つ以上を書くときは、列の数だけ書きます。
+縦組みでは、[code: left] が上、[code: right] が下です。
+
+ファイルは UTF-8 で保存します。
+どの行も、一行目と同じ数のセルにします。
+セルの中に命令を書いても、命令としては読まれません。
+セルを結合したり、命令を使ったりする表は、原稿に [code: \|] で書きます。
+
+例：CSV のファイルを、キャプションの付いた表にします。
+
+```golem
+# 判型
+
+@caption 判型と寸法（mm）
+@table data/sizes.csv align=left,right,right
+```
+
+[code: data/sizes.csv] の中身は、次のとおりです。
+
+```csv
+判型,幅,高さ
+A5,148,210
+B6,128,182
+```
+
+組んだ結果（キャプションは除いています）：
+
+| 判型 | 幅 | 高さ |
+|:---|---:|---:|
+| A5 | 148 | 210 |
+| B6 | 128 | 182 |
+
+関係する項目：
+
+- [ref-title block-caption]
+- [ref-title block-column-widths]
+- [ref-title block-style]
+- [ref-title inline-join-left]
 
 @label block-listing
 ## [code: @listing] ファイルから取り込むコード
 
 書き方：[code: [= sig.block_listing]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: path] | ファイルの場所 | 省けません | 載せるファイルです。場所は、本のフォルダから書きます |
+| [code: lang=] | [code: haskell] のような言語の名前 | 色を分けない | コードの色分けに使う言語です |
+| [code: lines=] | [code: 3]、[code: 10...20]、[code: "1, 5...7"] のような行の番号 | すべての行 | 載せる行です |
+| [code: numbers=] | [code: true]、[code: false]、または最初の番号 | [code: style.toml] の設定 | 行の番号を付けるかです。数を書くと、その数から始めます |
+| [code: file=] | 文字列 | 出さない | コードの上に出すファイルの名前です |
+| [code: highlight=] | [code: 3] や [code: "2, 5...7"] のような行の番号 | 目立たせない | 目立たせる行です。出力に出る行の番号で書きます |
+| [code: diff=] | [code: true] か [code: false] | [code: false] | 行の初めの [code: +] と [code: -] を、足した行と消した行の印として読みます |
+| [code: callouts=] | [code: true] か [code: false] | [code: false] | 行の終わりの [code: <1>] のような印を、丸で囲んだ数字にします |
+
 ファイルの中身を、コードブロックとして載せます。
 [code: lines] で、載せる行を選べます。
+
+ファイルを直すと、本のコードも変わります。
+載せる行を番号で選んでいるときは、行がずれていないかを確かめます。
+
+例：ファイルの二行めから四行めを、番号とキャプションを付けて載せます。
+
+```golem
+# 名前を出す
+
+@caption 名前を出すプログラム
+@listing src/Main.hs lang=haskell lines=2...4 numbers=true file="src/Main.hs"
+```
+
+関係する項目：
+
+- [ref-title block-caption]
+- [ref-title inline-code]
+- [ref-title block-nonumber]
 
 @label block-caption
 ## [code: @caption] キャプション
 
 書き方：[code: [= sig.block_caption]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: caption] | 行の終わりまでの文章 | 省けません | 表かコードに付けるキャプションです |
+
 直後のコードブロックか表に、キャプションを付けます。
+
+キャプションを付けると、「表1-1」や「リスト1-1」のような番号も付きます。
+番号に章の番号を使うので、番号のある章の中に置きます。
+番号が要らなければ、[code: @nonumber] を続けて書きます。
+
+キャプションは [code: "] で囲まず、行の終わりまで書きます。
+強調や数式などの命令も書けます。
+図版のキャプションは、[code: @figure] の本体に書きます。
+
+例：表にキャプションと名前を付け、本文から指します。
+
+```golem
+# 道具
+
+道具は[ref-number tools]のとおりです。
+
+@label tools
+@caption 使う道具
+| 道具 | 数 |
+|---|---:|
+| はさみ | 1 |
+| ものさし | 2 |
+```
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title block-nonumber]
+- [ref-title block-figure]
+- [ref-title inline-ref-number]
 
 @label block-column-widths
 ## [code: @column-widths] 列の幅
 
 書き方：[code: [= sig.block_column_widths]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: width] | [code: auto]、[code: 6zw] のような寸法、[code: 30%] のような割合 | 省けません | 左の列の幅です。一つだけ書くと、すべての列に当たります |
+| [code: width…] | 同じ | 一つめの値をすべての列に当てる | 二つめからの列の幅です |
+
 直後の表の列の幅を、左の列から順に決めます。
+
+二つ以上を書くときは、列の数だけ書きます。
+[code: auto] は、中身に合わせて幅を決めます。
+[code: 1zw] は、表の一字の大きさです。
+割合は、行の長さに対するものです。
+
+例：一列めを六字の幅にし、二列めは中身に合わせます。
+
+```golem
+@column-widths 6zw auto
+| 日付 | できごと |
+|---|---|
+| 四月一日 | 新しい工房に移る |
+| 五月七日 | 最初の椅子ができる |
+```
+
+関係する項目：
+
+- [ref-title block-table]
+- [ref-title inline-br]
+- [ref-title block-caption]
 
 @label inline-br
 ## [code: \[br\]] セルの中の改行
@@ -50,6 +250,31 @@ CSV か TSV のファイルを読み、表にします。
 
 表のセルの中で、行を改めます。
 
+セルの初めと終わりには書けません。
+二つ続けて書くこともできません。
+太字などの命令の中にも書けません。
+段落の中で行を改めるときは、行の終わりに [code: \\] を書きます。
+
+例：住所を二行に分けます。
+
+```golem
+| 項目 | 内容 |
+|---|---|
+| 住所 | 東京都千代田区[br]千代田 1-1 |
+```
+
+組んだ結果：
+
+| 項目 | 内容 |
+|---|---|
+| 住所 | 東京都千代田区[br]千代田 1-1 |
+
+関係する項目：
+
+- [ref-title block-column-widths]
+- [ref-title inline-join-left]
+- [ref-title inline-join-up]
+
 @label inline-join-left
 ## [code: \[join-left\]] 左のセルとの結合
 
@@ -57,9 +282,61 @@ CSV か TSV のファイルを読み、表にします。
 
 セルの中身をこの命令だけにすると、そのセルを左のセルとつなげます。
 
+最初の列には書けません。
+続けて書くと、三つ以上のセルをつなげられます。
+横と縦の両方につなげるときは、つなげた形が四角になるようにします。
+
+例：見出しの行の二つのセルをつなげます。
+
+```golem
+| 名前 | 連絡先 | [join-left] |
+|---|---|---|
+| 浅川 | 自宅 | 03-0000-0000 |
+| 森 | 携帯 | 090-0000-0000 |
+```
+
+組んだ結果：
+
+| 名前 | 連絡先 | [join-left] |
+|---|---|---|
+| 浅川 | 自宅 | 03-0000-0000 |
+| 森 | 携帯 | 090-0000-0000 |
+
+関係する項目：
+
+- [ref-title inline-join-up]
+- [ref-title inline-br]
+- [ref-title block-column-widths]
+
 @label inline-join-up
 ## [code: \[join-up\]] 上のセルとの結合
 
 書き方：[code: [= sig.inline_join_up]]
 
 セルの中身をこの命令だけにすると、そのセルを上のセルとつなげます。
+
+見出しの行と、そのすぐ下の行には書けません。
+続けて書くと、三つ以上のセルをつなげられます。
+横と縦の両方につなげるときは、つなげた形が四角になるようにします。
+
+例：同じ人の二つの行をつなげます。
+
+```golem
+| 名前 | 種類 | 番号 |
+|---|---|---|
+| 浅川 | 自宅 | 03-0000-0000 |
+| [join-up] | 携帯 | 090-0000-0000 |
+```
+
+組んだ結果：
+
+| 名前 | 種類 | 番号 |
+|---|---|---|
+| 浅川 | 自宅 | 03-0000-0000 |
+| [join-up] | 携帯 | 090-0000-0000 |
+
+関係する項目：
+
+- [ref-title inline-join-left]
+- [ref-title inline-br]
+- [ref-title block-column-widths]

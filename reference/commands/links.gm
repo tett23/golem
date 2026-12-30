@@ -9,36 +9,196 @@
 
 書き方：[code: [= sig.block_label]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | 英小文字、数字、[code: -]、[code: _] の名前 | 省けません | ほかの箇所から指すための名前です |
+
 直後の見出し、図版、段落などに名前を付けます。
 相互参照の命令は、この名前で箇所を指します。
+
+名前は、本の全体で一つずつにします。
+ほかのファイルで使った名前を付けると、エラーになります。
+名前そのものは、出力に出ません。
+
+注には、[code: \[note\]] などの [code: label=] で名前を付けます。
+独立した行の数式には、式の中の [code: \\label\{名前\}] で名前を付けます。
+
+例：節に名前を付け、ほかの節から指します。
+
+```golem
+# 道具
+
+@label sharpening
+## 刃の研ぎ方
+
+砥石を水に浸します。
+
+## 削り方
+
+刃は[ref-number sharpening]のとおりに研いでおきます。
+```
+
+関係する項目：
+
+- [ref-title inline-ref-number]
+- [ref-title inline-ref-title]
+- [ref-title inline-ref-page]
 
 @label inline-ref-number
 ## [code: \[ref-number\]] 番号の参照
 
 書き方：[code: [= sig.inline_ref_number]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: label] | [code: @label] などで付けた名前 | 省けません | 番号を出す箇所です |
+
 ラベルを付けた章、節、図、表、注などの番号を出します。
+
+出るのは、「1.1」や「図1-1」のように、その箇所に付いた番号です。
+章や図の順を入れ替えると、番号も変わります。
+番号は、その箇所へのリンクになります。
+
+番号の無いものを指すと、エラーになります。
+[code: @nonumber] を付けた見出し、段落、キャプションの無い表がこれに当たります。
+
+例：表の番号を本文に書きます。
+
+```golem
+# 道具
+
+使う道具は、[ref-number tools]にまとめました。
+
+@label tools
+@caption 使う道具
+| 道具 | 数 |
+|---|---:|
+| はさみ | 1 |
+| ものさし | 2 |
+```
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title inline-ref-title]
+- [ref-title inline-ref-page]
+- [ref-title block-caption]
 
 @label inline-ref-title
 ## [code: \[ref-title\]] 題の参照
 
 書き方：[code: [= sig.inline_ref_title]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: label] | [code: @label] で付けた名前 | 省けません | 題を出す箇所です |
+
 ラベルを付けた見出しなどの題を出します。
+
+図版、表、コードブロックでは、キャプションが出ます。
+題は、その箇所へのリンクになります。
+段落や注のように題の無いものを指すと、エラーになります。
+
+例：節の題を、かぎ括弧に入れて書きます。
+
+```golem
+# 道具
+
+@label sharpening
+## 刃の研ぎ方
+
+砥石を水に浸します。
+
+## 削り方
+
+先に「[ref-title sharpening]」を読んでください。
+```
+
+組んだ結果：
+
+先に「[ref-title inline-ref-title]」を読んでください。
+
+この結果は、このページの項目を指しています。
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title inline-ref-number]
+- [ref-title block-toc-title]
 
 @label inline-ref-page
 ## [code: \[ref-page\]] ページの参照
 
 書き方：[code: [= sig.inline_ref_page]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: label] | [code: @label] などで付けた名前 | 省けません | ページを出す箇所です |
+
 PDF で、ラベルを付けた箇所のページ番号を出します。
 HTML と EPUB では、ページ番号の代わりに、その箇所の題をリンクにして出します。
 注を指すときは、題でなく注の番号を出します。
+
+PDF で出るのは、数字だけです。
+「ページ」の語を後に書くと、HTML と EPUB では「刃の研ぎ方ページ」のようになります。
+どの出力でも読める文にするときは、語を付けずに括弧に入れます。
+段落と数式には題が無いので、これらを指すと、HTML と EPUB では何も出ません。
+
+例：ページ番号を括弧に入れて書きます。
+
+```golem
+# 道具
+
+@label sharpening
+## 刃の研ぎ方
+
+砥石を水に浸します。
+
+## 削り方
+
+刃を研いでから始めます（[ref-page sharpening]）。
+```
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title inline-ref-number]
+- [ref-title inline-ref-title]
 
 @label inline-link
 ## [code: \[link\]] 外部へのリンク
 
 書き方：[code: [= sig.inline_link]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: url] | [code: "] で囲んだ、[code: http] か [code: https] の URL | 省けません | リンクの先です |
+| [code: 本文?] | 文章 | URL を出す | リンクにする文章です |
+
 ウェブのページへのリンクを書きます。
 本文を省くと、URL がそのままリンクの文字になります。
+
+メールアドレスなど、[code: http] と [code: https] のほかの URL を書くと、エラーになります。
+本文の中には、リンク、相互参照、注、文献の引用を書けません。
+本の中のほかの箇所には、[code: \[ref-title\]] などを使います。
+
+PDF では、リンクにしても字の色は変わりません。
+印刷する本では、URL も読めるように書きます。
+
+例：文章をリンクにするものと、URL を出すものを並べます。
+
+```golem
+くわしくは[link "https://example.com/": 工房の案内]を見てください。
+URL は [link "https://example.com/"] です。
+```
+
+組んだ結果：
+
+くわしくは[link "https://example.com/": 工房の案内]を見てください。
+URL は [link "https://example.com/"] です。
+
+関係する項目：
+
+- [ref-title inline-ref-title]
+- [ref-title inline-color]
+- [ref-title inline-note]

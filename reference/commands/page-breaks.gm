@@ -9,8 +9,33 @@
 
 書き方：[code: [= sig.block_page_break]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: side?] | [code: recto] か [code: verso] | すぐ次のページから続ける | 続けるページを選びます。[code: recto] は奇数ページ、[code: verso] は偶数ページです |
+
 次のページから続けます。
 次の奇数ページか偶数ページから続けることもできます。
+
+二つ続けて書くと、あいだに白いページが入ります。
+本の最後に書いたものは、何もしません。
+リストの項目や、ほかの命令の本体の中には書けません。
+章の始まるページは、章ごとにこの命令を書かず、[code: style.toml] の見出しの設定で決めます。
+
+例：扉の裏を空け、次の奇数ページから本文を始めます。
+
+```golem
+木の椅子
+
+@page-break recto
+
+工房に朝の光が入る。
+```
+
+関係する項目：
+
+- [ref-title block-column-break]
+- [ref-title block-no-page-break]
+- [ref-title block-master]
 
 @label block-column-break
 ## [code: @column-break] 改段
@@ -20,39 +45,209 @@
 段組みで、次の段から続けます。
 一段組みでは、次のページから続けます。
 
+最後の段に書くと、次のページの最初の段から続きます。
+リストの項目や、ほかの命令の本体の中には書けません。
+
+例：二つめの段から、別の話を始めます。
+
+```golem
+@columns two
+
+材料をそろえます。
+
+@column-break
+
+道具をそろえます。
+```
+
+```toml
+[column-sets.two]
+columns = 2
+column-gap = "2zw"
+```
+
+関係する項目：
+
+- [ref-title block-columns]
+- [ref-title block-page-break]
+- [ref-title block-need-lines]
+
 @label block-no-page-break
 ## [code: @no-page-break] 改ページの禁止
 
 書き方：[code: [= sig.block_no_page_break]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: lines?] | 0 以上の整数 | 2 | 前の段落がページの境にかかるとき、次のページへ送る最小の行数です |
+
 PDF で、前のブロックと次のブロックのあいだを、ページや段の境で分けません。
+
+二つのブロックのあいだに、一行で書きます。
+改ページの命令と並べて書くと、エラーになります。
+どうしても守れないときは、警告が出ます。
+
+同じ種類の段落にいつも当てるときは、段落スタイルの [code: keep-with-next] を使います。
+
+例：前置きの段落を、次のリストと離しません。
+
+```golem
+用意するものは、次のとおりです。
+
+@no-page-break
+
+- のこぎり
+- かんな
+```
+
+関係する項目：
+
+- [ref-title block-need-lines]
+- [ref-title block-page-break]
+- [ref-title block-style]
 
 @label block-need-lines
 ## [code: @need-lines] 残りの行数の確保
 
 書き方：[code: [= sig.block_need_lines]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: lines] | 1 以上の整数 | 省けません | 段に残っていてほしい行数です |
+
 PDF で、段の残りが指定した行数に足りなければ、次の段から続けます。
+
+残りが足りていれば、何もしません。
+一段組みでは、次のページから続きます。
+段の行数より大きい数を書くと、警告が出ます。
+
+例：節の見出しの後に、五行は続くようにします。
+
+```golem
+刃は、使うたびに研ぎます。
+
+@need-lines 5
+
+## 砥石の選び方
+
+荒い砥石から順に使います。
+```
+
+関係する項目：
+
+- [ref-title block-no-page-break]
+- [ref-title block-page-break]
+- [ref-title block-page-lines]
 
 @label block-page-lines
 ## [code: @page-lines] 行数の増減
 
 書き方：[code: [= sig.block_page_lines]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: adjustment] | [code: +1] や [code: -1] のような、符号を付けた整数 | 省けません | 増やす行数か、減らす行数です。0 は書けません |
+
 PDF で、その位置の段の行数を、その段だけ増やすか減らします。
+
+次のページに一行だけがこぼれるときなどに、校了の前の調整に使います。
+前の文章を直すと、当たる段が変わることがあります。
+版面の外に余りが無いと、増やす行数は減らされ、警告が出ます。
+
+例：この段を一行だけ短くします。
+
+```golem
+荷車は坂の途中で止まった。
+
+@page-lines -1
+
+だれも口をきかなかった。
+```
+
+関係する項目：
+
+- [ref-title block-need-lines]
+- [ref-title block-no-page-break]
 
 @label block-blank-line
 ## [code: @blank-line] 行アキ
 
 書き方：[code: [= sig.block_blank_line]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: lines?] | 0 以上の整数 | 1 | 空ける行数です |
+
 前後のブロックのあいだに、指定した行数の空きを入れます。
 行数を省くと、一行の空きになります。
+
+原稿の空行は、いくつ並べても空きになりません。
+空けたい位置には、この命令を書きます。
+PDF では、ページの初めに来た空きは消えます。
+場面の変わり目がページの境に来ても分かるようにするには、[code: @separator] で印を置きます。
+
+例：二行を空けます。
+
+```golem
+灯りが消えた。
+
+@blank-line 2
+
+朝になっていた。
+```
+
+組んだ結果：
+
+灯りが消えた。
+
+@blank-line 2
+
+朝になっていた。
+
+関係する項目：
+
+- [ref-title block-separator]
+- [ref-title block-style]
+- [ref-title block-page-break]
 
 @label block-separator
 ## [code: @separator] 区切り
 
 書き方：[code: [= sig.block_separator]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | [code: style.toml] の [code: \[separators\]] で付けた名前か、[code: default] | 省けません | 置く区切りです |
+
 場面の変わり目などに、名前を付けた区切りを置きます。
 区切りの見た目は、[code: style.toml] の [code: \[separators\]] で決めます。
+
+見た目は、行アキ、文字、線の三つから選びます。
+行に [code: ---] だけを書くと、[code: @separator default] と同じになります。
+[code: default] の見た目を決めていない本では、一行の空きになります。
+リストの項目や、ほかの命令の本体の中には書けません。
+
+例：場面の変わり目に、星の印を置きます。
+
+```golem
+灯りが消えた。
+
+@separator star
+
+朝になっていた。
+```
+
+```toml
+[separators.star]
+kind = "text"
+text = "＊"
+align = "center"
+space-before = 1
+space-after = 1
+```
+
+関係する項目：
+
+- [ref-title block-blank-line]
+- [ref-title block-page-break]
+- [ref-title block-path]

@@ -12,12 +12,66 @@
 意味の上で強調する語に付けます。
 太字にするか斜体にするかは、[code: style.toml] の文字スタイル [code: strong] で決まります。
 
+設定を書かなければ、[code: \[bold\]] と同じ太字になります。
+見た目だけを太くしたいときは、[code: \[bold\]] を使います。
+
+例：文の中の一語を強調します。
+
+```golem
+締め切りは[strong: 金曜日]です。
+```
+
+組んだ結果：
+
+締め切りは[strong: 金曜日]です。
+
+例：本の全体で、強調を斜体に変えます。
+[code: style.toml] に書きます。
+
+```toml
+[character-styles.strong]
+based-on = "italic"
+```
+
+関係する項目：
+
+- [ref-title inline-bold]
+- [ref-title inline-italic]
+- [ref-title inline-kenten]
+
 @label inline-bold
 ## [code: \[bold\]] 太字
 
 書き方：[code: [= sig.inline_bold]]
 
 語を太字にします。
+
+太字のフォントを決めなければ、PDF では本文のフォントの線を太らせて組みます。
+太字のフォントを使うときは、[code: style.toml] の文字スタイル [code: bold] に、フォントの役割を書きます。
+
+例：文の中の一語を太字にします。
+
+```golem
+部品の[bold: 名前]と[bold: 値段]を書き出す。
+```
+
+組んだ結果：
+
+部品の[bold: 名前]と[bold: 値段]を書き出す。
+
+例：太字を、[code: gothic] という役割のフォントで組みます。
+[code: gothic] は、[code: style.toml] の [code: \[fonts.gothic\]] で決めておきます。
+
+```toml
+[character-styles.bold]
+font = "gothic"
+```
+
+関係する項目：
+
+- [ref-title inline-strong]
+- [ref-title inline-italic]
+- [ref-title inline-style]
 
 @label inline-italic
 ## [code: \[italic\]] 斜体
@@ -26,22 +80,117 @@
 
 語を斜体にします。
 
+斜体のフォントを決めなければ、PDF では本文のフォントの字を傾けて組みます。
+和文の字も傾くので、字の形がゆがみます。
+斜体のフォントを使うときは、[code: style.toml] の文字スタイル [code: italic] に、フォントの役割を書きます。
+
+例：欧文の書名を斜体にします。
+
+```golem
+[italic: The Tempest] を読む。
+```
+
+組んだ結果：
+
+[italic: The Tempest] を読む。
+
+関係する項目：
+
+- [ref-title inline-strong]
+- [ref-title inline-bold]
+- [ref-title inline-style]
+
 @label inline-kenten
 ## [code: \[kenten\]] 圏点
 
 書き方：[code: [= sig.inline_kenten]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: shape=] | 圏点の形の名前。下の表から選ぶ | [code: style.toml] の [code: \[composition\]] の [code: kenten]。それも無ければ [code: sesame] | 圏点の形です |
+| [code: 本文] | 文章 | 省けません | 圏点を打つ語です |
+
 語の一字ずつに圏点を打ちます。
 句読点、括弧、空白には打ちません。
 PDF では、欧文の語にも打ちません。
+
+形は、次の十から選びます。
+
+| 名前 | 字 | 形 |
+|---|---|---|
+| [code: sesame] | ﹅ | ゴマ |
+| [code: open-sesame] | ﹆ | 白ゴマ |
+| [code: dot] | • | 小さい黒丸 |
+| [code: open-dot] | ◦ | 小さい白丸 |
+| [code: circle] | ● | 黒丸 |
+| [code: open-circle] | ○ | 白丸 |
+| [code: double-circle] | ◉ | 蛇の目 |
+| [code: open-double-circle] | ◎ | 二重丸 |
+| [code: triangle] | ▲ | 黒三角 |
+| [code: open-triangle] | △ | 白三角 |
+
+PDF では、選んだ形の字が本文のフォントに無いと、エラーになります。
+PDF では、圏点の中にルビを入れると、ルビの親文字には圏点を打ちません。
+
+例：形を選ばない圏点と、形を選んだ圏点です。
+
+```golem
+それは[kenten: まさか]の出来事だった。
+
+それは[kenten shape=open-circle: まさか]の出来事だった。
+```
+
+組んだ結果：
+
+それは[kenten: まさか]の出来事だった。
+
+それは[kenten shape=open-circle: まさか]の出来事だった。
+
+例：本の全体の形を、[code: style.toml] で決めます。
+
+```toml
+[composition]
+kenten = "dot"
+```
+
+関係する項目：
+
+- [ref-title inline-strong]
+- [ref-title inline-ruby]
 
 @label inline-color
 ## [code: \[color\]] 文字の色
 
 書き方：[code: [= sig.inline_color]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: swatch] | [code: style.toml] の [code: \[color.swatches\]] で付けた名前 | 省けません | 文字の色です |
+| [code: 本文] | 文章 | 省けません | 色を付ける語です |
+
 語に色を付けます。
 色は、[code: style.toml] で名前を付けたスウォッチから選びます。
+
+色の値を、原稿に直に書くことはできません。
+スウォッチに無い名前を書くと、エラーになります。
+
+例：[code: accent] という名前の色を付けます。
+
+```golem
+[color accent: 注意]：電源を切ってから開けてください。
+```
+
+色は、[code: style.toml] に、シアン、マゼンタ、イエロー、ブラックの順の割合で書きます。
+
+```toml
+[color.swatches]
+accent = { cmyk = [0, 80, 100, 0] }
+```
+
+関係する項目：
+
+- [ref-title inline-style]
+- [ref-title inline-strong]
 
 @label inline-code
 ## [code: \[code\]] 文章の中のコード
@@ -50,14 +199,88 @@ PDF では、欧文の語にも打ちません。
 
 ファイル名やプログラムの断片を、コード用の文字スタイルで組みます。
 
+フォントは、[code: style.toml] の [code: \[fonts.code\]] で決めます。
+PDF では、欧文の語をハイフンで分けません。
+行を改めるのは、空白と [code: /] の後だけです。
+
+本文の中の [code: \[]、[code: \]]、[code: \|] は、前に [code: \\] を付けて書きます。
+何行もあるコードには、コードブロックか [code: @listing] を使います。
+
+例：ファイル名と、角括弧を含むコードを書きます。
+
+```golem
+[code: style.toml] を開き、[code: a\[0\]] の値を確かめる。
+```
+
+組んだ結果：
+
+[code: style.toml] を開き、[code: a\[0\]] の値を確かめる。
+
+関係する項目：
+
+- [ref-title block-listing]
+- [ref-title inline-style]
+
 @label inline-style
 ## [code: \[style\]] 文字スタイル
 
 書き方：[code: [= sig.inline_style]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: style] | 文字スタイルの名前 | 省けません | 語に付ける文字スタイルです |
+| [code: 本文] | 文章 | 省けません | 文字スタイルを付ける語です |
+
 名前を付けた文字スタイルを、語に付けます。
 文字スタイルは、[code: style.toml] の [code: \[character-styles\]] で定義します。
 [code: no-break] のように、初めから使えるものもあります。
+
+初めから使える文字スタイルのうち、原稿でよく使うのは次のものです。
+
+| 名前 | はたらき |
+|---|---|
+| [code: strong]、[code: bold]、[code: italic]、[code: code] | 同じ名前の命令と同じです |
+| [code: superscript] | 上付きにします |
+| [code: subscript] | 下付きにします |
+| [code: no-break] | 中で行を分けません |
+| [code: url] | URL を、記号の後で行を分けて組みます。リンクにはなりません |
+
+定義の無い名前を書くと、エラーになります。
+一つのファイルだけで使う文字スタイルは、[code: @style-def] で定義します。
+
+例：初めから使える文字スタイルです。
+
+```golem
+面積は 30 m[style superscript: 2] です。
+
+担当は[style no-break: 夏目漱石]さんです。
+```
+
+組んだ結果：
+
+面積は 30 m[style superscript: 2] です。
+
+担当は[style no-break: 夏目漱石]さんです。
+
+例：用語のための文字スタイルを作ります。
+
+```golem
+[style term: 版面]は、文章を組む範囲です。
+```
+
+[code: style.toml] に、太字と、本文より少し小さい大きさを書きます。
+
+```toml
+[character-styles.term]
+based-on = "bold"
+size = "0.95zw"
+```
+
+関係する項目：
+
+- [ref-title block-style-def]
+- [ref-title block-style]
+- [ref-title inline-color]
 
 @label inline-outline
 ## [code: \[outline\]] 文字のアウトライン化
@@ -66,3 +289,18 @@ PDF では、欧文の語にも打ちません。
 
 PDF で、文字を輪郭の図形として描きます。
 アウトライン化した文字も、PDF の中で検索したりコピーしたりできます。
+
+絵文字のように色の付いた字は、輪郭にせず、ふつうの字として描きます。
+そのとき、Golem は警告を出します。
+HTML と EPUB では、ふつうの文章になります。
+
+例：題字の一行を輪郭にします。
+
+```golem
+[outline: 冬の旅]
+```
+
+関係する項目：
+
+- [ref-title inline-cid]
+- [ref-title inline-font-fallback]

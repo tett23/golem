@@ -9,8 +9,113 @@
 
 書き方：[code: [= sig.inline_cite]]
 
+[code: appendix] から [code: volume] までの引数は、文献の中の位置を示します。
+値は、[code: 5] のような数、[code: 5...7] のような範囲、[code: "xii"] のような文字列です。
+位置は、一つの引用に一つだけ書けます。
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: key] | 書誌データの [code: id] | 省けません | 引用する文献です |
+| [code: key…] | 書誌データの [code: id] | 一つの文献だけを引用する | 続けて引用する文献です |
+| [code: appendix=] | 数、範囲、文字列 | 位置を出さない | 付録の番号です |
+| [code: article-locator=] | 数、範囲、文字列 | 位置を出さない | 法令などの条の番号です |
+| [code: book=] | 数、範囲、文字列 | 位置を出さない | 作品の中の巻の番号です |
+| [code: canon=] | 数、範囲、文字列 | 位置を出さない | カノンの番号です |
+| [code: chapter=] | 数、範囲、文字列 | 位置を出さない | 章の番号です |
+| [code: column=] | 数、範囲、文字列 | 位置を出さない | 段や欄の番号です |
+| [code: elocation=] | 数、範囲、文字列 | 位置を出さない | 電子版の中の位置の番号です |
+| [code: equation=] | 数、範囲、文字列 | 位置を出さない | 式の番号です |
+| [code: figure=] | 数、範囲、文字列 | 位置を出さない | 図の番号です |
+| [code: folio=] | 数、範囲、文字列 | 位置を出さない | 写本などの丁の番号です |
+| [code: issue=] | 数、範囲、文字列 | 位置を出さない | 号の番号です |
+| [code: line=] | 数、範囲、文字列 | 位置を出さない | 行の番号です |
+| [code: note=] | 数、範囲、文字列 | 位置を出さない | 注の番号です |
+| [code: opus=] | 数、範囲、文字列 | 位置を出さない | 作品番号です |
+| [code: page=] | 数、範囲、文字列 | 位置を出さない | 頁の番号です |
+| [code: paragraph=] | 数、範囲、文字列 | 位置を出さない | 段落の番号です |
+| [code: part=] | 数、範囲、文字列 | 位置を出さない | 部の番号です |
+| [code: rule=] | 数、範囲、文字列 | 位置を出さない | 規則の番号です |
+| [code: section=] | 数、範囲、文字列 | 位置を出さない | 節の番号です |
+| [code: sub-verbo=] | 数、範囲、文字列 | 位置を出さない | 辞書などの見出し語です |
+| [code: supplement=] | 数、範囲、文字列 | 位置を出さない | 補遺の番号です |
+| [code: table=] | 数、範囲、文字列 | 位置を出さない | 表の番号です |
+| [code: timestamp=] | 数、範囲、文字列 | 位置を出さない | 映像や録音の中の時刻です |
+| [code: title=] | 数、範囲、文字列 | 位置を出さない | 法令などの編の番号です |
+| [code: verse=] | 数、範囲、文字列 | 位置を出さない | 詩や聖書の節の番号です |
+| [code: volume=] | 数、範囲、文字列 | 位置を出さない | 巻の番号です |
+| [code: prefix=] | 文字列 | 何も付けない | 印の中で、文献の前に置く語です |
+| [code: suffix=] | 文字列 | 何も付けない | 印の中で、文献の後に置く語です |
+| [code: form=] | [code: year] | ふつうの印を出す | 著者と年で引用するスタイルで、年だけを出します |
+
 書誌データのキーで文献を引用し、その位置に引用の印を出します。
 キーを二つ以上並べると、一つの印で複数の文献を引用します。
+
+印の形は、参考文献のスタイルで決まります。
+初めのスタイルでは、[code: \[1, p. 5\]] のように、一覧の番号が出ます。
+HTML と EPUB では、番号が一覧へのリンクになります。
+
+位置、[code: prefix]、[code: suffix] を書けるのは、キーが一つの引用だけです。
+文献ごとに位置が要るときは、[code: \[cites\]] を使います。
+
+初めのスタイルで使える位置は、[code: page] だけです。
+ほかの位置を使うには、その位置の書き方を持つスタイルを、[code: style.toml] で選びます。
+書き方の無い位置を書くと、エラーになります。
+
+例：一つの文献の頁を示し、別の文では二つの文献を並べます。
+
+```golem
+座面は少し後ろへ傾けます[cite asakawa2020 page=5...7]。
+旋盤の扱いは、二冊の本にくわしく書かれています[cite asakawa2020 mori2018]。
+```
+
+書誌データは、[code: manifest.toml] で指します。
+
+```toml
+bibliography = ["references.json"]
+```
+
+[code: references.json] は、文献の管理ソフトから CSL-JSON の形で書き出せます。
+[code: id] が、引用のキーになります。
+
+```json
+[
+  {
+    "id": "asakawa2020",
+    "type": "book",
+    "author": [{"family": "浅川", "given": "透"}],
+    "title": "木の椅子",
+    "publisher": "青葉書房",
+    "issued": {"date-parts": [[2020]]}
+  },
+  {
+    "id": "mori2018",
+    "type": "book",
+    "author": [{"family": "森", "given": "葉子"}],
+    "title": "旋盤の使いかた",
+    "publisher": "青葉書房",
+    "issued": {"date-parts": [[2018]]}
+  }
+]
+```
+
+例：章で位置を示します。
+
+```golem
+座面の削り方は、章を立てて説明されています[cite asakawa2020 chapter=2]。
+```
+
+[code: style.toml] で、章の書き方を持つスタイルを選びます。
+
+```toml
+[bibliography]
+style = "ieee"
+```
+
+関係する項目：
+
+- [ref-title inline-cites]
+- [ref-title block-bibliography]
+- [ref-title inline-endnote]
 
 @label inline-cites
 ## [code: \[cites\]] 引用のまとめ
@@ -19,6 +124,26 @@
 
 頁などの指定が違う文献の引用を、一つの印にまとめます。
 それぞれの本文に、[code: \[cite\]] を一つずつ書きます。
+本文は、[code: \|] で区切って並べます。
+
+中の [code: \[cite\]] に書けるキーは、一つだけです。
+同じ文献を二度書くと、エラーになります。
+頁の指定が要らなければ、[code: \[cite\]] にキーを並べます。
+
+例：二つの文献の頁を、一つの印にまとめます。
+
+```golem
+脚の長さには、決まった比があります[cites: [cite asakawa2020 page=5]|[cite mori2018 page=7]]。
+```
+
+```toml
+bibliography = ["references.json"]
+```
+
+関係する項目：
+
+- [ref-title inline-cite]
+- [ref-title block-bibliography]
 
 @label block-bibliography
 ## [code: @bibliography] 参考文献の一覧
@@ -26,3 +151,34 @@
 書き方：[code: [= sig.block_bibliography]]
 
 引用した文献の一覧を、その位置に組みます。
+
+載るのは、[code: \[cite\]] で引用した文献だけです。
+見出しは付かないので、前に書きます。
+
+一覧は、いくつでも置けます。
+二つ以上置くと、それぞれに、前の一覧より後で引用した文献が載ります。
+番号は、一覧ごとに 1 から振ります。
+章の終わりごとに置けば、章ごとの参考文献になります。
+
+例：本の終わりに、参考文献の一覧を置きます。
+
+```golem
+# 椅子
+
+座面は少し後ろへ傾けます[cite asakawa2020]。
+
+@nonumber
+# 参考文献
+
+@bibliography
+```
+
+```toml
+bibliography = ["references.json"]
+```
+
+関係する項目：
+
+- [ref-title inline-cite]
+- [ref-title inline-cites]
+- [ref-title block-nonumber]
