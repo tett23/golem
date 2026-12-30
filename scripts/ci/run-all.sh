@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs shell scripts at the same time and prints their outputs one after
 # another, in the order of the arguments, once all have ended. The
-# scripts-macos job of .github/workflows/ci.yml runs the six tests of the
+# scripts-macos job of .github/workflows/ci.yml runs the seven tests of the
 # scripts with it, on every core of the runner (docs/adr/0154).
 #
 #   run-all.sh [-t SECONDS] SCRIPT...
