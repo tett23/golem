@@ -587,7 +587,7 @@ composeEnv bookLang style geom fonts assumed look =
   let comp = stComposition style
       shaping = shapingForFonts fonts (pgVertical geom)
    in (defaultComposeEnv (lkSize look))
-        { ceAdvance = \lk c -> lfAdvance fonts (shaping lk c) c,
+        { ceAdvance = advancesOf fonts (pgVertical geom),
           ceCellRatio = maybe 1 (\d -> toRational (unSp (dimToSp (pgFontSize geom) d)) / toRational (unSp (pgFontSize geom))) (stPage style >>= pageGrid >>= gridCharacterAdvance),
           ceWordAdvance = \lk t -> lfWordAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) t,
           -- a unit as it is drawn (root ADR 0602)

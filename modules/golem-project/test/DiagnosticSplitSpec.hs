@@ -11,8 +11,10 @@ module DiagnosticSplitSpec (tests) where
 import Data.List (sort)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Length (Sp (..))
 import Golem.Project (parseManifest)
 import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim (..), oversizedDim, parseDim, parseSignedDim)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -111,6 +113,24 @@ styleTests =
       testCase "root ADR 0547 I2, I3: values out of their range are G03143" $ do
         styleCodes "[color.swatches.red]\ncmyk = [0, 101, 0, 0]\n" @?= ["G03143"]
         styleCodes "[composition]\nexplicit-hyphen-penalty = 10001\n" @?= ["G03143"],
+      testCase "root ADR 0869 I6: a length of 2^40 - 1 sp is read, one of 2^40 sp is G03143, either way" $ do
+        let below = "16777215.9999847412109375pt"
+            over = "16777216pt"
+            free = "[page]\nsize = \"B6\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"16pt\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\nalignment = \"free\"\n"
+        parseDim below @?= Just (Abs (Sp (2 ^ (40 :: Int) - 1)))
+        parseSignedDim ("-" <> below) @?= Just (Abs (Sp (1 - 2 ^ (40 :: Int))))
+        [parseDim over, parseSignedDim ("-" <> over)] @?= [Nothing, Nothing]
+        [oversizedDim t | t <- [below, "-" <> below, over, "-" <> over, "8388607.9zw", "8388608zw", "16777216", "広い"]] @?= [False, False, True, True, False, True, False, False]
+        let places =
+              [ \t -> "[paragraph-styles.x]\nindent = \"" <> t <> "\"\n",
+                \t -> "[values.length]\nx = \"" <> t <> "\"\n",
+                \t -> "[character-styles.x]\nunderline = { weight = \"" <> t <> "\" }\n",
+                \t -> "[character-styles.x]\nunderline = { offset = \"-" <> t <> "\" }\n",
+                \t -> free <> "[paragraph-styles.x]\nline-pitch = \"" <> t <> "\"\n",
+                \t -> free <> "[paragraph-styles.x]\nspace-before = \"" <> t <> "\"\n"
+              ]
+        [filter (`elem` ["G03006", "G03143"]) (styleCodes (at below)) | at <- places] @?= map (const []) places
+        [styleCodes (at over) | at <- places] @?= map (const ["G03143"]) places,
       testCase "root ADR 0547 I2, I3: two keys that do not go together are G03144" $ do
         styleCodes "[page]\nsize = \"A5\"\n[page.grid]\nfont-size = \"13Q\"\nline-pitch = \"20Q\"\ncharacters = 20\nlines = 20\ncolumns = 2\nposition = { top = \"20mm\", gutter = \"20mm\" }\n" @?= ["G03144"]
         styleCodes "[paragraph-styles.code]\nline-pitch = \"20Q\"\n" @?= ["G03144"],

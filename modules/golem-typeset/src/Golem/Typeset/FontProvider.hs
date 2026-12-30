@@ -53,7 +53,7 @@ import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
 import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
-import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
+import Golem.Typeset.Memo (fromShapingTextKey, memoCharacters, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (ipaWords, isDualCharacter, isLatinClass)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
@@ -422,10 +422,11 @@ provide fid colouredFaces body roles ruleFaces variants =
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
-    advanceOf = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)))
-    advance s c = case s of
-      Shaping {} -> advanceOf (s, T.singleton c)
-      ScopedShaping {} -> sum (map shAdvance (shapeText s (T.singleton c)))
+    advanceIn = memoCharacters (Map.keys roles) (\(s, t) -> sum (map shAdvance (shapeText s t)))
+    -- a shaping gives a function of its characters: a caller that keeps it does not look the shaping up again
+    advance = \case
+      s@Shaping {} -> advanceIn s
+      s@ScopedShaping {} -> sum . map shAdvance . shapeText s . T.singleton
     pairKern = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)) - sum [advance s c | c <- T.unpack t])
     kern s a b = case s of
       Shaping {} -> pairKern (s, T.pack [a, b])

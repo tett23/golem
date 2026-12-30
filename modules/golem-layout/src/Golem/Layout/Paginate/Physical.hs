@@ -61,7 +61,7 @@ import Golem.Layout.Paginate.Decide qualified as Decide
 import Golem.Layout.Paginate.Optimize
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleSide (..))
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), linesSp)
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax qualified
 
@@ -1117,7 +1117,7 @@ placeNext cfg0 st0 flow rest = do
     (ruled@FRuled {}, _) -> placeRuledKeeping cfg before ruled rest
     -- the spaces before a switch from a set of one column add up, held until it (root ADR 0819)
     (FSpace n, _) | held -> Right before {psPendingSpace = psPendingSpace before + max 0 n}
-    (FBlank span' n, _) | held -> Right before {psPendingSpace = psPendingSpace before + fromIntegral n * physicalPagePitch cfg, psBlankActive = True, psBlankSpans = psBlankSpans before <> [span' | n > 0]}
+    (FBlank span' n, _) | held -> Right before {psPendingSpace = psPendingSpace before + linesSp n (physicalPagePitch cfg), psBlankActive = True, psBlankSpans = psBlankSpans before <> [span' | n > 0]}
     -- they go with the switch to the column that a need-lines sends it to
     (FNeedLines {}, _) | held -> (\s -> s {psPendingSpace = psPendingSpace before, psBlankActive = psBlankActive before}) <$> placeFlow cfg before flow
     _ | Just set <- switchedSet flow -> placeFlow cfg (spaceBeforeSwitch cfg before set rest) flow
@@ -1232,7 +1232,7 @@ firstNeed cfg hasNotes wanted = \case
         chosen = concat (take count verses)
      in lineNeed chosen + followingNeed (count == length verses) chosen rest
   FSpace space : rest -> space + firstNeed cfg hasNotes wanted rest
-  FBlank _ n : rest -> fromIntegral n * physicalPagePitch cfg + firstNeed cfg hasNotes wanted rest
+  FBlank _ n : rest -> linesSp n (physicalPagePitch cfg) + firstNeed cfg hasNotes wanted rest
   FNeedLines _ _ : rest -> firstNeed cfg hasNotes wanted rest
   FAdjustLines _ _ : rest -> firstNeed cfg hasNotes wanted rest
   FMaster _ : rest -> firstNeed cfg hasNotes wanted rest
@@ -1469,7 +1469,7 @@ placeFlow cfg st = \case
   FDefTerm lines' -> placeLines cfg defaultKeep True st lines'
   FStanza keep verses -> placeStanza cfg keep st verses
   FSpace n -> Right st {psPendingSpace = if psBlankActive st then psPendingSpace st else psPendingSpace st + max 0 n}
-  FBlank span' n -> Right st {psPendingSpace = (if psBlankActive st then psPendingSpace st else 0) + fromIntegral n * physicalPagePitch cfg, psBlankActive = True, psBlankSpans = psBlankSpans st <> [span' | n > 0]}
+  FBlank span' n -> Right st {psPendingSpace = (if psBlankActive st then psPendingSpace st else 0) + linesSp n (physicalPagePitch cfg), psBlankActive = True, psBlankSpans = psBlankSpans st <> [span' | n > 0]}
   -- a split figure waits whole; placed, its parts follow its first with nothing between (root ADR 0623)
   FSplitFigure parts -> case ([ident | FFigure ident extent _ _ <- parts, extent > physicalCapacity cfg], [WaitingFigure ident extent labels marks | FFigure ident extent labels marks <- parts]) of
     (tall : _, _) -> Left (PhysicalFigureTooTall tall)
@@ -1528,7 +1528,7 @@ placeFlow cfg st = \case
           OfSection ident -> started {psSections = psSections started <> [(ident, psPage started)]}
           OfParagraph _ -> started
   FNeedLines span' n ->
-    let required = fromIntegral n * physicalPagePitch cfg
+    let required = linesSp n (physicalPagePitch cfg)
         bounded = min required (physicalCapacity cfg)
         tooMuch = required > physicalCapacity cfg
         marked = if tooMuch then st {psUnmet = psUnmet st <> [UnmetNeedLines span' n]} else st

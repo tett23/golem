@@ -797,7 +797,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                   [] -> u
                 gap
                   | visibleBoundary && spacing > 0 =
-                      [source {uKind = if isJust previous then UGap (fromIntegral spacing * pgLinePitch geom) else UBlank spacing, uInlines = []}]
+                      [source {uKind = if isJust previous then UGap (L.linesSp spacing (pgLinePitch geom)) else UBlank spacing, uInlines = []}]
                   | visibleBoundary = []
                   | otherwise = pending
                 -- the keep has the span of the separator, so that the

@@ -3,6 +3,8 @@ module Golem.Project.Style.Types
   ( Dim (..),
     parseDim,
     parseSignedDim,
+    oversizedDim,
+    oversizedDimText,
     dimToSp,
     Grid (..),
     GridAlignment (..),
@@ -253,11 +255,34 @@ data Dim = Abs !Sp | Zw !Rational
 
 {- | Parses @"13Q"@, @"20mm"@, @"10.5pt"@, @"22H"@, @"0.125in"@, @"1zw"@
 (1in = 72pt, golem-project ADR 0010). Conversion uses
-exact rationals and rounds once, half to even.
+exact rationals and rounds once, half to even. Nothing too for a length
+too large to be read ('oversizedDim').
 -}
 parseDim :: Text -> Maybe Dim
-parseDim t | T.strip t == "0" || T.strip t == "-0" = Just (Abs 0)
-parseDim t =
+parseDim = join . readDim
+
+{- | A dimension that may be negative: one leading @-@ and a dimension
+(docs/adr ADR 0006), with no space between the @-@ and the number (root
+ADR 0486).
+-}
+parseSignedDim :: Text -> Maybe Dim
+parseSignedDim = join . readSignedDim
+
+{- | Whether a text is written as a dimension, with a sign or without, but
+is one of 2^40 sp or more, or of 2^23 zw or more, either way: 'parseDim'
+and 'parseSignedDim' do not read it (root ADR 0869).
+-}
+oversizedDim :: Text -> Bool
+oversizedDim t = maybe False isNothing (readSignedDim t)
+
+-- | What a diagnostic says of a text 'oversizedDim' holds for.
+oversizedDimText :: Text -> Text
+oversizedDimText t = "長さが大きすぎます: " <> t <> "（2 の 40 乗 sp（約 5918m）未満、zw は 2 の 23 乗未満にします）"
+
+-- | Nothing for a text that is not written as a dimension, Just Nothing for one too large.
+readDim :: Text -> Maybe (Maybe Dim)
+readDim t | T.strip t == "0" || T.strip t == "-0" = Just (Just (Abs 0))
+readDim t =
   let (num, unit) = T.span (\c -> isDigit c || c == '.') (T.strip t)
    in do
         r <- decimal num
@@ -267,29 +292,34 @@ parseDim t =
           "mm" -> Just (abs' L.Mm r)
           "Q" -> Just (abs' L.Q r)
           "H" -> Just (abs' L.H r)
-          "zw" -> Just (Zw r)
+          "zw" -> Just (Zw <$> L.readZw r)
           _ -> Nothing
   where
-    abs' u r = Abs (L.toSp u r)
+    abs' u r = Abs <$> L.readSp u r
     decimal s = case T.splitOn "." s of
       [i] | not (T.null i) -> Just (fromInteger (read (T.unpack i)))
       [i, f] | not (T.null i), not (T.null f) -> Just (read (T.unpack (i <> f)) % (10 ^ T.length f))
       _ -> Nothing
 
-{- | A dimension that may be negative: one leading @-@ and a dimension
-(docs/adr ADR 0006), with no space between the @-@ and the number (root
-ADR 0486).
--}
-parseSignedDim :: Text -> Maybe Dim
-parseSignedDim t = case T.stripPrefix "-" (T.strip t) of
+readSignedDim :: Text -> Maybe (Maybe Dim)
+readSignedDim t = case T.stripPrefix "-" (T.strip t) of
   Just rest
     | Just (c, _) <- T.uncons rest, c == '-' || isSpace c -> Nothing
-    | otherwise -> negateDim <$> parseDim rest
-  Nothing -> parseDim t
+    | otherwise -> fmap negateDim <$> readDim rest
+  Nothing -> readDim t
   where
     negateDim = \case
       Abs x -> Abs (negate x)
       Zw r -> Zw (negate r)
+
+{- | The failure of a text 'parseDim' or 'parseSignedDim' does not read: one
+too large is out of the range (G03143, root ADR 0869), another is of the
+message.
+-}
+failDim :: l -> Text -> String -> Matcher l a
+failDim l t message
+  | oversizedDim t = failAtCause l OutOfRange (T.unpack (oversizedDimText t))
+  | otherwise = failAt l message
 
 -- | Resolves a dimension against a font size.
 dimToSp :: Sp -> Dim -> Sp
@@ -404,7 +434,7 @@ resolvedParagraphSpacing s d spacing = do
       size = maybe fs (dimToSp fs) (psSize d)
       pitch = dimToSp fs (gridLinePitch g)
   pure $ case spacing of
-    SpacingLines n -> fromIntegral n * pitch
+    SpacingLines n -> L.linesSp n pitch
     SpacingDim x -> dimToSp size x
 
 -- | The physical reference edge of the type area (root ADR 0400).
@@ -1000,7 +1030,7 @@ parseAki t = case T.strip t of
   "八分" -> Just (1 % 8)
   "二分四分" -> Just (3 % 4)
   s -> case T.stripSuffix "%" s of
-    Just p -> (/ 100) <$> decimalOf p
+    Just p -> decimalOf p >>= L.readZw . (/ 100)
     Nothing -> case parseDim s of
       Just (Zw r) | T.isSuffixOf "zw" s -> Just r
       _ -> Nothing
@@ -1659,7 +1689,7 @@ instance FromValue HiddenFolio where
               Just (Zw _) -> failAt l ("[hidden-folio] の " <> T.unpack k <> " には zw を使えません")
               Nothing
                 | isJust (parseSignedDim t) -> failAtCause l OutOfRange ("[hidden-folio] の " <> T.unpack k <> " は 0 より大きい寸法です: " <> T.unpack t)
-                | otherwise -> failAt l ("[hidden-folio] の " <> T.unpack k <> " の長さの書き方が不正です: " <> T.unpack t)
+                | otherwise -> failDim l t ("[hidden-folio] の " <> T.unpack k <> " の長さの書き方が不正です: " <> T.unpack t)
           _ -> failAtCause (valueAnn v) WrongType ("[hidden-folio] の " <> T.unpack k <> " は文字列で書きます")
     character <- optKey "character-style"
     sizeAt <- len "size"
@@ -2411,7 +2441,7 @@ instance FromValue RuleSpec where
     where
       ruleDim key check v = case v of
         Integer' l 0 -> check l (Abs 0)
-        Text' l t -> maybe (failAt l (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
+        Text' l t -> maybe (failDim l t (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
         _ -> failAtCause (valueAnn v) WrongType (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
       positiveDim = \case
         Abs x -> x > 0
@@ -2461,7 +2491,7 @@ lineKeys zwAllowed = do
   where
     ruleDim key check v = case v of
       Integer' l 0 -> check l (Abs 0)
-      Text' l t -> maybe (failAt l (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
+      Text' l t -> maybe (failDim l t (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
       _ -> failAtCause (valueAnn v) WrongType (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
 
 {- | The table of an underline or a strikethrough (docs/adr/0270): the keys
@@ -2473,7 +2503,7 @@ instance FromValue DecorationSpec where
     LineKeys weight color style dash gap <- lineKeys True
     offset <- optKeyOf "offset" $ \case
       Integer' _ 0 -> pure (Abs 0)
-      Text' l t -> maybe (failAt l (T.unpack ("offset の長さの書き方が不正です: " <> t <> "（0.05zw や -1pt のように書きます）"))) pure (parseSignedDim t)
+      Text' l t -> maybe (failDim l t (T.unpack ("offset の長さの書き方が不正です: " <> t <> "（0.05zw や -1pt のように書きます）"))) pure (parseSignedDim t)
       v -> failAtCause (valueAnn v) WrongType "offset は \"0.05zw\" のように文字列で書きます"
     side <- enumKey "side" ["left", "right"]
     let d = defaultDecoration
@@ -2925,7 +2955,7 @@ instance FromValue DimV where
       | Just _ <- parseAki t -> failAtCode l "G03157" (T.unpack (akiError ("アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。寸法は 0.5zw や 2mm のように書きます: " <> t)))
       -- a negative dimension where it cannot be negative is out of the range (G03143, root ADR 0547)
       | isJust (parseSignedDim t) -> failAtCause l OutOfRange ("長さには 0 以上の寸法を書きます: " <> T.unpack t)
-      | otherwise -> failAt l ("長さの書き方が不正です: " <> T.unpack t <> "（13Q や 20mm のように書きます）")
+      | otherwise -> failDim l t ("長さの書き方が不正です: " <> T.unpack t <> "（13Q や 20mm のように書きます）")
   fromValue v = failAtCause (valueAnn v) WrongType "長さは文字列で書きます"
 
 -- | The message of G03020 (docs/adr ADR 0019).
@@ -3017,7 +3047,7 @@ gridOf layout = parseTableFromValue $ do
       Text' l text
         | Just d <- parseDim text -> pure d
         | isJust (parseSignedDim text) -> failAtCause l OutOfRange "character-advance は 0 より大きい寸法です"
-        | otherwise -> failAt l "character-advance は寸法で書きます"
+        | otherwise -> failDim l text "character-advance は寸法で書きます"
       _ -> failAtCause (valueAnn v) WrongType "character-advance は寸法で書きます"
     case d of
       Abs x | x > 0 -> pure d
@@ -3324,7 +3354,7 @@ featureKeysOf = do
   p <- optKey "proportional-metrics"
   bs <- optKeyOf "baseline-shift" $ \case
     Integer' _ 0 -> pure (Abs 0)
-    v -> withValue (\l raw -> maybe (wrong l "baseline-shift" raw) pure (parseSignedDim raw)) v
+    v -> withValue (\l raw -> maybe (if oversizedDim raw then failDim l raw "" else wrong l "baseline-shift" raw) pure (parseSignedDim raw)) v
   pw <- optKeyOf "punctuation-width" (withValue (\l v -> maybe (wrong l "punctuation-width" v) pure (lookup v punctuationWidthValues)))
   pure (k, t, p, bs, pw)
 
@@ -3342,7 +3372,7 @@ paragraphPitchOf v = case v of
       | otherwise -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
     Nothing
       | isJust (parseSignedDim raw) -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
-      | otherwise -> failAt l ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
+      | otherwise -> failDim l raw ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
   _ -> failAtCause (valueAnn v) WrongType "line-pitch は正の寸法か auto です"
 
 paragraphSpacingOf :: Text -> Value' l -> Matcher l ParagraphSpacing
@@ -3355,7 +3385,7 @@ paragraphSpacingOf key v = case v of
       | not (negativeDim d) -> pure (SpacingDim d)
       -- a negative space is out of the range (G03143, root ADR 0547)
       | otherwise -> failAtCause l OutOfRange (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
-    Nothing -> failAt l (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
+    Nothing -> failDim l raw (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
   _ -> failAtCause (valueAnn v) WrongType (T.unpack key <> " は 0 以上の整数か寸法です")
 
 positivePitchDim :: Dim -> Bool
@@ -3521,7 +3551,7 @@ at the value and names the key (golem-project ADR 0008).
 signedDimKey :: Text -> String -> ParseTable l (Maybe Dim)
 signedDimKey k example = optKeyOf k $ \case
   Integer' _ 0 -> pure (Abs 0)
-  v -> withValue (\l t -> maybe (failAt l ("長さの書き方が不正です: " <> T.unpack t <> example)) pure (parseSignedDim t)) v
+  v -> withValue (\l t -> maybe (failDim l t ("長さの書き方が不正です: " <> T.unpack t <> example)) pure (parseSignedDim t)) v
 
 {- | A paragraph or heading rule (golem-driver ADR 0027): a rule spec, or
 false for none; true is an error. One space written alone stands for both
@@ -3863,7 +3893,7 @@ instance FromValue PathDef where
     let unit = fromMaybe L.Mm unitText
         readPath t
           | Map.null specs = (,Map.empty,[]) <$> readStylePath unit t
-          | otherwise = (\(p, nodes) -> applyAnchors unit p nodes specs) <$> parsePathDataAndNodes (L.toSp unit) t
+          | otherwise = (\(p, nodes) -> applyAnchors unit p nodes specs) <$> parsePathDataAndNodes (L.readSp unit) t
     parsed <- optKeyOf "path" $ \case
       Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readPath t)
       v -> failAtCause (valueAnn v) WrongType "パスは文字列で書きます"
@@ -4399,9 +4429,14 @@ instance FromValue GalleySection where
     pure (GalleySection paper mode columns fontSize lineHeight margin width gap)
     where
       positive key = \case
-        Integer' _ n | n > 0 -> pure (fromInteger n)
-        Double' _ d | d > 0, not (isInfinite d), [(r, "")] <- readSigned readFloat (show d) -> pure r
+        Integer' l n | n > 0 -> readable l (fromInteger n)
+        Double' l d | d > 0, not (isInfinite d), [(r, "")] <- readSigned readFloat (show d) -> readable l r
         v -> failAtCode (valueAnn v) "G03424" (T.unpack ("[galley] の " <> key <> " は正の数です"))
+        where
+          -- as mm, the larger of the two units of the keys (root ADR 0869)
+          readable l r
+            | isJust (L.readSp L.Mm r) = pure r
+            | otherwise = failAtCode l "G03424" (T.unpack ("[galley] の " <> key <> " が大きすぎます"))
 
 newtype TocSec = TocSec (Maybe Text)
 

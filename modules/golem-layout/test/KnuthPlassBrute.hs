@@ -117,12 +117,12 @@ feasiblePaths ps width pass items =
               shrink = tz - sz
               shortfall = width - natural
               (bad, shrinking, overfull)
-                | shortfall > 0 = (badness shortfall stretch, False, False)
+                | shortfall > 0 = (badness (unSp shortfall) (unSp stretch), False, False)
                 | shortfall == 0 = (0, False, False)
                 | negate shortfall > shrink = (10000, True, True)
                 -- pulling in first (docs/adr/0274, R2): a line that shrinks within the shrink of its glue has the badness 0
                 | pPullInFirst ps = (0, True, False)
-                | otherwise = (badness (negate shortfall) shrink, True, False)
+                | otherwise = (badness (negate (unSp shortfall)) (unSp shrink), True, False)
               fit = fitnessOf shrinking bad
               pen = case at b of
                 Penalty _ p _ -> p

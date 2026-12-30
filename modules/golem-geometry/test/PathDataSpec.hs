@@ -3,7 +3,7 @@ module PathDataSpec (tests) where
 
 import Data.Text (Text)
 import Golem.Geometry
-import Golem.Length (Sp (..), Unit (..), toSp)
+import Golem.Length
 import Test.Tasty
 import Test.Tasty.HUnit (testCase, (@?=))
 
@@ -24,7 +24,7 @@ tests =
       testCase "empty data is the empty path" $
         parse " " @?= Right (Path []),
       testCase "decimals and signs are exact and converted once" $
-        parsePathData (toSp Mm) "M 0.5 -1.25 L +2 .5" @?= Right (Path [SubPath (toSp Mm 0.5, toSp Mm (-1.25)) [LineTo (toSp Mm 2, toSp Mm 0.5)] False]),
+        parsePathData (readSp Mm) "M 0.5 -1.25 L +2 .5" @?= Right (Path [SubPath (toSp Mm 0.5, toSp Mm (-1.25)) [LineTo (toSp Mm 2, toSp Mm 0.5)] False]),
       testCase "relative commands are not read" $
         errorAt "M 0 0 l 1 1" @?= Left 6,
       testCase "the data starts with M" $
@@ -38,7 +38,7 @@ tests =
     ]
 
 parse :: Text -> Either PathDataError Path
-parse = parsePathData (Sp . round)
+parse = parsePathData (Just . Sp . round)
 
 -- | The offset of the error of the data, or the path read.
 errorAt :: Text -> Either Int Path

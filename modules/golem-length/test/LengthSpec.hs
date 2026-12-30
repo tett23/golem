@@ -20,6 +20,22 @@ genRational = do
   d <- Gen.element [1, 10, 100, 1000, 10000]
   pure (n % d)
 
+-- | A ratio of either sign, those of small denominators often: the half of a product comes up.
+genRatio :: Gen Rational
+genRatio = do
+  n <- Gen.integral (Range.linearFrom 0 (-8000000) 8000000)
+  d <- Gen.choice [Gen.integral (Range.linear 1 8), Gen.integral (Range.linear 1 1000000)]
+  pure (n % d)
+
+-- | How many sp one of a unit is, independently of toSp.
+fromSpRatio :: Unit -> Rational
+fromSpRatio = \case
+  Pt -> 65536
+  In -> 4718592
+  Mm -> 23592960 % 127
+  Q -> 5898240 % 127
+  H -> 5898240 % 127
+
 genSp :: Gen Sp
 genSp = Sp <$> Gen.integral (Range.linearFrom 0 (-100000000) 100000000)
 
@@ -34,6 +50,37 @@ tests =
   testGroup
     "length (docs/adr ADR 0103)"
     [ testGroup
+        "lengths in 64 bits (root ADR 0869)"
+        [ testProperty "root ADR 0869 I4: zwToSp is the product rounded half to even" $ withTests 2000 . property $ do
+            size <- forAll (Gen.integral (Range.linearFrom 0 (-(2 ^ (40 :: Int))) (2 ^ (40 :: Int))))
+            r <- forAll genRatio
+            unSp (zwToSp (Sp size) r) === round (fromInteger size * r),
+          testCase "root ADR 0869 I4: a product halfway between two numbers of sp goes to the even one" $ do
+            [zwToSp (Sp n) (1 % 2) | n <- [1, 3, 5, -1, -3, -5]] @?= [0, 2, 2, 0, -2, -2]
+            [zwToSp (Sp n) (-(1 % 2)) | n <- [1, 3, 5, -1, -3, -5]] @?= [0, -2, -2, 0, 2, 2]
+            [zwToSp (Sp 10) (n % 4) | n <- [1, 3, -1, -3]] @?= [2, 8, -2, -8],
+          testProperty "root ADR 0869 I6: a length that is read is that of toSp, whole; one of 2^40 sp or more is not read" $ withTests 2000 . property $ do
+            unit <- forAll (Gen.element [Pt, Mm, In, Q, H])
+            near <- forAll (Gen.integral (Range.linearFrom 0 (-3000) 3000))
+            sp <- forAll (Gen.element [near, 2 ^ (40 :: Int) + near, near - 2 ^ (40 :: Int), near * 2 ^ (40 :: Int)])
+            let r = fromInteger sp / fromSpRatio unit
+            fmap unSp (readSp unit r) === if abs sp < 2 ^ (40 :: Int) then Just sp else Nothing,
+          testCase "root ADR 0869 I6: 2^40 - 1 sp is read, 2^40 sp is not, either way" $ do
+            let most = 2 ^ (40 :: Int) - 1
+            [unSp <$> readSp Pt (n / 65536) | n <- [fromInteger most, fromInteger (-most), 2 ^ (40 :: Int), -(2 ^ (40 :: Int))]] @?= [Just most, Just (-most), Nothing, Nothing]
+            -- rounded before it is compared: half to even, 2^40
+            unSp <$> readSp Pt ((fromInteger most + 1 / 2) / 65536) @?= Nothing,
+          testCase "root ADR 0869 I6: below 2^23 zw, a length at any size that is read is held" $ do
+            let most = 2 ^ (40 :: Int) - 1
+                zw = (2 ^ (23 :: Int) - 1) + 999 % 1000
+            readZw zw @?= Just zw
+            [readZw n | n <- [2 ^ (23 :: Int), -(2 ^ (23 :: Int))]] @?= [Nothing, Nothing]
+            unSp (zwToSp (Sp most) zw) @?= round (fromInteger most * zw),
+          testCase "root ADR 0869: a number of lines past every page is a length past every page" $ do
+            linesSp (3 :: Integer) (Sp 100) @?= Sp 300
+            linesSp (2 ^ (63 :: Int) - 1 :: Integer) (Sp (15 * 65536)) @?= Sp (2 ^ (50 :: Int))
+        ],
+      testGroup
         "divSp (docs/adr/0173)"
         [ testCase "a negative sp is rounded toward negative infinity" $ do
             divSp (Sp (-7)) 2 @?= Sp (-4)

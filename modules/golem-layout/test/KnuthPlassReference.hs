@@ -294,8 +294,8 @@ lineFitness l =
       shrink = sum [z | Glue _ _ z _ _ <- its]
       shortfall = lineTarget l - natural
    in if shortfall >= 0
-        then fitnessOf False (badness shortfall stretch)
-        else fitnessOf True (if negate shortfall > shrink then 10000 else badness (negate shortfall) shrink)
+        then fitnessOf False (badness (unSp shortfall) (unSp stretch))
+        else fitnessOf True (if negate shortfall > shrink then 10000 else badness (negate (unSp shortfall)) (unSp shrink))
   where
     isPenalty = \case
       Penalty {} -> True

@@ -302,11 +302,11 @@ breakParagraphMap ps lineWidth items =
           shrink = glueShrink + ez
           shortfall = lineWidth (nrLine a) - natural
           (bad, shrinking, overfull)
-            | shortfall > 0 = (badness shortfall stretch, False, False)
+            | shortfall > 0 = (badness (unSp shortfall) (unSp stretch), False, False)
             | shortfall == 0 = (0, False, False)
             | negate shortfall > shrink = (10000, True, True)
             | pPullInFirst ps && negate shortfall <= glueShrink = (0, True, False)
-            | otherwise = (badness (negate shortfall) shrink, True, False)
+            | otherwise = (badness (negate (unSp shortfall)) (unSp shrink), True, False)
           fit = fitnessOf shrinking bad
           pen = case at b of
             Penalty _ p _ -> p

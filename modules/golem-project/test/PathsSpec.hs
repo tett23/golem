@@ -138,8 +138,8 @@ anchorTests =
         let check d value =
               let src = facing (guide d <> "anchors = { start = { at = [1, 1], outgoing = " <> value <> " } }\n")
                in errors src @?= [(DiagnosticCode "G03143", offsetOf src value)]
-        check "M 140737488355327 0 L 10 10" "[1, 0]"
-        check "M -1 0 L 10 10" "[140737488355328, 0]"
+        check "M 16777215 0 L 10 10" "[1, 0]"
+        check "M -1 0 L 10 10" "[16777216, 0]"
     ]
 
 gradientSwatches :: Text
