@@ -56,7 +56,7 @@ styleSchema =
       ("tikz", NTable [("styles", NNamed Nothing str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles), ("keep-first-rows", int), ("keep-last-rows", int)]),
-      ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),
+      ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int), ("material", str)])),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) swatchNode)]),
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)

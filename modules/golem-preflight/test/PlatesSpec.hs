@@ -148,6 +148,12 @@ g09020Tests =
           Right rules ->
             map diagFacts (only "G09020" (check rules view))
               @?= [[("colorant", FactText name)] | name <- ["PANTONE 185 c", "OP Varnish", "Imported"]],
+      testCase "root ADR 0839 I2: deboss is a role of finishing, allowed as a pair" $ do
+        assertBool "a role of finishing" ("deboss" `elem` finishingRoles)
+        let view = (viewWith [] [] ["Sunk", "Raised"]) {vwSpotRoles = Map.fromList [("Sunk", "deboss"), ("Raised", "emboss")]}
+        case parseRules (FileId 0) "[spot-colors]\nallowed = [{name = \"Sunk\", role = \"deboss\"}, {name = \"Raised\", role = \"deboss\"}]\n[finishing-limits]\nroles = [{role = \"deboss\", min-line = \"1mm\"}]\n" of
+          Left ds -> assertFailure (show ds)
+          Right rules -> map diagFacts (only "G09020" (check rules view)) @?= [[("colorant", FactText "Raised")]],
       testCase "root ADR 0660: a profile without the approved pair keeps the prohibition" $
         length
           ( only

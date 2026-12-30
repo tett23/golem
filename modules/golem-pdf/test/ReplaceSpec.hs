@@ -350,7 +350,13 @@ tests =
             let base = written (onLeaf 2 (spot "Gold" "0 0.2 0.6 0.2") (book 2))
             refused (replacePages base [Replacement 1 fix 1] (Just (platesOf fix))) >>= (@?= [PlatesMismatch]),
           testCase "one without the hash is refused" $ do
-            refused (replacePages (written (book 2)) [Replacement 1 fix 1] (Just "{\"plates\":[{\"pdfSha256\":\"\"}]}")) >>= (@?= [PlatesMismatch])
+            refused (replacePages (written (book 2)) [Replacement 1 fix 1] (Just "{\"plates\":[{\"pdfSha256\":\"\"}]}")) >>= (@?= [PlatesMismatch]),
+          testCase "root ADR 0839 A2: version 2 changes in its hash alone" $ do
+            let base = written (onLeaf 2 (spot "Gold" "0 0.2 0.6 0.2") (book 2))
+                version2 pdf = "{\"version\":2,\"pdfSha256\":\"" <> hex pdf <> "\",\"plates\":[{\"name\":\"Gold\",\"role\":\"foil\",\"cmyk\":[0,13107,39321,13107],\"maxUm\":null,\"material\":\"\\\"pdfSha256\\\":\\\"" <> hex pdf <> "\\\" No.8\"},{\"name\":\"Sunk\",\"role\":\"deboss\",\"cmyk\":[0,0,0,0],\"maxUm\":null,\"material\":null}]}"
+                (front, back) = BS.breakSubstring (hex base) (version2 base)
+            r <- done (replacePages base [Replacement 1 fix 1] (Just (version2 base)))
+            rdPlates r @?= Just (front <> hex (rdPdf r) <> BS.drop 64 back)
         ],
       testGroup
         "root ADR 0799: RGB and transparency that the base does not have are warnings"
