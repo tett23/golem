@@ -287,7 +287,7 @@ tasty もこれらのスイートのテストを同時に走らせるので、�
 環境を変える検査（[code: scripts/env-determinism/check.sh]）は、[code: GHCRTS] で [code: golem] の capability の数を一つと二つに変えて、出力が変わらないことを確かめる（第[ref-number determinism]章）。
 
 S2 の繰り返しは IO の中で回るが、繰り返すかどうかは純粋に決まる。
-golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組んだページから求めたページ番号が仮の値と同じになるまで組み直す。
+golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組んだページから求めたページ番号が仮の値と同じになるか、次に組んでもどの単位も変わらなくなるまで組み直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0867-stop-rounds-when-no-unit-changes.md]（root ADR 0867「次の周で変わる単位が無ければ、組み直しの周を終える」）]
 IO の中で回すのは一回の組版が [code: mapConcurrently] を使うからで、繰り返すかどうかは仮の値と組んだ結果だけで決まる。
 上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 
