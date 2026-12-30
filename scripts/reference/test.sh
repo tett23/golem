@@ -108,6 +108,14 @@ chmod +x "$WORK/golem"
 FAKE_LOG=$WORK/log
 export FAKE_LOG
 
+# fake AT CODE TEXT: sets what the fake does. An assignment before a call of
+# a function would stay after it in some shells, such as the sh of macOS
+fake() {
+  FAKE_AT=$1 FAKE_CODE=$2 FAKE_TEXT=$3
+  export FAKE_AT FAKE_CODE FAKE_TEXT
+}
+fake '' 0 ''
+
 # not_run NAME: golem did not run since the log was emptied
 not_run() { check "$1: golem does not run" test ! -s "$FAKE_LOG"; }
 
@@ -124,12 +132,15 @@ check "root ADR 0832: an old page does not stay" test ! -e "$P/reference/build/h
 
 for at in lint build; do
   project
-  FAKE_AT=$at FAKE_CODE=1 build "$WORK/golem" reference
+  fake "$at" 1 ''
+  build "$WORK/golem" reference
   fails "root ADR 0832 I7: golem $at fails without output" 1 "golem $at"
   project
-  FAKE_AT=$at FAKE_TEXT='one line' build "$WORK/golem" reference
+  fake "$at" 0 'one line'
+  build "$WORK/golem" reference
   fails "root ADR 0832 I7: golem $at writes a line and exits with 0" 1 "one line"
 done
+fake '' 0 ''
 
 # row 14: a generated file that no source imports
 project
