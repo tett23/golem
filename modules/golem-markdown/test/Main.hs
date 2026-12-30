@@ -17,7 +17,7 @@ import Golem.Markdown.Tree (DestinationSpan (..))
 import Golem.Markdown.Tree qualified as P
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
-import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..))
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (..), diagnostic)
 import Golem.Syntax.Span
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Hedgehog
@@ -489,6 +489,27 @@ tests commonMark gfm =
             (mZenn, _, _) = importManuscript (Markdown Zenn) [] (FileId 0) inp
         fmap decodeUtf8 mGfm @?= Just ":::message hello :::\n\n$x+1$\n"
         fmap decodeUtf8 mZenn @?= Just "注: hello\n\n[math: x+1]\n",
+      testCase "root_adr0666_a1_zenn_footnotes: a footnote is numbered through the document, whatever stands between its reference and its definition" $ do
+        let md = "一[^b]と二[^a]。\n\n[^a]: 甲\n\n:::message\n三[^c]。\n:::\n\n$$\nx\n$$\n\n[^b]: 乙と$y$\n[^c]: 丙\n"
+            (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
+        ds @?= []
+        fmap decodeUtf8 out
+          @?= Just "一[note fn-2]と二[note fn-1]。\n\n注: 三[note fn-3]。\n\n@math\n```tex\nx\n```\n\n@note fn-1\n  甲\n\n@note fn-2\n  乙と[math: y]\n\n@note fn-3\n  丙\n",
+      testCase "root_adr0666_a1_zenn_note_warnings: a second reference and a definition without a reference are warned about where they stand" $ do
+        let md = "$$\nx\n$$\n\n一[^a]と二[^a]。\n\n:::message\n三\n:::\n\n[^a]: 甲\n[^b]: 乙\n"
+            (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
+            offset needle = BS.length (encodeUtf8 (fst (T.breakOn needle md)))
+        fmap decodeUtf8 out @?= Just "@math\n```tex\nx\n```\n\n一[note fn-1]と二。\n\n注: 三\n\n@note fn-1\n  甲\n"
+        ds
+          @?= [ diagnostic "G10010" Warning (mkSpan (FileId 0) (offset "[^a]。") (offset "[^a]。")) "同じ脚注の二つめ以降の参照を落としました",
+                diagnostic "G10009" Warning (mkSpan (FileId 0) (offset "[^b]: ") (offset "[^b]: ")) "どこからも参照されない脚注の定義を落としました"
+              ],
+      testCase "root_adr0666_i2_zenn_is_gfm: Markdown without the notations of Zenn has the source and the diagnostics of GFM" $ do
+        let own md = not (any (`T.isInfixOf` md) ["$", ":::", "```", "~~~", "@["])
+            inputs = filter own ([md | (_, md, _, _) <- boundaries] <> ["折り返す\n段落\n", "- [x] 済み\n- [ ] まだ\n", "a\r\n\r\n~~b~~\r\n"])
+            converted' dialect md = let (out, _, ds) = importManuscript dialect [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, ds)
+        assertBool "there are inputs" (length inputs > 10)
+        mapM_ (\md -> (md, converted' (Markdown Zenn) md) @?= (md, converted' (Markdown Gfm) md)) inputs,
       testCase "root_adr0666_a1_convert: LaTeX and TikZ convert supported constructs and warn on missing figure alt" $ do
         let tex = encodeUtf8 "\\section{導入}\\label{sec:intro}\n\\textbf{太字}と\\emph{斜体}、\\href{https://example.com}{例}、\\footnote{脚注}。\n\\begin{itemize}\\item 一\\item 二\\end{itemize}\n\\begin{tabular}{lr}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\n\\includegraphics{fig.png}\n"
             (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) tex

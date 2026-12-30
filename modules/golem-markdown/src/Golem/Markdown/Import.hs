@@ -5,6 +5,7 @@ for each element that is changed or dropped.
 module Golem.Markdown.Import
   ( importMarkdown,
     convertMarkdown,
+    convertParts,
   )
 where
 
@@ -93,21 +94,30 @@ firstReference label = M (\s d -> (not (Set.member label s), Set.insert label s,
 -}
 convertMarkdown :: FileId -> Text -> (Text, [Diagnostic])
 convertMarkdown fid input =
-  let blocks = parseMarkdown input
+  let (parts, notes, ds) = convertParts fid [Right (parseMarkdown input) :: Either () [Block]]
+      ls = intercalate [""] (concat [chunks | Right chunks <- parts] <> notes)
+      out = if null ls then "" else T.intercalate "\n" ls <> "\n"
+   in (out, ds)
+
+{- | The source of the blocks of one document that other things stand
+between: the lines of each block, the lines of each footnote, which are
+numbered through the document, and the warnings.
+-}
+convertParts :: FileId -> [Either a [Block]] -> ([Either a [[Text]]], [[Text]], [Diagnostic])
+convertParts fid parts =
+  let blocks = concat [bs | Right bs <- parts]
       defs = footnoteDefs blocks
       firstDefs = Map.fromListWith (\_ old -> old) [(normalizeLabel l, (o, bs)) | (o, l, bs) <- defs]
       used = referenced firstDefs (mainRefs blocks)
       numbered = zip [1 :: Int ..] [(o, l, bs) | (o, l, bs) <- defs, Set.member (normalizeLabel l) used, fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o]
       env = Env fid (Map.fromList [(normalizeLabel l, k) | (k, (_, l, _)) <- numbered])
       M run = do
-        main <- convertBlocks env blocks
-        notes <- mapM (noteChunk env) numbered
+        main <- mapM (either (pure . Left) (fmap (Right . map chunkLines) . convertBlocks env)) parts
+        noteChunks <- mapM (noteChunk env) numbered
         mapM_ (\(o, l, _) -> if Map.member (normalizeLabel l) (envNotes env) && fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o then pure () else warn env "G10009" o "どこからも参照されない脚注の定義を落としました") defs
-        pure (main <> notes)
-      (chunks, _, ds) = run Set.empty []
-      ls = intercalate [""] (map chunkLines chunks)
-      out = if null ls then "" else T.intercalate "\n" ls <> "\n"
-   in (out, reverse ds)
+        pure (main, map chunkLines noteChunks)
+      ((converted, notes), _, ds) = run Set.empty []
+   in (converted, notes, reverse ds)
 
 -- | The footnote definitions anywhere in the document, in order.
 footnoteDefs :: [Block] -> [(Offset, Text, [Block])]
