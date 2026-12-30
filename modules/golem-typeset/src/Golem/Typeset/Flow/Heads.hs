@@ -10,6 +10,7 @@ module Golem.Typeset.Flow.Heads
     numberedTitleWith,
     bookSections,
     layoutLabels,
+    pageInBook,
     pagesOf,
     pageFiles,
     pageFilesOf,
@@ -19,6 +20,7 @@ module Golem.Typeset.Flow.Heads
     masterNamesOf,
     pageMasterSites,
     pageMasterSitesOf,
+    masterBlockSites,
     pageBodyFrames,
     bodyFrameOf,
     usesMasterFrames,
@@ -54,7 +56,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (join, mfilter)
 import Data.Bifunctor (bimap)
-import Data.Foldable (toList)
+import Data.Foldable (find, toList)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, intercalate, mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
@@ -86,6 +88,7 @@ import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..),
 import Golem.Syntax
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Fonts
+import Golem.Typeset.SheetScope (SheetScope (..))
 
 {- | The page of each heading (golem-driver ADR 0009): the page where the
 first line of its block is placed, keyed by the span of the block.
@@ -317,18 +320,37 @@ numberedTitleWith :: Maybe Text -> Text -> SrcSpan -> Maybe Text -> [Inline] -> 
 numberedTitleWith separator lang sp num title is = maybe [] (\n -> [Text sp (n <> titleSeparator lang separator n (foldMap inlineText title))]) num <> is
 
 {- | The sections of the book (docs/adr/0260): the page-numbering of each
-chapter file, by its place among the chapter files.
+chapter file, by its place among the chapter files. Of a sheet laid out
+alone, those of the documents laid out, the first of which starts at the
+number of its page in the book (root ADR 0830).
 -}
 bookSections :: PdfInput -> Map Int Section
-bookSections inp =
-  Map.fromList
-    [ (i, Section (pnStart n) (pnNotation n))
-    | (i, Just n) <- zip [0 ..] (chapterNumberings (manifestChapters (projectManifest (piProject inp))))
-    ]
+bookSections inp = case piScope inp of
+  Just scope | Just (first, _) <- Set.minView (scDocuments scope) -> Map.insert first (Section (Just (plNumber (scFirstPage scope))) (plNotation (scFirstPage scope))) (Map.restrictKeys declared (scDocuments scope))
+  _ -> declared
+  where
+    declared =
+      Map.fromList
+        [ (i, Section (pnStart n) (pnNotation n))
+        | (i, Just n) <- zip [0 ..] (chapterNumberings (manifestChapters (projectManifest (piProject inp))))
+        ]
+
+{- | A label of a page of a layout with its place in the book: the label
+itself, or for a sheet laid out alone (root ADR 0830) moved by the pages
+before the first one. A page that facing pages leave empty before the first
+is not one of the book.
+-}
+pageInBook :: PdfInput -> [PageOutAt position] -> PageLabel -> PageLabel
+pageInBook inp pages = case piScope inp of
+  Nothing -> id
+  Just scope ->
+    let start = maybe 1 poNumber (find (not . null . poSections) pages)
+        moved = (plIndex (scFirstPage scope) - start +)
+     in \l -> l {plIndex = moved (plIndex l), plSectionFirst = if plSectionFirst l <= start then plSectionFirst (scFirstPage scope) else moved (plSectionFirst l)}
 
 -- | The label of each page of a layout, by its number (docs/adr/0260).
 layoutLabels :: PdfInput -> PdfLayout -> Map Int PageLabel
-layoutLabels inp layout = pageLabels (bookSections inp) (plPages layout)
+layoutLabels inp layout = Map.map (pageInBook inp (plPages layout)) (pageLabels (bookSections inp) (plPages layout))
 
 -- | The columns of each page, in order (docs/adr ADR 0018).
 pagesOf :: [PageOutAt Sp] -> [[PageOutAt Sp]]
@@ -345,7 +367,7 @@ pageFiles inp layout = pageFilesOf inp (plLineFiles layout) (plPages layout)
 pageFilesOf :: PdfInput -> Map Int FileId -> [PageOutAt Sp] -> [FileId]
 pageFilesOf inp lineFiles pages = drop 1 (scanl next firstFile (pagesOf pages))
   where
-    firstFile = maybe (FileId 0) fst (listToMaybe (projectChapters (piProject inp)))
+    firstFile = maybe (FileId 0) fst ((piScope inp >>= scFileBefore) <|> fmap (,Nothing) (fst <$> listToMaybe (projectChapters (piProject inp))))
     -- through the columns of the page in order (docs/adr ADR 0018)
     firstLine ps = listToMaybe [lid | p <- ps, (_, s) <- poSlots p, lid <- case s of SLine l -> [l]; SHeading l _ -> [l]; SCode l _ _ -> [l]; _ -> []]
     next prev p = fromMaybe prev (firstLine p >>= \lid -> snd <$> Map.lookupLE lid lineFiles)
@@ -400,9 +422,9 @@ pageMasterSites inp layout = pageMasterSitesOf inp (plLineFiles layout) (plLineS
 
 -- | 'pageMasterSites' of pages, from the file and the block of each first line.
 pageMasterSitesOf :: PdfInput -> Map Int FileId -> Map Int SrcSpan -> [PageOutAt Sp] -> [(FileId, Maybe Text)]
-pageMasterSitesOf inp lineFiles lineSpans pages = drop 1 (scanl next (firstFile, Nothing) (pagesOf pages))
+pageMasterSitesOf inp lineFiles lineSpans pages = drop 1 (scanl next before (pagesOf pages))
   where
-    firstFile = maybe (FileId 0) fst (listToMaybe (projectChapters (piProject inp)))
+    before = fromMaybe (maybe (FileId 0) fst (listToMaybe (projectChapters (piProject inp))), Nothing) (piScope inp >>= scFileBefore)
     sites = masterBlockSites inp
     firstLine ps = listToMaybe [lid | p <- ps, (_, s) <- poSlots p, lid <- case s of SLine l -> [l]; SHeading l _ -> [l]; SCode l _ _ -> [l]; _ -> []]
     next prev p = fromMaybe prev $ do
@@ -489,7 +511,7 @@ runningHeadsIn vertical inp geom layout =
       infoOf lid = Map.lookup lid (plHeadingSpans layout) >>= (`Map.lookup` bookHeadings (piBook inp))
       started = headingsOnPages infoOf (plPages layout)
       startedOn p = Map.findWithDefault [] (poNumber p) started
-      starts = scanl (foldl' activeAfter) Map.empty (map startedOn pages)
+      starts = scanl (foldl' activeAfter) (foldl' activeAfter Map.empty (maybe [] scHeadingsBefore (piScope inp))) (map startedOn pages)
       meta = runningMetadata (manifestMetadata (projectManifest (piProject inp)))
       projectVars = piProjectVars inp
       recto h = maybe False hsRectoBreak (Map.lookup (hiLevel h) (stHeadings (piStyle inp)))
@@ -571,7 +593,7 @@ masterLine inp geom fonts look is = case T.concat <$> traverse plain is of
         (piBook inp)
         fonts
         IntMap.empty
-        (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts (Assumed Map.empty Map.empty Map.empty Map.empty) look)
+        (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts emptyAssumed look)
           { ceAkiSet = akiSetOf style (Just "body"),
             ceVertical = False,
             -- a style in a heading is of the file of the heading, as in the body

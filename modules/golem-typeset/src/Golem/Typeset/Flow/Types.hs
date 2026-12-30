@@ -21,6 +21,7 @@ module Golem.Typeset.Flow.Types
     TocPage (..),
     blockNoteInlineLists,
     Assumed (..),
+    emptyAssumed,
     scriptExtraFeatures,
     composeEnv,
     akiSetOf,
@@ -566,9 +567,15 @@ data Assumed = Assumed
     -- | the cuts of the lines under the frames of wrap around, by unit and line (root ADR 0438)
     asCuts :: !(Map Int (Map Int (Sp, Sp))),
     -- | the master page of each page, when a master page has frames of wrap around (root ADR 0456)
-    asMasters :: !(Map Int (Maybe Text))
+    asMasters :: !(Map Int (Maybe Text)),
+    -- | the page of a label or a mark that has none yet: 1, or not known for a sheet laid out alone (root ADR 0830)
+    asUnplaced :: !PageLabel
   }
   deriving stock (Eq, Show)
+
+-- | No assumed page numbers: the first round of the page references, and a text without them.
+emptyAssumed :: Assumed
+emptyAssumed = Assumed Map.empty Map.empty Map.empty Map.empty (plainLabel 1)
 
 {- | The composition environment of a unit set in a font role at a size
 (golem-driver ADR 0003), in a book of a language (the language of its
@@ -606,7 +613,7 @@ composeEnv bookLang style geom fonts assumed look =
           ceRefPageNumbers = case fromMaybe (stNumbersVertical style) (stNumbersRefPage style) of
             "sideways" -> Nothing
             v -> Just (verticalNumbersNamed v),
-          cePageOf = (`Map.lookup` asLabels assumed),
+          cePageOf = \l -> Just (Map.findWithDefault (asUnplaced assumed) l (asLabels assumed)),
           ceSidenoteMarker = case snMarker <$> stSidenotes style of
             Just "symbol" -> MarkerSymbol
             Just "none" -> MarkerNone
@@ -1238,7 +1245,7 @@ noteCitationEnv fe context env
 -- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
 lookEnv :: FlowEnv -> Look -> ComposeEnv
 lookEnv fe lk =
-  let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
+  let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = Just . labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
    in withUnitMathBoxes fe IntMap.empty base
 
 -- | 'withMath' in the book and the fonts of the flow.
@@ -1268,10 +1275,10 @@ withMath book fonts boxes env =
 mark of the note it is on, followed as an index mark by its span (root
 ADR 0422).
 -}
-labelPageOf :: Book -> Assumed -> Text -> Maybe PageLabel
+labelPageOf :: Book -> Assumed -> Text -> PageLabel
 labelPageOf book assumed l = case Map.lookup l (bookLabels book) of
-  Just LabelTarget {ltNote = Just _, ltSpan = sp} -> Map.lookup sp (asMarks assumed)
-  _ -> Map.lookup l (asLabels assumed)
+  Just LabelTarget {ltNote = Just _, ltSpan = sp} -> Map.findWithDefault (asUnplaced assumed) sp (asMarks assumed)
+  _ -> Map.findWithDefault (asUnplaced assumed) l (asLabels assumed)
 
 {- | The channel and the number in the book of the note a label is on, when
 the channel is numbered per page (root ADR 0422): a note or a sidenote;

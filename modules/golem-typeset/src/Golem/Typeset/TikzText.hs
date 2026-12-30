@@ -32,7 +32,7 @@ import Golem.Project.Style.Types (Composition (..), Style (..))
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Tikz (TextLine (..))
 import Golem.Tikz.IR (LabelPart (..), LabelRun (..))
-import Golem.Typeset.Flow.Types (Assumed (..), adjustedParams, bodyLook, composeEnv, kpParams, withMath)
+import Golem.Typeset.Flow.Types (adjustedParams, bodyLook, composeEnv, emptyAssumed, kpParams, withMath)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Math (inlineMathBoxOf, mathFontOf)
 
@@ -125,7 +125,7 @@ textLines inp pageGeom fonts fid width align runs = map lineOf (brLines (A.break
     sized scale
       | scale == 1 = pgFontSize geom
       | otherwise = Sp (round (toRational (unSp (pgFontSize geom)) * toRational scale))
-    composed = composeEnv (bookLanguage inp) style geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty) (bodyLook style (sized (maybe 1 lrScale (listToMaybe runs))))
+    composed = composeEnv (bookLanguage inp) style geom fonts emptyAssumed (bodyLook style (sized (maybe 1 lrScale (listToMaybe runs))))
     env =
       withMath
         (piBook inp)
