@@ -579,14 +579,15 @@ embedMapCallError prog path rex limit caller = \case
         let decl = embedDeclSpan prog path rex caller
             d = diagnostic "E04103" Error decl ("関数が返した値の延べの大きさが上限（" <> T.pack (show limit) <> "）を超えました: " <> reSourceName rex)
          in [d {diagRelated = [(caller, "呼び出しの元")]}]
-    | any (\d -> edCode d `elem` ["E04100", "emet/E04100", "E04102", "emet/E04102"]) eds ->
+    | any (\d -> edCode d `elem` ["E04100", "emet/E04100", "E04101", "emet/E04101", "E04102", "emet/E04102"]) eds ->
         [(whileRunning ed) {diagRelated = [(caller, "呼び出しの元")]} | ed <- eds]
     | not (null eds) ->
         map whileRunning eds
     | otherwise ->
         [diagnostic "E04100" Error caller msg]
   EmbedUnconvertibleData tName mName ->
-    [diagnostic "E06101" Error caller ("変換できないデータ型です: " <> tName <> maybe "" (" (" <>) mName <> maybe "" (const ")") mName)]
+    let d = diagnostic "E06101" Error caller ("変換できないデータ型です: " <> tName <> maybe "" (" (" <>) mName <> maybe "" (const ")") mName)
+     in [d {diagRelated = [(embedDeclSpan prog path rex caller, "関数の宣言")]}]
   EmbedDecodeFailed msg ->
     [diagnostic "E06104" Error caller msg]
   EmbedLoadFailed eds ->
@@ -932,8 +933,8 @@ embedExprFunction hs prog path entry rex =
         Right (val, _) -> case embedValueToGolemValue (tsToArgType (Embed.exReturnType (reExport rex))) val of
           Just v -> Right v
           Nothing ->
-            let d = diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> reSourceName rex)
-             in Left d {diagRelated = [(embedDeclSpan prog path rex sp, "pub fn の宣言")]}
+            let d = diagnostic "E06101" Error sp ("関数が .gm の値に写せない値を返しました: " <> reSourceName rex)
+             in Left d {diagRelated = [(embedDeclSpan prog path rex sp, "関数の宣言")]}
 
 embedFilterOf ::
   Handlers ->

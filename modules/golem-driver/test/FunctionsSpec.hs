@@ -3,12 +3,13 @@ module FunctionsSpec (functionsTests) where
 
 import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate)
-import Control.Monad (forM)
+import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR
 import Golem.Driver
@@ -84,6 +85,13 @@ functionsTests =
         withFunctions "[functions.requires]\nfile = [\"data/./a.tsv\"]\n" [("fn.emet", readA), ("data/a.tsv", "a\n")] $ \tmp -> do
           lf <- functionsOf tmp ["fn.emet"]
           codesOf (lfDiagnostics lf) @?= [],
+      testCase "docs/adr/0161: a path that file::read writes in another way is compared and read normalised" $
+        forM_ ["./data/a.tsv", "data/./a.tsv", "data/x/../a.tsv"] $ \path ->
+          withFunctions "[functions.requires]\nfile = [\"data/a.tsv\"]\n" [("fn.emet", TE.encodeUtf8 (T.replace "data/a.tsv" path (TE.decodeUtf8 readA))), ("data/a.tsv", "a\n")] $ \tmp -> do
+            lf <- functionsOf tmp ["fn.emet"]
+            codesOf (lfDiagnostics lf) @?= []
+            r <- required tmp >>= callA tmp
+            r @?= Right (ValString "a\n"),
       testCase "a path of a signature that differs only in case from the manifest's is G03004" $
         withFunctions "[functions.requires]\nfile = [\"data/A.tsv\"]\n" [("fn.emet", readA), ("data/A.tsv", "a\n")] $ \tmp -> do
           lf <- functionsOf tmp ["fn.emet"]

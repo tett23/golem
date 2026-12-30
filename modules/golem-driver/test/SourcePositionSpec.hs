@@ -99,8 +99,8 @@ unknownStyle = "block::paragraph (inline::style (Symbol.fromString \"nostyle\") 
 
 {- | The projects of the codes of I1, each with what to check: a code and
 a build where it comes out, from a filter, from Emet or from the
-manifest. E06101 is left out: a well-typed .emet called from .gm cannot
-give it, and golem-emet checks it (I10).
+manifest. E06101, which comes out where a function is called, has a test
+of its own (I10).
 -}
 i1Cases :: [(Text, [(FilePath, Text)], [(FilePath, Text)], Text)]
 i1Cases =
@@ -206,6 +206,23 @@ sourcePositionTests =
                    (blockSpan added, blockSpan later) @?= (text, text)
                    [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
                  bs -> assertFailure (show bs),
+           testCase "root ADR 0609 I9: E04100, E04101 and E04102 are in the .emet, and their related place is where the call comes from" $
+             forM_ [c | c@(code, _, _, _) <- i1Cases, code `elem` ["E04100", "E04101", "E04102"]] $ \(code, chapters, files, extra) ->
+               withBook chapters files extra $ \tmp -> do
+                 ds <- codeOf code <$> buildDiagnostics tmp
+                 at <- inManifest tmp "\"f\"\nfiles"
+                 [(inEmet (diagSpan d), diagRelated d) | d <- ds] @?= [(True, [(at, "呼び出しの元")])],
+           testCase "root ADR 0609 I10: E06101 of a value .gm cannot have is at the call, and its related place is the declaration"
+             $ forM_
+               [ ("pub f :: Nat -> Maybe Nat\nf n = Just n\n", "関数が .gm の値に写せない値を返しました: f"),
+                 ("pub data Size = Size Nat\npub f :: Nat -> Size\nf n = Size n\n", "変換できないデータ型です: Size (package)")
+               ]
+             $ \(source, message) ->
+               withBook [("a.gm", "@import f.emet * as r\n\n[= r.f(1)]\n")] [("f.emet", source)] "" $ \tmp -> do
+                 ds <- codeOf "E06101" <$> buildDiagnostics tmp
+                 map diagMessage ds @?= [message]
+                 map diagSpan ds @?= [inChapter "@import f.emet * as r\n\n[= r.f(1)]\n" "r.f(1)"]
+                 [(inEmet at, what) | d <- ds, (at, what) <- diagRelated d] @?= [(True, "関数の宣言")],
            testCase "root ADR 0609 I13, root ADR 0547 I2: a filter the .emet has not is G03141 at the value filter" $
              withFilter "本文。\n" "@filter\npub k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
                ds <- codeOf "G03141" <$> buildDiagnostics tmp

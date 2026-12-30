@@ -58,7 +58,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 
 実装で決めた細部を次に挙げる。
 
-- `import` のパスは、プロジェクトのルートからの相対パスである。絶対パス、URL、ルートの外を指すパスは G03003、ないファイルは G03002 とする。
+- `import` のパスは、`import` を書いたファイルからの相対パスである。絶対パス、URL、ルートの外を指すパスは G03003、ないファイルは G03002 とする。
 - 文字列と文字のリテラルの `\u{...}` の値が Unicode のスカラー値でなければ、E01104 とする（[root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - パターンには負の数のリテラル（`-1`）も書ける。
 - レコードは、位置で作る（`Book "題" 2020`）ほか、欄の名前で作れる（`Book { title = "題", year = 2020 }`）。名前で作るときは、すべての欄を一度ずつ書く。欄はパターンで取り出す。
@@ -69,24 +69,36 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 
 ## .gm から使う関数の宣言
 
-`.gm` から使う関数（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）は、シグネチャの `pub` の後ろに種類の語（`inline`、`block`、`filter`、`book`、`fn`）を書き、その後ろに `.gm` に出す名前を文字列で書ける。
+`.gm` から使う関数（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）は、`pub` を付けた最上位の関数である。
+種類とキーワード引数は、シグネチャの前の行の注釈で決める（[root ADR 0730](../adr/0730-update-emet-pin-and-embed-export-conventions.md)、[root ADR 0731](../adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)）。
 
 ```haskell
-pub inline "tax-included" taxIncluded :: Nat -> (tax :: Bool = True) -> Inlines
-pub inline tags :: String -> Varargs String -> Inlines
-pub block "word-table" wordTable :: String -> Blocks -> <file "data/words.tsv"> Blocks
-pub filter "first-ruby" firstRuby :: Blocks -> Blocks
-pub book "glossary" glossary :: List Blocks -> List Blocks
-pub fn total :: List Nat -> Nat
+@defaults(tax = True)
+@inline("tax-included")
+pub taxIncluded :: Nat -> Bool -> Inlines
+
+@varargs
+pub tags :: String -> List String -> Inlines
+
+@block("word-table")
+pub wordTable :: String -> Blocks -> <GolemFile> Blocks
+
+@filter("first-ruby")
+pub firstRuby :: Blocks -> Blocks
+
+@book("glossary")
+pub glossary :: List Blocks -> List Blocks
+
+pub total :: List Nat -> Nat
 ```
 
-- 種類の語は予約語なので、二つ書く（`pub inline fn f`）と E01100 になる。種類の語は `pub` の後ろにだけ書け、データ型と型の別名には書けない。
-- キーワード引数は、型の位置に `(名前 :: 型 = 既定の値)` と書く。名前は識別子か文字列（`("font-size" :: Rat = 10)`）で、既定の値は式の文法で読んでから、リテラルかどうかを検査する（E06110）。型の検査では、括弧の中の型の引数と同じである。既定の値を省いた形（`(tax :: Bool)`）も文法としては読み、E06110 とする。
-- キーワード引数を持てるのは、`pub inline`、`pub block`、`pub fn` の関数である（`pub fn yen :: Nat -> (tax :: Bool = True) -> String`、[root ADR 0613](../adr/0613-keyword-arguments-in-expression-calls.md)）。`pub fn` のキーワード引数の名前は `[a-z][a-z0-9]*` の識別子に限り、文字列で書けば（`("tax" :: Bool = True)` を含む）E06107、識別子の規則に合わなければ E06100 とする。`pub fn` のキーワード引数は引数の並びの最後に置き、ほかの位置なら E06108 とする。`.emet` の中から `pub fn` を呼ぶときは、キーワード引数も位置で渡す。`pub filter` はキーワード引数を持てない（E06103）。
-- `Varargs a`、`Inlines`、`Blocks` は型の別名で、それぞれ `List a`、`List Inline.Inline`、`List Block.Block` である。`.gm` から呼ぶ関数の引数の種類（位置引数、可変長引数、キーワード引数、散文スロット、本体）は、書いた型（`Varargs` とキーワード引数）と、別名を解いた型（`Inlines` と `Blocks`）から決める。型の別名で矢印を隠したシグネチャは、書いた型の引数がないものとして扱う。
-- `pub block` は、位置引数、可変長引数、キーワード引数の後に `Inlines` を一つ置け、その後に本体の `Blocks` を置ける（[root ADR 0693](../adr/0693-accept-inline-prose-in-emet-block-commands.md)）。二つ以上の `Inlines` や引数の並びの誤りは E06108 とする。
-- 宣言の誤り（E06100 から E06111）は、シグネチャごとに最初の一つだけを出す。誤りのない宣言は `Program` の `programExports` に、関数の名前、引数の種類、戻り値の型、シグネチャの原文とともに入る。
-- 式文脈から呼べない関数（`pub fn` でない関数）は、その理由とともに `programOthers` に入る。golem-eval が G02100 のメッセージに使う。
+- 種類の注釈は `@inline`、`@block`、`@filter`、`@book` の四つである。引数には、`.gm` に出す名前を文字列一つで書ける。二つ以上の種類の注釈と、引数の形の誤りは G03401 とする。
+- 種類の注釈の無い関数は、戻り値の型が `Inlines` ならインラインのコマンド、`Blocks` ならブロックコマンド、ほかは式の関数とする（`resolveExportKind`）。
+- 引数の種類は `embedExportArgs` が決める。終わりに並ぶ `Inlines` と `Blocks` を散文スロットと本体とし、`@defaults` の名前を、残りの引数の終わりのほうに、書いた順に当てる。
+- `@varargs` を付けた関数では、キーワード引数でない位置引数の最後の `List a` を可変長引数とする。
+- `@defaults` の名前は識別子か文字列で、既定の値はリテラルである。値の型が引数の型と違えば `emet/E02101` とする。
+- 宣言のうち、`.gm` から渡せない型の引数、`.gm` のコマンドの名前にならない名前、フィルタと本のフィルタの型の違いは、読み込むときには検査しない。原稿から呼んだときか、フィルタを当てたときに誤りになる。
+- 式文脈から呼べない関数の名前と理由は、golem-eval が G02100 のメッセージに使う。
 
 ## 型
 
@@ -137,42 +149,25 @@ pub fn total :: List Nat -> Nat
 
 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 言語の核は、どのファイルからも `import` なしで見える。
-Golem のライブラリは Golem に固有の API で、使うファイルが `import Golem.X` の行で取り込んだときにだけ見える。
+Golem のライブラリは Golem に固有の API で、Golem が各ファイルに取り込みの行を足すので、これもどのファイルからも見える。
+ホストのエフェクトの名前は、使うファイルが `import golem_host` で取り込む。
 
 | 分け | 中身 | 見え方 |
 | --- | --- | --- |
-| 言語の核 | モジュール `List`、`String`、`Symbol`、組み込みの型、コンストラクタ `True`、`False`、`Nothing`、`Just`、関数 `div`、型の別名 `Varargs` | どのファイルでも見える |
-| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting` | 取り込んだファイルでだけ見える |
+| 言語の核 | モジュール `List`、`String`、`Symbol`、組み込みの型、コンストラクタ `True`、`False`、`Nothing`、`Just`、関数 `div` | どのファイルでも見える |
+| Golem のライブラリ | `golem::types`、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting` | どのファイルでも見える |
+| ホストのエフェクト | `golem_host` の `GolemFile`、`GolemSetting`、`GolemCommand`、`GolemInline` など | `import golem_host` を書いたファイルでだけ見える |
 
 ### Golem のライブラリの取り込み
 
-`import` の後には、文字列のパスのほかに、大文字で始まる語を `.` でつないだモジュールの名前を書ける（`import Golem.Inline`）。
-書く位置の制限は、パスの取り込みと同じく無い。
-取り込んだモジュールの名前は、名前の最後の語で修飾して参照する（`Inline.text`、`Inline.Inline`、`Inline.Text`）。
-`Golem.Inline` を取り込むと型の別名 `Inlines` が、`Golem.Block` を取り込むと型の別名 `Blocks` が見える。
+Golem のライブラリのソースは `Golem.Emet.Embed.Prelude` が持ち、`tett23/emet` にはパッケージ `golem` として渡す。
+Golem は、読み込む `.emet` ごとに、ライブラリのモジュールを取り込む行（`preludeImportLines`）を足す。
 
-取り込みの誤りは次のとおりである。
-
-- Golem のライブラリのモジュールのどれでもない名前（`import Golem`、`import Golem.Foo`、`import Golem.Inline.Text`、`import Inline`、`import List`）は、名前の位置に E02100「取り込めるモジュール <名前> はありません」とする。小文字で始まる語（`import golem.inline`）は構文の誤り（E01100）である。
-- 同じモジュールを一つのファイルで二度取り込むと、二度めより後の取り込みの行ごとに、その行の名前の位置に E02108「Golem.Inline を二度取り込んでいます」を一つ出す。パスの取り込みのように公開の名前ごとには出さない。
-- 取り込んでいないモジュールの修飾名（`Inline.text`）か別名（`Inlines`）を書くと、書いた箇所ごとに E02110「Golem.Inline を取り込んでいません（import Golem.Inline を書いてください）」を出す。値の位置、型の位置、コンストラクタとパターンの位置のどれでも同じである。位置は修飾名か別名の範囲で、`Inline.Text s` のようなパターンや型の適用でも、引数を含めない。取り込んだモジュールに無い名前（`Inline.cal`）は E02100 のままである。
-- 取り込まずに書いた `File.read` は E02110 だけを出し、E05107 と E05101 を出さない。
-- 検査器は、宣言（関数、データ型、型の別名、シグネチャ）を最初の E02110 で止める。そのため、E02110 のあるシグネチャに種類の検査（E06101 など）は出ない。箇所ごとの E02110 は、検査とは別に構文木の修飾名と別名をすべてたどって出す（`golemUses`）。
-- 使っていない `import Golem.X` は、`import "パス"` と同じく lint の E07101 とする。使っているかどうかは、そのモジュールの修飾名か別名を一つでも書いたかで決める。
-
-取り込みは推移しない。
-`Golem.Inline` を取り込んだファイルを取り込んでも、取り込む側で `Inline.x` を書くには、取り込む側でも `Golem.Inline` を取り込む。
-取り込んだ関数の返す `Inlines` の値を受け渡すだけなら、取り込みは要らない。
-
-検査器の scope は、取り込みの行なしで見える Golem のライブラリのモジュールの集合（`scGolem`）を持つ。
-ファイルではこの集合は空で、ファイルの `import Golem.X` の行の分を足す。
-`<builtin>/` の組み込みのソースは取り込みの規則の対象にせず、すべてのモジュールが見える scope で検査する。
-組み込みのソースどうしが互いの型を使うからである。
-同梱の `<bundled>/Host.emet` と `<bundled>/Commands.emet` は、使う `Golem.Inline` と `Golem.Block` を取り込む。
-REPL のセッションのモジュールと式は、Golem のライブラリのモジュールをすべて取り込んだ状態で検査する（仕様書の「[関数の言語 Emet](../specifications.md#関数の言語-emet)」）。
-
-Golem のライブラリのモジュールの名前、修飾の語、別名の一覧は、`Golem.Emet.Check` の `golemLibrary` の一か所にあり、補完と名前の変更もこの一覧を使う。
-IR の型のキー（`<builtin>/Inline.emet#Inline` など）、値と IR の変換、シリアライズの形は変わらず、プラグインの ABI の版も変わらない。
+- `golem::types` の型と構築子は、修飾なしで参照する（`Inlines`、`Text`、`Paragraph`）。
+- ほかのモジュールの関数は、モジュールの名前の最後の語で修飾して参照する（`inline::text`、`block::paragraph`、`file::read`）。
+- `golem::types` の型か構築子と同じ名前を、利用者の型か構築子に付けると `emet/E03012` とする。
+- 利用者がライブラリのモジュールを取り込む行（`import golem::inline`）を自分で書いたファイルには、Golem は取り込みの行を足さない。ほかのモジュールも使うなら、すべて自分で取り込む。
+- ホストのエフェクトをシグネチャに書いたファイルに `import golem_host` が無ければ、`emet/E04002` とする。
 
 ### 言語の核のモジュール
 
@@ -215,45 +210,51 @@ IR の型のキー（`<builtin>/Inline.emet#Inline` など）、値と IR の変
 
 型クラスを足せば多相になる関数（並べ替え、要素の有無）は、まだ持たない。
 
-Golem のライブラリのモジュール `Inline` と `Block` は、意味論 IR のデータ型を持つ（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
+Golem のライブラリのモジュール `golem::types` は、意味論 IR のデータ型を持つ（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 コンストラクタは、プラグインとの ABI のシリアライズ形式と同じ範囲である。
 
 | データ型 | コンストラクタ |
 | --- | --- |
-| `Inline.Inline` | `Text String`、`Ruby RubyAnnotation`、`Kenten (Maybe String) Inlines`、`Color Symbol Inlines`、`CharStyle Symbol Inlines`、`Tcy String`、`Warichu String`、`Upright String`（[root ADR 0380](../adr/0380-extended-japanese-composition.md)）、`Number Int (Maybe NumberStyle)`、`Ref RefKind String`、`Deferred Deferred`、`Note Blocks`、`Sidenote Blocks`（本文は段落の並び。[docs/adr/0263](../adr/0263-notes-with-more-than-one-paragraph.md)）、`Endnote Blocks`（章末の注。[root ADR 0412](../adr/0412-a-separate-channel-for-endnotes.md)）、`IndexMark (List Inlines) (List String) IndexKind`（[docs/adr/0265](../adr/0265-index-cross-references-page-ranges-and-section-headings.md)。`IndexKind` は `IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee SeeKind (List String)`、`SeeKind` は `SeeAuto`、`SeeOnly`、`SeeAlso`）、`Cite (List CiteItem)`（[docs/adr/0266](../adr/0266-citation-locators-and-multiple-keys.md)。`CiteItem String (Maybe Locator) Inlines Inlines` はキー、位置、前置き、後置き、`Locator String LocatorValue` は CSL の位置の種類の語と値、`LocatorValue` は `LocNumber Nat`、`LocRange Nat Nat`、`LocText String`）、`ProofComment String`、`LineBreak`、`Aki AkiAmount`、`ChannelItem String (Maybe String) (Maybe String) Inlines`、`Link String Inlines`（[docs/adr/0182](../adr/0182-external-links.md)）、`Lang String Inlines`（[docs/adr/0187](../adr/0187-inline-language-switch.md)。組み込みの `plain` は中の文字を返す）、`Fill`、`Distribute AkiAmount Inlines`（[root ADR 0491](../adr/0491-fill-distribute-and-distributed-alignment.md)。幅と語句。組み込みの `plain` は語句の文字を返す）、`Unit (Maybe Symbol) UnitClass UnitVertical (Maybe String) String`（一塊のインライン。フォントの役割、外から見た文字の種類、縦組みでの向き、読み、文字列。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)。組み込みの `plain` は文字列を返す）、`QuoteMark QuoteSide String`（`[q]` が置いた、括弧でも両用の文字でもない引用符。PDF では開きを始め括弧類、閉じを終わり括弧類として組む。[root ADR 0631](../adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)。組み込みの `plain` は文字列を返す）、`JoinLeft`、`JoinUp`（表のセルの結合の印。表のセルのただ一つのインラインのときだけ受け付ける。[root ADR 0636](../adr/0636-join-table-cells-and-break-lines-in-cells.md)。組み込みの `plain` は空の文字列を返す）、`TikzInline String (List LocatedText) (Maybe LocatedText)`（行の中の TikZ の図。代替文字列、中身、引数。[root ADR 0786](../adr/0786-place-tikz-pictures-in-lines.md)。組み込みの `plain` は代替文字列を返す） |
-| `Inline.QuoteSide` | `QuoteOpening`（開きの引用符）、`QuoteClosing`（閉じの引用符）（[root ADR 0631](../adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)） |
-| `Inline.UnitClass` | `UnitIdeograph`（和文の一字と同じ）、`UnitWestern`（欧文の一語と同じ） |
-| `Inline.UnitVertical` | `UnitSideways`（横組みで組み、時計回りに 90 度回す）、`UnitUpright`（文字ごとの向きの規則に従う） |
-| `Inline.RubyAnnotation` | `RubyAnnotation Inlines String (Maybe String)`（親文字、読み、反対側の読み。[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。ルビの個別指定は、入力のルビをそのまま返すと引き継ぐ。ルビを新しく作ると既定の個別指定になる（[Golem ADR 0379](../adr/0379-extended-ruby-placement.md)） |
-| `Inline.NumberStyle` | `Kanji`、`KanjiDigits`、`TateChuYoko` |
-| `Inline.RefKind` | `RefNumber`、`RefTitle`、`RefPage`、`RefNumberFull`、`RefNumberBare`（終わりの二つは `[ref-number]` の `form=full` と `form=bare`。[root ADR 0851](../adr/0851-refer-to-numbers-as-their-formats-write-them.md)） |
-| `Inline.AkiAmount` | `Zw Rat`、`Sp Nat` |
-| `Inline.Deferred` | なし（中身の読めない値） |
-| `Inline.Span` | なし（中身の読めない値。ソースの範囲か、範囲の無いことを表す。[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
-| `Inline.Arg` | `Word String`、`Keyword String String`（`Inline.call` に渡す語の位置引数と、語のキーワード引数。[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
-| `Block.Block` | `Paragraph (Maybe String) Inlines`、`KeyedParagraph String (List StyleKey) Inlines`（キーのある段落スタイルの段落。[Golem ADR 0467](../adr/0467-override-paragraph-style-keys-with-style-arguments.md)）、`Heading Nat HeadingAttrs Inlines`、`BulletList (List ListItem)`、`OrderedList (List ListItem)`、`DefList (List DefGroup)`、`TableBlock Table`、`KeyedTableBlock Table (List StyleKey)`（セルの段落スタイルがキーを持つ表）、`CodeBlock Code`、`FigureBlock Figure`、`ChannelOutput Channel`、`ForcedBreak BreakKind`、`PageControl PageControl`、`BlankLines Nat`、`Separator String`、`TextArtBlock (List String) (Maybe Symbol) (Maybe String) Rat`（文字で描いた絵。行、フォントの役割、読み、縮める倍率の下限。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）、`TocBlock Nat (List Block)`（手で組んだ目次。深さと、空でない本体。[root ADR 0850](../adr/0850-check-and-tag-hand-set-tables-of-contents.md)） |
-| `Block.StyleKey` | `StyleKey String StyleValue`（段落スタイルのキーと値。キーの名前の順に並ぶ） |
-| `Block.StyleValue` | `StyleWord String`、`StyleString String`（書いたとおりの語か文字列） |
-| `Block.HeadingAttrs` | `HeadingAttrs { tocTitle :: Maybe Inlines, number :: Maybe Nat, nonumber :: Bool, notoc :: Bool }` |
-| `Block.ListItem` | `ListItem (Maybe Nat) (List Block)`（番号と中身） |
-| `Block.DefGroup` | `DefGroup (List Inlines) (List Blocks)`（語と定義） |
-| `Block.Alignment` | `AlignDefault`、`AlignLeft`、`AlignCenter`、`AlignRight` |
-| `Block.Table` | `Table { aligns :: List Alignment, widths :: List ColumnWidth, caption :: Maybe Inlines, nonumber :: Bool, style :: Maybe String, header :: List Inlines, rows :: List (List Inlines) }`（[docs/adr/0262](../adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)） |
-| `Block.ColumnWidth` | `ColumnAuto`、`ColumnZw Rat`、`ColumnAbs Nat`（sp）、`ColumnPercent Rat` |
-| `Block.Code` | `Code { lang :: Maybe String, numbers :: Maybe Bool, file :: Maybe String, caption :: Maybe Inlines, diff :: Bool, lines :: List CodeLine, nonumber :: Bool }` |
-| `Block.CodeLine` | `CodeLine { text :: String, number :: Maybe Nat, mark :: Maybe DiffMark, highlight :: Bool, callouts :: List Nat }` |
-| `Block.DiffMark` | `Added`、`Removed`、`Unchanged` |
-| `Block.Figure` | `Figure { source :: FigureSource, web :: Maybe String, alt :: String, wrap :: Maybe Wrap, width :: Maybe String, caption :: Blocks, page :: Maybe Nat, rotate :: Bool, nonumber :: Bool }` |
-| `Block.FigureSource` | `FigureFile String`、`FigureTikz (List LocatedText) (Maybe LocatedText)`（[root ADR 0701](../adr/0701-carry-tikz-source-in-the-figure-ir.md)） |
-| `Block.LocatedText` | `LocatedText { span :: Span, text :: String }` |
-| `Block.Wrap` | `WrapStart`、`WrapEnd` |
-| `Block.Channel` | `TocOutput Nat`、`IndexOutput`、`BibliographyOutput`、`CustomOutput String (Maybe String)` |
-| `Block.BreakKind` | `BreakPage`、`BreakRecto`、`BreakVerso`、`BreakColumn` |
-| `Block.PageControl` | `NoBreak`、`NoBreakLines Nat`、`NeedLines Nat`、`AdjustLines Int`、`ColumnSwitch (Maybe String)`（[root ADR 0717](../adr/0717-switch-the-column-layout-in-the-manuscript.md)） |
+| `Inline` | `Text String`、`Ruby RubyAnnotation`、`Kenten (Maybe KentenShape) Inlines`、`Color Symbol Inlines`、`CharStyle Symbol Inlines`、`Tcy TcyContent`、`Warichu String`、`Upright String`（[root ADR 0380](../adr/0380-extended-japanese-composition.md)）、`Number Rat (Maybe NumberStyle)`、`Ref RefKind String`、`Deferred Deferred`、`Note Blocks`、`Sidenote Blocks`（本文は段落の並び。[docs/adr/0263](../adr/0263-notes-with-more-than-one-paragraph.md)）、`Endnote Blocks`（章末の注。[root ADR 0412](../adr/0412-a-separate-channel-for-endnotes.md)）、`IndexMark (List Inlines) (List String) IndexKind`（[docs/adr/0265](../adr/0265-index-cross-references-page-ranges-and-section-headings.md)。`IndexKind` は `IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee SeeKind (List String)`、`SeeKind` は `SeeAuto`、`SeeOnly`、`SeeAlso`）、`Cite (List CiteItem)`（[docs/adr/0266](../adr/0266-citation-locators-and-multiple-keys.md)。`CiteItem String (Maybe Locator) Inlines Inlines` はキー、位置、前置き、後置き、`CiteYearItem` は同じ欄で年だけを出す引用、`Locator String LocatorValue` は CSL の位置の種類の語と値、`LocatorValue` は `LocNumber Nat`、`LocRange Nat Nat`、`LocText String`）、`ProofComment String`、`LineBreak`、`Aki AkiAmount`、`ChannelItem String (Maybe String) (Maybe String) Inlines`、`Link String Inlines`（[docs/adr/0182](../adr/0182-external-links.md)）、`Lang String Inlines`（[docs/adr/0187](../adr/0187-inline-language-switch.md)。組み込みの `plain` は中の文字を返す）、`Fill`、`Distribute AkiAmount Inlines`（[root ADR 0491](../adr/0491-fill-distribute-and-distributed-alignment.md)。幅と語句。組み込みの `plain` は語句の文字を返す）、`Unit (Maybe Symbol) UnitClass UnitVertical (Maybe String) String`（一塊のインライン。フォントの役割、外から見た文字の種類、縦組みでの向き、読み、文字列。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)。組み込みの `plain` は文字列を返す）、`QuoteMark QuoteSide String`（`[q]` が置いた、括弧でも両用の文字でもない引用符。PDF では開きを始め括弧類、閉じを終わり括弧類として組む。[root ADR 0631](../adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)。組み込みの `plain` は文字列を返す）、`JoinLeft`、`JoinUp`（表のセルの結合の印。表のセルのただ一つのインラインのときだけ受け付ける。[root ADR 0636](../adr/0636-join-table-cells-and-break-lines-in-cells.md)。組み込みの `plain` は空の文字列を返す）、`TikzInline String (List LocatedText) (Maybe LocatedText)`（行の中の TikZ の図。代替文字列、中身、引数。[root ADR 0786](../adr/0786-place-tikz-pictures-in-lines.md)。組み込みの `plain` は代替文字列を返す）、`Kern Rat`、`VariationGlyph String String`、`DirectCid Nat Symbol String String`、`OpenTypeFeatures (List String) Inlines`、`FontAxes (Maybe String) (List FontAxis) Inlines`、`HideInline AkiAmount`、`FontFallback (List FontFallbackRole) Inlines`、`Outlined Inlines`、`MathInline String MathExpr`、`DisplayMath (Maybe String) String String (List MathRow)`。ほかに、`inline::at`、`inline::inherit`、`inline::call` と diagnostic を出す関数が返す印の `InlineAt`、`InlineInherit`、`HostCall`、`HostDiag` があり、Golem が意味論 IR に写すときに取り除く |
+| `QuoteSide` | `QuoteOpening`（開きの引用符）、`QuoteClosing`（閉じの引用符）（[root ADR 0631](../adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)） |
+| `UnitClass` | `UnitIdeograph`（和文の一字と同じ）、`UnitWestern`（欧文の一語と同じ） |
+| `UnitVertical` | `UnitSideways`（横組みで組み、時計回りに 90 度回す）、`UnitUpright`（文字ごとの向きの規則に従う） |
+| `RubyAnnotation` | `RubyAnnotation Inlines String (Maybe String)`（親文字、読み、反対側の読み。[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。ルビの個別指定は、入力のルビをそのまま返すと引き継ぐ。ルビを新しく作ると既定の個別指定になる（[Golem ADR 0379](../adr/0379-extended-ruby-placement.md)） |
+| `TcyContent` | `TcyLiteral String`、`TcyNumber Rat` |
+| `KentenShape` | `Sesame`、`OpenSesame`、`Dot`、`OpenDot`、`Circle`、`OpenCircle`、`DoubleCircle`、`OpenDoubleCircle`、`Triangle`、`OpenTriangle` |
+| `FontAxis`、`FontFallbackRole` | `FontAxis String Rat`、`FontFallbackRole String Symbol` |
+| `MathExpr` | `MathAtom String`、`MathSeq (List MathExpr)`、`MathOp String (List MathExpr)`、`MathScript MathExpr (Maybe MathExpr) (Maybe MathExpr)`、`MathMatrix String (List (List MathExpr))` |
+| `NumberStyle` | `Kanji`、`KanjiDigits`、`TateChuYoko` |
+| `RefKind` | `RefNumber`、`RefTitle`、`RefPage`、`RefNumberFull`、`RefNumberBare`（終わりの二つは `[ref-number]` の `form=full` と `form=bare`。[root ADR 0851](../adr/0851-refer-to-numbers-as-their-formats-write-them.md)） |
+| `AkiAmount` | `Zw Rat`、`Sp Nat` |
+| `Deferred` | `Opaque Nat`（遅延した式の添字。関数は作らず、受け取った値をそのまま返す） |
+| `InlineSpan` | `InlineSpan String Int Int`、`BlockSpan String`、`SpanOpaque`（`inline::spanOf` と `block::spanOf` が作る、ソースの範囲を指す値。`SpanOpaque` は範囲の無いことを表す。[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
+| `Arg` | `Word String`、`Keyword String String`（`inline::call` に渡す語の位置引数と、語のキーワード引数。[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
+| `Block` | `Paragraph (Maybe Symbol) Inlines`、`KeyedParagraph Symbol (List StyleKey) Inlines`（キーのある段落スタイルの段落。[Golem ADR 0467](../adr/0467-override-paragraph-style-keys-with-style-arguments.md)）、`Heading Nat HeadingAttrs Inlines`、`BulletList (List ListItem)`、`OrderedList (List ListItem)`、`DefList (List DefGroup)`、`TableBlock Table`、`KeyedTableBlock Table (List StyleKey)`（セルの段落スタイルがキーを持つ表）、`CodeBlock Code`、`FigureBlock Figure`、`ChannelOutput Channel`、`ForcedBreak BreakKind`、`PageControl PageControl`、`BlankLines Nat`、`Separator Symbol`、`TextArtBlock (List String) (Maybe Symbol) (Maybe String) Rat`（文字で描いた絵。行、フォントの役割、読み、縮める倍率の下限。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）、`FrameBlock Symbol (List Block)`、`QuoteBlock (List Block)`、`TocBlock Nat (List Block)`（手で組んだ目次。深さと、空でない本体。[root ADR 0850](../adr/0850-check-and-tag-hand-set-tables-of-contents.md)）、`MathBlock String String (List MathRow)`、`TheoremBlock String TheoremHead Inlines`、`KeyedTheoremBlock String (List StyleKey) TheoremHead Inlines`、`PathBlock PathRef`、`MasterBlock Symbol`、`HideBlock (Maybe AkiAmount) AkiAmount`、`HidePage Nat AkiAmount AkiAmount AkiAmount AkiAmount`。ほかに、`block::inherit` が返す印の `BlockInherit` がある |
+| `PathRef` | `PathNumber Nat`、`PathDeclared String String String (Maybe Symbol)`、`PathPainted String String String (Maybe Symbol) Fill` |
+| `Fill` | `SolidFill Symbol`、`GradientFill Symbol` |
+| `MathRow` | `MathRow { source :: String, cells :: List MathExpr, numbered :: Bool, tag :: Maybe String, label :: Maybe String }` |
+| `TheoremHead` | `TheoremHead { name :: String, number :: Maybe String, qed :: Bool }` |
+| `StyleKey` | `StyleKey String StyleValue`（段落スタイルのキーと値。キーの名前の順に並ぶ） |
+| `StyleValue` | `StyleWord String`、`StyleString String`（書いたとおりの語か文字列） |
+| `HeadingAttrs` | `HeadingAttrs { tocTitle :: Maybe Inlines, number :: Maybe Nat, nonumber :: Bool, notoc :: Bool }` |
+| `ListItem` | `ListItem (Maybe Nat) (List Block)`（番号と中身） |
+| `DefGroup` | `DefGroup (List Inlines) (List Blocks)`（語と定義） |
+| `Alignment` | `AlignDefault`、`AlignLeft`、`AlignCenter`、`AlignRight` |
+| `Table` | `Table { aligns :: List Alignment, widths :: List ColumnWidth, caption :: Maybe Inlines, nonumber :: Bool, style :: Maybe Symbol, header :: List Inlines, rows :: List (List Inlines) }`（[docs/adr/0262](../adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)） |
+| `ColumnWidth` | `ColumnAuto`、`ColumnZw Rat`、`ColumnAbs Nat`（sp）、`ColumnPercent Rat` |
+| `Code` | `Code { lang :: Maybe String, numbers :: Maybe Bool, file :: Maybe String, caption :: Maybe Inlines, diff :: Bool, lines :: List CodeLine, nonumber :: Bool }` |
+| `CodeLine` | `CodeLine { text :: String, number :: Maybe Nat, mark :: Maybe DiffMark, highlight :: Bool, callouts :: List Nat }` |
+| `DiffMark` | `Added`、`Removed`、`Unchanged` |
+| `Figure` | `Figure { source :: FigureSource, web :: Maybe String, alt :: String, wrap :: Maybe Wrap, width :: Maybe String, caption :: Blocks, page :: Maybe Nat, rotate :: Bool, nonumber :: Bool }` |
+| `FigureSource` | `FigureFile String`、`FigureTikz (List LocatedText) (Maybe LocatedText)`（[root ADR 0701](../adr/0701-carry-tikz-source-in-the-figure-ir.md)） |
+| `LocatedText` | `LocatedText { span :: Span, text :: String }`。`Span` は `Span { file :: Nat, start :: Nat, end :: Nat }` |
+| `Wrap` | `WrapStart`、`WrapEnd` |
+| `Channel` | `TocOutput Nat`、`IndexOutput`、`BibliographyOutput`、`CustomOutput String (Maybe String)` |
+| `BreakKind` | `BreakPage`、`BreakRecto`、`BreakVerso`、`BreakColumn` |
+| `PageControl` | `NoBreak`、`NoBreakLines Nat`、`NeedLines Nat`、`AdjustLines Int`、`ColumnSwitch (Maybe String)`（[root ADR 0717](../adr/0717-switch-the-column-layout-in-the-manuscript.md)） |
 
-ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の注の本文はインラインの列なので、`Inlines` にした。
-
-`Block.Separator String` は、原稿の `---` や `@separator 名前` と同じ名前付き区切りを作る（[root ADR 0398](../adr/0398-styled-separators-in-manuscripts.md)）。
+`Separator Symbol` は、原稿の `---` や `@separator 名前` と同じ名前付き区切りを作る（[root ADR 0398](../adr/0398-styled-separators-in-manuscripts.md)）。
 通常の公開ブロック関数は従来どおり `BlankLines` を返せない。
 `[separators.名前]` の `function` と `command` で指定した区切り関数だけは、返す列の最上位に `BlankLines` を置ける。
 区切り関数の返す列が空でもよいが、入れ子の `BlankLines` と、深さによらず `Separator` は拒否する。
@@ -266,30 +267,31 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 
 | 関数 | 型 | 中身 |
 | --- | --- | --- |
-| `Inline.text` | `String -> Inlines` | テキスト |
-| `Inline.ruby` | `String -> Inlines -> Inlines` | 読みと親文字のルビ。原稿の `[ruby 読み: 親文字]` と同じ順に受け取る（[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)） |
-| `Inline.style` | `String -> Inlines -> Inlines` | 文字スタイル |
-| `Inline.color` | `String -> Inlines -> Inlines` | 色 |
-| `Inline.kenten` | `Inlines -> Inlines` | 既定の形の圏点 |
-| `Inline.tcy` | `String -> Inlines` | 縦中横 |
-| `Inline.note` | `Inlines -> Inlines` | 本文を段落スタイルのない段落一つとする脚注 |
-| `Inline.unknownEmojiShortcode` | `String -> Inlines` | 文字列をそのままテキストにして返し、呼び出しの位置に警告 G02348 を一つ出す（下の「diagnostic を出す組み込み」） |
-| `Inline.unknownEmojiShortcodeAt` | `Inline.Span -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02348 を一つ出す（下の「diagnostic を出す組み込み」） |
-| `Inline.malformedNumberSugar` | `Inline.Span -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02350 を一つ出す（下の「diagnostic を出す組み込み」） |
-| `Inline.malformedRubySugar` | `Inline.Span -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02351 を一つ出す（下の「diagnostic を出す組み込み」） |
-| `Inline.unknownKunojiArgument` | `String -> Inlines` | 何も返さず、呼び出しの位置にエラー G02352 を一つ出す（下の「diagnostic を出す組み込み」） |
-| `Inline.plain` | `Inlines -> String` | テキスト、ルビの親文字、圏点と色と文字スタイルの中身、縦中横、割注、正立欧文、数をつないだ文字列 |
-| `Block.paragraph` | `Inlines -> Blocks` | 段落 |
-| `Block.styled` | `String -> Inlines -> Blocks` | 段落スタイルを付けた段落 |
-| `Block.separator` | `String -> Blocks` | 名前を持つ区切りのブロック |
-| `Block.bullets`、`Block.numbered` | `List Blocks -> Blocks` | 箇条書き、番号付きリスト |
-| `Block.table` | `List Inlines -> List (List Inlines) -> Blocks` | 見出しの行と本体の行の表 |
-| `Block.definitions` | `List (Inlines, Blocks) -> Blocks` | 定義リスト |
-| `Inline.spanOf` | `Inline.Inline -> Nat -> Nat -> Inline.Span` | 地の文の `s` 文字めから `e` 文字めの手前までの文字の、原稿の範囲（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
-| `Block.spanOf` | `Block.Block -> Inline.Span` | ブロックの原稿の範囲 |
-| `Inline.at`、`Block.at` | `Inline.Span -> Inline.Inline -> Inline.Inline`、`Inline.Span -> Block.Block -> Block.Block` | ノードに範囲を与える |
-| `Inline.inherit`、`Block.inherit` | `Inline.Inline -> Inline.Inline -> Inline.Inline`、`Block.Block -> Block.Block -> Block.Block` | 二つめのノードに、一つめのノードの隠れた欄を付ける（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
-| `Inline.call` | `Inline.Span -> String -> List Inline.Arg -> <command> Inlines` | インラインのコマンドをフィルタからその場で呼ぶ（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
+| `inline::text` | `String -> Inlines` | テキスト |
+| `inline::ruby` | `String -> Inlines -> Inlines` | 読みと親文字のルビ。原稿の `[ruby 読み: 親文字]` と同じ順に受け取る（[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)） |
+| `inline::style` | `Symbol -> Inlines -> Inlines` | 文字スタイル |
+| `inline::color` | `Symbol -> Inlines -> Inlines` | 色 |
+| `inline::kenten` | `Inlines -> Inlines` | 既定の形の圏点 |
+| `inline::tcy` | `String -> Inlines` | 縦中横 |
+| `inline::note` | `Inlines -> Inlines` | 本文を段落スタイルのない段落一つとする脚注 |
+| `inline::unknownEmojiShortcode` | `String -> <GolemInline> Inlines` | 文字列をそのままテキストにして返し、呼び出しの位置に警告 G02348 を一つ出す（下の「diagnostic を出す組み込み」） |
+| `inline::unknownEmojiShortcodeAt` | `InlineSpan -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02348 を一つ出す（下の「diagnostic を出す組み込み」） |
+| `inline::malformedNumberSugar` | `InlineSpan -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02350 を一つ出す（下の「diagnostic を出す組み込み」） |
+| `inline::malformedRubySugar` | `InlineSpan -> String -> Inlines` | 文字列をそのままテキストにして返し、渡された範囲に警告 G02351 を一つ出す（下の「diagnostic を出す組み込み」） |
+| `inline::unknownKunojiArgument` | `String -> <GolemInline> Inlines` | 何も返さず、呼び出しの位置にエラー G02352 を一つ出す（下の「diagnostic を出す組み込み」） |
+| `inline::plain` | `Inlines -> String` | テキスト、ルビの親文字、圏点と色と文字スタイルの中身、縦中横、割注、正立欧文、数をつないだ文字列 |
+| `block::paragraph` | `Inlines -> Blocks` | 段落 |
+| `block::styled` | `Symbol -> Inlines -> Blocks` | 段落スタイルを付けた段落 |
+| `block::separator` | `Symbol -> Blocks` | 名前を持つ区切りのブロック |
+| `block::bullets`、`block::numbered` | `List Blocks -> Blocks` | 箇条書き、番号付きリスト |
+| `block::table` | `List Inlines -> List (List Inlines) -> Blocks` | 見出しの行と本体の行の表 |
+| `block::definitions` | `List (Inlines, Blocks) -> Blocks` | 定義リスト |
+| `block::walkBlocks` | `forall e. (Inline -> String -> <\| e> (Maybe Inlines)) -> Blocks -> <\| e> Blocks` | ブロックの中の地の文ごとに関数を呼び、`Just` の返したインラインに替える |
+| `inline::spanOf` | `Inline -> Int -> Int -> InlineSpan` | 地の文の `s` 文字めから `e` 文字めの手前までの文字の、原稿の範囲（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
+| `block::spanOf` | `Block -> InlineSpan` | ブロックの原稿の範囲 |
+| `inline::at`、`block::at` | `InlineSpan -> Inline -> Inline`、`InlineSpan -> Block -> Block` | ノードに範囲を与える |
+| `inline::inherit`、`block::inherit` | `Inline -> Inline -> Inline`、`Block -> Block -> Block` | 二つめのノードに、一つめのノードの隠れた欄を付ける（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
+| `inline::call` | `InlineSpan -> String -> List Arg -> <GolemCommand> Inlines` | インラインのコマンドをフィルタからその場で呼ぶ（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
 | `Symbol.name` | `Symbol -> String` | 記号を意味論 IR に保存するときの名前（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
 
 値の中のソースの位置、ブロックのラベルと言語（[docs/adr/0187](../adr/0187-inline-language-switch.md)）、注の番号とラベル（[root ADR 0422](../adr/0422-references-to-notes.md)）、遅延した式は、データ型の欄に出さない（`Golem.Emet.IR`）。
@@ -300,129 +302,84 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 関数が作ったブロックは言語を持たず、外のブロックの言語を受け継ぐ。
 ただし、`Separator` は言語を持てず、外の `@lang` により言語が付いた結果は不正な IR として拒否する。
 `style.toml` の区切り関数として呼ぶ場合は、言語のない最上位の結果として展開する。
-`Inline.Deferred` のコンストラクタ `Opaque` は利用者に見せず、値は遅延した式の添字である。
-
-`Span` は、原稿の範囲を Emet の値として扱うための型である（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
-`Inline.spanOf t s e` は、地の文 `t` の出どころの表を引き、`s` 文字めから `e` 文字めの手前までを覆う最小の原稿の範囲を返す。
-`s` と `e` が等しいときの長さ 0 の範囲、`t` が地の文でないとき、`t` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）の値は、仕様書の「[位置の値 `Span`](../specifications.md#位置の値-span)」の節で定める。
+`InlineSpan` は、原稿の範囲を Emet の値として扱うための型である（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+`inline::spanOf t s e` は、地の文 `t` の出どころの表を引き、`s` 文字めから `e` 文字めの手前までを覆う最小の原稿の範囲を返す。
+`s` と `e` が等しいときの長さ 0 の範囲、`t` が地の文でないとき、`t` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）の値は、仕様書の「[位置の値 `InlineSpan`](../specifications.md#位置の値-inlinespan)」の節で定める。
 `e` が地の文の長さを超えるときと、`s` が `e` より大きいときは、G02355 のエラーとし、評価を止める。
 主の位置は `spanOf` を呼んだ式の `.emet` の範囲で、`t` が原稿の位置を持つときは、それを副の位置に置く。
-`Block.spanOf` はブロックの原稿の位置を返し、持たないときは空の Span を返す。
-`Inline.at` と `Block.at` は、ノードの原稿の位置を与えた `Span` にして返す。
-空の Span を与えたときは、ノードをそのまま返す。
+`block::spanOf` はブロックの原稿の位置を返し、持たないときは空の範囲を返す。
+`inline::at` と `block::at` は、ノードの原稿の位置を与えた範囲にして返す。
+空の範囲を与えたときは、ノードをそのまま返す。
 
 `inherit old new` は、`old` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）は `new` を返す。
 `old` と `new` のコンストラクタが違うときは、G02353 のエラーを `old` の位置に出し、`new` を返す。
 それ以外のときは、`new` の宣言の欄の後ろに、`old` の隠れた欄（添字と構成の位置）を付けて返す。
 地の文どうしで文字列が違うときは、`old` の原稿の範囲を与えた印（`at` と同じもの）を足し、`new` の文字列の全体をその範囲に写す。
 
-`Inline.call` の評価の文脈、残す状態と捨てる状態、G02354 は、仕様書の「[フィルタからのコマンドの呼び出し `Inline.call`](../specifications.md#フィルタからのコマンドの呼び出し-inlinecall)」の節で定める。
-評価器は、`Inline.call` を、呼び出し側が渡すハンドラ（`Calls`）で評価する。
-ハンドラはフィルタを当てるとき（`callFunctionFiltered`）にだけ渡り、ほかの文脈で呼んだときは E05109 とする。
-ハンドラが返した手数はフィルタの手数に足し、残りの手数を超えれば手数の上限（E04100）で止める。
+`inline::call` の評価の文脈、残す状態と捨てる状態、G02354 は、仕様書の「[フィルタからのコマンドの呼び出し `inline::call`](../specifications.md#フィルタからのコマンドの呼び出し-inlinecall)」の節で定める。
+`inline::call` は、エフェクト `GolemCommand` を起こし、コマンドの呼び出しを表す印 `HostCall` を返す。
+コマンドは、ファイルのフィルタの出力を意味論 IR に戻すときに呼ぶ。
+ほかの種類の関数が `HostCall` を返せば、E06104 とする。
 
-組み込みのモジュール `Symbol` は `Symbol.name` だけを持つ。
-`Symbol` は組み込みの型とモジュールの名前なので、利用者の型とコンストラクタの名前に使えない（E02104）。
+組み込みのモジュール `Symbol` は、記号を文字列にする `Symbol.name` と、文字列を記号にする `Symbol.fromString` を持つ。
 
-高階の関数は、渡された関数の要求をそのまま自分の要求にする型を持つ（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)）。
-Golem のライブラリのモジュール `File` は `File.read` だけを持つ。
-`File.read` の型は引数の文字列のリテラルで決まるので、検査器が特別に扱う（「要求」の節）。
-`File` は組み込みのモジュールの名前なので、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
+Golem のライブラリのモジュール `golem::file` は `file::read :: String -> <GolemFile> String` だけを持つ。
+引数は普通の文字列で、リテラルに限らない。
 
-Golem のライブラリのモジュール `Setting` は、本の設定を読む型と値を持つ（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+Golem のライブラリのモジュール `golem::setting` は、本の設定を読む型と関数を持つ（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
 
 ```haskell
 pub data WritingMode = Horizontal | Vertical
-pub data VerticalNumbers = Kanji | KanjiDigits | Tcy | Auto | AutoDigits
-pub writingMode :: <setting "writing-mode"> WritingMode
-pub verticalNumbers :: <setting "vertical-numbers"> VerticalNumbers
+pub data VerticalNumbers = SettingKanji | SettingKanjiDigits | SettingTcy | SettingAuto | SettingAutoDigits
+pub writingMode :: Unit -> <GolemSetting> WritingMode
+pub verticalNumbers :: Unit -> <GolemSetting> VerticalNumbers
 ```
 
-`writingMode` と `verticalNumbers` は引数の無いプリミティブで、参照したときに要求が生じる。
-評価器は、参照した位置で、ハンドラの欄 `handleSettings`（`BookSettings`）の値を、`-` で区切った語の頭を大文字にしてつないだコンストラクタにして返す（`kanji-digits` は `KanjiDigits`）。
+二つの関数は、ハンドラの欄 `handleSettings`（`BookSettings`）の値を、対応する構築子にして返す。
+`kanji-digits` は `SettingKanjiDigits` になる。
 欄は `Handlers` の必須の欄で、値の無いハンドラは作れない。
-`noHandlers` と REPL の評価は、組み込みの既定 `defaultBookSettings`（`horizontal` と `kanji`）を持つ。
+`noHandlers` は、組み込みの既定 `defaultBookSettings`（`horizontal` と `kanji`）を持つ。
 golem-evaluate は、`golem build`、`golem check`、LSP では `style.toml` から、`golem svg` では `--style` のファイルか組み込みの設定から、プラグインの本の文脈（`hostContext`）と同じ値を作って渡す。
-同梱の命令は、`setting` を要求できない（`permits` が拒む）。
 
 ### diagnostic を出す組み込み
 
 文字列を受けて一つの決まったコードの diagnostic を出し、評価を止めない組み込みの関数は、次の五つである。
-`inherit` の G02353 と `Inline.call` の G02354 も評価を止めないが、上の節で扱う。
+`inherit` の G02353 と `inline::call` の G02354 も評価を止めないが、上の節で扱う。
 関数ごとに出すコードを一つに決めてある。
 初めの四つは警告を出し、文字列をそのままテキストにして返す。
-`Inline.unknownKunojiArgument` はエラーを出し、何も返さない。
+`inline::unknownKunojiArgument` はエラーを出し、何も返さない。
 エラーでも評価は止めず、ほかの箇所の diagnostic も同じ実行で報告する。
 
 | 関数 | diagnostic | 使うところ |
 | --- | --- | --- |
-| `Inline.unknownEmojiShortcode` | G02348 | 絵文字の短縮名の命令（`extensions/emoji.emet`）が、表に無い短縮名を `:名前:` のまま返す（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)） |
-| `Inline.unknownEmojiShortcodeAt` | G02348 | 絵文字の糖衣構文のフィルタ（`extensions/emoji-sugar.emet`）が、表に無い短縮名を `:名前:` のまま返す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
-| `Inline.malformedNumberSugar` | G02350 | 数の糖衣構文のフィルタ（`extensions/number-sugar.emet`）が、形の合わない記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
-| `Inline.malformedRubySugar` | G02351 | ルビの糖衣構文のフィルタ（`extensions/ruby-sugar.emet`）が、親文字か読みの無い記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
-| `Inline.unknownKunojiArgument` | G02352（エラー） | くの字点の命令（`extensions/kunoji.emet`）が、`voiced` でない位置引数を受けて何も返さない（[root ADR 0604](../adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)） |
+| `inline::unknownEmojiShortcode` | G02348 | 絵文字の短縮名の命令（`extensions/emoji.emet`）が、表に無い短縮名を `:名前:` のまま返す（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)） |
+| `inline::unknownEmojiShortcodeAt` | G02348 | 絵文字の糖衣構文のフィルタ（`extensions/emoji-sugar.emet`）が、表に無い短縮名を `:名前:` のまま返す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)） |
+| `inline::malformedNumberSugar` | G02350 | 数の糖衣構文のフィルタ（`extensions/number-sugar.emet`）が、形の合わない記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
+| `inline::malformedRubySugar` | G02351 | ルビの糖衣構文のフィルタ（`extensions/ruby-sugar.emet`）が、親文字か読みの無い記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
+| `inline::unknownKunojiArgument` | G02352（エラー） | くの字点の命令（`extensions/kunoji.emet`）が、`voiced` でない位置引数を受けて何も返さない（[root ADR 0604](../adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)） |
 
-これらの関数は要求を持たず、ドライバの作用も使わないので、型の上では純粋な関数である。
-評価器は、呼び出しのたびに diagnostic を一つ集め、関数の呼び出しの結果とともに返す（命令では `evalCallWarned`、フィルタでは `evalCallFiltered`）。
-`Span` を取らない二つ（`Inline.unknownEmojiShortcode` と `Inline.unknownKunojiArgument`）の diagnostic の位置は、`.gm` の命令から呼んだときはその命令の位置、`[[filters]]` のフィルタから呼んだときはフィルタを当てたファイルの先頭である。
-`Span` を取る三つは、渡された範囲に diagnostic を出し、空の Span のときは、組み込みを呼んだ式の `.emet` の範囲に出す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
-フィルタは、記法を書いた範囲を `Inline.spanOf` で求めて渡す。
+範囲を取らない二つは、エフェクト `GolemInline` を持つ。
+範囲を取る三つは、diagnostic を表す印 `HostDiag` を返す純粋な関数である。
+評価器は、呼び出しのたびに diagnostic を一つ集め、関数の呼び出しの結果とともに返す。
+範囲を取らない二つ（`inline::unknownEmojiShortcode` と `inline::unknownKunojiArgument`）の diagnostic の位置は、`.gm` の命令から呼んだときはその命令の位置、`[[filters]]` のフィルタから呼んだときはフィルタを当てたファイルの先頭である。
+範囲を取る三つは、渡された範囲に diagnostic を出し、空の範囲のときは、組み込みを呼んだ式の `.emet` の範囲に出す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+フィルタは、記法を書いた範囲を `inline::spanOf` で求めて渡す。
 呼び出しが誤りで止まったときも、止まるまでに集めた diagnostic を報告する。
 `.gm` の評価は、インラインとブロックの命令を呼ぶたびに、その呼び出しで集めた diagnostic をすべて報告する。
 
 ## 要求
 
-関数の要求（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)）は、型 `TF` の矢印ごとの列（`Row`）として持つ。
-列は要求の集合と、開いた列の変数からなる。
-列の変数は型の変数と同じ番号の空間を使い、一つの番号は型か列のどちらか一方の変数である。
-シグネチャで同じ名前を型の変数と列の変数の両方に使えば E02114 とする。
-型の別名とデータ型の定義には、列の変数を書けない（E02114）。
-型の別名とデータ型の引数は型であり、列を当てる手段がないためである。
-`::` の直後の列は、スキームの「参照したときの列」として持つ。
+関数の要求（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)）は、シグネチャの結果の型の前に、エフェクトの列で書く。
+列の規則と型の検査は `tett23/emet` が行い、足りないエフェクトを `emet/E04001` とする。
+利用者が書けるエフェクトとその使い方は、仕様書の「[関数の要求](../specifications.md#関数の要求)」で定める。
 
-要求の記法の誤りは、シグネチャごとにまとめて出す。
+golem-emet は、読み込んだ `.emet` のソースを調べて、`file::read` にリテラルで書いたパスを集める（`embedProgramRequirements`）。
+リテラルでない引数のパスは、集めない。
+golem-evaluate は、集めたパスを正規化して `manifest.toml` の `[functions.requires]` と突き合わせ、無いものを E05104 とする。
+`GolemCommand` と `GolemSetting` は、E05104 の対象にしない。
+golem-evaluate は、`setting` の関数を使う `.emet` があるときに、`style.toml` を評価が読むファイルに加える。
 
-- 一覧にない種類（E05100）は、シグネチャの中のすべてを一つの diagnostic に並べる。位置は最初のものである。
-- `file` にパスが一つでない（`<file>`、`<file "a" "b">`）ものは E02114 とする。要求の列の形の誤りは、E02114 一つにまとめる（[root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-- パスは `Golem.Emet.Path` で字面のまま正規化し、絶対パス、URL、ルートの外は G03003 とする。シンボリックリンクの解決は、ファイルを読む golem-driver が行う。
-- 一つの列の同じ要求は E05102、大文字と小文字だけが違う二つのパスは G03004 とする。
-- `command` は引数を取らない。引数を書いたもの（`<command "a">`）は E02114 とする。
-- `setting` は名前を文字列で一つ取る。名前が一つでない（`<setting>`、`<setting "a" "b">`）ものは E02114 とする。名前が `writing-mode` と `vertical-numbers` のどちらでもなければ、要求ごとにその位置に E05111「知らない設定の名前です: <名前>（読める設定: vertical-numbers、writing-mode）」を出し、E05100 は出さない。名前の誤った要求は、列に入れない。
-
-要求の種類は `file`、`command`、`setting` の三つである。
-`setting` は本の設定を読む要求で（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）、二つの要求は種類と名前がどちらも等しいときに同じである。
-`setting` は、関数の種類の語によらずどの関数も持てる。
-`command` は `Inline.call` の要求で、ハンドラはフィルタを当てるときにだけ golem-driver が渡す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
-`pub inline`、`pub block`、`pub fn` の関数の型が `command` を持つときは、E05110 をシグネチャのその要求の位置に出す。
-これらの関数は `.gm` から呼ばれ、そこには `command` のハンドラが無いためである。
-`pub filter` の関数と、種類の語の無い関数には出さない。
-
-検査は次のとおりである。
-
-- 本体の列（等式の引数の数を n として、n 個目の矢印の列。n が 0 なら `::` の直後の列）を、本体を検査するあいだの「囲む列」とする。
-- 矢印を一つ適用するたびに、その矢印の列が囲む列に含まれるという制約（`KRow`）を出す。引数のない関数と、値の `where` の束縛を名前で参照したときは、その参照の列について同じ制約を出す。部分適用は、本体の矢印まで適用しないので、要求を持たない。
-- `File.read` の引数が文字列のリテラルなら、そのパスの `file` を要求する呼び出しとし、型を `String` とする。リテラルでない引数と、`File.read` を値として使うことは E05107 とする。核の形では、パスを正規化した文字列にする。
-- 関数を、関数の型を求める位置に渡すときは、渡す関数の列が求める型の列に含まれればよい（要求の少ない関数を渡せる）。含まれなければ E02101 とする。引数と結果の型は単一化する。
-- 本体の前の矢印と、n が 1 以上のときの `::` の直後に書いた列は E05106 とする。型の別名から来た列も同じで、そのときの位置はシグネチャの型である。
-- `where` の束縛は、シグネチャがあればその本体の列を囲む列とする。なければ新しい列の変数を囲む列とし、推論した列の変数は型の変数と同じく汎化する。
-
-解く段は、列の単一化と包含を次のように扱う。
-
-- 二つの列を等しくするときは、片方にない要求を、もう片方の変数に入れる。変数のない列とシグネチャの変数（固い変数）は、何も受け取らない。
-- 包含の制約では、囲む列にない要求を、囲む列の変数に入れる。変数がなければ、呼び出しなら E05101、関数の型の比較なら E02101 とする。呼び出しの列の変数がまだ決まらなければ、制約を待たせる。
-- ほかに決められる制約がなくなったら、待っている包含の制約の一つに既定を当てる。囲む列の変数は呼び出しの列の変数を受け取り、変数のない列に入る呼び出しの列の変数は空の列になる。この既定は `where` を汎化する前にも当てる。
-
-E05108（情報）は、最上位の関数の本体の列が閉じているときに、等式の中のどの呼び出しの列にも現れない要求について出す。
-位置は書いた要求で、別名から来た要求ならシグネチャである。
-`where` の束縛のシグネチャには出さない。
-束縛の制約は汎化の時点で解き終わっておらず、本体が使うかどうかを決められないためである。
-
-`Program` は、すべての `.emet` の最上位と `where` のシグネチャに書いた `file` の要求を、書いた位置とともに持つ（`programRequirements`）。
-golem-driver は、これを `manifest.toml` の `[functions.requires]` と突き合わせて E05104 を出す。
-`command` の要求は `programRequirements` に入れず、E05104 の対象にしない。
-名前の正しい `setting` の要求は、書いた位置とともに `programRequirements` に入れる。
-golem-evaluate は、これがあるときに `style.toml` を評価が読むファイルに加える。
-E05104 の対象は `file` だけである。
+E05108（情報）は、公開の関数のシグネチャに `GolemFile` があり、集めたパスが一つも無いときに、関数の宣言に出す。
 
 ## 評価
 
@@ -496,11 +453,11 @@ wasm32 の `Int` は 32 ビットなので、`Int` で数えると、ネイテ�
 
 呼び出しの上限は、その呼び出しの評価に渡した手数の上限である。
 コマンドと式の関数と区切りの定義では 100,000,000（`stepLimit`）、フィルタでは `filterFuel` の値である。
-ほかの評価の中から利用者のコマンドを呼ぶとき、つまり Golem に同梱した Emet の組み込み命令の中から呼ぶときと、フィルタが `Inline.call` で呼ぶときは、呼ぶ時点の呼び出し元の残りの手数が上限になる。
+ほかの評価の中から利用者のコマンドを呼ぶとき、つまり Golem に同梱した Emet の組み込み命令の中から呼ぶときと、フィルタが `inline::call` で呼ぶときは、呼ぶ時点の呼び出し元の残りの手数が上限になる。
 比べる相手は、この呼び出しの評価で使った手数を上限から引いた残りではなく、上限そのものである。
 延べの大きさは手数に足さず、`evalCallCounted` などが返す手数は変わらない。
 
-値を返す経路は、インラインのコマンド、ブロックコマンド（図を返すものを含む）、区切りの定義、式の関数（`pub fn`）、フィルタの五つであり、どれも同じ `withinSpread` を使う。
+値を返す経路は、インラインのコマンド、ブロックコマンド（図を返すものを含む）、区切りの定義、式の関数、フィルタの五つであり、どれも同じ `withinSpread` を使う。
 一つの呼び出しの検査は、次の順に行う。
 
 1. 評価の誤り（E04100、E04101、E04102 など）。評価が値を返さないので、延べの大きさは比べない。
@@ -521,14 +478,13 @@ Golem に同梱した Emet の組み込み命令の戻り値は比べない。
 束縛を評価している途中で同じ束縛の値を求めたら、E04102 とする。
 メッセージの束縛の並びは、評価を始めた順である。
 
-`File.read` は、driver が渡したハンドラ（`Handlers`）の `handleFile` に正規化したパスを渡し、返った文字列を値とする。
+`file::read` は、driver が渡したハンドラ（`Handlers`）の `handleFile` に正規化したパスを渡し、返った文字列を値とする。
 ハンドラはプロジェクトを読み込んだ時点で読んだ文字列を返すので、評価はファイルシステムに触れず、同じパスは一回のビルドの中でいつも同じ値になる。
 新しい文字列を作らないので、手数は 1 とする。
-ハンドラがパスを持たなければ E05104 とし、位置は `.gm` の呼び出しである。
 
 呼び出しの誤りの位置は次のとおりである。
 
-- E04100、E04101、E04102 は、`callFunction` に渡した `.gm` の呼び出しの位置。
+- E04100、E04101、E04102 は、関数の宣言の `.emet` の範囲で、副の位置に呼び出しの元を持つ。
 - E04103 は、値を返した関数の宣言の `.emet` の範囲で、副の位置に呼び出しの元を持つ。
 - 数の演算の誤り（G02003 など）は、その演算の `.emet` の中の位置。
 
