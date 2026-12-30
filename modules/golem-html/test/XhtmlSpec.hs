@@ -934,7 +934,18 @@ tests =
             testCase "the table of contents has the mark of a heading and not the body" $ do
               let title = [txt "題", side 1 1 "補足。"]
                   html = bodyA cfg0 ((bookOf [Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)), Block (at 9) Nothing Nothing (Heading 1 noHeadingAttrs title)]) {bookToc = [TocEntry 1 Nothing title "h" fidA (at 9)]})
-              (T.count (mark "1") html, T.count "補足。" html) @?= (2, 1)
+              (T.count (mark "1") html, T.count "補足。" html) @?= (2, 1),
+            testCase "root ADR 0857 I1, I2: a book with copies of a title with notes has each mark and each body once" $
+              let title = [txt "題", side 2 0 "傍注の本文。", Note (at 3) 0 Nothing (noteBody (at 3) [txt "脚注の本文。"]), Endnote (at 4) 0 Nothing (noteBody (at 4) [txt "後注の本文。"])]
+                  book =
+                    assembled
+                      [ [ Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)),
+                          Block (at 1) (Just "h") Nothing (Heading 1 noHeadingAttrs title),
+                          para 5 [Ref (at 5) RefTitle "h", Ref (at 6) RefTitle "h", Ref (at 7) RefPage "h"]
+                        ]
+                      ]
+                  html = bodyA cfg0 book
+               in [T.count t html | t <- ["傍注の本文。", "脚注の本文。", "後注の本文。", "class=\"sidenote-ref\"", "class=\"noteref\"", "class=\"endnoteref\"", "題</a>"]] @?= [1, 1, 1, 1, 1, 1, 4]
           ],
     testCase "sidenotes are smaller than the text when no size is given (golem-driver ADR 0011)" $
       cssLines ".sidenote" cfg0 @?= [".sidenote { font-size: 0.85em; }"],

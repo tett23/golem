@@ -67,7 +67,7 @@ tests =
                     block 10 (BulletList [ListItem Nothing [paragraph 10 [node 10]]]),
                     block 11 (OrderedList [ListItem (Just 3) [paragraph 11 [node 11]]]),
                     block 12 (DefList [DefGroup [[node 12]] [[paragraph 13 [node 13]]]]),
-                    block 14 (Heading 2 noHeadingAttrs [node 14])
+                    block 14 (Heading 2 noHeadingAttrs {haTocTitle = Just [node 15]} [node 14])
                   ]
               ]
         prepareBibliographyNotes style (tree mark mark) @?= tree auto auto,

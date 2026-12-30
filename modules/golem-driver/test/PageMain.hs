@@ -61,6 +61,7 @@ import StylesSpec
 import TableRowsSpec qualified
 import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
+import TitleNotesSpec (titleNotesTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
 
@@ -124,6 +125,7 @@ tests =
       testGroup "blocks around the frames of wrap around (root ADR 0456)" aroundBlocksTests,
       testGroup "the gap around the frames of wrap around (root ADR 0625)" aroundGapTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
+      testGroup "notes in titles copied to other places (root ADR 0857)" titleNotesTests,
       pageStartsTests,
       crlfTests,
       pageMapTests,

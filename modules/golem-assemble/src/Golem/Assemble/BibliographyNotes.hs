@@ -18,7 +18,7 @@ prepareBibliographyNotes style
     block b = b {blockBody = body (blockBody b)}
     body = \case
       Paragraph st xs -> Paragraph st (map inline xs)
-      Heading level attrs xs -> Heading level attrs (map inline xs)
+      Heading level attrs xs -> Heading level attrs {haTocTitle = map inline <$> haTocTitle attrs} (map inline xs)
       BulletList items -> BulletList (map item items)
       OrderedList items -> OrderedList (map item items)
       DefList groups -> DefList [DefGroup (map (map inline) terms) (map (map block) definitions) | DefGroup terms definitions <- groups]

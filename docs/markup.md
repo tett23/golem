@@ -1157,7 +1157,7 @@ PDF では、版面の行長を超えた行を折り返し、折り返した部�
 
 見出しに付けられる属性は次の四つである。
 
-- `@toc-title 短い題`：目次と柱に使う短い題。指定しなければ見出しの題を使う。どちらの題の数式や強調も、目次と柱でそのまま組む。柱ではルビが親文字だけになり、注は出ない（[root ADR 0791](adr/0791-keep-heading-inlines-in-running-heads.md)）。
+- `@toc-title 短い題`：目次と柱に使う短い題。指定しなければ見出しの題を使う。どちらの題の数式や強調も、目次と柱でそのまま組む。柱ではルビが親文字だけになる（[root ADR 0791](adr/0791-keep-heading-inlines-in-running-heads.md)）。見出しの題に書いた注は、見出しにだけ出て、目次と柱には出ない。`@toc-title` に書いた注はどこにも出ないので、警告 [G04107](diagnostics/04.md#g04107) とする（[root ADR 0857](adr/0857-drop-note-marks-from-title-copies.md)）。
 - `@number N`：見出しの番号を `N` にする。以後の見出しは `N` から数え続ける。
 - `@nonumber`：番号を振らない。この見出しは番号を消費しない。
 - `@notoc`：目次に載せない。
@@ -2241,6 +2241,8 @@ HTML と EPUB とプレーンテキストには、U+00AD をそのまま書く�
 相互参照のコマンドは散文スロットを取らず、`: ` の後に本文を書くとコンパイルエラーとなる（[golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)）。
 `[ref-title ...]` で写した題には、索引の印とプラグインのチャネルの項目（用語集の `[term]` など）を含めない。
 それらは見出しの位置だけで数え、写しの位置は索引や一覧に載らない（[docs/adr/0145](adr/0145-title-copies-drop-anchor-inlines.md)）。
+注の印も写さず、注の本文は書いた場所に一度だけ出る（[root ADR 0857](adr/0857-drop-note-marks-from-title-copies.md)）。
+注だけの見出しは、題を持たない要素として扱う。
 
 ### 脚注
 

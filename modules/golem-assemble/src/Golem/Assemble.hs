@@ -80,6 +80,7 @@ import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
+import Golem.Doc.Plain (anchoredInline, drawsNothing)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -644,9 +645,13 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
             unwritable = [unwritableNumber "G04012" ("[headings." <> T.pack (show l) <> "]") fmt sp u | Just (Left u) <- [numWritten]]
             chapter = if l == 1 then head' <$> nums else nsChapter st
             figureReset = if l == 1 then 0 else nsFigure st
-            -- the title of the copies, without the anchors of lists (docs/adr/0145)
+            -- the title of the copies, without the anchors of lists and the notes (docs/adr/0145, root ADR 0857)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
-            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (Map.findWithDefault "" sp anchors) fid
+            written = fromMaybe is (haTocTitle a)
+            title = case titleCopy written of
+              [] | not (null written) -> []
+              copy -> inLang sp lang copy
+            info = HeadingInfo l nums numText title (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
             redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
@@ -815,8 +820,43 @@ assemble cfg evalDeferred docs0 =
             bookDrawings = Map.empty,
             bookLinePictures = Map.empty
           },
-        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
+        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags <> shortTitleNotes docs)
       )
+
+{- | G04107 (root ADR 0857): each note of a short title (@toc-title), at the
+note, those in the body of a note too. No output has them, for the copies
+of the title drop the notes.
+-}
+shortTitleNotes :: [Document] -> [Diagnostic]
+shortTitleNotes docs =
+  [ diagnostic "G04107" Warning sp "短い題（@toc-title）に書いた注は、どの出力にも出ません"
+  | Document _ bs <- docs,
+    Block _ _ _ (Heading _ attrs _) <- allBlocks bs,
+    Just title <- [haTocTitle attrs],
+    sp <- noteSpans title
+  ]
+  where
+    noteSpans is =
+      concat
+        [ case note of
+            Note sp _ _ body -> sp : inBody body
+            Sidenote sp _ _ body -> sp : inBody body
+            Endnote sp _ _ body -> sp : inBody body
+            _ -> []
+        | (_, note) <- noteInlines Nothing is
+        ]
+    inBody = concatMap noteSpans . noteParagraphs
+
+{- | A title as the table of contents and the references copy it (root ADR
+0857): without the notes and the anchors of lists ('withoutAnchors'), and
+no title when nothing but spaces is left of one that had any.
+-}
+titleCopy :: [Inline] -> [Inline]
+titleCopy is
+  | any anchoredInline is && drawsNothing copy = []
+  | otherwise = copy
+  where
+    copy = withoutAnchors is
 
 {- | G04012, G04013 and G04014 (docs/adr/0213): the first slot of the
 number format of a block, from the left, whose notation cannot write its
@@ -1027,18 +1067,18 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
         Just HeadingInfo {hiNumbers = Just [n], hiTitle = t} -> (Just (Number sp (fromInteger n) Nothing), t)
         Just HeadingInfo {hiNumbers = Just nums, hiTitle = t} -> (Just (Text sp (T.intercalate "." (map (T.pack . show) nums))), t)
         Just h -> (Nothing, hiTitle h)
-        Nothing -> (Nothing, withoutAnchors is)
+        Nothing -> (Nothing, titleCopy is)
       FigureBlock f -> case Map.lookup sp (nsFigures ns) of
         Just chn -> (refText sp (acFigureFormat cfg) chn, [Text sp (figAlt f)])
         Nothing -> (Nothing, [Text sp (figAlt f)])
       -- the number and the caption of a code block (golem-driver ADR 0023)
       CodeBlock c -> case Map.lookup sp (nsListings ns) of
-        Just chn -> (refText sp (acListingFormat cfg) chn, withoutAnchors (fromMaybe [] (codeCaption c)))
-        Nothing -> (Nothing, withoutAnchors (fromMaybe [] (codeCaption c)))
+        Just chn -> (refText sp (acListingFormat cfg) chn, titleCopy (fromMaybe [] (codeCaption c)))
+        Nothing -> (Nothing, titleCopy (fromMaybe [] (codeCaption c)))
       -- the number and the caption of a table (docs/adr/0262)
       TableBlock t -> case Map.lookup sp (nsTables ns) of
-        Just chn -> (refText sp (acTableFormat cfg) chn, withoutAnchors (fromMaybe [] (tableCaption t)))
-        Nothing -> (Nothing, withoutAnchors (fromMaybe [] (tableCaption t)))
+        Just chn -> (refText sp (acTableFormat cfg) chn, titleCopy (fromMaybe [] (tableCaption t)))
+        Nothing -> (Nothing, titleCopy (fromMaybe [] (tableCaption t)))
       -- a paragraph that goes on with a theorem has neither (root ADR 0783)
       TheoremBlock _ hd _
         | Just title <- thTitle hd ->

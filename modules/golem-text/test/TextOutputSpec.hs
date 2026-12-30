@@ -9,8 +9,9 @@ import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (Book (..), ChannelEntry (..), HeadingInfo (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
+import Golem.Assemble (AssembleConfig (..), Book (..), ChannelEntry (..), HeadingInfo (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Doc.IR
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax.Span
 import Golem.Text
 import Hedgehog (forAll, property, (===))
@@ -186,6 +187,24 @@ tests =
     testCase "a sidenote is marked ※n and its body follows the paragraph" $
       let book = bookOf [para 0 [txt "本文", Sidenote (at 1) 1 Nothing (noteBody (at 1) [txt "補足。"]), txt "。"], para 5 [txt "次。"]]
        in only (horizontal book) @?= "本文※1。\n※1 補足。\n\n次。\n",
+    testCase "root ADR 0857 I1, I2: a book with copies of a title with notes has each body once" $
+      let title = [txt "題", Sidenote (at 2) 0 Nothing (noteBody (at 2) [txt "傍注の本文。"]), Note (at 3) 0 Nothing (noteBody (at 3) [txt "脚注の本文。"]), Endnote (at 4) 0 Nothing (noteBody (at 4) [txt "後注の本文。"])]
+          config = AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" Map.empty 40 NumberPerChapter Map.empty "({chapter}.{n})"
+          (book, _) =
+            assemble
+              config
+              (\_ _ _ -> Right "")
+              [ Document
+                  fid
+                  [ Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)),
+                    Block (at 1) (Just "h") Nothing (Heading 1 noHeadingAttrs title),
+                    para 5 [Ref (at 5) RefTitle "h", txt "と", Ref (at 6) RefPage "h", txt "。"]
+                  ]
+              ]
+          text = only (horizontal book)
+       in do
+            [T.count t text | t <- ["傍注の本文。", "脚注の本文。", "後注の本文。"]] @?= [1, 1, 1]
+            assertBool (T.unpack text) ("題と「題」。\n" `T.isInfixOf` text),
     testCase "golem-text ADR 0001: the body of a sidenote follows the heading, item, term, caption, theorem or note its mark is in" $ do
       let side i n t = Sidenote (at i) n Nothing (noteBody (at i) [txt t])
           out body = only (horizontal (bookOf [Block (at 0) Nothing Nothing body]))
