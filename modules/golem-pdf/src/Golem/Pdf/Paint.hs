@@ -12,6 +12,7 @@ module Golem.Pdf.Paint
     PaintSource (..),
     PaintSpace (..),
     paintsOf,
+    operatorCount,
     PageImage (..),
     pageImagesOf,
     Transparency (..),
@@ -154,6 +155,12 @@ streamData os = \case
 -- | The pages, in the order of the objects (as 'Golem.Pdf.X4.verify' numbers them).
 pagesOf :: PdfObjects -> [Obj]
 pagesOf (PdfObjects _ os _) = [o | o <- os, lookup "Type" (dictOf o) == Just (OName "Page")]
+
+-- | How many operators the content streams of the pages have, those of their Form XObjects left out (root ADR 0831).
+operatorCount :: PdfObjects -> Int
+operatorCount pdf = sum [maybe 0 length (contentOperations (pageContent os p)) | p <- pagesOf pdf]
+  where
+    os = objsOf pdf
 
 -- | The resources of a page, inherited from the page tree when it has none.
 pageResources :: Objs -> Obj -> Obj

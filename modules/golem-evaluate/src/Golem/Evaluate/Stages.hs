@@ -11,6 +11,8 @@ module Golem.Evaluate.Stages
   )
 where
 
+import Golem.Doc.Count (IrCount)
+
 data EvaluateStage
   = -- | the sources and the settings, read and parsed
     StageLoad
@@ -25,13 +27,14 @@ data EvaluateStage
     StageS1
   deriving stock (Eq, Show)
 
-{- | Runs a stage. The function given evaluates the result of the stage as
-far as it can be, and an observer runs it before the stage ends.
+{- | Runs a stage. The first function given evaluates the result of the stage
+as far as it can be, and an observer runs it before the stage ends; the
+second counts the values the stage went through (root ADR 0831).
 -}
-newtype StageObserver = StageObserver {runStage :: forall a. EvaluateStage -> (a -> ()) -> IO a -> IO a}
+newtype StageObserver = StageObserver {runStage :: forall a. EvaluateStage -> (a -> ()) -> (a -> [IrCount]) -> IO a -> IO a}
 
 -- | A stage, or its action alone when there is no observer: nothing more is evaluated then.
-observeStage :: Maybe StageObserver -> EvaluateStage -> (a -> ()) -> IO a -> IO a
-observeStage observer stage force act = case observer of
+observeStage :: Maybe StageObserver -> EvaluateStage -> (a -> ()) -> (a -> [IrCount]) -> IO a -> IO a
+observeStage observer stage force counts act = case observer of
   Nothing -> act
-  Just obs -> runStage obs stage force act
+  Just obs -> runStage obs stage force counts act
