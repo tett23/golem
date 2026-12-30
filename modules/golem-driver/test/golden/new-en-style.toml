@@ -22,3 +22,8 @@ latin-license = "fonts/LICENSE-SourceSerif4.md"
 
 [headings.1]
 number = "Chapter {n}"
+
+# The printing condition (output intent): Japan Color 2011 Coated, for offset printing on coated paper in Japan.
+# For uncoated paper or newsprint, or when your printer names another condition, put its ICC profile in icc/ and change the line below.
+[color]
+intent = "icc/JapanColor2011Coated.icc"

@@ -225,7 +225,7 @@ PDF を書かないビルドでは何も変えない。[note: [style :url: https
 
 ## プロジェクトの雛形
 
-[code: golem new DIR] は、[code: manifest.toml]、[code: style.toml]、章のファイル、[code: preflight.toml]、[code: .gitignore] を作る。[index reading="golem new": golem new]
+[code: golem new DIR] は、[code: manifest.toml]、[code: style.toml]、章のファイル、[code: preflight.toml]、[code: icc/] の ICC プロファイルとその許諾の文書、[code: .gitignore] を作る。[index reading="golem new": golem new]
 [code: --language ja] は A6 判の縦組みで Noto Serif JP を、[code: --language en] はマスマーケットのペーパーバックの横組みで Source Serif 4 を使う。
 フォントは配布元のタグで固定したバージョンから HTTPS で取得し、Golem のソースに固定した SHA-256 で検査してから [code: fonts/] に置く。
 取得に失敗すると、プロジェクトのファイルを一つも書かない。
@@ -234,7 +234,9 @@ PDF を書かないビルドでは何も変えない。[note: [style :url: https
 コメントだけが雛形の言語で、キーと値は言語によらない。
 [code: --no-fonts] でも作り、フォントの取得に失敗したときはほかのファイルと同じく書かない。
 雛形の [code: \[page\]] は、日本語で [code: bleed = "3mm"]、英語で [code: bleed = "0.125in"] の塗り足しを持つので、[code: --marks japanese] でもそのまま PDF を組める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0010-golem-check-g0702-and-template-bleed.md]（golem-pdf ADR 0010「golem check の G07002 の条件と、雛形の塗り足し」）]
-雛形は [code: \[color\] intent] を持たないので、そのままでは [code: print] のプリフライトで G09014 のエラーになる。
+雛形の [code: \[color\]] は [code: intent = "icc/JapanColor2011Coated.icc"] を持つので、フォントがそろっていれば、編集せずに [code: print] のプリフライトを通る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0829-give-print-projects-an-output-intent.md]（root ADR 0829「印刷用の雛形に出力インテントを入れ、作った直後に入稿の検査まで通す」）]
+ICC プロファイルと許諾の文書は実行ファイルに埋め込んであり、[code: --no-fonts] でも書く。
+[code: --screen] を付けた雛形は画面で読む本のためのもので、塗り足しと出力インテントを持たず、[code: icc/] も作らない。
 
 マニフェストの [code: id] は、[code: golem new] が UUID の v4 で一度だけ生成する。
 これが Golem が乱数を使う唯一の箇所である。

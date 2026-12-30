@@ -11,10 +11,14 @@ build-type:         Simple
 -- scripts/gen-embedded.sh generates (docs/adr/0203): the version of Golem
 -- (docs/adr/0004), a symbolic link to VERSION at the root of the
 -- repository, and the explanations of the diagnostic codes (golem-cli ADR
--- 0005), a symbolic link to docs/diagnostics/
+-- 0005), a symbolic link to docs/diagnostics/. The output profile of golem
+-- new, which cbits/japan_color_2011_coated.c takes into the library, and its
+-- license document (root ADR 0829)
 extra-source-files:
   VERSION
   diagnostics/*.md
+  data/icc/JapanColor2011Coated.icc
+  data/icc/LICENSE-JapanColor2011Coated.txt
 
 -- plugins (docs/adr/0199, root ADR 0434): golem new, Golem.Driver.New of
 -- src-plugins/. The plugins themselves are those of golem-evaluate, which
@@ -100,7 +104,12 @@ library
   if flag(plugins)
     hs-source-dirs:  src-plugins
     exposed-modules: Golem.Driver.New
+    other-modules:   Golem.Driver.New.Embedded
+                     Golem.Driver.New.Profile
     build-depends:   golem-plugin
+    -- the ICC profile of the template for print, from data/icc/ (root ADR 0829)
+    c-sources:       cbits/japan_color_2011_coated.c
+    include-dirs:    data
 
 -- What the four suites that golem-driver-test was split into share: the
 -- options and the dependencies; each lists its own modules, and the
