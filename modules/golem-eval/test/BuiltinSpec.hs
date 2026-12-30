@@ -205,7 +205,6 @@ tests =
         <> ["G02158" | name == "separator", count /= 1 || body]
         <> ["G02183" | name == "set", count /= 1]
         <> ["G02255" | name == "frame", count `notElem` [1, 2]]
-        <> ["G02174" | name == "channel", count /= 1]
         <> ["G02032" | name == "figure", count /= 1]
         <> ["G02034" | name == "table", count == 0]
         <> ["G02130" | name == "table", count > 1]
@@ -213,3 +212,5 @@ tests =
         <> ["G02253" | name == "listing", count > 1]
         <> ["G02131" | name == "lang", body, count /= 1]
         <> ["G02097" | body, name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "toc", "index", "bibliography", "channel", "table", "listing", "import", "path"]]
+        -- the evaluation reports it, after the static pass
+        <> ["G02174" | name == "channel", count /= 1]
