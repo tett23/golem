@@ -26,7 +26,7 @@ import Test.Tasty.HUnit
 targets :: [[String]]
 targets = [["--target", t] | t <- ["html", "epub", "text", "markdown", "pdf", "pdf-screen", "pdf:lab"]] <> [["--galley"]]
 
--- | The same outputs in two builds, for the test of many books.
+-- | The same outputs in two builds, for the tests of many builds.
 atOnce :: [[String]]
 atOnce = [concat (filter (/= ["--galley"]) targets), ["--galley"]]
 
@@ -76,7 +76,7 @@ unconvertedTests =
           contents <- readable dir files
           forM_ contents $ \(path, text) -> assertBool (path <> T.unpack text) (not (any (`T.isInfixOf` text) ["目印", "secret"])),
       testCase "root ADR 0834 I5: without the marks the same targets have no unfinished name and no list" $
-        inBook twoMarks $ \dir -> forM_ targets $ \target -> do
+        inBook twoMarks $ \dir -> forM_ atOnce $ \target -> do
           cleared dir
           (_, _, _) <- golem dir (["build", "--no-notices"] <> target)
           before <- written dir
