@@ -4,6 +4,7 @@ small book does not reach, many runs on a page.
 -}
 module LayoutMapJsonSpec (layoutMapJsonTests) where
 
+import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
