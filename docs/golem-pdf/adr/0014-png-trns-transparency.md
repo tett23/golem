@@ -1,6 +1,6 @@
 # ADR 0014: PNG の tRNS の透過を SMask で PDF に入れる
 
-Status: accepted
+Status: superseded [{"part":"SMask を書くかどうか","by":["docs/golem-pdf/adr/0025-omit-the-soft-mask-of-opaque-images.md"],"kind":"supplement"}]
 
 ## 文脈
 
