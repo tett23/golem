@@ -1,5 +1,6 @@
 module Main (main) where
 
+import ConflictSpec qualified
 import Data.ByteString qualified as BS
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
@@ -196,6 +197,11 @@ tests =
         let d = diagnostic "G08100" Warning (mkSpan (FileId 0) 0 1) "m"
         diagSeverity (adjustForProfile Dev d) @?= Warning
         diagSeverity (adjustForProfile Prod d) @?= Error,
+      testCase "root ADR 0853: G01105, a conflict in code, is a warning in dev and an error in prod; G01104 does not change" $ do
+        let code = diagnostic "G01105" Warning (mkSpan (FileId 0) 0 1) "m"
+        diagSeverity (adjustForProfile Dev code) @?= Warning
+        diagSeverity (adjustForProfile Prod code) @?= Error
+        assertBool "G01104" (DiagnosticCode "G01104" `notElem` profileDependentCodes),
       testProperty "sorting ignores input order" $ property $ do
         ds <- forAll (Gen.list (Range.linear 0 20) genDiag)
         perm <- forAll (Gen.shuffle ds)
@@ -239,7 +245,7 @@ tests =
         -- the stage that gives each of them
         map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "05", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "08", "02"]
         map stage infoCodes @?= ["01", "02", "05", "07", "05"]
-        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07"]
+        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07", "01"]
         assertBool "preflight is 09" (all ((== "09") . stage) preflightCodes),
       testCase "root ADR 0810: the order of a span takes part in equality and order, and is shown when it is not 0" $ do
         let sp0 = mkSpan (FileId 2) 3 5
@@ -267,6 +273,7 @@ tests =
       infoTests,
       orderTests,
       LanguageTagSpec.tests,
+      ConflictSpec.tests,
       ReadSpec.tests,
       RenderSpec.tests,
       ShowTreeSpec.tests
