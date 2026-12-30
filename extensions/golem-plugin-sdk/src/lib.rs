@@ -16,9 +16,9 @@
 //!     match req {
 //!         Request::Command(c) => Response::inlines(vec![Inline::Text { span: c.span, text: "hello".into(), origins: None }]),
 //!         Request::Filter(f) => Response::document(f.document),
+//!         Request::Block(b) => Response::blocks(b.body),
 //!     }
 //! }
-//!
 //! export_plugin!(describe, invoke);
 //! ```
 //!
