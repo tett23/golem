@@ -1,6 +1,6 @@
 # ADR 0664: 出版プロファイルから組版と検査の入力を一組に固定する
 
-Status: accepted
+Status: superseded [{"part":"実装すること の アルゴリズム（選択と解決）のキーと、選んだファイルの読み方","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"},{"part":"実装すること の 固定した入力のファイル名と、照合するコマンド","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"},{"part":"型とデータ構造","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"},{"part":"CLI の呼び出しとヘルプ","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"}]
 
 ## 文脈
 

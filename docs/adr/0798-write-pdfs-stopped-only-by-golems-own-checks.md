@@ -1,6 +1,6 @@
 # ADR 0798: 紙面に影響しない三つのエラーを明示して通し、入稿用の PDF を書けるようにする
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 出力先と印（エディションの強制出力の場所）","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"}]
 
 ## 文脈
 

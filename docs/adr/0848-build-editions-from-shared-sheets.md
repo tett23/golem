@@ -1,6 +1,6 @@
 # ADR 0848: 同じ原稿から、判型や構成の違うエディションを組む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
