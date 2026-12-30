@@ -95,7 +95,7 @@ png =
     ]
   where
     -- row 0: Sub filter; row 1: Paeth filter
-    raw = BS.pack ([1, 10, 20, 30, 255, 5, 5, 5, 0] <> [4, 1, 1, 1, 0, 1, 1, 1, 0])
+    raw = BS.pack ([1, 10, 20, 30, 255, 5, 5, 5, 129] <> [4, 1, 1, 1, 0, 1, 1, 1, 0])
     be32 :: Int -> ByteString
     be32 n = BS.pack [fromIntegral (n `shiftR` s) | s <- [24, 16, 8, 0 :: Int]]
     chunk name d = be32 (BS.length d) <> name <> d <> be32 0
@@ -1148,7 +1148,7 @@ tests tinyJpeg =
       testCase "PNG filters are reversed and alpha becomes a soft mask" $ do
         img <- either assertFailure pure (readImage png)
         imgData img @?= BS.pack [10, 20, 30, 15, 25, 35, 11, 21, 31, 16, 26, 36]
-        imgAlpha img @?= Just (Alpha 8 (BS.pack [255, 255, 255, 255])),
+        imgAlpha img @?= Just (Alpha 8 (BS.pack [255, 128, 255, 128])),
       testCase "an RGB image without a profile gets the sRGB profile" $ do
         let p = srgbProfile
             be32 i = foldl (\acc b -> acc * 256 + fromIntegral b) (0 :: Int) (BS.unpack (BS.take 4 (BS.drop i p)))
