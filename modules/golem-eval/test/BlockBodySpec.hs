@@ -5,7 +5,8 @@ block and the blocks between ::: lines as the body; and the body of
 -}
 module BlockBodySpec (tests) where
 
-import Data.List (isInfixOf)
+import Control.Monad (forM_)
+import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -49,7 +50,7 @@ ctx =
     { ctxFunctions = FunctionTable (Map.fromList [("functions/s.emet", stage)]) False Set.empty,
       ctxParaStyles = Map.fromList [("body", JoinLines), ("quote", JoinLines), ("aside", JoinLines), ("v", KeepLines), ("t", JoinLines), ("table", JoinLines)],
       ctxPlugins = boxPlugin,
-      ctxAssets = Map.fromList [("data.csv", AssetText (FileId 7) "a,b\n1,2\n"), ("x.png", AssetPresent)]
+      ctxAssets = Map.fromList [("data.csv", AssetText (FileId 7) "a,b\n1,2\n"), ("x.png", AssetPresent), ("l.txt", AssetText (FileId 8) "code\n")]
     }
 
 -- | The same with the paragraphs separated by lines.
@@ -217,6 +218,18 @@ bodyTests =
         codes ctx "@page-break\n:::\n一\n\n二\n:::\n" @?= ["G02123"]
         paragraphs ctx "@page-break\n:::\n一\n\n二\n:::\n" @?= [(Nothing, "一"), (Nothing, "二")]
         codes ctx "@toc\n:::\n一\n\n二\n:::\n" @?= ["G02123"],
+      testCase "root ADR 0515 I1: an indented body of a command that takes none is G02097 once, and the command puts out nothing" $
+        forM_ ["@toc", "@index", "@bibliography", "@table data.csv", "@listing l.txt", "@path d=\"M 0 0 L 10 0\" unit=mm"] $ \command ->
+          forM_ [ctx, lineCtx] $ \c -> do
+            let s = command <> "\n  一\n\n二\n"
+            assertEqual (T.unpack s) ["G02097"] (filter (/= "G02322") (codes c s))
+            -- only the paragraph after the command is left
+            assertEqual (T.unpack s) 1 (length (resultBodies (evalResult c (src s))))
+            paragraphs c s @?= [(Nothing, "二")],
+      testCase "root ADR 0515 I1: an @import with a body is G02097 once and still gives its names" $
+        codes ctx "@import functions/s.emet { stamp as mark }\n  一\n\n@mark\n" @?= ["G02097"],
+      testCase "root ADR 0515 I1: a body and a wrong argument of @toc are reported once each" $
+        sort (codes ctx "@toc depth=9\n  一\n") @?= ["G02025", "G02097"],
       testCase "root ADR 0459 I6: an attribute outside @toc that is not innermost is G02011 once" $ do
         codes ctx "@label x\n@toc\n@stage-direction\n段落\n" @?= ["G02011"]
         case resultBodies (evalResult ctx (src "@label x\n@toc\n@stage-direction\n段落\n")) of
