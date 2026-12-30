@@ -1,6 +1,6 @@
 # ADR 0853: Git の衝突の跡が残った原稿を止める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
