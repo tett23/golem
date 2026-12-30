@@ -175,6 +175,9 @@ jobs:
       - name: Tests of the scripts of the manuals (docs/adr/0022, docs/adr/0024)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/manual/test.sh
+      - name: Tests of the scripts of the reference (root ADR 0832)
+        if: needs.changes.outputs.build != 'false'
+        run: sh scripts/reference/test.sh
       - name: Tests of the environment check (docs/adr/0029)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/env-determinism/test.sh
@@ -969,6 +972,22 @@ jobs:
           path: |
             manual-dev/build/pdf
             manual-dev/build/html
+      # golem lint and golem build write nothing for the reference, and the
+      # pages show no command line; the HTML has no fonts of its own, and no
+      # other architecture builds it (root ADR 0832)
+      - name: The reference builds without diagnostics (root ADR 0832)
+        if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
+        run: |
+          GOLEM="$(cabal list-bin -v0 golem)"
+          export GOLEM
+          sh scripts/reference/build.sh reference
+          sh scripts/reference/test.sh
+      - name: The reference (root ADR 0832)
+        if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference
+          path: reference/build/html
 
   # The runners that make the outputs, apart from those of build, so that
   # the jobs that use their artifacts need them and not the tests (root ADR
@@ -1605,11 +1624,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # the six tests at the same time on the cores of the runner; the
+      # the seven tests at the same time on the cores of the runner; the
       # output of each comes after a line with its name, its exit code and
       # its seconds, and any failure fails the step
-      - name: Tests of the scripts (CI, manuals, environment check, release, by hand, visual regression test)
-        run: sh scripts/ci/run-all.sh -t 600 scripts/ci/test.sh scripts/manual/test.sh scripts/env-determinism/test.sh scripts/release/test.sh scripts/test.sh scripts/visual/test.sh
+      - name: Tests of the scripts (CI, manuals, reference, environment check, release, by hand, visual regression test)
+        run: sh scripts/ci/run-all.sh -t 600 scripts/ci/test.sh scripts/manual/test.sh scripts/reference/test.sh scripts/env-determinism/test.sh scripts/release/test.sh scripts/test.sh scripts/visual/test.sh
 
   format:
     needs: changes
