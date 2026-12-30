@@ -42,6 +42,7 @@ library
     Golem.Project.Style.Read
     Golem.Project.Style.Resolve
     Golem.Project.Style.Schema
+    Golem.Project.Style.Theorems
     Golem.Project.Style.Types
     Golem.Project.TomlMessage
     Golem.Project.TomlSchema
