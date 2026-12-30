@@ -54,7 +54,7 @@ sessionWith :: [L.PositionEncodingKind] -> FilePath -> LT.Session a -> IO a
 sessionWith encs dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig (withEncodings encs LT.fullLatestClientCaps) dir s
   hClose clientOut
   pure r

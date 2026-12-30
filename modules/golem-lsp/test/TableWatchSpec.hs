@@ -203,7 +203,7 @@ lspSession :: Bool -> FilePath -> LT.Session a -> IO a
 lspSession dynamic dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
   let caps = if dynamic then LT.fullLatestClientCaps else noWatching LT.fullLatestClientCaps
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.ignoreRegistrationRequests = False} caps dir s
   hClose clientOut

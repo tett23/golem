@@ -1,0 +1,131 @@
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE TypeApplications #-}
+
+{- | golem/sheetPdf (root ADR 0830) with a function in place of the one that
+sets a sheet, whose end the test decides. What the PDF holds is tested in
+golem-cli, with the function of the product.
+-}
+module SheetPdfSpec (sheetPdfTests) where
+
+import Control.Concurrent (forkIO, threadDelay)
+import Control.Concurrent.MVar
+import Control.Exception (finally)
+import Control.Monad (void)
+import Control.Monad.IO.Class (liftIO)
+import Data.Aeson ((.=))
+import Data.Aeson qualified as J
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
+import Data.Map.Strict qualified as Map
+import Data.Proxy (Proxy (..))
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Lsp.Server (runGolemLspWithHandles)
+import Golem.Lsp.SheetPdf (SheetAsk (..), SheetTypesetter)
+import Language.LSP.Protocol.Message qualified as M
+import Language.LSP.Protocol.Types qualified as L
+import Language.LSP.Test qualified as LT
+import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing)
+import System.FilePath (takeDirectory, (</>))
+import System.IO (hClose)
+import System.IO.Temp (withSystemTempDirectory)
+import System.Process (createPipe)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+sheetPdfTests :: TestTree
+sheetPdfTests =
+  testGroup
+    "golem/sheetPdf (root ADR 0830)"
+    [ testCase "root ADR 0830 I6: completion and the diagnostics of an edit arrive while a sheet is being set" $ inFixture $ \dir -> do
+        started <- newEmptyMVar
+        release <- newEmptyMVar
+        let typesetter _ = putMVar started () >> takeMVar release >> pure (Right "done")
+        session dir (Just typesetter) $ do
+          doc <- LT.openDoc "b.gm" "golem"
+          _ <- LT.waitForDiagnostics
+          lid <- sheet dir "b.gm"
+          liftIO (takeMVar started)
+          _ <- LT.getCompletions doc (L.Position 0 0)
+          LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "[ref-page nowhere]\n"))]
+          ds <- LT.waitForDiagnostics
+          liftIO (assertBool "diagnostics of the edit" (not (null ds)))
+          liftIO (putMVar release ())
+          r <- LT.responseForId method lid
+          liftIO (result r @?= Right "done"),
+      testCase "root ADR 0830 I4: the sheet before is stopped and has ended when the next one starts, however many are asked for" $ inFixture $ \dir -> do
+        running <- newIORef (0 :: Int, 0 :: Int)
+        entered <- newEmptyMVar
+        release <- newEmptyMVar
+        let count n = atomicModifyIORef' running (\(now, most) -> ((now + n, max most (now + n)), ()))
+            typesetter ask
+              -- a job that takes a while to end after it is stopped
+              | saSheet ask == "a.gm" = (count 1 >> tryPutMVar entered () >> takeMVar release >> pure (Right "a")) `finally` (threadDelay 100000 >> count (-1))
+              | otherwise = count 1 >> count (-1) >> pure (Right "b")
+        session dir (Just typesetter) $ do
+          first <- sheet dir "a.gm"
+          liftIO (takeMVar entered)
+          second <- sheet dir "a.gm"
+          third <- sheet dir "a.gm"
+          final <- sheet dir "b.gm"
+          rs <- mapM (LT.responseForId method) [first, second, third]
+          liftIO (map result rs @?= replicate 3 (Left (L.InL L.LSPErrorCodes_RequestCancelled)))
+          r <- LT.responseForId method final
+          liftIO (result r @?= Right "b")
+        snd <$> readIORef running >>= (@?= 1),
+      testCase "root ADR 0830: a client can cancel the request" $ inFixture $ \dir -> do
+        started <- newEmptyMVar
+        never <- newEmptyMVar
+        session dir (Just (\_ -> putMVar started () >> takeMVar never)) $ do
+          lid <- sheet dir "b.gm"
+          liftIO (takeMVar started)
+          LT.sendNotification M.SMethod_CancelRequest (L.CancelParams (case lid of M.IdInt n -> L.InL n; M.IdString s -> L.InR s))
+          r <- LT.responseForId method lid
+          liftIO (result r @?= Left (L.InL L.LSPErrorCodes_RequestCancelled)),
+      testCase "root ADR 0830: the changes of the editor still waiting are evaluated first and handed over" $ inFixture $ \dir -> do
+        let typesetter ask = pure (Right (J.toJSON (Map.lookup "b.gm" (saTexts ask), saSheet ask, saPageValues ask, saApprovedFonts ask)))
+        session dir (Just typesetter) $ do
+          doc <- LT.openDoc "b.gm" "golem"
+          LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "変えた本文\n"))]
+          r <- sheet dir "b.gm" >>= LT.responseForId method
+          liftIO (result r @?= Right (J.toJSON (Just ("変えた本文\n" :: Text), "b.gm" :: Text, Nothing :: Maybe Text, [("00" :: Text, 0 :: Int)]))),
+      testCase "root ADR 0830: a server without the function, and a folder that is not absolute, are refused" $ inFixture $ \dir -> do
+        session dir Nothing $ do
+          r <- sheet dir "b.gm" >>= LT.responseForId method
+          liftIO (result r @?= Left (L.InR L.ErrorCodes_MethodNotFound))
+        session dir (Just (\_ -> pure (Right "done"))) $ do
+          r <- LT.request method (J.object ["textDocument" .= J.object ["uri" .= L.filePathToUri (dir </> "b.gm")], "outputDir" .= ("out" :: Text), "approvedFonts" .= ([] :: [J.Value])])
+          liftIO (result r @?= Left (L.InR L.ErrorCodes_InvalidParams))
+    ]
+  where
+    result (M.TResponseMessage _ _ r) = case r of
+      Right v -> Right v
+      Left (M.TResponseError code _ _) -> Left code
+
+method :: M.SMethod (M.Method_CustomMethod "golem/sheetPdf" :: M.Method M.ClientToServer M.Request)
+method = M.SMethod_CustomMethod (Proxy @"golem/sheetPdf")
+
+sheet :: FilePath -> FilePath -> LT.Session (M.LspId (M.Method_CustomMethod "golem/sheetPdf" :: M.Method M.ClientToServer M.Request))
+sheet dir path =
+  LT.sendRequest method $
+    J.object
+      [ "textDocument" .= J.object ["uri" .= L.filePathToUri (dir </> path)],
+        "outputDir" .= T.pack (dir </> "out"),
+        "approvedFonts" .= [J.object ["sha256" .= ("00" :: Text), "face" .= (0 :: Int)]]
+      ]
+
+-- | A copy of the fixture project.
+inFixture :: (FilePath -> IO a) -> IO a
+inFixture act = withSystemTempDirectory "golem-lsp-sheet" $ \given -> do
+  dir <- canonicalizePath given
+  mapM_ (\f -> createDirectoryIfMissing True (takeDirectory (dir </> f)) >> copyFile ("test/fixtures/proj" </> f) (dir </> f)) ["manifest.toml", "style.toml", "a.gm", "b.gm", "common/values.gm"]
+  act dir
+
+session :: FilePath -> Maybe SheetTypesetter -> LT.Session a -> IO a
+session dir typesetter s = do
+  (serverIn, clientOut) <- createPipe
+  (clientIn, serverOut) <- createPipe
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) typesetter serverIn serverOut)))
+  r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir s
+  hClose clientOut
+  pure r

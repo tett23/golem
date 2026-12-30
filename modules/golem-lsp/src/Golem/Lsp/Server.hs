@@ -22,9 +22,9 @@ import Colog.Core (LogAction, WithSeverity (..))
 import Colog.Core qualified as L
 import Control.Applicative ((<|>))
 import Control.Concurrent (forkIO, threadDelay)
-import Control.Concurrent.MVar (MVar, newMVar, withMVar)
+import Control.Concurrent.MVar (MVar, newEmptyMVar, newMVar, putMVar, takeMVar, withMVar)
 import Control.Concurrent.STM
-import Control.Exception (IOException, evaluate, try)
+import Control.Exception (AsyncException (ThreadKilled), IOException, displayException, evaluate, finally, fromException, try)
 import Control.Monad (filterM, foldM, forM, forM_, guard, join, unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as J
@@ -55,6 +55,7 @@ import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.Projects qualified as P
+import Golem.Lsp.SheetPdf
 import Golem.Lsp.Workspace
 import Golem.Parser (noDelimiters)
 import Golem.Project.Paths (findProjectRoot, normalizeRelative, resolveInRoot)
@@ -81,15 +82,16 @@ findRoot dir0 = do
 debounceMicros :: Int
 debounceMicros = 100000
 
-runGolemLsp :: F.FontMetadataReader -> IO Int
-runGolemLsp readMetadata = runGolemLspWithHandles readMetadata stdin stdout
+runGolemLsp :: F.FontMetadataReader -> Maybe SheetTypesetter -> IO Int
+runGolemLsp readMetadata typesetter = runGolemLspWithHandles readMetadata typesetter stdin stdout
 
 {- | The server over the given input and output. Messages pass through
 'rewriteInitializeResponse' until the initialize response has been
 rewritten; the header is added afterwards, since the length may change.
+Without a function that sets a sheet, golem/sheetPdf is refused (root ADR 0830).
 -}
-runGolemLspWithHandles :: F.FontMetadataReader -> Handle -> Handle -> IO Int
-runGolemLspWithHandles readMetadata hin hout = do
+runGolemLspWithHandles :: F.FontMetadataReader -> Maybe SheetTypesetter -> Handle -> Handle -> IO Int
+runGolemLspWithHandles readMetadata typesetter hin hout = do
   hSetBuffering hin NoBuffering
   hSetEncoding hin utf8
   hSetBuffering hout NoBuffering
@@ -98,7 +100,7 @@ runGolemLspWithHandles readMetadata hin hout = do
   initIdVar <- newTVarIO Nothing
   rewritten <- newTVarIO False
   moveWorkspace <- newTVarIO Nothing
-  def <- serverDefinition readMetadata encVar initIdVar moveWorkspace
+  def <- serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace
   let rewrite out = do
         done <- readTVarIO rewritten
         if done
@@ -108,10 +110,7 @@ runGolemLspWithHandles readMetadata hin hout = do
             enc <- readTVarIO encVar
             registration <- readTVarIO moveWorkspace
             let version = maybe Move.MoveV1 fst registration
-            let rewriteResponse = case version of
-                  Move.MoveV1 -> rewriteInitializeResponse
-                  Move.MoveV2 -> rewriteInitializeResponseForMove Move.MoveV2
-            case mid >>= \i -> rewriteResponse i enc out of
+            case mid >>= \i -> rewriteInitializeResponse version (isJust typesetter) i enc out of
               Just out' -> atomically (writeTVar rewritten True) >> pure out'
               Nothing -> pure out
   runServerWithConfig
@@ -135,20 +134,18 @@ runGolemLspWithHandles readMetadata hin hout = do
 {- | Sets @capabilities.positionEncoding@ of the initialize response with
 the given id to the negotiated encoding, and announces Golem's
 experimental capabilities, the routing of each document to its project
-among them (root ADR 0595). Anything else is 'Nothing'.
+among them (root ADR 0595), and the PDF of a sheet when the server can set
+one (root ADR 0830). Anything else is 'Nothing'.
 -}
-rewriteInitializeResponse :: LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
-rewriteInitializeResponse = rewriteInitializeResponseForMove Move.MoveV1
-
-rewriteInitializeResponseForMove :: Move.MoveVersion -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
-rewriteInitializeResponseForMove version lid enc bytes = do
+rewriteInitializeResponse :: Move.MoveVersion -> Bool -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
+rewriteInitializeResponse version setsSheets lid enc bytes = do
   J.Object msg <- J.decode bytes
   i <- KM.lookup "id" msg
   guard (i == J.toJSON lid)
   J.Object result <- KM.lookup "result" msg
   J.Object caps <- KM.lookup "capabilities" result
   let caps' =
-        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)]]) $
+        KM.insert "experimental" (J.object ["golem" J..= J.object (["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)] <> ["sheetPdf" J..= (1 :: Int) | setsSheets])]) $
           KM.insert "positionEncoding" (J.toJSON (F.encodingKind enc)) caps
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
@@ -172,7 +169,9 @@ data Proj = Proj
     pjWant :: !(TVar (Set.Set FilePath)),
     pjLock :: !(MVar ()),
     pjPlot :: !(TVar (Maybe FilePath)),
-    pjWiki :: !(TVar (Maybe (FilePath, [(FilePath, Maybe Text)])))
+    pjWiki :: !(TVar (Maybe (FilePath, [(FilePath, Maybe Text)]))),
+    -- | the PDF of a sheet that is being made, by its request (root ADR 0830)
+    pjSheets :: !(Jobs J.Value)
   }
 
 newProj :: Maybe P.Owner -> Int -> FilePath -> Maybe J.Value -> IO Proj
@@ -186,6 +185,7 @@ newProj owner epoch root options =
     <*> newMVar ()
     <*> newTVarIO (options >>= alephPlot root)
     <*> newTVarIO (options >>= alephWiki root)
+    <*> newJobs
 
 {- | The connection: whether the client registers workspace folders, the
 single project otherwise, the registry and the projects by owner, and the
@@ -203,8 +203,8 @@ data Conn = Conn
     cnWatchLock :: !(MVar ())
   }
 
-serverDefinition :: F.FontMetadataReader -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
-serverDefinition readMetadata encVar initIdVar moveWorkspace = do
+serverDefinition :: F.FontMetadataReader -> Maybe SheetTypesetter -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
+serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace = do
   conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar ()
   pure $
     ServerDefinition
@@ -231,7 +231,7 @@ serverDefinition readMetadata encVar initIdVar moveWorkspace = do
               proj <- newProj Nothing 0 root options
               atomically (writeTVar (cnSingle conn) (Just proj))
           pure (Right env),
-        staticHandlers = \caps -> handlers readMetadata (supportsPrepareRename caps) encVar conn moveWorkspace,
+        staticHandlers = \caps -> handlers readMetadata typesetter (supportsPrepareRename caps) encVar conn moveWorkspace,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -361,8 +361,8 @@ gatherFacts reg docs = do
           pure (not (any (`P.within` real) bases))
         pure (fromRight True (r :: Either IOException Bool))
 
-handlers :: F.FontMetadataReader -> Bool -> TVar F.Encoding -> Conn -> TVar (Maybe (Move.MoveVersion, FilePath)) -> Handlers (LspM ())
-handlers readMetadata prepareSupported encVar conn moveWorkspace =
+handlers :: F.FontMetadataReader -> Maybe SheetTypesetter -> Bool -> TVar F.Encoding -> Conn -> TVar (Maybe (Move.MoveVersion, FilePath)) -> Handlers (LspM ())
+handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
         multi <- liftIO (readTVarIO (cnMulti conn))
@@ -393,7 +393,26 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
       notificationHandler SMethod_TextDocumentDidSave $ \_ -> pure (),
       notificationHandler SMethod_WorkspaceDidChangeConfiguration $ \_ -> pure (),
       -- the lsp package does not cancel; nothing to log (golem-lsp ADR 0006)
-      notificationHandler SMethod_CancelRequest $ \_ -> pure (),
+      -- only the PDF of a sheet takes long enough to be stopped (root ADR 0830)
+      notificationHandler SMethod_CancelRequest $ \(TNotificationMessage _ _ (CancelParams asked)) -> liftIO $ do
+        projects <- currentProjects =<< readTVarIO (cnMulti conn)
+        forM_ projects $ \proj -> stopJobs (pjSheets proj) (== J.toJSON asked),
+      requestHandler (SMethod_CustomMethod (Proxy @"golem/sheetPdf")) $ \(TRequestMessage _ lid _ params) respond -> do
+        env <- getLspEnv
+        let refuse code message = respond (Left (TResponseError code message Nothing))
+        case (typesetter, sheetParams params) of
+          (Nothing, _) -> refuse (InR ErrorCodes_MethodNotFound) "golem/sheetPdf には対応していません"
+          (_, Left why) -> refuse (InR ErrorCodes_InvalidParams) (T.pack why)
+          (Just setSheet, Right ask) ->
+            route (Uri (spUri ask)) >>= \case
+              Nothing -> refuse (InR ErrorCodes_InvalidRequest) "プロジェクトのファイルではありません"
+              Just (proj, sheet) -> liftIO $ replaceJob (pjSheets proj) (J.toJSON lid) (sheetJob env setSheet proj sheet ask) $ \ended ->
+                runLspT env $ case ended of
+                  Right (Right result) -> respond (Right result)
+                  Right (Left reasons) -> respond (Left (TResponseError (InL LSPErrorCodes_RequestFailed) (T.intercalate "\n" reasons) (Just (J.toJSON reasons))))
+                  Left failure -> case fromException failure of
+                    Just ThreadKilled -> refuse (InL LSPErrorCodes_RequestCancelled) "取り消しました"
+                    _ -> refuse (InR ErrorCodes_InternalError) (T.pack (displayException failure)),
       {- the editor's text now, parsed on a thread of its own (golem-lsp ADR
       0006); the workspace's CST when it has the same text -}
       requestHandler SMethod_TextDocumentSemanticTokensFull $ \(TRequestMessage _ _ _ (SemanticTokensParams _ _ (TextDocumentIdentifier docUri))) respond -> do
@@ -745,15 +764,29 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
         commit proj Set.empty ws
       pure proj
 
-    dropProject proj = serially proj $ do
-      old <- liftIO $ atomically $ do
-        writeTVar (pjWs proj) Nothing
-        writeTVar (pjDirty proj) Set.empty
-        writeTVar (pjWant proj) Set.empty
-        readTVar (pjPub proj) <* writeTVar (pjPub proj) Map.empty
-      forM_ (Map.keys old) $ \p ->
-        sendNotification SMethod_TextDocumentPublishDiagnostics (PublishDiagnosticsParams (filePathToUri (pjRoot proj </> p)) Nothing [])
-      void refreshWatch
+    {- the changes not yet evaluated are evaluated first, in a thread of
+    their own, since stopping the job must not lose them; then the sheet is
+    set from the result as it is, without the lock (root ADR 0830) -}
+    sheetJob env setSheet proj sheet ask = do
+      evaluated <- newEmptyMVar
+      _ <- forkIO (runLspT env (serially proj (flushChanges proj)) `finally` putMVar evaluated ())
+      takeMVar evaluated
+      workspace <- readTVarIO (pjWs proj)
+      case workspace of
+        Just ws | Just e <- wsEvaluated ws -> setSheet (SheetAsk (pjRoot proj) (wsOverlay ws) e sheet (spOutputDir ask) (spPageValues ask) (spApprovedFonts ask))
+        _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
+
+    dropProject proj = do
+      liftIO (stopJobs (pjSheets proj) (const True))
+      serially proj $ do
+        old <- liftIO $ atomically $ do
+          writeTVar (pjWs proj) Nothing
+          writeTVar (pjDirty proj) Set.empty
+          writeTVar (pjWant proj) Set.empty
+          readTVar (pjPub proj) <* writeTVar (pjPub proj) Map.empty
+        forM_ (Map.keys old) $ \p ->
+          sendNotification SMethod_TextDocumentPublishDiagnostics (PublishDiagnosticsParams (filePathToUri (pjRoot proj </> p)) Nothing [])
+        void refreshWatch
 
     -- a document another project now answers for: its text and its diagnostics leave this one
     leave proj p = serially proj $ do

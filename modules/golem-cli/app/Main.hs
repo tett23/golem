@@ -46,6 +46,7 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
+import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf)
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
@@ -60,6 +61,7 @@ import Golem.Fmt qualified as Fmt
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
+import Golem.Lsp.SheetPdf (SheetAsk (..), SheetTypesetter)
 import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..))
 import Golem.Parser (ParserOptions, parseAst, parseAstWith, parseFile, parseFileWith)
 import Golem.Parser.CST (pretty)
@@ -593,7 +595,7 @@ run = \case
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportManuscript dialect input output mFigureAlt -> MarkdownImport.run putHuman dialect input output mFigureAlt
   ImportBibtex input output -> BibtexImport.run input output
-  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
+  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata (Just setSheet)
   Explain code -> explain code
   Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file mode format -> svgRun file mode format
@@ -633,17 +635,49 @@ runApprovedBuild stage format options = do
         ident <- fields J..: "planId"
         accepted <- fields J..: "approved"
         pure (kind == ("font-approval" :: T.Text) && version == (1 :: Int) && ident == plan && accepted)
-    encodeFont f =
-      J.object
-        [ "target" J..= pfTarget f,
-          "role" J..= pfRole f,
-          "path" J..= pfPath f,
-          "face" J..= pfFace f,
-          "sha256" J..= pfSha256 f,
-          "use" J..= pfUse f,
-          "documents" J..= map encodeDocumentEntry (pfDocuments f)
-        ]
+
+-- | A font of a plan (root ADR 0591).
+encodeFont :: PlannedFont -> J.Value
+encodeFont f =
+  J.object
+    [ "target" J..= pfTarget f,
+      "role" J..= pfRole f,
+      "path" J..= pfPath f,
+      "face" J..= pfFace f,
+      "sha256" J..= pfSha256 f,
+      "use" J..= pfUse f,
+      "documents" J..= map encodeDocumentEntry (pfDocuments f)
+    ]
+  where
     encodeDocumentEntry d = J.object ["path" J..= pdPath d, "sha256" J..= pdSha256 d]
+
+-- | The PDF of a sheet for golem/sheetPdf of the language server (root ADR 0830).
+setSheet :: SheetTypesetter
+setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
+  where
+    request =
+      SheetRequest
+        { srRoot = saRoot ask,
+          srTexts = saTexts ask,
+          srSheet = saSheet ask,
+          srOutputDir = saOutputDir ask,
+          srPageValues = saPageValues ask,
+          srApproved = Set.fromList (saApprovedFonts ask)
+        }
+    result = \case
+      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), "fonts" J..= map encodeFont fonts]
+      SheetBuilt pdf layoutMap (physical, shown) pages placeKnown ->
+        J.object
+          [ "kind" J..= ("built" :: T.Text),
+            "pdf" J..= pdf,
+            "layoutMap" J..= layoutMap,
+            "firstPage" J..= J.object ["physical" J..= physical, "shown" J..= shown],
+            "pageNumbers" J..= case pages of
+              PagesCurrent -> "current" :: T.Text
+              PagesProvisional -> "provisional"
+              PagesNone -> "none",
+            "position" J..= (if placeKnown then "current" else "provisional" :: T.Text)
+          ]
 
 svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
 svgRun input mode fmt = case mode of

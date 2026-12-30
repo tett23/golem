@@ -159,6 +159,7 @@ test-suite golem-cli-test
                     KeptPdfSpec
                     PdfReplaceSpec
                     RtsSpec
+                    SheetPdfSpec
                     SpecimenSpec
                     SuiteLockCliSpec
                     TimingsSpec
