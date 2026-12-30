@@ -28,7 +28,7 @@
 
 目次を置く順番を決めます。
 
-+ サイドバーで、本の [code: manifest.toml] を開きます。
++ サイドバーで、本の [code: manifest.toml] を開きます。[code: manifest] の横に小さく [code: toml] と出ているものです。
 + [code: chapters] の [code: "chapters/toc.gm"] を、目次を置きたい順番に移します。
 + [code: ⌘S] を押して保存します。
 
@@ -42,7 +42,7 @@ chapters = ["chapters/toc.gm", "chapters/01.gm", "chapters/02.gm"]
 ## 結果
 
 目次に、[code: #] と [code: ##] の見出しが並びます。
-見出しを直したり、章を並べ替えたりすると、次に組んだときに目次も変わります。
+見出しを直したり、章を並べ替えたりすると、次に紙面を作ったときに目次も変わります。
 
 [code: @nonumber] は「目次」という見出しの番号を消し、[code: @notoc] はこの見出しを目次から外します。
 
