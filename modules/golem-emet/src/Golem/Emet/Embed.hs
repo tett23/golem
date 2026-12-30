@@ -839,22 +839,12 @@ callEntryRawWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] 
 callEntryRawWithWarnings = callEntryWithWarningsUsing (decodeEmbedValueWith False)
 
 callEntryWithWarningsUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
+-- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
+callEntryWithWarningsUsing decoder entry cfg fnName args = withCborBytes reqTerm $ \ptr len -> withMVar (eeLock entry) $ \_ -> do
   writeIORef (eeHandlers entry) (eccHandlers cfg)
   writeIORef (eeWarnings entry) []
   writeIORef (eeRefused entry) Nothing
-  let configFields =
-        [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
-          <> [(TString "max_return_spread", TInteger (toInteger sp)) | Just sp <- [eccMaxReturnSpread cfg]]
-          <> [(TString "allowed_effects", TList (map TString es)) | Just es <- [eccAllowedEffects cfg]]
-      reqTerm =
-        TMap $
-          [ (TString "fn", TString fnName),
-            (TString "args", TList (map argToTerm args))
-          ]
-            <> [(TString "config", TMap configFields) | not (null configFields)]
-  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
-    callOutBytes (c_callCbor (eeProgram entry) ptr len)
+  (rc, respBytes) <- callOutBytes (c_callCbor (eeProgram entry) ptr len)
   warnings <- reverse <$> readIORef (eeWarnings entry)
   refused <- readIORef (eeRefused entry)
   _ <- readIORef (eeClosed entry)
@@ -874,6 +864,17 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
              in pure $ case decoder valTerm of
                   Left err -> Left err
                   Right v -> Right (v, steps, warnings)
+  where
+    configFields =
+      [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
+        <> [(TString "max_return_spread", TInteger (toInteger sp)) | Just sp <- [eccMaxReturnSpread cfg]]
+        <> [(TString "allowed_effects", TList (map TString es)) | Just es <- [eccAllowedEffects cfg]]
+    reqTerm =
+      TMap $
+        [ (TString "fn", TString fnName),
+          (TString "args", TList (map argToTerm args))
+        ]
+          <> [(TString "config", TMap configFields) | not (null configFields)]
 
 -- | Compile a single exported function to a zero-import Wasm module via @emet_compile_cbor@.
 compileEntry :: EmbedEntry -> Text -> IO (Either EmbedError CompiledArtifact)

@@ -36,6 +36,13 @@ hostValuesTests =
                 assertBool "it names the file" ("data/b.txt" `T.isInfixOf` diagMessage d)
               Right v -> assertFailure ("a text for a file that is not there: " <> show v)
         ],
+      testCase "an argument that calls the same file is evaluated before the call, and does not wait for it" $ do
+        prog <- program (T.unlines ["import golem_host", "pub twice :: String -> String", "twice s = s ++ s"])
+        let twice t = efCall (expression noHandlers prog "twice") [VString t] here
+            inner = case twice "あ" of
+              Right (VString t) -> t
+              _ -> ""
+        twice inner @?= Right (VString "ああああ"),
       testGroup
         "the place of a node (root ADR 0609)"
         [ testCase "root ADR 0609: inline::spanOf tells two texts of the same characters apart" $ do
