@@ -63,6 +63,13 @@ int32_t golem_emet_load_memory_project(
 
 void golem_emet_program_free(EmetProgram *program);
 
+int32_t golem_emet_program_exports_cbor(
+    const EmetProgram *program,
+    uint8_t **out_ptr,
+    size_t *out_len,
+    size_t *out_cap
+);
+
 int32_t golem_emet_call_cbor(
     const EmetProgram *program,
     const uint8_t *req_cbor_ptr,
