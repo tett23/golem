@@ -1,4 +1,5 @@
 {-# OPTIONS_GHC -Wwarn #-}
+{-# LANGUAGE MagicHash #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | PoC: a compact form of 'ChapterFlowCache'. The looks, the sources of
@@ -13,11 +14,12 @@ import Control.Monad (when)
 import Control.Monad.State.Strict (State, gets, modify', runState)
 import Data.Binary (get, put)
 import Data.Binary.Get (Get, runGetOrFail)
-import Data.Binary.Put (Put, runPut)
+import Data.Binary.Put (Put, execPut, runPut)
 import Data.Bits (shiftL, shiftR, testBit, xor, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
+import Data.ByteString.Builder.Extra qualified as BE
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Unsafe qualified as BU
 import Data.Either (partitionEithers)
@@ -46,6 +48,7 @@ import Golem.Syntax.Span (Segment (..))
 import Golem.Typeset.Flow.Types (Assumed (..), Composed (..), Frame (..), FrameKind (..), PartLine (..), Unit (..), UnitKind (..), emptyAssumed)
 import Golem.Typeset.Flow.Seal (Dep (..), Trace, hash128, readTrace)
 import Golem.Typeset.GalleyCache
+import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
 import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile, renameFile)
 import System.FilePath ((</>))
 
@@ -57,7 +60,7 @@ data Places = Places !Int !(Map.Map ByteString Int) !IntSet.IntSet
 emptyTable :: Places
 emptyTable = Places 0 Map.empty IntSet.empty
 
-data W = W {wLooks :: !Places, wSizes :: !Places, wSites :: !Places, wTexts :: !Places, wSmall :: !Places, wNodes :: !Places, wFixed :: !Bool, wOwn :: !Int}
+data W = W {wLooks :: !Places, wSizes :: !Places, wSites :: !Places, wTexts :: !Places, wSmall :: !Places, wNodes :: !Places, wFixed :: !Bool, wOwn :: !Int, mLooks :: [(Look, Int)], mSizes :: [(SizeSource, Int)], mSites :: [([Int], Int)], mNodes :: [(SourceNode, Int)], mSmall :: [(Item, Int)]}
 
 intern :: (W -> Places) -> (Places -> W -> W) -> ByteString -> State W Int
 intern field set k = do
@@ -72,24 +75,43 @@ hasSpan :: ByteString -> Bool
 hasSpan = BS.isInfixOf (bytesOf (put spanMark))
 
 bytesOf :: Put -> ByteString
-bytesOf = BL.toStrict . runPut
+bytesOf = small . execPut
+
+-- | The bytes of a short value: the first buffer of 'B.toLazyByteString' is of 4 KB, and there are more values than those.
+small :: B.Builder -> ByteString
+small = BL.toStrict . BE.toLazyByteStringWith (BE.untrimmedStrategy 240 4000) BL.empty
+
+-- | Whether two values are one object: the values of a unit are shared between its items.
+same :: a -> a -> Bool
+same !a !b = isTrue# (reallyUnsafePtrEquality# a b)
+
+-- | The place of a value among the last ones met, or the place it is found at.
+met :: (W -> [(a, Int)]) -> ([(a, Int)] -> W -> W) -> (a -> State W Int) -> a -> State W Int
+met field set find !x = do
+  known <- gets field
+  case [i | (y, i) <- known, same x y] of
+    i : _ -> pure i
+    [] -> do
+      i <- find x
+      modify' (set (take 6 ((x, i) : known)))
+      pure i
 
 look' :: Look -> State W Int
-look' l = intern wLooks (\t w -> w {wLooks = t}) (bytesOf (putLook l))
+look' = met mLooks (\m w -> w {mLooks = m}) (intern wLooks (\t w -> w {wLooks = t}) . bytesOf . putLook)
 
 text' :: Text -> State W Int
 text' t = intern wTexts (\x w -> w {wTexts = x}) (TE.encodeUtf8 t)
 
 size' :: SizeSource -> State W Int
-size' s = intern wSizes (\t w -> w {wSizes = t}) (bytesOf (putSizeSource s))
+size' = met mSizes (\m w -> w {mSizes = m}) (intern wSizes (\t w -> w {wSizes = t}) . bytesOf . putSizeSource)
 
 site' :: [Int] -> State W Int
-site' s = do
+site' = met mSites (\m w -> w {mSites = m}) $ \s -> do
   -- a place in the unit is from the number of the unit (odd), another one is as it is (even)
   own <- gets wOwn
   case s of
-    i : rest | i == own -> (\n -> 2 * n + 1) <$> intern wSites (\t w -> w {wSites = t}) (build (ints rest))
-    _ -> (2 *) <$> intern wSites (\t w -> w {wSites = t}) (build (ints s))
+    i : rest | i == own -> (\n -> 2 * n + 1) <$> intern wSites (\t w -> w {wSites = t}) (small (ints rest))
+    _ -> (2 *) <$> intern wSites (\t w -> w {wSites = t}) (small (ints s))
 
 build :: B.Builder -> ByteString
 build = BL.toStrict . B.toLazyByteString
@@ -119,7 +141,7 @@ span' :: SrcSpan -> State W B.Builder
 span' x@(MkSrcSpan (FileId f) a b nth made orig node) = case made of
   Unmade -> do
     os <- maybe (pure mempty) (\ss -> (\bs -> nat (length ss) <> mconcat bs) <$> mapM seg ss) orig
-    n <- maybe (pure mempty) (fmap nat . node' . bytesOf . putSourceNode) node
+    n <- maybe (pure mempty) (fmap nat . met mNodes (\m w -> w {mNodes = m}) (node' . bytesOf . putSourceNode)) node
     pure (nat (maybe 0 (const 2) orig + maybe 0 (const 4) node) <> nat f <> nat a <> int (b - a) <> int nth <> os <> n)
   _ -> pure (nat 1 <> old (putSrcSpan x))
   where
@@ -147,40 +169,42 @@ item' = \case
         rare = (bcMark c, bcWarichu c, bcInner c, bcMath c)
         isRare = case rare of (Nothing, Nothing, Nothing, Nothing) -> False; _ -> True
         flags = bit' 0 (bcExpandable c) + bit' 1 hasEdges + bit' 2 (not (null bases)) + bit' 4 isRare + bit' 5 (bcTag c /= 0)
-    pure . build $
+    pure . small $
       nat 0 <> nat flags <> sp w <> nat t <> nat l <> nat s <> nat st <> int (leafIndex (bcLeaf c)) <> int (bcAt c)
         <> src
         <> (if hasEdges then foldMap sp edges else mempty)
         <> (if null bases then mempty else nat (length bases) <> foldMap nat bases)
         <> (if bcTag c /= 0 then int (bcTag c) else mempty)
         <> (if isRare then old (putRare rare) else mempty)
-  other -> (\i -> build (nat (i + 1))) <$> intern wSmall (\t w -> w {wSmall = t}) (bytesOf (putItem other))
+  other -> (\i -> small (nat (i + 1))) <$> met mSmall (\m w -> w {mSmall = m}) (intern wSmall (\t w -> w {wSmall = t}) . bytesOf . putItem) other
   where
     bit' :: Int -> Bool -> Int
     bit' n b = if b then 1 `shiftL` n else 0
 
 -- | A line: runs of the places of the items of the unit (n > 0, the skip from the end of the run before), and items written out (0).
-line' :: SmallArray ByteString -> Int -> Line -> State W (Int, B.Builder)
+line' :: SmallArray Item -> Int -> Line -> State W (Int, B.Builder)
 line' own p0 l = do
-  keys <- mapM item' (lineItems l)
-  let (p1, runs) = go p0 keys
-  let rest =
-        nat (length (lineItems l)) <> runs <> old (putLineRest l)
-  pure (p1, rest)
+  (p1, runs) <- go p0 (lineItems l)
+  pure (p1, nat (length (lineItems l)) <> runs <> old (putLineRest l))
   where
     n = sizeofSmallArray own
     at i = indexSmallArray own i
-    go p [] = (p, mempty)
-    go p ks@(k : more) = case [q | q <- [p .. min (n - 1) (p + 40)], at q == k] of
-      q : _ ->
+    -- the items of a line are for the most part those of the unit themselves; one made again is compared
+    alike q k = same (at q) k || at q == k
+    go p [] = pure (p, mempty)
+    go p ks@(k : more) = case [q | q <- [p .. min (n - 1) (p + 40)], same (at q) k] <> [q | q <- [p .. min (n - 1) (p + 40)], at q == k] of
+      q : _ -> do
         let len = runOf q ks
-            (p', b) = go (q + len) (drop len ks)
-         in (p', nat len <> nat (q - p) <> b)
-      [] -> let (p', b) = go p more in (p', nat 0 <> B.byteString k <> b)
-    runOf q (k : ks) | q < n, at q == k = 1 + runOf (q + 1) ks
+        (p', b) <- go (q + len) (drop len ks)
+        pure (p', nat len <> nat (q - p) <> b)
+      [] -> do
+        !bytes <- item' k
+        (p', b) <- go p more
+        pure (p', nat 0 <> B.byteString bytes <> b)
+    runOf q (k : ks) | q < n, alike q k = 1 + runOf (q + 1) ks
     runOf _ _ = 0 :: Int
 
-lines' :: SmallArray ByteString -> [Line] -> State W B.Builder
+lines' :: SmallArray Item -> [Line] -> State W B.Builder
 lines' own ls = go 0 ls (nat (length ls))
   where
     go _ [] !b = pure b
@@ -190,7 +214,7 @@ composed' :: Composed -> State W B.Builder
 composed' c = do
   own <- mapM item' (cItems c)
   let n = length own
-      arr = smallArrayFromListN n own
+      arr = smallArrayFromListN n (cItems c)
       none = smallArrayFromListN 0 []
   body <- lines' arr (cLines c)
   notes <- mapM (\(i, ls) -> (old (putNoteId i) <>) <$> lines' none ls) (cNotes c)
@@ -307,7 +331,7 @@ saveUnits :: FilePath -> Int -> (Dep -> ByteString) -> [(Wanted, Trace, Kept)] -
 saveUnits _ _ _ [] = pure ()
 saveUnits cacheDir doc hashOf units = do
   let one w0 (Wanted key f base index, trace, kept) = do
-        let ((kind, b), w1) = flip runState w0 {wFixed = False, wOwn = index} $ case kept of
+        let ((kind, b), w1) = flip runState w0 {wFixed = False, wOwn = index, mLooks = [], mSizes = [], mSites = [], mNodes = [], mSmall = []} $ case kept of
               KeptSingle c -> (0 :: Int,) <$> composed' c
               KeptBeside (c, k) -> (1,) . (<> int k) <$> composed' c
               KeptTable r -> (2,) <$> table' r
@@ -325,7 +349,7 @@ saveUnits cacheDir doc hashOf units = do
           | otherwise -> one w x >>= \(w', y) -> go w' (Set.insert (wtKey k) seen) (maybe acc (: acc) y) more
       table (Places n m _) = nat n <> foldMap raw (Map.elems (Map.fromList [(i, k) | (k, i) <- Map.toList m]))
   _ <- try @IOException $ do
-    (w1, body) <- go (W emptyTable emptyTable emptyTable emptyTable emptyTable emptyTable False 0) Set.empty [] units
+    (w1, body) <- go (W emptyTable emptyTable emptyTable emptyTable emptyTable emptyTable False 0 [] [] [] [] []) Set.empty [] units
     if null body
       then pure ()
       else do
