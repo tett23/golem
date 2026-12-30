@@ -58,6 +58,7 @@ executable golem
                     Golem.Cli.NewFile
                     Golem.Cli.ForcePrint
                     Golem.Cli.PdfReplace
+                    Golem.Cli.RunnableTime
                     Golem.Cli.Cover
                     Golem.Cli.Cover.Config
                     Golem.Cli.Cover.Render
@@ -66,7 +67,7 @@ executable golem
                     Specimen
   -- the preprocessor of Golem.Cli.Commit (root ADR 0800)
   build-tool-depends: golem-cli:golem-embed-commit
-  c-sources:        cbits/font-outputs.c
+  c-sources:        cbits/font-outputs.c cbits/runnable-time.c
   if os(darwin) && !arch(wasm32)
     c-sources: cbits/specimen-isolation.c
   -- -N: every processor, so that paragraphs are composed on several OS
@@ -152,6 +153,7 @@ test-suite golem-cli-test
                     MarkdownImportSpec
                     MigrateSpec
                     LocaleSpec
+                    ParallelismSpec
                     PathAnchorSpec
                     ForcePrintSpec
                     KeptPdfSpec

@@ -58,6 +58,7 @@ import GHC.Conc (pseq)
 import GHC.Generics (Generic)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), tocWithinDepth)
 import Golem.Assemble.Plain (inlineText)
+import Golem.Doc.Count (IrCount)
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
@@ -98,6 +99,7 @@ import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
+import Golem.Typeset.Counts (drawCounts, serializeCounts)
 import Golem.Typeset.DrawingLabel (DrawingPart (..), LabelGlyph (..), Matrix6, PartText (..), SetLabel (..), drawingParts, labelMarks, labelOverflows, labelPaints, unoutlined)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdfCached)
@@ -179,7 +181,9 @@ inMemoryPdfs = fmap (fmap (inMemory . fst))
 -- | One PDF, ready to serialize either into memory or directly to a file.
 data PreparedPdf = PreparedPdf
   { pdfBytes :: ByteString,
-    writePdfToFile :: FilePath -> IO ()
+    writePdfToFile :: FilePath -> IO (),
+    -- | what making 'pdfBytes' goes through, only for the detailed timings: it writes the PDF once more in memory (root ADR 0831)
+    pdfCounts :: [IrCount]
   }
 
 {- | Prepare the PDFs without serializing them before the caller has checked
@@ -397,8 +401,8 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                           -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                           screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
                           let primaryTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | not printed && isJust screen]
-                          primaryView <- drawView obs primaryTargets (writeDocumentViewWith sourceMap galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent)
-                          screenView <- sequenceA [drawView obs [TTargetPdfScreen] (writeDocumentView False False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing) | Just ua <- [screen]]
+                          primaryView <- drawView obs primaryTargets layout (writeDocumentViewWith sourceMap galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent)
+                          screenView <- sequenceA [drawView obs [TTargetPdfScreen] layout (writeDocumentView False False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing) | Just ua <- [screen]]
                           let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses, _) = primaryView
                               (stops, passed) = force (nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _, _) <- screenView]))
                           {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
@@ -527,7 +531,7 @@ renderNamedPdfOutputsWithSourceMap sourceMap obs composition version input = tra
       case drawn of
         Left ds -> pure (Left ds)
         Right (variant, notices) -> do
-          view0 <- drawView obs [t] (writeDocumentView sourceMap (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent)
+          view0 <- drawView obs [t] layout (writeDocumentView sourceMap (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent)
           let (used, roles, stops, overfull, missingFeatures, colourImages, finish, firstUses, _) = view0
           if not (null stops)
             then pure (Left stops)
@@ -1057,9 +1061,10 @@ type DrawnView = (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Di
 is evaluated but the function that writes the PDF, whose time is that of the
 serialization.
 -}
-drawView :: Maybe TimingsObserver -> [TimingsTarget] -> DrawnView -> IO DrawnView
-drawView obs targets view = runStage (stagesFor obs targets) PhasePdfDraw forceDrawn (pure view)
+drawView :: Maybe TimingsObserver -> [TimingsTarget] -> PdfLayout -> DrawnView -> IO DrawnView
+drawView obs targets layout view = runStage (stagesFor obs targets) PhasePdfDraw forceDrawn counts (pure view)
   where
+    counts (_, _, _, _, _, _, _, _, pages) = drawCounts layout (map pdContent pages)
     forceDrawn (used, roles, stops, overfull, missingFeatures, colourImages, _, firstUses, pages) = rnf (used, roles, stops, overfull, missingFeatures) `seq` rnf (colourImages, firstUses, pages)
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -1357,8 +1362,9 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 <> ["target pdf" | not screen && outputVersion == Pdf20]
                 <> ["pdf-version 2.0" | outputVersion == Pdf20]
             output = case outputVersion of
-              Pdf20 -> PreparedPdf (P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc)
-              _ -> PreparedPdf (P.writePdfWithImageDigests imageDigests doc) (P.writePdfFileWithImageDigests imageDigests doc)
+              Pdf20 -> preparedPdf (P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc)
+              _ -> preparedPdf (P.writePdfWithImageDigests imageDigests doc) (P.writePdfFileWithImageDigests imageDigests doc)
+            preparedPdf bytes toFile = PreparedPdf bytes toFile (serializeCounts (map P.pageContent pdfPages) (P.operatorCount objects))
             -- the view of golem preflight (golem-cli ADR 0006)
             layoutMode = pgLayout geom
             -- the colours of the labels of a drawing (root ADR 0808)

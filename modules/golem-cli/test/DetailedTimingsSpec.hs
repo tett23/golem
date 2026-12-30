@@ -2,7 +2,20 @@
 the evaluation and of the layout and the CPU time in the report, without a
 difference in the outputs, and nothing of it without --timings-detail.
 -}
-module DetailedTimingsSpec (detailedTimingsTests) where
+module DetailedTimingsSpec
+  ( detailedTimingsTests,
+    plainBody,
+    twoRoundBody,
+    withProjectOf,
+    timedBuild,
+    spansOf,
+    detailedReport,
+    jsonSpans,
+    phaseOf,
+    childrenOf,
+    field,
+  )
+where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM_, when)
@@ -117,15 +130,15 @@ detailedTimingsTests =
           json <- detailedReport root ["--target", "pdf", "--source-map"] ExitSuccess
           checkSums json
           let under parent = [map phaseOf (childrenOf s) | s <- jsonSpans json, phaseOf s == parent]
-              walked phases = concat [[p, "measure.walk"] | p <- phases]
+              walked phases = concat [p : "measure.walk" : ["measure.count" | p `elem` countedPhases] | p <- phases]
           under "evaluate" @?= [walked ["evaluate.load", "evaluate.extensions", "evaluate.assets", "evaluate.static", "evaluate.s0", "evaluate.s1"]]
           under "pdf.layout" @?= [walked ["layout.round", "layout.round"]]
           under "layout.round" @?= replicate 2 (walked ["layout.compose", "layout.flow", "layout.paginate"])
           under "pdf.prepare" @?= [["pdf.fonts", "pdf.intent", "pdf.layout", "pdf.halftone"] <> walked ["pdf.draw"] <> ["pdf.embed"]]
-          under "pdf.write" @?= [["pdf.serialize", "pdf.sourceMap"]]
+          under "pdf.write" @?= [["pdf.serialize", "measure.count", "pdf.sourceMap", "measure.count"]]
           -- without --source-map
           unmapped <- detailedReport root ["--target", "pdf"] ExitSuccess
-          [map phaseOf (childrenOf s) | s <- jsonSpans unmapped, phaseOf s == "pdf.write"] @?= [["pdf.serialize"]]
+          [map phaseOf (childrenOf s) | s <- jsonSpans unmapped, phaseOf s == "pdf.write"] @?= [["pdf.serialize", "measure.count"]]
           -- the two PDFs are drawn and written each in its own spans
           both <- detailedReport root ["--target", "pdf", "--target", "pdf-screen"] ExitSuccess
           [targetsOf s | s <- jsonSpans both, phaseOf s == "pdf.draw"] @?= [["pdf"], ["pdf-screen"]]
@@ -133,7 +146,7 @@ detailedTimingsTests =
       testCase "root ADR 0801: a book stopped before S0 has no stage after it" $
         withProjectOf (`writeProject` "[unknown-command\n") $ \root -> do
           json <- detailedReport root ["--target", "pdf"] (ExitFailure 1)
-          concat [[phaseOf c | c <- childrenOf s, phaseOf c /= "measure.walk"] | s <- jsonSpans json, phaseOf s == "evaluate"]
+          concat [[phaseOf c | c <- childrenOf s, phaseOf c `notElem` ["measure.walk", "measure.count"]] | s <- jsonSpans json, phaseOf s == "evaluate"]
             @?= ["evaluate.load", "evaluate.extensions", "evaluate.assets", "evaluate.static"]
           assertBool "no layout" (all ((/= "pdf.layout") . phaseOf) (jsonSpans json)),
       testCase "root ADR 0801: --timings-detail is refused without --timings and twice" $
@@ -217,8 +230,8 @@ timedBuild detail root targets = do
   ticks <- newIORef 0
   cpuTicks <- newIORef 0
   let clock = case detail of
-        PhasesOnly -> TimingsClock {tcNowNs = count ticks, tcRts = pure Nothing, tcCpuNs = fail "the CPU time is read", tcForce = \_ _ -> fail "a result is evaluated for the report"}
-        WithStages -> TimingsClock {tcNowNs = count ticks, tcRts = pure Nothing, tcCpuNs = count cpuTicks, tcForce = \force value -> evaluate (force value)}
+        PhasesOnly -> TimingsClock {tcNowNs = count ticks, tcRts = pure Nothing, tcCpuNs = fail "the CPU time is read", tcRunnableNs = fail "the time of the threads is read", tcForce = \_ _ -> fail "a result is evaluated for the report"}
+        WithStages -> TimingsClock {tcNowNs = count ticks, tcRts = pure Nothing, tcCpuNs = count cpuTicks, tcRunnableNs = pure Nothing, tcForce = \force value -> evaluate (force value)}
   session <- startTimingsSession detail clock
   result <- build (defaultOptions root) {optTargets = Just targets, optTimings = Just (observerOfSession session)}
   report <- either (assertFailure . T.unpack) pure =<< finishTimingsSession session "1.2.3" "dev" ResultOk
@@ -234,7 +247,7 @@ runCpuClock readings act = do
   let next = atomicModifyIORef' ref $ \case
         r : rs -> (rs, r)
         [] -> ([], 0)
-  session <- startTimingsSession WithStages TimingsClock {tcNowNs = pure 7, tcRts = pure Nothing, tcCpuNs = next, tcForce = \_ _ -> pure ()}
+  session <- startTimingsSession WithStages TimingsClock {tcNowNs = pure 7, tcRts = pure Nothing, tcCpuNs = next, tcRunnableNs = pure Nothing, tcForce = \_ _ -> pure ()}
   act session
   readIORef ref >>= (@?= [])
   finishTimingsSession session "0.0.0" "dev" ResultOk
@@ -252,13 +265,13 @@ detailedReport root args expected =
     raw <- BS.readFile file
     case J.decodeStrict raw of
       Just (J.Object o) | Just root' <- KeyMap.lookup "root" o -> do
-        KeyMap.lookup "schema" o @?= Just (J.String "golem.build.timings.v2")
+        KeyMap.lookup "schema" o @?= Just (J.String "golem.build.timings.v3")
         assertBool "the keys in their order" (keysInOrder (TE.decodeUtf8 raw))
         pure root'
       _ -> assertFailure "not a report"
   where
     keysInOrder text = case T.splitOn "\"phase\":" text of
-      _ : spans -> all (ordered ["\"targets\":", "\"elapsedNs\":", "\"selfNs\":", "\"cpuNs\":", "\"selfCpuNs\":", "\"children\":"]) spans
+      _ : spans -> all (ordered ["\"targets\":", "\"elapsedNs\":", "\"selfNs\":", "\"cpuNs\":", "\"selfCpuNs\":", "\"runnableNs\":", "\"gcElapsedNs\":", "\"gcCpuNs\":", "\"parallelism\":", "\"runnableParallelism\":", "\"ir\":", "\"children\":"]) spans
       [] -> False
     ordered [] _ = True
     ordered (k : ks) text = let (_, rest) = T.breakOn k text in not (T.null rest) && ordered ks rest
@@ -300,6 +313,10 @@ checkSums s = do
 walkedPhases :: [Text]
 walkedPhases = ["evaluate.load", "evaluate.extensions", "evaluate.assets", "evaluate.static", "evaluate.s0", "evaluate.s1", "layout.round", "layout.compose", "layout.flow", "layout.paginate", "pdf.draw"]
 
+-- | The stages whose values are counted, each followed by the counting (root ADR 0831).
+countedPhases :: [Text]
+countedPhases = ["evaluate.s0", "evaluate.s1", "layout.compose", "layout.flow", "layout.paginate", "pdf.draw"]
+
 detailedPhases :: [TimingsPhase]
 detailedPhases =
   [ PhaseEvaluateLoad,
@@ -315,7 +332,8 @@ detailedPhases =
     PhasePdfDraw,
     PhasePdfSerialize,
     PhasePdfSourceMap,
-    PhaseMeasureWalk
+    PhaseMeasureWalk,
+    PhaseMeasureCount
   ]
 
 {- | The report of 'plainBody' as root ADR 0683 has it, by a clock that counts

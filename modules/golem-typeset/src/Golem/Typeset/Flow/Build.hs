@@ -68,6 +68,7 @@ import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (.
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure (..))
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
+import Golem.Typeset.Counts (composeCounts, flowCounts, paginateCounts)
 import Golem.Typeset.Flow.Figures
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
@@ -168,12 +169,12 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
-      round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
+      round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
         built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
-        pagesResult <- runStage stages PhaseLayoutPaginate rnf $
+        (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reuse) -> either (const []) (\pages -> paginateCounts built pages reuse) result) $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
-            Nothing -> paginateBuiltCached cacheDir inp geom capacity built
+            Nothing -> (,GridReuse False 0 0) <$> paginateBuiltCached cacheDir inp geom capacity built
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -333,7 +334,7 @@ paginateBuilt inp geom capacity built
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
 
 -- | Reuse the preceding S2 round on grids without wrap-around frames (root ADR 0822).
-paginateGridRoundBuilt :: IORef (Maybe GridRoundCache) -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
+paginateGridRoundBuilt :: IORef (Maybe GridRoundCache) -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp], GridReuse)
 paginateGridRoundBuilt ref inp geom capacity built = do
   previous <- readIORef ref
   let (pages, next) =
@@ -350,7 +351,7 @@ paginateGridRoundBuilt ref inp geom capacity built = do
           capacity
           (map (fmap gridUnits) (bRetainedFlow built))
   writeIORef ref (Just next)
-  pure (Right (map (normalizeGridPage pitch) pages))
+  pure (Right (map (normalizeGridPage pitch) pages), gridRoundReuse previous next)
   where
     comp = stComposition (piStyle inp)
     optCfg = pageOptConfig comp
@@ -2036,9 +2037,9 @@ its lines are numbered ('causalFreeFlow', root ADR 0801).
 buildFlowCached :: StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
 buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed
-  (units, widths, jobs, composed) <- runStage stages PhaseLayoutCompose forceUnits (composeUnits cacheDir globalKey fe images prev)
+  (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits cacheDir globalKey fe images prev)
   let built = numberComposedFlow inp geom fe units widths composed
-  runStage stages PhaseLayoutFlow (forceNumbered (null jobs)) . pure $
+  runStage stages PhaseLayoutFlow (forceNumbered (null jobs)) flowCounts . pure $
     if freeAlignment inp && not (null jobs)
       then case causalFreeFlow inp geom fe units widths jobs built of
         Left err -> built {bFreePages = Just (Left err)}
@@ -2046,7 +2047,7 @@ buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = d
       else built
   where
     -- the styles once for each document, as the units leave them out
-    forceUnits (units, widths, jobs, composed) = rnf (units, widths, jobs, composed) `seq` rnf (Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units])
+    forceUnits (units, widths, jobs, composed, _) = rnf (units, widths, jobs, composed) `seq` rnf (Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units])
 
 -- | Whether the pages are not on a grid.
 freeAlignment :: PdfInput -> Bool
@@ -2069,9 +2070,11 @@ forceNumbered composedBefore built =
     `seq` (if composedBefore then () else rnf (bComposed built))
 
 {- | The units of a round with the widths of their list markers, the figures
-wrapped, and the units composed: a unit at a time, in parallel.
+wrapped, and the units composed: a unit at a time, in parallel. The last are
+the units whose composition is that of the round before or of the cache,
+which only the counts of the detailed timings ask for (root ADR 0831).
 -}
-composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits)
+composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits, Set.Set Int)
 composeUnits cacheDir globalKey fe images prev = do
   let inp = feInput fe
       assumed = feAssumed fe
@@ -2185,7 +2188,13 @@ composeUnits cacheDir globalKey fe images prev = do
             cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
             cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
          in saveChapterFlowCache dir key (ChapterFlowCache cSingles cBesides cTables)
-  pure (units, widths, map fst jobs, composed)
+  let takenOver =
+        Set.fromList
+          ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]
+              <> [i | (i, _, _, _, _, _) <- tableUnits, isJust (reused cuTables i) || Map.member i diskTables]
+              <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
+          )
+  pure (units, widths, map fst jobs, composed, takenOver)
 
 numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built
 numberComposedFlow inp geom fe units widths composed =
