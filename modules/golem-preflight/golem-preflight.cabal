@@ -19,6 +19,7 @@ library
                     Golem.Preflight.FontMetrics
                     Golem.Preflight.FontSubset
                     Golem.Preflight.FontTables
+                    Golem.Preflight.PageRuns
                     Golem.Preflight.Redlines
                     Golem.Preflight.Rules
                     Golem.Preflight.View

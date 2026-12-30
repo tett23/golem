@@ -46,6 +46,9 @@ library
                     Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.GlyphUse
+                    Golem.Typeset.PageSummary
+                    Golem.Typeset.PlainRun
                     Golem.Typeset.Label
                     Golem.Typeset.Math
                     Golem.Typeset.Memo
@@ -151,6 +154,7 @@ test-suite golem-typeset-test
     PdfColorType3Spec
     PdfColorSpec
     PdfDctSpec
+    PlainRunSpec
     PositionEnumSpec
     PositionedSpec
     RunAtSqueezedSpec
