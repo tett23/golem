@@ -3091,16 +3091,35 @@ rubyBase c nodes
 
 -- The literal and numeric payload share the same output element.
 tcyNodes :: Ctx -> TcyContent -> [Node]
-tcyNodes c content = case content of
-  TcyNumber _ | not (hcVertical (cCfg c)) -> nodes
-  _ -> [el "span" [("class", "tcy")] nodes]
+tcyNodes c content
+  | hcVertical (cCfg c) = [el "span" [("class", "tcy")] nodes]
+  | otherwise = nodes
   where
     nodes = fontText c (pure . textOf) value
     value = case content of TcyLiteral t -> t; TcyNumber q -> renderIRNumber q
 
--- These offsets are structural and pure: retries never consume a counter.
+{- | Each of inlines with its context, a literal tate-chu-yoko of a
+horizontal book in one text with what is next to it (root ADR 0859).
+-}
 inlineContexts :: Ctx -> [InlineF r] -> [(Ctx, InlineF r)]
-inlineContexts c xs = case cNoteCitationContext c of
+inlineContexts c xs = case if hcVertical (cCfg c) then Nothing else plainTcy xs of
+  Nothing -> citationContexts c xs
+  Just joined -> [(withBreaks parts value context, value) | ((context, value), (_, parts)) <- zip (citationContexts c (map fst joined)) joined]
+  where
+    -- the page breaks of the parts, at their places in the text
+    withBreaks parts value context = case value of
+      Text sp _
+        | not (null parts),
+          let breaks = cPageBreaks context,
+          not (Map.null breaks) ->
+            let starts = scanl (+) 0 (map (T.length . tpText) parts)
+                moved = [(start + offset, ident, label) | (start, p) <- zip starts parts, (offset, ident, label) <- Map.findWithDefault [] (tpSpan p) breaks]
+             in context {cPageBreaks = Map.insert sp moved breaks}
+      _ -> context
+
+-- These offsets are structural and pure: retries never consume a counter.
+citationContexts :: Ctx -> [InlineF r] -> [(Ctx, InlineF r)]
+citationContexts c xs = case cNoteCitationContext c of
   Nothing -> map (c,) xs
   Just context -> [(c {cNoteCitationContext = Just context {nccOccurrence = nccOccurrence context + offset}}, value) | (offset, value) <- citationOffsets xs]
 

@@ -1576,7 +1576,7 @@ characterFeatureTests =
     testCase "tate-chu-yoko has outer tracking; a note mark gets it after each character but the last (docs/adr/0177)" $ do
       let env = (defaultComposeEnv fs) {ceLook = look0 {lkTracking = 100}}
           half = Sp (unSp fs `div` 2)
-      [(w, bcEdgeEnd c) | Box w c <- fst (composeInlines env [Tcy sp (TcyLiteral "12")])] @?= [(fs + tenth, negate tenth)]
+      [(w, bcEdgeEnd c) | Box w c <- fst (composeInlines env {ceVertical = True} [Tcy sp (TcyLiteral "12")])] @?= [(fs + tenth, negate tenth)]
       [(w, bcEdgeEnd c) | Box w c <- fst (composeInlines env [Note sp 1 Nothing (noteBody sp [])])] @?= [(half + Sp (unSp half `div` 10), 0)],
     testCase "with tracking, the last box of every line ends at the measure" $ do
       let env = (defaultComposeEnv fs) {ceLook = look0 {lkTracking = 100}}

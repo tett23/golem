@@ -69,26 +69,55 @@ tateChuYokoTests =
       -- root ADR 0479: preserve the TCY boxes while removing the outer quarter-em gaps
       goldenVsString "root ADR 0479 I1, I2: paragraph layout has ideograph TCY boundaries" "test/golden/tcy-layout.txt" $
         withProject "" paragraphs layoutText,
-      testCase "I8: in horizontal text a tate-chu-yoko is drawn as the text around it: upright glyphs of the horizontal font, unscaled, no Tz" $
-        withHorizontalProject "あ[tcy: 12]月。\n" $ \dir -> do
-          (_, pl, fonts) <- layoutAndFontsOf dir
-          pdf <- pdfOf dir
-          encodings <- fontEncodings pdf
-          contents <- pageContents pdf
-          look <- case [bcLook c | l <- linesOf pl, (Box _ c, _) <- placeLine l, boxKind c == KindTcy] of
-            l : _ -> pure l
-            [] -> assertFailure "no tate-chu-yoko box"
-          let codes = [lfCode fonts (shFace g) (shGlyph g) | g <- lfShape fonts (shapingOf (lfRoleFeatures fonts) False look '1') "12"]
-              drawn = concatMap (glyphsOf encodings) contents
-              gs = [g | g <- drawn, gCode g `elem` codes]
-          length codes @?= 2
-          map gCode gs @?= codes
-          assertBool ("the horizontal font, upright: " <> show gs) (all (\g -> gEncoding g == "Identity-H" && gMatrix g == [1, 0, 0, 1]) gs)
-          map gScale gs @?= [1000, 1000]
-          assertBool ("one baseline, in order: " <> show gs) (and (zipWith (\a b -> gY a == gY b && gX a < gX b) gs (drop 1 gs)))
-          assertBool "no horizontal scaling on the pages" (not (any (" Tz" `BS.isInfixOf`) contents))
+      testCase "root ADR 0859 I1: in horizontal text, [tcy: 12] is set and drawn as 12: the same boxes and the same glyphs" $
+        forM_ [("あ[tcy: 1]い", "あ1い"), ("1[tcy: 2]月", "12月"), ("か[tcy: !?]と", "か!?と"), ("あ[tcy: ABCDEFGH]い", "あABCDEFGHい"), ("あ[tcy: ]い", "あい"), ("第[strong: 1[tcy: 2]]月", "第[strong: 12]月")] $ \(written, plain) -> do
+          (boxes, glyphs, contents) <- horizontalOf (written <> "。\n")
+          (boxes', glyphs', _) <- horizontalOf (plain <> "。\n")
+          assertEqual (T.unpack written) boxes' boxes
+          assertEqual (T.unpack written) glyphs' glyphs
+          assertBool "no tate-chu-yoko box" (null [() | (KindTcy, _, _, _) <- boxes])
+          assertBool "no horizontal scaling on the pages" (not (any (" Tz" `BS.isInfixOf`) contents)),
+      testCase "root ADR 0859 I1: in horizontal text, a regex style of digits leaves [tcy: 12] as digits it does not match" $ do
+        let digits = "\n[character-styles.big]\nsize = \"20pt\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = \"[0-9]+\", style = \"big\" }]\n"
+        (boxes, glyphs, _) <- horizontalWith digits "あ[tcy: 12]月。\n"
+        (boxes', glyphs', _) <- horizontalOf "あ12月。\n"
+        boxes @?= boxes'
+        glyphs @?= glyphs'
+        (matched, _, _) <- horizontalWith digits "あ12月。\n"
+        assertBool "the pattern matches the digits of the text" (matched /= boxes'),
+      testCase "root ADR 0859 I2, A1: in horizontal text, the character after a tate-chu-yoko starts after its last one" $
+        forM_ [("あ[tcy: ABCDEFGH]い", 'H'), ("あ[tcy: 12]月", '2'), ("あ[tcy: 1]い", '1'), ("か[tcy: !?]と", '?')] $ \(source, final) ->
+          withHorizontalProject "" (source <> "。\n") $ \dir -> do
+            (_, pl, fonts) <- layoutAndFontsOf dir
+            pdf <- pdfOf dir
+            encodings <- fontEncodings pdf
+            drawn <- concatMap (glyphsOf encodings) <$> pageContents pdf
+            let units = [u | l <- linesOf pl, u <- unitsOf l]
+                following = T.last source
+                shapes u t = lfShape fonts (shapingOf (lfRoleFeatures fonts) False (uLook u) (T.head t)) t
+                codes u t = [lfCode fonts (shFace g) (shGlyph g) | g <- shapes u t]
+            holder <- maybe (assertFailure "no box ends with the last character") pure (listToMaybe [u | u <- units, T.isSuffixOf (T.singleton final) (uText u)])
+            next <- maybe (assertFailure "no box after") pure (listToMaybe [u | u <- units, uText u == T.singleton following])
+            let run = codes holder (uText holder) <> codes next (uText next)
+                n = length (codes holder (uText holder))
+            case [gs | t <- tails drawn, let gs = take (length run) t, map gCode gs == run] of
+              [gs]
+                | lastGlyph : nextGlyph : _ <- drop (n - 1) gs,
+                  shape : _ <- reverse (shapes holder (uText holder)) -> do
+                    let end = gX lastGlyph + shAdvance shape * toRational (unSp (lkSize (uLook holder))) / 65536
+                    assertBool (T.unpack source <> ": " <> show (fromRational end :: Double, fromRational (gX nextGlyph) :: Double)) (gX nextGlyph >= end - tolerance)
+              other -> assertFailure (T.unpack source <> ": the glyphs are not drawn once in a row: " <> show (length other))
     ]
   where
+    horizontalOf = horizontalWith ""
+    -- the boxes of the lines of a horizontal book with their places, the glyphs drawn and the contents of the pages
+    horizontalWith more source = withHorizontalProject more source $ \dir -> do
+      (_, pl, _) <- layoutAndFontsOf dir
+      pdf <- pdfOf dir
+      encodings <- fontEncodings pdf
+      contents <- pageContents pdf
+      let boxes = [(boxKind c, bcText c, w, off) | l <- linesOf pl, (Box w c, off) <- placeLine l]
+      pure (boxes, map show (concatMap (glyphsOf encodings) contents), contents)
     paragraphs =
       T.unlines
         [ "あ[tcy: 12]月。",
@@ -117,11 +146,11 @@ withProject more source act = withSystemTempDirectory "golem-tcy" $ \tmp -> do
   forM_ jaLatin $ \(to, from) -> copyFile from (tmp </> "fonts" </> to)
   act tmp
 
--- | A one-chapter horizontal project (30 characters a line) with the fonts of the specimens.
-withHorizontalProject :: T.Text -> (FilePath -> IO a) -> IO a
-withHorizontalProject source act = withSystemTempDirectory "golem-tcy-h" $ \tmp -> do
+-- | A one-chapter horizontal project (30 characters a line) with the fonts of the specimens and more of style.toml.
+withHorizontalProject :: BS.ByteString -> T.Text -> (FilePath -> IO a) -> IO a
+withHorizontalProject more source act = withSystemTempDirectory "golem-tcy-h" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") miniManifest
-  BS.writeFile (tmp </> "style.toml") (horizontal30 "\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n")
+  BS.writeFile (tmp </> "style.toml") (horizontal30 "\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n" <> more)
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 source)
   createDirectoryIfMissing True (tmp </> "fonts")
   forM_ jaLatin $ \(to, from) -> copyFile from (tmp </> "fonts" </> to)

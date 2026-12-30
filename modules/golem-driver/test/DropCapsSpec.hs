@@ -105,6 +105,15 @@ dropCapsTests =
          testCase "root ADR 0465 I5: unsupported initials warn once per paragraph, not for a list item" $ do
            ds <- buildDiagnostics True (dropStyle "drop-lines = 2\n") "@style title\n[ruby かん: 漢]です。\n\n@style title\n[tcy: 12]月。\n\n@style title\n  - [ruby じ: 字]です。\n"
            length (diagnosticsOf "G07143" ds) @?= 2,
+         testCase "root ADR 0859 I2: a horizontal paragraph of drop-lines that starts with [tcy] has no drop cap, warns G07143 and sets the text as it is" $ do
+           let style = dropStyle "drop-lines = 2\n"
+               source = "@style title\n[tcy: 12]月。\n"
+           ds <- buildDiagnostics True style source
+           length (diagnosticsOf "G07143" ds) @?= 1
+           (_, pl) <- layoutOk style source []
+           (_, plain) <- layoutOk (dropStyle "") "@style title\n12月。\n" []
+           let boxes l = [(bcText c, lkSize (bcLook c), w) | sl <- linesOf l, Box w c <- lineItems (slLine sl)]
+           boxes pl @?= boxes plain,
          testCase "root ADR 0465 I2: HTML writes initial-letter and gap with excluded paragraphs marked" $ withSystemTempDirectory "golem-drop-html" $ \tmp -> do
            writeProject tmp (miniManifest <> "\n[targets.html]\n") (dropStyle "drop-lines = 3\ndrop-gap = \"2pt\"\n") "@style title\nあいうえお\n\n@style title\n  - あいうえお\n" []
            r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optFonts = fakeProvider}
