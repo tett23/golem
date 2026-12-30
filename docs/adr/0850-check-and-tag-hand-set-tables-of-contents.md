@@ -1,6 +1,6 @@
 # ADR 0850: 手で組んだ目次を `@toc` の本体に書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
