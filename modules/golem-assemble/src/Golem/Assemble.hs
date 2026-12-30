@@ -80,6 +80,7 @@ import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
+import Golem.Doc.Unconverted (unconvertedAsText)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -646,7 +647,8 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
             figureReset = if l == 1 then 0 else nsFigure st
             -- the title of the copies, without the anchors of lists (docs/adr/0145)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
-            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (Map.findWithDefault "" sp anchors) fid
+            -- a tag of what an import could not convert is its words in the copies (root ADR 0834)
+            info = HeadingInfo l nums numText (inLang sp lang (unconvertedAsText (withoutAnchors (fromMaybe is (haTocTitle a))))) (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
             redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]

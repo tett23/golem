@@ -22,6 +22,7 @@ import Golem.Bibliography (EntryPart, entryText)
 import Golem.Doc.Citation (citationText)
 import Golem.Doc.IR
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
+import Golem.Doc.Plain (unconvertedBracketed, unconvertedStyle)
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Number (renderIRNumber)
@@ -286,6 +287,8 @@ inline c = \case
   Ruby _ _ a -> ruby [(c, a)]
   Kenten _ _ xs -> inlines c xs
   Color _ _ xs -> inlines c xs
+  -- the tag of what an import could not convert (root ADR 0834)
+  CharStyle _ s xs | s == unconvertedStyle -> unconvertedBracketed (inlines c xs)
   CharStyle _ _ xs -> inlines c xs
   VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ text -> text

@@ -11,6 +11,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble (Book (..), ChannelEntry (..), HeadingInfo (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
 import Golem.Doc.IR
+import Golem.Doc.Unconverted (unconvertedInline)
 import Golem.Syntax.Span
 import Golem.Text
 import Hedgehog (forAll, property, (===))
@@ -324,7 +325,9 @@ tests =
       written [para 0 [one, txt "後"]] @?= "x = 1 (1)\n後\n"
       written [para 0 [txt "前", one, formula [rowOf "a" Nothing, rowOf "b" Nothing]]] @?= "前\nx = 1 (1)\na\nb\n"
       written [theorem proof True 0 [txt "前", one, txt "後"]] @?= "証明\x3000前\nx = 1 (1)\n後 □\n"
-      written [theorem proof False 0 [one, txt "後"], theorem Nothing True 5 [txt "続き"]] @?= "証明\nx = 1 (1)\n後\n\n続き □\n"
+      written [theorem proof False 0 [one, txt "後"], theorem Nothing True 5 [txt "続き"]] @?= "証明\nx = 1 (1)\n後\n\n続き □\n",
+    testCase "root ADR 0834: the tag of what an import could not convert stands between brackets" $
+      only (horizontal (bookOf [para 0 [txt "これは", unconvertedInline (at 1) "\\term{ml}" (Just "main.tex:12:4"), txt "の論文"]])) @?= "これは【未変換：`\\term`（main.tex:12:4）】の論文\n"
   ]
 
 textOutputTests :: TestTree
