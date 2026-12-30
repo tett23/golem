@@ -40,7 +40,7 @@ renderBlocks = renderWithToc []
 
 -- | The same with the headings of the book.
 renderWithToc :: [TocEntry] -> Map Text [EntryPart Inline] -> [(Text, Int)] -> Map Int Text -> [BlockBody] -> [(FilePath, Text)]
-renderWithToc toc bib cites listings bodies =
+renderWithToc entries bib cites listings bodies =
   let (fid, ft) = registerFile "a.gm" emptyFileTable
       book =
         Book
@@ -50,7 +50,7 @@ renderWithToc toc bib cites listings bodies =
             bookFigures = Map.empty,
             bookListings = Map.fromList [(mkSpan fid i (i + 1), t) | (i, t) <- Map.toList listings],
             bookTables = Map.empty,
-            bookToc = toc,
+            bookToc = entries,
             bookTocDepth = Nothing,
             bookIndexes = [],
             -- the bibliography is the block at offset 0 (golem-doc ADR 0008)

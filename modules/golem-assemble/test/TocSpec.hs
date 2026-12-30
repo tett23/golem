@@ -114,6 +114,11 @@ tests =
         bookTocDepth byHand @?= bookTocDepth made
         bookDocs (automaticToc byHand) @?= bookDocs made
         codes (snd (run (tocBlock 1 held : hs <> [(automatic 2) {blockSpan = sp 900}]))) @?= ["G04002"],
+      testCase "root ADR 0850 I4: a body of blank lines that are all dropped leaves none, and the list of the other outputs stays" $ do
+        let (book, ds) = run [tocBlock 2 (at 30 (BlankLines 16) :| [])]
+        codes ds @?= ["G04011"]
+        map blockBody (concatMap docBlocks (bookDocs book)) @?= [TocBlock 2 (at 30 (BlankLines 0) :| [])]
+        bookDocs (automaticToc book) @?= bookDocs (fst (run [automatic 2])),
       testCase "root ADR 0850 I7: each thing the body cannot hold is G04017 once, at its place" $
         forM_ forbidden $ \(name, b, place) -> do
           let found = snd (run [tocBlock 2 (para 1 [Text (sp 2) "目次"] :| [b])])

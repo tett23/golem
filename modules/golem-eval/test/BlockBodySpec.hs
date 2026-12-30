@@ -253,7 +253,8 @@ tocTests =
         held "@toc\n段落\n" @?= ([Nothing, Nothing], ["G02011"])
         held "@toc\n@style quote\n段落\n" @?= ([Nothing, Nothing], []),
       testCase "root ADR 0850: a body without a block is G02010 once, and @toc puts out nothing" $
-        forM_ ["@toc\n:::\n:::\n", "@toc\n:::\n@set a = 1\n:::\n"] $ \s -> held s @?= ([], ["G02010"]),
+        forM_ ["@toc\n:::\n:::\n", "@toc\n:::\n@set a = 1\n:::\n"] $
+          \s -> held s @?= ([], ["G02010"]),
       testCase "root ADR 0850: two indented blocks need ::: lines, as in any body" $
         held "@toc\n  一\n\n  二\n" @?= ([], ["G02290"]),
       testCase "root ADR 0850: a wrong depth is reported alone" $

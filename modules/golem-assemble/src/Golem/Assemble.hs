@@ -1048,15 +1048,20 @@ outside it: the outputs without pages do not set it.
 tocBodiesOf :: [(i, Block)] -> [[(i, Block)]]
 tocBodiesOf flat = [map (i,) (NE.toList held) | (i, Block _ _ _ (TocBlock _ held)) <- flat]
 
--- | The blocks at the top to keep, in the bodies of the tables of contents set by hand too (root ADR 0850).
+{- | The blocks at the top to keep, in the bodies of the tables of contents set
+by hand too (root ADR 0850). A body with nothing left is a blank of no line:
+the table stays, since the outputs without pages put out its list.
+-}
 filterTop :: (Block -> Bool) -> [Block] -> [Block]
 filterTop keep bs =
   [ case blockBody b of
-      TocBlock depth held -> b {blockBody = TocBlock depth (overTocBody (filter keep) held)}
+      TocBlock depth held -> b {blockBody = TocBlock depth (fromMaybe (noLine (NE.head held)) (NE.nonEmpty (NE.filter keep held)))}
       _ -> b
   | b <- bs,
     keep b
   ]
+  where
+    noLine b = NE.singleton b {blockBody = BlankLines 0}
 
 ineffectiveBlankLines :: [Document] -> ([Document], [Diagnostic])
 ineffectiveBlankLines docs =
