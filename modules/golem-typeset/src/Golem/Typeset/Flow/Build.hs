@@ -19,7 +19,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
-import Control.Exception (evaluate)
+import Control.Exception (IOException, evaluate, try)
 import Control.Monad (forM_, join, unless, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -173,8 +173,9 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
   identity <- case lfIdentity fonts of
     Just made | isJust (pocFlowDir <|> cacheDir) -> do
       -- its head has the UUID the linker makes of its contents: hashing its 360 MB takes longer than what is kept saves
-      program <- getExecutablePath >>= \exe -> (,,) <$> getFileSize exe <*> getModificationTime exe <*> withBinaryFile exe ReadMode (`BS.hGet` 65536)
-      pure (Just (hash128 (made <> TE.encodeUtf8 (T.pack (show program)))))
+      -- a golem that cannot be read, as in an isolated process, keeps nothing
+      program <- try @IOException $ getExecutablePath >>= \exe -> (,,) <$> getFileSize exe <*> getModificationTime exe <*> withBinaryFile exe ReadMode (`BS.hGet` 65536)
+      pure (either (const Nothing) (\p -> Just (hash128 (made <> TE.encodeUtf8 (T.pack (show p))))) program)
     _ -> pure Nothing
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
