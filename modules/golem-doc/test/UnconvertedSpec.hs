@@ -14,8 +14,8 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0834 unconverted"
-    [ testCase "a mark is named by the command or the environment it starts with, or by its kind" $
-        forM_
+    [ testCase "a mark is named by the command or the environment it starts with, or by its kind"
+        $ forM_
           [ ("\\term{ml}", "`\\term`"),
             ("\\研究室{佐藤}", "`\\研究室`"),
             ("\\begin{lemma}[甲]\\foo\\end{lemma}", "`\\begin{lemma}`"),
@@ -26,7 +26,7 @@ tests =
             ("@[youtube](abc)\n", "埋め込み"),
             ("}", "読めない文字")
           ]
-          $ \(raw, name) -> assertEqual (T.unpack raw) name (unconvertedName raw),
+        $ \(raw, name) -> assertEqual (T.unpack raw) name (unconvertedName raw),
       testCase "the commands of a rest are each named once, without those in a comment" $
         unconvertedCommands "\\a{b}\\begin{x}\\a% \\c\n\\end{x}\\d" @?= ["\\a", "\\begin{x}", "\\d"],
       testCase "the words of a tag are between brackets in a copy of a title, without the style" $ do

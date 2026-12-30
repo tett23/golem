@@ -36,9 +36,9 @@ import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
 import TableSpec qualified
-import UnconvertedSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
+import UnconvertedSpec qualified
 
 main :: IO ()
 main = enterPackageDirectory >> defaultMainReportingSkips (const tests)

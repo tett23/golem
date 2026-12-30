@@ -23,9 +23,9 @@ import Data.Bifunctor (bimap, first, second)
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Golem.Doc.Unconverted (unconvertedGround, unconvertedInk)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
-import Golem.Doc.Unconverted (unconvertedGround, unconvertedInk)
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
 import Golem.Length
   ( Sp (..),

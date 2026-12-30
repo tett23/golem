@@ -40,8 +40,8 @@ tests =
           @?= ( [("G02827", Warning, "変換できなかった文書の前置きが残っています。読まなかったクラス: jsreport、読まなかったパッケージ: amsmath、graphicx、color")],
                 ["【未変換：文書の前置き】"]
               ),
-      testCase "each mark is reported once, in a heading, a slot, a list, a table and a note" $
-        forM_
+      testCase "each mark is reported once, in a heading, a slot, a list, a table and a note"
+        $ forM_
           [ "# 甲[unconverted \"\\\\a\"]\n",
             "[strong: 甲[unconverted \"\\\\a\"]]\n",
             "- 甲[unconverted \"\\\\a\"]\n",
@@ -50,7 +50,7 @@ tests =
             "甲[note n]\n\n@note n\n  [unconverted \"\\\\a\"]\n",
             "甲[unconverted \"\\\\a{x\\\n\\\ny}\"]乙\n"
           ]
-          $ \src -> assertEqual (T.unpack src) ["G02827"] [code | (code, _, _) <- fst (result src)],
+        $ \src -> assertEqual (T.unpack src) ["G02827"] [code | (code, _, _) <- fst (result src)],
       testCase "the same command twice is two diagnostics" $
         [code | (code, _, _) <- fst (result "[unconverted \"\\\\a\"][unconverted \"\\\\a\"]\n")] @?= ["G02827", "G02827"],
       testCase "a mark without its source is an error" $
@@ -60,6 +60,6 @@ tests =
         [diagFacts d | d <- fst (evalSource baseCtx "[unconverted \"\\\\a\"]\n")] @?= [[("unconverted", FactBool True)]],
       testCase "the label and the style over a mark of a fence are those of its paragraph" $ do
         let (ds, r) = evalSource baseCtx {ctxParaStyles = Map.empty} "@label a\n@unconverted\n```tex\n\\a\n```\n"
-        [code | d <- ds, let DiagnosticCode code = diagCode d] @?= ["G02827"]
+        [code | d <- ds, let { DiagnosticCode code = diagCode d }] @?= ["G02827"]
         map blockLabel (resultBlocks r) @?= [Just "a"]
     ]
