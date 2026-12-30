@@ -71,7 +71,7 @@ sheetPdfTests =
           -- the order of the answers is that of the ends of the jobs
           rs <- Map.fromList <$> replicateM 4 answered
           liftIO (rs @?= Map.fromList ((final, Right "b") : [(lid, Left (L.InL L.LSPErrorCodes_RequestCancelled)) | lid <- [first, second, third]]))
-        snd <$> readIORef running >>= (@?= 1),
+        readIORef running >>= (@?= 1) . snd,
       testCase "root ADR 0830: a client can cancel the request, and the job ends" $ inFixture $ \dir -> do
         started <- newEmptyMVar
         never <- newEmptyMVar
