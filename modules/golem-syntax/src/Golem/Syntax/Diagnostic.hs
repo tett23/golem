@@ -231,7 +231,8 @@ profileDependentCodes =
     DiagnosticCode "G07127", -- caption indents that leave no character (docs/adr/0389)
     DiagnosticCode "G07128", -- sidenote indents that leave no character (docs/adr/0389)
     DiagnosticCode "G07139", -- text left past the last frame of a thread (root ADR 0674)
-    DiagnosticCode "G01105" -- a conflict of Git in the lines of a code (root ADR 0853)
+    DiagnosticCode "G01105", -- a conflict of Git in the lines of a code (root ADR 0853)
+    DiagnosticCode "G02827" -- a mark of what an import could not convert (root ADR 0834)
   ]
 
 {- | The codes of golem preflight whose severity the preflight rules decide:
