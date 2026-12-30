@@ -1,6 +1,6 @@
 # ADR 0865: 描く字を、行ごとの連続した配列に置く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
