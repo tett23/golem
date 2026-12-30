@@ -105,12 +105,20 @@ esac
 
 [ -f "$INPUT_ABS/$PUB_FILE" ] || { printf 'missing publication file: %s\n' "$PUB_FILE" >&2; exit 1; }
 LOCK_DIR=$(dirname "$PUB_FILE")
+PUB_NAME=$(basename "$PUB_FILE")
 if [ "$LOCK_DIR" = "." ]; then
-  LOCK_REL="publication.lock.json"
+  LOCK_PREFIX=""
 else
-  LOCK_REL="$LOCK_DIR/publication.lock.json"
+  LOCK_PREFIX="$LOCK_DIR/"
 fi
-[ -f "$INPUT_ABS/$LOCK_REL" ] || { printf 'missing %s (locks must not be created during CI run)\n' "$LOCK_REL" >&2; exit 1; }
+# A publication with output has a lock of its own (root ADR 0848). Which of the
+# two golem reads is known after the build, when a lock that was missing is there.
+LOCK_REL="${LOCK_PREFIX}publication.lock.json"
+EDITION_LOCK_REL="${LOCK_PREFIX}${PUB_NAME%.*}.edition.lock.json"
+if [ ! -f "$INPUT_ABS/$LOCK_REL" ] && [ ! -f "$INPUT_ABS/$EDITION_LOCK_REL" ]; then
+  printf 'missing %s or %s (locks must not be created during CI run)\n' "$LOCK_REL" "$EDITION_LOCK_REL" >&2
+  exit 1
+fi
 
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/golem-pub.XXXXXX")
 cleanup() {
@@ -149,6 +157,21 @@ set -e
 if [ "$BUILD_RC" -ne 0 ]; then
   BUILD_STATUS="failed"
 fi
+for lock in "$LOCK_REL" "$EDITION_LOCK_REL"; do
+  if [ -f "$WORK_DIR/$lock" ] && [ ! -f "$INPUT_ABS/$lock" ]; then
+    rm -f "$OUTPUT_ABS/build.json" "$OUTPUT_ABS/build.stderr.log"
+    printf 'missing %s (locks must not be created during CI run)\n' "$lock" >&2
+    exit 1
+  fi
+done
+
+# The outputs of an edition are in its folder (root ADR 0848). build/ of the
+# input is not copied, so that there is one folder at most.
+BUILD_DIR="$WORK_DIR/build"
+for record in "$WORK_DIR"/build/editions/*/edition.json; do
+  [ -f "$record" ] || continue
+  BUILD_DIR=$(dirname "$record")
+done
 
 BUILD_OUTPUTS_JSON=""
 append_output() {
@@ -167,18 +190,18 @@ append_output() {
   fi
 }
 
-if [ -d "$WORK_DIR/build/pdf" ]; then
+if [ -d "$BUILD_DIR/pdf" ]; then
   mkdir -p "$OUTPUT_ABS/pdf"
-  for f in "$WORK_DIR/build/pdf"/*.pdf; do
+  for f in "$BUILD_DIR/pdf"/*.pdf; do
     [ -f "$f" ] || continue
     bn=$(basename "$f")
     cp "$f" "$OUTPUT_ABS/pdf/$bn"
     append_output BUILD_OUTPUTS_JSON "pdf/$bn"
   done
 fi
-if [ -d "$WORK_DIR/build/epub" ]; then
+if [ -d "$BUILD_DIR/epub" ]; then
   mkdir -p "$OUTPUT_ABS/epub"
-  for f in "$WORK_DIR/build/epub"/*.epub; do
+  for f in "$BUILD_DIR/epub"/*.epub; do
     [ -f "$f" ] || continue
     bn=$(basename "$f")
     cp "$f" "$OUTPUT_ABS/epub/$bn"
