@@ -1,0 +1,241 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-dates
+# 日付の書き方（dates）
+
+西暦の年や日付を、和暦などの書き方に変えるプラグインです。
+
+[code: dates.emet] と [code: numbers.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
+二つとも本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+[code: numbers.emet] が無いと、エラーになります。
+
+```golem
+@import functions/dates.emet * as dates
+```
+
+@label plugin-inline-dates-wareki
+## [code: \[dates.wareki\]] 和暦
+
+書き方：[code: \[dates.wareki 年 month= day= kanji=\]]
+
+型：[code: [= ext.dates_wareki]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 年] | [code: 2026] のような西暦の年 | 省けません | 和暦にする年です |
+| [code: month=] | [code: 11] のような月 | 月と日を書かない | 書く月です |
+| [code: day=] | [code: 8] のような日 | 日を書かない | 書く日です |
+| [code: kanji=] | [code: true] か [code: false] | [code: false] | [code: true] なら、漢数字で書きます |
+
+西暦の年を、明治から後の元号で書きます。
+元号の初めの年は、元年と書きます。
+明治より前の年は、西暦のまま書きます。
+
+月と日を省くと、その年の終わりの元号になります。
+改元の年に前の元号で書くには、月と日を渡します。
+[code: day] だけを書くと、日は出ません。
+
+暦に無い月や日を書いても、組んだときに知らせません。
+[code: month=13] は、そのまま「13月」になります。
+明治五年までの日付は、旧暦に直しません。
+
+例：「令和8年」、「平成31年4月30日」、「令和八年十一月八日」と組みます。
+
+```golem
+@import functions/dates.emet * as dates
+
+[dates.wareki 2026]
+
+[dates.wareki 2019 month=4 day=30]
+
+[dates.wareki 2026 month=11 day=8 kanji=true]
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-dates-year-both]
+- [ref-title plugin-function-dates-iso-wareki]
+- [ref-title function-types]
+
+@label plugin-inline-dates-year-both
+## [code: \[dates.year-both\]] 西暦と和暦
+
+書き方：[code: \[dates.year-both 年\]]
+
+型：[code: [= ext.dates_yearBoth]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 年] | [code: 2026] のような西暦の年 | 省けません | 書く年です |
+
+西暦の年に、和暦の年を括弧で添えます。
+改元の年は、新しい元号になります。
+明治より前の年は、西暦だけを書きます。
+
+例：「2026（令和8）年」と組みます。
+
+```golem
+@import functions/dates.emet * as dates
+
+[dates.year-both 2026]
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-dates-wareki]
+- [ref-title function-types]
+
+@label plugin-function-dates-iso-date
+## [code: dates.isoDate] 西暦の日付
+
+書き方：[code: \[= dates.isoDate("年-月-日")\]]
+
+型：[code: [= ext.dates_isoDate]]
+
+[code: 2026-11-08] の形の日付を、「2026年11月8日」の形にします。
+年は四桁、月と日は二桁で書きます。
+
+暦に無い日付と、形の違う文字列は、渡したとおりに出ます。
+このことは、組んだときに知らせません。
+
+例：[code: \[vars\]] に書いた日付を、「2026年11月8日」と組みます。
+
+```golem
+@import functions/dates.emet * as dates
+
+[= dates.isoDate(vars.opening)]
+```
+
+[code: manifest.toml] に、日付を書きます。
+
+```toml
+[vars]
+opening = "2026-11-08"
+```
+
+関係する項目：
+
+- [ref-title plugin-function-dates-iso-wareki]
+- [ref-title block-set]
+- [ref-title function-types]
+
+@label plugin-function-dates-iso-wareki
+## [code: dates.isoWareki] 和暦の日付
+
+書き方：[code: \[= dates.isoWareki("年-月-日")\]]
+
+型：[code: [= ext.dates_isoWareki]]
+
+[code: 2019-04-30] の形の日付を、和暦で書きます。
+年は四桁、月と日は二桁で書きます。
+
+暦に無い日付と、形の違う文字列は、渡したとおりに出ます。
+このことは、組んだときに知らせません。
+
+例：「平成31年4月30日」と組みます。
+
+```golem
+@import functions/dates.emet * as dates
+
+[= dates.isoWareki("2019-04-30")]
+```
+
+関係する項目：
+
+- [ref-title plugin-function-dates-iso-date]
+- [ref-title plugin-inline-dates-wareki]
+- [ref-title function-types]
+
+@label plugin-function-dates-wareki-string
+## [code: warekiString] 和暦の文字列
+
+型：[code: [= ext.dates_warekiString]]
+
+西暦の年、月、日を、和暦の文字列にします。
+一つめの引数には、数を文字にする関数を渡します。
+月か日を書かないときは、0 を渡します。
+
+ほかの [code: .emet] のファイルから使う関数です。
+原稿には、一つめの引数に渡す関数を書けません。
+
+例：[code: functions/founded.emet] に、漢数字の和暦を返す関数を作ります。
+
+```text
+import "./dates.emet"
+import "./numbers.emet"
+
+pub founded :: Nat -> String
+founded year = warekiString kanji year 0 0
+```
+
+原稿で使うと、「令和八年」と組みます。
+
+```golem
+@import functions/founded.emet { founded }
+
+[= founded(2026)]
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-dates-wareki]
+- [ref-title plugin-function-numbers-kanji]
+- [ref-title function-types]
+
+@label plugin-function-dates-iso-parts
+## [code: isoParts] 日付の年、月、日
+
+型：[code: [= ext.dates_isoParts]]
+
+[code: 2026-11-08] の形の日付を、年、月、日の三つの数に分けます。
+暦に無い日付と、形の違う文字列には、「無い」ことを表す [code: Nothing] を返します。
+
+ほかの [code: .emet] のファイルから使う関数です。
+結果の形を原稿に出せないので、原稿の中で呼ぶとエラーになります。
+
+例：[code: functions/month.emet] に、日付から月だけを返す関数を作ります。
+
+```text
+import "./dates.emet"
+
+pub monthOf :: String -> String
+monthOf date = case isoParts date of {
+  Just (y, m, d) -> String.fromNat m ++ "月"
+  Nothing -> date
+}
+```
+
+原稿で使うと、「11月」と組みます。
+
+```golem
+@import functions/month.emet { monthOf }
+
+[= monthOf("2026-11-08")]
+```
+
+関係する項目：
+
+- [ref-title plugin-function-dates-iso-date]
+- [ref-title function-types]
+
+@label plugin-type-dates-era
+## [code: Era] 元号
+
+型：[code: [= ext.dates_Era]]
+
+元号の名前と、その元号が始まった年、月、日をまとめた値です。
+
+[code: dates.emet] の中の元号の表が、この形で書いてあります。
+原稿からは使えません。
+元号を足すときは、表の先頭に一つを足します。
+
+例：[code: dates.emet] の表の先頭に、仮の元号を足します。
+
+```text
+eras = [Era "仮称" 2100 1 1, Era "令和" 2019 5 1, Era "平成" 1989 1 8,
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-dates-wareki]
+- [ref-title function-types]

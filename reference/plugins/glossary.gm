@@ -1,0 +1,114 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-glossary
+# 用語集（glossary）
+
+本文に出た用語を集めて、説明の付いた用語集を作るプラグインです。
+
+[code: glossary.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
+本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+
+```toml
+[plugins.glossary]
+path = "plugins/glossary.wasm"
+data = { terms = "data/terms.tsv" }
+```
+
+用語と説明は、[code: data] に [code: [= ext.glossary_data_terms]] という名前で渡すファイルに書きます。
+このファイルが無いと、エラーになります。
+一行に一語を書き、次の順にタブで区切ります。
+ファイルは UTF-8 で保存します。
+
+| 順 | 書くこと | 省けるか |
+|---|---|---|
+| 1 | 用語 | 省けません |
+| 2 | 読み。平仮名、片仮名、「ー」、半角の英字と数字で書く | 用語に漢字が無ければ、空にできます |
+| 3 | 説明 | 省けません |
+| 4 | 一緒に指す場所の、[code: @label] の名前 | 省けます |
+
+[code: #] で始まる行は読み飛ばします。
+同じ用語を二度書くと、エラーになります。
+
+@label plugin-inline-glossary-term
+## [code: \[term\]] 用語集に載せる語
+
+書き方：[code: \[[= ext.glossary_inline_term] 用語?: 本文\]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 用語] | ファイルに書いた用語 | 本文と同じ | 用語集に載せる用語です |
+| [code: 本文] | 文章 | 省けません | 本文に出す語です |
+
+語を本文にそのまま出し、用語集に載せます。
+
+本文に書いた語が、ファイルの用語と違うときは、用語を前に書きます。
+[code: \[term 組む: 組んだ\]] は、本文に「組んだ」と出し、「組む」を用語集に載せます。
+
+ファイルに無い語を書くと、エラーになります。
+用語集を置く [code: @channel glossary] が無いと、語は本文に出るだけで、知らせもしません。
+
+例：二つの語を用語集に載せます。
+
+```golem
+# 紙面
+
+[term: 版面]に文字を[term 組む: 組んだ]。
+
+# 用語集
+
+@channel glossary
+```
+
+[code: data/terms.tsv] の中身は、次のとおりです。
+
+```tsv
+版面	はんづら	本文を組む範囲です。
+組む	くむ	文字を並べて紙面を作ることです。
+```
+
+関係する項目：
+
+- [ref-title plugin-channel-glossary-glossary]
+- [ref-title inline-index]
+
+@label plugin-channel-glossary-glossary
+## [code: @channel glossary] 用語集の一覧
+
+書き方：[code: @channel [= ext.glossary_channel_glossary] style=]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: style=] | 段落スタイルの名前 | [code: body] | PDF で、一覧の項目を組む段落スタイルです |
+
+[code: \[term\]] で集めた用語と説明を、読みの順に並べます。
+用語集に載るのは、本文で [code: \[term\]] を付けた語だけです。
+
+PDF では、語が出たページの番号が付きます。
+HTML と EPUB では、語が出た場所へのリンクが付きます。
+
+同じ一覧を二つ以上置くと、それぞれに、前の一覧より後で出た語が載ります。
+
+例：説明の後に、関係する章を指します。
+
+```golem
+@label page-area
+# 版面
+
+[term: 版面]の大きさを決めます。
+
+# 用語集
+
+@channel glossary
+```
+
+[code: data/terms.tsv] の四つめに、章に付けた [code: @label] の名前を書きます。
+
+```tsv
+版面	はんづら	本文を組む範囲です。	page-area
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-glossary-term]
+- [ref-title block-channel]
+- [ref-title block-index]

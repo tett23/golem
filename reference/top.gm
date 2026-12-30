@@ -1,7 +1,10 @@
 # 目的から引く
 
-組みこみ命令を、したいことから探すための一覧です。
+組みこみ命令と付属のプラグインを、したいことから探すための一覧です。
 命令の名前がわかっているときは、目次か、ブラウザのページ内検索で探せます。
+
+組みこみ命令は、どの本でもそのまま使えます。
+付属のプラグインは、ファイルを本に入れてから使います。
 
 ## 書き方の見かた
 
@@ -49,6 +52,34 @@
 = Emet の関数
   [code: .emet] のファイルに書く小さなプログラムです。
   [code: @import] で原稿に取り込んで使います。
+
+@label function-types
+## 関数の型の見かた
+
+付属のプラグインのうち、[code: .emet] のファイルに書いてあるものには、「型」の行があります。
+型は、関数に渡す値と、返る値の種類を示します。
+[code: ::] の前が名前、最後の [code: ->] の後が返る値、あいだが渡す値です。
+
+たとえば [code: withUnits :: Nat -> String] は、0 以上の整数を渡すと、文字列が返る関数です。
+名前を付けて書く引数と本文も、型の中に順に並びます。
+
+| 型 | 意味 |
+|---|---|
+| [code: Nat] | 0 以上の整数 |
+| [code: Rat] | [code: 0.5] のような小数も含む数 |
+| [code: Bool] | [code: true] か [code: false] |
+| [code: String] | [code: "青葉書房"] のような文字列 |
+| [code: Inlines] | 文章の一部 |
+| [code: Blocks] | 段落、表、図版などのブロック |
+| [code: List 型] | その型の値を、いくつでも並べたもの |
+| [code: Maybe 型] | その型の値か、「無い」ことを表す [code: Nothing] |
+| [code: (型, 型)] | 二つ以上の値の組 |
+| [code: (型 -> 型)] | 関数 |
+
+[code: <GolemInline>] のように [code: <] と [code: >] で囲んだ語は、関数が値を返すほかに、警告を出したり本の設定を読んだりすることを示します。
+使うときは、気にしなくてかまいません。
+
+[code: data] で始まるものは、新しい値の形を決めています。
 
 ## 文章の一部を目立たせる
 
@@ -187,3 +218,98 @@
 
 - [ref-title block-set]
 - [ref-title block-import]
+
+## プラグインの名前から引く
+
+付属のプラグインの一覧です。
+ファイルの置きかたと、本の設定の書き方は、それぞれのページの初めにあります。
+
+付属のプラグインのライセンスは、MIT License です。
+プラグインのファイルを人に渡すときは、ライセンスの文も一緒に渡します。
+
+- [ref-title plugin-kaomoji]
+- [ref-title plugin-aa]
+- [ref-title plugin-emoji]
+- [ref-title plugin-emoji-names]
+- [ref-title plugin-emoji-sugar]
+- [ref-title plugin-kunoji]
+- [ref-title plugin-numbers]
+- [ref-title plugin-number-sugar]
+- [ref-title plugin-kansuji]
+- [ref-title plugin-dates]
+- [ref-title plugin-colophon]
+- [ref-title plugin-text]
+- [ref-title plugin-ruby-sugar]
+- [ref-title plugin-first-ruby]
+- [ref-title plugin-sou-ruby]
+- [ref-title plugin-auto-tcy]
+- [ref-title plugin-auto-tcy-digits]
+- [ref-title plugin-glossary]
+- [ref-title plugin-lookup]
+- [ref-title plugin-tsv-table]
+- [ref-title plugin-bar-chart]
+- [ref-title plugin-dollar-math]
+
+## プラグインで顔文字、絵文字、記号を書く
+
+- [ref-title plugin-inline-kaomoji-kaomoji]
+- [ref-title plugin-block-aa-aa]
+- [ref-title plugin-inline-emoji-emoji]
+- [ref-title plugin-filter-emoji-sugar-emoji-sugar]
+- [ref-title plugin-function-emoji-emoji-of]
+- [ref-title plugin-function-emoji-names-emoji-names]
+- [ref-title plugin-inline-kunoji-kunoji]
+
+## プラグインで数と金額を書く
+
+- [ref-title plugin-inline-numbers-yen]
+- [ref-title plugin-function-numbers-commas]
+- [ref-title plugin-function-numbers-with-units]
+- [ref-title plugin-function-numbers-kanji]
+- [ref-title plugin-inline-kansuji-number-text]
+- [ref-title plugin-filter-number-sugar-number-sugar]
+
+## プラグインで日付を書く
+
+- [ref-title plugin-inline-dates-wareki]
+- [ref-title plugin-inline-dates-year-both]
+- [ref-title plugin-function-dates-iso-date]
+- [ref-title plugin-function-dates-iso-wareki]
+- [ref-title plugin-function-dates-wareki-string]
+- [ref-title plugin-function-dates-iso-parts]
+- [ref-title plugin-type-dates-era]
+
+## プラグインで奥付を作る
+
+- [ref-title plugin-inline-colophon-isbn]
+- [ref-title plugin-inline-colophon-price]
+- [ref-title plugin-inline-colophon-issued]
+- [ref-title plugin-block-colophon-printings]
+- [ref-title plugin-function-colophon-edition]
+- [ref-title plugin-function-colophon-check-digit]
+
+## プラグインでルビを振る
+
+- [ref-title plugin-filter-ruby-sugar-ruby-sugar]
+- [ref-title plugin-filter-first-ruby-first-ruby]
+- [ref-title plugin-filter-sou-ruby-sou-ruby]
+- [ref-title plugin-inline-text-mama]
+
+## プラグインで縦組みの英数字を整える
+
+- [ref-title plugin-filter-auto-tcy-auto-tcy]
+- [ref-title plugin-filter-auto-tcy-digits-auto-tcy-digits]
+- [ref-title plugin-inline-text-zenkaku]
+
+## プラグインで用語集、表、グラフ、題辞を置く
+
+- [ref-title plugin-inline-glossary-term]
+- [ref-title plugin-channel-glossary-glossary]
+- [ref-title plugin-inline-lookup-lookup]
+- [ref-title plugin-block-tsv-table-tsv-table]
+- [ref-title plugin-block-bar-chart-bar-chart]
+- [ref-title plugin-block-text-epigraph]
+
+## プラグインで数式を書く
+
+- [ref-title plugin-math-dollar-math]

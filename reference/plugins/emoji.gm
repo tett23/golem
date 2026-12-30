@@ -1,0 +1,97 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-emoji
+# 絵文字の短縮名（emoji）
+
+[code: :tada:] のような短縮名で、絵文字を書けるようにするプラグインです。
+
+[code: emoji.emet] と [code: emoji-names.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
+二つとも本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+[code: emoji-names.emet] が無いと、エラーになります。
+
+```golem
+@import functions/emoji.emet { emoji }
+```
+
+PDF を作るときは、絵文字の字形を持つフォントも要ります。
+[code: style.toml] に、次のように書きます。
+
+```toml
+[fonts.body]
+unicode-fonts = [{ match = ["emoji"], font = "fonts/NotoEmoji.ttf" }]
+```
+
+[code: \[fonts.body\]] がもうあるときは、その中に [code: unicode-fonts] の行だけを足します。
+
+@label plugin-inline-emoji-emoji
+## [code: \[emoji\]] 短縮名の絵文字
+
+書き方：[code: \[emoji: 本文\]]
+
+型：[code: [= ext.emoji_emoji]]
+
+本文の中の [code: :名前:] を、絵文字に置き換えます。
+ほかの文字は、そのまま残します。
+
+名前には、英字の小文字、数字、[code: _]、[code: +]、[code: -] を使います。
+[code: :] のすぐ外側に英字か数字があると、短縮名と見なしません。
+そのため、[code: 12:30:00] のような時刻は変わりません。
+
+表に無い名前は、書いたとおりに残し、警告を出します。
+フォントに絵文字の字形が無いと、PDF を作るときにエラーになります。
+HTML と EPUB の絵文字は、読む人の環境のフォントで表示します。
+
+強調、色、圏点、リンク、コードの中の短縮名も置き換えます。
+ルビと縦中横の中は置き換えません。
+
+例：「完成しました 👍」と組みます。
+
+```golem
+@import functions/emoji.emet { emoji }
+
+[emoji: 完成しました :+1:]
+```
+
+関係する項目：
+
+- [ref-title plugin-filter-emoji-sugar-emoji-sugar]
+- [ref-title plugin-function-emoji-names-emoji-names]
+- [ref-title function-types]
+
+@label plugin-function-emoji-emoji-of
+## [code: emojiOf] 短縮名から引く絵文字
+
+型：[code: [= ext.emoji_emojiOf]]
+
+短縮名に当たる絵文字を返します。
+表に無い名前には、「無い」ことを表す [code: Nothing] を返します。
+短縮名は、前後の [code: :] を除いて渡します。
+
+ほかの [code: .emet] のファイルから使う関数です。
+結果の形を原稿に出せないので、原稿の中で呼ぶとエラーになります。
+
+例：[code: functions/mark.emet] に、表に無い名前なら「※」を返す関数を作ります。
+
+```text
+import "./emoji.emet"
+
+pub mark :: String -> String
+mark name = case emojiOf name of {
+  Just e -> e
+  Nothing -> "※"
+}
+```
+
+原稿では、作った関数を使います。
+この原稿は、「👍完成」と組みます。
+
+```golem
+@import functions/mark.emet { mark }
+
+[= mark("+1")]完成
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-emoji-emoji]
+- [ref-title function-types]

@@ -1,0 +1,56 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-emoji-sugar
+# 文章の中の絵文字の短縮名（emoji-sugar）
+
+命令で囲まずに、文章の中の [code: :tada:] をそのまま絵文字にするプラグインです。
+
+[code: emoji-sugar.emet]、[code: emoji.emet]、[code: emoji-names.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
+三つとも本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[code: files] には、絵文字を使う原稿を並べます。
+
+```toml
+[[filters]]
+function = "functions/emoji-sugar.emet"
+filter = "emoji-sugar"
+files = ["chapters/01.gm"]
+```
+
+PDF を作るときは、絵文字の字形を持つフォントも要ります。
+[code: style.toml] に、次のように書きます。
+
+```toml
+[fonts.body]
+unicode-fonts = [{ match = ["emoji"], font = "fonts/NotoEmoji.ttf" }]
+```
+
+[code: \[fonts.body\]] がもうあるときは、その中に [code: unicode-fonts] の行だけを足します。
+
+@label plugin-filter-emoji-sugar-emoji-sugar
+## [code: emoji-sugar] 短縮名を絵文字にするフィルタ
+
+書き方：[code: filter = "emoji-sugar"]
+
+型：[code: [= ext.emoji_sugar_emojiSugar]]
+
+[code: files] に書いた原稿の [code: :名前:] を、絵文字に置き換えます。
+使える名前と、短縮名と見なす決まりは、[code: \[emoji\]] と同じです。
+[code: \[emoji\]] と違い、コードの中は置き換えません。
+
+表に無い名前は、書いたとおりに残し、警告を出します。
+ルビと縦中横の中も置き換えません。
+短縮名の途中に命令があると、置き換えません。
+
+[code: files] に書いたファイルの名前が違っていても、組んだときに知らせません。
+絵文字にならないときは、まず [code: files] を確かめます。
+
+例：「完成しました 👍」と組みます。
+
+```golem
+完成しました :+1:
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-emoji-emoji]
+- [ref-title function-types]

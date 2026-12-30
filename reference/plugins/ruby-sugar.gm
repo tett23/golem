@@ -1,0 +1,52 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-ruby-sugar
+# ルビの短い書き方（ruby-sugar）
+
+ルビを、[code: 東京((とうきょう))] と短く書けるようにするプラグインです。
+
+[code: ruby-sugar.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
+本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[code: files] には、この書き方を使う原稿を並べます。
+
+```toml
+[[filters]]
+function = "functions/ruby-sugar.emet"
+filter = "ruby-sugar"
+files = ["chapters/01.gm"]
+```
+
+@label plugin-filter-ruby-sugar-ruby-sugar
+## [code: ruby-sugar] ルビの短い書き方のフィルタ
+
+書き方：[code: filter = "ruby-sugar"]
+
+型：[code: [= ext.ruby_sugar_rubySugar]]
+
+[code: files] に書いた原稿の [code: 漢字((読み))] を、ルビにします。
+
+ルビは、[code: ((] のすぐ前に続く漢字のすべてに振ります。
+[code: 新東京((とうきょう))] では、「新東京」に振ります。
+漢字の一部だけに振るときは、[code: \[ruby\]] を使います。
+
+すぐ前に漢字が無いときと、読みが空のときは、書いたとおりに残し、警告を出します。
+閉じる [code: ))] を忘れたときは、書いたとおりに残し、知らせません。
+
+コードと縦中横の中は書き換えません。
+途中に命令があると、書き換えません。
+
+[code: files] に書いたファイルの名前が違っていても、組んだときに知らせません。
+ルビにならないときは、まず [code: files] を確かめます。
+
+例：「東京」に「とうきょう」と振ります。
+
+```golem
+新しい東京((とうきょう))へ行く。
+```
+
+関係する項目：
+
+- [ref-title inline-ruby]
+- [ref-title plugin-filter-first-ruby-first-ruby]
+- [ref-title plugin-filter-sou-ruby-sou-ruby]
+- [ref-title function-types]

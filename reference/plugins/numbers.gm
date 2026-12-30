@@ -1,0 +1,126 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-numbers
+# 数の書き方（numbers）
+
+三桁ごとのカンマや、金額の書き方で数を組むプラグインです。
+
+[code: numbers.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
+本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+
+```golem
+@import functions/numbers.emet * as numbers
+```
+
+どの項目も、数には 0 以上の整数だけを渡せます。
+負の数、小数、[code: "] で囲んだ数、カンマを入れた数を渡すと、エラーになります。
+
+@label plugin-inline-numbers-yen
+## [code: \[numbers.yen\]] 金額
+
+書き方：[code: \[numbers.yen 金額 units=\]]
+
+型：[code: [= ext.numbers_yen]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 金額] | [code: 1980] のような、0 以上の整数 | 省けません | 円の金額です |
+| [code: units=] | [code: true] か [code: false] | [code: false] | [code: true] なら、万と億の単位で書きます |
+
+数の後に「円」を付けて組みます。
+ふつうは、三桁ごとにカンマを入れます。
+
+例：「1,980円」、「1億2500万円」と組みます。
+
+```golem
+@import functions/numbers.emet * as numbers
+
+[numbers.yen 1980]
+
+[numbers.yen 125000000 units=true]
+```
+
+関係する項目：
+
+- [ref-title plugin-function-numbers-commas]
+- [ref-title plugin-inline-colophon-price]
+- [ref-title function-types]
+
+@label plugin-function-numbers-commas
+## [code: numbers.commas] 三桁ごとのカンマ
+
+書き方：[code: \[= numbers.commas(数)\]]
+
+型：[code: [= ext.numbers_commas]]
+
+数に、三桁ごとのカンマを入れます。
+
+例：「来場者は1,234,567人です。」と組みます。
+
+```golem
+@import functions/numbers.emet * as numbers
+
+来場者は[= numbers.commas(1234567)]人です。
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-numbers-yen]
+- [ref-title plugin-function-numbers-with-units]
+- [ref-title function-types]
+
+@label plugin-function-numbers-with-units
+## [code: numbers.withUnits] 万と億の単位
+
+書き方：[code: \[= numbers.withUnits(数)\]]
+
+型：[code: [= ext.numbers_withUnits]]
+
+数を、万、億、兆、京の単位で区切って書きます。
+四桁ごとの数は、算用数字で書きます。
+0 の位は書きません。
+
+京より大きい単位が要る数では、単位が「〓」になります。
+このことは、組んだときに知らせません。
+
+例：「人口は1億2345万6789人です。」と組みます。
+
+```golem
+@import functions/numbers.emet * as numbers
+
+人口は[= numbers.withUnits(123456789)]人です。
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-numbers-yen]
+- [ref-title plugin-function-numbers-kanji]
+- [ref-title function-types]
+
+@label plugin-function-numbers-kanji
+## [code: numbers.kanji] 漢数字
+
+書き方：[code: \[= numbers.kanji(数)\]]
+
+型：[code: [= ext.numbers_kanji]]
+
+数を、「千二百三十四」のような漢数字で書きます。
+0 は「〇」になります。
+京より大きい単位が要る数では、単位が「〓」になり、組んだときに知らせません。
+
+書字方向によらず、いつも漢数字になります。
+縦組みのときだけ漢数字にするには、[code: \[number-text\]] を使います。
+
+例：「全千二百三十四首」と組みます。
+
+```golem
+@import functions/numbers.emet * as numbers
+
+全[= numbers.kanji(1234)]首
+```
+
+関係する項目：
+
+- [ref-title inline-number-text]
+- [ref-title plugin-inline-kansuji-number-text]
+- [ref-title function-types]

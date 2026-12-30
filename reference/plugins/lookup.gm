@@ -1,0 +1,55 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-lookup
+# 表から引く言葉（lookup）
+
+ファイルに書いた表から、言葉を引いて本文に出すプラグインです。
+何度も使う名前や連絡先を、一か所で直せます。
+
+[code: lookup.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
+本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+
+```toml
+[plugins.lookup]
+path = "plugins/lookup.wasm"
+data = { table = "data/words.tsv" }
+```
+
+@label plugin-inline-lookup-lookup
+## [code: \[lookup\]] 表から引く言葉
+
+書き方：[code: \[[= ext.lookup_inline_lookup]: 本文\]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 本文] | 表に書いた名前 | 省けません | 引く名前です |
+
+表から名前を探し、その値を本文に出します。
+値の中の命令は、命令として読まれず、書いたとおりの字で出ます。
+
+表は、[code: data] に [code: [= ext.lookup_data_table]] という名前で渡すファイルです。
+一行に一つ、名前と値をタブで区切って書きます。
+ファイルは UTF-8 で保存します。
+[code: #] で始まる行は読み飛ばします。
+
+表に無い名前を書くと、エラーになります。
+同じ名前を二度書くと、先に書いた行を使い、知らせません。
+タブの無い行も、知らせずに読み飛ばします。
+
+例：「青葉書房の電話は03-0000-0000です。」と組みます。
+
+```golem
+[lookup: 店]の電話は[lookup: 電話]です。
+```
+
+[code: data/words.tsv] の中身は、次のとおりです。
+
+```tsv
+店	青葉書房
+電話	03-0000-0000
+```
+
+関係する項目：
+
+- [ref-title block-set]
+- [ref-title block-import]

@@ -1,0 +1,75 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-first-ruby
+# 初めて出た語のルビ（first-ruby）
+
+決めた語が初めて出たところにだけ、ルビを振るプラグインです。
+
+[code: first-ruby.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
+本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: files] には、ルビを振る原稿を並べます。
+
+```toml
+[plugins.first-ruby]
+path = "plugins/first-ruby.wasm"
+data = { words = "data/words.tsv" }
+
+[[filters]]
+plugin = "first-ruby"
+filter = "first-ruby"
+files = ["chapters/01.gm"]
+```
+
+@label plugin-filter-first-ruby-first-ruby
+## [code: first-ruby] 初めて出た語にルビを振るフィルタ
+
+書き方：[code: filter = "[= ext.first_ruby_filter_first_ruby]"]
+
+ファイルに書いた語が原稿に初めて出たところに、ルビを振ります。
+二度めからは振りません。
+「初めて」は、原稿のファイルごとに数えます。
+
+語と読みは、[code: data] に [code: [= ext.first_ruby_data_words]] という名前で渡すファイルに書きます。
+このファイルが無いと、エラーになります。
+一行に一語を書き、語と読みをタブで区切ります。
+ファイルは UTF-8 で保存します。
+
+| 語 | 読み | 振り方 |
+|---|---|---|
+| [code: 五月雨] | [code: さみだれ] | 語の全体に振ります |
+| [code: 東/京] | [code: とう/きょう] | [code: /] で区切った字ごとに振ります |
+| [code: 食/べる] | [code: た/] | 読みが空の部分には振りません |
+| [code: 今日] | 空にする | 語の全体に振りません |
+
+長い語を先に当てます。
+「五月雨」と「五月」があれば、「五月雨」の中の「五月」には振りません。
+読みを空にした語は、ほかの短い語が当たるのを止めるために使います。
+
+見出し、コード、圏点、縦中横、図版のキャプションには振りません。
+原稿に自分で書いたルビは、そのまま残り、その語が出たものと数えます。
+
+次のときは、ルビが付かず、組んだときに知らせません。
+
+- 語の途中に命令があるとき。
+- [code: \[\[filters\]\]] を書き忘れたとき。
+- [code: files] に書いたファイルの名前が違うとき。
+
+例：一つめの「五月雨」にだけ、ルビを振ります。
+
+```golem
+五月雨が降る。
+五月雨は、夜にやんだ。
+```
+
+[code: data/words.tsv] の中身は、次のとおりです。
+
+```tsv
+五月雨	さみだれ
+東/京	とう/きょう
+```
+
+関係する項目：
+
+- [ref-title inline-ruby]
+- [ref-title plugin-filter-sou-ruby-sou-ruby]
+- [ref-title plugin-filter-ruby-sugar-ruby-sugar]
