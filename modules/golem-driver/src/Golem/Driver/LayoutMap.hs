@@ -41,15 +41,16 @@ contents, the manuscripts by their files with their names and texts, and
 the frames of its pages with their runs. The runs are numbered from 0 in
 the order of the pages and in the reading order of each page; the lines
 with a run of the body are numbered from 0 in the order of their first
-such runs.
+such runs. The bytes come as the parts of the runs are made, so that a
+writer keeps none of them.
 -}
-layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
+layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> BL.ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
   -- the parts that need no PDF first, then its hash: each a spark
   foldr par () (map snd hashed) `seq`
     foldr par () runParts `seq`
       foldr par () pageParts `seq`
-        BL.toStrict . B.toLazyByteString $
+        B.toLazyByteString $
           object
             [ ("inputs", array [object [("name", text name), ("sha256", hex h)] | (name, h) <- hashed]),
               ("mode", text mode),

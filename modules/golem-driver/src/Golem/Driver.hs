@@ -2547,8 +2547,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                     serialize [TTargetPdf] bytes
                     sourceMap <- mapStage $ do
                       made <- sourceMapArtifact opts e bytes view
-                      forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
-                      pure made
+                      -- the names alone, so that the bytes go as they are written
+                      forM made $ \(file, json) -> file <$ BL.writeFile (dir </> file) json
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
                     let forced = not (Set.null (optForcePrint opts))
                         recordOut = dir </> "forced-print.json"
@@ -2559,7 +2559,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                       else do
                         unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
                         BS.writeFile out bytes
-                    pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
+                    pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | file <- sourceMap] <> [recordOut | forced])
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
@@ -2584,13 +2584,13 @@ extensions of the project by their names, the fonts embedded, and the
 version of Golem; and the places in the manuscripts of the clusters
 drawn.
 -}
-sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BS.ByteString)]
+sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BL.ByteString)]
 sourceMapArtifact opts e pdf view
   | not (optSourceMap opts) = pure []
   | otherwise = pure . ("layout-map.json",) <$> layoutMapOf "final" [] opts e pdf view
 
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
-layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString
+layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BL.ByteString
 layoutMapOf mode more opts e pdf view = do
   root <- canonicalizePath (optRoot opts)
   let project = evProject e
@@ -2697,7 +2697,7 @@ buildGalleyWithApproval approval request opts = do
                           cleanDir dir
                           createDirectoryIfMissing True dir
                           -- the map before the PDF, as the final layout writes them (root ADR 0663)
-                          BS.writeFile (dir </> "layout-map.json") json
+                          BL.writeFile (dir </> "layout-map.json") json
                           BS.writeFile out bytes
                           pure (BuildResult (finish baseDiags) infos [out, dir </> "layout-map.json"])
         _ -> stop (evDiagnostics e)
@@ -2838,7 +2838,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
               [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
               | resolvedPdfBase setting == PdfBasePrint
               ]
-        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view else pure []
+        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then map (fmap BL.toStrict) <$> sourceMapArtifact opts e bytes view else pure []
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of
           Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)

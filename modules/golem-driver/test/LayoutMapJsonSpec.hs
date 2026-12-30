@@ -7,6 +7,7 @@ module LayoutMapJsonSpec (layoutMapJsonTests) where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
@@ -23,12 +24,12 @@ import Test.Tasty.HUnit
 layoutMapJsonTests :: [TestTree]
 layoutMapJsonTests =
   [ testCase "root ADR 0821 I3: every key, role and null in the order of the keys, with an escaped file name" $
-      layoutMapJsonWith "final" "abc" [("b.gm", ""), (name, "abc")] manuscripts [full, blank, again] @?= BS.concat expected,
+      mapJson "final" "abc" [("b.gm", ""), (name, "abc")] manuscripts [full, blank, again] @?= BS.concat expected,
     testCase "root ADR 0821 I3: no page and no input" $
-      layoutMapJsonWith "final" "" [] Map.empty []
+      mapJson "final" "" [] Map.empty []
         @?= "{\"inputs\":[],\"mode\":\"final\",\"pages\":[],\"pdfSha256\":\"" <> emptySha <> "\",\"runs\":[],\"version\":1}",
     testCase "root ADR 0821 I2: the runs of a page with many keep their order, and the ids go on over a blank page" $
-      runsOf (layoutMapJsonWith "final" "" [] Map.empty [page (map numberedRun [0 .. many - 1]), page [], page (map numberedRun [0 .. 2])])
+      runsOf (mapJson "final" "" [] Map.empty [page (map numberedRun [0 .. many - 1]), page [], page (map numberedRun [0 .. 2])])
         @?= BS.intercalate "," ([numberedJson i i 1 (i `div` 10) | i <- [0 .. many - 1]] <> [numberedJson (many + i) i 3 (many `div` 10) | i <- [0 .. 2]])
   ]
   where
@@ -72,6 +73,9 @@ layoutMapJsonTests =
     int = B8.pack . show
 
 -- | What is between the brackets of @runs@, the last array of the map.
+mapJson :: Text -> ByteString -> [(Text, ByteString)] -> Map.Map FileId (Text, Text) -> [PageFrame] -> ByteString
+mapJson mode pdf inputs manuscripts = BL.toStrict . layoutMapJsonWith mode pdf inputs manuscripts
+
 runsOf :: ByteString -> ByteString
 runsOf = BS.dropEnd (BS.length "],\"version\":1}") . BS.drop (BS.length key) . snd . BS.breakSubstring key
   where
