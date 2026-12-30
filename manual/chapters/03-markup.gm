@@ -1274,6 +1274,7 @@ HTML と EPUB では、リンクの要素になります。
 PDF の目次には、見出しの題と、リーダー（点線）とページ番号を組みます。
 HTML と EPUB の目次は、見出しへのリンクの一覧になります。
 [code: @toc] は本に一つだけ置けます。
+並べ方や飾りを自由に決めたいときは、[code: @toc] に本体を書いて手で組みます（第[ref-number style]章の「[ref-title toc-by-hand]」、[ref-page toc-by-hand] ページ）。
 
 索引[index reading=さくいん: 索引]の項目は、本文の中に [code: \[index reading=読み: 語\]] で印を付けます。
 
