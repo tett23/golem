@@ -1146,7 +1146,8 @@ dimension t0 =
       (num, unit) = T.span (\c -> isDigit c || c == '.' || c == '-') t
       perEm = lookup (T.strip unit) [("em", 1), ("ex", 0.45), ("mu", 1 / 18), ("pt", 0.1), ("bp", 0.10037), ("mm", 0.28453), ("cm", 2.8453), ("in", 7.227)]
    in case (reads (fixNum (T.unpack num)) :: [(Double, String)], perEm) of
-        ([(x, "")], Just u) -> Just (toRational x * u)
+        -- one whose length 64 bits could not hold is not read, as 'Golem.Length.readZw' (root ADR 0869)
+        ([(x, "")], Just u) | let r = toRational x * u, abs r < 2 ^ (23 :: Int) -> Just r
         _ -> Nothing
   where
     fixNum = \case

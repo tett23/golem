@@ -17,7 +17,7 @@ import Data.Char (isDigit)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Length (Sp (..), Unit (..), toSp, zwToSp)
+import Golem.Length (Sp (..), Unit (..), readSp, readZw, zwToSp)
 
 -- | A width: an absolute length, characters of the body, or a percentage of the measure.
 data FigureWidth
@@ -29,7 +29,8 @@ data FigureWidth
 {- | Reads a width: an unsigned integer or decimal and its unit, @mm@, @pt@,
 @Q@, @H@, @in@, @zw@ or @%@. A length becomes sp once, rounded half to
 even, as the dimensions of style.toml (golem-project ADR 0010). A width
-of 0, or a length that is 0sp, is not a width.
+of 0, or a length that is 0sp, is not a width, nor is one too large to be
+read (root ADR 0869).
 -}
 parseFigureWidth :: Text -> Maybe FigureWidth
 parseFigureWidth t = readFigureWidth t >>= \w -> if positive w then Just w else Nothing
@@ -49,13 +50,13 @@ readFigureWidth t =
    in do
         r <- decimal num
         case unit of
-          "pt" -> Just (WidthLength (toSp Pt r))
-          "in" -> Just (WidthLength (toSp In r))
-          "mm" -> Just (WidthLength (toSp Mm r))
-          "Q" -> Just (WidthLength (toSp Q r))
-          "H" -> Just (WidthLength (toSp H r))
-          "zw" -> Just (WidthZw r)
-          "%" -> Just (WidthPercent r)
+          "pt" -> WidthLength <$> readSp Pt r
+          "in" -> WidthLength <$> readSp In r
+          "mm" -> WidthLength <$> readSp Mm r
+          "Q" -> WidthLength <$> readSp Q r
+          "H" -> WidthLength <$> readSp H r
+          "zw" -> WidthZw <$> readZw r
+          "%" -> WidthPercent . (* 100) <$> readZw (r / 100)
           _ -> Nothing
 
 {- | Reads the gap between the image of a figure and its caption (root ADR
@@ -71,12 +72,12 @@ parseCaptionGap t
        in do
             r <- decimal num
             case unit of
-              "pt" -> Just (WidthLength (toSp Pt r))
-              "in" -> Just (WidthLength (toSp In r))
-              "mm" -> Just (WidthLength (toSp Mm r))
-              "Q" -> Just (WidthLength (toSp Q r))
-              "H" -> Just (WidthLength (toSp H r))
-              "zw" -> Just (WidthZw r)
+              "pt" -> WidthLength <$> readSp Pt r
+              "in" -> WidthLength <$> readSp In r
+              "mm" -> WidthLength <$> readSp Mm r
+              "Q" -> WidthLength <$> readSp Q r
+              "H" -> WidthLength <$> readSp H r
+              "zw" -> WidthZw <$> readZw r
               _ -> Nothing
 
 -- | An unsigned integer or decimal.

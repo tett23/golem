@@ -29,7 +29,7 @@ where
 import Data.Text (Text)
 import Golem.Geometry (Path (..), PathDataError (..), Segment (..), SubPath (..), parsePathData)
 import Golem.Geometry.Along (zeroLength)
-import Golem.Length (Sp (..), Unit (..), toSp)
+import Golem.Length (Unit (..), readSp)
 
 -- | The value of @unit@ is not one of @mm@, @pt@ and @Q@.
 newtype PathUnitError = PathUnitError Text
@@ -46,12 +46,12 @@ pathUnit = \case
 
 -- | A path of @style.toml@ in its unit.
 readStylePath :: Unit -> Text -> Either PathDataError Path
-readStylePath unit = parsePathData (toSp unit)
+readStylePath unit = parsePathData (readSp unit)
 
 -- | How many units of a stored outline make one unit of its image: 65536, as sp to pt.
 outlineScale :: Integer
 outlineScale = 65536
 
--- | A path of no unit (root ADR 0464), each coordinate kept as 'outlineScale' times its value.
+-- | A path of no unit (root ADR 0464), each coordinate kept as 'outlineScale' times its value, as pt is kept in sp.
 readOutlinePath :: Text -> Either PathDataError Path
-readOutlinePath = parsePathData (\r -> Sp (round (r * fromInteger outlineScale)))
+readOutlinePath = parsePathData (readSp Pt)

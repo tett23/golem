@@ -26,5 +26,10 @@ pathDataTests =
         readStylePath Q "M 4 0 L 0 0" @?= readStylePath Mm "M 1 0 L 0 0"
         readStylePath Mm "M 1 0 L 0 0" @?= Right (Path [SubPath (Sp 185771, 0) [LineTo (0, 0)] False]),
       testCase "path data that cannot be read is an error at its offset" $
-        void (readStylePath Mm "M 0 0 Q 1 1") @?= Left (PathDataError 6 "知らないコマンド Q")
+        void (readStylePath Mm "M 0 0 Q 1 1") @?= Left (PathDataError 6 "知らないコマンド Q"),
+      testCase "root ADR 0869 I6: a coordinate of 2^40 - 1 sp is read, one of 2^40 sp is an error at its offset" $ do
+        let below = "16777215.9999847412109375"
+        readStylePath Pt ("M 0 0 L " <> below <> " -" <> below) @?= Right (Path [SubPath (0, 0) [LineTo (Sp (2 ^ (40 :: Int) - 1), Sp (1 - 2 ^ (40 :: Int)))] False])
+        void (readStylePath Pt "M 0 0 L 1 16777216") @?= Left (PathDataError 10 "座標が大きすぎる")
+        void (readStylePath Pt "M -16777216 0 L 1 1") @?= Left (PathDataError 2 "座標が大きすぎる")
     ]

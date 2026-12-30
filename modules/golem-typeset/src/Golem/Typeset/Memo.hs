@@ -9,6 +9,7 @@ thunk twice.
 -}
 module Golem.Typeset.Memo
   ( memoWith,
+    memoCharacters,
     digitLimit,
     textDigits,
     shapingTextKey,
@@ -132,6 +133,42 @@ memoWith :: (k -> [Int]) -> ([Int] -> k) -> (k -> v) -> k -> v
 memoWith encode decode f = \k -> trieAtOr table (encode k) (f k)
   where
     table = trie (f . decode)
+
+{- | @memoCharacters roles f@ remembers @f@ of a shaping and one character.
+The way through the table to the shaping is taken once for the function a
+shaping gives; only the character is looked up by that function.
+-}
+memoCharacters :: [Text] -> ((Shaping, Text) -> v) -> Shaping -> Char -> v
+memoCharacters roles f = \s ->
+  case descend table (init (key (s, T.empty)) <> [1]) of
+    Just (Trie _ (TieredRadix t0 t1 t2 t3 t4 t5 t6 t7)) -> \c ->
+      let d = ord c
+          Trie v _
+            | d < 8 = radixAtDepth 1 t0 d
+            | d < 64 = radixAtDepth 2 t1 d
+            | d < 512 = radixAtDepth 3 t2 d
+            | d < 4096 = radixAtDepth 4 t3 d
+            | d < 32768 = radixAtDepth 5 t4 d
+            | d < 262144 = radixAtDepth 6 t5 d
+            | d < 2097152 = radixAtDepth 7 t6 d
+            | otherwise = radixAtDepth 8 t7 d
+       in v
+    Nothing -> \c -> f (s, T.singleton c)
+  where
+    key = shapingTextKey roles
+    table = trie (f . fromShapingTextKey roles)
+    descend t [] = Just t
+    descend (Trie _ (TieredRadix t0 t1 t2 t3 t4 t5 t6 t7)) (d : ds)
+      | d < 0 = Nothing
+      | d < 8 = descend (radixAtDepth 1 t0 d) ds
+      | d < 64 = descend (radixAtDepth 2 t1 d) ds
+      | d < 512 = descend (radixAtDepth 3 t2 d) ds
+      | d < 4096 = descend (radixAtDepth 4 t3 d) ds
+      | d < 32768 = descend (radixAtDepth 5 t4 d) ds
+      | d < 262144 = descend (radixAtDepth 6 t5 d) ds
+      | d < 2097152 = descend (radixAtDepth 7 t6 d) ds
+      | d < digitLimit = descend (radixAtDepth 8 t7 d) ds
+      | otherwise = Nothing
 
 -- | A text as its length and then its code points: a prefix-free encoding.
 textDigits :: Text -> [Int]

@@ -65,6 +65,7 @@ import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import InseparableSpec (inseparableTests)
 import InsideTrackingSpec qualified
+import ItemWorkSpec (itemWorkTests)
 import JoinedWordEnum (joinedWordTests)
 import KinsokuSetSpec (kinsokuSetTests)
 import KnuthPlassReference
@@ -231,10 +232,10 @@ bruteScore ps lw items brks = go 0 2 False (-1) brks 0 []
           target = lw line
           short = target - natural
           (bad, shrinking, over)
-            | short > 0 = (badness short y, False, False)
+            | short > 0 = (badness (unSp short) (unSp y), False, False)
             | short == 0 = (0, False, False)
             | negate short > z = (10000, True, True)
-            | otherwise = (badness (negate short) z, True, False)
+            | otherwise = (badness (negate (unSp short)) (unSp z), True, False)
           fit = texFitness shrinking bad
           (pen, flag) = case at b of Penalty _ p h -> (p, h /= NoHyphen); _ -> (0, False)
           d =
@@ -483,6 +484,7 @@ tests =
       testGroup "aki sets and [aki] (docs/adr ADR 0019)" akiTests,
       akiTableTests,
       knuthPlassVectorTests,
+      itemWorkTests,
       testGroup
         "Knuth-Plass (ADR 0001)"
         [ testCase "TeX badness" $ do

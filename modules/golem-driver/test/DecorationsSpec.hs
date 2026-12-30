@@ -79,6 +79,20 @@ decorationsTests =
           map (map bcText) (boxesOf a) @?= map (map bcText) (boxesOf c)
           [lineTarget (slLine sl) | sl <- Map.elems (plLines a)] @?= [lineTarget (slLine sl) | sl <- Map.elems (plLines c)]
           length (gridPages a) @?= length (gridPages c),
+      testCase "root ADR 0869 I5: a line without a decoration has none, one with a decorated box alone has that of the box" $ do
+        let linesOf source = map (map ptToRational) . concatMap rects <$> contents horizontal source
+        linesOf "漢字漢字\n" >>= (@?= [])
+        first' <- linesOf "[style u: 漢]字漢字\n"
+        third <- linesOf "漢字[style u: 漢]字\n"
+        case (first', third) of
+          ([[x, y, w, h]], [third']) -> do
+            w @?= 10
+            third' @?= [x + 20, y, w, h]
+          other -> assertFailure (show other)
+        -- the background of inline code and a link are of their own boxes alone too
+        code <- linesOf "漢字[code: a]字\n"
+        plain <- linesOf "漢字a字\n"
+        (length code, plain) @?= (0, []),
       testCase "I5, I6: the styles inside the basis do not change the line" $ do
         pl <- layoutOf horizontal "[style u: 漢[style big: 字][style up: 漢][style superscript: 2]字]\n"
         let ds = [lkUnderline (bcLook c) | cs <- boxesOf pl, c <- cs, isJust (lkUnderline (bcLook c))]

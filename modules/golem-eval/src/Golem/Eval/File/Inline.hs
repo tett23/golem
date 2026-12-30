@@ -88,11 +88,11 @@ import Golem.Eval.Functions
 import Golem.Eval.LiteralChecks
 import Golem.Eval.Number (exactText, renderIRNumber)
 import Golem.Eval.Value
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), readZw)
 import Golem.Math.Syntax qualified as MS
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower qualified as A (numberWord)
-import Golem.Project.Style.Types (Dim (..), Style (stFonts, stQuotes), parseAki, parseDim)
+import Golem.Project.Style.Types (Dim (..), Style (stFonts, stQuotes), oversizedDim, oversizedDimText, parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Syntax.OpenType (featureText)
@@ -853,21 +853,17 @@ staticInlineValueDiagnostics ctx sp command args slots =
         Just (Right amount) | not (akiAmountInInt64 amount) -> [outOfInt64Diagnostic sp]
         _ -> []
     Just PositionalDistributeWidth ->
-      pure
-        [ outOfInt64Diagnostic sp
-        | Just t <- [firstWrittenPositional args],
-          Right amount <- [distributeAmount t],
-          not (akiAmountInInt64 amount)
-        ]
+      pure $ case firstWrittenPositional args of
+        Just t
+          | oversizedDim t -> [oversizedDiagnostic sp t]
+          | Right amount <- distributeAmount t, not (akiAmountInInt64 amount) -> [outOfInt64Diagnostic sp]
+        _ -> []
     Just (RubySizeKeyword key) ->
-      pure
-        [ outOfInt64Diagnostic sp
-        | Just v <- [A.locValue <$> keywordAt key args],
-          isJust (nameArg v),
-          Right opts <- [rubyOptions [(key, v)]],
-          Just size <- [roSize opts],
-          not (rubySizeInInt64 size)
-        ]
+      pure $ case A.locValue <$> keywordAt key args of
+        Just v
+          | Just t <- nameArg v, oversizedDim t -> [oversizedDiagnostic sp t]
+          | isJust (nameArg v), Right opts <- rubyOptions [(key, v)], Just size <- roSize opts, not (rubySizeInInt64 size) -> [outOfInt64Diagnostic sp]
+        _ -> []
     Just PositionalLabel ->
       pure [referenceLabelDiagnostic sp | invalidPosition]
     Just (NoteLabels acceptsName) ->
@@ -1148,6 +1144,7 @@ akiAmountArgument :: SrcSpan -> Text -> Either Diagnostic AkiAmount
 akiAmountArgument sp t = case (parseAki t, parseDim t) of
   (Just r, _) -> Right (AkiZw r)
   (_, Just (Abs x)) -> Right (AkiAbs x)
+  _ | oversizedDim t -> Left (oversizedDiagnostic sp t)
   _ -> Left (akiDiagnostic sp ("アキの量を読めません: " <> t))
 
 akiDiagnostic :: SrcSpan -> Text -> Diagnostic
@@ -1418,6 +1415,7 @@ kern sp args slots =
   case ([v | A.Located _ (A.Positional v) <- args], slots) of
     ([A.Word text], [])
       | Just q <- amount text,
+        isJust (readZw q),
         inInt64 (numerator q),
         inInt64 (denominator q) ->
           pure [Kern sp q | null [() | A.Located _ (A.Keyword _ _) <- args]]
@@ -1535,14 +1533,18 @@ distribute ctx inHeading sp args slots = case slots of
         Right w
           | akiAmountInInt64 w -> pure [Distribute sp w phrase]
           | otherwise -> outOfInt64 sp >> pure phrase
+        Left _ | Just t <- written, oversizedDim t -> report (oversizedDiagnostic sp t) >> pure phrase
         Left why -> wrong why phrase
   _ -> case width of
     Left why -> wrong why []
     Right _ -> wrong "distribute には語句を書きます" []
   where
     width = case args of
-      [A.Located _ (A.Positional v)] | Just t <- nameArg v -> distributeAmount t
+      [A.Located _ (A.Positional _)] | Just t <- written -> distributeAmount t
       _ -> Left "distribute には幅を一つ書きます"
+    written = case args of
+      [A.Located _ (A.Positional v)] -> nameArg v
+      _ -> Nothing
     blank = \case
       Text _ t -> T.all isSpaceTab t
       _ -> False
@@ -1665,6 +1667,7 @@ ruby ctx sp args slots = do
     err "G02304" sp "ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（[ruby よみ: 親文字]）。旧記法は golem migrate で書き換えられます"
   when (length slots /= 1) $ err "G02038" sp "ruby には散文スロットが一つ必要です"
   options <- case rubyOptions kw of
+    Left _ | Just t <- argText <$> lookup "size" kw, oversizedDim t -> report (oversizedDiagnostic sp t) >> pure Nothing
     Left message -> err "G02157" sp message >> pure Nothing
     Right o
       | maybe True rubySizeInInt64 (roSize o) -> pure (Just o)
@@ -2431,6 +2434,10 @@ outOfInt64 = report . outOfInt64Diagnostic
 
 outOfInt64Diagnostic :: SrcSpan -> Diagnostic
 outOfInt64Diagnostic sp = diagnostic "G02091" Error sp outOfInt64Message
+
+-- | A length too large to be read (root ADR 0869), where the numbers the IR does not hold are G02091.
+oversizedDiagnostic :: SrcSpan -> Text -> Diagnostic
+oversizedDiagnostic sp = diagnostic "G02091" Error sp . oversizedDimText
 
 outOfInt64Message :: Text
 outOfInt64Message = "数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）"

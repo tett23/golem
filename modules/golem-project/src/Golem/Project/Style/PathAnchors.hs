@@ -8,7 +8,6 @@ where
 
 import Control.DeepSeq (NFData (..))
 import Data.Either (lefts, partitionEithers)
-import Data.Int (Int64)
 import Data.List (mapAccumL)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
@@ -17,7 +16,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path (..), Point, Segment (..), SubPath (..), segmentEnd)
-import Golem.Length (Sp (..), Unit, toSp)
+import Golem.Length (Unit, readSp)
 import Golem.Project.Manifest (FailureCause (..), failAtCause)
 import Golem.Project.Style.Read (validStyleName)
 import Toml.Schema
@@ -139,13 +138,11 @@ applyAnchors unit path@(Path subpaths) originals specs =
             [(name, (x, y), (dx, dy))]
               | not (maybe False adjacent (Map.lookup sub indexed)) ->
                   Left [issue "G03167" name "この方向にパスの区間がないため、ハンドルを指定できません"]
-              | let point = (toSp unit (x + dx), toSp unit (y + dy)),
-                all inRange [toSp unit dx, toSp unit dy, fst point, snd point] ->
+              | [Just _, Just _, Just h, Just v] <- map (readSp unit) [dx, dy, x + dx, y + dy],
+                let point = (h, v) ->
                   Right point
               | otherwise -> Left [issue "G03143" name "ハンドルの変位か制御点の座標が範囲外です"]
             _ -> Left [issue "G03168" name "同じ節点の同じ方向にハンドルを複数指定できません" | (name, _, _) <- requests]
-
-    inRange (Sp n) = n >= toInteger (minBound :: Int64) && n <= toInteger (maxBound :: Int64)
 
 indexSubpath :: SubPath -> NonEmpty Displacement -> SubpathNodes
 indexSubpath sub (originalStart :| originals) =
