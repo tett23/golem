@@ -835,6 +835,7 @@ smile = [Unit Nothing UnitIdeograph UnitSideways (Just "笑顔") "(^_^)"]
 | [code: PageControl] | [code: PageControl] | 改ページの位置と段組みを決めます |
 | [code: BlankLines] | 行の数 | 空行です |
 | [code: ChannelOutput] | [code: Channel] | 目次などの一覧です |
+| [code: TocBlock] | 載せる見出しの段の数、ブロック | 手で組んだ目次です。ブロックは PDF だけに組みます |
 
 残りの [code: BlockInherit] は、[code: block::inherit] が中で使う値です。
 自分では書きません。
