@@ -54,6 +54,7 @@ import ParallelismSpec (parallelismTests)
 import PathAnchorSpec (pathAnchorTests)
 import PdfReplaceSpec (pdfReplaceTests)
 import RtsSpec (rtsTests)
+import SheetPdfSpec (sheetPdfTests)
 import SpecimenSpec (specimenTests)
 import SuiteLockCliSpec (suiteLockCliTests)
 #if defined(mingw32_HOST_OS)
@@ -322,6 +323,7 @@ tests =
       cffRandomTests,
       localeTests,
       rtsTests,
+      sheetPdfTests,
       specimenTests,
       suiteLockCliTests,
       timingsTests,

@@ -1,0 +1,62 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-aa
+# 文字で描いた絵（aa）
+
+文字を並べて描いた絵（AA）を、崩さずに組む命令を足すプラグインです。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/aa.emet": [code: aa.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+
+```golem
+@import functions/aa.emet { aa }
+```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
+
+@label plugin-block-aa-aa
+## [code: @aa] 文字で描いた絵
+
+書き方：[code: @aa font= alt= minScale=（本体）]
+
+型：[code: [= ext.aa_aa]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: font=] | フォントの役割の名前 | [code: code] の役割。無ければ本文のフォント | 絵を組むフォントです |
+| [code: alt=] | [code: "こちらを見る猫"] のような文字列 | 説明が空になり、警告が出る | 絵の内容の説明です |
+| [code: minScale=] | [code: 0.3] のような、0 より大きく 1 以下の数 | [code: 0.5] | 縮める倍率の目安です。これより小さく縮めると、警告が出ます。範囲の外の数は、エラーになります |
+| （本体） | コードブロック | 何も出ない | 絵の行です |
+
+本体の一行を、絵の一行として組みます。
+行は折り返さず、置く場所に収まらなければ、絵の全体を縮めます。
+縦組みの本でも、絵は横組みで組みます。
+
+絵は図として描くので、PDF では絵の文字を選んだり検索したりできません。
+
+本体は、前後を三つの [code: `] の行で囲んだコードブロックで書きます。
+段落でも書けますが、段落を空行で区切る本では、すべての行が一行につながります。
+改行で段落を分ける本では、二行以上の段落を [code: :::] の行で囲みます。
+囲まないと、エラーになります。
+
+本体を書かないと、何も出ず、組んだときに知らせません。
+
+今の Golem には、次の誤りを、組んだときに知らせない不具合があります。
+
+- 本体に箇条書きや表を書くと、その部分が消えます。
+- [code: font] に、作っていない役割を書くと、本文のフォントで組みます。
+
+例：猫の絵を置きます。
+
+@listing examples/plugin-aa.gm lang=golem
+
+関係する項目：
+
+- [ref-title plugin-inline-kaomoji-kaomoji]
+- [ref-title block-listing]
+- [ref-title function-types]

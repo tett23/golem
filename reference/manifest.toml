@@ -55,6 +55,72 @@ file = "commands/hide.gm"
 [[chapters]]
 file = "commands/variables.gm"
 
+[[chapters]]
+file = "plugins/kaomoji.gm"
+
+[[chapters]]
+file = "plugins/aa.gm"
+
+[[chapters]]
+file = "plugins/emoji.gm"
+
+[[chapters]]
+file = "plugins/emoji-names.gm"
+
+[[chapters]]
+file = "plugins/emoji-sugar.gm"
+
+[[chapters]]
+file = "plugins/kunoji.gm"
+
+[[chapters]]
+file = "plugins/numbers.gm"
+
+[[chapters]]
+file = "plugins/number-sugar.gm"
+
+[[chapters]]
+file = "plugins/kansuji.gm"
+
+[[chapters]]
+file = "plugins/dates.gm"
+
+[[chapters]]
+file = "plugins/colophon.gm"
+
+[[chapters]]
+file = "plugins/text.gm"
+
+[[chapters]]
+file = "plugins/ruby-sugar.gm"
+
+[[chapters]]
+file = "plugins/first-ruby.gm"
+
+[[chapters]]
+file = "plugins/sou-ruby.gm"
+
+[[chapters]]
+file = "plugins/auto-tcy.gm"
+
+[[chapters]]
+file = "plugins/auto-tcy-digits.gm"
+
+[[chapters]]
+file = "plugins/glossary.gm"
+
+[[chapters]]
+file = "plugins/lookup.gm"
+
+[[chapters]]
+file = "plugins/tsv-table.gm"
+
+[[chapters]]
+file = "plugins/bar-chart.gm"
+
+[[chapters]]
+file = "plugins/dollar-math.gm"
+
 [metadata]
 id = "urn:uuid:394d0b18-1a28-4963-b83e-0d09197ba7ab"
 title = "Golem リファレンス"

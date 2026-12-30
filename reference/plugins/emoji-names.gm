@@ -1,0 +1,54 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-emoji-names
+# 絵文字の短縮名の表（emoji-names）
+
+絵文字の短縮名と、絵文字の対応の表です。
+[code: emoji.emet] と [code: emoji-sugar.emet] が、この表を使います。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/emoji-names.emet": [code: emoji-names.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+[code: emoji-names.emet] には、[link "https://github.com/tett23/golem/blob/main/extensions/gemoji-LICENSE": gemoji-LICENSE] も添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に、[code: emoji.emet] と一緒に置きます。
+原稿に取り込む命令は書きません。
+
+@label plugin-function-emoji-names-emoji-names
+## [code: emojiNames] 短縮名の表
+
+型：[code: [= ext.emoji_names_emojiNames]]
+
+短縮名と絵文字の組を並べたものです。
+原稿からは使えません。
+
+名前は、GitHub で使う短縮名と同じです。
+名前を探すときは、[code: emoji-names.emet] をエディタで開いて検索します。
+
+| 短縮名 | 絵文字 |
+|---|---|
+| [code: :smile:] | 😄 |
+| [code: :+1:] | 👍 |
+| [code: :heart:] | ❤️ |
+| [code: :tada:] | 🎉 |
+| [code: :warning:] | ⚠️ |
+
+名前を足すときは、このファイルに一行を足します。
+ファイルの初めにある「手で直さない」は、Golem を作る人への注意です。
+ファイルを新しいものに入れ替えると、足した行は消えます。
+同じ名前が二つあると、先に書いたほうを使います。
+
+例：[code: :ok-stamp:] を足します。
+
+```text
+emojiNames = [
+  ("ok-stamp", "🆗"),
+  ("grinning", "😀"),
+```
+
+関係する項目：
+
+- [ref-title plugin-inline-emoji-emoji]
+- [ref-title plugin-function-emoji-emoji-of]
+- [ref-title function-types]

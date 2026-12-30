@@ -1,6 +1,6 @@
 # ADR 0839: 箔の種類とデボスを版に書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

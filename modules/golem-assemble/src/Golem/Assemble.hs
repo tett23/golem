@@ -496,6 +496,7 @@ blockNotes outer (Block _ _ blang body) = case body of
   FigureBlock f -> concatMap (blockNotes l) (figCaption f)
   FrameBlock _ bs -> concatMap (blockNotes l) bs
   QuoteBlock bs -> concatMap (blockNotes l) bs
+  TheoremBlock _ _ is -> noteInlines l is
   _ -> []
   where
     l = blang <|> outer
@@ -1190,6 +1191,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
         QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
+        TheoremBlock st h is -> TheoremBlock st h <$> inls is
         other -> pure other
     item (ListItem n bs) = ListItem n <$> mapM blk bs
     inls :: [InlineF r] -> State (Int, Int, Int) [InlineF r]

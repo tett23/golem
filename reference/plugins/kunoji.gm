@@ -1,0 +1,50 @@
+@import generated/plugins.gm * as ext
+
+@label plugin-kunoji
+# くの字点（kunoji）
+
+「いよいよ」のような繰り返しに使う、くの字点を書く命令を足すプラグインです。
+くの字点は、縦組みで使う二字分の記号です。
+
+[link "https://github.com/tett23/golem/blob/main/extensions/kunoji.emet": [code: kunoji.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+
+```golem
+@import functions/kunoji.emet { kunoji }
+```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
+
+@label plugin-inline-kunoji-kunoji
+## [code: \[kunoji\]] くの字点
+
+書き方：[code: \[kunoji voiced?\]]
+
+型：[code: [= ext.kunoji_kunoji]]
+
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: voiced] | [code: voiced] という語 | 濁点を付けない | くの字点に濁点を付けます |
+
+くの字点を組みます。
+記号の途中で、行は分かれません。
+
+[code: voiced] でない語を書くと、エラーになります。
+
+例：縦組みの本で、「いよ〳〵、さま〴〵」と組みます。
+
+```golem
+@import functions/kunoji.emet { kunoji }
+
+いよ[kunoji]、さま[kunoji voiced]
+```
+
+関係する項目：
+
+- [ref-title inline-tcy]
+- [ref-title function-types]
