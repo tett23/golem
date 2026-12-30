@@ -12,6 +12,7 @@ where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
+import Data.Either (rights)
 import Data.List (intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -95,7 +96,7 @@ firstReference label = M (\s d -> (not (Set.member label s), Set.insert label s,
 convertMarkdown :: FileId -> Text -> (Text, [Diagnostic])
 convertMarkdown fid input =
   let (parts, notes, ds) = convertParts fid [Right (parseMarkdown input) :: Either () [Block]]
-      ls = intercalate [""] (concat [chunks | Right chunks <- parts] <> notes)
+      ls = intercalate [""] (concat (rights parts) <> notes)
       out = if null ls then "" else T.intercalate "\n" ls <> "\n"
    in (out, ds)
 
@@ -105,7 +106,7 @@ numbered through the document, and the warnings.
 -}
 convertParts :: FileId -> [Either a [Block]] -> ([Either a [[Text]]], [[Text]], [Diagnostic])
 convertParts fid parts =
-  let blocks = concat [bs | Right bs <- parts]
+  let blocks = concat (rights parts)
       defs = footnoteDefs blocks
       firstDefs = Map.fromListWith (\_ old -> old) [(normalizeLabel l, (o, bs)) | (o, l, bs) <- defs]
       used = referenced firstDefs (mainRefs blocks)
