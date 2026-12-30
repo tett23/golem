@@ -21,6 +21,8 @@ module Golem.Layout.Paginate.Cache
     getSp,
     putSrcSpan,
     getSrcSpan,
+    getSourceNode,
+    putSourceNode,
     putNoteId,
     getNoteId,
     putList,
