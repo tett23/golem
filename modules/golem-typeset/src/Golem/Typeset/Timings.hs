@@ -3,7 +3,9 @@
 
 {- | Hierarchical phase timings and optional GHC RTS GC statistics for
 @golem build --timings FILE@ (root ADR 0683), and the stages and the CPU
-time that @--timings-detail@ adds (root ADR 0801).
+time that @--timings-detail@ adds (root ADR 0801), with the parallelism, the
+time of the garbage collector and the counts of the values the stages went
+through (root ADR 0831).
 -}
 module Golem.Typeset.Timings
   ( TimingsPhase (..),
@@ -12,6 +14,7 @@ module Golem.Typeset.Timings
     TimingsDetail (..),
     TimingsSpan (..),
     CpuTime (..),
+    GcTime (..),
     RtsStatsSnapshot (..),
     RtsDelta (..),
     TimingsReport (..),
@@ -37,8 +40,9 @@ module Golem.Typeset.Timings
   )
 where
 
+import Control.DeepSeq (rnf)
 import Control.Exception (evaluate, mask, onException)
-import Control.Monad (when)
+import Control.Monad (join, unless, when)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (ord)
@@ -52,7 +56,9 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word32, Word64)
 import GHC.Clock (getMonotonicTimeNSec)
+import GHC.Conc (getNumCapabilities)
 import GHC.Stats (RTSStats (..), getRTSStats, getRTSStatsEnabled)
+import Golem.Doc.Count (IrCount (..))
 import Numeric (showHex)
 import System.CPUTime (getCPUTime)
 
@@ -87,6 +93,8 @@ data TimingsPhase
   | PhasePdfSerialize
   | PhasePdfSourceMap
   | PhaseMeasureWalk
+  | -- | the counting of the values of the stage before it (root ADR 0831)
+    PhaseMeasureCount
   deriving stock (Eq, Ord, Show)
 
 data TimingsTarget
@@ -117,6 +125,15 @@ data CpuTime = CpuTime
   }
   deriving stock (Eq, Show)
 
+{- | The time the garbage collector took in a span, elapsed and of the CPU,
+of a process whose RTS keeps its statistics (root ADR 0831).
+-}
+data GcTime = GcTime
+  { gtElapsedNs :: !(Maybe Word64),
+    gtCpuNs :: !(Maybe Word64)
+  }
+  deriving stock (Eq, Show)
+
 data TimingsSpan = TimingsSpan
   { tsPhase :: !TimingsPhase,
     tsTargets :: ![TimingsTarget],
@@ -124,6 +141,13 @@ data TimingsSpan = TimingsSpan
     tsSelfNs :: !Word64,
     -- | in the spans of a session 'WithStages' only
     tsCpu :: !(Maybe CpuTime),
+    {- | the time the threads of the process were ready to run, those on a CPU
+    and those waiting for one, added up; Nothing where the system does not
+    tell it (root ADR 0831)
+    -} tsRunnableNs :: !(Maybe Word64),
+    tsGc :: !GcTime,
+    -- | the values the stage was given and made (root ADR 0831)
+    tsIr :: ![IrCount],
     tsChildren :: ![TimingsSpan]
   }
   deriving stock (Eq, Show)
@@ -132,7 +156,8 @@ data RtsStatsSnapshot = RtsStatsSnapshot
   { rssAllocatedBytes :: !Word64,
     rssGcs :: !Word32,
     rssMajorGcs :: !Word32,
-    rssGcCpuNs :: !Int64
+    rssGcCpuNs :: !Int64,
+    rssGcElapsedNs :: !Int64
   }
   deriving stock (Eq, Show)
 
@@ -148,6 +173,8 @@ data TimingsReport = TimingsReport
   { trGolemVersion :: !Text,
     trProfile :: !Text,
     trResult :: !TimingsResult,
+    -- | how many Haskell threads run at once at most, in the report of a session 'WithStages' (root ADR 0831)
+    trCapabilities :: !(Maybe Int),
     trRoot :: !TimingsSpan,
     trRts :: !(Maybe RtsDelta)
   }
@@ -158,6 +185,8 @@ data TimingsClock = TimingsClock
     tcRts :: IO (Maybe RtsStatsSnapshot),
     -- | the CPU time of the process; not read by a session of 'PhasesOnly'
     tcCpuNs :: IO Word64,
+    -- | the time of 'tsRunnableNs' so far; not read by a session of 'PhasesOnly'
+    tcRunnableNs :: IO (Maybe Word64),
     {- | evaluates a value by the function given, to end a stage and to walk
     its result again; not run by a session of 'PhasesOnly'. The function and
     the value come apart, so that the second walk is not shared with the first.
@@ -166,11 +195,16 @@ data TimingsClock = TimingsClock
 
 data TimingsObserver = TimingsObserver
   { runTimedSpan :: forall a. TimingsPhase -> [TimingsTarget] -> IO a -> IO a,
-    -- | how a stage evaluates its result; Nothing when the stages are not measured
-    observedForce :: !(Maybe ForceResult)
+    -- | what a stage does to be measured; Nothing when the stages are not measured
+    observedStage :: !(Maybe StageMeasure)
   }
 
-newtype ForceResult = ForceResult (forall a. (a -> ()) -> a -> IO ())
+data StageMeasure = StageMeasure
+  { -- | evaluates the result of a stage by the function given
+    smForce :: forall a. (a -> ()) -> a -> IO (),
+    -- | puts the counts in the last span of the phase that ended in the span now open
+    smCount :: TimingsPhase -> [IrCount] -> IO ()
+  }
 
 data ActiveFrame = ActiveFrame
   { afId :: !Int,
@@ -178,6 +212,8 @@ data ActiveFrame = ActiveFrame
     afTargets :: ![TimingsTarget],
     afStartNs :: !Word64,
     afStartCpuNs :: !(Maybe Word64),
+    afStartRunnableNs :: !(Maybe Word64),
+    afStartGc :: !GcTime,
     afChildren :: !(IORef [(Int, TimingsSpan)])
   }
 
@@ -191,13 +227,15 @@ data TimingsSession = TimingsSession
     tsFailure :: !(IORef (Maybe Text))
   }
 
-realTimingsClock :: TimingsClock
-realTimingsClock =
+-- | The clock of the process, with the reading of 'tcRunnableNs', which is of the system.
+realTimingsClock :: IO (Maybe Word64) -> TimingsClock
+realTimingsClock runnable =
   TimingsClock
     { tcNowNs = getMonotonicTimeNSec,
       tcRts = readRts,
       -- picoseconds, of all the threads and the garbage collector
       tcCpuNs = fromInteger . (`div` 1000) <$> getCPUTime,
+      tcRunnableNs = runnable,
       tcForce = \force value -> evaluate (force value)
     }
   where
@@ -213,16 +251,17 @@ realTimingsClock =
                 { rssAllocatedBytes = allocated_bytes st,
                   rssGcs = gcs st,
                   rssMajorGcs = major_gcs st,
-                  rssGcCpuNs = gc_cpu_ns st
+                  rssGcCpuNs = gc_cpu_ns st,
+                  rssGcElapsedNs = gc_elapsed_ns st
                 }
 
 observerOfSession :: TimingsSession -> TimingsObserver
 observerOfSession session =
   TimingsObserver
     { runTimedSpan = withTimingsSpan session,
-      observedForce = case tsDetail session of
+      observedStage = case tsDetail session of
         PhasesOnly -> Nothing
-        WithStages -> Just (ForceResult (tcForce (tsClock session)))
+        WithStages -> Just StageMeasure {smForce = tcForce (tsClock session), smCount = recordCounts session}
     }
 
 observeSpan :: Maybe TimingsObserver -> TimingsPhase -> [TimingsTarget] -> IO a -> IO a
@@ -231,36 +270,50 @@ observeSpan (Just obs) phase targets act = runTimedSpan obs phase targets act
 
 -- | Whether the stages are measured (root ADR 0801).
 measuresStages :: Maybe TimingsObserver -> Bool
-measuresStages = maybe False (isJust . observedForce)
+measuresStages = maybe False (isJust . observedStage)
 
 {- | A stage whose result is evaluated by the function given before its span
 ends, and is then walked once more in a span 'PhaseMeasureWalk' beside it,
-whose time is what the first walk cost at most (root ADR 0801). Runs the
-action alone when the stages are not measured. The function leaves out what
-must not be evaluated: functions, and values the build would never ask for.
+whose time is what the first walk cost at most (root ADR 0801). The values
+it went through are counted by the second function in a span of their own
+after it (root ADR 0831). Runs the action alone when the stages are not
+measured. The first function leaves out what must not be evaluated:
+functions, and values the build would never ask for.
 -}
-observeForced :: Maybe TimingsObserver -> TimingsPhase -> [TimingsTarget] -> (a -> ()) -> IO a -> IO a
-observeForced observer phase targets force act = case observer of
-  Just obs | Just (ForceResult run) <- observedForce obs -> do
+observeForced :: Maybe TimingsObserver -> TimingsPhase -> [TimingsTarget] -> (a -> ()) -> (a -> [IrCount]) -> IO a -> IO a
+observeForced observer phase targets force counts act = case observer of
+  Just obs | Just measure <- observedStage obs -> do
     result <- runTimedSpan obs phase targets $ do
       made <- act
-      run force made
+      smForce measure force made
       pure made
-    runTimedSpan obs PhaseMeasureWalk targets (run force result)
+    runTimedSpan obs PhaseMeasureWalk targets (smForce measure force result)
+    countStage obs measure phase targets (counts result)
     pure result
   _ -> act
 
--- | A stage that makes its result whole by itself, as one that writes a file; without a walk (root ADR 0801).
-observeStage :: Maybe TimingsObserver -> TimingsPhase -> [TimingsTarget] -> IO a -> IO a
-observeStage observer phase targets act = case observer of
-  Just obs | Just _ <- observedForce obs -> runTimedSpan obs phase targets act
+-- | A stage that makes its result whole by itself, as one that writes a file; without a walk (root ADR 0801), with its counts (root ADR 0831).
+observeStage :: Maybe TimingsObserver -> TimingsPhase -> [TimingsTarget] -> [IrCount] -> IO a -> IO a
+observeStage observer phase targets counts act = case observer of
+  Just obs | Just measure <- observedStage obs -> do
+    result <- runTimedSpan obs phase targets act
+    countStage obs measure phase targets counts
+    pure result
   _ -> act
 
--- | 'observeForced' for the outputs of one layout, which its stages are measured for.
-newtype StageRunner = StageRunner {runStage :: forall a. TimingsPhase -> (a -> ()) -> IO a -> IO a}
+-- | Counts in a span of its own, so that no stage has the time of the counting; nothing for a stage without counts.
+countStage :: TimingsObserver -> StageMeasure -> TimingsPhase -> [TimingsTarget] -> [IrCount] -> IO ()
+countStage obs measure phase targets counts = unless (null counts) $ do
+  runTimedSpan obs PhaseMeasureCount targets (smForce measure rnf counts)
+  smCount measure phase counts
+
+{- | 'observeForced' for the outputs of one layout, which its stages are
+measured for: the function that evaluates the result, and that of its counts.
+-}
+newtype StageRunner = StageRunner {runStage :: forall a. TimingsPhase -> (a -> ()) -> (a -> [IrCount]) -> IO a -> IO a}
 
 stagesFor :: Maybe TimingsObserver -> [TimingsTarget] -> StageRunner
-stagesFor observer targets = StageRunner (\phase force act -> observeForced observer phase targets force act)
+stagesFor observer targets = StageRunner (\phase force counts act -> observeForced observer phase targets force counts act)
 
 startTimingsSession :: TimingsDetail -> TimingsClock -> IO TimingsSession
 startTimingsSession detail clock = do
@@ -277,13 +330,27 @@ recordFailure session why =
     Nothing -> (Just why, ())
     existing -> (existing, ())
 
+-- | Puts counts in the last span of a phase that ended in the span now open.
+recordCounts :: TimingsSession -> TimingsPhase -> [IrCount] -> IO ()
+recordCounts session phase counts = do
+  stack <- readIORef (tsStack session)
+  found <- case stack of
+    [] -> pure False
+    frame : _ -> atomicModifyIORef' (afChildren frame) $ \children ->
+      case break ((== phase) . tsPhase . snd) children of
+        (later, (fid, stage) : earlier) -> (later <> ((fid, stage {tsIr = counts}) : earlier), True)
+        _ -> (children, False)
+  unless found (recordFailure session "数を書く計測区間がありません")
+
 withTimingsSpan :: TimingsSession -> TimingsPhase -> [TimingsTarget] -> IO a -> IO a
 withTimingsSpan session phase rawTargets act = mask $ \restore -> do
   t0 <- tcNowNs (tsClock session)
   cpu0 <- readCpu
+  runnable0 <- readRunnable
+  gc0 <- readGc
   fid <- atomicModifyIORef' (tsNextId session) (\n -> (n + 1, n))
   childrenRef <- newIORef []
-  let frame = ActiveFrame fid phase (sortTimingsTargets rawTargets) t0 cpu0 childrenRef
+  let frame = ActiveFrame fid phase (sortTimingsTargets rawTargets) t0 cpu0 runnable0 gc0 childrenRef
   atomicModifyIORef' (tsStack session) (\fs -> (frame : fs, ()))
   res <-
     restore act `onException` do
@@ -292,6 +359,8 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
       atomicModifyIORef' (tsStack session) (\fs -> (filter ((/= fid) . afId) fs, ()))
   t1 <- tcNowNs (tsClock session)
   cpu1 <- readCpu
+  runnable1 <- readRunnable
+  gc1 <- readGc
   popped <- atomicModifyIORef' (tsStack session) $ \case
     (top : rest) | afId top == fid -> (rest, Right (top, listToMaybe rest))
     fs -> (filter ((/= fid) . afId) fs, Left ())
@@ -307,6 +376,7 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
           let children = map snd childrenPairs
               childSum = sum (map tsElapsedNs children)
               childCpuSum = sum [ctNs c | Just c <- map tsCpu children]
+              gcSince time = join (since <$> time (afStartGc me) <*> time gc1)
               place sp = case parent of
                 Just p -> do
                   dup <- atomicModifyIORef' (afChildren p) $ \xs ->
@@ -330,6 +400,10 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
                       tsElapsedNs = elapsed,
                       tsSelfNs = elapsed - childSum,
                       tsCpu = (\c -> CpuTime {ctNs = c, ctSelfNs = c - childCpuSum}) <$> cpu,
+                      tsRunnableNs = join (since <$> afStartRunnableNs me <*> runnable1),
+                      -- each on its own: the RTS may take back the one and not the other
+                      tsGc = GcTime {gtElapsedNs = gcSince gtElapsedNs, gtCpuNs = gcSince gtCpuNs},
+                      tsIr = [],
                       tsChildren = children
                     }
   pure res
@@ -337,6 +411,15 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
     readCpu = case tsDetail session of
       PhasesOnly -> pure Nothing
       WithStages -> Just <$> tcCpuNs (tsClock session)
+    readRunnable = case tsDetail session of
+      PhasesOnly -> pure Nothing
+      WithStages -> tcRunnableNs (tsClock session)
+    readGc = case tsDetail session of
+      PhasesOnly -> pure (GcTime Nothing Nothing)
+      WithStages -> (\rts -> GcTime (told . rssGcElapsedNs <$> rts) (told . rssGcCpuNs <$> rts)) <$> tcRts (tsClock session)
+    told = fromIntegral . max 0
+    -- the system and the RTS may take back a little of what they told: such a span has no value
+    since before after = if after >= before then Just (after - before) else Nothing
 
 finishTimingsSession :: TimingsSession -> Text -> Text -> TimingsResult -> IO (Either Text TimingsReport)
 finishTimingsSession session version profile result = do
@@ -349,12 +432,16 @@ finishTimingsSession session version profile result = do
     (Nothing, [], Nothing) -> pure (Left "ルートの計測区間がありません")
     (Nothing, [], Just rootSpan) -> do
       rts1 <- tcRts (tsClock session)
+      capabilities <- case tsDetail session of
+        PhasesOnly -> pure Nothing
+        WithStages -> Just <$> getNumCapabilities
       pure $
         Right
           TimingsReport
             { trGolemVersion = version,
               trProfile = profile,
               trResult = result,
+              trCapabilities = capabilities,
               trRoot = rootSpan,
               trRts = computeRtsDelta (tsStartRts session) rts1
             }
@@ -418,19 +505,23 @@ renderPhaseName = \case
   PhasePdfSerialize -> "pdf.serialize"
   PhasePdfSourceMap -> "pdf.sourceMap"
   PhaseMeasureWalk -> "measure.walk"
+  PhaseMeasureCount -> "measure.count"
 
--- | The report as JSON: v2 when its spans have the CPU time (root ADR 0801), else v1 (root ADR 0683).
+-- | The report as JSON: v3 when it is of a session 'WithStages' (root ADR 0801, root ADR 0831), else v1 (root ADR 0683).
 encodeTimingsReport :: TimingsReport -> BL.ByteString
 encodeTimingsReport r =
   B.toLazyByteString $
     jsonObj
-      [ ("schema", jsonStr (maybe "golem.build.timings.v1" (const "golem.build.timings.v2") (tsCpu (trRoot r)))),
-        ("golemVersion", jsonStr (trGolemVersion r)),
-        ("profile", jsonStr (trProfile r)),
-        ("result", jsonStr (case trResult r of ResultOk -> "ok"; ResultError -> "error")),
-        ("root", encodeSpan (trRoot r)),
-        ("rts", maybe (B.string7 "null") encodeRts (trRts r))
-      ]
+      ( [ ("schema", jsonStr (maybe "golem.build.timings.v1" (const "golem.build.timings.v3") (trCapabilities r))),
+          ("golemVersion", jsonStr (trGolemVersion r)),
+          ("profile", jsonStr (trProfile r)),
+          ("result", jsonStr (case trResult r of ResultOk -> "ok"; ResultError -> "error"))
+        ]
+          <> [("capabilities", B.intDec n) | Just n <- [trCapabilities r]]
+          <> [ ("root", encodeSpan (trRoot r)),
+               ("rts", orNull encodeRts (trRts r))
+             ]
+      )
       <> B.char7 '\n'
   where
     encodeSpan sp =
@@ -440,8 +531,35 @@ encodeTimingsReport r =
           ("elapsedNs", B.word64Dec (tsElapsedNs sp)),
           ("selfNs", B.word64Dec (tsSelfNs sp))
         ]
-          <> maybe [] (\c -> [("cpuNs", B.word64Dec (ctNs c)), ("selfCpuNs", B.word64Dec (ctSelfNs c))]) (tsCpu sp)
+          <> maybe [] (encodeUse sp) (tsCpu sp)
           <> [("children", jsonArr (map encodeSpan (tsChildren sp)))]
+    -- the keys of a detailed report
+    encodeUse sp c =
+      [ ("cpuNs", B.word64Dec (ctNs c)),
+        ("selfCpuNs", B.word64Dec (ctSelfNs c)),
+        ("runnableNs", orNull B.word64Dec (tsRunnableNs sp)),
+        ("gcElapsedNs", orNull B.word64Dec (gtElapsedNs (tsGc sp))),
+        ("gcCpuNs", orNull B.word64Dec (gtCpuNs (tsGc sp))),
+        ("parallelism", perElapsed (Just (ctNs c))),
+        ("runnableParallelism", perElapsed (tsRunnableNs sp)),
+        ("ir", jsonArr (map encodeCount (tsIr sp)))
+      ]
+      where
+        perElapsed = orNull id . (>>= (`hundredthsOf` tsElapsedNs sp))
+    encodeCount n =
+      jsonObj
+        [ ("kind", jsonStr (icKind n)),
+          ("processed", B.intDec (icProcessed n)),
+          ("made", B.intDec (icMade n)),
+          ("reused", B.intDec (icReused n))
+        ]
+    -- a quotient rounded to two decimals; none over no time
+    hundredthsOf part whole
+      | whole == 0 = Nothing
+      | otherwise =
+          let (units, rest) = ((toInteger part * 200 + toInteger whole) `div` (2 * toInteger whole)) `divMod` 100
+           in Just (B.integerDec units <> B.char7 '.' <> (if rest < 10 then B.char7 '0' else mempty) <> B.integerDec rest)
+    orNull = maybe (B.string7 "null")
     encodeRts d =
       jsonObj
         [ ("allocatedBytes", B.word64Dec (rdAllocatedBytes d)),

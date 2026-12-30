@@ -9,8 +9,41 @@
 
 書き方：[code: [= sig.block_number]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: number] | 0 以上の整数 | 省けません | 直後の見出しか項目の番号です |
+
 直後の見出しの番号を、指定した数にします。
 番号付きのリストの最初の項目の前に書くと、リストをその数から始めます。
+
+次の見出しや項目は、その数から順に数えます。
+負の数や小数を書くと、エラーになります。
+
+例：第五章から始まる本の、最初の章に書きます。
+
+```golem
+@number 5
+# 帰り道
+```
+
+例：リストを三番から始めます。
+
+```golem
+@number 3
++ 火を止める。
++ ふたをして、十分待つ。
+```
+
+組んだ結果：
+
+@number 3
++ 火を止める。
++ ふたをして、十分待つ。
+
+関係する項目：
+
+- [ref-title block-nonumber]
+- [ref-title inline-ref-number]
 
 @label block-nonumber
 ## [code: @nonumber] 番号を振らない
@@ -19,6 +52,28 @@
 
 直後の見出し、図版、キャプションのあるコードブロックか表に、番号を振りません。
 
+次の見出しや図版の番号は、飛ばずに続きます。
+番号の無い見出しや図版は、[code: \[ref-number\]] では指せません。
+題を出すときは、[code: \[ref-title\]] を使います。
+段落や、キャプションの無い表とコードブロックに付けると、エラーになります。
+
+例：まえがきに番号を振らず、次の章を第一章にします。
+
+```golem
+@nonumber
+# まえがき
+
+この本の読み方を説明します。
+
+# 出発
+```
+
+関係する項目：
+
+- [ref-title block-number]
+- [ref-title block-notoc]
+- [ref-title block-caption]
+
 @label block-notoc
 ## [code: @notoc] 目次に載せない
 
@@ -26,20 +81,105 @@
 
 直後の見出しを、目次に載せません。
 
+見出しの番号は、ふつうに振ります。
+番号も振らないときは、[code: @nonumber] と続けて書きます。
+付けられるのは、見出しだけです。
+
+例：奥付の見出しを、番号も目次も無しにします。
+
+```golem
+@nonumber
+@notoc
+# 奥付
+```
+
+関係する項目：
+
+- [ref-title block-nonumber]
+- [ref-title block-toc]
+- [ref-title block-toc-title]
+
 @label block-toc-title
 ## [code: @toc-title] 目次の題
 
 書き方：[code: [= sig.block_toc_title]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: title] | 行の終わりまでの文章 | 省けません | 目次と柱に出す題です |
+
 目次と柱に使う短い題を、直後の見出しに付けます。
+
+本文の見出しは変わりません。
+題は [code: "] で囲まず、行の終わりまで書きます。
+強調や数式などの命令も書けます。
+付けられるのは、見出しだけです。
+
+例：長い題の章を、目次と柱では短くします。
+
+```golem
+@toc-title 旅の支度
+# 旅の支度と、父が残した三枚の地図のこと
+```
+
+関係する項目：
+
+- [ref-title block-toc]
+- [ref-title block-notoc]
+- [ref-title inline-ref-title]
 
 @label block-toc
 ## [code: @toc] 目次
 
 書き方：[code: [= sig.block_toc]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: depth=] | 1 から 6 までの整数 | 2 | 何階層めの見出しまで載せるかです。[code: 1] なら、[code: #] の見出しだけを載せます |
+
 その位置に目次を組みます。
 [code: depth] で、何階層めの見出しまで載せるかを決めます。
+
+PDF では、それぞれの題にページ番号が付きます。
+HTML と EPUB では、題がリンクになります。
+HTML の目次のページと、EPUB を読むソフトが開く目次にも、同じ階層までの見出しが載ります。
+
+目次は、一冊に一つだけ置けます。
+二つ目を書くと、エラーになります。
+
+例：章の題だけの目次を置きます。
+
+```golem
+@nonumber
+@notoc
+# 目次
+
+@toc depth=1
+
+# 出発
+
+## 朝の駅
+
+# 到着
+```
+
+例：[code: style.toml] で、目次の章の題をゴシック体で組みます。
+[code: toc-1] は、一階層めの題の段落スタイルです。
+[code: gothic] は、[code: \[fonts.gothic\]] で作るフォントの役割の名前です。
+
+```toml
+[fonts.gothic]
+ja = "fonts/Gothic.otf"
+
+[paragraph-styles.toc-1]
+font = "gothic"
+```
+
+関係する項目：
+
+- [ref-title block-toc-title]
+- [ref-title block-notoc]
+- [ref-title block-index]
 
 @label block-printings
 ## [code: @printings] 発行の履歴
@@ -48,9 +188,80 @@
 
 [code: manifest.toml] に書いた発行の日付と版と刷を、一項目を一段落にして並べます。
 
+日付、版、刷の並べ方は、[code: style.toml] の [code: \[printings\]] の [code: format] で変えられます。
+日本語でない本では、[code: format] を必ず書きます。
+[code: manifest.toml] に発行の履歴が無いと、エラーになります。
+
+例：奥付に、発行の履歴を並べます。
+
+```golem
+@nonumber
+@notoc
+# 奥付
+
+@printings
+```
+
+発行の履歴は、[code: manifest.toml] に、古い順に書きます。
+この例は、「2026年10月16日　初版第1刷発行」のように組まれます。
+
+```toml
+[[metadata.printings]]
+edition = 1
+printing = 1
+date = 2026-10-16
+
+[[metadata.printings]]
+edition = 1
+printing = 2
+date = 2026-12-01
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title block-notoc]
+
 @label block-channel
 ## [code: @channel] プラグインが集めた項目の一覧
 
 書き方：[code: [= sig.block_channel]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | プラグインが決めた一覧の名前 | 省けません | 組む一覧です |
+| [code: style=] | 段落スタイルの名前 | [code: body] | PDF で、一覧の項目を組む段落スタイルです |
+
 用語集のように、プラグインが集めた項目の一覧を、その位置に組みます。
+
+使える名前は、本に入れたプラグインで決まります。
+プラグインが無いか、名前が違うと、エラーになります。
+同じ一覧を二つ以上置くと、それぞれに、前の一覧より後で出た項目が載ります。
+
+例：プラグイン [code: glossary] で、本の終わりに用語集を組みます。
+[code: \[term\]] は、このプラグインが足す命令です。
+
+```golem
+# 紙面
+
+[term: 版面]の大きさを決めます。
+
+# 用語集
+
+@channel glossary
+```
+
+[code: manifest.toml] に、プラグインのファイルと、用語のファイルを書きます。
+
+```toml
+[plugins.glossary]
+path = "plugins/glossary.wasm"
+data = { terms = "data/terms.tsv" }
+```
+
+[code: data/terms.tsv] には、用語、読み、説明をタブで区切って、一行に一語を書きます。
+
+関係する項目：
+
+- [ref-title block-index]
+- [ref-title block-style]

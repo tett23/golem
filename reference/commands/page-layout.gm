@@ -9,32 +9,218 @@ PDF の段組み、マスターページ、フレーム、線を、原稿の途�
 
 書き方：[code: [= sig.block_columns]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name?] | [code: style.toml] の [code: \[column-sets\]] で付けた名前 | 版面の段組みに戻す | 使う段組みです |
+
 その位置から後を、[code: style.toml] で名前を付けた段組みで組みます。
 名前を省くと、版面の段組みに戻します。
+
+ページの途中でも切り替えられます。
+リストの項目の中には書けません。
+HTML と EPUB の見た目は変わりません。
+[code: \[column-sets\]] に無い名前を書くと、エラーになります。
+傍注を使う本では、二段以上の段組みを作れません。
+
+例：用語の部分だけを二段で組みます。
+
+```golem
+次の語を使います。
+
+@columns two
+
+かんな。板の表面を削る道具。
+
+のみ。穴を彫る道具。
+
+@columns
+
+ここから、もとの組み方に戻ります。
+```
+
+```toml
+[column-sets.two]
+columns = 2
+column-gap = "2zw"
+```
+
+関係する項目：
+
+- [ref-title block-column-break]
+- [ref-title block-master]
+- [ref-title block-frame]
 
 @label block-master
 ## [code: @master] マスターページの切り替え
 
 書き方：[code: [= sig.block_master]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | [code: style.toml] の [code: \[masters\]] で付けた名前 | 省けません | 使うマスターページです |
+
 指定したマスターページに切り替えます。
 ページの初めに書くとそのページから、途中に書くと次のページから変わります。
 効くのは、そのファイルの終わりまでです。
+
+マスターページは、柱やノンブルなど、ページごとに置くものをまとめた設定です。
+この命令は、ページを改めません。
+すぐに切り替えたいときは、前に [code: @page-break] を書きます。
+HTML と EPUB には、何も出ません。
+
+例：次のページから、柱の無いマスターページにします。
+
+```golem
+工房に朝の光が入る。
+
+@page-break
+
+@master plain
+
+ここからは、写真のページです。
+```
+
+```toml
+[masters.body]
+running-head = { position = "top-outside", content = "title" }
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.plain]
+folio = { position = "bottom-outside", format = "{n}" }
+```
+
+関係する項目：
+
+- [ref-title block-page-break]
+- [ref-title block-frame]
+- [ref-title block-columns]
 
 @label block-frame
 ## [code: @frame] テキストフレーム
 
 書き方：[code: [= sig.block_frame]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | [code: style.toml] の [code: \[frames\]] で付けた名前 | 省けません | 置くフレームです |
+| [code: content?] | [code: @set 名前] で宣言した内容の名前 | 本体を組む | フレームに入れる内容です |
+| （本体） | 段落か、一つの図版 | [code: content] の内容を組む | フレームに入れる内容です |
+
 PDF で、[code: style.toml] で位置を決めたフレームを置き、その中に本体の段落か図版を組みます。
 本体の代わりに、[code: @set 名前] で宣言した内容の名前も書けます。
 HTML と EPUB では、その位置に中身を出します。
+
+[code: content] か本体の、どちらか一つを必ず書きます。
+両方を書くと、エラーになります。
+どちらも書かないと、中身の無いフレームになり、エラーも警告も出ません。
+
+フレームは、前のブロックがあるページに置かれます。
+本文の場所は空かないので、本文と重ならない位置を選びます。
+一つのページに、同じ名前のフレームは一つしか置けません。
+
+中の段落には、[code: @style] を付けられません。
+段落の見た目は、[code: style.toml] のフレームの [code: paragraph-style] で決めます。
+中に入れる図版には、キャプションも、[code: width] や [code: align] のような置き方の引数も付けられません。
+中身がフレームに入りきらないと、警告が出ます。
+入稿用の PDF では、エラーになります。
+
+例：ページの下に、短い案内を置きます。
+
+```golem
+工房は、朝の九時に開きます。
+
+@frame notice
+  見学は、電話で申しこんでください。
+```
+
+位置は、仕上がりの上の端と左の端から測ります。
+
+```toml
+[frames.notice]
+x = "20mm"
+y = "170mm"
+width = "80mm"
+height = "20mm"
+```
+
+関係する項目：
+
+- [ref-title block-set]
+- [ref-title block-path]
+- [ref-title block-figure]
+- [ref-title block-master]
 
 @label block-path
 ## [code: @path] 線と図形
 
 書き方：[code: [= sig.block_path]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: d=] | [code: "M 20 40 L 120 40"] のような、SVG のパスの記法 | 省けません | 描く形です |
+| [code: unit=] | [code: mm]、[code: pt]、[code: Q] | [code: mm] | [code: d] の数の単位です |
+| [code: x-from=] | [code: left]、[code: inside]、[code: outside] | [code: left] | 横の位置を、左の端、ノド、小口のどこから測るかです |
+| [code: fill=] | [code: "gradient:名前"] | 塗らない | 閉じた形の中を塗るグラデーションです |
+
 ページの上に、パスで決めた線や形を描きます。
 線の見た目は、前の行の [code: @style] に、線のスタイルの名前を書いて選びます。
 [code: d] は省けません。
+
+[code: d] には、次の字と数を並べます。
+
+| 字 | はたらき |
+|---|---|
+| [code: M] | 描き始める点へ移ります |
+| [code: L] | その点まで直線を引きます |
+| [code: C] | 三つの点を並べます。初めの二つで曲がり方を決め、三つめの点まで曲線を引きます |
+| [code: Z] | 初めの点へ戻って、形を閉じます |
+
+字は、大文字で書きます。
+小文字で書くと、エラーになります。
+
+位置は、仕上がりの上の端から測ります。
+線は、前のブロックがあるページに描かれ、本文の場所は空きません。
+[code: @style] も [code: fill] も書かないと、何も描かれず、警告が出ます。
+HTML と EPUB には出ません。
+
+例：ページの上に、点線を一本引きます。
+
+```golem
+工房は、朝の九時に開きます。
+
+@style guide
+@path d="M 20 40 L 120 40"
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 80] }
+
+[line-styles.guide]
+weight = "0.3pt"
+style = "dotted"
+color = "ink"
+```
+
+例：グラデーションで四角を塗ります。
+
+```golem
+@style-def gradient dawn kind=linear from="20mm,40mm" to="100mm,40mm" stops="0:pale,1:ink"
+
+工房は、朝の九時に開きます。
+
+@path d="M 20 40 L 100 40 L 100 60 L 20 60 Z" fill="gradient:dawn"
+```
+
+```toml
+[color.swatches]
+pale = { cmyk = [0, 0, 0, 10] }
+ink = { cmyk = [0, 0, 0, 80] }
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title block-style-def]
+- [ref-title block-frame]
+- [ref-title block-separator]

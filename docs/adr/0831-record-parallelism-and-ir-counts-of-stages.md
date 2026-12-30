@@ -1,6 +1,6 @@
 # ADR 0831: 段ごとの並列数と中間表現の数を詳しい計測に記録する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

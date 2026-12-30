@@ -26,6 +26,7 @@ library
                     Golem.Typeset.Box
                     Golem.Typeset.Ccitt
                     Golem.Typeset.ColourGlyph
+                    Golem.Typeset.Counts
                     Golem.Typeset.Draw
                     Golem.Typeset.DrawingLabel
                     Golem.Typeset.FigureColor

@@ -2133,6 +2133,8 @@ G02011 の判定では、明示した本体だけを受け取る組み込みの 
 出すだけのコマンドを cn でない位置に置き、その外側に属性があるとき、または cn が出すだけのコマンドで、まとまりの本体が直後の一つのブロックのときである。
 
 cn が出すだけのコマンドで、まとまりの本体が `:::` で囲んだブロックのときは G02123 とし、囲んだ中はふつうのブロックとして順に組む。
+組み込みの `@toc`、`@index`、`@bibliography`、`@channel`、`@table`、`@listing`、`@import`、`@path` の下に字下げした本体を書いたときは、G02097 とし、本体を組まない（[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)）。
+`@import` のほかは、そのコマンドも何も出力しない。
 設定と改ページの仲間を抜いた後にコマンドが残らないまとまりに、`:::` で囲んだブロックがあるときも G02123 とする。
 G02011 と G02123 では、解いた先が分からない名前を出すだけのコマンドとして数え、ほかのまとまりと同じ規則で出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 入れ子のまとまりにも、同じ規則を当てる。
@@ -9763,13 +9765,34 @@ GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`ma
 #### 段の内訳
 
 `--timings FILE` に `--timings-detail` を添えると、評価と組版の段の内訳と CPU 時間も `FILE` に書く（[root ADR 0801](adr/0801-record-build-stages-in-detail.md)）。
+段ごとの並列数、GC の時間、処理した中間表現の値の数も書く（[root ADR 0831](adr/0831-record-parallelism-and-ir-counts-of-stages.md)）。
 成果物、diagnostic、終了コードは、このオプションの有無で変わらない。
 `--timings` のない `--timings-detail` と、二度以上の `--timings-detail` は、ビルド前に終了コード 2 で拒む。
 
-`schema` は `"golem.build.timings.v2"` になり、どの区間も `selfNs` の後に `cpuNs` と `selfCpuNs` を持つ。
+`schema` は `"golem.build.timings.v3"` になり、`result` と `root` の間に、同時に動ける Haskell のスレッドの数の上限 `capabilities` が入る。
+どの区間も、`selfNs` と `children` の間に、`cpuNs`、`selfCpuNs`、`runnableNs`、`gcElapsedNs`、`gcCpuNs`、`parallelism`、`runnableParallelism`、`ir` をこの順で持つ。
 `cpuNs` は、区間の間にプロセス全体が使った CPU 時間で、並列のワーカーと GC の分を含む。
 `selfCpuNs` は、`cpuNs` から直下の子の `cpuNs` の和を引いた値である。
 CPU 時間が逆行したときと、子の和が親を超えたときは、計測の失敗とする。
+
+`runnableNs` は、プロセスの OS のスレッドが、CPU で動いていたか、CPU の空きを待っていた時間の和である。
+macOS では `proc_pid_rusage` の `ri_runnable_time` を、Linux では `/proc/self/task/*/schedstat` を読む。
+ほかの環境と、値が逆行した区間では `null` になる。
+Linux では、終わったスレッドの時間が和から消えるので、値が小さく出ることがある。
+
+`gcElapsedNs` と `gcCpuNs` は、区間の中で GC に使った経過時間と CPU 時間である。
+`--timings-detail` を付けた `golem build` は、GHC の RTS の統計を有効にして始まるので、`rts` も `null` にならない。
+統計を取れない環境では、二つとも `null` になる。
+
+`parallelism` は `cpuNs` を、`runnableParallelism` は `runnableNs` を、`elapsedNs` で割り、小数第 2 位に丸めた数である。
+`elapsedNs` が 0 の区間では `null` になる。
+二つの数は、次のように読み分ける。
+
+| `parallelism` | `runnableParallelism` | 読みかた |
+| --- | --- | --- |
+| 低い | 低い | 同時に動かせる仕事が足りない |
+| 低い | 高い | 仕事はあり、OS が CPU を割り当てていない |
+| 高い | 高い | 仕事が並列に動いている |
 
 上の区間に、次の区間が加わる。
 
@@ -9789,6 +9812,7 @@ CPU 時間が逆行したときと、子の和が親を超えたときは、計�
 | `pdf.serialize` | `pdf.write` | PDF のバイト列の作成 |
 | `pdf.sourceMap` | `pdf.write` | `layout-map.json` の作成と書きだし。`--source-map` を付けたときだけ |
 | `measure.walk` | 対象の区間と同じ | 直前の兄弟の区間の結果を、もう一度最後までたどる処理 |
+| `measure.count` | 対象の区間と同じ | 前にある、`measure.walk` でない兄弟の区間の `ir` を数える処理 |
 
 行わなかった段の区間は書かない。
 版面が `alignment = "free"` の本で図版に本文を回り込ませると、流れに並べながらページに割り付けるので、その割り付けは `layout.flow` に入る。
@@ -9799,7 +9823,46 @@ CPU 時間が逆行したときと、子の和が親を超えたときは、計�
 段の値から `measure.walk` の値を引くと、結果をたどる費用を除いた時間を見積もれる。
 関数など、最後まで評価しない値は、実装のコメントに理由とともに書く。
 この評価のため、`--timings-detail` を付けたビルドは、付けないビルドより遅い。
-`--timings` だけのビルドは、計測のための評価をせず、CPU 時間も読まない。
+`--timings` だけのビルドは、計測のための評価をせず、CPU 時間、スレッドの時間、値の数も調べない。
+
+`ir` は、段が処理した中間表現の値の数を、種類ごとに `{kind, processed, made, reused}` で並べた配列である。
+`processed` は段の入力に含まれる数、`made` は段が新しく作って結果に入れた数、`reused` は前の周かキャッシュの値をそのまま結果に入れた数である。
+どれも入力と結果に含まれる値の数で、遅延評価で実際に評価した回数ではない。
+その種類の値を扱わない側は 0 とし、数えない区間では空の配列とする。
+
+| 区間 | `processed` | `made` と `reused` |
+| --- | --- | --- |
+| `evaluate.s0` | なし | `document.node` |
+| `evaluate.s1` | `document.node` | `document.node` |
+| `layout.compose` | `document.node`、`unit`、`item` | `unit`、`composition`、`item`、`line`、`line.box`、`line.glue`、`line.penalty` |
+| `layout.flow` | `composition`、`line` | `setLine`、`flow`、`lineBox` |
+| `layout.paginate` | `flow`、`lineBox` | `pageInterval`、`page`、`column`、`slot` |
+| `pdf.draw` | `page`、`column`、`slot`、`setLine` | `page`、`content`、`mark`、`glyph` |
+| `pdf.serialize` | `page`、`content`、`mark`、`glyph` | `pdf.operator` |
+| `pdf.sourceMap` | `sourceRun` | `sourceRun` |
+
+種類の意味は次のとおりである。
+
+| 種類 | 数える値 |
+| --- | --- |
+| `document.node` | 位置を持つ、文書のブロック、インライン、数式の行など |
+| `unit` | 組版の単位。見出し、段落、図版、空きなど |
+| `composition` | 単位を組んだ結果。`made` は組み直した単位、`reused` は使い回した単位の数 |
+| `item` | 行に分ける前の、段落の箱、空き、ペナルティ。表とコードは含まない |
+| `line` | 組んだ行。注、傍注、キャプション、表のセルの行を含む |
+| `line.box`、`line.glue`、`line.penalty` | 組んだ行の中の箱、空き、ペナルティ |
+| `setLine` | 本文の流れで番号を付けた行と、表のセルの行 |
+| `flow` | ページに割り付ける項目。まとまりと、その中の項目をどちらも数える |
+| `lineBox` | ページの割り付けに渡す行 |
+| `pageInterval` | ページ分割を最適化する区間 |
+| `page`、`column`、`slot` | ページ、段、段に置いたもの |
+| `content`、`mark`、`glyph` | ページの内容、描画の命令（入れ子を含む）、配置したグリフ |
+| `pdf.operator` | ページの内容のストリームの演算子。Form XObject の中は含まない |
+| `sourceRun` | 対応表の一項目になる、描いた文字のまとまり |
+
+`pageInterval` は、`alignment = "free"` の本と、回り込みのフレームがある本では、数えずに 0 とする。
+`layout.paginate` の `page`、`column`、`slot` が `reused` に入るのは、周の全体を使い回したときだけである。
+`pdf.operator` を数えるために、PDF をもう一度メモリの中で作る。
 
 ### ゲラ
 
@@ -18093,10 +18156,12 @@ HTML の tar は `build/html` をそのまま固めたものである。
 マニュアルとの分担は、[マニュアルの方針](manual-policy.md) に書く。
 
 今は、組みこみ命令（「組み込みのコマンド」と同じもの）の項目がある。
-項目は、見出し、命令の書き方、短い説明からなる。
+項目は、見出し、命令の書き方、引数の表、説明、例、関係する項目からなる。
+名前や値の引数が無い命令には、引数の表を書かない。
 
 - **top.gm**：書き方の見かたと、目的からすべての項目を引く一覧。
 - **commands/**：組みこみ命令の項目。仲間の命令で一つのファイルにする。
+- **examples/**：コードブロックを含む例。原稿のコードブロックは入れ子にできないので、`@listing` で項目に取り込む。
 - **generated/**：実装から書き出した生成ファイル。
 
 項目の見出しには、`inline-ruby` や `block-page-break` のように、種類と命令の名前をつなげたラベルを付ける。

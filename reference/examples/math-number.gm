@@ -1,0 +1,8 @@
+# 面積
+
+@math
+```tex
+S = \pi r^2 \label{circle-area}
+```
+
+円の面積は、式[ref-number circle-area]で求めます。

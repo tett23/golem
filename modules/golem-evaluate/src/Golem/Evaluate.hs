@@ -69,6 +69,7 @@ import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart,
 import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslItems, recordDate, recordEntry, recordMarkup, recordNames, recordText)
 import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
+import Golem.Doc.Count (IrCount (..), documentNodeCount)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Emet.Embed (EmbedExport (..), EmbedExportKind (..), ResolvedExport (..))
@@ -286,7 +287,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
         pure (fromRight noDelimiters (dpSyntax described), described)
       -- not the plugins as described: they hold the functions of their modules
       forceLoaded = either rnf (\(project, _, styleBytes, styleText, styled) -> rnf (project, styleBytes, styleText, styled))
-  lp <- observeStage stages StageLoad forceLoaded $ do
+  lp <- observeStage stages StageLoad forceLoaded (const []) $ do
     loaded <- loadProjectWithImportDeclaration syntaxOf declareBundledImport files overlay root
     case loaded of
       Left f -> pure (Left f)
@@ -321,7 +322,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                 rnf (rqDiagnostics required, rqTexts required, filterRootDiags, emetRoots)
                   `seq` rnf (fnDiags, fnSources, filterNameDiags, readsSettings)
                   `seq` rnf (either rnf (`seq` ()) hookE, checkWarnings, pluginSources)
-          (required, (filterRootDiags, _), handlers, (fnDiags, fnSources, fnProg, table, _, filterNameDiags, readsSettings), LoadedPlugins hookE checkWarnings pluginSources) <- observeStage stages StageExtensions forceExtensions $ do
+          (required, (filterRootDiags, _), handlers, (fnDiags, fnSources, fnProg, table, _, filterNameDiags, readsSettings), LoadedPlugins hookE checkWarnings pluginSources) <- observeStage stages StageExtensions forceExtensions (const []) $ do
             -- the files functions may read, whether or not a chapter calls a function (docs/adr/0161)
             required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
             -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
@@ -392,7 +393,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               bookDiagnostics checks = case bookChecks of
                 Nothing -> []
                 Just verifyBook -> length (concatMap fst (Map.elems checks)) `seq` verifyBook project style styleSource overrides
-              readAssets = observeStage stages StageAssets (\(frameImageDiags, LoadedAssets assets sources diags tables, bibliography) -> rnf (frameImageDiags, (assets, sources, diags, tables), bibliography)) $ do
+              readAssets = observeStage stages StageAssets (\(frameImageDiags, LoadedAssets assets sources diags tables, bibliography) -> rnf (frameImageDiags, (assets, sources, diags, tables), bibliography)) (const []) $ do
                 -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
                 frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
                 loaded <- loadAssets files overlay table hook project
@@ -402,7 +403,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               {- the findings of the checks, and not what they prepare: the evaluation of
               each file, which is a function (root ADR 0801) -}
               checkStatically assets citeKeys =
-                observeStage stages StageStatic (\(checks, staticBook) -> rnf (map fst (Map.elems checks), staticBook, runningVarDiags, pitchDiags)) $
+                observeStage stages StageStatic (\(checks, staticBook) -> rnf (map fst (Map.elems checks), staticBook, runningVarDiags, pitchDiags)) (const []) $
                   let checks = checksFor assets citeKeys
                    in pure (checks, bookDiagnostics checks)
           if hasErrors synDiags
@@ -439,7 +440,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                         Set.toAscList citeKeys,
                         Map.toAscList records
                       )
-              results <- observeStage stages StageS0 rnf (length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks))
+              results <- observeStage stages StageS0 rnf (\made -> [IrCount "document.node" 0 (nodesOf made) 0]) (length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks))
               let s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
@@ -456,10 +457,11 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved {bookFrameMarkup = frameMarkups}, diagnostics <> extra)
                   again current = reeval profile current style assets citeKeys hook table
-              assembledBook <- observeStage stages StageS1 rnf (pure (reassemble project results))
+              assembledBook <- observeStage stages StageS1 rnf (\(made, _) -> [IrCount "document.node" (nodesOf results) (maybe 0 (documentNodeCount . bookDocs) made) 0]) (pure (reassemble project results))
               let (book, s1Diags) = assembledBook
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
   where
+    nodesOf = documentNodeCount . map erDocument . Map.elems
     defaultEntries = Map.map (\record -> formatEntry (recordMarkup record) (recordEntry record))
 
 {- | PDF-only findings of the source walk (root ADR 0516). Target selection

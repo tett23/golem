@@ -12,6 +12,49 @@
 文章の途中に数式を置きます。
 式は、本文の位置に TeX の記法で書きます。
 
+式の中では、[code: \\] や [code: \|] をそのまま書けます。
+角括弧は、開く側と閉じる側をそろえます。
+片方だけの角括弧は、[code: \\lbrack] か [code: \\rbrack] と書きます。
+化学式は、[code: \\ce\{H2O\}] のように書きます。
+
+PDF では、[code: style.toml] に数式用のフォントの設定が要ります。
+HTML と EPUB では、MathML という数式の形式で出ます。
+
+式の代わりに [code: \\tikz] を書くと、行の中に小さい図を置けます。
+図には、[code: \[math alt="説明": …\]] のように、内容を説明する [code: alt] を必ず書きます。
+
+例：文章の中に、式と化学式を置きます。
+
+```golem
+半径 [math: r] の円の面積は [math: \pi r^2] です。
+[math: \lbrack 0, 1)] は、1 を含みません。
+水は [math: \ce{H2O}] と書きます。
+```
+
+組んだ結果：
+
+半径 [math: r] の円の面積は [math: \pi r^2] です。
+[math: \lbrack 0, 1)] は、1 を含みません。
+水は [math: \ce{H2O}] と書きます。
+
+数式用のフォントは、次のように決めます。
+
+```toml
+[fonts.math]
+latin = "fonts/STIX2Math.otf"
+```
+
+例：行の中に、小さい図を置きます。
+
+```golem
+地図の [math alt="黒い丸": \tikz \fill (0,0) circle (2pt);] は、駅の位置です。
+```
+
+関係する項目：
+
+- [ref-title block-math]
+- [ref-title block-figure]
+
 @label block-math
 ## [code: @math] 独立した行の数式
 
@@ -19,3 +62,36 @@
 
 次の行から始まるコードブロックの中身を、独立した行の数式として組みます。
 コードブロックの言語が [code: tikz] なら、図版として組みます。
+
+言語は、何も書かないか、[code: tex]、[code: math]、[code: tikz] のどれかにします。
+ほかの言語を書くと、エラーになります。
+PDF では、[code: style.toml] に数式用のフォントの設定が要ります。
+数式の無い TikZ の図には要りません。
+
+数式には、「(1.1)」のように、章の番号を使った番号が付きます。
+番号のある章の中に置きます。
+本文から番号で指すときは、式の終わりに [code: \\label\{名前\}] を書き、[code: \[ref-number\]] で指します。
+
+TikZ の図では、コードブロックの初めの行に、図の内容を説明する [code: alt] を必ず書きます。
+[code: caption] を書くと、キャプションが付きます。
+
+例：式に名前を付け、本文から番号で指します。
+
+@listing examples/math-number.gm lang=golem
+
+数式用のフォントは、次のように決めます。
+
+```toml
+[fonts.math]
+latin = "fonts/STIX2Math.otf"
+```
+
+例：TikZ で図を描きます。
+
+@listing examples/math-tikz.gm lang=golem
+
+関係する項目：
+
+- [ref-title inline-math]
+- [ref-title inline-ref-number]
+- [ref-title block-figure]

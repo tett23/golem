@@ -53,6 +53,8 @@ module Golem.Layout.Paginate
     paginateHardPrefixesOptCached,
     GridRoundCache,
     paginateGridRound,
+    GridReuse (..),
+    gridRoundReuse,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -278,6 +280,26 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
     solve (GridInterval _ st sf) input =
       let (st', sf') = solveGridIntervalFrom env optCfg st sf input
        in GridInterval input st' sf'
+
+-- | What a round of the pagination took over from the round before it (root ADR 0831).
+data GridReuse = GridReuse
+  { -- | the pages of the round before, as they are
+    grWhole :: !Bool,
+    -- | the intervals the page breaks are optimized over, and those not solved again
+    grIntervals :: !Int,
+    grReusedIntervals :: !Int
+  }
+  deriving stock (Eq, Show)
+
+-- | What 'paginateGridRound' took over, from the round given to it and the round it gave.
+gridRoundReuse :: Maybe GridRoundCache -> GridRoundCache -> GridReuse
+gridRoundReuse previous (GridRoundCache key flows _ intervals) = case previous of
+  Just (GridRoundCache oldKey oldFlows _ oldIntervals)
+    | oldKey == key ->
+        let whole = oldFlows == flows
+            same = length (takeWhile id (zipWith (\(GridInterval a _ _) (GridInterval b _ _) -> a == b) oldIntervals intervals))
+         in GridReuse whole (length intervals) (if whole then length intervals else same)
+  _ -> GridReuse False (length intervals) 0
 
 solveGridIntervalFrom :: Env -> PageOptConfig -> St -> Map Int Int -> ([Flow], Bool) -> (St, Map Int Int)
 solveGridIntervalFrom env optCfg st sf (ivFlows, hasMore) =
