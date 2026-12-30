@@ -21,6 +21,7 @@ import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM_, join)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -77,7 +78,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCompact (loadAssumed, loadChapterFlowCompact, saveAssumed, saveChapterFlowCompact)
+import Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), loadAssumed, loadUnits, saveAssumed, saveUnits, unitKey)
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
@@ -2119,54 +2120,6 @@ composeUnits cacheDir globalKey fe images prev = do
               Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', not (refersToPage u), Map.lookup i (asCuts assumed) == Map.lookup i (asCuts (feAssumed (bFlowEnv p)))]
         _ -> Set.empty
       docGroups = Map.toList (Map.fromListWith (<>) [(uDocumentIndex u, [(i, u)]) | (i, u) <- units])
-      docKeyFor docUnits =
-        let relUnits = zip [0 ..] docUnits
-            cuts = [(rel, c) | (rel, (i, _)) <- relUnits, Just c <- [Map.lookup i (asCuts assumed)]]
-         in chapterFlowKey globalKey widths cuts (map snd docUnits)
-  (diskMisses, diskSingles, diskBesides, diskTables) <- case cacheDir of
-    Nothing -> pure (Map.empty, Map.empty, Map.empty, Map.empty)
-    Just dir -> do
-      loaded <- (if piParallel inp then mapConcurrently else mapM) `flip` docGroups $ \(docIdx, docUnits) ->
-        -- nothing to read when the round before gives every unit that the cache could
-        if all (\(i, u) -> Set.member i unchanged || refersToPage u) docUnits
-          then pure Nothing
-          else do
-            let key = docKeyFor docUnits
-            mCached <- loadChapterFlowCompact dir key
-            pure $ case mCached of
-              Nothing -> Just (Left (docIdx, key, docUnits))
-              Just c ->
-                let absIds = map fst docUnits
-                    idAt rel = if rel >= 0 && rel < length absIds then Just (absIds !! rel) else Nothing
-                    singlesMap = Map.fromList [(absId, v) | (rel, v) <- cfcSingles c, Just absId <- [idAt rel]]
-                    besidesMap = Map.fromList [(absId, v) | (rel, v) <- cfcBesides c, Just absId <- [idAt rel]]
-                    tablesMap = Map.fromList [(absId, v) | (rel, v) <- cfcTables c, Just absId <- [idAt rel]]
-                 in Just (Right (singlesMap, besidesMap, tablesMap))
-      pure
-        ( Map.fromList [(docIdx, (key, docUnits)) | Just (Left (docIdx, key, docUnits)) <- loaded],
-          Map.unions [s | Just (Right (s, _, _)) <- loaded],
-          Map.unions [b | Just (Right (_, b, _)) <- loaded],
-          Map.unions [t | Just (Right (_, _, t)) <- loaded]
-        )
-  let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
-      reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
-      -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
-      reusedBeside i = do
-        p <- prev
-        let before = cuBesides (bComposed p)
-            js = besideParagraphs unitAt before i
-            -- the figure, the paragraphs beside it, and the unit after them, if there is one
-            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
-        if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
-      reusedBesideDisk i =
-        case Map.lookup i figures of
-          Just _
-            | maybe True refersToPage (Map.lookup i unitAt) -> Nothing
-            | otherwise ->
-            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
-                cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
-             in if not (null cached) && length cached == length afterIds then Just cached else Nothing
-          Nothing -> Nothing
       isGap u = case uKind u of
         UGap _ -> True
         UBreak _ -> True
@@ -2188,6 +2141,41 @@ composeUnits cacheDir globalKey fe images prev = do
       isTable u = case uKind u of
         UTable {} -> True
         _ -> False
+      -- PoC: each unit is kept by a key of its own
+      roundKey = P.sha256 (globalKey <> TE.encodeUtf8 (T.pack (show (Map.toAscList widths))))
+      wanted = Map.fromList [(i, unitKey roundKey (Map.lookup i (asCuts assumed)) u) | (i, u) <- units, not (refersToPage u)]
+      -- a paragraph beside a figure is also set by the figure and the paragraphs around it
+      besideKeys = Map.fromList [(j, w {wtKey = BS.take 16 (P.sha256 (BS.concat [wtKey w, wtKey first, BS.concat [wtKey x | k <- ks, Just x <- [Map.lookup k wanted]]]))}) | (i, u) <- units, isFigure u, Just first <- [Map.lookup i wanted], let ks = takeWhile (\k -> maybe False (\v -> not (isFigure v) && not (isTable v) && not (isGap v)) (Map.lookup k unitAt)) [i + 1 ..], j <- ks, Just w <- [Map.lookup j wanted]]
+  disk <- case cacheDir of
+    Nothing -> pure Map.empty
+    Just dir ->
+      Map.fromList . concat <$> (if piParallel inp then mapConcurrently else mapM) `flip` docGroups $ \(docIdx, docUnits) -> do
+        -- nothing to read when the round before gives every unit that the cache could
+        let own = [(2 * i, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i wanted]]
+            beside = [(2 * i + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i besideKeys]]
+        loadUnits dir docIdx (own <> beside)
+  let diskSingles = Map.fromList [(k `div` 2, c) | (k, KeptSingle c) <- Map.toList disk]
+      diskBesides = Map.fromList [(k `div` 2, c) | (k, KeptBeside c) <- Map.toList disk]
+      diskTables = Map.fromList [(k `div` 2, c) | (k, KeptTable c) <- Map.toList disk]
+  let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
+      reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
+      -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
+      reusedBeside i = do
+        p <- prev
+        let before = cuBesides (bComposed p)
+            js = besideParagraphs unitAt before i
+            -- the figure, the paragraphs beside it, and the unit after them, if there is one
+            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
+        if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
+      reusedBesideDisk i =
+        case Map.lookup i figures of
+          Just _
+            | maybe True refersToPage (Map.lookup i unitAt) -> Nothing
+            | otherwise ->
+            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
+                cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
+             in if not (null cached) && length cached == length afterIds then Just cached else Nothing
+          Nothing -> Nothing
       mapper :: (a -> IO b) -> [a] -> IO [b]
       mapper = if piParallel inp then mapConcurrently else mapM
       -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
@@ -2214,16 +2202,15 @@ composeUnits cacheDir globalKey fe images prev = do
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
       free = freeAlignment inp
+  let new i = not (Set.member i unchanged)
   forM_ cacheDir $ \dir ->
     if free && not (null jobs)
       then pure ()
-      else forM_ (Map.elems diskMisses) $ \(key, docUnits) ->
-        -- a unit that refers to a page is of the pages of this round alone, and is left out
-        let relOf = Map.fromList [(i, rel) | ((i, u), rel) <- zip docUnits [0 ..], not (refersToPage u)]
-            cSingles = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId singles]]
-            cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
-            cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
-         in saveChapterFlowCompact dir key (ChapterFlowCache cSingles cBesides cTables)
+      else forM_ docGroups $ \(docIdx, docUnits) ->
+        saveUnits dir docIdx $
+          [(w, KeptSingle c) | (i, _) <- docUnits, new i, Map.notMember i diskSingles, Just w <- [Map.lookup i wanted], Just c <- [Map.lookup i singles]]
+            <> [(w, KeptBeside c) | (i, _) <- docUnits, new i, Map.notMember i diskBesides, Just w <- [Map.lookup i besideKeys], Just c <- [Map.lookup i besides]]
+            <> [(w, KeptTable c) | (i, _) <- docUnits, new i, Map.notMember i diskTables, Just w <- [Map.lookup i wanted], Just c <- [Map.lookup i tables]]
   let takenOver =
         Set.fromList
           ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]

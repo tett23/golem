@@ -2,7 +2,7 @@
 checkpoints (root ADR 0662).
 -}
 module Golem.Typeset.GalleyCache
-  ( ChapterFlowCache (..),
+  (putUnitKey,  ChapterFlowCache (..),
     TableResult,
     chapterFlowKey,
     loadChapterFlowCache,
