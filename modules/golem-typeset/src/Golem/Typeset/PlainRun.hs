@@ -303,7 +303,7 @@ plainRows = \case
 plainLine :: [PlainBox] -> PlainLine
 plainLine boxes =
   PlainLine
-    { pnBuf = P.glyphBuf (T.concat (map pgText glyphs)) (concatMap boxRuns boxes),
+    { pnBuf = P.glyphBuf (T.concat (map pgText glyphs)) (lineRuns [(pbSize b, g) | b <- boxes, g <- pbGlyphs b]),
       pnLow = U.fromListN n (map pgLow glyphs),
       pnLength = U.fromListN n (map pgLength glyphs),
       pnPlaces = sourceTable (concatMap pbPlaces boxes),
@@ -314,12 +314,12 @@ plainLine boxes =
     n = length glyphs
     infos _ [] = []
     infos !from (b : rest) = let !next = from + length (pbGlyphs b); !info = pbInfo b in (info, next) : infos next rest
-    boxRuns b = runsBy (pbSize b) (pbGlyphs b)
-    runsBy size = \case
+    -- a run goes on over the boxes of one font, size and scale (root ADR 0868)
+    lineRuns = \case
       [] -> []
-      g : rest ->
-        let (same, rest') = span (\x -> pgFont x == pgFont g && pgScale x == pgScale g) rest
-         in P.BufRun (pgFont g) size (pgScale g) (map bufGlyph (g : same)) : runsBy size rest'
+      (size, g) : rest ->
+        let (same, rest') = span (\(s, x) -> s == size && pgFont x == pgFont g && pgScale x == pgScale g) rest
+         in P.BufRun (pgFont g) size (pgScale g) (map (bufGlyph . snd) ((size, g) : same)) : lineRuns rest'
     bufGlyph g = P.BufGlyph (pgGid g) (pgCode g) (pgX g) (pgY g) (fromIntegral (TU.lengthWord8 (pgText g))) (partNumber (pgPart g))
 
 sourceTable :: [Place] -> SourceTable

@@ -29,7 +29,7 @@ import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
 import PdfX4FontsSpec (pdfX4FontsTests)
-import PlainGlyphsPdfSpec (plainGlyphsPdfTests)
+import PlainGlyphsPdfSpec (joinedRunsPdfTests, plainGlyphsPdfTests)
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
@@ -78,6 +78,7 @@ tests =
       latinWordFontTests,
       nestedKagiTests,
       plainGlyphsPdfTests,
+      joinedRunsPdfTests,
       quoteMarkPdfTests,
       refNumberPdfTests,
       runningHeadAkiTests,
