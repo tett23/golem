@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints the size of the code and the data of golem-highlight in MB (10^6
-# bytes), whose budget is in docs/budgets.md (root ADR 0856).
+# bytes), whose budget is 13 (root ADR 0856).
 #
 #   highlight-size.sh             builds the library in dist-newstyle
 #   highlight-size.sh BUILDDIR    reads that of a build that is there
