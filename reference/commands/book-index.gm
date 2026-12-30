@@ -9,10 +9,52 @@
 
 書き方：[code: [= sig.inline_index]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: reading=] | 読みの仮名 | 省けません | 項目の読みです。索引は、読みの順に並びます |
+| [code: sub=] | 文字列 | 副項目にしない | 項目の下に置く副項目の語です |
+| [code: sub-reading=] | 読みの仮名 | 副項目にしない | 副項目の読みです。[code: sub] を書いたら省けません |
+| [code: range=] | [code: begin] か [code: end] | その位置だけを載せる | 説明が続く範囲の、初めか終わりを示します |
+| [code: see=] | 索引にあるほかの項目の語 | ページを載せる | ページの代わりに、参照先の項目を示します |
+| [code: see-sub=] | 参照先の副項目の語 | 項目そのものを示す | 参照先の副項目です。[code: see] と一緒に書きます |
+| [code: 本文] | 文章 | 省けません | 索引に載せる語です |
+
 その位置を、索引の項目に載せます。
 索引には、PDF ではページ番号が、HTML と EPUB ではその位置へのリンクが出ます。
 項目の読みを書く [code: reading] は省けません。
 印を付けた位置には、何も出ません。
+
+語を本文にも出すときは、印の後にもう一度書きます。
+同じ語と読みの印は、索引で一つの項目にまとまります。
+
+[code: range=begin] と [code: range=end] は、同じ語と読みで一つずつ書きます。
+[code: see] と [code: range] は、一緒に書けません。
+
+例：項目と副項目に印を付けます。
+
+```golem
+[index reading=くみはん: 組版]組版は、字を並べて版を作ることです。
+[index reading=くみはん sub=歴史 sub-reading=れきし: 組版]活字を使う組版は、長く続きました。
+
+@index
+```
+
+例：続くページをまとめて示し、別の語から参照させます。
+
+```golem
+[index reading=くみはん range=begin: 組版]組版の説明を始めます。
+[index reading=もじぐみ see=組版: 文字組み]文字組みともいいます。
+
+説明を終わります。[index reading=くみはん range=end: 組版]
+
+@index
+```
+
+関係する項目：
+
+- [ref-title block-index]
+- [ref-title inline-ruby]
+- [ref-title inline-ref-page]
 
 @label block-index
 ## [code: @index] 索引の一覧
@@ -20,3 +62,29 @@
 書き方：[code: [= sig.block_index]]
 
 印を付けた項目の索引を、その位置に組みます。
+
+項目は、読みの順に並び、「あ」「か」のような行ごとの見出しが付きます。
+索引の題は付かないので、前に書きます。
+
+索引が一つなら、置いた位置によらず、本の中で印を付けたすべての項目が載ります。
+二つ以上置くと、それぞれに、前の索引より後の項目が載ります。
+最後の索引より後の項目は、最後の索引に載ります。
+
+例：本の終わりに索引を置きます。
+
+```golem
+# 版面
+
+[index reading=はんめん: 版面]版面は、ページの中で文章を組む範囲です。
+
+@nonumber
+# 索引
+
+@index
+```
+
+関係する項目：
+
+- [ref-title inline-index]
+- [ref-title block-toc]
+- [ref-title block-nonumber]

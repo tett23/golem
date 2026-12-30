@@ -9,13 +9,99 @@
 
 書き方：[code: [= sig.block_set]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: 名前] | 英字で始まり、英字、数字、[code: _] だけの名前 | 省けません | 値に付ける名前です |
+| [code: 式] | [code: "青葉書房"] のような文字列、[code: 3] のような数、計算の式など | 本体を続けて書く | 名前を付ける値です |
+
 値に名前を付けます。
 [code: @set 名前] だけを書いて本体を続けると、段落か図版を、フレームに入れる内容として宣言します。
+
+値は、[code: \[= 名前\]] で本文に出します。
+[code: \[= chairs * 4\]] のような計算もできます。
+使えるのは、同じファイルの、[code: @set] を書いた位置より後です。
+同じ名前を二度決めると、エラーになります。
+ほかのファイルで使うには、[code: @import] で取り込みます。
+
+[code: meta]、[code: vars]、[code: doc] は、名前に使えません。
+本の全体で使う値は、[code: manifest.toml] の [code: \[vars\]] に書くと、どのファイルでも [code: \[= vars.名前\]] で出せます。
+
+例：店の名前と数を決め、本文で使います。
+
+```golem
+@set shop = "青葉書房"
+@set chairs = 3
+
+[= shop]には、椅子が[= chairs]脚あります。
+脚の数は、合わせて[= chairs * 4]本です。
+```
+
+例：フレームに入れる内容を宣言し、後のページに置きます。
+
+```golem
+@set visit
+  見学は、電話で申しこんでください。
+
+工房は、朝の九時に開きます。
+
+@frame notice visit
+```
+
+```toml
+[frames.notice]
+x = "20mm"
+y = "170mm"
+width = "80mm"
+height = "20mm"
+```
+
+関係する項目：
+
+- [ref-title block-import]
+- [ref-title block-frame]
 
 @label block-import
 ## [code: @import] ほかのファイルの取り込み
 
 書き方：[code: [= sig.block_import]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: パス] | [code: .gm] か [code: .emet] のファイルの場所 | 省けません | 取り込むファイルです。場所は、本のフォルダから書きます |
+| [code: 名前空間] | 英字で始まり、英字、数字、[code: _] だけの名前 | [code: \{ \}] に名前を並べる | 取り込んだ名前の前に付ける語です |
+
 ほかの原稿の変数か、[code: .emet] のファイルの関数を取り込みます。
-[code: @import パス { 名前, 名前 }] と書くと、並べた名前だけを取り込み、名前空間を付けずに使えます。
+[code: @import パス \{ 名前, 名前 \}] と書くと、並べた名前だけを取り込み、名前空間を付けずに使えます。
+
+名前空間を付けた変数は、[code: \[= 名前空間.名前\]] で出します。
+使えるのは、取り込んだファイルの中だけです。
+取り込んだ原稿の本文は、出力に出ません。
+本文を本に入れるときは、[code: manifest.toml] の [code: \[\[chapters\]\]] に書きます。
+
+例：連絡先を書いたファイルと、税込みの値段を計算する関数を使います。
+
+```golem
+@import shared.gm * as shared
+@import lib/price.emet { withTax }
+
+電話は [= shared.tel] です。
+椅子は、税込みで[= withTax(12000)]円です。
+```
+
+[code: shared.gm] には、変数を書きます。
+
+```text
+@set tel = "03-0000-0000"
+```
+
+[code: lib/price.emet] には、関数を書きます。
+
+```text
+pub withTax :: Nat -> Nat
+withTax price = div (price * 110) 100
+```
+
+関係する項目：
+
+- [ref-title block-set]
+- [ref-title block-style-def]

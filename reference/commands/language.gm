@@ -9,19 +9,101 @@
 
 書き方：[code: [= sig.inline_lang]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: tag] | [code: ja]、[code: en]、[code: en-US]、[code: zh-Hant-TW] のような言語のタグ | 省けません | 本文の言語です |
+| [code: 本文] | 文章 | 省けません | 言語を示す語句です |
+
 語句の言語を、[code: en] のような言語のタグで示します。
+
+PDF では、引用符やダッシュの組み方が、言語に合わせて変わります。
+長い単語を行の終わりで分ける位置も、言語に合わせます。
+日本語の本では、言語を示さない欧文の単語は、英語として分けます。
+HTML と EPUB では、読み上げの発音などに使われます。
+字形やフォントは、言語を示しても選べません。
+
+例：日本語の文章の中で、英語の語句を示します。
+
+```golem
+この節の題は [lang en: “A Room by the Harbor”] です。
+```
+
+組んだ結果：
+
+この節の題は [lang en: “A Room by the Harbor”] です。
+
+関係する項目：
+
+- [ref-title block-lang]
+- [ref-title inline-q]
+- [ref-title block-hyphenation-exceptions]
 
 @label block-lang
 ## [code: @lang] ブロックの言語
 
 書き方：[code: [= sig.block_lang]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: tag] | [code: ja]、[code: en]、[code: en-US]、[code: zh-Hant-TW] のような言語のタグ | 省けません | 本体の言語です |
+| （本体） | 段落、見出し、リストなど | 省けません | 言語を示すブロックです |
+
 本体のすべてのブロックの言語を、言語のタグで示します。
+
+はたらきは [code: \[lang\]] と同じです。
+二つ以上のブロックを示すときは、[code: :::] だけの行で前後を囲みます。
+
+本の全体の言語は、[code: manifest.toml] の [code: \[metadata\]] の [code: language] で決めます。
+
+例：英語の二つの段落を示します。
+
+```golem
+@lang en
+:::
+The harbor was quiet that morning.
+
+Nobody had opened the shutters.
+:::
+```
+
+関係する項目：
+
+- [ref-title inline-lang]
+- [ref-title block-hyphenation-exceptions]
+- [ref-title block-style]
 
 @label inline-q
 ## [code: \[q\]] 引用符
 
 書き方：[code: [= sig.inline_q]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: marks?] | [code: "『』"] のような、開きと閉じの二字 | 言語と深さに合わせる | 使う引用符です |
+| [code: 本文] | 文章 | 省けません | 引用符で囲む文章です |
+
 語句を引用符で囲みます。
 引用符は、その位置の言語と入れ子の深さに合わせて選ばれます。
+
+日本語では、外側が「」、内側が『』になります。
+ほかの言語では、外側が “ と ”、内側が ‘ と ’ になります。
+言語ごとの引用符は、[code: style.toml] の [code: \[quotes\]] で変えられます。
+
+例：引用の中に引用を入れます。
+
+```golem
+彼は[q: 東京と[q: 大阪]]と書いた。
+英語では [lang en: [q: Tokyo and [q: Osaka]]] となる。
+書名には[q "『』": 木の椅子]を使う。
+```
+
+組んだ結果：
+
+彼は[q: 東京と[q: 大阪]]と書いた。
+英語では [lang en: [q: Tokyo and [q: Osaka]]] となる。
+書名には[q "『』": 木の椅子]を使う。
+
+関係する項目：
+
+- [ref-title inline-lang]
+- [ref-title block-lang]

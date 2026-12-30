@@ -9,8 +9,66 @@
 
 書き方：[code: [= sig.inline_ruby]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: reading] | 読み。空白を含むときは [code: "] で囲む | 省けません | 親文字に振る読みです |
+| [code: side=] | [code: before] か [code: after] | [code: before] | 読みを置く側です。[code: before] は横組みの上、縦組みの右です。[code: after] はその反対側です |
+| [code: other=] | 読み | 反対側には置かない | [code: side] の反対側にも、もう一つの読みを置きます |
+| [code: overhang-side=] | [code: none]、[code: start]、[code: end]、[code: both] | [code: both] | 読みが親文字より長いとき、隣の字にかけてよい側です |
+| [code: size=] | [code: 6pt] や [code: 0.75zw] のような、0 より大きい寸法 | 前後の文章の字の半分 | 読みの大きさです。[code: 1zw] は、前後の文章の一字の大きさです |
+| [code: align=] | [code: start]、[code: center]、[code: 1-2-1]、[code: 0-1-0] | [code: style.toml] の [code: \[composition.ruby\]] の設定 | 読みと親文字の長さが違うときの、字のそろえ方です |
+| [code: 本文] | 文章 | 省けません | 読みを振る親文字です |
+
 親文字にルビを振ります。
 読みは [code: reading] の位置に、親文字は [code: :] の後に書きます。
+
+一つの命令には、親文字と読みを一つずつ書きます。
+字ごとに読みを分けるときは、命令を続けて書きます。
+あいだに何も挟まずに並べたルビは、熟語のルビとしてまとめて組みます。
+読みを振らない字は、命令の外に書きます。
+
+[code: align] の [code: 1-2-1] は、字のあいだに等しい空きを、両端にその半分を置きます。
+[code: 0-1-0] は、最初と最後の字を両端にそろえます。
+設定も書かなければ、一字に振るルビは中央に、二字以上に振るルビは [code: 1-2-1] でそろえます。
+
+親文字には、文字の色を付けられます。
+親文字に付けた圏点は、PDF には出ません。
+ルビの中に、ほかのルビは入れられません。
+HTML と EPUB では、読みの細かい位置が、閲覧するソフトによって変わります。
+
+例：語にまとめて振るルビ、字ごとに分けて振るルビ、一部の字だけに振るルビです。
+
+```golem
+[ruby さみだれ: 五月雨]が降る。
+
+[ruby とう: 東][ruby きょう: 京]へ行く。
+
+お[ruby とう: 父]さんに会う。
+```
+
+組んだ結果：
+
+[ruby さみだれ: 五月雨]が降る。
+
+[ruby とう: 東][ruby きょう: 京]へ行く。
+
+お[ruby とう: 父]さんに会う。
+
+例：両側に読みを置くルビです。
+
+```golem
+[ruby とうきょう other=Tokyo: 東京]の地図を広げる。
+```
+
+組んだ結果：
+
+[ruby とうきょう other=Tokyo: 東京]の地図を広げる。
+
+関係する項目：
+
+- [ref-title inline-kenten]
+- [ref-title inline-warichu]
+- [ref-title inline-style]
 
 @label inline-tcy
 ## [code: \[tcy\]] 縦中横
@@ -18,6 +76,25 @@
 書き方：[code: [= sig.inline_tcy]]
 
 縦組みの中で、短い文字列を横に並べ、一字分の幅に組みます。
+前後の空きと行の分け方では、和文の一字として扱います。
+
+「!?」のような記号や、短い略語に使います。
+縦組みの PDF では、長い語は一字分の幅に収まるまで横に縮むので、読みにくくなります。
+今の Golem には、横組みの PDF で長い語を縮めず、次の字に重ねる不具合があります。
+
+数だけの縦中横は、[code: \[number-text 12 style=tcy\]] のように書きます。
+[code: \[tcy\]] に数だけを書くと、Golem がそのことを知らせます。
+
+例：縦組みの本で使います。
+
+```golem
+本当か[tcy: !?]
+```
+
+関係する項目：
+
+- [ref-title inline-number-text]
+- [ref-title inline-upright]
 
 @label inline-upright
 ## [code: \[upright\]] 欧文の正立
@@ -25,6 +102,21 @@
 書き方：[code: [= sig.inline_upright]]
 
 縦組みの中で、欧文を一字ずつ、回転させずに並べます。
+横組みでは、ふつうの文章と同じに組みます。
+
+本文には、文字だけを書けます。
+ほかの命令を中に入れると、エラーになります。
+
+例：縦組みの本で、略語を一字ずつ立てます。
+
+```golem
+[upright: SF]の棚と[upright: DVD]の棚を見比べる。
+```
+
+関係する項目：
+
+- [ref-title inline-tcy]
+- [ref-title inline-number-text]
 
 @label inline-warichu
 ## [code: \[warichu\]] 割注
@@ -32,6 +124,27 @@
 書き方：[code: [= sig.inline_warichu]]
 
 文章の途中に、小さい字で二行に分けた注を組みます。
+字の大きさは、本文の半分です。
+
+割注の全体は一まとまりで、途中で次の行に続きません。
+長い注には、[code: \[note\]] を使います。
+本文には、文字だけを書けます。
+ほかの命令を中に入れると、エラーになります。
+
+例：地名の後に、短い説明を添えます。
+
+```golem
+船は長崎[warichu: 当時は唯一の貿易港]に入った。
+```
+
+組んだ結果：
+
+船は長崎[warichu: 当時は唯一の貿易港]に入った。
+
+関係する項目：
+
+- [ref-title inline-ruby]
+- [ref-title inline-note]
 
 @label inline-dakuten
 ## [code: \[dakuten\]] 濁点を付けた仮名
@@ -41,10 +154,66 @@
 仮名に濁点を付け、一字として組みます。
 「あ」に濁点を付けた字のように、ふつうは一字で入力できない字を組むときに使います。
 
+本文には、平仮名か片仮名を一字だけ書きます。
+二字以上の仮名、漢字、ほかの命令を書くと、エラーになります。
+二字に付けるときは、命令を二つ書きます。
+
+例：叫び声を書きます。
+
+```golem
+「[dakuten: あ][dakuten: あ]っ」と叫んだ。
+```
+
+組んだ結果：
+
+「[dakuten: あ][dakuten: あ]っ」と叫んだ。
+
+関係する項目：
+
+- [ref-title inline-ivs]
+- [ref-title inline-kenten]
+
 @label inline-number-text
 ## [code: \[number-text\]] 数の表記
 
 書き方：[code: [= sig.inline_number_text]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: number] | [code: 10]、[code: -3]、[code: 0.5] のような数。[code: "] で囲まない | 省けません | 組む数です |
+| [code: style=] | [code: kanji]、[code: kanji-digits]、[code: tcy] | [code: style.toml] の [code: \[numbers\]] の [code: vertical] | 縦組みでの表記です |
+
 書字方向に合わせて数を組みます。
 横組みでは算用数字に、縦組みでは漢数字や縦中横など、選んだ表記になります。
+
+[code: style] の値は、縦組みで次のように組みます。
+
+| 値 | 120 の表記 |
+|---|---|
+| [code: kanji] | 百二十 |
+| [code: kanji-digits] | 一二〇 |
+| [code: tcy] | 算用数字の縦中横 |
+
+[code: style] も本の設定も書かなければ、[code: kanji] になります。
+横組みでは、[code: style] を書いても算用数字のままです。
+整数でない数は、[code: kanji] や [code: kanji-digits] を選んでも算用数字になります。
+[code: kanji] と [code: kanji-digits] では、負の数は「マイナス三」のように組みます。
+
+例：縦組みの本では、「令和六年十月十六日」と組みます。
+
+```golem
+令和[number-text 6]年[number-text 10]月[number-text 16]日
+```
+
+例：本の全体の表記は、[code: style.toml] で選びます。
+[code: auto] は、0 から 99 までの整数を縦中横に、ほかの数を漢数字にします。
+
+```toml
+[numbers]
+vertical = "auto"
+```
+
+関係する項目：
+
+- [ref-title inline-tcy]
+- [ref-title inline-upright]

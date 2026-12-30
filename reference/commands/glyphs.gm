@@ -9,34 +9,219 @@
 
 書き方：[code: [= sig.inline_ivs]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: selector] | [code: U+FE00] から [code: U+FE0F]、または [code: U+E0100] から [code: U+E01EF] | 省けません | 付ける異体字セレクタの番号です |
+| [code: fallback=] | 文字列 | 代わりの字を出さない | HTML と EPUB で、異体字を表示できるか確かめられないときに出す字です |
+| [code: 本文] | 一字だけ | 省けません | 異体字を選ぶ字です |
+
 一字に Unicode の異体字セレクタを付けて、異体字を選びます。
+
+PDF では、本文のフォントにその異体字が無いと、エラーになります。
+PDF の中で検索やコピーをすると、もとの字になります。
+
+HTML と EPUB にフォントを埋め込まない本では、読む人のフォントに異体字があるか確かめられません。
+[code: fallback] を省くと、Golem が警告を出します。
+本文に二字以上を書くと、エラーになります。
+
+例：葛飾区の「葛」を、異体字セレクタで選びます。
+
+```golem
+[ivs "U+E0100" fallback="葛": 葛]飾区に住む。
+```
+
+関係する項目：
+
+- [ref-title inline-cid]
+- [ref-title inline-ot-features]
+- [ref-title inline-dakuten]
 
 @label inline-cid
 ## [code: \[cid\]] CID による字形の指定
 
 書き方：[code: [= sig.inline_cid]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: cid] | 1 から 65535 までの整数 | 省けません | 字形の番号です |
+| [code: font=] | [code: body] のような、[code: style.toml] の [code: \[fonts\]] の役割の名前 | 省けません | 字形を取り出すフォントです |
+| [code: collection=] | [code: "Adobe-Japan1"] のような、CID の集合の名前 | 省けません | 番号がどの集合のものかを示します |
+| [code: 本文] | 文字 | 省けません | 検索やコピーと、PDF のほかの出力で使う字です |
+
 PDF で使う字形を、フォントの中の番号（CID）で選びます。
 HTML、EPUB、プレーンテキストには、[code: :] の後の文字が出ます。
 [code: font] と [code: collection] は省けません。
+
+同じ番号でも、フォントの集合が違えば、違う字形になります。
+[code: collection] がフォントの集合と違うと、エラーになります。
+Unicode の異体字セレクタで選べる字には、[code: \[ivs\]] を使うと、HTML と EPUB でも字形を選べます。
+
+例：本文のフォントの 1234 番の字形を使います。
+フォントは、Adobe-Japan1 の CID を持つものにします。
+
+```golem
+[cid 1234 font=body collection="Adobe-Japan1": 葛]
+```
+
+関係する項目：
+
+- [ref-title inline-ivs]
+- [ref-title inline-ot-features]
+- [ref-title inline-outline]
 
 @label inline-ot-features
 ## [code: \[ot-features\]] OpenType の機能
 
 書き方：[code: [= sig.inline_ot_features]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: features] | 機能の名前。[code: "smcp,-liga"] のように、[code: ,] で区切って並べる | 省けません | 使う機能と、止める機能です |
+| [code: fallback=] | 文字列 | 代わりの字を出さない | HTML と EPUB で、代替字形を表示できるか確かめられないときに出す字です |
+| [code: 本文] | 文章 | 省けません | 機能を当てる文章です |
+
 スモールキャップや代替字形など、OpenType の機能を有効にしたり、止めたりします。
+
+機能は、英字と数字の四字の名前で書きます。
+
+| 書き方 | はたらき |
+|---|---|
+| [code: smcp] | 機能を有効にします |
+| [code: -liga] | 機能を止めます |
+| [code: salt=2] | 二番目の候補を選びます |
+
+フォントに無い機能を書くと、PDF では字形が変わらず、警告が出ます。
+HTML と EPUB では、[code: salt] や [code: ss01] のような代替字形の機能に [code: fallback] を付けないと、警告が出ることがあります。
+
+例：スモールキャップを使い、別の語では合字を止めます。
+
+```golem
+[ot-features "smcp": Golem] と [ot-features "-liga": office] を並べる。
+```
+
+例：同じ機能を何度も使うときは、[code: style.toml] に文字スタイルを作ります。
+原稿では [code: \[style small-caps: 本文\]] と書けます。
+
+```toml
+[character-styles.small-caps]
+features = ["smcp"]
+```
+
+関係する項目：
+
+- [ref-title inline-font-axes]
+- [ref-title inline-style]
+- [ref-title inline-ivs]
 
 @label inline-font-axes
 ## [code: \[font-axes\]] 可変フォントの軸
 
 書き方：[code: [= sig.inline_font_axes]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: instance=] | [code: "Semibold"] のような、フォントが持つ組み合わせの名前 | フォントの役割の設定 | すべての軸の値を、名前でまとめて選びます |
+| [code: axes=] | [code: "wght=650,opsz=12"] のように、四字の軸の名前と数を [code: =] で結び、[code: ,] で区切ったもの | 軸の値を足さない | 書いた軸の値だけを変えます |
+| [code: 本文] | 文章 | 省けません | 軸の値を変える文章です |
+
 可変フォントの太さや幅などの値を、文章の一部だけで変えます。
+
+[code: instance] と [code: axes] の、少なくとも一つを書きます。
+両方を書くと、[code: instance] で選んだ値の上に [code: axes] を重ねます。
+
+使えるのは、可変フォントで組んだ文章だけです。
+和文と欧文のどちらかのフォントが可変フォントでなければ、可変フォントで組む文字だけを本文に書きます。
+フォントに無い [code: instance] や軸と、範囲の外の値を書くと、PDF ではエラーになります。
+[code: instance] は、フォントを埋め込まない HTML と EPUB では使えず、エラーになります。
+
+例：本文の一語の太さを 650 にします。
+
+```golem
+The word [font-axes axes="wght=650": heavy] looks heavy.
+```
+
+本文の欧文を、可変フォントにしておきます。
+
+```toml
+[fonts.body]
+latin = "fonts/Variable.ttf"
+```
+
+関係する項目：
+
+- [ref-title inline-ot-features]
+- [ref-title inline-bold]
+- [ref-title inline-style]
 
 @label inline-font-fallback
 ## [code: \[font-fallback\]] 代わりのフォント
 
 書き方：[code: [= sig.inline_font_fallback]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: pdf=] | [code: :body] のように、[code: :] を付けた役割の名前 | [code: style.toml] の設定 | PDF で代わりに使うフォントです |
+| [code: html=] | 同じ | [code: style.toml] の設定 | HTML で代わりに使うフォントです |
+| [code: epub=] | 同じ | [code: style.toml] の設定 | EPUB で代わりに使うフォントです |
+| [code: 本文] | 文章 | 省けません | 代わりのフォントを決める文章です |
+
 フォントのファイルを出力に埋め込めないときに、代わりに使うフォントの役割を、出力の種類ごとに決めます。
+フォントの役割の意味は、「[ref-title terms]」に書いています。
+
+[code: pdf]、[code: html]、[code: epub] の、少なくとも一つを書きます。
+役割の名前には、必ず [code: :] を付けます。
+代わりのフォントには、その出力への埋め込みを許す設定が要ります。
+使えるフォントが無ければ、エラーになります。
+フォントを埋め込まない HTML と EPUB では、何も変わりません。
+
+命令の外の文章にも、代わりのフォントが要ります。
+本の全体の代わりは、[code: style.toml] で本文のフォントの [code: fallback] に決めます。
+
+例：HTML と EPUB で、本文は [code: web]、題の一行は [code: web-title] という役割のフォントで組みます。
+
+```golem
+[font-fallback html=:web-title epub=:web-title: 木の椅子]
+
+この本では、木の椅子の作り方を説明します。
+```
+
+[code: style.toml] に、それぞれのフォントを埋め込める出力と、本文の代わりのフォントを書きます。
+
+```toml
+[fonts.body]
+ja = "fonts/Print.otf"
+ja-license = "fonts/LICENSE-Print.txt"
+
+[fonts.body.ja-embedding]
+allow = ["pdf"]
+
+[fonts.body.ja-embedding.fallback]
+html = ["web"]
+epub = ["web"]
+
+[fonts.web]
+ja = "fonts/Web.otf"
+ja-license = "fonts/LICENSE-Web.txt"
+ja-embedding = { allow = ["html", "epub"] }
+
+[fonts.web-title]
+ja = "fonts/WebTitle.otf"
+ja-license = "fonts/LICENSE-WebTitle.txt"
+ja-embedding = { allow = ["html", "epub"] }
+```
+
+[code: manifest.toml] で、HTML と EPUB にフォントを埋め込みます。
+
+```toml
+[targets.html]
+fonts = "embed"
+
+[targets.epub]
+fonts = "embed"
+```
+
+関係する項目：
+
+- [ref-title inline-outline]
+- [ref-title inline-font-axes]
+- [ref-title inline-style]

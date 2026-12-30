@@ -9,37 +9,187 @@
 
 書き方：[code: [= sig.inline_note]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name?] | 英小文字、数字、[code: -]、[code: _] の名前 | 本文を [code: :] の後に書く | 同じファイルの [code: @note] に書いた本文を引く名前です |
+| [code: label=] | 英小文字、数字、[code: -]、[code: _] の名前 | 名前を付けない | [code: \[ref-number\]] で、この注の番号を指すための名前です |
+| [code: 本文?] | 文章 | [code: @note] の本文を使う | 注の本文です |
+
 その位置に脚注の印を付けます。
 注の本文は [code: :] の後に書くか、[code: @note] に書いて名前で指します。
+
+[code: name] と [code: 本文] は、どちらか一つだけを書きます。
+両方を書くと、エラーになります。
+
+PDF では、注の本文をページの下に置きます。
+HTML と EPUB では、章の終わりにまとめて置き、印からリンクします。
+番号は、章ごとに 1 から振ります。
+置く場所と番号の振り方は、[code: style.toml] の [code: \[notes\]] で変えられます。
+
+例：注を付け、後の文からその番号を指します。
+
+```golem
+椅子の脚は、楢[note label=oak: ブナ科の広葉樹です。]で作りました。
+
+木の種類は、注[ref-number oak]に書きました。
+```
+
+例：PDF でも、注を章の終わりに置きます。
+
+```toml
+[notes]
+placement = "chapter-end"
+```
+
+関係する項目：
+
+- [ref-title block-note]
+- [ref-title inline-endnote]
+- [ref-title inline-sidenote]
+- [ref-title inline-ref-number]
 
 @label block-note
 ## [code: @note] 脚注の本文
 
 書き方：[code: [= sig.block_note]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | 英小文字、数字、[code: -]、[code: _] の名前 | 省けません | [code: \[note\]] から引く名前です |
+| （本体） | 段落 | 省けません | 注の本文です |
+
 二つ以上の段落がある脚注の本文を、本体に書きます。
 本文を引く位置には、同じ名前の [code: \[note\]] を書きます。
+
+[code: @note] を書いた位置には、何も出ません。
+[code: @note] と [code: \[note\]] は、同じファイルに一つずつ書きます。
+どこからも引かない本文を書くと、エラーになります。
+一つの本文を、二か所から引くこともできません。
+本体に書けるのは段落だけで、表や図版は書けません。
+
+例：二つの段落がある注を書きます。
+
+```golem
+椅子の脚は、楢[note oak]で作りました。
+
+@note oak
+:::
+楢は、ブナ科の広葉樹です。
+
+重くて硬いので、脚に向きます。
+:::
+```
+
+関係する項目：
+
+- [ref-title inline-note]
+- [ref-title block-endnote]
 
 @label inline-endnote
 ## [code: \[endnote\]] 章末の注
 
 書き方：[code: [= sig.inline_endnote]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name?] | 英小文字、数字、[code: -]、[code: _] の名前 | 本文を [code: :] の後に書く | 同じファイルの [code: @endnote] に書いた本文を引く名前です |
+| [code: label=] | 英小文字、数字、[code: -]、[code: _] の名前 | 名前を付けない | [code: \[ref-number\]] で、この注の番号を指すための名前です |
+| [code: 本文?] | 文章 | [code: @endnote] の本文を使う | 注の本文です |
+
 その位置に注の印を付け、注の本文を章の終わりの一覧に置きます。
 番号は、脚注とは別に振ります。
+
+[code: name] と [code: 本文] は、どちらか一つだけを書きます。
+一覧は、PDF、HTML、EPUB のどれでも章の終わりに出ます。
+語の説明を脚注に、出典を章末の注に書くと、二種類の注を分けられます。
+
+例：語の説明を脚注に、出典を章末の注に書きます。
+
+```golem
+椅子の脚は、楢[note: ブナ科の広葉樹です。]で作りました。
+座面の形は、古い図面[endnote: 青葉書房『木の椅子』、二〇二〇年。]によります。
+```
+
+関係する項目：
+
+- [ref-title block-endnote]
+- [ref-title inline-note]
+- [ref-title inline-cite]
 
 @label block-endnote
 ## [code: @endnote] 章末の注の本文
 
 書き方：[code: [= sig.block_endnote]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: name] | 英小文字、数字、[code: -]、[code: _] の名前 | 省けません | [code: \[endnote\]] から引く名前です |
+| （本体） | 段落 | 省けません | 注の本文です |
+
 二つ以上の段落がある章末の注の本文を、本体に書きます。
 本文を引く位置には、同じ名前の [code: \[endnote\]] を書きます。
+
+[code: @endnote] を書いた位置には、何も出ません。
+[code: @endnote] と [code: \[endnote\]] は、同じファイルに一つずつ書きます。
+どこからも引かない本文を書くと、エラーになります。
+本体に書けるのは段落だけで、表や図版は書けません。
+
+例：二つの段落がある章末の注を書きます。
+
+```golem
+座面の形は、古い図面[endnote plan]によります。
+
+@endnote plan
+:::
+図面は、工房の二代目が残したものです。
+
+寸法は、すべて尺で書かれています。
+:::
+```
+
+関係する項目：
+
+- [ref-title inline-endnote]
+- [ref-title block-note]
 
 @label inline-sidenote
 ## [code: \[sidenote\]] 傍注
 
 書き方：[code: [= sig.inline_sidenote]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: label=] | 英小文字、数字、[code: -]、[code: _] の名前 | 名前を付けない | [code: \[ref-number\]] で、この注の番号を指すための名前です |
+| [code: 本文] | 一段落の文章 | 省けません | 注の本文です |
+
 PDF で、版面の横の領域に注を置きます。
 使えるのは横組みの本だけで、[code: style.toml] に [code: \[sidenotes\]] の設定が要ります。
+
+HTML と EPUB では、注を付けた段落の近くに出ます。
+今の Golem には、見出しとリストの項目に付けた傍注の本文が、HTML と EPUB に出ない不具合があります。
+直るまでは、傍注を段落に付けます。
+番号は、脚注とは別に振ります。
+脚注の本文や、図版のキャプションの中には書けません。
+版面を二段以上に組む本では使えません。
+
+例：傍注を付けます。
+
+```golem
+椅子の脚は、楢[sidenote: ブナ科の広葉樹です。]で作りました。
+```
+
+[code: style.toml] で、傍注の幅と、版面との間隔を決めます。
+この二つを合わせた長さが、版面の外の余白に収まるようにします。
+
+```toml
+[sidenotes]
+side = "outside"
+width = "10mm"
+gap = "2mm"
+```
+
+関係する項目：
+
+- [ref-title inline-note]
+- [ref-title inline-endnote]
+- [ref-title block-frame]
