@@ -3829,6 +3829,9 @@ W に傍注の領域は含めない。
 `-` と数のあいだに空白を入れた `- 5mm` は、読めない寸法になる（[root ADR 0486](adr/0486-reject-a-space-after-the-minus-of-a-length.md)）。
 処理系の内部では、寸法を整数の sp（1pt = 65536sp）に変換する。
 変換では、数を正確な有理数で読み、sp に一度だけ、等距離なら偶数の側へ丸める。
+原稿と設定に書く長さは、丸めた後の絶対値が 2 の 40 乗 sp（約 5918m）未満のものに限り、`zw` で書く長さは絶対値が 2 の 23 乗 zw 未満のものに限る。
+sp を 64 ビットの整数で持つので、これより大きい長さを読むと、途中の計算で別の値になる恐れがあるためである（[root ADR 0869](adr/0869-share-the-work-of-making-and-reading-items.md)）。
+範囲の外の長さは、`style.toml` では G03143、原稿の `[aki]`、`[distribute]`、`[ruby]` の `size` では G02091 とし、ほかの欄では、その欄の値が読めないときの diagnostic とする。
 絶対長のテストは、正負の半 sp の近くを含む 5 単位の 975 入力を調べる。
 Lean のモデルは、正の分母で換算した値に対する符号付きの丸めの距離と、等距離のときの偶奇を証明する（[root ADR 0538](adr/0538-verify-length-and-heading-rounding.md)）。
 `zw` は、その位置の文字の大きさが決まってから、同じ規則で sp にする。
@@ -10032,6 +10035,9 @@ G09116 に当たるチケット、位置が確定していない open のチケ�
 PDF 経路の段落は、Knuth と Plass の方式で行に分ける（[golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)）。
 不良度、罰点、適合度の分類、許容度による段階の切り替えは、TeX と同じ式で量る。
 行の罰点も TeX と同じであり、`\linepenalty` に当たる値と不良度の和が 10000 以上になる行では、その和の二乗の代わりに 100000000 を使う（[golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)）。
+行の幅、伸び、縮みは、段落の頭からの合計を 64 ビットの整数で持って求める（[root ADR 0869](adr/0869-share-the-work-of-making-and-reading-items.md)）。
+箱の幅が 2 の 40 乗 sp 以上であるなど、合計が 64 ビットに収まらない恐れのある段落は、桁数に上限のない整数で同じ計算をする実装で分ける。
+二つの実装は同じ結果を返す。
 
 ### 行の調整と追い込み
 
@@ -11500,7 +11506,7 @@ height = "10mm"
 
 この例では、二つの線分を曲げ、矩形フレームの左上を左から 62 mm、上から 33 mm に置く。
 隣接する区間が無い側のハンドルは G03167、同じ節点の同じ側への重複指定は G03168 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-ハンドルの変位か、変位を足した制御点の座標が、sp に換算して符号付き 64 ビット整数の範囲を外れる場合は G03143 とする。
+ハンドルの変位か、変位を足した制御点の座標が、絶対値で 2 の 40 乗 sp 以上になる場合は G03143 とする（[root ADR 0869](adr/0869-share-the-work-of-making-and-reading-items.md)）。
 表で書いたアンカーに `at` が無い場合は G03166 とする。
 
 `style.toml` のパスとフレームの誤りは、原因ごとに次のコードとする。
