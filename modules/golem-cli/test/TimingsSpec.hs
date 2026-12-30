@@ -31,6 +31,7 @@ import Data.Word (Word64)
 import Golem.Driver
   ( BuildOptions (..),
     BuildResult (..),
+    GcTime (..),
     KeptPdfs (..),
     RtsStatsSnapshot (..),
     Target (..),
@@ -174,7 +175,7 @@ timingsTests =
                   trProfile = "prod",
                   trResult = ResultOk,
                   trCapabilities = Nothing,
-                  trRoot = TimingsSpan PhaseBuild [] 10 10 Nothing Nothing Nothing [] [],
+                  trRoot = TimingsSpan PhaseBuild [] 10 10 Nothing Nothing (GcTime Nothing Nothing) [] [],
                   trRts = computeRtsDelta snap0 snap1
                 }
             expectedZero =
