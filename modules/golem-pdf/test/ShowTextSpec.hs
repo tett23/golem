@@ -13,7 +13,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Test.Tasty
-import Test.Tasty.HUnit
+import Test.Tasty.HUnit (testCase, (@?=))
 import Test.Tasty.Hedgehog
 
 decimalOf :: T.Text -> Rational
@@ -65,7 +65,7 @@ showTextTests =
           flow <- forAll (Gen.element [Along, Down, TurnedDown])
           precision <- forAll (Precision <$> Gen.int (Range.linear 0 8) <*> Gen.element [0, 500])
           size <- forAll (Gen.int (Range.linear 65536 6553600))
-          known <- forAll (Gen.map (Range.linear 0 8) ((,) <$> Gen.int (Range.linear 0 12) <*> Gen.element [0, 250, 500, 125 / 256 * 1000, 1000, 1333.5, 1 / 3]))
+          known <- forAll (Map.toList <$> Gen.map (Range.linear 0 8) ((,) <$> Gen.int (Range.linear 0 12) <*> Gen.element [0, 250, 500, 125 / 256 * 1000, 1000, 1333.5, 333.33333333]))
           glyphs <- forAll (Gen.list (Range.linear 1 30) ((,,) <$> Gen.int (Range.linear 0 15) <*> Gen.int (Range.linear (-65536) 1310720) <*> Gen.element [0, 0, 0, 0, 5000]))
           let along = scanl1 (+) [a | (_, a, _) <- glyphs]
               placed = [if flow == Along then (g, a, b) else (g, b, negate a) | ((g, _, b), a) <- zip glyphs along]

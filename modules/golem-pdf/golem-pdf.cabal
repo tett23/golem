@@ -102,6 +102,7 @@ test-suite golem-pdf-test
     , directory
     , filepath
     , golem-color
+    , golem-length
     , golem-pdf
     , golem-test-support
     , hedgehog       >=1.4 && <1.6
