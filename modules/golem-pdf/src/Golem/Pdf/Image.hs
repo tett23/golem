@@ -58,9 +58,7 @@ data ImageData = ImageData
     imgDct :: !Bool,
     -- | Adobe CMYK JPEGs store inverted values
     imgInvertedCmyk :: !Bool,
-    {- | the soft mask of PNG: the alpha channel (colour types 4 and 6) or tRNS (golem-pdf ADR 0014);
-    none when every pixel is opaque (golem-pdf ADR 0025)
-    -}
+    -- | the soft mask of PNG: the alpha channel (colour types 4 and 6) or tRNS (golem-pdf ADR 0014), none when every pixel is opaque (golem-pdf ADR 0025)
     imgAlpha :: !(Maybe Alpha)
   }
   deriving stock (Eq, Show, Generic)
