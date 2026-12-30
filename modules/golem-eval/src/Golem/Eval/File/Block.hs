@@ -930,11 +930,20 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
           Left d -> report d
         pure []
       "hide" -> hideCommand ctx sp args body
-      "toc" -> withoutBody body $ do
+      "toc" -> do
         depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
           Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
           Nothing -> pure (Just 2)
-        pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
+        previous <- gets (length . stDiags)
+        case fromIntegral <$> depth of
+          Just d | null body -> pure [block sp (ChannelOutput (TocOutput d))]
+          -- set by hand (root ADR 0850); an error in the body is told alone
+          d -> bodyValues body (evalBlocks ctx body) $ \held -> case NonEmpty.nonEmpty held of
+            Just bs -> pure [block sp (TocBlock n bs) | Just n <- [d]]
+            Nothing -> do
+              errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
+              unless (errors || null body) $ tocWithoutBlocks sp
+              pure []
       -- the body of a note of more than one paragraph (docs/adr/0263)
       "note" -> noteDefinition ctx FootKind sp args body
       -- the body of an endnote of more than one paragraph (root ADR 0412)
@@ -1318,7 +1327,7 @@ data CommandKind
     TakesBody
   | -- | an attribute of the first block of that result
     Attribute
-  | -- | accepts only an explicit fenced body (the existing figure caption)
+  | -- | accepts only an explicit fenced body (the caption of a figure, the table of contents set by hand of root ADR 0850)
     ExplicitBody
   | -- | puts out blocks of its own and takes no body
     PutsOut
@@ -1348,7 +1357,7 @@ commandKind ctx (A.Located _ b) =
       -- an overridden built-in command is the function listed (root ADR 0471)
       | isJust (parseOverridableBlock name), Just ref <- Map.lookup (BlockSpace, name) listedFns -> pure (listedKind name ref)
       | name `elem` ["note", "endnote", "frame", "style", "lang", "hide"] -> pure TakesBody
-      | name == "figure" -> pure ExplicitBody
+      | name `elem` ["figure", "toc"] -> pure ExplicitBody
       | name `elem` attributeCommands -> pure Attribute
       | name `elem` builtinBlockCommands || name `elem` settingCommands -> pure PutsOut
       | Map.member name (phBlocks (ctxPlugins ctx)) -> pure TakesBody
@@ -1455,6 +1464,12 @@ commandRow ctx passed sp cmds0 target = do
             _ -> attributes attrs rest
         ((TakesBody, c) : rest) -> ([],) <$> applyBody True c (inner rest)
         ((ExplicitBody, c) : rest)
+          -- an empty body of @toc is no list either (root ADR 0850)
+          | null rest,
+            Just (A.Located fsp (A.Fenced _ [])) <- target,
+            A.Located _ (A.BlockCommand (A.Located _ "toc") _ _ []) <- c -> do
+              tocWithoutBlocks fsp
+              pure ([], [])
           | null rest, Just (A.Located _ (A.Fenced _ _)) <- target -> ([],) <$> applyBody False c bodyBlocks
         ((_, c) : rest)
           | null rest -> do
@@ -1853,7 +1868,7 @@ blockArgumentDiagnostic sp name args
 
 blockBodyDiagnostic :: Text -> [A.Located A.Block] -> Maybe Diagnostic
 blockBodyDiagnostic name (A.Located bsp _ : _)
-  | name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "toc", "index", "bibliography", "channel", "table", "listing", "import", "path"],
+  | name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "index", "bibliography", "channel", "table", "listing", "import", "path"],
     Just signature <- blockSignature name,
     not (signatureBody signature) =
       Just (diagnostic "G02097" Error bsp (takesNoBody name))
@@ -2111,11 +2126,21 @@ collapseBlankLines counts = go
   where
     go [] = ([], [])
     go bs = case span inRun bs of
-      ([], b : rest) -> let (out, ds) = go rest in (b : out, ds)
+      ([], b : rest) ->
+        let (own, ownDiags) = tocBody b
+            (out, ds) = go rest
+         in (own <> out, ownDiags <> ds)
       (run, rest) ->
         let (out, ds) = collapseRun run
             (following, later) = go rest
          in (out <> following, ds <> later)
+
+    -- the body of @toc is set at the top of the document (root ADR 0850)
+    tocBody b = case blockBody b of
+      TocBlock depth held ->
+        let (held', ds) = go (NonEmpty.toList held)
+         in ([b {blockBody = TocBlock depth left} | Just left <- [NonEmpty.nonEmpty held']], ds)
+      _ -> ([b], [])
 
     inRun b = case stackRole (blockBody b) of
       RoleSoftControl -> True
@@ -2152,6 +2177,10 @@ collapseBlankLines counts = go
         | otherwise -> Nothing
       _ -> Just b
 
+-- | G02010: a @toc whose body has no block (root ADR 0850).
+tocWithoutBlocks :: SrcSpan -> M ()
+tocWithoutBlocks sp = err "G02010" sp "@toc の本体にブロックがありません"
+
 -- | The first line that makes a run too large for the IR.
 blankLineOverflow :: [(a, Integer)] -> Maybe a
 blankLineOverflow = go 0
@@ -2168,7 +2197,7 @@ run (docs/adr ADR 0030, root ADR 0740). Shares 'stackRole' with
 'RoleBarrier' (including 'Separator') does.
 -}
 conflictingBreaks :: [Block] -> [Diagnostic]
-conflictingBreaks bs =
+conflictingBreaks written =
   [ diagnostic "G02072" Error sp ("@no-page-break と " <> breakName k <> " が同じ位置にあります")
   | (i, Block sp _ _ (PageControl control)) <- zip [0 :: Int ..] bs,
     keepsPageBreak control,
@@ -2176,6 +2205,8 @@ conflictingBreaks bs =
     Block _ _ _ (ForcedBreak k) : _ <- [dropWhile soft side]
   ]
   where
+    -- the PDF sets the body of @toc in its place (root ADR 0850)
+    bs = withTocBodies written
     soft b = case stackRole (blockBody b) of
       RoleSoftControl -> True
       RoleVerticalGap -> True
@@ -2223,7 +2254,15 @@ withLang l b = b {blockLang = blockLang b <|> l}
 nestedBreaks :: [Block] -> ([Block], [Diagnostic])
 nestedBreaks bs = let (ds, bs') = concat <$> traverse top bs in (bs', ds)
   where
-    top b = if isBreakBlock (blockBody b) then ([], [b]) else belowTop b
+    top b
+      | isBreakBlock (blockBody b) = ([], [b])
+      -- the body of @toc is set at the top (root ADR 0850)
+      | TocBlock depth held <- blockBody b = withTocBody b depth <$> traverse top (NonEmpty.toList held)
+      | otherwise = belowTop b
+
+-- | A table of contents with what is left of its body, none without a block (root ADR 0850).
+withTocBody :: Block -> Int -> [[Block]] -> [Block]
+withTocBody b depth held = [b {blockBody = TocBlock depth left} | Just left <- [NonEmpty.nonEmpty (concat held)]]
 
 -- | The diagnostics and what is left of a block below the top of the document ('nestedBreaks').
 belowTop :: Block -> ([Diagnostic], [Block])
@@ -2242,6 +2281,7 @@ belowTop = inner
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> nested (figCaption f)
       FrameBlock name bs' -> rebuild (FrameBlock name) <$> nested bs'
       QuoteBlock bs' -> rebuild QuoteBlock <$> nested bs'
+      TocBlock depth held -> withTocBody b depth <$> traverse inner (NonEmpty.toList held)
       _ -> ([], [b])
       where
         rebuild f x = [Block sp lbl lang (f x)]
@@ -2673,6 +2713,7 @@ mapBlockInlines f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TocBlock depth bs -> TocBlock depth (fmap blk bs)
       TheoremBlock st hd is -> TheoremBlock st hd (inls is)
       other -> other
     inls = concatMap (f . inner)
@@ -2938,7 +2979,7 @@ the owners of its paragraphs but the first in the source.
 joinedTheorems :: Map SrcSpan SrcSpan -> [Block] -> [Diagnostic]
 joinedTheorems owners bs =
   [ (diagnostic "G02825" Warning sp ("前の @style " <> styleRefName st <> " と一つの定理になるので、頭書きが出ません。別の定理なら前に @blank-line を書き、続きなら一つの @style の ::: に入れます")) {diagRelated = [(first, "この @style と一つの定理になります")]}
-  | theorem@(Block _ _ _ (TheoremBlock st hd _) : _) <- theoremGroups bs,
+  | theorem@(Block _ _ _ (TheoremBlock st hd _) : _) <- theoremGroups (withTocBodies bs),
     thQed hd,
     first : others <- [nub (sortOn spanStart [o | b <- theorem, Just o <- [Map.lookup (blockSpan b) owners]])],
     sp <- others
@@ -3073,6 +3114,7 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
       FigureBlock f -> concatMap go (figCaption f)
       FrameBlock _ inner -> concatMap go inner
       QuoteBlock inner -> concatMap go inner
+      TocBlock _ inner -> concatMap go inner
       _ -> []
 
 {- | The tables a plugin returned whose table style is not there (root ADR
@@ -3100,6 +3142,7 @@ tableStylesKnown ctx = go
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> traverse go (figCaption f)
       FrameBlock name inner -> rebuild (FrameBlock name) <$> traverse go inner
       QuoteBlock inner -> rebuild QuoteBlock <$> traverse go inner
+      TocBlock depth inner -> rebuild (TocBlock depth) <$> traverse go inner
       _ -> ([], b)
       where
         rebuild f x = Block sp lbl lang (f x)
@@ -3476,6 +3519,7 @@ figure ctx sp args body =
       CodeBlock _ -> Just "コードブロック"
       Heading {} -> Just "見出し"
       ChannelOutput _ -> Just "一覧の出力"
+      TocBlock _ _ -> Just "一覧の出力"
       FrameBlock _ _ -> Just "フレーム"
       PathBlock _ -> Just "パス"
       MasterBlock _ -> Just "マスターページの指定"

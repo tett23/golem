@@ -55,6 +55,7 @@ textArtAltWarnings = concatMap go . docBlocks
       OrderedList items -> concatMap (concatMap go . itemBlocks) items
       DefList groups -> concatMap (concatMap (concatMap go) . dgDefs) groups
       FrameBlock _ bs -> concatMap go bs
+      TocBlock _ bs -> concatMap go bs
       _ -> []
 
 unwritableText :: Document -> [Diagnostic]
@@ -80,6 +81,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
       QuoteBlock bs -> concatMap blockDiags bs
+      TocBlock _ bs -> concatMap blockDiags bs
       MathBlock _ -> []
       TheoremBlock _ _ is -> inlines is
       PathBlock _ -> []
@@ -157,6 +159,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       FigureBlock f -> concatMap blockChecks (figCaption f)
       FrameBlock _ bs -> concatMap blockChecks bs
       QuoteBlock bs -> concatMap blockChecks bs
+      TocBlock _ bs -> concatMap blockChecks bs
       TheoremBlock _ _ xs -> inlines xs
       _ -> []
 

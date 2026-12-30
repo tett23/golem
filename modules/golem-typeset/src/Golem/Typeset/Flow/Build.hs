@@ -23,9 +23,11 @@ import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
+import Data.Foldable (toList)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
+import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -37,6 +39,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Assemble.Plain (inlineText)
+import Golem.Assemble.Toc (isTocEntry)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
@@ -647,6 +650,7 @@ withoutFrames = concatMap $ \b -> case blockBody b of
   BulletList items -> [b {blockBody = BulletList [i {itemBlocks = withoutFrames (itemBlocks i)} | i <- items]}]
   OrderedList items -> [b {blockBody = OrderedList [i {itemBlocks = withoutFrames (itemBlocks i)} | i <- items]}]
   DefList gs -> [b {blockBody = DefList [g {dgDefs = map withoutFrames (dgDefs g)} | g <- gs]}]
+  TocBlock depth held -> [b {blockBody = TocBlock depth left} | Just left <- [nonEmpty (withoutFrames (toList held))]]
   _ -> [b]
 
 unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart Inline] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
@@ -713,9 +717,18 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     with the spaces before and after of paragraphs when @spaced@ (not in a
     definition list): in a list item, paragraphs are not indented by their
     style (docs/adr ADR 0006) but by the lists (golem-driver ADR 0013) -}
-    blocks style ctx spaced n bs =
-      let (n', uss) = mapAccumL (\k (prev, b) -> (gapBefore style ctx spaced prev b <>) <$> block style ctx spaced k b) n (zip (scanl before Nothing bs) bs)
+    blocks style ctx spaced n written =
+      let (n0, placed) = mapAccumL inPlace n written
+          (entries, bs) = unzip (concat placed)
+          (n', uss) = mapAccumL (\k (entry, prev, b) -> (gapBefore style ctx spaced prev b <>) . inEntry entry <$> block style ctx spaced k b) n0 (zip3 entries (scanl before Nothing bs) bs)
        in (n', holdSeparatorNeeds (spaceSeparators (concat uss)))
+    {- the body of a table of contents set by hand stands in its place, as if
+    it were written there (root ADR 0850); each of its entries is known by the
+    table, one number of a frame, and its place in it -}
+    inPlace k b = case blockBody b of
+      TocBlock _ held -> (k + 1, [(if isTocEntry h then Just (k, j) else Nothing, h {blockLang = blockLang h <|> blockLang b}) | (j, h) <- zip [0 ..] (toList held)])
+      _ -> (k, [(Nothing, b)])
+    inEntry = maybe id (\(k, j) -> inFrame (frame k FTocByHand) . inFrame (frame j FTocItem))
     {- A need-lines inside a separator hold is asked for before the first
     separator too, with the lines of the hold before it and the blank lines
     before the hold, at most a column: the keep of a separator looks past
@@ -997,6 +1010,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             HidePage {} -> (n, [])
             -- a picture drawn with characters is a figure before the units are made (root ADR 0602)
             TextArtBlock _ -> (n, [])
+            -- the blocks of its body are in its place ('inPlace', root ADR 0850)
+            TocBlock _ held -> blocks style ctx spaced n (toList held)
             -- S1 has dropped the index marks and channel items of the title (docs/adr/0145)
             -- each entry a paragraph of the style toc-<l> of its level (docs/adr/0264); its reserve is filled by flowUnits
             ChannelOutput (TocOutput depth) ->

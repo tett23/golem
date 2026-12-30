@@ -110,6 +110,7 @@ blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block 
     at = case body of
       Heading {} -> viPlaced visit (PlacedHeading lbl)
       ChannelOutput _ -> viPlaced visit PlacedOther
+      TocBlock _ _ -> viPlaced visit PlacedOther
       FigureBlock _ -> viPlaced visit PlacedOther
       CodeBlock _ -> viPlaced visit PlacedOther
       TableBlock _ -> viPlaced visit PlacedOther
@@ -136,6 +137,7 @@ blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block 
       FigureBlock fig -> (\cap -> FigureBlock fig {figCaption = cap}) <$> blocks (figCaption fig)
       FrameBlock name held -> FrameBlock name <$> blocks held
       QuoteBlock held -> QuoteBlock <$> blocks held
+      TocBlock depth held -> TocBlock depth <$> traverse (blockT visit) held
       TheoremBlock st hd is -> TheoremBlock st hd <$> inls is
       MathBlock m -> MathBlock <$> viFormula visit m
       other -> pure other

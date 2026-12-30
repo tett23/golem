@@ -100,6 +100,7 @@ import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -1128,7 +1129,7 @@ buildCoreIn approval inMemory opts0 = do
                 -- The CLI check inspects all targets without requesting output.
                 not (optCheckOnly opts && requested == allTargets) || t `elem` targetsOf (projectManifest project),
                 book <- maybe [] pure (evBook e),
-                (sp, _) <- pageHides book
+                (sp, _) <- pageHides (automaticToc book)
               ]
             ds = files <> [d | isPdfTarget t, d <- fontDiags <> hashDiags] <> hideErrors
         pure (t, map (adjustForProfile (optProfile opts)) ds)
@@ -1162,8 +1163,9 @@ buildCoreIn approval inMemory opts0 = do
               activeDiags <-
                 if any (`elem` writable) [TargetHtml, TargetEpub]
                   then do
-                    svgDiags <- if isJust (figureColor (evStyle e)) then pure [] else activeContentDiagnostics (optFiles opts) book
-                    pure (pluginImagePathDiagnostics book <> drawingWebDiagnostics book <> svgDiags)
+                    let webBook = automaticToc book
+                    svgDiags <- if isJust (figureColor (evStyle e)) then pure [] else activeContentDiagnostics (optFiles opts) webBook
+                    pure (pluginImagePathDiagnostics webBook <> drawingWebDiagnostics webBook <> svgDiags)
                   else pure []
               let webWritable = [t | t <- writable, null activeDiags || t `notElem` [TargetHtml, TargetEpub]]
                   -- a list number its format cannot write stops every target (golem-driver ADR 0013)
@@ -1205,7 +1207,7 @@ buildCoreIn approval inMemory opts0 = do
                       else pure []
                   pure (fitDiags <> inlineDiags <> hideDiags)
             _ -> pure []
-          checkWebDiags <- case evBook e of
+          checkWebDiags <- case automaticToc <$> evBook e of
             Just book
               | optCheckOnly opts,
                 any (`elem` targets) [TargetHtml, TargetEpub],
@@ -1315,6 +1317,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookTexts book)
       FigureBlock f -> any block (figCaption f)
       FrameBlock _ bs -> any block bs
       QuoteBlock bs -> any block bs
+      TocBlock _ bs -> any block bs
       _ -> False
     inline :: InlineF r -> Bool
     inline x =
@@ -1986,6 +1989,8 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       -- the Markdown has the figures and the images of HTML (root ADR 0606)
       markdown = TargetMarkdown `elem` targets
       eFor t = e {evStyle = styleFor t}
+      -- the body of a table of contents set by hand is for the PDFs alone (root ADR 0850)
+      webBase = automaticToc book
       -- one composition for the unnamed PDFs and the named PDFs of the same marks (root ADR 0689)
       printRequested = TargetPdf `elem` targets || any ((== PdfBasePrint) . resolvedPdfBase . snd) named
       independentScreen = (TargetPdfScreen `elem` targets && TargetPdf `notElem` targets) || any ((== PdfBaseScreen) . resolvedPdfBase . snd) named
@@ -1996,8 +2001,8 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let composition marks = if marks == NoMarks then plain else marked
       sharedWithNamed marks = if null named then Nothing else Just (composition marks)
   -- the pictures drawn with characters are figures of SVG images in HTML and EPUB (root ADR 0602)
-  drawnBook <- if null webTargets && not markdown then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
-  let (artBook0, artDiags0) = either (book,) (,[]) drawnBook
+  drawnBook <- if null webTargets && not markdown then pure (Right webBase) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid webBase bib)
+  let (artBook0, artDiags0) = either (webBase,) (,[]) drawnBook
   tikzBookRes <-
     if (null webTargets && not markdown) || not (null artDiags0)
       then pure (Right (artBook0, []))
@@ -2018,7 +2023,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
     [] | markdown -> do
       (colored, ds) <- recolorWebFigures opts (evStyle e) drawnImages artBook (XhtmlSite {sitePages = [], siteCss = "", siteAssets = webImages artBook, siteLicenses = [], siteDiagnostics = []})
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
-    [] -> pure (book, [])
+    [] -> pure (webBase, [])
     _ | not (null artDiags) -> pure (artBook, artDiags)
     (_, config) : _ -> do
       let originalSite = renderXhtml config ft artBook
@@ -2041,7 +2046,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       write pdfApproval = \case
         TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (web TargetHtml (writeHtmlTarget root (optFiles opts)))
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
-        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
+        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft webBase)
         TargetMarkdown
           | null webDiags && not picturesStop -> writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook)
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
@@ -2359,6 +2364,7 @@ htmlConfig dev embed e book missing bib resolver =
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
       QuoteBlock bs -> bs
+      TocBlock _ bs -> NE.toList bs
       _ -> []
     ruby = compRuby (stComposition style)
 
@@ -2449,6 +2455,7 @@ recolorWebFigures opts style drawn book site = case figureColor style of
                 DefList groups -> DefList [group {dgDefs = map (map rewrite) (dgDefs group)} | group <- groups]
                 FrameBlock name bs -> FrameBlock name (map rewrite bs)
                 QuoteBlock bs -> QuoteBlock (map rewrite bs)
+                TocBlock depth bs -> TocBlock depth (fmap rewrite bs)
                 other -> other
             }
         docs = [Document fid (map rewrite bs) | Document fid bs <- bookDocs book]

@@ -243,6 +243,8 @@ genBlock =
         FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- a quote of paragraphs (root ADR 0696)
         QuoteBlock <$> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
+        -- a table of contents set by hand (root ADR 0850)
+        TocBlock <$> Gen.int (Range.linear 1 6) <*> Gen.nonEmpty (Range.linear 1 3) genBlock,
         -- the master page of the pages after it (root ADR 0530)
         MasterBlock <$> Gen.element ["body", "first-page", "a"],
         -- a concealed block of a fixed size (root ADR 0589)

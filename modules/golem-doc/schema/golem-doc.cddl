@@ -43,6 +43,7 @@ block-body =
   / [22, hide-size / null, hide-size]
   / [23, page: uint64, x: uint64, y: uint64, width: uint64, height: uint64]
   / [24, lines: [* tstr], font: tstr / null, alt: tstr / null, min-scale: rational] ; text art (root ADR 0602): min-scale greater than 0 and at most 1
+  / [25, depth: 1..6, [+ block]]                   ; table of contents set by hand (root ADR 0850)
   / math-block-body                                ; display math (root ADR 0700)
   / theorem-body                                   ; theorem paragraph (root ADR 0700)
 

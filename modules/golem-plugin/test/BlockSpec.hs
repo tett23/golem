@@ -10,6 +10,7 @@ import Control.Monad (void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -181,6 +182,9 @@ blockTests =
       testCase "a heading is no output of a block command" $ do
         p <- answering [Block callSpan Nothing Nothing (Heading 1 noHeadingAttrs [text "h"])]
         badOutput "ブロックコマンドが返せないブロックです: 見出し" (callBlockCommand p "grid" [] [] callSpan),
+      testCase "root ADR 0850: a table of contents set by hand is no output of a block command, as any list" $ do
+        p <- answering [Block callSpan Nothing Nothing (TocBlock 2 (Block callSpan Nothing Nothing (Paragraph Nothing [text "p"]) :| []))]
+        badOutput "ブロックコマンドが返せないブロックです: 一覧の出力" (callBlockCommand p "grid" [] [] callSpan),
       testCase "blank lines in a list item are no output of a block command" $ do
         let item = Block callSpan Nothing Nothing (BlankLines 1)
         p <- answering [Block callSpan Nothing Nothing (BulletList [ListItem Nothing [item]])]

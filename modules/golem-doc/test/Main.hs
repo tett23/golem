@@ -8,6 +8,7 @@ import Codec.CBOR.Write (toStrictByteString)
 import Control.Exception (ErrorCall, evaluate, try)
 import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -447,6 +448,24 @@ cbor =
         map snd (validateDocument size [] (doc [Block sp (Just "x") Nothing (PageControl NoBreak)])) @?= ["改ページの制御はラベルを持てません"]
         map snd (validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (NeedLines 0))])) @?= ["@need-lines の行数は 1 以上です"]
         map snd (validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (AdjustLines 0))])) @?= ["@page-lines の増減は 0 でない整数です"],
+      testCase "root ADR 0850: the body of a table of contents holds what may stand where the table does, and keeps in CBOR" $ do
+        let b = Block sp Nothing Nothing
+            text = b (Paragraph Nothing [Text sp "項目"])
+            toc depth = b (TocBlock depth (text :| [b (ForcedBreak BreakPage), b (BlankLines 1), text]))
+            size (FileId 0) = Just 10
+            size _ = Nothing
+            messages bs = map snd (validateDocument size [] (Document (FileId 0) bs))
+        map (\d -> messages [toc d]) [1, 6] @?= [[], []]
+        messages [toc 0] @?= ["目次の深さが範囲外です: 0"]
+        messages [toc 7] @?= ["目次の深さが範囲外です: 7"]
+        messages [b (BulletList [ListItem Nothing [toc 2]])] @?= ["改ページは文書の最上位にだけ置けます", "行アキは文書の最上位にだけ置けます"]
+        let d = Document (FileId 0) [toc 2]
+        decodeDocument (encodeDocument d) @?= Right d
+        let spT = TList [TInt 0, TInt 0, TInt 1]
+            written body = decodeDocument (toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, TList [TInt 25, TInt 2, TList body]]]])))
+            textT = TList [spT, TNull, TNull, TList [TInt 13, TInt 1]]
+        written [textT] @?= Right (Document (FileId 0) [b (TocBlock 2 (b (BlankLines 1) :| []))])
+        assertBool "an empty body" (either (const True) (const False) (written [])),
       testCase "blank lines survive the CBOR round trip as tag 13 (docs/adr ADR 0046)" $ do
         let d = Document (FileId 0) [Block sp Nothing Nothing (BlankLines n) | n <- [1, 9223372036854775807]]
             spT = TList [TInt 0, TInt 0, TInt 1]

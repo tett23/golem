@@ -211,6 +211,6 @@ tests =
         <> ["G02036" | name == "listing", count == 0]
         <> ["G02253" | name == "listing", count > 1]
         <> ["G02131" | name == "lang", body, count /= 1]
-        <> ["G02097" | body, name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "toc", "index", "bibliography", "channel", "table", "listing", "import", "path"]]
+        <> ["G02097" | body, name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "index", "bibliography", "channel", "table", "listing", "import", "path"]]
         -- the evaluation reports it, after the static pass
         <> ["G02174" | name == "channel", count /= 1]

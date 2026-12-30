@@ -229,6 +229,8 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
          in [elemNode (P.structElem P.SLI ([P.KidElem (P.structElem P.SLbl terms) | not (null terms)] <> [P.KidElem (P.structElem P.SLBody rest)]))]
       FDefBody -> inner
       FToc -> [elemNode (P.structElem P.STOC (concatMap nodeKids inner))]
+      FTocByHand -> [elemNode (P.structElem P.STOC (concatMap nodeKids inner))]
+      FTocItem -> [elemNode (P.structElem P.STOCI (concatMap nodeKids inner))]
       FIndex -> [elemNode (P.structElem P.SIndex (concatMap nodeKids inner))]
       FChannel -> [elemNode (P.structElem P.SDiv (concatMap nodeKids inner))]
       -- each entry: its number the Lbl, the rest a BibEntry in the LBody

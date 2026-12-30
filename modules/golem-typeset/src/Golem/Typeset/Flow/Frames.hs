@@ -26,6 +26,7 @@ import Control.Monad (join)
 import Data.Bifunctor (first, second)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight, lefts)
+import Data.Foldable (toList)
 import Data.List (mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -275,6 +276,7 @@ frameBlocksIn = concatMap $ \b -> case blockBody b of
   BulletList items -> frameBlocksIn (concatMap itemBlocks items)
   OrderedList items -> frameBlocksIn (concatMap itemBlocks items)
   DefList gs -> frameBlocksIn (concat (concatMap dgDefs gs))
+  TocBlock _ held -> frameBlocksIn (toList held)
   _ -> []
 
 {- | The frames the text of a frame goes through (root ADR 0674): the

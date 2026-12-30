@@ -5,9 +5,11 @@ the zip container written to a temporary directory (Medium).
 module PackageSpec (packageTests) where
 
 import Codec.Archive.Zip
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.List (permutations, sort)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -230,7 +232,15 @@ fontLicenses =
 
 tests :: [TestTree]
 tests =
-  [ testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
+  [ testCase "root ADR 0850 I4: a table of contents set by hand gives the pages and the navigation of a @toc without a body" $
+      forM_ [1 .. 3] $ \depth -> do
+        let block = Block (mkSpan fidA 5 6) Nothing Nothing
+            book toc = (threeLevels (Just depth)) {bookDocs = [Document fidA [block toc]]}
+            byHand = book (TocBlock depth (block (Paragraph Nothing [Text (mkSpan fidA 7 8) "手で組んだ目次"]) :| []))
+            made = book (ChannelOutput (TocOutput depth))
+        renderXhtml htmlConfig ft byHand @?= renderXhtml htmlConfig ft made
+        navDocument cfg0 ft byHand @?= navDocument cfg0 ft made,
+    testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
       withSystemTempDirectory "golem-epub" $ \root -> do
         let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure (FigureFile path) Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
             book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}

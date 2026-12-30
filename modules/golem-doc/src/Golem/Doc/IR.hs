@@ -73,6 +73,8 @@ module Golem.Doc.IR
     splitInitialText,
     AkiAmount (..),
     pageHideCommands,
+    withTocBodies,
+    overTocBody,
     InlineBox (..),
     InlineBoxKind (..),
     akiAbsolute,
@@ -128,9 +130,11 @@ import Control.DeepSeq (NFData)
 import Control.Monad (join)
 import Data.ByteString qualified as BS
 import Data.Int (Int64)
+import Data.List.NonEmpty (NonEmpty, nonEmpty)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.String (IsString (..))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -211,6 +215,8 @@ data BlockBody
     FrameBlock !Text [Block]
   | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
     QuoteBlock [Block]
+  | -- | a table of contents set by hand (root ADR 0850): the depth of @toc, and the blocks the PDF sets; one without a body is a 'ChannelOutput'
+    TocBlock !Int !(NonEmpty Block)
   | -- | a display math block (root ADR 0700)
     MathBlock !MathBlockBody
   | -- | a theorem paragraph with its style, head, and body (root ADR 0700)
@@ -333,6 +339,7 @@ pathNumbers = concatMap blk
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
       QuoteBlock bs -> concatMap blk bs
+      TocBlock _ bs -> concatMap blk bs
       _ -> []
 
 {- | The paragraph style of a paragraph or of the cells of a table (root
@@ -383,6 +390,7 @@ mapStyleRefs f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TocBlock depth bs -> TocBlock depth (fmap blk bs)
       TheoremBlock st hd is -> TheoremBlock (f st) hd is
       other -> other
 
@@ -402,6 +410,7 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
       QuoteBlock bs -> concatMap blk bs
+      TocBlock _ bs -> concatMap blk bs
       TheoremBlock st _ _ -> keyed (Just st)
       _ -> []
     keyed = \case
@@ -1450,6 +1459,19 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
           (left', more, after) = cut left xs
        in (left', [wrap first | not (null first)] <> more, [wrap rest | not (null rest)] <> after)
 
+{- | The blocks with the bodies of the tables of contents set by hand in the
+place of those tables (root ADR 0850): the blocks at the top of a file, as
+the PDF sets them.
+-}
+withTocBodies :: [Block] -> [Block]
+withTocBodies = concatMap $ \b -> case blockBody b of
+  TocBlock _ held -> withTocBodies (NE.toList held)
+  _ -> [b]
+
+-- | A change of a list of blocks on the body of a table of contents, which stays as it is when the change leaves nothing (root ADR 0850).
+overTocBody :: ([Block] -> [Block]) -> NonEmpty Block -> NonEmpty Block
+overTocBody f held = fromMaybe held (nonEmpty (f (NE.toList held)))
+
 -- | Page-coordinate directives of a document, including directives in nested blocks.
 pageHideCommands :: [Block] -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
 pageHideCommands = concatMap gather
@@ -1460,5 +1482,6 @@ pageHideCommands = concatMap gather
       OrderedList items -> concatMap (pageHideCommands . itemBlocks) items
       DefList groups -> concat [pageHideCommands bs | DefGroup _ parts <- groups, bs <- parts]
       FrameBlock _ bs -> pageHideCommands bs
+      TocBlock _ bs -> pageHideCommands (NE.toList bs)
       FigureBlock fig -> pageHideCommands (figCaption fig)
       _ -> []

@@ -181,13 +181,9 @@ block c (Block sp _ _ body) = case body of
         image = imageOf c (figAlt f) (fromMaybe (fromMaybe "" (figureFileSource (figSource f))) (figWeb f))
      in joinBlocks [image, if T.null caption then "" else paragraphText caption]
   -- the titles, each a link to the file of its heading
-  ChannelOutput (TocOutput depth) ->
-    T.intercalate
-      "\n"
-      [ "- [" <> numbered c (spanFile (teSpan e), Just (teLevel e)) (inlines c {cBreak = " "} (teTitle e)) (teNumber e) <> "](" <> fileLink c (teFile e) <> ")"
-      | e <- bookToc (cBook c),
-        teLevel e <= depth
-      ]
+  ChannelOutput (TocOutput depth) -> toc depth
+  -- a table set by hand is for the PDF alone (root ADR 0850)
+  TocBlock depth _ -> toc depth
   ChannelOutput IndexOutput -> ""
   ChannelOutput (CustomOutput _ _) -> T.intercalate "\n" ["- " <> edgeSpaces (inlines c {cBreak = " "} (ceBody e)) | e <- channelAt (cBook c) sp]
   ChannelOutput BibliographyOutput ->
@@ -212,6 +208,13 @@ block c (Block sp _ _ body) = case body of
   MathBlock m -> displayedMath m
   TheoremBlock _ _ xs -> paragraph c xs
   where
+    toc depth =
+      T.intercalate
+        "\n"
+        [ "- [" <> numbered c (spanFile (teSpan e), Just (teLevel e)) (inlines c {cBreak = " "} (teTitle e)) (teNumber e) <> "](" <> fileLink c (teFile e) <> ")"
+        | e <- bookToc (cBook c),
+          teLevel e <= depth
+        ]
     item marker it = listItem marker (itemBody it)
     entryPart = \case
       EntryText t -> esc c t

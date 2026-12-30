@@ -1170,6 +1170,7 @@ golemDataInfo ctor = case ctor of
   "FigureBlock" -> ("Block", TString "golem::types")
   "FrameBlock" -> ("Block", TString "golem::types")
   "QuoteBlock" -> ("Block", TString "golem::types")
+  "TocBlock" -> ("Block", TString "golem::types")
   "Separator" -> ("Block", TString "golem::types")
   "BlankLines" -> ("Block", TString "golem::types")
   "ChannelOutput" -> ("Block", TString "golem::types")

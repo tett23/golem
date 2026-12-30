@@ -526,7 +526,25 @@ sourceTests =
 
 outlineTests :: [TestTree]
 outlineTests =
-  [ testCase "I5 I6 I7 without @toc: every heading but those of @notoc, nested by level, closed" $ do
+  [ testCase "root ADR 0850 I5: with a table of contents set by hand, the bookmarks are those of the same source without its body" $
+      forM_ [1, 2, 3 :: Int] $ \depth -> do
+        let source body = "@toc depth=" <> T.pack (show depth) <> "\n" <> body <> "\n@label a\n# 一\n本文。\n@label b\n## 二\n本文。\n@label c\n### 三\n本文。\n"
+        made <- outlineOf <$> pdfOf horizontalStyle (source "") []
+        byHand <- outlineOf <$> pdfOf horizontalStyle (source ":::\n[ref-title a][ref-page a]\n\n[ref-title b]、[ref-title c]\n:::\n") []
+        length made @?= depth
+        byHand @?= made,
+    testCase "root ADR 0850 I4: HTML, EPUB, plain text and Markdown of a table of contents set by hand are those of the same source without its body" $ do
+      let source body = "@toc\n" <> body <> "\n@label a\n# 一\n本文。\n@label b\n## 二\n本文。\n"
+          written body = withSystemTempDirectory "golem-toc" $ \tmp -> do
+            writeProject tmp lineManifest horizontalStyle (source body) [("images/a.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")]
+            r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub, TargetText, TargetMarkdown], optFonts = fakeProvider}
+            codesOf (brDiagnostics r) @?= []
+            mapM (\p -> (drop (length tmp) p,) <$> BS.readFile p) (brWritten r)
+      made <- written ""
+      assertBool (show (map fst made)) (length made >= 4)
+      byHand <- written ":::\n[ref-title a]、[ref-title b]\n\n@nonumber\n@figure images/a.svg alt=\"図\"\n:::\n"
+      byHand @?= made,
+    testCase "I5 I6 I7 without @toc: every heading but those of @notoc, nested by level, closed" $ do
       let src = "# 一\n## 二\n#### 四\n@notoc\n## 外\n# 五\n### 六\n## 七\n本文。\n"
       pdf <- pdfOf horizontalStyle src []
       -- 四 a child of 二, 六 of 五, each closed with the count of its children made negative

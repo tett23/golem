@@ -45,6 +45,7 @@ where
 import Control.Monad (when)
 import Control.Monad.State.Strict
 import Data.Foldable (toList)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Sequence (Seq)
@@ -456,6 +457,8 @@ encodeBlock (Block sp lbl blang body) = do
     FrameBlock name bs -> (\b -> ("FrameBlock", [symbol name, b])) <$> encodeBlocks bs
     -- a quote of paragraphs (root ADR 0696)
     QuoteBlock bs -> (\b -> ("QuoteBlock", [b])) <$> encodeBlocks bs
+    -- a table of contents set by hand (root ADR 0850)
+    TocBlock depth bs -> (\b -> ("TocBlock", [nat depth, b])) <$> encodeBlocks (NE.toList bs)
     -- a display math block (root ADR 0700)
     MathBlock m -> ("MathBlock",) <$> mathBlockR m
     -- a theorem paragraph (root ADR 0700); a function runs before the assembly, so its head has a word (root ADR 0783)
@@ -919,6 +922,9 @@ blockD cx = \case
       [name, bs] -> FrameBlock <$> symbolD name <*> blocks bs
       _ -> arity
     "QuoteBlock" -> one1 (fmap QuoteBlock . blocks)
+    "TocBlock" -> one 2 $ \case
+      [d, bs] -> TocBlock <$> smallD d <*> (blocks bs >>= maybe (bad "目次の本体が空です") pure . NE.nonEmpty)
+      _ -> arity
     "MathBlock" -> one 3 $ \case
       [src, env, rs] -> MathBlock <$> mathBlockD cx src env rs
       _ -> arity
@@ -1290,6 +1296,7 @@ stripCarriedVal = \case
                  "FigureBlock",
                  "FrameBlock",
                  "QuoteBlock",
+                 "TocBlock",
                  "Separator",
                  "BlankLines",
                  "ChannelOutput",

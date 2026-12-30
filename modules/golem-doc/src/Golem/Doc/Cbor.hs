@@ -31,6 +31,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Functor.Identity (Identity (..))
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -133,6 +134,8 @@ bodyT = \case
   HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
   -- a picture drawn with characters (root ADR 0602)
   TextArtBlock (TextArt ls f a q) -> tagged 24 [list text ls, opt text f, opt text a, rationalTerm q]
+  -- a table of contents set by hand (root ADR 0850)
+  TocBlock depth bs -> tagged 25 [int depth, list blockT (NE.toList bs)]
   MathBlock m -> mathBlockT m
   -- a paragraph that goes on with a theorem has no word (root ADR 0783)
   TheoremBlock st (TheoremHead title qed) is -> tagged 38 [styleRefT st, TList [opt (text . ttName) title, opt text (title >>= ttNumber), TBool qed], inlinesTerm is]
@@ -562,6 +565,9 @@ termBody t =
           where
             spValue = fmap Sp . asInt
         24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
+        25 | [depth, bs] <- fs -> do
+          held <- asList bs >>= traverse termBlock
+          maybe (bad "目次の本体") (\body -> (`TocBlock` body) <$> asIntI depth) (NE.nonEmpty held)
         37 -> MathBlock <$> termMathBlock t
         38
           | [st, hd, is] <- fs ->

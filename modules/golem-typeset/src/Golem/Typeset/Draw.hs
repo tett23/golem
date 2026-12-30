@@ -751,6 +751,7 @@ blocksWithin = concatMap $ \b ->
     OrderedList items -> blocksWithin (concatMap itemBlocks items)
     DefList gs -> blocksWithin (concat (concatMap dgDefs gs))
     FigureBlock f -> blocksWithin (figCaption f)
+    TocBlock _ held -> blocksWithin (toList held)
     _ -> []
 
 {- | G07104 (docs/adr ADR 0183): each character of the private use area a

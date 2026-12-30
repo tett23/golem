@@ -485,6 +485,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       FigureBlock fig -> any (blockHas st) (figCaption fig)
       FrameBlock _ held -> any (blockHas st) held
       QuoteBlock held -> any (blockHas st) held
+      TocBlock _ held -> any (blockHas st) held
       _ -> False
     inlineHas :: Style -> InlineF r -> Bool
     inlineHas st = \case
@@ -602,6 +603,7 @@ bookTextArts book = concatMap go [b | Document _ bs <- bookDocs book, b <- bs]
       OrderedList items -> concatMap (concatMap go . itemBlocks) items
       DefList gs -> concat [concatMap (concatMap go) (dgDefs g) | g <- gs]
       FrameBlock _ held -> concatMap go held
+      TocBlock _ held -> concatMap go held
       _ -> []
 
 {- | The role of a picture drawn with characters (root ADR 0602): its own,
@@ -628,6 +630,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book] || any
       FigureBlock fig -> any blockHas (figCaption fig) || figureTikzHasMath (figSource fig)
       FrameBlock _ held -> any blockHas held
       QuoteBlock held -> any blockHas held
+      TocBlock _ held -> any blockHas held
       TheoremBlock _ _ is -> any inlineHas is
       _ -> False
     inlineHas :: InlineF r -> Bool
@@ -854,6 +857,7 @@ blockInlineListsWith titleInlines codeInlines = go
       CodeBlock code -> codeInlines code
       FrameBlock _ held -> concatMap go held
       QuoteBlock held -> concatMap go held
+      TocBlock _ held -> concatMap go held
       _ -> []
 
 {- | The look inside an inline element (golem-driver ADR 0004, docs/adr ADR

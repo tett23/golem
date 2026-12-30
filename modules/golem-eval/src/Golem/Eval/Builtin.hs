@@ -433,7 +433,7 @@ blockSignature name = Map.lookup name blockSignatures
 blockSignatures :: Map Text CommandSignature
 blockSignatures =
   Map.fromList
-    [ ("toc", (keywords ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
+    [ ("toc", (body noArguments ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
       ("index", noArguments),
       ("bibliography", noArguments),
       ("printings", noArguments),

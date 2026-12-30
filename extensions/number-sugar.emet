@@ -160,6 +160,7 @@ rebuiltBlock f (DefList groups) = wrap DefList (listGo (walkGroup f) groups [] F
 rebuiltBlock f (TableBlock (Table a w c n st h r)) = wrap TableBlock (walkTable f a w c n st h r)
 rebuiltBlock f (KeyedTableBlock (Table a w c n st h r) ks) = wrap (keyedTable ks) (walkTable f a w c n st h r)
 rebuiltBlock f (FrameBlock name bs) = wrap (FrameBlock name) (walkBlocks f bs)
+rebuiltBlock f (TocBlock depth bs) = wrap (TocBlock depth) (walkBlocks f bs)
 rebuiltBlock _ _ = Nothing
 
 keyedTable :: List StyleKey -> Table -> Block

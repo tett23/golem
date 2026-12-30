@@ -100,7 +100,7 @@ keepsLines :: EvalContext -> Text -> Bool
 keepsLines c s = "LineBreak" `isInfixOf` ir c s
 
 tests :: TestTree
-tests = testGroup "block bodies (root ADR 0459, root ADR 0460, root ADR 0462)" [bodyTests, styleTests, breakTests]
+tests = testGroup "block bodies (root ADR 0459, root ADR 0460, root ADR 0462)" [bodyTests, tocTests, styleTests, breakTests]
 
 bodyTests :: TestTree
 bodyTests =
@@ -217,9 +217,9 @@ bodyTests =
       testCase "root ADR 0459 I6: ::: after a command that takes no body is G02123" $ do
         codes ctx "@page-break\n:::\n一\n\n二\n:::\n" @?= ["G02123"]
         paragraphs ctx "@page-break\n:::\n一\n\n二\n:::\n" @?= [(Nothing, "一"), (Nothing, "二")]
-        codes ctx "@toc\n:::\n一\n\n二\n:::\n" @?= ["G02123"],
+        codes ctx "@index\n:::\n一\n\n二\n:::\n" @?= ["G02123"],
       testCase "root ADR 0515 I1: an indented body of a command that takes none is G02097 once, and the command puts out nothing" $
-        forM_ ["@toc", "@index", "@bibliography", "@table data.csv", "@listing l.txt", "@path d=\"M 0 0 L 10 0\" unit=mm"] $ \command ->
+        forM_ ["@index", "@bibliography", "@table data.csv", "@listing l.txt", "@path d=\"M 0 0 L 10 0\" unit=mm"] $ \command ->
           forM_ [ctx, lineCtx] $ \c -> do
             let s = command <> "\n  一\n\n二\n"
             assertEqual (T.unpack s) ["G02097"] (filter (/= "G02322") (codes c s))
@@ -228,14 +228,48 @@ bodyTests =
             paragraphs c s @?= [(Nothing, "二")],
       testCase "root ADR 0515 I1: an @import with a body is G02097 once and still gives its names" $
         codes ctx "@import functions/s.emet { stamp as mark }\n  一\n\n@mark\n" @?= ["G02097"],
-      testCase "root ADR 0515 I1: a body and a wrong argument of @toc are reported once each" $
-        sort (codes ctx "@toc depth=9\n  一\n") @?= ["G02025", "G02097"],
+      testCase "root ADR 0515 I1: a body and a wrong argument of @page-lines are reported once each" $
+        sort (codes ctx "@page-lines 0\n  一\n") @?= ["G02097", "G02099"],
       testCase "root ADR 0459 I6: an attribute outside @toc that is not innermost is G02011 once" $ do
         codes ctx "@label x\n@toc\n@stage-direction\n段落\n" @?= ["G02011"]
         case resultBodies (evalResult ctx (src "@label x\n@toc\n@stage-direction\n段落\n")) of
           (ChannelOutput (TocOutput _) : _) -> pure ()
           other -> assertFailure (show other)
     ]
+
+-- | The body of @toc (root ADR 0850).
+tocTests :: TestTree
+tocTests =
+  testGroup
+    "the body of @toc (root ADR 0850)"
+    [ testCase "root ADR 0850: the blocks between ::: lines and an indented block are the body, at the depth of @toc" $ do
+        held "@toc\n:::\n一\n\n二\n:::\n" @?= ([Just (2, 2)], [])
+        held "@toc depth=3\n:::\n一\n\n二\n:::\n" @?= ([Just (3, 2)], [])
+        held "@toc depth=1\n  一\n" @?= ([Just (1, 1)], []),
+      testCase "root ADR 0850 I1: @toc alone, and before a paragraph or a @style, is the list as before" $ do
+        ir ctx "@toc\n" @?= show [ChannelOutput (TocOutput 2)]
+        held "@toc\n" @?= ([Nothing], [])
+        held "@toc\n\n段落\n" @?= ([Nothing, Nothing], [])
+        held "@toc\n段落\n" @?= ([Nothing, Nothing], ["G02011"])
+        held "@toc\n@style quote\n段落\n" @?= ([Nothing, Nothing], []),
+      testCase "root ADR 0850: a body without a block is G02010 once, and @toc puts out nothing" $
+        forM_ ["@toc\n:::\n:::\n", "@toc\n:::\n@set a = 1\n:::\n"] $ \s -> held s @?= ([], ["G02010"]),
+      testCase "root ADR 0850: two indented blocks need ::: lines, as in any body" $
+        held "@toc\n  一\n\n  二\n" @?= ([], ["G02290"]),
+      testCase "root ADR 0850: a wrong depth is reported alone" $
+        codes ctx "@toc depth=9\n:::\n一\n:::\n" @?= ["G02025"],
+      testCase "root ADR 0850: breaks and blank lines stand in the body as at the top of the file, not in a list" $ do
+        held "@toc\n:::\n一\n\n@page-break\n\n@blank-line 1\n\n二\n:::\n" @?= ([Just (2, 4)], [])
+        held "- @toc\n  :::\n  一\n\n  @page-break\n  :::\n" @?= ([Nothing], ["G02059"]),
+      testCase "root ADR 0850: blank lines written in a row in the body are one" $
+        held "@toc\n:::\n一\n\n@blank-line 1\n\n@blank-line 2\n\n二\n:::\n" @?= ([Just (2, 3)], ["G02094"]),
+      testCase "root ADR 0850: a function listed over @toc still takes the body and the next block" $
+        forM_ ["@toc\n段落\n", "@toc\n:::\n段落\n:::\n"] $ \s ->
+          length (resultBodies (evalResult ctx ("@import functions/s.emet { toc }\n\n" <> s))) @?= 2
+    ]
+  where
+    -- the depth of each table set by hand at the top and how many blocks it holds, and the codes
+    held s = ([case b of TocBlock d bs -> Just (d, length bs); _ -> Nothing | b <- resultBodies (evalResult ctx (src s))], codes ctx s)
 
 styleTests :: TestTree
 styleTests =

@@ -47,8 +47,9 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight, lefts, rights)
-import Data.Foldable (foldlM)
+import Data.Foldable (foldlM, toList)
 import Data.List (nub, nubBy, sort)
+import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -766,6 +767,7 @@ knownMasters style bs = (keep bs, [diagnostic "G02334" Error sp ("[masters] に�
       BulletList items -> [b {blockBody = BulletList [i {itemBlocks = keep (itemBlocks i)} | i <- items]}]
       OrderedList items -> [b {blockBody = OrderedList [i {itemBlocks = keep (itemBlocks i)} | i <- items]}]
       DefList gs -> [b {blockBody = DefList [g {dgDefs = map keep (dgDefs g)} | g <- gs]}]
+      TocBlock depth held -> [b {blockBody = TocBlock depth left} | Just left <- [nonEmpty (keep (toList held))]]
       _ -> [b]
 
 -- | The MasterBlocks of blocks, at any depth, in order (root ADR 0530).
@@ -775,6 +777,7 @@ mastersIn = concatMap $ \b -> case blockBody b of
   BulletList items -> mastersIn (concatMap itemBlocks items)
   OrderedList items -> mastersIn (concatMap itemBlocks items)
   DefList gs -> mastersIn (concat (concatMap dgDefs gs))
+  TocBlock _ held -> mastersIn (toList held)
   _ -> []
 
 -- | The text frames of blocks, at any depth, in order (root ADR 0438).
@@ -784,6 +787,7 @@ framesIn = concatMap $ \b -> case blockBody b of
   BulletList items -> framesIn (concatMap itemBlocks items)
   OrderedList items -> framesIn (concatMap itemBlocks items)
   DefList gs -> framesIn (concat (concatMap dgDefs gs))
+  TocBlock _ held -> framesIn (toList held)
   _ -> []
 
 -- | Resolve names only after plugin and Emet filters have run (root ADR 0398).
@@ -823,7 +827,12 @@ resolveSeparators handlers program style styleFid styleText docs =
                     _
                       | null named -> ([], [Left (diagnostic "G03141" Error site ("区切りの Emet 関数が .emet にありません: " <> command))])
                       | otherwise -> ([], [Left (diagnostic "G03170" Error site ("区切りの Emet 関数には引数を書けません: " <> command))])
-    resolveBlock b = ([b], [])
+    -- in the body of a table of contents, which is set at the top (root ADR 0850)
+    resolveBlock b
+      | TocBlock depth held <- blockBody b =
+          let (bss, entries) = unzip (map resolveBlock (toList held))
+           in ([b {blockBody = TocBlock depth left} | Just left <- [nonEmpty (concat bss)]], concat entries)
+      | otherwise = ([b], [])
 
 separatorSettingSite :: FileId -> Text -> Text -> Text -> SrcSpan
 separatorSettingSite fid src name key =

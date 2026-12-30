@@ -30,6 +30,7 @@ numberVerseDocument style doc = doc {docBlocks = map block (docBlocks doc)}
       FigureBlock f -> FigureBlock f {figCaption = map block (figCaption f)}
       FrameBlock name bs -> FrameBlock name (map block bs)
       QuoteBlock bs -> QuoteBlock (map block bs)
+      TocBlock depth bs -> TocBlock depth (fmap block bs)
       TableBlock t -> TableBlock t {tableHeader = map (map inline) (tableHeader t), tableRows = map (map (map inline)) (tableRows t), tableCaption = map inline <$> tableCaption t}
       CodeBlock c -> CodeBlock c {codeCaption = map inline <$> codeCaption c}
       other -> other

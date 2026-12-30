@@ -35,6 +35,7 @@ module Golem.Assemble
     bibliographyEntriesFor,
     bookTexts,
     withFrameMarkup,
+    automaticToc,
     bibliographyLabelFor,
     citationPiecesFor,
     resolvedCitationPieces,
@@ -63,6 +64,8 @@ import Data.Function (on)
 import Data.Functor.Const (Const (..))
 import Data.Graph (SCC (..), stronglyConnComp)
 import Data.List (groupBy, intercalate, mapAccumL, nub, sortOn)
+import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -74,6 +77,7 @@ import GHC.Generics (Generic)
 import Golem.Assemble.Collation
 import Golem.Assemble.FrameMarkup (FrameMarkupInlines (..), MarkupInlines (..))
 import Golem.Assemble.Plain (inlineText)
+import Golem.Assemble.Toc (automaticTocBlocks, tocBodyErrors, tocReferences)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
@@ -368,6 +372,12 @@ markup of the bibliography. The other outputs have no master pages.
 withFrameMarkup :: Book -> Book
 withFrameMarkup book = book {bookBibliographyMarkup = bookBibliographyMarkup book <> [Document (spanFile sp) [Block sp Nothing Nothing (Paragraph Nothing is)] | FrameMarkupInlines o e <- Map.elems (bookFrameMarkup book), is@(i : _) <- map miInlines [o, e], let sp = inlineSpan i]}
 
+{- | The book of an output without pages (root ADR 0850): a table of contents
+set by hand is the list of a @toc without a body.
+-}
+automaticToc :: Book -> Book
+automaticToc book = book {bookDocs = [Document fid (automaticTocBlocks bs) | Document fid bs <- bookDocs book]}
+
 {- | A picture of TikZ in a line (root ADR 0786): its width, and its height
 and depth from the baseline, in the size of the type of the body, and the
 images for HTML, EPUB and Markdown.
@@ -510,6 +520,7 @@ blockNotes outer (Block _ _ blang body) = case body of
   FrameBlock _ bs -> concatMap (blockNotes l) bs
   QuoteBlock bs -> concatMap (blockNotes l) bs
   TheoremBlock _ _ is -> noteInlines l is
+  TocBlock _ bs -> concatMap (blockNotes l) bs
   _ -> []
   where
     l = blang <|> outer
@@ -728,6 +739,7 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
       BulletList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       OrderedList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       DefList gs -> mapM_ (mapM_ (mapM_ (blk fid)) . dgDefs) gs
+      -- nothing in the body of @toc takes a number: G04017 (root ADR 0850)
       _ -> pure ()
     formulas b = mapM_ numberMathRow [r | (_, _, m) <- displayedFormulas b, r <- mathBlockRows m]
     numberMathRow r
@@ -791,20 +803,34 @@ assemble cfg evalDeferred docs0 =
       dv = DocValues chapterCount
       (docs', (refd, unnamed, resolveDiags)) = runState (mapM (resolveDoc labels dv evalDeferred) docs) (Set.empty, [], [])
       docsFinal = applyTheoremsAndMath cfg theoremWritten mathWritten (renumberNotes cfg docs')
-      tocs = [(d, sp) | Document _ bs <- docs, Block sp _ _ (ChannelOutput (TocOutput d)) <- allBlocks bs]
+      tocs = [(d, sp, held) | Document _ bs <- docs, Block sp _ _ body <- outsideTocBodies bs, Just (d, held) <- [tocOf body]]
       tocDiags = case tocs of
-        ((_, firstToc) : rest) ->
+        ((_, firstToc, _) : rest) ->
           [ (diagnostic "G04002" Error sp "@toc は文書に一つだけ置けます") {diagRelated = [(firstToc, "最初の @toc")]}
-          | (_, sp) <- rest
+          | (_, sp, _) <- rest
           ]
         [] -> []
       toc =
         [ TocEntry (hiLevel h) (hiNumberText h) (hiTitle h) (hiAnchor h) (hiFile h) sp
+        | (sp, _, h) <- listedHeadings
+        ]
+      listedHeadings =
+        [ (sp, label, h)
         | Document _ bs <- docs,
-          Block sp _ _ (Heading _ a _) <- allBlocks bs,
+          Block sp label _ (Heading _ a _) <- outsideTocBodies bs,
           not (haNoToc a),
           Just h <- [Map.lookup sp (nsHeadings ns)]
         ]
+      -- what a body of @toc cannot hold, and the headings the first one leaves out (root ADR 0850)
+      tocBodyDiags =
+        concat [tocBodyErrors (\name -> maybe False thsNumbered (Map.lookup name (acTheorems cfg))) held | (_, _, Just held) <- tocs]
+          <> [ missingFromToc tocSpan sp label
+             | (d, tocSpan, Just held) <- take 1 tocs,
+               let shown = tocReferences (NE.toList held),
+               (sp, label, h) <- listedHeadings,
+               hiLevel h <= d,
+               maybe True (`Set.notMember` shown) label
+             ]
       (bibliographies, citeMarks) = numberCitations docs
       -- with the values of the terms, which the marks of the output have too (root ADR 0789)
       (indexes, indexDiags) = indexLists docs'
@@ -818,7 +844,7 @@ assemble cfg evalDeferred docs0 =
             bookTables = Map.mapMaybe (either (const Nothing) Just) tableWritten,
             bookToc = toc,
             bookTocDepth = case tocs of
-              ((d, _) : _) -> Just d
+              ((d, _, _) : _) -> Just d
               [] -> Nothing,
             bookIndexes = indexes,
             bookBibliographies = bibliographies,
@@ -843,7 +869,7 @@ assemble cfg evalDeferred docs0 =
             bookDrawings = Map.empty,
             bookLinePictures = Map.empty
           },
-        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags <> shortTitleNotes docs)
+        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> tocBodyDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags <> shortTitleNotes docs)
       )
 
 {- | G04107 (root ADR 0857): each note of a short title (@toc-title), at the
@@ -880,6 +906,21 @@ titleCopy is
   | otherwise = copy
   where
     copy = withoutAnchors is
+
+-- | The depth of a table of contents, and its body when it is set by hand (root ADR 0850).
+tocOf :: BlockBody -> Maybe (Int, Maybe (NonEmpty Block))
+tocOf = \case
+  ChannelOutput (TocOutput d) -> Just (d, Nothing)
+  TocBlock d held -> Just (d, Just held)
+  _ -> Nothing
+
+-- | G04018 (root ADR 0850): a heading that a @toc without a body would list and the body does not refer to.
+missingFromToc :: SrcSpan -> SrcSpan -> Maybe Text -> Diagnostic
+missingFromToc tocSpan sp label = (diagnostic "G04018" Warning sp message) {diagRelated = [(tocSpan, "本体のある @toc")]}
+  where
+    message = case label of
+      Just l -> "この見出しへの参照が @toc の本体にありません。本体に [ref-title " <> l <> "] か [ref-page " <> l <> "] を書きます"
+      Nothing -> "この見出しにラベルがないので、@toc の本体から参照できません。見出しに @label を付け、本体に [ref-title] か [ref-page] を書きます"
 
 {- | G04012, G04013 and G04014 (docs/adr/0213): the first slot of the
 number format of a block, from the left, whose notation cannot write its
@@ -923,6 +964,7 @@ listNumberNotices cfg = concatMap (blocks . docBlocks)
       FigureBlock f -> [figCaption f]
       FrameBlock _ bs -> [bs]
       QuoteBlock bs -> [bs]
+      TocBlock _ bs -> [NE.toList bs]
       _ -> []
     numbersFrom _ [] = []
     numbersFrom next (ListItem n _ : rest) = let k = maybe next toInteger n in k : numbersFrom (k + 1) rest
@@ -974,7 +1016,7 @@ a column, so every output drops it.
 blankLinesOverPage :: Int -> [Document] -> ([Document], [Diagnostic])
 blankLinesOverPage pageLines docs =
   let flat = [(i, b) | (i, Document _ bs) <- zip [0 :: Int ..] docs, b <- bs]
-      runs = blankRuns flat
+      runs = concatMap blankRuns (flat : tocBodiesOf flat)
       verdicts =
         [ ((i, sp), notice "G04011" sp ("@blank-line の行数 " <> T.pack (show total) <> " がページの行数 " <> T.pack (show pageLines) <> " 以上なので捨てます"))
         | run <- runs,
@@ -986,7 +1028,7 @@ blankLinesOverPage pageLines docs =
       keep i b = case b of
         Block sp _ _ (BlankLines _) -> Set.notMember (i, sp) dropped
         _ -> True
-   in ( [Document f [b | b <- bs, keep i b] | (i, Document f bs) <- zip [0 ..] docs],
+   in ( [Document f (filterTop (keep i) bs) | (i, Document f bs) <- zip [0 ..] docs],
         map snd verdicts
       )
   where
@@ -999,16 +1041,33 @@ blankLinesOverPage pageLines docs =
           RoleSoftControl -> go acc rest
           _ -> reverse acc : go [] rest
 
+{- | The body of each table of contents set by hand among the blocks at the
+top (root ADR 0850). It is looked at alone, so that it changes nothing
+outside it: the outputs without pages do not set it.
+-}
+tocBodiesOf :: [(i, Block)] -> [[(i, Block)]]
+tocBodiesOf flat = [map (i,) (NE.toList held) | (i, Block _ _ _ (TocBlock _ held)) <- flat]
+
+-- | The blocks at the top to keep, in the bodies of the tables of contents set by hand too (root ADR 0850).
+filterTop :: (Block -> Bool) -> [Block] -> [Block]
+filterTop keep bs =
+  [ case blockBody b of
+      TocBlock depth held -> b {blockBody = TocBlock depth (overTocBody (filter keep) held)}
+      _ -> b
+  | b <- bs,
+    keep b
+  ]
+
 ineffectiveBlankLines :: [Document] -> ([Document], [Diagnostic])
 ineffectiveBlankLines docs =
   let flat = [(i, b) | (i, Document _ bs) <- zip [0 :: Int ..] docs, b <- bs]
-      tails' = drop 1 (scanr (:) [] (map snd flat))
       verdicts =
         [ (key, diags)
-        | ((i, Block sp _ _ (BlankLines _)), after) <- zip flat tails',
+        | (isBook, blocks) <- (True, flat) : map (False,) (tocBodiesOf flat),
+          ((i, Block sp _ _ (BlankLines _)), after) <- zip blocks (drop 1 (scanr (:) [] (map snd blocks))),
           let key = (i, sp)
               rest = dropWhile soft after
-              atEnd = all quiet after
+              atEnd = isBook && all quiet after
               end = [notice "G04009" sp "本の最後の @blank-line は効果がありません" | atEnd]
               brk = case rest of
                 Block _ _ _ (ForcedBreak k) : _ -> [diagnostic "G04010" Warning sp ("@blank-line の直後に " <> breakName k <> " があります")]
@@ -1020,7 +1079,7 @@ ineffectiveBlankLines docs =
       keep i b = case b of
         Block sp _ _ (BlankLines _) -> Set.notMember (i, sp) dropped
         _ -> True
-   in ( [Document f [b | b <- bs, keep i b] | (i, Document f bs) <- zip [0 ..] docs],
+   in ( [Document f (filterTop (keep i) bs) | (i, Document f bs) <- zip [0 ..] docs],
         concatMap snd verdicts
       )
   where
@@ -1038,16 +1097,29 @@ ineffectiveBlankLines docs =
 
 -- | Every block in document order, descending into containers.
 allBlocks :: [Block] -> [Block]
-allBlocks = concatMap go
+allBlocks = blocksWithin (const True)
+
+-- | Every block that is not in the body of a table of contents set by hand, in document order (root ADR 0850).
+outsideTocBodies :: [Block] -> [Block]
+outsideTocBodies = blocksWithin $ \case
+  TocBlock _ _ -> False
+  _ -> True
+
+-- | The blocks in document order, descending into the containers asked for.
+blocksWithin :: (BlockBody -> Bool) -> [Block] -> [Block]
+blocksWithin enters = concatMap go
   where
+    within = blocksWithin enters
     go b@(Block _ _ _ body) =
       b : case body of
-        BulletList items -> allBlocks (concatMap itemBlocks items)
-        OrderedList items -> allBlocks (concatMap itemBlocks items)
-        DefList gs -> allBlocks (concat (concatMap dgDefs gs))
-        FigureBlock f -> allBlocks (figCaption f)
-        FrameBlock _ bs -> allBlocks bs
-        QuoteBlock bs -> allBlocks bs
+        _ | not (enters body) -> []
+        BulletList items -> within (concatMap itemBlocks items)
+        OrderedList items -> within (concatMap itemBlocks items)
+        DefList gs -> within (concat (concatMap dgDefs gs))
+        FigureBlock f -> within (figCaption f)
+        FrameBlock _ bs -> within bs
+        QuoteBlock bs -> within bs
+        TocBlock _ bs -> within (NE.toList bs)
         _ -> []
 
 collectLabels :: AssembleConfig -> NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
@@ -1169,6 +1241,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
         QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
+        TocBlock depth bs' -> TocBlock depth <$> traverse blk bs'
         TheoremBlock st hd is -> TheoremBlock st hd <$> inls is
         CodeBlock c -> (\cap -> CodeBlock c {codeCaption = cap}) <$> traverse inls (codeCaption c)
         other -> pure other
@@ -1285,6 +1358,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
         QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
         TheoremBlock st h is -> TheoremBlock st h <$> inls is
+        TocBlock depth bs' -> TocBlock depth <$> traverse blk bs'
         other -> pure other
     item (ListItem n bs) = ListItem n <$> mapM blk bs
     inls :: [InlineF r] -> State (Int, Int, Int) [InlineF r]
@@ -1657,8 +1731,13 @@ functions of Emet, the plugins and the filters of the book put out the
 theorems as the evaluation does, so it is told here, for all of them.
 -}
 withTheoremGroups :: Document -> Document
-withTheoremGroups (Document fid bs) = Document fid (concatMap group (theoremGroups (withoutInnerTheorems bs)))
+withTheoremGroups (Document fid bs) = Document fid (grouped (withoutInnerTheorems bs))
   where
+    grouped = map tocBody . concatMap group . theoremGroups
+    -- the body of @toc is set at the top (root ADR 0850)
+    tocBody b = case blockBody b of
+      TocBlock depth held -> b {blockBody = TocBlock depth (overTocBody grouped held)}
+      _ -> b
     group = \case
       b : rest -> b : map goesOn rest
       [] -> []
@@ -1689,8 +1768,9 @@ applyTheoremsAndMath ::
   Map SrcSpan (Either Unwritable Text) ->
   [Document] ->
   [Document]
-applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) -> Document fid (concatMap placed (theoremGroups (map fillBlock bs))))
+applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) -> Document fid (settled bs))
   where
+    settled = concatMap placed . theoremGroups . map fillBlock
     fillBlock b@(Block sp _ _ body) = case body of
       TheoremBlock st hd is ->
         let num = case Map.lookup sp theoremWritten of
@@ -1700,6 +1780,7 @@ applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) ->
       Paragraph st is -> b {blockBody = Paragraph st (map fillInline is)}
       MathBlock mb -> b {blockBody = MathBlock (fillRows mb)}
       QuoteBlock bs -> b {blockBody = QuoteBlock (map fillBlock bs)}
+      TocBlock depth bs -> b {blockBody = TocBlock depth (overTocBody settled bs)}
       BulletList items -> b {blockBody = BulletList [i {itemBlocks = map fillBlock (itemBlocks i)} | i <- items]}
       OrderedList items -> b {blockBody = OrderedList [i {itemBlocks = map fillBlock (itemBlocks i)} | i <- items]}
       DefList gs -> b {blockBody = DefList [g {dgDefs = map (map fillBlock) (dgDefs g)} | g <- gs]}
