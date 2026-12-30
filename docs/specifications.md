@@ -661,6 +661,11 @@ CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-
 `tests-rest-a` は生成したパーサーを確かめるための `peg-hs` も、`tests-rest-b` は `golem` のほかの、ネイティブで組める実行ファイルも組む（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md)）。
 これらも組むのは、これらを組むテストのスイートがなく、`ci` が待つジョブで `-Werror` のコンパイルを確かめるためである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md)）。
 新しく足した実行ファイルも、`tests-rest-b` で組む。
+`build`、`build-outputs`、`cache-dist` は、GHC と cabal の実行ファイルを一つのキャッシュに保存する（[root ADR 0816](adr/0816-skip-the-haskell-setup-when-ghc-is-cached.md)）。
+キャッシュが戻ったときは `haskell-actions/setup` を走らせず、ghcup も動かさない。
+そのときは、setup が足すのと同じディレクトリを同じ順で `PATH` に足し、cabal の設定のファイルが無ければ `cabal user-config init` で作る。
+キャッシュの当たり外れによらず、cabal の設定、取得したパッケージ、store が `~/.cabal` の下にあることと、GHC と cabal の版が `GHC_VERSION` と `CABAL_VERSION` に等しいことを確かめる。
+`wasm-tests.yml` の `native`、`debug-rts-nightly.yml` の `suites`、`parser-fmt-proofs.yml` の `prove` は、同じキャッシュを戻すだけで保存せず、戻ったときは同じ手順で setup を飛ばす。
 emet と sofel は、ジョブ `native-deps` がアーキテクチャごとに一度だけ組み、`SHA256SUMS` を付けた成果物で `build`、`build-outputs`、`cache-dist` に配る（[root ADR 0815](adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md)）。
 受け取るジョブは、`scripts/ci/native-deps.sh unpack` で照合してから展開し、照合に失敗すれば展開せずに失敗する。
 取得したアーカイブのキャッシュは二つに分け、どちらも `main` への push でキャッシュが外れたときだけ保存する（[root ADR 0815](adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md)）。
