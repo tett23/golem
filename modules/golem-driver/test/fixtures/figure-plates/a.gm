@@ -1,0 +1,9 @@
+# sample
+
+@figure images/gray.png alt="a"
+
+@figure images/gray.jpg alt="b"
+
+@figure images/gray.svg alt="c"
+
+@figure images/gray.pdf web=images/gray.svg alt="d"

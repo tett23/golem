@@ -177,7 +177,7 @@ flowLines provider inp0 = case checkedGeometry inp of
     case lf of
       Left ds -> pure (Left ds)
       Right fonts -> do
-        figures <- Map.mapMaybe (either (const Nothing) Just) <$> loadFigures inp
+        figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
         built <- buildFlowCached (stagesFor Nothing []) Nothing "" inp geom fonts figures Nothing emptyAssumed
         pure (Right (Flow.bFlow built, [(lineTarget (slLine sl), slIndent sl) | sl <- Map.elems (Flow.bLines built)]))
   where

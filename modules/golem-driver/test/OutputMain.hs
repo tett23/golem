@@ -13,6 +13,7 @@ import ColumnSetsSpec (columnSetsTests)
 import ComplexFixtureSpec (complexFixtureTests)
 import EmetSamplesSpec (emetSamplesTests)
 import ExtendedJapaneseOutputsSpec (extendedJapaneseOutputTests)
+import FigurePlatesSpec (figurePlatesTests)
 import FontLicensesSpec (fontLicensesTests)
 import ForceTableSpec (forceTableTests)
 import GenericFontsSpec (genericFontsTests)
@@ -85,7 +86,7 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
+        <> [outputGoldenTests, figurePlatesTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
              unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,

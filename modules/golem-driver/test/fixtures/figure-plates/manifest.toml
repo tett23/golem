@@ -1,0 +1,18 @@
+chapters = ["a.gm", "b.gm"]
+
+[source]
+paragraph-separator = "blank-line"
+
+[metadata]
+id = "urn:uuid:0b0c5d4e-6a2f-4b1f-8f0a-3c9f2d7e0837"
+title = "sample"
+language = "ja"
+date = 2026-01-01
+
+[targets.pdf]
+
+[targets.pdf-screen]
+
+[targets.html]
+
+[targets.epub]
