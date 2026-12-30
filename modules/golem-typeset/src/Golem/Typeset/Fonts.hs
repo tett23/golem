@@ -90,6 +90,7 @@ import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Drawing (LabelPart (..), LabelStyle (lsFont), drawingLabels)
 import Golem.Doc.IR
+import Golem.Doc.Unconverted (unconvertedGround, unconvertedInk, unconvertedSourceStyle, unconvertedStyle)
 import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Font qualified as F
 import Golem.Layout.Japanese
@@ -880,6 +881,12 @@ restyle style lk = \case
         lk
           { lkEmbeddingScope = Just (Map.fromList [((role, side), selected) | ((role, name, side), selected) <- Map.toAscList (fesScopeRoles embedding), name == candidate])
           }
+  {- the tag of what an import could not convert (root ADR 0834): the
+  characters around it in white on black, its command and its source
+  broken as a URL -}
+  CharStyle _ name _
+    | name == unconvertedStyle -> lk {lkColor = Just unconvertedInk, lkBackground = Just unconvertedGround}
+    | name == unconvertedSourceStyle -> lk {lkUrl = True}
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
       let fr = csFont cs >>= (`Map.lookup` stFonts style)
