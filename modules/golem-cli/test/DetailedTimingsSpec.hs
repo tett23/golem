@@ -176,7 +176,7 @@ plainBody = "本文の文字 Golem。\n"
 
 -- | A book with a page reference, whose layout settles in the second round.
 twoRoundBody :: Text
-twoRoundBody = "参照は[ref-page later]ページ。\n\n@label later\n本文の文字 Golem。\n"
+twoRoundBody = "参照は[ref-page later]ページ。\n\n@page-break\n\n@label later\n本文の文字 Golem。\n"
 
 {- | A book whose pages, numbered in Roman numerals, never settle: with VIII
 for the page of the label the first paragraph takes two lines and moves the
