@@ -85,6 +85,7 @@ import Golem.Doc.IR
 import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Doc.Plain (anchoredInline, drawsNothing)
+import Golem.Doc.Unconverted (unconvertedAsText)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -703,7 +704,8 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
             written = fromMaybe is (haTocTitle a)
             title = case titleCopy written of
               [] | not (null written) -> []
-              copy -> inLang sp lang copy
+              -- a tag of what an import could not convert is its words in the copies (root ADR 0834)
+              copy -> inLang sp lang (unconvertedAsText copy)
             info = HeadingInfo l nums numText title (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
