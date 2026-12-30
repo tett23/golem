@@ -26,7 +26,6 @@ module Golem.Typeset.GalleyCache
     getSetTable,
     putTableRefusal,
     getTableRefusal,
-    plainAt,
     putRare,
     getRare,
     putLineRest,
@@ -62,7 +61,7 @@ import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.Length (Sp)
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle (..))
-import Golem.Syntax (FileId (..), SrcSpan (spanNth), mkSpan)
+import Golem.Syntax (SrcSpan (spanNth))
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Typeset.Flow.Types (Composed (..), PartLine (..), TableRefusal (..), Unit (..), UnitKind (..))
 import Numeric (showHex)
@@ -836,10 +835,6 @@ getCellSpan :: Get CellSpan
 getCellSpan = getWord8 >>= \case 0 -> CellOrigin <$> getInt <*> getInt; 1 -> pure CellCovered; _ -> fail "invalid CellSpan"
 
 -- PoC: the parts of the codec that 'Golem.Typeset.GalleyCompact' uses
-
--- | A span written in the source, of nothing else.
-plainAt :: Int -> Int -> Int -> Int -> SrcSpan
-plainAt f a b nth = (mkSpan (FileId f) a b) {spanNth = nth}
 
 putRare :: (Maybe MarkBox, Maybe (T.Text, T.Text), Maybe (Sp, [Item]), Maybe MathBox) -> Put
 putRare (a, b, c, d) = putMaybe putMarkBox a >> putMaybe (putPair putText putText) b >> putMaybe (putPair putSp (putList putItem)) c >> putMaybe putMathBox d

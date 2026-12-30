@@ -23,11 +23,12 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Leaf (..), Line (..))
 import Golem.Layout.Look (Look)
-import Golem.Layout.Paginate.Cache (getNoteId, getSrcSpan, putNoteId, putSrcSpan)
+import Golem.Layout.Paginate.Cache (getNoteId, getSourceNode, getSrcSpan, putNoteId, putSourceNode, putSrcSpan)
 import Golem.Layout.Table (SetCell (..), SetTable (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Resolve (SizeSource)
-import Golem.Syntax (FileId (..), SrcSpan (..))
+import Golem.Syntax (FileId (..), Made (..), SourceNode (..), SrcSpan (..))
+import Golem.Syntax.Span (Segment (..))
 import Golem.Typeset.Flow.Types (Composed (..), PartLine (..))
 import Golem.Typeset.GalleyCache
 import System.Directory (createDirectoryIfMissing, renameFile)
@@ -40,7 +41,7 @@ data Table = Table !Int !(Map.Map ByteString Int)
 emptyTable :: Table
 emptyTable = Table 0 Map.empty
 
-data W = W {wLooks :: !Table, wSizes :: !Table, wSites :: !Table, wTexts :: !Table, wSmall :: !Table}
+data W = W {wLooks :: !Table, wSizes :: !Table, wSites :: !Table, wTexts :: !Table, wSmall :: !Table, wNodes :: !Table}
 
 intern :: (W -> Table) -> (Table -> W -> W) -> ByteString -> State W Int
 intern field set k = do
@@ -87,6 +88,17 @@ raw b = nat (BS.length b) <> B.byteString b
 old :: Put -> B.Builder
 old = raw . bytesOf
 
+-- | A span: a part made is written by the codec of the galley, the nodes are a table.
+span' :: SrcSpan -> State W B.Builder
+span' x@(MkSrcSpan (FileId f) a b nth made orig node) = case made of
+  Unmade -> do
+    os <- maybe (pure mempty) (\ss -> (\bs -> nat (length ss) <> mconcat bs) <$> mapM seg ss) orig
+    n <- maybe (pure mempty) (fmap nat . intern wNodes (\t w -> w {wNodes = t}) . bytesOf . putSourceNode) node
+    pure (nat (maybe 0 (const 2) orig + maybe 0 (const 4) node) <> nat f <> nat a <> int (b - a) <> int nth <> os <> n)
+  _ -> pure (nat 1 <> old (putSrcSpan x))
+  where
+    seg (Segment k n s) = (\bs -> nat (fromEnum k) <> int n <> bs) <$> span' s
+
 -- | An item: 0 and a box, or the place of a glue or a penalty in its table plus one.
 item' :: Item -> State W ByteString
 item' = \case
@@ -96,16 +108,15 @@ item' = \case
     s <- size' (fst (bcSource c))
     st <- site' (leafSite (bcLeaf c))
     bases <- mapM look' (bcBaseLooks c)
-    let MkSrcSpan (FileId f) a b nth _ _ _ = snd (bcSource c)
-        plainSpan = bytesOf (putSrcSpan (snd (bcSource c))) == bytesOf (putSrcSpan (plainAt f a b nth))
-        edges = [bcProtrudeStart c, bcProtrudeEnd c, bcEdgeStart c, bcEdgeEnd c, bcPadStart c, bcPadEnd c]
+    src <- span' (snd (bcSource c))
+    let edges = [bcProtrudeStart c, bcProtrudeEnd c, bcEdgeStart c, bcEdgeEnd c, bcPadStart c, bcPadEnd c]
         hasEdges = any (/= 0) edges
         rare = (bcMark c, bcWarichu c, bcInner c, bcMath c)
         isRare = case rare of (Nothing, Nothing, Nothing, Nothing) -> False; _ -> True
-        flags = bit' 0 (bcExpandable c) + bit' 1 hasEdges + bit' 2 (not (null bases)) + bit' 3 plainSpan + bit' 4 isRare + bit' 5 (bcTag c /= 0)
+        flags = bit' 0 (bcExpandable c) + bit' 1 hasEdges + bit' 2 (not (null bases)) + bit' 4 isRare + bit' 5 (bcTag c /= 0)
     pure . build $
       nat 0 <> nat flags <> sp w <> nat t <> nat l <> nat s <> nat st <> int (leafIndex (bcLeaf c)) <> int (bcAt c)
-        <> (if plainSpan then nat f <> nat a <> nat (b - a) <> int nth else old (putSrcSpan (snd (bcSource c))))
+        <> src
         <> (if hasEdges then foldMap sp edges else mempty)
         <> (if null bases then mempty else nat (length bases) <> foldMap nat bases)
         <> (if bcTag c /= 0 then int (bcTag c) else mempty)
@@ -180,11 +191,11 @@ saveChapterFlowCompact cacheDir key (ChapterFlowCache s b t) = do
         ys <- mapM (\(i, (c, k)) -> (\x -> nat i <> x <> int k) <$> composed' c) b
         zs <- mapM (\(i, r) -> (nat i <>) <$> table' r) t
         pure (nat (length xs) <> mconcat xs <> nat (length ys) <> mconcat ys <> nat (length zs) <> mconcat zs)
-      (body, w) = runState act (W emptyTable emptyTable emptyTable emptyTable emptyTable)
+      (body, w) = runState act (W emptyTable emptyTable emptyTable emptyTable emptyTable emptyTable)
       table (Table n m) = nat n <> foldMap raw (Map.elems (Map.fromList [(i, k) | (k, i) <- Map.toList m]))
   _ <- try @IOException $ do
     createDirectoryIfMissing True dir
-    BL.writeFile (path <> ".tmp") (B.toLazyByteString (foldMap table [wLooks w, wSizes w, wSites w, wTexts w, wSmall w] <> body))
+    BL.writeFile (path <> ".tmp") (B.toLazyByteString (foldMap table [wLooks w, wSizes w, wSites w, wTexts w, wNodes w, wSmall w] <> body))
     renameFile (path <> ".tmp") path
   pure ()
 
@@ -246,10 +257,23 @@ rArray r = rNat >>= \n -> smallArrayFromListN n <$> rTimes n r
 run :: R a -> ByteString -> a
 run (R f) b = case f b 0 of (# a, _ #) -> a
 
-data T = T !(SmallArray Look) !(SmallArray SizeSource) !(SmallArray [Int]) !(SmallArray Text) !(SmallArray Item)
+data T = T !(SmallArray Look) !(SmallArray SizeSource) !(SmallArray [Int]) !(SmallArray Text) !(SmallArray SourceNode) !(SmallArray Item)
+
+rSpan :: SmallArray SourceNode -> R SrcSpan
+rSpan nodes =
+  rNat >>= \case
+    1 -> rOld getSrcSpan
+    flags -> do
+      f <- rNat
+      a <- rNat
+      len <- rInt
+      nth <- rInt
+      orig <- if testBit flags 1 then Just <$> rMany ((\k n x -> Segment (toEnum k) n x) <$> rNat <*> rInt <*> rSpan nodes) else pure Nothing
+      node <- if testBit flags 2 then (\i -> let !x = indexSmallArray nodes i in Just x) <$> rNat else pure Nothing
+      pure $! MkSrcSpan (FileId f) a (a + len) nth Unmade orig node
 
 rItem :: T -> R Item
-rItem (T looks sizes sites texts small) =
+rItem (T looks sizes sites texts nodes small) =
   rNat >>= \case
     0 -> do
       flags <- rNat
@@ -260,7 +284,7 @@ rItem (T looks sizes sites texts small) =
       st <- rNat
       li <- rInt
       at <- rInt
-      span' <- if testBit flags 3 then (\f a n k -> plainAt f a (a + n) k) <$> rNat <*> rNat <*> rNat <*> rInt else rOld getSrcSpan
+      src <- rSpan nodes
       (e1, e2, e3, e4, e5, e6) <- if testBit flags 1 then (,,,,,) <$> rSp <*> rSp <*> rSp <*> rSp <*> rSp <*> rSp else pure (0, 0, 0, 0, 0, 0)
       bases <- if testBit flags 2 then rMany (indexSmallArray looks <$> rNat) else pure []
       tag <- if testBit flags 5 then rInt else pure 0
@@ -269,7 +293,7 @@ rItem (T looks sizes sites texts small) =
           !lk = indexSmallArray looks l
           !sz = indexSmallArray sizes s
           !si = indexSmallArray sites st
-      pure $! Box w (BoxContent tx (testBit flags 0) e1 e2 tag lk e3 e4 bases e5 e6 (sz, span') mk (Leaf si li) at wa inn ma)
+      pure $! Box w (BoxContent tx (testBit flags 0) e1 e2 tag lk e3 e4 bases e5 e6 (sz, src) mk (Leaf si li) at wa inn ma)
     n -> pure $! indexSmallArray small (n - 1)
 
 rLine :: T -> SmallArray Item -> Int -> R (Int, Line)
@@ -341,8 +365,9 @@ loadChapterFlowCompact cacheDir key = do
       sizes <- table getSizeSource
       sites <- rArray (run (rMany rInt) <$> rRaw)
       texts <- rArray (TE.decodeUtf8 . BS.copy <$> rRaw)
+      nodes <- table getSourceNode
       small <- table getItem
-      let t = T looks sizes sites texts small
+      let t = T looks sizes sites texts nodes small
       s <- rMany ((,) <$> rNat <*> rComposed t)
       bs <- rMany ((\i c k -> (i, (c, k))) <$> rNat <*> rComposed t <*> rInt)
       tables <- rMany ((,) <$> rNat <*> rTable t)
