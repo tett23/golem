@@ -16851,22 +16851,90 @@ G07173 は dev でも prod でも警告であり、PDF を書くかどうかを�
 `golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]`、`golem import latex INPUT --output OUTPUT [--figure-alt FILE]`、`golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` は、Markdown（GFM と Zenn）、LaTeX、単体の TikZ を共通の中間表現と `.gm` 書き出し器で UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)）。
 `--dialect` の既定は `gfm` である。
 Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは未変換の印にして警告（G10100）を出す。
-LaTeX は `section`、`subsection`、`subsubsection`、`emph`、`textbf`、`textit`、`itemize`、`enumerate`、`description`、`verbatim`、`footnote`、`label`、`ref`、`tabular`（`l`、`c`、`r` 列と `booktabs`）、`amsmath`、`amssymb`、`unicode-math` の数式、`graphicx`（`\includegraphics`）、`hyperref`（`\href` と `\url`）、および `tikzpicture`、`tikzcd`、`axis` を変換し、プリアンブル（G10102）と未対応構文（G10100）は未変換の印にする。
+LaTeX は、次の節の範囲の命令と環境を変換し、ほかは未変換の印（G10100）にする。
 未変換の印は、変換できなかった箇所の原文を値として持つコマンドである（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
 
 - 文の中の命令はインラインの `[unconverted "\\term{ml}" source="main.tex:12:4"]` とし、前後の文を同じ段落のままにする。見出し、強調、脚注、表のセルの中でも同じである。
 - 段落の外の命令、環境、独立した数式はブロックの `@unconverted source="main.tex:20:1"` とし、直後のコードブロックに原文を置く。コードブロックの言語は、LaTeX と TikZ で `tex`、Zenn で `markdown` である。
 - 印の値は、改行を LF にそろえた原文と一致する。コードブロックの中の ```` ``` ```` で始まる行には、前に空白を一つ足して G10007 を出す。
 - `source` は `ファイル:行:桁` の形で、ファイルはコマンドに書いた相対パス、絶対パスならファイル名だけである。
-- document 環境の前は一つのブロックの印にする。`\end{document}` とその後の空白は印にせず、その後に空白のほかがあれば、そこも一つの印にする。
-- 行き先のラベルが印の中にだけある `\ref` も印にする。ラベルは、印の原文の `\label` の引数か、ほかの命令の引数として探す。
-- 項目の一部を落としたときは、落としたものと元の値を警告（G10103）に書く。`\section*` などの星印、`\includegraphics` の指定、`tabular` の縦の位置、縦罫、列の幅、列の間の指定、行の間隔がこれに当たる。`\hline` と `booktabs` の横罫は、Golem の表の罫線に任せ、警告しない。
+- document 環境の前は、読めた定義と取り出した値を除いて、出現の順に一つのブロックの印（G10102）にまとめる。残りが無ければ印を書かない。`\end{document}` とその後の空白は印にせず、その後に空白のほかがあれば、そこも一つの印にする。
+- 見出し、図、表、番号の付く式、定理のどれにも付かない `\label` は印にする。行き先のラベルが印の中にだけある `\ref` も印にする。ラベルは、印の原文の `\label` の引数か、ほかの命令の引数として探す。
+- 項目の一部を落としたときは、落としたものと元の値を警告（G10103）に書く。`\includegraphics` の指定、図表の置き場所、`tabular` の縦の位置、縦罫、列の幅、列の間の指定、行の間隔、`\hline` がこれに当たる。`booktabs` の横罫は、Golem の表の罫線に任せ、警告しない。
 
 LaTeX の文法は、どの UTF-8 の入力も最後まで読む。
 命令の名前には、pTeX と同じく仮名と漢字も含める。
 読めない一字はその字だけを印にし、次の字から読み直す。
 閉じない環境は、残りの全体を一つの印にする。
 GFM のほかの変換は、最後に、未変換の箇所の数、その命令などの種類の数、一部を落とした項目の数を標準エラー出力の一行に書く。
+
+#### LaTeX の範囲
+
+LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上の見本の原稿が使う命令と環境に、[root ADR 0666](adr/0666-manuscript-conversion.md) が変換する命令を加えたものである（[root ADR 0835](adr/0835-limit-latex-import-to-counted-commands.md)）。
+
+| LaTeX | Golem |
+| --- | --- |
+| `\chapter`、`\section`、`\subsection`、`\subsubsection` | 見出し。`\chapter` があればそれを階層 1 とし、なければ `\section` を階層 1 とする。星印があれば `@nonumber` と `@notoc` を付ける |
+| `\label`、`\ref` | 見出し、図、表、番号の付く式、定理の前の `@label` と、`[ref-number …]` |
+| `\cite`、`\bibliography` | `[cite …]`、`@bibliography`。省ける引数のある `\cite` は印にする |
+| `figure`、`\includegraphics`、`\caption` | `@figure` とキャプション。画像一つ、キャプション、ラベルのほかがあれば、環境ごと印にする |
+| `table`、`tabular`、`\caption` | 表と `@caption`。`tabular` 一つ、キャプション、ラベルのほかがあれば、環境ごと印にする |
+| `itemize`、`enumerate`、`description`、`verbatim` | リストとコードブロック |
+| `center`、`flushright` | 段落だけなら `@style body` の `align`。ほかの内容があれば、寄せを落として警告する |
+| `\emph`、`\textit`、`\textbf`、`\footnote`、`\href`、`\url`、`\verb` | 斜体、強調、注、リンク、コード |
+| `\\` | 強制改行。段落の中で、前と後ろに行があるときだけ書く |
+| `\ruby{漢字}{かんじ}` | `[ruby かんじ: 漢字]` |
+| `\tableofcontents`、`\newpage`、`\clearpage` | `@toc`、`@page-break`。続く改ページは一つにする |
+| `\input`、`\include` | 指すファイルの中身を、その位置に続ける |
+| `\newtheorem` で宣言した環境 | 宣言した名前の `@style` の段落。題があるか、段落スタイルに使えない名前なら、環境ごと印にする |
+| `equation`、`align` などの数式、`$…$`、`\[…\]`、`tikzpicture`、`tikzcd`、`axis` | 数式と図 |
+
+次の命令は、写さずに警告に書く。
+
+- `\centering`、`\noindent`、`\bibliographystyle`、`\pagestyle`、`\thispagestyle`、`\pagenumbering` は落とす（G10103）。
+- `\title`、`\author`、`\date` は、値を取り出す（G10104）。
+- `\documentclass` と `\usepackage` は、名前を書く（G10105）。
+- `\newtheorem` は、`style.toml` に足すスタイルの名前を書く（G10107）。
+
+ラベルの名前は、英大文字を小文字に、使えない字の続きを一つの `-` に変え、空なら `label` とし、同じ名前には `-2`、`-3` と番号を付ける。
+変えた名前は警告（G10106）に書く。
+
+#### LaTeX の定義とファイル
+
+LaTeX の取り込みは、入力、`\input` と `\include` の指すファイル、入力のフォルダーにある `.cls` と `.sty` から定義を読む。
+`.cls` と `.sty` は、`\documentclass`、`\usepackage`、`\LoadClass`、`\RequirePackage` が指すものだけを読み、読まなかった命令の名前をファイルごとに一つの警告（G10105）にまとめる。
+読んだ定義は、三つに分ける。
+
+- 差し込むだけのマクロは展開する。`\newcommand`、`\renewcommand`、`\providecommand`、`\newenvironment`、区切りのない引数の `\def` で定義され、中身が標準の命令、数式の命令、文字、引数、ほかの差し込むだけのマクロだけのものである。
+- 引数を内部の名前に入れるだけの定義は、呼び出しから値を取り出し、名前と値を警告（G10104）に書く。
+- ほかの定義は展開せず、呼び出しを印にする。グループか条件分岐の中の定義と、同じ名前で中身の違う定義も、ここに入る。
+
+展開した中身に変換できない箇所があれば、展開をやめ、呼び出しの全体を印にする。
+括弧のない引数のように、引数を読み切れない呼び出しも印にする。
+印の警告には、展開しない理由を書く。
+決まった写し方のある命令は、原稿が定義し直していても同じに写し、そのことを警告（G10105）に書く。
+変換した本文が使わなかった定義、既定値、引数も、警告に書く。
+
+読むのは、INPUT のフォルダーの中のふつうのファイルだけである。
+絶対パスと、`..` かシンボリックリンクでフォルダーの外に出るパスは、読まずに印にする。
+INPUT が `-` なら、ほかのファイルを読まない。
+警告と印の位置には、元のファイルの名前を書く。
+
+次の上限を超えると、上限の名前と位置を書いたエラー（G10108）で止まり、出力を書かない。
+
+| 上限 | 値 |
+| --- | --- |
+| 一つのファイル（INPUT を含む） | 4 MiB |
+| 読むファイルの数 | 1,000 |
+| 展開の深さ | 100 |
+| 展開の回数 | 100,000 |
+| 読んだファイルと展開した文字列の合計 | 16 MiB |
+
+毎晩の `latex-fuzz-nightly.yml` は、日ごとに変わる種で作った入力を、60 分まで変換して調べる。
+変換が落ちること、一つの入力が 10 秒か 2,048 MB を超えること、内容が `.gm` にも警告にも現れないことを不合格とする。
+プルリクエストの CI は、同じ検査を、決まった種で、入力の作り方ごとに 500 例動かす。
+
+#### 数式と図の書き出し
 
 三つのコマンドは、数式と図を次のとおりに書き出す（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 
