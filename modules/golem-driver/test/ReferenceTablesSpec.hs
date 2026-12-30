@@ -168,13 +168,13 @@ functionTests functions =
       sort names
         @?= sort
           [ prefix file <> name
-            | (file, source) <- preludeModules,
-              line <- T.lines source,
-              Just declaration <- [T.stripPrefix "pub " line],
-              let name = case T.words declaration of
-                    keyword : n : _ | keyword `elem` ["data", "type"] -> n
-                    n : _ -> n
-                    [] -> ""
+          | (file, source) <- preludeModules,
+            line <- T.lines source,
+            Just declaration <- [T.stripPrefix "pub " line],
+            let name = case T.words declaration of
+                  keyword : n : _ | keyword `elem` ["data", "type"] -> n
+                  n : _ -> n
+                  [] -> ""
           ]
       -- the modules that a file imports as golem::<module>
       Set.fromList (map (T.takeWhile (/= '_')) names)
