@@ -34,7 +34,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (guard)
 import Data.Char (digitToInt, isDigit, isSpace)
 import Data.List (sort)
-import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -124,7 +124,7 @@ skipArgumentSpace = go False
 -- | What follows a @\\verb@ whose name was read, when it ends on its line.
 readVerb :: Text -> Maybe Text
 readVerb t = do
-  (delimiter, rest) <- T.uncons (maybe t id (T.stripPrefix "*" t))
+  (delimiter, rest) <- T.uncons (fromMaybe t (T.stripPrefix "*" t))
   guard (not (isSpace delimiter))
   let after = T.dropWhile (\c -> c /= delimiter && c `notElem` ("\r\n" :: String)) rest
   (c, end) <- T.uncons after
@@ -187,12 +187,12 @@ readDefinition at word after = case word of
   "let" -> do
     (name, rest) <- bareName at (skipArgumentSpace after)
     let value = skipArgumentSpace rest
-    (_, _, end) <- nextLexeme at (skipArgumentSpace (maybe value id (T.stripPrefix "=" value)))
+    (_, _, end) <- nextLexeme at (skipArgumentSpace (fromMaybe value (T.stripPrefix "=" value)))
     pure (Definition name False 0 Nothing "" "" other, end)
   _ -> Nothing
   where
     other = Just ("`\\" <> word <> "` で定義されています")
-    starless = skipArgumentSpace (maybe after id (T.stripPrefix "*" (skipArgumentSpace after)))
+    starless = skipArgumentSpace (fromMaybe after (T.stripPrefix "*" (skipArgumentSpace after)))
 
     command problem = do
       (name, rest) <- (bracedName =<< readGroup starless) <|> bareName at starless

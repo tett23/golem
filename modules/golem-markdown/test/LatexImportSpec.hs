@@ -235,6 +235,9 @@ latexImportTests fuzzing =
         assertBool (show (reasons "G10104" r)) (any ("山田" `T.isInfixOf`) (reasons "G10104" r))
         assertBool (show (reasons "G10105" r)) (any ("`\\hoge`" `T.isInfixOf`) (reasons "G10105" r))
         assertBool (show (reasons "G10105" r)) (any ("`jsreport`" `T.isInfixOf`) (reasons "G10105" r)),
+      testCase "root ADR 0835: a package after an end of a document that did not begin is in a warning" $
+        forM_ [("the input", importText "\\end{document}\n\\usepackage{lab}\n"), ("an input of it", importWith (texFiles [("a.tex", "\\end{document}\n\\usepackage{lab}\n")]) "\\input{a}\n")] $ \(name, r) ->
+          assertBool (name <> show (reasons "G10105" r)) (any ("`lab`" `T.isInfixOf`) (reasons "G10105" r)),
       testCase "root ADR 0835: an input file that is not UTF-8 is G10001 in that file" $ do
         let r = importWith (Map.fromList [("a.tex", LatexFile (BS.pack [0x61, 0xff]))]) "\\input{a}\n"
         (liSource r, codes r) @?= (Nothing, ["G10001"])
@@ -257,6 +260,9 @@ latexImportTests fuzzing =
         -- a short caption has nothing to be written as, and the figure stays
         gm "\\begin{figure}\\includegraphics{a.pdf}\\caption[短]{長}\\end{figure}\n" @?= "@figure a.pdf alt=\"\"\n  [unconverted \"\\\\caption[短\\]{長}\" source=\"main.tex:1:38\"]\n"
         length (reasons "G10100" (importText "\\begin{figure}\\includegraphics{a.pdf}\\includegraphics{b.pdf}\\end{figure}\n")) @?= 1,
+      testCase "root ADR 0835: characters that are no column are in the warning as they are written" $ do
+        let r = importText "\\begin{tabular}{甲乙l@{丙}r}\n1 & 2\n\\end{tabular}\n"
+        assertBool (show (reasons "G10103" r)) (any ("`甲乙`、`@{丙}`" `T.isInfixOf`) (reasons "G10103" r)),
       testCase "root ADR 0835: citations and the bibliography" $ do
         gm "甲\\cite{knuth84, lamport:94}。\n\n\\bibliographystyle{junsrt}\n\\bibliography{refs}\n" @?= "甲[cite knuth84 \"lamport:94\"]。\n\n@bibliography\n"
         gm "甲\\cite[p.~5]{a}乙\n" @?= "甲[unconverted \"\\\\cite[p.~5\\]{a}\" source=\"main.tex:1:2\"]乙\n",

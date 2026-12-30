@@ -36,7 +36,7 @@ module Golem.Markdown.LaTeX.Expand
   )
 where
 
-import Control.Monad (forM_, unless, when)
+import Control.Monad (forM_, unless, when, (<=<))
 import Control.Monad.Except (ExceptT, runExceptT, throwError)
 import Control.Monad.State.Strict (StateT, execStateT, get, gets, lift, modify')
 import Data.ByteString (ByteString)
@@ -206,7 +206,12 @@ collect env file text = do
               same end
           | word == "verb", Just end <- readVerb rest = same end
           | word == "begin", Just (name, after) <- readEnvironmentName rest = begin name after
-          | word == "end", Just (name, after) <- readEnvironmentName rest = if name == "document" then pure unread else go at (Open groups conditions (max 0 (environments - 1))) unread after
+          | word == "end",
+            Just ("document", after) <- readEnvironmentName rest = do
+              -- the text goes on after an end of a document that did not begin, as 'walk' reads it
+              ends <- if file == 0 then gets msHasDocument else pure False
+              if ends then pure unread else same after
+          | word == "end", Just (_, after) <- readEnvironmentName rest = go at (Open groups conditions (max 0 (environments - 1))) unread after
           | word `elem` ["begingroup", "bgroup"] = go at (Open (groups + 1) conditions environments) unread rest
           | word `elem` ["endgroup", "egroup"] = go at (Open (max 0 (groups - 1)) conditions environments) unread rest
           | word == "makeatletter" = go True open unread rest
@@ -251,7 +256,7 @@ collect env file text = do
           fetch (collectReader env) own file range (pure <$> pathWithin path) >>= \case
             Left why -> pure (Just why)
             Right child -> do
-              content <- gets ((fileText =<<) . IntMap.lookup child . msFiles)
+              content <- gets (fileText <=< IntMap.lookup child . msFiles)
               seen <- gets (Set.member child . msStyles)
               modify' $ \m -> m {msStyles = Set.insert child (msStyles m)}
               case content of
