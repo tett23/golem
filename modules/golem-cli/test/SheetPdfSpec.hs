@@ -146,7 +146,7 @@ sheetPdfTests =
           _ <- answer client second >>= built
           assertBool "files of the earlier request" (not (null files))
           tree (root </> "first") >>= (@?= files)
-          sort <$> listDirectory (root </> "second") >>= (@?= ["layout-map.json", "sheet.pdf"]),
+          listDirectory (root </> "second") >>= (@?= ["layout-map.json", "sheet.pdf"]) . sort,
       testCase "root ADR 0830 I7, I9: 30 pages together are laid out together, also when they have grown to 31, and 31 are not" $ do
         -- a.gm ends in the middle of its last page, where b.gm starts
         withBook (pair 29) $ \root -> do
@@ -161,13 +161,13 @@ sheetPdfTests =
             change client root "b.gm" (linesOf 9)
             grown <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             (textAt ["pageNumbers"] grown, textAt ["position"] grown) @?= (Just "provisional", Just "current")
-            length <$> pagesOf (outDir root </> "layout-map.json") >>= (@?= 2)
+            pagesOf (outDir root </> "layout-map.json") >>= (@?= 2) . length
         withBook (pair 30) $ \root -> do
           _ <- buildWhole root
           inServer root $ \client -> do
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             (textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just "current", Just "provisional")
-            length <$> pagesOf (outDir root </> "layout-map.json") >>= (@?= 1)
+            pagesOf (outDir root </> "layout-map.json") >>= (@?= 1) . length
     ]
   where
     pair pages = [("a.gm", linesOf (10 * (pages - 1) + 5)), ("b.gm", linesOf 3)]
@@ -260,7 +260,7 @@ samePages what expected got = do
 
 -- | Whether a run has a place in a sheet.
 ofSheet :: FilePath -> J.Value -> Bool
-ofSheet sheet run = or [at ["file"] s == Just (J.String (T.pack sheet)) | Just (J.Array ss) <- [at ["sources"] run], at ["role"] run /= Just "generated", s <- toList ss]
+ofSheet sheet run = or [at ["file"] s == Just (J.String (T.pack sheet)) | at ["role"] run /= Just "generated", Just (J.Array ss) <- [at ["sources"] run], s <- toList ss]
 
 valuesOf :: FilePath -> IO J.Value
 valuesOf root = readJson (valuesPath root)
