@@ -231,6 +231,11 @@
 = [strong: ラベルと相互参照]
   見出しや図版に [code: @label] で付けた名前と、その名前で番号、題、ページを引くことです。[index reading=そうごさんしょう: 相互参照]
   第[ref-number markup]章「[ref-title markup]」。
+= [strong: チャネル]
+  章のファイルをまたいで、番号、題、ページ番号や一覧の項目を受け渡す、Golem の仕組みです。[index reading=ちゃねる: チャネル]
+  相互参照、目次、注、索引、参考文献が使います。プラグインは、用語集のような独自の一覧のためのチャネルを足せます。
+  画像の透明度を表す「アルファのチャンネル」とは別のものです。
+  「[ref-title cross-references]」（[ref-page cross-references] ページ）、「[ref-title toc-index]」（[ref-page toc-index] ページ）、第[ref-number plugins]章「[ref-title plugins]」。
 = [strong: 散文スロット]
   段落の中のコマンドで、[code: :] の後に書く本文の部分です。[index reading=さんぶんすろっと: 散文スロット]
   エラーのメッセージに出てくる言葉です。

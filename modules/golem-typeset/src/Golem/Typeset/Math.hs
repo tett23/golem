@@ -6,6 +6,7 @@ The math glyphs and OpenType @MATH@ table come from the Latin face of the
 -}
 module Golem.Typeset.Math
   ( mathFontOf,
+    mathTableDiagnostics,
     inlineMathBoxOf,
     mathMetricsEm,
     mathSlotKey,
@@ -21,7 +22,7 @@ module Golem.Typeset.Math
 where
 
 import Data.Char (isAscii, isDigit)
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -31,6 +32,8 @@ import Golem.Font
 import Golem.Layout.KnuthPlass (MathBox (..))
 import Golem.Math.Layout
 import Golem.Math.Syntax (Node (NText), mathExprToNodes, mathExprToTex)
+import Golem.Project.Style.Types (Style)
+import Golem.Syntax (Diagnostic, FileId, Severity (Error), diagnostic, mkSpan)
 import Golem.Typeset.Fonts
 
 -- | The math font, if the role @math@ has a Latin face with an OpenType @MATH@ table.
@@ -70,6 +73,14 @@ mathFontOf fonts role = do
         mfKern = \g corner h -> em (mtKern table g corner (round (h * fromIntegral upem))),
         mfText = textGlyphs
       }
+
+-- | G08801 (root ADR 0640): the font of math has no OpenType @MATH@ table.
+mathTableDiagnostics :: FileId -> Style -> LoadedFonts -> [Diagnostic]
+mathTableDiagnostics fid style fonts =
+  [ diagnostic "G08801" Error (mkSpan fid 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"
+  | isJust (lfFontOf fonts 0),
+    isNothing (mathFontOf fonts (bodyRole style))
+  ]
 
 -- | Slot key carrying an index into 'Unit.uMathBoxes' (root ADR 0761).
 mathSlotKey :: Int -> Text

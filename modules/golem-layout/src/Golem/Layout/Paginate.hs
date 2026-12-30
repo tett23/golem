@@ -51,6 +51,8 @@ module Golem.Layout.Paginate
     paginateHardPrefixesBalanced,
     paginateHardPrefixesOpt,
     paginateHardPrefixesOptCached,
+    GridRoundCache,
+    paginateGridRound,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -67,7 +69,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -75,6 +77,7 @@ import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
+import Golem.Layout.Paginate.BeforeSwitch
 import Golem.Layout.Paginate.BookParts (flattenBookParts, flowSlotIds, placeBookPart)
 import Golem.Layout.Paginate.Cache (PaginateCheckpoint, placeAllWithCache)
 import Golem.Layout.Paginate.Decide
@@ -222,12 +225,66 @@ paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separat
           intervals = splitIntervals base flows
           goIntervals stAcc sfAcc [] = (stAcc, sfAcc)
           goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) =
-            let winner = solveGridInterval env optCfg hasMore stAcc ivFlows
-                sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
-                (stAcc', _, _) = dpState winner
+            let (stAcc', sfAcc') = solveGridIntervalFrom env optCfg stAcc sfAcc (ivFlows, hasMore)
              in goIntervals stAcc' sfAcc' moreIvs
           (_, shortfalls) = goIntervals (initialState env) Map.empty intervals
        in paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+
+{- | In-memory pagination of one S2 round on a grid without wrap-around
+frames. The key holds every non-flow input; the avoid function is empty.
+-}
+data GridRoundKey = GridRoundKey !PageOptConfig !Bool !PageBreaking !(Map Int (Int, SrcSpan)) !(Set SrcSpan) !Int !Int !ColumnSet !Int
+  deriving stock (Eq)
+
+data GridRoundCache = GridRoundCache !GridRoundKey ![Flow] [PageOut] [GridInterval]
+
+data GridInterval = GridInterval !([Flow], Bool) !St !(Map Int Int)
+
+{- | Reuse the whole pagination on an exact match. Otherwise reuse the
+prefix of equal DP intervals, each with the same incoming state because
+all earlier intervals matched. The final placement still runs over the
+whole flow in that case.
+-}
+paginateGridRound :: Maybe GridRoundCache -> PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> ([PageOut], GridRoundCache)
+paginateGridRound old optCfg balance breaking hard held maxLines separatorLines base capacity flows =
+  case old of
+    Just memo@(GridRoundCache oldKey oldFlows pages _)
+      | oldKey == key && oldFlows == flows -> (pages, memo)
+    _ ->
+      let oldCheckpoints = case old of
+            Just (GridRoundCache oldKey _ _ cps) | oldKey == key -> cps
+            _ -> []
+          prefix = takeCommon intervals oldCheckpoints
+          (start, shortfalls) = case listToMaybe (reverse prefix) of
+            Just (GridInterval _ st sf) -> (st, sf)
+            Nothing -> (initialState env, Map.empty)
+          fresh = drop 1 (scanl solve (GridInterval ([], False) start shortfalls) (drop (length prefix) intervals))
+          checkpoints = prefix <> fresh
+          finalShortfalls = case listToMaybe (reverse fresh) of
+            Just (GridInterval _ _ sf) -> sf
+            Nothing -> shortfalls
+          pages = paginateHardPrefixesBalancedWith finalShortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+       in (pages, GridRoundCache key flows pages checkpoints)
+  where
+    key = GridRoundKey optCfg balance breaking hard held maxLines separatorLines base capacity
+    avoid _ _ _ _ = []
+    env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+    intervals
+      | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
+      | otherwise = splitIntervals base flows
+    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _) : rest)
+      | input == previous = checkpoint : takeCommon inputs rest
+    takeCommon _ _ = []
+    solve (GridInterval _ st sf) input =
+      let (st', sf') = solveGridIntervalFrom env optCfg st sf input
+       in GridInterval input st' sf'
+
+solveGridIntervalFrom :: Env -> PageOptConfig -> St -> Map Int Int -> ([Flow], Bool) -> (St, Map Int Int)
+solveGridIntervalFrom env optCfg st sf (ivFlows, hasMore) =
+  let winner = solveGridInterval env optCfg hasMore st ivFlows
+      sf' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sf (dpShortfallsRev winner)
+      (st', _, _) = dpState winner
+   in (st', sf')
 
 pageGroupKey :: PageOutAt pos -> (Int, pos)
 pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))
@@ -377,7 +434,7 @@ samePagesAfter env target a@(Placed m _ _) b@(Placed n _ _) = onward (catchUp a)
        in ( takeWhile ((> target) . pageGroupKey) (sDone st),
             if null flows
               then Nothing
-              else Just ((sPage st, sColumn st, sUsed st, sNoteLines st), sBlank st, sNeed st, sDeferred st, sPendingNotes st, sBreaks st, sUnmet st)
+              else Just ((sPage st, sColumn st, sUsed st, sNoteLines st), sBlank st, sBeforeSwitch st, sNeed st, sDeferred st, sPendingNotes st, sBreaks st, sUnmet st)
           )
 
 tryBalanceGrid :: Env -> (Int, Int) -> [PageOut] -> Placed -> St -> [Flow] -> Int -> Maybe [PageOut]
@@ -490,7 +547,10 @@ step env st f rest = case f of
   -- the space between paragraphs is not the flow a no-break waits for;
   -- need-lines is judged before it, the space not counted (golem-layout ADR 0027)
   -- nor the spaces before it, written after the block before (golem-layout ADR 0043)
-  FSpace n -> placeSpace env (needBeforeSpaces env (applyBreaks env st)) n
+  FSpace n
+    -- the spaces before a switch from a set of one column are held until it (root ADR 0819)
+    | csColumns (sSet st) == 1 && switchAhead rest -> let st1 = needBeforeSpaces env (applyBreaks env st) in st1 {sBeforeSwitch = sBeforeSwitch st1 + max 0 n}
+    | otherwise -> placeSpace env (needBeforeSpaces env (applyBreaks env st)) n
   _ ->
     let -- the breaks first: going on to the next page places the figures waiting, and this one may not wait;
         -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
@@ -499,7 +559,10 @@ step env st f rest = case f of
         -- a figure that waits takes neither the need-lines nor the blank lines before it (golem-layout ADR 0026)
         st1
           | waiting = checkNoBreak (place env stB f rest)
-          | otherwise = checkNoBreak (placeFlow env (placeBlank env (needBefore env stB (f : rest)) f rest) f rest)
+          | otherwise = checkNoBreak (placeFlow env (spaceBefore (needBefore env stB (f : rest))) f rest)
+        spaceBefore s = case switchedSet f of
+          Just set | csColumns (sSet s) == 1 && (sBeforeSwitch s > 0 || any ((> 0) . snd) (sBlank s)) -> spaceBeforeSwitch env s set rest
+          _ -> placeBlank env s f rest
         deferred = case f of
           FFigure i _ _ _ -> any (\case FFigure j _ _ _ -> i == j; _ -> False) (sDeferred st1)
           FSplitFigure {} -> f `elem` sDeferred st1
@@ -608,22 +671,6 @@ isHeadingFlow = \case
   FRuled {frBody = RuledHeading {}} -> True
   _ -> False
 
--- | The flows that place nothing of their own: the breaks, the controls of page breaks, the blank lines and the spaces.
-waitsFor :: Flow -> Bool
-waitsFor = \case
-  FBookPart _ _ _ _ body -> all waitsFor body
-  FBreak _ -> True
-  FSection {} -> True
-  FNoBreak _ -> True
-  FNoBreakLines {} -> True
-  FKeepNext {} -> True
-  FNeedLines _ _ -> True
-  FAdjustLines _ _ -> True
-  FMaster _ -> True
-  FBlank _ _ -> True
-  FSpace _ -> True
-  _ -> False
-
 {- | The blank lines go in the column of the first part of what follows;
 at the top of a column they are dropped and recorded, never cut
 (docs/adr ADR 0046). A heading at a recto starts its page first. The
@@ -646,6 +693,33 @@ placeBlank env st0 f rest = case sBlank st0 of
      in if sUsed st2 == top st2
           then foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') st2 {sBlank = []} blanks
           else st2 {sUsed = sUsed st2 + total, sBlank = []}
+
+{- | The spaces between the block before a switch from a set of one column
+and the block after it (root ADR 0819), placed before the switch: across
+the page, when they and the first part of the block after them fit the
+columns of the set; else dropped, the set starting on the next page. At the
+top of a column, and where a page break is before the block, they are
+dropped, and the set starts there. The figures sent on and the continued
+notes go before the switch, as before one without spaces.
+-}
+spaceBeforeSwitch :: Env -> St -> ColumnSet -> [Flow] -> St
+spaceBeforeSwitch env st0 set rest
+  | breakAfterSwitch (csColumns set) rest || sUsed st == top st = dropped st
+  | needed <= free here started = st {sUsed = sUsed st + total}
+  | otherwise = dropped (nextPage env st)
+  where
+    st = flushDeferred env st0 {sBlank = [], sBeforeSwitch = 0}
+    here = env {envCapacity = sCapacity st}
+    capacity = envCapacity here
+    total = foldl' (\a n -> min capacity (a + max 0 (min capacity n))) 0 (sBeforeSwitch st0 : map snd (sBlank st0))
+    dropped s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st0)
+    -- without the height the columns are balanced to, which holds the body only (root ADR 0654)
+    started = startSet here st {sBalanceHeight = Nothing} set (sUsed st + total)
+    needed = max 1 $ case firstBlockAfter rest of
+      OneLine -> 1
+      -- a term with the first part of its definition
+      FirstPartOf (FDefTerm ls : more) -> needIn here started (termNeed ls) (nextNeed here more)
+      FirstPartOf flows -> needIn here started mempty (nextNeed here flows)
 
 {- | A need-lines beyond the grid lines of the column is unmet and goes to
 the next column; any other goes on until its lines are free or the
@@ -799,6 +873,8 @@ applyBreakKind env st = \case
 
 breakPage :: Env -> St -> St
 breakPage env st
+  -- a set of columns started below lines of the page is empty, its page is not (root ADR 0819)
+  | top st > 0 = nextPage env st
   -- the page is closed even when empty; an empty page is blank
   | isEmpty st && sColumn st == 0 && not (afterPageFigure st) = blankPage env st
   -- the page after a turned figure is already a new page (golem-driver ADR 0039)
@@ -878,7 +954,7 @@ place env st f rest = case f of
           SpotUnplaced -> placeLines env defaultKeep (addUnmet (UnplacedBlock i) kept) False beside
   FBreak k -> st {sBreaks = sBreaks st <> [PendingBreak k]}
   FSection of_ k -> st {sBreaks = sBreaks st <> [PendingStart of_ k]}
-  FCode g caption first cont ls -> placeCode env st (g, caption, first, cont) True ls
+  FCode g caption first kp cont ls -> placeCode env st (g, caption, first, kp, cont) True ls
   FSwitchColumns set -> switchColumns env st set
   -- the set of columns stays up to the next one, and the index goes back to it (root ADR 0717)
   FSetColumns _ set -> (switchColumns env st set) {sOuter = set {csFirstLine = 0}}
@@ -925,12 +1001,16 @@ switchColumns env st set =
         then startSet env st1 set (sUsed st1)
         else (nextPage env st1) {sSet = set {csFirstLine = 0}}
 
-{- | A code block: as many rows as their grid lines fit in the column, the
-rest in the next column; at least one row in an empty column (golem-driver ADR 0017).
-The first part has its caption and its first rows; a part before the
-last has a row for the text that it continues (golem-driver ADR 0023).
+-- | How a code block is placed: its geometry, the grid lines of its caption, 'fcFirst', 'fcKeep' and 'fcContinued'.
+type CodeLook = (CodeGeometry, Int, Int, Keep, Bool)
+
+{- | A code block: as many rows as their grid lines fit in the column and
+its keep lets it (root ADR 0811), the rest in the next column; at least one
+row in an empty column (golem-driver ADR 0017). The first part has its
+caption and the rows of its file name; a part before the last has a row for
+the text that it continues (golem-driver ADR 0023).
 -}
-placeCode :: Env -> St -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> St
+placeCode :: Env -> St -> CodeLook -> Bool -> [LineBox] -> St
 placeCode env st0 c isFirst ls = placeCodeFrom env st0 (maybe 0 lbId (listToMaybe ls)) c isFirst ls
 
 {- | 'placeCode' of a code block by the id of its first row: a part ends
@@ -939,52 +1019,64 @@ the next part is placed past it in the column (root ADR 0456). An empty
 column that the least part fits without the frames, but past them not,
 leaves the code block out.
 -}
-placeCodeFrom :: Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> St
+placeCodeFrom :: Env -> St -> Int -> CodeLook -> Bool -> [LineBox] -> St
 placeCodeFrom env st ident c isFirst ls = either undefined id (placeCodeFromStep Nothing env st ident c isFirst ls)
 
-placeCodeFromStep :: Maybe Int -> Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> Either (St, Bool, [LineBox]) St
-placeCodeFromStep _ _ st _ _ _ [] = Right st
-placeCodeFromStep targetP env st ident c@(g, cap0, first, cont) isFirst ls =
-  let len = length ls
-      captionRows = if isFirst then cap0 else 0
-      least = if isFirst then min len (max 1 first) else 1
-      spanOf j = captionRows + codeSpan g (j + (if cont && j < len then 1 else 0))
-      areas = avoidHere env st ident
-      -- the areas of the frames that end the room of the column before its end
-      cutsRoom s = [a | (a, b) <- areas, b > sUsed s, a < sUsed s + free env s]
-      room = minimum (free env st : [max 0 (a - sUsed st) | a <- cutsRoom st])
-      k0 = length (takeWhile (\j -> headingNeed env st (spanOf j) (take j ls) <= room) [1 .. len])
-      stepCol s nextFirst nextLs =
-        let s' = nextColumn env s
-         in case targetP of
-              Just tp | sPage s' > tp -> Left (s', nextFirst, nextLs)
-              _ -> placeCodeFromStep targetP env s' ident c nextFirst nextLs
-      put k =
-        let (part, rest) = splitAt k ls
-            n = spanOf k
-            l0 = maybe 0 lbId (listToMaybe part)
-            st1
-              | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
-              | otherwise = (putBlock env st n part) {sSlots = (sUsed st, SCode l0 k n) : sSlots st, sHeadingOnly = False}
-         in -- the next part past the frame in the column, or in the next column
-            if null rest
-              then Right st1
-              else
-                if null (cutsRoom st1)
-                  then stepCol st1 False rest
-                  else placeCodeFromStep targetP env st1 ident c False rest
-   in if k0 >= least
-        then put k0
-        else
-          if null (cutsRoom st)
-            then if isEmpty st then put least else stepCol st isFirst ls
-            else case spotOf env st ident (spanOf least) of
-              SpotAt v
-                | v /= sUsed st -> placeCodeFromStep targetP env st {sUsed = v} ident c isFirst ls
-                -- an empty column that it does not fit even without the frames
-                | otherwise -> put least
-              SpotUnplaced -> Right (addUnmet (UnplacedBlock ident) st)
-              SpotNone -> stepCol st isFirst ls
+placeCodeFromStep :: Maybe Int -> Env -> St -> Int -> CodeLook -> Bool -> [LineBox] -> Either (St, Bool, [LineBox]) St
+placeCodeFromStep targetP env st0 ident (g, cap0, first, kp, cont) = go False st0
+  where
+    stepCol s isFirst ls =
+      let s' = nextColumn env s
+       in case targetP of
+            Just tp | sPage s' > tp -> Left (s', isFirst, ls)
+            _ -> go False s' isFirst ls
+    -- the areas of the frames that end the room of the column before its end
+    cutsRoom s = [a | (a, b) <- avoidHere env s ident, b > sUsed s, a < sUsed s + free env s]
+    -- @unkept@: no place of the column, empty or with only headings, holds a part of the keep of the block,
+    -- so its rows are placed there as many as fit (root ADR 0811)
+    go _ st _ [] = Right st
+    go unkept st isFirst ls
+      | kept > 0 = put kept
+      | not unkept && (isEmpty st || sHeadingOnly st) = case spotOf env st ident (spanOf wanted) of
+          SpotAt v | v /= sUsed st && keptAt (st {sUsed = v}) > 0 -> go False (st {sUsed = v}) isFirst ls
+          _ -> go True st isFirst ls
+      | unkept && fits >= least = put fits
+      | null (cutsRoom st) = if unkept && isEmpty st then put least else stepCol st isFirst ls
+      | otherwise = case spotOf env st ident (spanOf (if unkept then least else wanted)) of
+          SpotAt v
+            | v /= sUsed st -> go unkept (st {sUsed = v}) isFirst ls
+            -- an empty column that it does not fit even without the frames
+            | unkept || wanted == least -> put least
+            | otherwise -> stepCol st isFirst ls
+          SpotUnplaced -> Right (addUnmet (UnplacedBlock ident) st)
+          SpotNone -> stepCol st isFirst ls
+      where
+        len = length ls
+        captionRows = if isFirst then cap0 else 0
+        least = codeLeast first isFirst len
+        wanted = codeFirstRows kp isFirst least len
+        spanOf j = captionRows + codeSpan g (j + (if cont && j < len then 1 else 0))
+        fitsAt s =
+          let room = minimum (free env s : [max 0 (a - sUsed s) | a <- cutsRoom s])
+           in length (takeWhile (\j -> headingNeed env s (spanOf j) (take j ls) <= room) [1 .. len])
+        keptAt = codeRowsKept kp isFirst least len . fitsAt
+        fits = fitsAt st
+        kept = codeRowsKept kp isFirst least len fits
+        put k =
+          let (part, rest) = splitAt k ls
+              n = spanOf k
+              l0 = maybe 0 lbId (listToMaybe part)
+              placed
+                | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
+                | otherwise = (putBlock env st n part) {sSlots = (sUsed st, SCode l0 k n) : sSlots st, sHeadingOnly = False}
+              st1 = if shortCodePart kp isFirst len k then addUnmet (ShortCodePart ident) placed else placed
+           in if null rest
+                then Right st1
+                else
+                  -- the next part past the frame in the column, or in the next column
+                  if null (cutsRoom st1)
+                    then stepCol st1 False rest
+                    else go False st1 False rest
 
 {- | Lines of one paragraph; orphans and widows are moved, by the keep of
 the paragraph (docs/adr/0261). A paragraph of keep-all-lines that its
@@ -1411,7 +1503,7 @@ data ResumeGrid
   = RFlow !Flow
   | RLines !Int !Keep !Bool ![LineBox]
   | RStanza !Int !Keep !Bool ![[LineBox]]
-  | RCode !Int !(CodeGeometry, Int, Int, Bool) !Bool ![LineBox]
+  | RCode !Int !CodeLook !Bool ![LineBox]
   deriving stock (Eq, Show)
 
 data ResumeGridKey
@@ -1452,6 +1544,7 @@ data DPKeyGrid = DPKeyGrid
     dpgAdjust :: !Int,
     dpgNoBreak :: ![(Unmet, Int, Int, Int, (Int, Bool))],
     dpgBlank :: ![(SrcSpan, Int)],
+    dpgBeforeSwitch :: !Int,
     dpgSeen :: !Bool,
     dpgLastDeferred :: !Bool,
     dpgHeadingOnly :: !Bool,
@@ -1487,6 +1580,7 @@ dpKeyGrid balSpreads leftSpread st remItems =
       dpgAdjust = sAdjust st,
       dpgNoBreak = sNoBreak st,
       dpgBlank = sBlank st,
+      dpgBeforeSwitch = sBeforeSwitch st,
       dpgSeen = sSeen st,
       dpgLastDeferred = sLastDeferred st,
       dpgHeadingOnly = sHeadingOnly st,
@@ -1503,7 +1597,7 @@ dpKeyGrid balSpreads leftSpread st remItems =
 solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
 solveGridInterval env optCfg hasMore initSt ivFlows =
   let initItems = map RFlow ivFlows
-      initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
+      initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
    in solveInterval 64 expand initNode
   where
     shortfall = pocShortfall optCfg
@@ -1521,33 +1615,38 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
                 newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- reverse (sUnmet st1)]
+                -- the controls waiting on the page closed are met on it or not at all: one parted there from the
+                -- flow after it is recorded only with the next page, and is a diagnostic of this one
+                unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
-                maxP = maximum (0 : map poNumber newPages)
-                emptyCost =
-                  if finished
-                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
-                    else sum [e * e | (_, e) <- empties]
+                maxP = lastFilledPage newPages
                 pageNums = IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
-                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                pageCountAdded = length pageNums
+                (leftSpread', closedCost, pendingCost) =
+                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
+                -- One step can close the first column of the next page.
+                -- The rest of that page must not add to the count again.
+                lastClosed = maybe 0 poNumber (listToMaybe prevHead)
+                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
                 stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
                     { dpKey = dpKeyGrid balSpreads leftSpread' stClean rem1,
                       dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
+                      dpCost = dpCost node + figCost + closedCost,
+                      dpPendingCost = pendingCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = reverse newPages <> dpOutRev node
                     }
-             in (finished, unmets, node')
+                -- the rules drawn, that waiting to be drawn too
+                drawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]]
+             in (finished, (unmets, drawn, [f | RFlow f <- rem1]), node')
           accountPage (origMap, accCost) c =
             let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
                 m2 = foldl' dropUnplaced m1 (poUnmet c)
@@ -1563,14 +1662,19 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
-          (fin0, unmet0, node0) = runWith 0
+          -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
+          -- the layout places it within d, so it has to fit there
+          holdsPlaced d = sColumn st0 == 0 && isNothing (sJoin st0) && sUsed st0 <= bodyMax env st0 {sPageShortfall = Map.singleton p d}
+          (fin0, (unmet0, rules0, _), node0) = runWith 0
           candidates =
             (fin0, node0)
               : [ (finD, nodeD)
                 | d <- shortfallsToTry shortfall node fin0 node0,
-                  let (finD, unmetD, nodeD) = runWith d,
+                  holdsPlaced d,
+                  let (finD, (unmetD, rulesD, leftD), nodeD) = runWith d,
                   dpPages nodeD > dpPages node,
-                  all (`elem` unmet0) unmetD
+                  all (`elem` unmet0) unmetD,
+                  not (losesRule rules0 rulesD leftD)
                 ]
           fins = [n | (True, n) <- candidates]
           conts = [n | (False, n) <- candidates]
@@ -1617,27 +1721,22 @@ stepOnePageGrid env hasMore targetP = go
                  in Left (stChecked, RCode ident c isFirst' ls' : rest)
               Right st' -> finishFlow st'
             RFlow f -> case f of
-              FParagraph kp ls ->
-                let stB = applyBreaks env' st
-                 in if sPage stB > targetP
-                      then Left (stB, item : rest)
-                      else
-                        let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
-                         in if sPage stPre > targetP
-                              then Left (stPre, item : rest)
-                              else case ls of
-                                [] -> finishFlow stPre
-                                (l0 : _) ->
-                                  let stKeep = keep env' stPre (\s -> needIn env' s (Need (firstPart kp True (length ls)) 0) (nextNeed env' flowRest))
-                                   in if sPage stKeep > targetP
-                                        then Left (stKeep, item : rest)
-                                        else case placeLinesFrom (Just targetP) env' (lbId l0) kp stKeep True ls of
-                                          Left (st', kp', isStart', ls') ->
-                                            let stChecked = if isStart' then st' else checkNoBreak st'
-                                             in Left (stChecked, RLines (lbId l0) kp' isStart' ls' : rest)
-                                          Right st' -> finishFlow st'
+              -- as 'step' places it; one kept with what follows it is placed whole ('placeFlow')
+              FParagraph kp ls@(l0 : _)
+                | Nothing <- keptNeed env' flowRest ->
+                    let stB = applyBreaks env' st
+                     in if sPage stB > targetP
+                          then Left (stB, item : rest)
+                          else
+                            let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
+                             in if sPage stPre > targetP
+                                  then Left (stPre, item : rest)
+                                  else go stPre (RLines (lbId l0) kp True ls : rest)
               _ ->
                 let st' = step env' st f flowRest
+                    -- sent on whole, it is placed again from the start of its page, within the d of that page
+                    start = until ((> targetP) . sPage) (nextColumn env') (flushJoin env' st)
+                    again = step env {envCapacity = sCapacity start} start f flowRest
                  in if sPage st' > targetP
-                      then Left (st', rest)
+                      then Left (if again == st' then (start, item : rest) else (st', rest))
                       else go st' rest

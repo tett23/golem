@@ -3,6 +3,7 @@
 # パスで引く（golem には段間の罫の指定が無いため。README を参照）。
 [page]
 size = "B5"
+bleed = "3mm"
 binding = "right"
 writing-mode = "vertical"
 

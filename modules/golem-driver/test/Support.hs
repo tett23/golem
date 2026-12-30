@@ -393,20 +393,23 @@ data Drawn = Drawn {dFont :: BS.ByteString, dSize :: BS.ByteString, dGlyph :: In
   deriving stock (Eq, Ord, Show)
 
 drawnGlyphs :: BS.ByteString -> [Drawn]
-drawnGlyphs content = go ("", "") (BC.lines content)
+drawnGlyphs content = go ("", "", False) (BC.lines content)
   where
     go _ [] = []
     go cur (l : rest) = case BC.words l of
       ws
-        | Just (f, size) <- tf ws -> go (f, size) rest
+        | Just (f, size, hidden) <- tf ws -> go (f, size, hidden) rest
         | (hexg : "Tm" : y : x : m) <- drop 1 (reverse ws),
           "Tj" `elem` take 1 (reverse ws),
           length m >= 4 ->
-            uncurry Drawn cur (read ("0x" <> BC.unpack (BC.filter (`notElem` ("<>" :: String)) hexg))) (reverse (take 4 m)) x y : go cur rest
+            if third cur
+              then go cur rest
+              else let (font, size, _) = cur in Drawn font size (read ("0x" <> BC.unpack (BC.filter (`notElem` ("<>" :: String)) hexg))) (reverse (take 4 m)) x y : go cur rest
         | otherwise -> go cur rest
-    tf ws = case dropWhile (\w -> not ("/F" `BS.isPrefixOf` w)) ws of
-      (f : size : "Tf" : _) -> Just (f, size)
+    tf ws = case dropWhile (\w -> not ("/F" `BS.isPrefixOf` w || "/Outline" `BS.isPrefixOf` w)) ws of
+      (f : size : "Tf" : _) -> Just (f, size, "/Outline" `BS.isPrefixOf` f || "3 Tr" `BS.isInfixOf` BC.unwords ws)
       _ -> Nothing
+    third (_, _, value) = value
 
 {- | The runs of glyphs of a content stream: the font resource, the stroke
 width of synthetic bold (when the run has one) and the glyphs (golem-driver ADR 0012).

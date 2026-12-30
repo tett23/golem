@@ -60,6 +60,9 @@ module Golem.Typeset.Fonts
     syntheticStrokeJa,
     syntheticStrokeLatin,
     syntheticStroke,
+    syntheticOf,
+    lookTracking,
+    trackingAfter,
     headingFace,
     headingLines,
     headingDefaults,
@@ -73,6 +76,7 @@ where
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
 import Data.Char (isAlphaNum, isAscii, isSpace)
+import Data.IntSet qualified as IntSet
 import Data.List (find, groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -84,6 +88,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
+import Golem.Doc.Drawing (LabelPart (..), LabelStyle (lsFont), drawingLabels)
 import Golem.Doc.IR
 import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Font qualified as F
@@ -328,8 +333,8 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookTex
 -- | Font requests that require loading a face or validating a glyph.
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
-  -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602)
-  append (blocks [b | Document _ bs <- bookTexts book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book], False)
+  -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602), and of the labels of drawings (root ADR 0808)
+  append (blocks [b | Document _ bs <- bookTexts book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book] <> concatMap (mapMaybe (lsFont . fst) . drawingLabels) (bookDrawings book), False)
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
@@ -602,10 +607,13 @@ or code, or the body role without [fonts.code].
 textArtRole :: Style -> TextArt -> Text
 textArtRole style t = fromMaybe (if Map.member "code" (stFonts style) then "code" else bodyRole style) (taFont t)
 
--- | Whether a book contains inline or display math (root ADR 0640).
+-- | Whether a book contains inline or display math (root ADR 0640), or a formula in a label of a drawing (root ADR 0808).
 bookHasMath :: Book -> Bool
-bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book]
+bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book] || any (any (any isFormula . snd) . drawingLabels) (bookDrawings book)
   where
+    isFormula = \case
+      LabelMath {} -> True
+      LabelText _ -> False
     blockHas (Block _ _ _ body) = case body of
       MathBlock {} -> True
       Paragraph _ is -> any inlineHas is
@@ -1121,6 +1129,27 @@ syntheticStrokeLatin = 1 / 60
 -- | The stroke of a size, rounded down to whole sp.
 syntheticStroke :: Rational -> Sp -> Sp
 syntheticStroke r size = Sp (floor (toRational (unSp size) * r))
+
+-- | The synthetic bold and slant of a side of a look, Latin or Japanese.
+syntheticOf :: Look -> Bool -> Synthetic
+syntheticOf look latin = if latin then lkLatinSynthetic look else lkSynthetic look
+
+{- | The tracking of a look after a cluster of @ characters, for each of
+its characters, as the boxes count it (docs/adr/0020).
+-}
+lookTracking :: Look -> Int -> Sp
+lookTracking look n = Sp (round (fromIntegral n * unSp (fromIntegral (lkTracking look) * lkSize look) % 1000))
+
+{- | The gap after each glyph of a shaped run and its cluster's end index,
+sharing a single 'IntSet' of cluster starts (docs/adr/0020, root ADR 0762).
+-}
+trackingAfter :: (Int -> Sp) -> Int -> [Shaped] -> [(Sp, Int)]
+trackingAfter gapOf len shaped =
+  let starts = map shCluster shaped
+      clusterStarts = IntSet.fromList starts
+      nextCluster c = fromMaybe len (IntSet.lookupGT c clusterStarts)
+      nexts = drop 1 starts <> [len]
+   in zipWith (\c next -> let n = nextCluster c in (if c /= next then gapOf (n - c) else 0, n)) starts nexts
 
 {- | The role and size of the headings of a level (golem-driver ADR 0003):
 the size of the book's language by default (golem-driver ADR 0032).

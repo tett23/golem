@@ -1274,8 +1274,8 @@ callBlock ctx sp shown f args prose body = do
             else pure []
 
 placeDrawing :: EvalContext -> SrcSpan -> D.DeclaredDrawing -> M [Block]
-placeDrawing ctx sp drawing = case resolveDrawing style drawing of
-  Left why -> err "E06104" sp why >> pure []
+placeDrawing ctx sp drawing = case resolveDrawing style sp drawing of
+  Left ds -> mapM_ report ds >> pure []
   Right resolved -> do
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp

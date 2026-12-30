@@ -37,7 +37,7 @@ sourceText = concatMap $ \case
   FBoxed {fbBody = body} -> sourceText body
   FParagraph _ ls -> map lbId ls
   FStanza _ vs -> map lbId (concat vs)
-  FCode _ _ _ _ rows -> map lbId rows
+  FCode _ _ _ _ _ rows -> map lbId rows
   FDefTerm ls -> map lbId ls
   FWrapped {} -> error "a wrapped figure is outside PlacedEvents"
   FContinued {} -> error "a continued paragraph is outside PlacedEvents"

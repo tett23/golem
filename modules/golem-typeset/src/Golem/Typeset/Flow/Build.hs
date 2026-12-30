@@ -21,8 +21,9 @@ import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
-import Data.Containers.ListUtils (nubOrdOn)
+import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
@@ -76,7 +77,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
-import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, numberMathBox, phantomMathBox)
+import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -118,7 +119,7 @@ settlePagesWithCached stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
-    Right drawn -> case tikzBook fonts (piStyle inp1) (pgFontSize geom) drawn of
+    Right drawn -> case tikzBook inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
       Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
@@ -128,10 +129,7 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
       mathErrors
         | not (bookHasMath (piBook inp)) = []
         | ds@(_ : _) <- mathFontDiagnostics (piStyleFile inp) (piStyle inp) (piBook inp) = ds
-        | isJust (lfFontOf fonts 0),
-          isNothing (mathFontOf fonts (bodyRole (piStyle inp))) =
-            [diagnostic "G08801" Error (mkSpan (piStyleFile inp) 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"]
-        | otherwise = []
+        | otherwise = mathTableDiagnostics (piStyleFile inp) (piStyle inp) fonts
    in case mathErrors <> sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
@@ -153,6 +151,10 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+  roundCache <-
+    if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
+      then Just <$> newIORef Nothing
+      else pure Nothing
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -168,7 +170,10 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
         built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
-        pagesResult <- runStage stages PhaseLayoutPaginate rnf (paginateBuiltCached cacheDir inp geom capacity built)
+        pagesResult <- runStage stages PhaseLayoutPaginate rnf $
+          case roundCache of
+            Just ref -> paginateGridRoundBuilt ref inp geom capacity built
+            Nothing -> paginateBuiltCached cacheDir inp geom capacity built
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -302,19 +307,16 @@ separatorSpans built = Set.fromList [uSpan u | (_, u) <- bUnits built, USeparato
 paginateBuilt :: PdfInput -> PageGeometry -> Int -> Built -> Either [Diagnostic] [PageOutAt Sp]
 paginateBuilt inp geom capacity built
   | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysicalOpt optCfg balance settings (bRetainedFlow built)) (bFreePages built))
-  | otherwise = Right (map normalize (paginateHardPrefixesOpt optCfg balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
+  | otherwise = Right (map (normalizeGridPage pitch) (paginateHardPrefixesOpt optCfg balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
   where
     comp = stComposition (piStyle inp)
     balance = compBalanceColumns comp
-    optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
+    optCfg = pageOptConfig comp
     pitch = pgLinePitch geom
     face = pgFontSize geom
     height = fromIntegral (max 0 (capacity - 1)) * pitch + face
     free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
     gridUnits n = fromInteger (unSp n `div` unSp pitch)
-    normalize page =
-      let scaled = fmap (\n -> fromIntegral n * pitch) page
-       in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
     settings = physicalSettings inp geom capacity built
     atLine ident = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) ident (bLineSpans built)
     physicalError failure = case failure of
@@ -329,6 +331,40 @@ paginateBuilt inp geom capacity built
       PhysicalCodeTooTall ident -> diagnostic "G07162" Error (atLine ident) "コードの最小部分が段に収まりません"
       PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
+
+-- | Reuse the preceding S2 round on grids without wrap-around frames (root ADR 0822).
+paginateGridRoundBuilt :: IORef (Maybe GridRoundCache) -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
+paginateGridRoundBuilt ref inp geom capacity built = do
+  previous <- readIORef ref
+  let (pages, next) =
+        paginateGridRound
+          previous
+          optCfg
+          (compBalanceColumns comp)
+          (pageBreaking (piStyle inp))
+          (hardPrefixes built)
+          (separatorSpans built)
+          (adjustLimit geom)
+          (pgNoteSeparator geom)
+          (pageColumnSet (piStyle inp) geom)
+          capacity
+          (map (fmap gridUnits) (bRetainedFlow built))
+  writeIORef ref (Just next)
+  pure (Right (map (normalizeGridPage pitch) pages))
+  where
+    comp = stComposition (piStyle inp)
+    optCfg = pageOptConfig comp
+    pitch = pgLinePitch geom
+    gridUnits n = fromInteger (unSp n `div` unSp pitch)
+
+normalizeGridPage :: Sp -> PageOut -> PageOutAt Sp
+normalizeGridPage pitch page =
+  let scaled = fmap (\n -> fromIntegral n * pitch) page
+   in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
+
+pageOptConfig :: Composition -> PageOptConfig
+pageOptConfig comp =
+  PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
 
 paginateBuiltCached :: Maybe FilePath -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
 paginateBuiltCached Nothing inp geom capacity built = pure (paginateBuilt inp geom capacity built)
@@ -502,12 +538,19 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       UnplaceableFootnote {} -> []
       -- G07171: no break of the table keeps keep-first-rows and keep-last-rows body rows on its sides (root ADR 0646)
       UnkeptTableRows i -> [notice "G07171" sp "表の分け目の両側に keep-first-rows と keep-last-rows の本体の行を置けないため、通常の位置で分けました" | Just (sp, _) <- [paraOf i]]
+      -- once for each code block, below
+      ShortCodePart _ -> []
       SplitKept i -> [notice "G07112" sp ("段落スタイル " <> name <> " の段落が段に入らないので、keep-all-lines を外して分けました") | Just (sp, name) <- [paraOf i]]
       ShortPart part i asked placed ->
         [ notice "G07113" sp ("段の行が足りないので、段落の" <> (if part == FirstPart then "最初" else "最後") <> "の部分を " <> T.pack (show placed) <> " 行にしました（keep-" <> (if part == FirstPart then "first" else "last") <> "-lines = " <> T.pack (show asked) <> "）")
         | Just (sp, _) <- [paraOf i]
         ]
   ]
+    -- G07113 of the code blocks (root ADR 0811)
+    <> [ notice "G07113" sp "段の行が足りないので、コードブロックを 2 行に満たない部分に分けました"
+       | i <- nubOrd [i | p <- pages, ShortCodePart i <- poUnmet p],
+         Just (sp, _) <- [paraOf i]
+       ]
 
 keepName :: KeepParts -> Text
 keepName = \case KeepColumn -> "column"; KeepPage -> "page"; KeepSpread -> "spread"
@@ -1194,7 +1237,8 @@ on the same page when the set before it has one column. The index of
 [index] columns as many as those of its set is set in that set, its
 entries paragraphs of its measure; otherwise in its own columns, after
 which the set before it goes on. A unit of a set other than that of the
-page carries it.
+page carries it. The spaces between the block before a switch from a set of
+one column and the block after it go before the switch (root ADR 0819).
 -}
 withColumnSets :: Style -> PageGeometry -> [Unit] -> [Unit]
 withColumnSets style geom = go page
@@ -1208,7 +1252,10 @@ withColumnSets style geom = go page
     go _ [] = []
     go cur (u : us) = case uKind u of
       UPageControl (ColumnSwitch name) -> case namedColumnSet style geom name of
-        Just set | not (same cur set) -> u {uKind = USetColumns (csColumns cur == 1) set} : go set us
+        Just set
+          | not (same cur set) ->
+              let (spaces, rest) = if csColumns cur == 1 then beforeSwitch set us else ([], us)
+               in map (tagged cur) spaces <> (u {uKind = USetColumns (csColumns cur == 1) set} : go set rest)
         _ -> go cur us
       UColumns (Just set)
         | csColumns set == csColumns cur ->
@@ -1221,6 +1268,21 @@ withColumnSets style geom = go page
             let (entries, rest) = break endOfIndex us
              in u : entries <> take 1 rest <> go cur (drop 1 rest)
       _ -> tagged cur u : go cur us
+    {- the spaces between a switch from a set of one column and the block
+    after it, which go before the switch, and the other units (root ADR
+    0819); none past a break of the page, nor without a block -}
+    beforeSwitch set us = fromMaybe ([], us) (spacesUpTo set [] [] us)
+    spacesUpTo _ _ _ [] = Nothing
+    spacesUpTo set spaces others allUnits@(u : us) = case uKind u of
+      UGap _ -> spacesUpTo set (u : spaces) others us
+      UBlank _ -> spacesUpTo set (u : spaces) others us
+      UPageControl (ColumnSwitch name) -> spacesUpTo (fromMaybe set (namedColumnSet style geom name)) spaces (u : others) us
+      UPageControl _ -> spacesUpTo set spaces (u : others) us
+      UHeldNeedLines {} -> spacesUpTo set spaces (u : others) us
+      UMaster _ -> spacesUpTo set spaces (u : others) us
+      -- a break of the column is one of the page in a set of one column
+      UBreak BreakColumn | csColumns set > 1 -> spacesUpTo set spaces (u : others) us
+      _ -> Just (reverse spaces, reverse others <> allUnits)
 
 {- | The box of the keys of a box of a paragraph style (docs/adr/0271)
 or a heading (root ADR 0720) at a size, from the indent to the end indent:
@@ -1242,7 +1304,7 @@ G07146 (root ADR 0491).
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let -- the pictures in the lines, for their widths (root ADR 0786)
-      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook fonts (piStyle inp) (pgFontSize geom) (piBook inp))
+      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook inp geom fonts (piBook inp))
       fe = flowEnv inp {piBook = (piBook inp) {bookLinePictures = drawn}} geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
@@ -1740,6 +1802,13 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     nextId = nuNext nb
     placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
 
+{- | The rows of the parts of a code block (root ADR 0811): two rows of code
+on each side of a break, the first part with the rows of the file name too.
+@firstRows@ are those rows and one row of code.
+-}
+codeKeep :: Int -> Keep
+codeKeep firstRows = Keep (firstRows + 1) 2 False
+
 -- | Numbers the rows of a code block; the label and the index marks of the caption on the first row (golem-driver ADR 0023).
 numberCode :: Sp -> Unit -> SetCode -> Numbered -> Numbered
 numberCode pitch u cb nb =
@@ -1748,7 +1817,7 @@ numberCode pitch u cb nb =
       boxes = [LineBox lid [NoteBody key (length body) | k == 0, (key, body) <- cbNotes cb] (if k == 0 then unitLabel u else []) (if k == 0 then cbMarks cb else []) 0 | (k, lid) <- zip [0 :: Int ..] ids]
       set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing 0) | (lid, l) <- zip ids (cbRows cb)]
       info = cbInfo cb
-   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
+   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
 
 {- | Numbers the lines of a unit of text: a paragraph, a heading, the title
 of the notes, a term, an entry; a heading too large for the type area is

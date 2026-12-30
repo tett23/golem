@@ -52,6 +52,10 @@ naiveLineCol measure t off =
 utf16Length :: BS.ByteString -> Int
 utf16Length = sum . map (\c -> if fromEnum c > 0xFFFF then 2 else 1) . T.unpack . TE.decodeUtf8
 
+-- Bytes that count up from 0 to 250 and start again.
+counting :: BS.ByteString
+counting = BS.pack [fromIntegral (i `mod` 251) | i <- [0 .. 400 :: Int]]
+
 tests :: TestTree
 tests =
   testGroup
@@ -62,9 +66,38 @@ tests =
             hex (sha256 "") @?= "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           testCase "abc" $
             hex (sha256 "abc") @?= "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-          testCase "two blocks (FIPS 180-2)" $
+          testCase "root ADR 0821 I1: two blocks of 56 bytes (FIPS 180-2)" $
             hex (sha256 "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")
               @?= "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+          testCase "root ADR 0821 I1: two blocks of 112 bytes (FIPS 180-2)" $
+            hex (sha256 "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu")
+              @?= "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
+          testGroup
+            "root ADR 0821 I1: the padding at the ends of a block (the digests of shasum)"
+            [ testCase (show n <> " times a") $ hex (sha256 (BS.replicate n 0x61)) @?= digest
+            | (n, digest) <-
+                [ (1, "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"),
+                  (55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"),
+                  (56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"),
+                  (57, "f13b2d724659eb3bf47f2dd6af1accc87b81f09f59f2b75e5c0bed6589dfe8c6"),
+                  (63, "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34"),
+                  (64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"),
+                  (65, "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"),
+                  (119, "31eba51c313a5c08226adf18d4a359cfdfd8d2e816b13f4af952f7ea6584dcfb"),
+                  (120, "2f3d335432c70b580af0e8e1b3674a7c020d683aa5f73aaaedfdc55af904c21c"),
+                  (127, "c57e9278af78fa3cab38667bef4ce29d783787a2f731d4e12200270f0c32320a"),
+                  (128, "6836cf13bac400e9105071cd6af47084dfacad4e5e302c94bfed24e013afb73e"),
+                  (129, "c12cb024a2e5551cca0e08fce8f1c5e314555cc3fef6329ee994a3db752166ae")
+                ]
+            ],
+          -- the digest of the digests of the messages of 0 to 300 bytes,
+          -- whose bytes count up, so that no two words of a block are equal
+          testCase "root ADR 0821 I1: every length to 300 bytes" $
+            hex (sha256 (BS.concat [sha256 (BS.take n counting) | n <- [0 .. 300]]))
+              @?= "b90e35153500e9a471591550ee25a954527c6b4448afff95f7949a2ca93300ce",
+          testCase "root ADR 0821 I1: a slice of a larger buffer is hashed as its copy" $
+            [sha256 (BS.take n (BS.drop o counting)) | o <- [1 .. 9], n <- [0, 55, 56, 64, 130]]
+              @?= [sha256 (BS.copy (BS.take n (BS.drop o counting))) | o <- [1 .. 9], n <- [0, 55, 56, 64, 130]],
           testCase "a million times a" $
             hex (sha256 (BS.replicate 1000000 0x61)) @?= "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
           -- the test suite runs with a heap limit of 64 MB (golem-syntax.cabal):

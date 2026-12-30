@@ -144,18 +144,25 @@ for book in complex-vertical-multicol complex-mixed-direction; do
 done
 cp "$SAMPLES/tempest/fonts/SourceSerifVariable-Roman.ttf" "$WORK/complex-vertical-multicol/fonts/var-latin.ttf"
 
-copy kanikosen "$SAMPLES/kanikosen"
+# Keep the no-bleed references at their original page boxes (root ADR 0826).
+copy_trim_only() {
+  copy "$1" "$SAMPLES/$1"
+  awk '
+    /^[[:space:]]*\[/ { page = ($0 ~ /^[[:space:]]*\[page\][[:space:]]*$/) }
+    !page || !/^[[:space:]]*bleed[[:space:]]*=/ { print }
+  ' "$SAMPLES/$1/style.toml" >"$WORK/$1/style.toml"
+}
 
-# the Japanese crop marks with a bleed of 3 mm: the Separation colour of the
-# marks and a MediaBox with the bleed
+copy_trim_only kanikosen
+
+# The marked reference uses the sample's own 3 mm bleed.
 copy kanikosen-marks-japanese "$SAMPLES/kanikosen"
-awk '{ print } $0 == "[page]" { print "bleed = \"3mm\"" }' "$SAMPLES/kanikosen/style.toml" >"$WORK/kanikosen-marks-japanese/style.toml"
 if ! grep -qx 'bleed = "3mm"' "$WORK/kanikosen-marks-japanese/style.toml"; then
-  echo "build: the style.toml of kanikosen has no [page] for the bleed" >&2
+  echo "build: kanikosen needs a 3mm bleed for the marked reference" >&2
   exit 1
 fi
 
-copy tempest "$SAMPLES/tempest"
+copy_trim_only tempest
 
 # the characters of both scripts in and out of language spans (docs/adr/0187)
 copy languages "$FIX/languages"

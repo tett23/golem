@@ -10,6 +10,7 @@
 
 [page]
 size = { width = "320mm", height = "180mm" }
+bleed = "3mm"
 layout = "single"
 writing-mode = "horizontal"
 

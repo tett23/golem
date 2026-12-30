@@ -16,7 +16,8 @@ while IFS= read -r line; do
   fi
 done <<'EOF2'
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
-      then case causalFreeFlow inp geom fe units widths (map fst jobs) built of
+      then case causalFreeFlow inp geom fe units widths jobs built of
+  pure (units, widths, map fst jobs, composed)
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
   Just ex
     | null ferrs ->

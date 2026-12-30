@@ -575,7 +575,7 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 | `Paginate.hs:525` `place` の `FBookPart` | `place` の `bookPart`、`runFlows` |
 | `Paginate.hs:601` `place` の `FBoxed` | `place` の `boxed`、`boxEnd` |
 | `Paginate.hs:576` `place` の `FSwitchColumns`、`:582` `FRestoreColumns` | `place` の `switchColumns`、`restoreColumns` |
-| `Paginate.hs:616` `placeCode` | `placeCode`、`codeCount`、`codeSpanOf` |
+| `Paginate.hs:616` `placeCode` | `placeCode`、`codeCount`、`codeSpanOf`、`codePartKeep`、`codeRowsKept`、`shortCodePart`、`noteShort`（[root ADR 0811](../../docs/adr/0811-keep-two-code-rows-at-breaks.md)） |
 | `Paginate.hs:642` `placeLines` | `placeLines`、`placeLinesGo`、`lineCount`、`shortParts` |
 | `Paginate.hs:562` `place` の `FWrapped` | `place` の `wrapped` |
 | `Paginate.hs:682` `placeStanza` | `placeStanza`、`placeStanzaGo`、`versesFitting`、`stanzaK0`、`stanzaK2`、`putVerses`、`shortVerse` |
@@ -829,6 +829,12 @@ PR #1133 は、後続ブロックの最初の部分をそのブロック自身�
 `FMaster` は `besideControlFlow` が返す制御のフローなので、`JobsRuns.isControl` に含め、行も図版も置かない（`control_text`）。
 格子モードの `Paginate.hs` も `FMaster` で段の行数を変えるが（`masterLines`）、`Whole.lean` は `FMaster` を写さない。
 照合の入力のフローと原稿は、`FMaster` も `@master` も含まない。
+
+行アキ（`FBlank`）は、次の段の先頭に送った図版があれば、その図版の後まで保つ（`keepBlank`）。
+図版が段に収まらずに待つときは、前の行アキを図版に使わず、待たない次のブロックに残す（[golem-layout ADR 0026](../../docs/golem-layout/adr/0026-need-lines-and-blank-lines-pass-over-waiting-figures.md)）。
+次のブロックが行アキとともに収まる段まで進む処理は、`Paginate/Physical.hs` の `fit` と `blankFits` の再帰を `blankOn` に写した。
+この再帰は、進むたびに待つ図版が減るか行アキを保つのをやめるので止まる（`nextColumn_blankMeasure`）。
+フローの終わりに残った行アキは、待つ図版を置く次の段で捨てる（`drainAll`）。
 
 見出しは一つのスロット（`SHeading`）に置き、`I5_paginate_text` では見出しの最初の行の id を一つだけ数える。
 脚注は、行ごとの脚注の分割（`splitNotes`）、次の段への繰り越し（`carryInto` と `splitCarried`）、区切りの長さを含めて写した。
@@ -1246,7 +1252,7 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 | `Paginate/Physical.hs:1940` `breakAt`、`:1956` `parityStart` | `breakAt`、`parityStart` |
 | `Paginate/Physical.hs:320` `headingOnly`、`:873` `keepFollowing`、`:1715` `putHeading`、`:1722` `headingNeed`、`:1731` `placeHeading` | `headingOnly`、`keepFollowing`、`keepFrom`、`keepVirtual`、`keepWanted`、`putHeading`、`headingEnv`、`headingNeed`、`tallAt`、`placeHeading` |
 | `Paginate/Physical.hs:549` `placeStanza`、`:915` `placeStanzaWithNext` | `placeStanza`、`wholeVerses`、`stanzaShort`、`placeStanzaWithNext`、`stanzaBack` |
-| `Paginate/Physical.hs:1741` `placeCode` | `placeCode`、`codeExtent`、`codeMinimum`、`codeFit`、`codeFitting`、`codeCount`、`seek` |
+| `Paginate/Physical.hs:1741` `placeCode` | `placeCode`、`codeExtent`、`codeMinimum`、`codeFit`、`codeFitting`、`codeCount`、`codePartKeep`、`codeRowsKept`、`shortCodePart`、`noteShort`、`seek` |
 | `Paginate/Physical.hs:1771` `tableNeed`、`:1778` `checkTableNotes`、`:1784` `tableReady`、`:1792` `placeTable` | `tableNeed`、`checkTableNotes`、`tableFits`、`tableAt`、`seek`、`tableCheck`、`tableFirstPart`、`placeTableFrom`、`tableCaption`、`placeTable` |
 | `Paginate/Physical.hs:1903` `placeTableLinesReserved`、`:1913` `placeTableRows` | `putReserved`、`putRepeated`、`repeatedOf`、`tableRowsGo`、`tableTail`、`tableText` |
 | `Paginate/Physical.hs:154` `retainPhysicalPart`、`:940` `placeFlow` の `FBookPart`、`Paginate/BookParts.hs:83` `slotIds` | `Flow.bookPart`、`PartUnit`、`retain`、`retainTry`、`settle`、`figureOk`、`partFits`、`minKey`、`lexMin`、`slotIds`、`unitKey`、`emptyUnit`、`nextUnit`、`advanceUnit`、`Env.retention` |
@@ -2116,6 +2122,14 @@ sh experiments/pagination-proof/check-alloy-diff.sh 97
 `PayloadRounds.hs` は、実フォントの六つの変更で観測した行数と offset を渡し、cache の再利用と新規生成を通した列を照合する。
 前の payload が新たな整形結果と一致する条件や、実装の IO とモデルとの一般的な対応は証明していない。
 根拠と残件は [payload cache の帰納の依存関係](../../docs/research/0352-payload-rounds-dependencies.md) にまとめた。
+
+`BesideDisk.lean` は、図版の横の段落をディスクの控えから読む経路（`reusedBesideDisk`、[root ADR 0662](../../docs/adr/0662-galley-output.md)）を足す。
+控えから読む組は、「控えを読む」という状態で動かした `composePayloads` の出力と等しい。
+そのため、前の round、控え、新しい整形の三つから選ぶ round も `PayloadRounds.lean` の round になり、キーの型、重複のなさ、読み戻しの定理をそのまま使える。
+前提は三つある。控えのキーは段落を指す。控えを探すのを止める単位は段落でない。自由な配置では、図版の横の段落を控えに保存しない。
+二つ目と三つ目の前提は、`check-side-payload-shape.sh` が本体の行と照合する。
+控えの値が新しい整形の結果と一致することは証明していない。
+根拠と残件は [ディスクの控えから読む段落の依存関係](../../docs/research/0352-beside-disk-dependencies.md) にまとめた。
 
 `DerivedJobs.lean` は、現在の単位の添字を順に走査し、選ばれた図版だけから job を作る。
 この生成から所有者の順序と図版の条件を導き、前の payload cache の帰納へ渡す。

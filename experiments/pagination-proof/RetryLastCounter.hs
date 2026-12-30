@@ -17,7 +17,7 @@ noAvoid _ _ _ _ = []
 
 main :: IO ()
 main = do
-  let cfg = PhysicalSettings 10 10 (Sp 30) (Sp 50) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+  let cfg = PhysicalSettings 10 10 (Sp 30) (Sp 50) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty (PageBreaking 1 1)
       rows = [LineBox i [] [] [] 0 | i <- [1 .. 5]]
   forM_ [Nothing, Just 2, Just 1] $ \cutoff ->
     case trialParagraphPartLimit cfg Nothing cutoff (Keep 2 4 False) True (startPhysicalCursor cfg) rows of
