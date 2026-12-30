@@ -450,7 +450,7 @@ blockSignatures =
           { signatureTableKeywords = Just tableReadingKeywords
           }
       ),
-      ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts"]),
+      ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts", "conflict-example"]),
       ("style", body (required "name") (filter (/= "based-on") paraStyleKeys)),
       ("lang", body (required "tag") []),
       ("note", body (required "name") []),

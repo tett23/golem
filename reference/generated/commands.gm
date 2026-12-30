@@ -53,7 +53,7 @@
 @set block_blank_line = "@blank-line lines?"
 @set block_figure = "@figure path? alt= web= page= width= wrap= rotate= outline= split= spread= extent= caption-position= caption-align= caption-gap= halftone= align= space-before= space-after=（本体）"
 @set block_table = "@table path format= align= cells="
-@set block_listing = "@listing path lang= lines= numbers= file= highlight= diff= callouts="
+@set block_listing = "@listing path lang= lines= numbers= file= highlight= diff= callouts= conflict-example="
 @set block_style = "@style name font= size= line-breaks= line-number-interval= line-pitch= space-between= number-title-separator= title-format= space-before= space-after= align= indent= first-line-indent= end-indent= aki-set= kinsoku-set= keep-with-next= keep-all-lines= keep-first-lines= keep-last-lines= page-break= line-adjustment= stretch-limit= next-style= initial-style= opening-indent= drop-lines= drop-gap= fit-characters= kerning= tracking= proportional-metrics= baseline-shift= punctuation-width= background= padding= border= border-width= border-style= border-radius= features= border-sides= shrink-order= stretch-order=（本体）"
 @set block_lang = "@lang tag（本体）"
 @set block_note = "@note name（本体）"

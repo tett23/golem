@@ -42,9 +42,11 @@ import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
 import Golem.Eval.Value (BuiltinChoice (TableFormatChoice))
 import Golem.Parser.AST qualified as A
+import Golem.Parser.Conflict (codeConflict)
 import Golem.Parser.Read (checkTableText)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Syntax
+import Golem.Syntax.Conflict (ConflictRegion (..), conflictRegions)
 import Golem.Syntax.Text (tshow)
 
 {- | @table: a table of a CSV or a TSV file. The path is the first argument;
@@ -347,7 +349,9 @@ tableFileRows fid name = \case
 withinBytes :: Text -> Either TableError ()
 withinBytes t = unless (byteLen t <= tableMaxBytes) (Left (TableOverLimit (OverBytes (toInteger (byteLen t)))))
 
--- | G02082 for a lone CR, as the reading stage of a table file reports it.
+{- | G02082 for a lone CR, or G01104 for a conflict of Git, as the reading
+stage of a table file reports them.
+-}
 noLoneCr :: FileId -> Text -> Either Diagnostic ()
 noLoneCr fid t = maybe (Right ()) Left (listToMaybe (checkTableText fid t))
 
@@ -411,6 +415,7 @@ listing ctx sp args =
               codeArgsOf = [a | a@(A.Located _ (A.Keyword (A.Located _ k) _)) <- args, k `notElem` ["src", "lines"]]
               code selected = do
                 ca <- codeArgs ctx sp ["lang"] codeArgsOf
+                unless (caConflictExample ca) $ mapM_ report (listedConflicts sp found content (map fst selected))
                 -- the lines of a file are not in the source (docs/adr/0218)
                 c <- codeOf sp ca (Just (map (toInteger . fst) selected)) (caLang ca) False [(sp, x) | (_, x) <- selected]
                 pure [block sp (CodeBlock c)]
@@ -428,6 +433,25 @@ listing ctx sp args =
               _ -> err "G02037" lsp ("@listing の lines の範囲がファイルの行（1〜" <> tshow (length ls) <> "）を外れています: " <> r) >> pure []
         Just _ -> missing sp p >> pure []
         Nothing -> pure []
+
+{- | G01105 for each conflict of Git in a file that shares a line with those a
+listing takes, counted from 1 (root ADR 0853): in the file, with the listing
+as a related position. A file too large to be a table has no positions, and
+its conflicts are at the listing.
+-}
+listedConflicts :: SrcSpan -> Asset -> Text -> [Int] -> [Diagnostic]
+listedConflicts sp found content taken =
+  [ case found of
+      AssetText fid _ -> inFile fid region
+      AssetTableUnreadable fid _ -> inFile fid region
+      _ -> (codeConflict (spanFile sp) region) {diagSpan = sp, diagRelated = []}
+  | region <- conflictRegions content,
+    any (\n -> crOpenLine region < n && n <= crCloseLine region + 1) taken
+  ]
+  where
+    inFile fid region =
+      let d = codeConflict fid region
+       in d {diagRelated = diagRelated d <> [(sp, "この @listing が取り込んでいます")]}
 
 -- | Validate the line range in a listing, independently of the source file.
 listingLineRanges :: EvalContext -> A.Located A.ArgValue -> M (Maybe (Text, [LineRange]))
