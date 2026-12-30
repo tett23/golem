@@ -1,0 +1,67 @@
+@import common/values.gm * as values
+
+@label usage-toc
+# 目次を入れる
+
+確かめた Aleph の版：[= values.aleph_version]
+
+見出しとページ番号を並べた目次を、本に入れます。
+題とページ番号は自動で入るので、手で書き写す必要はありません。
+
+@notoc
+## 手順
+
+目次の原稿を作ります。
+
++ 本の中の原稿を一つ開き、サイドバーの上の「新しいシート」を押します。
++ 名前を [code: chapters/toc.gm] にして、「OK」を押します。
++ 開いた原稿を、下の内容に書き換えます。
++ [code: ⌘S] を押して保存します。
+
+```golem
+@nonumber
+@notoc
+# 目次
+
+@toc
+```
+
+目次を置く順番を決めます。
+
++ サイドバーで、本の [code: manifest.toml] を開きます。
++ [code: chapters] の [code: "chapters/toc.gm"] を、目次を置きたい順番に移します。
++ [code: ⌘S] を押して保存します。
+
+本の初めに置くときは、次のようになります。
+
+```toml
+chapters = ["chapters/toc.gm", "chapters/01.gm", "chapters/02.gm"]
+```
+
+@notoc
+## 結果
+
+目次に、[code: #] と [code: ##] の見出しが並びます。
+見出しを直したり、章を並べ替えたりすると、次に組んだときに目次も変わります。
+
+[code: @nonumber] は「目次」という見出しの番号を消し、[code: @notoc] はこの見出しを目次から外します。
+
+@notoc
+## うまくいかないとき
+
+= 章の題だけを並べたい
+  [code: @toc] を [code: @toc depth=1] に書き換えます。
+= 目次に出したくない見出しがある
+  その見出しの前の行に、[code: @notoc] を書きます。
+= 目次では題を短くしたい
+  見出しの前の行に、[code: @toc-title] と空白に続けて、短い題を書きます。
+= 目次が二つあるというエラーが出る
+  目次は、一冊に一つだけ置けます。どちらかの [code: @toc] を消します。
+
+関係する項目：
+
+- [ref-title block-toc]
+- [ref-title block-toc-title]
+- [ref-title block-notoc]
+- [ref-title block-nonumber]
+- [ref-title usage-chapters]
