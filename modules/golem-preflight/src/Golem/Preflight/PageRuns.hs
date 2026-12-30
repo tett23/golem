@@ -12,13 +12,15 @@ module Golem.Preflight.PageRuns
     moveRuns,
     pageRuns,
     runCount,
+    bodyLines,
   )
 where
 
+import Control.Monad.ST (ST, runST)
 import Data.Int (Int32)
 import Data.Vector.Unboxed (Vector, (!))
 import Data.Vector.Unboxed qualified as U
-import Data.Word (Word8)
+import Data.Vector.Unboxed.Mutable qualified as M
 import Golem.Length (Sp (..))
 import Golem.Pdf.GlyphBuf (toInt32)
 import Golem.Pdf.Rect (Rect (..))
@@ -53,77 +55,85 @@ data SourceRun = SourceRun
 data RunRole = RoleBody | RoleRuby | RoleCopy | RoleGenerated
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
-data Table = Table
-  { -- | the column, 0 for none
-    tbColumn :: !(Vector Int32),
-    tbLine :: !(Vector Int32),
-    tbRole :: !(Vector Word8),
-    tbX :: !(Vector Int32),
-    tbY :: !(Vector Int32),
-    tbW :: !(Vector Int32),
-    tbH :: !(Vector Int32),
-    -- | the row after the last of its places
-    tbPlaces :: !(Vector Int32),
-    -- | the place of its first character, the file -1 when it is not known
-    tbFirstFile :: !(Vector Int32),
-    tbFirstStart :: !(Vector Int32),
-    tbFirstEnd :: !(Vector Int32),
-    -- | the places, in the order of the clusters
-    tbFile :: !(Vector Int32),
-    tbStart :: !(Vector Int32),
-    tbEnd :: !(Vector Int32)
-  }
+{- | The rows of the clusters, 'rowSize' numbers each - the column (0 for
+none), the line, the role, the rectangle, the place of the first character
+(the file -1 when it is not known) and the number of places up to its last
+one - and the places, 'placeSize' numbers each: the file, the start, the end.
+-}
+data Table = Table !(Vector Int32) !(Vector Int32)
 
-data Row = Row !Int32 !Int32 !Word8 !Int32 !Int32 !Int32 !Int32 !Place ![Place]
+rowSize, placeSize :: Int
+rowSize = 11
+placeSize = 3
 
-data Place = Place !Int32 !Int32 !Int32
-
+{- | The runs in the arrays, each written as it comes so that none of them
+stays; as they are when a number of one does not fit.
+-}
 packRuns :: [SourceRun] -> PageRuns
-packRuns runs = maybe (foldr seq () runs `seq` Listed runs) (Packed 0 . tableOf) (traverse rowOf runs)
+packRuns runs = maybe (foldr seq () runs `seq` Listed runs) (Packed 0) packed
+  where
+    packed = runST $ do
+      rows <- M.unsafeNew (256 * rowSize)
+      places <- M.unsafeNew (256 * placeSize)
+      fill rows places 0 0 runs
 
-rowOf :: SourceRun -> Maybe Row
-rowOf (SourceRun column line (Rect (Sp x) (Sp y) (Sp w) (Sp h)) role sources first) =
-  Row
-    <$> maybe (Just 0) positive column
-    <*> toInt32 (toInteger line)
-    <*> pure (fromIntegral (fromEnum role))
-    <*> toInt32 x
-    <*> toInt32 y
-    <*> toInt32 w
-    <*> toInt32 h
-    <*> maybe (Just (Place (-1) 0 0)) placeOf first
-    <*> traverse placeOf sources
+fill :: M.MVector s Int32 -> M.MVector s Int32 -> Int -> Int -> [SourceRun] -> ST s (Maybe Table)
+fill rows places !r !p = \case
+  [] -> Just <$> (Table <$> frozen r rows <*> frozen p places)
+  SourceRun column line (Rect (Sp x) (Sp y) (Sp w) (Sp h)) role sources first : rest
+    | Just c <- maybe (Just 0) positive column,
+      Just l <- toInt32 (toInteger line),
+      Just x32 <- toInt32 x,
+      Just y32 <- toInt32 y,
+      Just w32 <- toInt32 w,
+      Just h32 <- toInt32 h,
+      all fits first,
+      all fits sources -> do
+        rows' <- room r rowSize rows
+        places' <- writePlaces places p sources
+        let p' = p + placeSize * length sources
+            (f, a, b) = maybe (-1, 0, 0) numbers first
+            put k = M.unsafeWrite rows' (r + k)
+        put 0 c
+        put 1 l
+        put 2 (fromIntegral (fromEnum role))
+        put 3 x32
+        put 4 y32
+        put 5 w32
+        put 6 h32
+        put 7 f
+        put 8 a
+        put 9 b
+        put 10 (fromIntegral (p' `div` placeSize))
+        fill rows' places' (r + rowSize) p' rest
+    | otherwise -> pure Nothing
   where
     positive n = if n > 0 then toInt32 (toInteger n) else Nothing
-    placeOf (SrcSpan (FileId file) start end)
-      | file < 0 = Nothing
-      | otherwise = Place <$> toInt32 (toInteger file) <*> toInt32 (toInteger start) <*> toInt32 (toInteger end)
+    fits (SrcSpan (FileId file) start end) = inRange file && inRange start && inRange end
+    inRange n = n >= 0 && n <= fromIntegral (maxBound :: Int32)
 
-tableOf :: [Row] -> Table
-tableOf rows =
-  Table
-    { tbColumn = each (\(Row c _ _ _ _ _ _ _ _) -> c),
-      tbLine = each (\(Row _ l _ _ _ _ _ _ _) -> l),
-      tbRole = each (\(Row _ _ r _ _ _ _ _ _) -> r),
-      tbX = each (\(Row _ _ _ x _ _ _ _ _) -> x),
-      tbY = each (\(Row _ _ _ _ y _ _ _ _) -> y),
-      tbW = each (\(Row _ _ _ _ _ w _ _ _) -> w),
-      tbH = each (\(Row _ _ _ _ _ _ h _ _) -> h),
-      tbPlaces = U.fromListN n (drop 1 (scanl (\k (Row _ _ _ _ _ _ _ _ ps) -> k + fromIntegral (length ps)) 0 rows)),
-      tbFirstFile = each (\(Row _ _ _ _ _ _ _ (Place f _ _) _) -> f),
-      tbFirstStart = each (\(Row _ _ _ _ _ _ _ (Place _ a _) _) -> a),
-      tbFirstEnd = each (\(Row _ _ _ _ _ _ _ (Place _ _ b) _) -> b),
-      tbFile = place (\(Place f _ _) -> f),
-      tbStart = place (\(Place _ a _) -> a),
-      tbEnd = place (\(Place _ _ b) -> b)
-    }
-  where
-    n = length rows
-    places = concatMap (\(Row _ _ _ _ _ _ _ _ ps) -> ps) rows
-    m = length places
-    each :: (U.Unbox a) => (Row -> a) -> Vector a
-    each f = U.fromListN n (map f rows)
-    place f = U.fromListN m (map f places)
+frozen :: Int -> M.MVector s Int32 -> ST s (Vector Int32)
+frozen n v = U.freeze (M.take n v)
+
+writePlaces :: M.MVector s Int32 -> Int -> [SrcSpan] -> ST s (M.MVector s Int32)
+writePlaces places !p = \case
+  [] -> pure places
+  sp : rest -> do
+    places' <- room p placeSize places
+    let (f, a, b) = numbers sp
+    M.unsafeWrite places' p f
+    M.unsafeWrite places' (p + 1) a
+    M.unsafeWrite places' (p + 2) b
+    writePlaces places' (p + placeSize) rest
+
+numbers :: SrcSpan -> (Int32, Int32, Int32)
+numbers (SrcSpan (FileId file) start end) = (fromIntegral file, fromIntegral start, fromIntegral end)
+
+-- | The array with room for some more numbers after the first ones.
+room :: Int -> Int -> M.MVector s Int32 -> ST s (M.MVector s Int32)
+room used more v
+  | used + more <= M.length v = pure v
+  | otherwise = M.unsafeGrow v (M.length v)
 
 -- | The runs moved right and up by a length.
 moveRuns :: Sp -> PageRuns -> PageRuns
@@ -136,26 +146,33 @@ movedRun by run = let Rect x y w h = srRect run in run {srRect = Rect (x + by) (
 
 runCount :: PageRuns -> Int
 runCount = \case
-  Packed _ table -> U.length (tbLine table)
+  Packed _ (Table rows _) -> U.length rows `div` rowSize
   Listed runs -> length runs
 
 -- | The runs in their order, each made as it is read.
 pageRuns :: PageRuns -> [SourceRun]
 pageRuns = \case
   Listed runs -> runs
-  Packed by table -> map (runAt by table) [0 .. U.length (tbLine table) - 1]
+  Packed by table@(Table rows _) -> map (runAt by table) [0, rowSize .. U.length rows - 1]
+
+-- | The lines of the runs of the body, in the order of the runs.
+bodyLines :: PageRuns -> [Int]
+bodyLines = \case
+  Listed runs -> [srLine r | r <- runs, srRole r == RoleBody]
+  Packed _ (Table rows _) -> [fromIntegral (rows ! (r + 1)) | r <- [0, rowSize .. U.length rows - 1], rows ! (r + 2) == fromIntegral (fromEnum RoleBody)]
 
 runAt :: Sp -> Table -> Int -> SourceRun
-runAt by table i =
+runAt by (Table rows places) r =
   SourceRun
-    { srColumn = let c = tbColumn table ! i in if c == 0 then Nothing else Just (fromIntegral c),
-      srLine = fromIntegral (tbLine table ! i),
-      srRect = Rect (sp tbX + by) (sp tbY + by) (sp tbW) (sp tbH),
-      srRole = toEnum (fromIntegral (tbRole table ! i)),
-      srSources = [spanOf (tbFile table ! k) (tbStart table ! k) (tbEnd table ! k) | k <- [from .. fromIntegral (tbPlaces table ! i) - 1]],
-      srFirst = let file = tbFirstFile table ! i in if file < 0 then Nothing else Just (spanOf file (tbFirstStart table ! i) (tbFirstEnd table ! i))
+    { srColumn = let c = at 0 in if c == 0 then Nothing else Just (fromIntegral c),
+      srLine = fromIntegral (at 1),
+      srRect = Rect (sp 3 + by) (sp 4 + by) (sp 5) (sp 6),
+      srRole = toEnum (fromIntegral (at 2)),
+      srSources = [spanOf (places ! k) (places ! (k + 1)) (places ! (k + 2)) | k <- [placeSize * from, placeSize * from + placeSize .. placeSize * fromIntegral (at 10) - 1]],
+      srFirst = let file = at 7 in if file < 0 then Nothing else Just (spanOf file (at 8) (at 9))
     }
   where
-    from = if i == 0 then 0 else fromIntegral (tbPlaces table ! (i - 1))
-    sp field = Sp (toInteger (field table ! i))
+    at k = rows ! (r + k)
+    from = if r == 0 then 0 else fromIntegral (rows ! (r - 1)) :: Int
+    sp k = Sp (toInteger (at k))
     spanOf file a b = mkSpan (FileId (fromIntegral file)) (fromIntegral a) (fromIntegral b)

@@ -16,7 +16,6 @@ module Golem.Typeset.Flow.Build
 where
 
 import Control.Applicative ((<|>))
-import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM_, join)
@@ -90,6 +89,7 @@ import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 import System.Environment (lookupEnv)
+import Golem.Typeset.Workers (mapWorkers)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -2126,7 +2126,7 @@ composeUnits cacheDir globalKey fe images prev = do
   disk <- case cacheDir of
     Nothing -> pure Map.empty
     Just dir ->
-      fmap (Map.fromList . concat) $ flip (if piParallel inp then mapConcurrently else mapM) docGroups $ \(docIdx, docUnits) -> do
+      fmap (Map.fromList . concat) $ flip (if piParallel inp then mapWorkers else mapM) docGroups $ \(docIdx, docUnits) -> do
         -- nothing to read when the round before gives every unit that the cache could
         let own = [(2 * i, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i wanted]]
             beside = [(2 * i + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i besideKeys]]
@@ -2154,7 +2154,7 @@ composeUnits cacheDir globalKey fe images prev = do
              in if not (null cached) && length cached == length afterIds then Just cached else Nothing
           Nothing -> Nothing
       mapper :: (a -> IO b) -> [a] -> IO [b]
-      mapper = if piParallel inp then mapConcurrently else mapM
+      mapper = if piParallel inp then mapWorkers else mapM
       -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
       figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion

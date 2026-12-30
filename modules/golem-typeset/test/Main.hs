@@ -50,6 +50,7 @@ import TcySpec (tcyTests)
 import Test.Tasty
 import UnicodeFontsSpec (unicodeFontTests)
 import WrapMarkSpec (wrapMarkTests)
+import WorkersSpec (workersTests)
 
 main :: IO ()
 main = enterPackageDirectory >> defaultMain tests
@@ -63,6 +64,7 @@ tests =
       drawingLabelTests,
       pdfDctTests,
       plainRunTests,
+      workersTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
       halftoneTests,

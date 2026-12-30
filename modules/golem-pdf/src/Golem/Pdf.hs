@@ -22,7 +22,7 @@ import Golem.Pdf.Drawing
 import Golem.Pdf.DrawingUse
 import Golem.Pdf.GlyphBuf
 import Golem.Pdf.Gradient
-import Golem.Pdf.Image hiding (flate)
+import Golem.Pdf.Image hiding (flate, flateFont, flatePage)
 import Golem.Pdf.Import
 import Golem.Pdf.Marks
 import Golem.Pdf.Number

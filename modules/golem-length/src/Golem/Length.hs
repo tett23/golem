@@ -23,7 +23,7 @@ module Golem.Length
 where
 
 import Control.DeepSeq (NFData)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length.Decimal (showRationalDigits)
@@ -51,7 +51,17 @@ toSp u r = Sp (round (r * spPer u))
 
 -- | An amount in zw at a size of type, in sp, rounded once, half to even.
 zwToSp :: Sp -> Rational -> Sp
-zwToSp (Sp size) r = Sp (round (r * fromInteger size))
+zwToSp (Sp size) r
+  | d == 1 = Sp n
+  | otherwise = Sp $ case compare (2 * m) d of
+      LT -> q
+      GT -> q + 1
+      EQ -> if even q then q else q + 1
+  where
+    -- in integers: the product as a rational would be reduced for each glyph
+    d = denominator r
+    n = numerator r * size
+    (q, m) = n `divMod` d
 
 -- | Sp as the exact rational of a unit, unrounded.
 fromSp :: Unit -> Sp -> Rational

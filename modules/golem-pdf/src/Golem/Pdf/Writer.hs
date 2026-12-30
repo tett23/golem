@@ -1201,7 +1201,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p)), opacityStates (concatMap markOpacities (pageMarks p))) | p <- pages]
       streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
-      compressed = strategy [flate stream | (stream, _) <- streams]
+      compressed = strategy [flatePage stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
       infoObj = structBase + length structObjs
       imageObjCount i = case imageOf i of
@@ -2012,8 +2012,8 @@ fontObjectsWithGidMap gidMap base f =
             ("StemV", OInt (fromIntegral (fontStemV f))),
             (if isCff then "FontFile3" else "FontFile2", ORef (base + 3))
           ]
-      program = OStream (("Filter", OName "FlateDecode") : programEntries) (flate programBytes)
-      toUnicode = OStream [("Filter", OName "FlateDecode")] (flate (toUnicodeCMap (fontToUnicode f)))
+      program = OStream (("Filter", OName "FlateDecode") : programEntries) (flateFont programBytes)
+      toUnicode = OStream [("Filter", OName "FlateDecode")] (flateFont (toUnicodeCMap (fontToUnicode f)))
    in [type0, cid, descriptor, program, toUnicode]
 
 {- | A width or a vertical metric of a font in 1/1000 of the em (golem-pdf

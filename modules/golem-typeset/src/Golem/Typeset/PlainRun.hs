@@ -24,7 +24,6 @@ module Golem.Typeset.PlainRun
     placesOf,
     placesFrom,
     sourceTable,
-    emSp,
     phoneticCharacter,
   )
 where
@@ -35,7 +34,6 @@ import Data.Int (Int32)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
-import Data.Ratio (denominator, numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Unsafe qualified as TU
@@ -43,7 +41,7 @@ import Data.Vector.Unboxed qualified as U
 import Data.Word (Word16, Word8)
 import Golem.Layout.Look (Look (..), Synthetic (..))
 import Golem.LayoutSpec (Rect (..), baselineRatio)
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), zwToSp)
 import Golem.Pdf qualified as P
 import Golem.Preflight.View qualified as V
 import Golem.Project.Style.Resolve (SizeSource)
@@ -239,18 +237,9 @@ word16 n
   | n >= 0 && n <= 0xFFFF = Just (fromIntegral n)
   | otherwise = Nothing
 
--- | An amount in em at a size, rounded once, half to even, as 'Golem.Length.zwToSp'.
+-- | An amount in em at a size of type, in sp.
 emSp :: Integer -> Rational -> Integer
-emSp size r
-  | d == 1 = n
-  | otherwise = case compare (2 * m) d of
-      LT -> q
-      GT -> q + 1
-      EQ -> if even q then q else q + 1
-  where
-    d = denominator r
-    n = numerator r * size
-    (q, m) = n `divMod` d
+emSp size = unSp . zwToSp (Sp size)
 
 textOf :: [PlainGlyph] -> Text
 textOf = \case

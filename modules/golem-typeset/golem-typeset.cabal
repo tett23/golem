@@ -62,6 +62,7 @@ library
                     Golem.Typeset.TextArt
                     Golem.Typeset.Tikz
                     Golem.Typeset.TikzText
+                    Golem.Typeset.Workers
                     Golem.Typeset.TextLayer
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
@@ -163,6 +164,7 @@ test-suite golem-typeset-test
     TcySpec
     UnicodeFontsSpec
     WrapMarkSpec
+    WorkersSpec
   build-depends:
     , JuicyPixels ==3.3.9
     , base
