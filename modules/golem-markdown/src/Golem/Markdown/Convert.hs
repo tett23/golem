@@ -25,19 +25,20 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Markdown.Generated qualified as MdGen
-import Golem.Markdown.Import (convertMarkdown, importMarkdown)
+import Golem.Markdown.Import (convertMarkdown, convertParts, importMarkdown)
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
-import Golem.Markdown.Parse (parseMarkdownWith)
+import Golem.Markdown.Parse (footnoteLabels, parseMarkdownLines)
 import Golem.Markdown.Syntax (MdSegment (..))
 import Golem.Markdown.TikZ.Generated qualified as TikzGen
 import Golem.Markdown.TikZ.Syntax (TikzItem (..))
-import Golem.Markdown.Tree (Alignment (..), BlockOf (..), Inline (..), ItemOf (..), ListKind (..))
+import Golem.Markdown.Tree (Alignment (..), Block, BlockOf (..), Inline (..), ItemOf (..), ListKind (..))
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic)
 import Golem.Syntax.Span (FileId, mkSpan)
 import Peg.Runtime (Pos (..), Span (..))
@@ -64,13 +65,14 @@ data FigureSpec
 
 data IRBlockValue
   = IRParagraph !Text
+  | -- | the lines of a block of Markdown, already written in the notation of Golem
+    IRLines ![Text]
   | IRHeading !Int !Text
   | IRItems !ListKind ![[IRBlock]]
   | IRTable ![Alignment] ![[Text]]
   | IRCode !(Maybe Text) !(Maybe Text) !Text
   | IRMath !Text
   | IRFigure !FigureSpec
-  | IRThematicBreak
   | IRNote !Text ![IRBlock]
   | IRLabel !Text
   | IRRaw !ByteSpan !Text
@@ -216,10 +218,10 @@ writeGm inputBytes blocks =
             IRParagraph t ->
               let ls = T.splitOn "\n" t
                in emitText (T.intercalate "\n" (map (prefixPad pad) ls) <> "\n")
+            IRLines ls ->
+              emitText (T.intercalate "\n" (map (prefixPad pad) ls) <> "\n")
             IRHeading lvl t ->
               emitText (pad <> T.replicate (max 1 (min 6 lvl)) "#" <> " " <> t <> "\n")
-            IRThematicBreak ->
-              emitText (pad <> "---\n")
             IRLabel lbl ->
               emitText (pad <> "@label " <> argument lbl <> "\n")
             IRCode mLang mCap body -> do
@@ -349,121 +351,60 @@ parseZennBlocks fid figureAlts input = case MdGen.parse input of
   Left _ ->
     let (out, ds) = convertMarkdown fid input
      in ([IRBlock (ByteSpan 0 (BS.length (TE.encodeUtf8 input))) (IRParagraph (T.dropWhileEnd (== '\n') out))], ds)
-  Right segs -> evalState (convertSegments segs) (0, figureAlts)
+  Right segs ->
+    let labels = Set.fromList (concatMap (concatMap footnoteLabels . parseMarkdownLines Set.empty) (markdownRuns segs))
+        parts = evalState (traverse (traverse (mapM figureAlt)) (segmentParts labels segs)) figureAlts
+        (converted, notes, ds) = convertParts fid parts
+     in (concatMap (either pure (map linesBlock)) converted <> map linesBlock notes, ds)
   where
-    convertSegments [] = pure ([], [])
-    convertSegments (seg : rest) = case seg of
-      MdLine _ _ -> do
-        let (mdLines, after) = span isMdLine (seg : rest)
-            mdText = T.intercalate "\n" [l | MdLine _ l <- mdLines] <> "\n"
-            blocks = parseMarkdownWith True mdText
-        (alts, remainingAlts) <- get
-        let (irBlks, alts', remainingAlts') = markdownBlocksToIR alts remainingAlts blocks
-        put (alts', remainingAlts')
-        let (_, ds) = convertMarkdown fid mdText
-        (moreBlks, moreDs) <- convertSegments after
-        pure (irBlks <> moreBlks, ds <> moreDs)
-      MdCodeFence sp mLang mFile body _ -> do
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (IRBlock (toByteSpan sp) (IRCode mLang mFile body) : moreBlks, moreDs)
-      MdZennMessage _ inner -> do
-        (innerBlks, innerDs) <- convertSegments inner
-        let prefixed = prefixFirstParagraph "注: " innerBlks
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (prefixed <> moreBlks, innerDs <> moreDs)
-      MdZennAlert _ inner -> do
-        (innerBlks, innerDs) <- convertSegments inner
-        let prefixed = prefixFirstParagraph "注意: " innerBlks
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (prefixed <> moreBlks, innerDs <> moreDs)
-      MdZennDetails sp title inner -> do
-        (innerBlks, innerDs) <- convertSegments inner
-        let hdr = IRBlock (toByteSpan sp) (IRHeading 3 (escapeBody title))
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (hdr : innerBlks <> moreBlks, innerDs <> moreDs)
-      MdZennMath sp body -> do
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (IRBlock (toByteSpan sp) (IRMath body) : moreBlks, moreDs)
-      MdZennEmbed sp -> do
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (IRBlock (toByteSpan sp) (IRRaw (toByteSpan sp) "Zenn の埋め込みを原文のまま残しました") : moreBlks, moreDs)
-      MdZennRaw sp reason -> do
-        (moreBlks, moreDs) <- convertSegments rest
-        pure (IRBlock (toByteSpan sp) (IRRaw (toByteSpan sp) reason) : moreBlks, moreDs)
+    linesBlock = IRBlock (ByteSpan 0 0) . IRLines
 
-    isMdLine = \case MdLine {} -> True; _ -> False
+    -- a footnote may be defined in another run than the one that refers to it
+    markdownRuns segs = case segs of
+      [] -> []
+      MdLine {} : _ -> let (run, after) = markdownRun segs in run : markdownRuns after
+      MdZennMessage _ inner : rest -> markdownRuns inner <> markdownRuns rest
+      MdZennAlert _ inner : rest -> markdownRuns inner <> markdownRuns rest
+      MdZennDetails _ _ inner : rest -> markdownRuns inner <> markdownRuns rest
+      _ : rest -> markdownRuns rest
 
-    prefixFirstParagraph pfx = \case
-      IRBlock sp (IRParagraph t) : xs -> IRBlock sp (IRParagraph (pfx <> t)) : xs
-      xs -> IRBlock (ByteSpan 0 0) (IRParagraph (T.stripEnd pfx)) : xs
+    markdownRun segs =
+      let (mdLines, after) = span (\case MdLine {} -> True; _ -> False) segs
+       in ([(posOffset start, l) | MdLine (Span start _) l <- mdLines], after)
 
-markdownBlocksToIR :: Int -> [Text] -> [BlockOf [Inline]] -> ([IRBlock], Int, [Text])
-markdownBlocksToIR idx alts [] = ([], idx, alts)
-markdownBlocksToIR idx alts (b : bs) =
-  let (ir1, idx1, alts1) = one b
-      (irs, idx2, alts2) = markdownBlocksToIR idx1 alts1 bs
-   in (ir1 <> irs, idx2, alts2)
-  where
-    one = \case
-      Paragraph o [Image _ dest _ desc] ->
-        let (alt, alts', warnMissing) = takeAlt alts (altPlain desc) False
-         in ([IRBlock (ByteSpan o o) (IRFigure (FigureFile dest alt warnMissing))], idx + 1, alts')
-      Paragraph o is ->
-        ([IRBlock (ByteSpan o o) (IRParagraph (renderMdInlines is))], idx, alts)
-      Heading o lvl is ->
-        ([IRBlock (ByteSpan o o) (IRHeading lvl (renderMdInlines is))], idx, alts)
-      ThematicBreak o ->
-        ([IRBlock (ByteSpan o o) IRThematicBreak], idx, alts)
-      CodeBlock o mInfo ls ->
-        let lang = mInfo >>= \i -> case T.words i of w : _ -> Just w; [] -> Nothing
-         in ([IRBlock (ByteSpan o o) (IRCode lang Nothing (T.intercalate "\n" (map snd ls)))], idx, alts)
-      BlockQuote _ inner ->
-        let (innerIR, idx', alts') = markdownBlocksToIR idx alts inner
-         in (map prependQuote innerIR, idx', alts')
-        where
-          prependQuote (IRBlock sp (IRParagraph t)) = IRBlock sp (IRParagraph ("@style quote\n" <> t))
-          prependQuote x = x
-      List o kind _ items ->
-        let (irItems, idx', alts') = mapAccumItems idx alts items
-         in ([IRBlock (ByteSpan o o) (IRItems kind irItems)], idx', alts')
-      Table o aligns hdr rows ->
-        let rendered = map renderMdInlines hdr : map (map renderMdInlines) rows
-         in ([IRBlock (ByteSpan o o) (IRTable aligns rendered)], idx, alts)
-      HtmlBlock o ls ->
-        ([IRBlock (ByteSpan o o) (IRParagraph (escapeBody (T.intercalate "\n" (map snd ls))))], idx, alts)
-      FootnoteDef {} -> ([], idx, alts)
+    segmentParts labels = go
+      where
+        go segs = case segs of
+          [] -> []
+          MdLine {} : _ -> let (run, after) = markdownRun segs in Right (parseMarkdownLines labels run) : go after
+          MdCodeFence sp mLang mFile body _ : rest -> block sp (IRCode mLang mFile body) : go rest
+          MdZennMessage sp inner : rest -> prefixed sp "注: " (go inner) <> go rest
+          MdZennAlert sp inner : rest -> prefixed sp "注意: " (go inner) <> go rest
+          MdZennDetails sp title inner : rest -> block sp (IRHeading 3 (escapeBody title)) : go inner <> go rest
+          MdZennMath sp body : rest -> block sp (IRMath body) : go rest
+          MdZennEmbed sp : rest -> block sp (IRRaw (toByteSpan sp) "Zenn の埋め込みを原文のまま残しました") : go rest
+          MdZennRaw sp reason : rest -> block sp (IRRaw (toByteSpan sp) reason) : go rest
 
-    mapAccumItems i a [] = ([], i, a)
-    mapAccumItems i a (it : its) =
-      let (blks, i1, a1) = markdownBlocksToIR i a (itemBlocks it)
-          (rest, i2, a2) = mapAccumItems i1 a1 its
-       in (blks : rest, i2, a2)
+    block sp = Left . IRBlock (toByteSpan sp)
 
-    renderMdInlines = proseWithMath . concatMap (renderMdInline escapeBody)
+    prefixed sp pfx = \case
+      Right (Paragraph o is : bs) : rest | not (isFigure is) -> Right (Paragraph o (Str pfx : is) : bs) : rest
+      parts -> block sp (IRParagraph (T.stripEnd pfx)) : parts
 
-    -- the prose of a slot is escaped by itself, and the commands in it are not
-    slot open xs = [Markup open] <> concatMap (renderMdInline escapeSlot) xs <> [Markup "]"]
+    isFigure = \case [Image {}] -> True; _ -> False
 
-    renderMdInline escape = \case
-      Str t -> [Prose (escape t)]
-      SoftBreak -> [Prose " "]
-      HardBreak -> [Markup "\\\n"]
-      CodeSpan t -> [Markup ("[code: " <> escapeSlot t <> "]")]
-      Emph xs -> slot "[italic: " xs
-      Strong xs -> slot "[strong: " xs
-      Strikethrough _ xs -> concatMap (renderMdInline escape) xs
-      Link dest _ xs -> slot ("[link " <> quoted dest <> ": ") xs
-      Autolink dest _ -> [Markup ("[link " <> quoted dest <> "]")]
-      Image _ _ _ desc -> [Prose (escape (altPlain desc))]
-      RawHtml _ raw -> [Prose (escape raw)]
-      FootnoteRef _ lbl -> [Markup ("[note " <> lbl <> "]")]
-      MathInline t -> [Markup (mathCommand t)]
-
-    altPlain = T.concat . map (\case Str t -> t; SoftBreak -> " "; HardBreak -> " "; CodeSpan t -> t; Emph xs -> altPlain xs; Strong xs -> altPlain xs; _ -> "")
-
-takeAlt :: [Text] -> Text -> Bool -> (Text, [Text], Bool)
-takeAlt (a : as) _ _ = (a, as, False)
-takeAlt [] fallback warnWhenMissing = (fallback, [], warnWhenMissing)
+{- | The blocks with the alternative texts given for the figures, in order;
+a figure without one keeps its own.
+-}
+figureAlt :: Block -> State [Text] Block
+figureAlt = \case
+  Paragraph o [Image io dest title desc] ->
+    get >>= \case
+      alt : alts -> put alts >> pure (Paragraph o [Image io dest title [Str alt]])
+      [] -> pure (Paragraph o [Image io dest title desc])
+  BlockQuote o bs -> BlockQuote o <$> mapM figureAlt bs
+  List o kind loose items -> List o kind loose <$> mapM (\it -> (\bs -> it {itemBlocks = bs}) <$> mapM figureAlt (itemBlocks it)) items
+  b -> pure b
 
 -- ------------------------------------------------------------ LaTeX adapter
 

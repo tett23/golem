@@ -7,7 +7,8 @@ link reference definition is known.
 -}
 module Golem.Markdown.Parse
   ( parseMarkdown,
-    parseMarkdownWith,
+    parseMarkdownLines,
+    footnoteLabels,
     parseLinkDestinations,
   )
 where
@@ -18,6 +19,7 @@ import Data.List (dropWhileEnd, isInfixOf, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
+import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -27,16 +29,26 @@ import Golem.Markdown.Tree
 
 -- | The blocks of a Markdown document (CommonMark + GFM).
 parseMarkdown :: Text -> [Block]
-parseMarkdown = parseMarkdownWith False
+parseMarkdown = parseLines False Set.empty . inputLines
 
--- | The blocks of a Markdown document, optionally enabling Zenn inline math.
-parseMarkdownWith :: Bool -> Text -> [Block]
-parseMarkdownWith zennMath input =
-  let s = closeAll (foldl processLine (S [Open KDocument 0 0 [] False] Map.empty 0) (inputLines input))
+{- | The blocks of some lines of a Zenn document, each with its offset in the
+document: the offsets of the blocks are those of the document. The labels
+are the normalized ones of the footnotes defined in the other lines.
+-}
+parseMarkdownLines :: Set Text -> [(Offset, Text)] -> [Block]
+parseMarkdownLines labels = parseLines True labels . concatMap line
+  where
+    line (o, t)
+      | T.null t = [Ln 0 [] o True]
+      | otherwise = [l {lnRest = map (Bifunctor.second (+ o)) (lnRest l), lnEnd = lnEnd l + o} | l <- inputLines t]
+
+parseLines :: Bool -> Set Text -> [Ln] -> [Block]
+parseLines zennMath labels input =
+  let s = closeAll (foldl processLine (S [Open KDocument 0 0 [] False] Map.empty 0) input)
       raw = case sStack s of
         [root] -> [b | DBlock b <- map dNode (reverse (oKids root))]
         _ -> []
-      notes = Set.fromList [normalizeLabel l | l <- concatMap footnoteLabels raw]
+      notes = labels <> Set.fromList (concatMap footnoteLabels raw)
       ctx = Context (sRefs s) notes zennMath
    in map (fmap (parseInlines ctx)) raw
 
@@ -63,7 +75,7 @@ parseLinkDestinations input = Map.toAscList (Map.fromList (map (Bifunctor.first 
 
 footnoteLabels :: BlockOf a -> [Text]
 footnoteLabels = \case
-  FootnoteDef _ l bs -> l : concatMap footnoteLabels bs
+  FootnoteDef _ l bs -> normalizeLabel l : concatMap footnoteLabels bs
   BlockQuote _ bs -> concatMap footnoteLabels bs
   List _ _ _ items -> concatMap (concatMap footnoteLabels . itemBlocks) items
   _ -> []
