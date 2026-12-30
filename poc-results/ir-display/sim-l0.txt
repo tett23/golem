@@ -1,0 +1,6 @@
+l0-5-0.pdf content 4705735 -> 2244524 pdf 3912870 -> 3673681 joined without number 40746 with number 8860 show operators 13606 BT 13331
+l0-5-0.pdf shem Ginstr=5.86 cpu=1.08 pages=112
+pages 112 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+l0-4-0.pdf content 4705735 -> 2236411 pdf 3912870 -> 3672638 joined without number 40746 with number 8860 show operators 13606 BT 13331
+l0-4-0.pdf shem Ginstr=5.61 cpu=0.90 pages=112
+pages 112 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0

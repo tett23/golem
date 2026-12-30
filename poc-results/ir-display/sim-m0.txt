@@ -1,0 +1,6 @@
+m0-5-0.pdf content 25114581 -> 8949949 pdf 8938890 -> 6996231 joined without number 192324 with number 176892 show operators 49047 BT 49027
+m0-5-0.pdf shem Ginstr=28.60 cpu=4.57 pages=576
+pages 576 different 55 (first page-0034.ppm), samples different 318, of 1: 318 2: 0 3-4: 0 over 4: 0, max 1
+m0-4-0.pdf content 25114581 -> 8777178 pdf 8938890 -> 6992593 joined without number 192329 with number 176887 show operators 49047 BT 49027
+m0-4-0.pdf shem Ginstr=28.63 cpu=4.13 pages=576
+pages 576 different 316 (first page-0001.ppm), samples different 3578, of 1: 3551 2: 9 3-4: 6 over 4: 12, max 6

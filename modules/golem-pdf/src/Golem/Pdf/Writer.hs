@@ -60,6 +60,9 @@ module Golem.Pdf.Writer
     parPages,
     pageStreamWithCarrier,
     markWithCarrier,
+    TextAdvances,
+    textAdvances,
+    pageStreamWithAdvances,
     sliceMarks,
     contentLeaves,
     orphanLeaves,
@@ -94,6 +97,8 @@ import Data.Text.Encoding qualified as TE
 import Data.Vector.Unboxed qualified as U
 import GHC.Conc (par, pseq)
 import GHC.Generics (Generic)
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), forcePath, solidStroke)
 import Golem.Length (Unit (Pt), fromSp)
@@ -108,6 +113,7 @@ import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Sha1 (sha1)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
+import Golem.Pdf.ShowText
 import Golem.Pdf.Structure
 import Golem.Pdf.Swatch
 import Golem.Pdf.TextCarrier (textCarrierProgram)
@@ -204,6 +210,8 @@ data Mark
     ranges are lazy: they read the ToUnicode entries of every page.
     -}
     GlyphSlice !GlyphBuf !Int !Int [(Int, Int, Text)]
+  | -- | the colour of the fill alone, made by the writer where nothing strokes
+    FillColor !Int !Int !Int !Int
   | -- | a glyph run drawn with horizontal scaling in permille (golem-layout ADR 0005)
     ScaledGlyphRun !FontRef !Sp !Int ![(GlyphId, Sp, Sp)]
   | {- | Latin text in vertical writing: glyphs turned 90° clockwise, each
@@ -296,6 +304,7 @@ instance NFData Mark where
   rnf = \case
     GlyphRun font size glyphs -> rnf (font, size, glyphs)
     GlyphSlice _ _ _ replaced -> rnf replaced
+    FillColor c m y k -> rnf (c, m, y, k)
     ScaledGlyphRun font size scale glyphs -> rnf (font, size, scale, glyphs)
     RotatedGlyphRun font size glyphs -> rnf (font, size, glyphs)
     Rule rect -> rect `seq` ()
@@ -617,11 +626,31 @@ carrier gives the text of each outlined cluster its carrier font and code;
 a cluster it lacks is drawn without a text layer.
 -}
 pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
-pageStreamWithCarrier fontNames imageNames forms tagOf shadingNames carrier contents =
-  let (_, leaves, b) = go 0 [] contents
-   in (BL.toStrict (B.toLazyByteString b), reverse leaves)
+pageStreamWithCarrier = pageStreamWithAdvances Map.empty
+
+{- | 'pageStreamWithCarrier' with the advances of the fonts: the glyphs of
+one baseline in one TJ, and no operator that sets what is set already.
+-}
+pageStreamWithAdvances :: TextAdvances -> Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
+pageStreamWithAdvances advancesOf fontNames imageNames forms tagOf shadingNames carrier contents
+  | keepState = let (_, _, leaves, b) = goS noFont 0 [] contents in (BL.toStrict (B.toLazyByteString b), reverse leaves)
+  | otherwise = let (_, leaves, b) = go 0 [] contents in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markWithCarrier fontNames imageNames forms shadingNames carrier) . outlineSpans
+    marks = mconcat . map (markWithAdvances advancesOf fontNames imageNames forms shadingNames carrier) . outlineSpans
+    stateful = marksKeepingState advancesOf fontNames imageNames forms shadingNames carrier
+    goS font !mcid acc = foldl' (\(s, n, ls, b) c -> let (s', n', ls', b') = oneS s n ls c in (s', n', ls', b <> b')) (font, mcid, acc, mempty)
+    oneS s !n ls = \case
+      Tagged _ [] -> (s, n, ls, mempty)
+      Artifact _ [] -> (s, n, ls, mempty)
+      Tagged l ms -> let (s', b) = stateful s ms in (s', n + 1, l : ls, "/" <> B.byteString (TE.encodeUtf8 (tagOf l)) <> " << /MCID " <> B.intDec n <> " >> BDC" <> nl <> b <> "EMC" <> nl)
+      Artifact k ms -> let (s', b) = stateful s ms in (s', n, ls, "/Artifact << /Type /" <> (case k of Pagination -> "Pagination"; Layout -> "Layout") <> " >> BDC" <> nl <> b <> "EMC" <> nl)
+      Moved m cs ->
+        let (_, n', ls', inner) = goS s n ls cs
+            open = case m of
+              MoveBy x y -> "q 1 0 0 1 " <> num x <> " " <> num y <> " cm" <> nl
+              MoveTurn TurnedRight (Rect x y _ h) -> "q 0 -1 1 0 " <> num x <> " " <> num (y + h) <> " cm" <> nl
+              MoveTurn TurnedLeft (Rect x y w _) -> "q 0 1 -1 0 " <> num (x + w) <> " " <> num y <> " cm" <> nl
+         in (s, n', ls', open <> inner <> "Q" <> nl)
     nl = B.char7 '\n'
     go !mcid acc = foldl' (\(n, ls, b) c -> let (n', ls', b') = one n ls c in (n', ls', b <> b')) (mcid, acc, mempty)
     one !n ls = \case
@@ -675,13 +704,186 @@ carrierChunks = go 0 [] [] . T.unpack
 
 -- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
 markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
-markWithCarrier fontNames imageNames forms shadingNames carrier = mark
+markWithCarrier = markWithAdvances Map.empty
+
+-- | The advances of the glyphs of each font along its text, and whether the font is vertical.
+type TextAdvances = Map FontRef (Bool, Advances)
+
+textAdvances :: Map FontRef Font -> TextAdvances
+textAdvances = Map.map $ \f ->
+  if fontVertical f
+    then (True, advances (negate (written (snd (fontDefaultVertical f)))) [(fromIntegral g, negate (written w1)) | (g, (w1, _, _)) <- fontVerticalMetrics f])
+    else (False, advances 1000 [(fromIntegral g, written w) | (g, w) <- fontWidths f])
+  where
+    -- as 'metricObj' writes it
+    written v = if isJust (terminatingDigits v) then v else toRational (round (v * 1000000) :: Integer) / 1000000
+
+-- | GOLEM_IR_TJ=DECIMALS,SLACK: the glyphs of a baseline in one TJ (trial 1).
+joinedText :: Maybe Precision
+joinedText = unsafePerformIO $ do
+  v <- lookupEnv "GOLEM_IR_TJ"
+  pure $ case T.splitOn "," . T.pack <$> v of
+    Just [a, b] -> Just (Precision (read (T.unpack a)) (read (T.unpack b)))
+    _ -> Nothing
+{-# NOINLINE joinedText #-}
+
+-- | GOLEM_IR_STATE: no operator that sets what is set already (trial 2).
+keepState :: Bool
+keepState = unsafePerformIO (isJust <$> lookupEnv "GOLEM_IR_STATE")
+{-# NOINLINE keepState #-}
+
+-- | The font and size a text object starts with, where they are known.
+type FontState = Maybe (FontRef, Sp)
+
+noFont :: FontState
+noFont = Nothing
+
+-- | A list of marks after a font and size are set, the text of marks next to each other in one text object.
+marksKeepingState :: TextAdvances -> Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> FontState -> [Mark] -> (FontState, B.Builder)
+marksKeepingState advancesOf fontNames imageNames forms shadingNames carrier = list
+  where
+    nl = B.char7 '\n'
+    plain = markWithAdvances advancesOf fontNames imageNames forms shadingNames carrier
+    glyphs = shownGlyphs advancesOf
+    list font ms = closed (foldl' step (font, False, mempty) (joinColours (outlineSpans ms)))
+    closed (font, open, b) = (font, if open then b <> "ET" <> nl else b)
+    text (font, open, b) f size shown =
+      let begin = if open then b else b <> "BT" <> nl
+          b' = if font == Just (f, size) then begin else begin <> fontOf f size <> nl
+       in (Just (f, size), True, b' <> shown)
+    fontOf f size = "/F" <> B.intDec (Map.findWithDefault 0 f fontNames) <> B.char7 ' ' <> num size <> " Tf"
+    other s b' = let (font, b) = closed s in (font, False, b <> b')
+    -- inside q and Q: the font is again what it was
+    kept s open inner = let (font, b) = closed s; (_, b') = list font inner in (font, False, b <> open <> b' <> "Q" <> nl)
+    step s@(font0, _, _) = \case
+      GlyphRun f size gs -> text s f size (glyphs False f size gs)
+      RotatedGlyphRun f size gs -> text s f size (glyphs True f size gs)
+      GlyphSlice buf from to replaced -> slice s buf from to replaced
+      ScaledGlyphRun f size scale gs -> other s ("q BT " <> (if font0 == Just (f, size) then mempty else fontOf f size <> B.char7 ' ') <> ratio (toInteger scale % 10) <> " Tz" <> nl <> glyphMatrices "1 0 0 1 " gs <> "ET Q" <> nl)
+      m@(TransformedGlyphRun f size stroke _) -> let (font, open, b) = other s (plain m) in (if stroke > 0 then font else Just (f, size), open, b)
+      Saved ms -> kept s ("q" <> nl) (fillOnly ms)
+      Clipped (Rect x y w h) ms -> kept s ("q " <> num x <> " " <> num y <> " " <> num w <> " " <> num h <> " re W n" <> nl) ms
+      Translated x y ms -> kept s ("q 1 0 0 1 " <> num x <> " " <> num y <> " cm" <> nl) ms
+      Turned TurnedRight (Rect x y _ h) ms -> kept s ("q 0 -1 1 0 " <> num x <> " " <> num (y + h) <> " cm" <> nl) ms
+      Turned TurnedLeft (Rect x y w _) ms -> kept s ("q 0 1 -1 0 " <> num (x + w) <> " " <> num y <> " cm" <> nl) ms
+      ActualText t ms ->
+        let (font, b) = closed s
+            (font', b') = list font ms
+         in (font', False, b <> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> b' <> "EMC" <> nl)
+      ConcealableGlyphs _ _ ms -> foldl' step s ms
+      ColourGlyphBox _ _ ms -> foldl' step s ms
+      FillColor c m y k -> other s (mconcat [ratio (Color.percentRatio v) <> B.char7 ' ' | v <- [c, m, y, k]] <> "k" <> nl)
+      m -> let (font, open, b) = other s (plain m) in (if setsFont m then noFont else font, open, b)
+    setsFont = \case
+      OutlineCluster {} -> True
+      PdfKitCarrier {} -> True
+      PdfKitFormula {} -> True
+      ClippedPath {} -> False
+      _ -> False
+    slice s buf from to = \case
+      (a, b, t) : rest ->
+        let (font, before) = closed (bufRuns s buf from a)
+            (font', inner) = closed (bufRuns (font, False, mempty) buf a b)
+            s' = (font', False, before <> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> inner <> "EMC" <> nl)
+         in slice s' buf b to rest
+      [] -> bufRuns s buf from to
+    bufRuns s buf from to = foldl' (bufRun buf) s (runsIn buf from to)
+    bufRun buf s@(font0, _, _) (r, from, to)
+      | scale == 1000 || scale == turnedRun = text s f size (shownBuffer advancesOf buf r from to)
+      | otherwise = other s ("q BT " <> (if font0 == Just (f, size) then mempty else fontOf f size <> B.char7 ' ') <> ratio (toInteger scale % 10) <> " Tz" <> nl <> shownBuffer Map.empty buf r from to <> "ET Q" <> nl)
+      where
+        scale = gbRunScale buf U.! r
+        f = FontRef (fromIntegral (gbRunFont buf U.! r))
+        size = Sp (toInteger (gbRunSize buf U.! r))
+
+-- | Marks saved with the same colour next to each other share it.
+joinColours :: [Mark] -> [Mark]
+joinColours = \case
+  Saved (SetColor a : xs) : Saved (SetColor b : ys) : rest
+    | a == b, not (any setsState xs) -> joinColours (Saved (SetColor a : xs <> ys) : rest)
+  m : rest -> m : joinColours rest
+  [] -> []
+  where
+    setsState = \case
+      SetColor _ -> True
+      SetRgbColor {} -> True
+      SetOpacity _ -> True
+      ConcealableGlyphs _ _ ms -> any setsState ms
+      ColourGlyphBox _ _ ms -> any setsState ms
+      ActualText _ ms -> any setsState ms
+      _ -> False
+
+-- | The colour that nothing after it strokes with sets the fill alone.
+fillOnly :: [Mark] -> [Mark]
+fillOnly = \case
+  SetColor (Swatch c m y k) : rest | not (any strokes rest) -> FillColor c m y k : fillOnly rest
+  m : rest -> m : fillOnly rest
+  [] -> []
+  where
+    strokes = \case
+      GlyphSlice {} -> False
+      GlyphRun {} -> False
+      ScaledGlyphRun {} -> False
+      RotatedGlyphRun {} -> False
+      Rule _ -> False
+      Disc {} -> False
+      FilledPath _ _ -> False
+      GradientPath {} -> False
+      Image _ _ -> False
+      StyledGlyphRun style _ _ _ -> rsEmbolden style > 0
+      TransformedGlyphRun _ _ stroke _ -> stroke > 0
+      Saved ms -> any strokes ms
+      Clipped _ ms -> any strokes ms
+      ConcealableGlyphs _ _ ms -> any strokes ms
+      ColourGlyphBox _ _ ms -> any strokes ms
+      ActualText _ ms -> any strokes ms
+      Translated _ _ ms -> any strokes ms
+      Turned _ _ ms -> any strokes ms
+      -- a figure of another file, an outline, a colour or a state: kept as it was
+      _ -> True
+
+-- | The glyphs of a run at their origins, inside a text object with the font set.
+shownGlyphs :: TextAdvances -> Bool -> FontRef -> Sp -> [(GlyphId, Sp, Sp)] -> B.Builder
+shownGlyphs advancesOf turned f (Sp size) gs = case joinedText of
+  Just precision
+    | Just (vertical, table) <- Map.lookup f advancesOf,
+      all inRange gs ->
+        let n = length gs
+            codes = U.fromListN n [fromIntegral g | (g, _, _) <- gs] :: U.Vector Int
+            xs = U.fromListN n [fromInteger (unSp x) | (_, x, _) <- gs] :: U.Vector Int
+            ys = U.fromListN n [fromInteger (unSp y) | (_, _, y) <- gs] :: U.Vector Int
+            flow
+              | turned = TurnedDown
+              | vertical = Down
+              | otherwise = Along
+         in showGlyphs precision table flow (fromInteger size) (codes U.!) (xs U.!) (ys U.!) 0 n
+  _ -> glyphMatrices (if turned then "0 -1 1 0 " else "1 0 0 1 ") gs
+  where
+    inRange (_, Sp x, Sp y) = abs x < 1000000000000 && abs y < 1000000000000
+
+glyphMatrices :: B.Builder -> [(GlyphId, Sp, Sp)] -> B.Builder
+glyphMatrices matrix gs = mconcat [matrix <> num x <> " " <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj\n" | (g, x, y) <- gs]
+
+-- | 'shownGlyphs' for the glyphs of a run of a buffer.
+shownBuffer :: TextAdvances -> GlyphBuf -> Int -> Int -> Int -> B.Builder
+shownBuffer advancesOf buf r from to = case joinedText of
+  Just precision
+    | Just (vertical, table) <- Map.lookup (FontRef (fromIntegral (gbRunFont buf U.! r))) advancesOf ->
+        showGlyphs precision table (if turned then TurnedDown else if vertical then Down else Along) (fromIntegral (gbRunSize buf U.! r)) (\i -> fromIntegral (gbCode buf U.! i)) (\i -> fromIntegral (gbX buf U.! i)) (\i -> fromIntegral (gbY buf U.! i)) from to
+  _ -> foldMap (\i -> matrix <> bufNum (gbX buf U.! i) <> " " <> bufNum (gbY buf U.! i) <> " Tm <" <> hex4 (gbCode buf U.! i) <> "> Tj\n") [from .. to - 1]
+  where
+    turned = gbRunScale buf U.! r == turnedRun
+    matrix = if turned then "0 -1 1 0 " else "1 0 0 1 " :: B.Builder
+    bufNum = num . Sp . toInteger
+
+markWithAdvances :: TextAdvances -> Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
+markWithAdvances advancesOf fontNames imageNames forms shadingNames carrier = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
     fontName' f = "/F" <> B.intDec (Map.findWithDefault 0 f fontNames)
     -- glyph codes are CIDs, at most 0xFFFF (docs/adr ADR 0254)
-    glyphs gs = mconcat ["1 0 0 1 " <> num x <> sp <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj" <> nl | (g, x, y) <- gs]
+    glyphs = glyphMatrices "1 0 0 1 "
     slice buf from to = \case
       (a, b, t) : rest ->
         foldMap (bufRun buf) (runsIn buf from a)
@@ -697,22 +899,19 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
     bufRun buf (r, from, to) =
       let scale = gbRunScale buf U.! r
           start = "BT " <> fontName' (FontRef (fromIntegral (gbRunFont buf U.! r))) <> sp <> bufNum (gbRunSize buf U.! r) <> " Tf"
-          each matrix = foldMap (\i -> matrix <> bufNum (gbX buf U.! i) <> sp <> bufNum (gbY buf U.! i) <> " Tm <" <> hex4 (gbCode buf U.! i) <> "> Tj" <> nl) [from .. to - 1]
-       in if scale == turnedRun
-            then start <> nl <> each "0 -1 1 0 " <> "ET" <> nl
-            else
-              if scale == 1000
-                then start <> nl <> each "1 0 0 1 " <> "ET" <> nl
-                else "q " <> start <> sp <> ratio (toInteger scale % 10) <> " Tz" <> nl <> each "1 0 0 1 " <> "ET Q" <> nl
+       in if scale == turnedRun || scale == 1000
+            then start <> nl <> shownBuffer advancesOf buf r from to <> "ET" <> nl
+            else "q " <> start <> sp <> ratio (toInteger scale % 10) <> " Tz" <> nl <> shownBuffer Map.empty buf r from to <> "ET Q" <> nl
     bufNum = num . Sp . toInteger
     mark = \case
-      GlyphRun f size gs -> "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> glyphs gs <> "ET" <> nl
+      GlyphRun f size gs -> "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> shownGlyphs advancesOf False f size gs <> "ET" <> nl
+      FillColor c m y k -> mconcat [ratio (Color.percentRatio v) <> sp | v <- [c, m, y, k]] <> "k" <> nl
       GlyphSlice buf from to replaced -> slice buf from to replaced
       -- inside q and Q, so that the scaling does not outlive the run (golem-pdf ADR 0015)
       ScaledGlyphRun f size scale gs ->
         "q BT " <> fontName' f <> sp <> num size <> " Tf " <> ratio (toInteger scale % 10) <> " Tz" <> nl <> glyphs gs <> "ET Q" <> nl
       RotatedGlyphRun f size gs ->
-        "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> mconcat ["0 -1 1 0 " <> num x <> sp <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj" <> nl | (g, x, y) <- gs] <> "ET" <> nl
+        "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> shownGlyphs advancesOf True f size gs <> "ET" <> nl
       Rule (Rect x y w h) -> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re f" <> nl
       Disc x y r ->
         -- four quarters counterclockwise from the right; the control points 0.5523 of the radius away
@@ -1199,7 +1398,8 @@ documentObjectsForVersion version people strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p)), opacityStates (concatMap markOpacities (pageMarks p))) | p <- pages]
-      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
+      fontAdvances = textAdvances (docFonts doc)
+      streams = [pageStreamWithAdvances fontAdvances fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]

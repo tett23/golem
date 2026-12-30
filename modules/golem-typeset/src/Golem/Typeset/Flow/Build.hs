@@ -89,6 +89,7 @@ import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -202,7 +203,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
   start <- maybe (pure emptyAssumed) loadAssumed pocFlowDir
-  result <- fixpointFrom start (forM_ pocFlowDir . flip saveAssumed) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  result <- fixpointFrom (settledUnits inp geom fonts) start (forM_ pocFlowDir . flip saveAssumed) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -597,11 +598,11 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith = fixpointFrom emptyAssumed (const (pure ()))
+fixpointWith = fixpointFrom (\_ _ _ -> False) emptyAssumed (const (pure ()))
 
 -- | PoC: 'fixpointWith' from the pages that a build before ended with; the pages settled are handed over.
-fixpointFrom :: Assumed -> (Assumed -> IO ()) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointFrom start keep sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing start
+fixpointFrom :: (b -> Assumed -> Assumed -> Bool) -> Assumed -> (Assumed -> IO ()) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom settled start keep sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing start
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -611,7 +612,7 @@ fixpointFrom start keep sections labelSpan termOf cutsOf mastersOf layoutWith = 
         Right (built, pages) ->
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
           let actual = Assumed (labelPages sections pages) (markPages sections pages) (cutsOf built pages) (mastersOf built pages)
-           in if actual == assumed
+           in if actual == assumed || settled built assumed actual
                 then Right (built, pages) <$ keep actual
                 else
                   if i >= maxIterations
@@ -2869,3 +2870,52 @@ marginAcross geom before =
 (|<>) = foldl' (Seq.|>)
 
 infixr 6 |<>
+
+{- | GOLEM_IR_ROUNDS (trial 4): whether a round with the pages laid out would
+compose the same units: the cuts and the master pages did not move, no unit
+refers to a label that moved, and the marks that moved change no unit.
+-}
+settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Assumed -> Bool
+settledUnits inp geom fonts built assumed actual =
+  skipRounds
+    && asCuts actual == asCuts assumed
+    && asMasters actual == asMasters assumed
+    && all (\l -> Map.lookup l (asLabels actual) == Map.lookup l (asLabels assumed)) (concatMap (unitPageRefs . snd) units)
+    && (asMarks actual == asMarks assumed || fst (flowUnits (flowEnv inp geom fonts actual)) == units)
+  where
+    units = bUnits built
+
+skipRounds :: Bool
+skipRounds = unsafePerformIO (isJust <$> lookupEnv "GOLEM_IR_ROUNDS")
+{-# NOINLINE skipRounds #-}
+
+-- | The labels of the page references in inlines, at any depth.
+pageRefs :: [InlineF r] -> [Text]
+pageRefs = concatMap $ \case
+  Ref _ RefPage l -> [l]
+  Resolved _ _ _ is -> pageRefs is
+  Distribute _ _ is -> pageRefs is
+  Boxed _ _ is -> pageRefs is
+  Ruby _ _ a -> pageRefs (raBase a)
+  Kenten _ _ is -> pageRefs is
+  Color _ _ is -> pageRefs is
+  CharStyle _ _ is -> pageRefs is
+  OpenTypeFeatures _ _ _ is -> pageRefs is
+  FontAxes _ _ _ is -> pageRefs is
+  FontFallback _ _ is -> pageRefs is
+  Outlined _ is -> pageRefs is
+  Note _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Sidenote _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Endnote _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Link _ _ is -> pageRefs is
+  Lang _ _ is -> pageRefs is
+  ChannelItem _ ci -> pageRefs (ciBody ci)
+  _ -> []
+
+unitPageRefs :: Unit -> [Text]
+unitPageRefs u =
+  pageRefs (uInlines u) <> maybe [] pageRefs (uMarker u) <> case uKind u of
+    UTable t -> concatMap pageRefs (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
+    UFigure fig -> concatMap (concatMap pageRefs . blockInlineLists) (figCaption fig)
+    _ -> []
+

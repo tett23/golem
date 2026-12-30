@@ -30,6 +30,7 @@ library
                     Golem.Pdf.Replace
                     Golem.Pdf.Sha1
                     Golem.Pdf.Sha256
+                    Golem.Pdf.ShowText
                     Golem.Pdf.Srgb
                     Golem.Pdf.Structure
                     Golem.Pdf.Swatch
@@ -82,6 +83,7 @@ test-suite golem-pdf-test
                     RegistrationReader
                     ReplaceSpec
                     SecuritySpec
+                    ShowTextSpec
                     StructureReader
                     UuidSpec
                     VersionSpec
