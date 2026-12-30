@@ -19,6 +19,7 @@ import Data.Text.Encoding qualified as TE
 import DrawingSpec qualified
 import FoldMarksSpec qualified
 import FormMatrixSpec qualified
+import GlyphBufSpec (glyphBufTests)
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Writer (Mark (..))
@@ -1285,6 +1286,7 @@ tests tinyJpeg =
       x4ExpectationTests,
       UuidSpec.tests,
       HexSpec.tests,
+      glyphBufTests,
       DrawingSpec.tests,
       FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,

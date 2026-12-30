@@ -26,6 +26,8 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Unsafe qualified as TU
+import Data.Vector.Unboxed qualified as U
 import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
 import Golem.Layout.Look (InlineGlyph (..), Look (..))
 import Golem.LayoutSpec (Rect (..))
@@ -39,6 +41,7 @@ import Golem.Syntax.Span (plainSpan)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts (LoadedFonts (..), latinIn, lookFeatures)
 import Golem.Typeset.GlyphUse
+import Golem.Typeset.PlainRun
 import Golem.Typeset.TextLayer (ClusterPart (..))
 
 -- | The glyphs of each font with the text each stands for, and the first place of each in the source.
@@ -68,7 +71,7 @@ data GlyphFold = GlyphFold
 of the fonts, the swatches, the uses that are not regular, whether there is
 a regular one, and the features no face of a run has.
 -}
-foldGlyphs :: LoadedFonts -> Int -> [GlyphUse] -> (GlyphMapPage, Map P.FontRef (Set.Set Text), [Text], [GlyphUse], Bool, MissingFeatures)
+foldGlyphs :: LoadedFonts -> Int -> [DrawnUse] -> (GlyphMapPage, Map P.FontRef (Set.Set Text), [Text], [GlyphUse], Bool, MissingFeatures)
 foldGlyphs fonts page uses =
   ( (Map.fromDistinctAscList [(P.FontRef r, textsOf seen) | (r, seen) <- fontsSeen], Map.fromDistinctAscList [((P.FontRef r, g), at) | (r, seen) <- fontsSeen, (g, Seen _ _ at) <- IntMap.toAscList seen]),
     gfRoles done,
@@ -78,20 +81,41 @@ foldGlyphs fonts page uses =
     flushRun (gfRun done) (gfMissing done)
   )
   where
-    done = foldl' step (GlyphFold IntMap.empty Map.empty [] [] False NoLook Map.empty) uses
+    done = foldl' drawn (GlyphFold IntMap.empty Map.empty [] [] False NoLook Map.empty) uses
     fontsSeen = IntMap.toAscList (gfFonts done)
     textsOf seen = [(g, t, part) | (g, Seen t part _) <- IntMap.toAscList seen, g /= 0]
+    drawn acc = \case
+      OneUse u -> step acc u
+      PlainUses line -> snd (foldl' (plainStep line) (0, acc) (pnBoxes line))
+    plainStep line (from, acc) (info, next) =
+      let look = biLook info
+          buf = pnBuf line
+          glyph !acc' i =
+            let first = fst <$> T.uncons (P.glyphText buf i)
+                font = fromIntegral (P.gbRunFont buf U.! fromIntegral (P.gbRun buf U.! i))
+                (run, missing) = stepRun look first (font `div` 2) (gfRun acc') (gfMissing acc')
+             in acc'
+                  { gfFonts = seeing font (fromIntegral (P.gbGlyph buf U.! i)) (P.glyphText buf i) (glyphPart buf i) (clusterAt line info from i) (gfFonts acc'),
+                    gfRoles = addTo (P.FontRef font) (roleOf look first) (gfRoles acc'),
+                    gfRun = run,
+                    gfMissing = missing
+                  }
+       in (next, foldl' glyph (acc {gfSwatches = swatch (lkColor look) (gfSwatches acc), gfRegular = True}) [from .. next - 1])
+    roleOf look first = if maybe False (isLatin look) first then lkLatinFace look else lkFace look
+    swatch colour seen = case colour of
+      Just c | c `notElem` seen -> c : seen
+      _ -> seen
     step acc u =
       let look = guLook u
           first = fst <$> T.uncons (guText u)
           !texted = not (drawnAsMarks (guOutlineStatus u))
-          (run, missing) = stepRun look first u (gfRun acc) (gfMissing acc)
+          (run, missing)
+            | V.PartKenten <- guGlyphPart u = (gfRun acc, gfMissing acc)
+            | otherwise = stepRun look first (guFace u) (gfRun acc) (gfMissing acc)
        in GlyphFold
-            { gfFonts = if texted then seeing u (gfFonts acc) else gfFonts acc,
-              gfRoles = if texted then addTo (guRef u) (if maybe False (isLatin look) first then lkLatinFace look else lkFace look) (gfRoles acc) else gfRoles acc,
-              gfSwatches = case guColor u of
-                Just c | c `notElem` gfSwatches acc -> c : gfSwatches acc
-                _ -> gfSwatches acc,
+            { gfFonts = if texted then seeing (let P.FontRef font = guRef u in font) (guGlyph u) (guText u) (guPart u) (guAt u) (gfFonts acc) else gfFonts acc,
+              gfRoles = if texted then addTo (guRef u) (roleOf look first) (gfRoles acc) else gfRoles acc,
+              gfSwatches = swatch (guColor u) (gfSwatches acc),
               gfSpecial = case guOutlineStatus u of
                 RegularGlyph -> gfSpecial acc
                 _ -> u : gfSpecial acc,
@@ -101,8 +125,7 @@ foldGlyphs fonts page uses =
               gfRun = run,
               gfMissing = missing
             }
-    stepRun look first u run missing
-      | V.PartKenten <- guGlyphPart u = (run, missing)
+    stepRun look first face run missing
       | Just CidRequest {} <- lkInlineGlyph look = (run, missing)
       | otherwise = case run of
           LookRun current turns faces | sameLook turns current look -> (LookRun current turns (if turns then adding faces else faces), missing)
@@ -111,7 +134,7 @@ foldGlyphs fonts page uses =
              in (LookRun look turns (if turns then adding [] else []), flushRun run missing)
       where
         adding faces = case first of
-          Just c | let side = (guFace u, latinIn look c), side `notElem` faces -> side : faces
+          Just c | let side = (face, latinIn look c), side `notElem` faces -> side : faces
           _ -> faces
     flushRun run missing = case run of
       LookRun look True faces -> foldl' (\m (k, v) -> Map.insertWith Set.union k v m) missing (missingOfRun fonts page look faces)
@@ -122,24 +145,19 @@ foldGlyphs fonts page uses =
 samePlace :: a -> a -> Bool
 samePlace a b = isTrue# (reallyUnsafePtrEquality# a b)
 
-seeing :: GlyphUse -> IntMap (IntMap Seen) -> IntMap (IntMap Seen)
-seeing u = IntMap.alter (Just . add . fromMaybe IntMap.empty) font
+seeing :: Int -> Int -> Text -> ClusterPart -> SrcSpan -> IntMap (IntMap Seen) -> IntMap (IntMap Seen)
+seeing font glyph text part at = IntMap.alter (Just . add . fromMaybe IntMap.empty) font
   where
-    P.FontRef font = guRef u
-    new
-      | T.null (guText u) || guPart u == ClusterRest = Seen T.empty ClusterRest (guAt u)
-      | otherwise = Seen (guText u) (guPart u) (guAt u)
-    add seen = case IntMap.lookup (guGlyph u) seen of
-      Just old
-        | keeps old -> seen
-        | otherwise -> IntMap.insert (guGlyph u) (better old) seen
-      Nothing -> IntMap.insert (guGlyph u) new seen
-    Seen newText newPart newAt = new
-    earlier at = (spanFile newAt, spanStart newAt) <= (spanFile at, spanStart at)
-    keeps (Seen _ part at) = newPart >= part && not (earlier at)
-    better (Seen t part at) =
-      let at' = if earlier at then newAt else at
-       in if newPart < part then Seen newText newPart at' else Seen t part at'
+    (newText, newPart)
+      | T.null text || part == ClusterRest = (T.empty, ClusterRest)
+      | otherwise = (text, part)
+    add seen = case IntMap.lookup glyph seen of
+      Just (Seen t old first)
+        | newPart < old -> IntMap.insert glyph (Seen newText newPart (if earlier first then at else first)) seen
+        | earlier first -> IntMap.insert glyph (Seen t old at) seen
+        | otherwise -> seen
+      Nothing -> IntMap.insert glyph (Seen newText newPart at) seen
+    earlier first = (spanFile at, spanStart at) <= (spanFile first, spanStart first)
 
 addTo :: (Ord k, Ord v) => k -> v -> Map k (Set.Set v) -> Map k (Set.Set v)
 addTo k v m = case Map.lookup k m of
@@ -196,7 +214,7 @@ data SummaryLine = SummaryLine
     slSpan :: !SrcSpan,
     -- | drawn again on the other page of its spread (root ADR 0492)
     slPartner :: !Bool,
-    slUses :: [GlyphUse]
+    slUses :: [DrawnUse]
   }
 
 type CheckedKey = (Sp, V.GlyphPart, Maybe Text, SizeSource, Maybe SrcSpan)
@@ -205,19 +223,28 @@ type CheckedKey = (Sp, V.GlyphPart, Maybe Text, SizeSource, Maybe SrcSpan)
 its line: every glyph 0, and of the others the first in the source for each
 size and definition, as G09004 names the first of its group.
 -}
-checkedGlyphs :: [(SrcSpan, GlyphUse)] -> [(SrcSpan, GlyphUse)]
-checkedGlyphs = go Map.empty
+checkedGlyphs :: [(SrcSpan, [DrawnUse])] -> [(SrcSpan, GlyphUse)]
+checkedGlyphs found = reverse missing <> Map.elems firsts
   where
-    go :: Map CheckedKey (SrcSpan, GlyphUse) -> [(SrcSpan, GlyphUse)] -> [(SrcSpan, GlyphUse)]
-    go firsts = \case
-      [] -> Map.elems firsts
-      found@(_, u) : rest
-        | guGlyph u == 0 -> found : go firsts rest
-        | otherwise ->
-            let key = (guSize u, guGlyphPart u, guColor u, guSizeSource u, if guSizeSource u == SourceFigure then Just (guSpan u) else Nothing)
-             in case Map.lookup key firsts of
-                  Just (_, old) | guSpan old <= guSpan u -> go firsts rest
-                  _ -> let !firsts' = Map.insert key found firsts in go firsts' rest
+    (missing, firsts) = foldl' (\acc (at, us) -> foldl' (drawn at) acc us) ([], Map.empty :: Map CheckedKey (SrcSpan, GlyphUse)) found
+    drawn at acc@(none, seen) = \case
+      OneUse u
+        | guGlyph u == 0 -> ((at, u) : none, seen)
+        | otherwise -> (none, firstOf (guSize u, guGlyphPart u, guColor u, guSizeSource u, if guSizeSource u == SourceFigure then Just (guSpan u) else Nothing) (guSpan u) (at, u) seen)
+      PlainUses line -> snd (foldl' (plain at line) (0, acc) (pnBoxes line))
+    plain at line (from, (none, seen)) (info, next) =
+      let glyphs = P.gbGlyph (pnBuf line)
+          empties = [(at, plainUse line info from i) | i <- [from .. next - 1], glyphs U.! i == 0]
+          size = lkSize (biLook info)
+          key = (size, V.PartBase, lkColor (biLook info), biSizeSource info, if biSizeSource info == SourceFigure then Just (biSpan info) else Nothing)
+          others = filter (\i -> glyphs U.! i /= 0) [from .. next - 1]
+          !seen' = case others of
+            i : _ -> firstOf key (biSpan info) (at, plainUse line info from i) seen
+            [] -> seen
+       in (next, (foldl' (flip (:)) none empties, seen'))
+    firstOf key sp use seen = case Map.lookup key seen of
+      Just (_, old) | guSpan old <= sp -> seen
+      _ -> Map.insert key use seen
 
 {- | The clusters drawn on a page in reading order (root ADR 0663): the
 lines of the columns in the order of the columns, then the other lines;
@@ -231,12 +258,56 @@ head, a folio and a cluster with no place in a manuscript are generated.
 -}
 lineRuns :: Set.Set FileId -> [SummaryLine] -> [V.SourceRun]
 lineRuns manuscripts ls =
-  [ run i line cluster
-  | (i, line) <- zip [0 ..] (sortOn (fromMaybe maxBound . slColumn) ls),
-    not (slPartner line),
-    cluster <- drawnClusters (slUses line)
-  ]
+  concat
+    [ if joinsPlain (slUses line) then listed i line (glyphUses (slUses line)) else runs i line (slUses line)
+    | (i, line) <- zip [0 ..] (sortOn (fromMaybe maxBound . slColumn) ls),
+      not (slPartner line)
+    ]
   where
+    -- a glyph of the general path in the cluster of the plain glyph before it
+    joinsPlain = \case
+      PlainUses _ : rest@(OneUse u : _) -> T.null (guText u) || guJoined u || joinsPlain rest
+      _ : rest -> joinsPlain rest
+      [] -> False
+    runs i line = \case
+      [] -> []
+      PlainUses plain : rest -> plainRuns i line plain <> runs i line rest
+      us -> let (ones, rest) = spanOnes us in listed i line ones <> runs i line rest
+    spanOnes = \case
+      OneUse u : rest -> let (more, rest') = spanOnes rest in (u : more, rest')
+      us -> ([], us)
+    listed i line us = map (run i line) (drawnClusters us)
+    roleFor line part sources
+      | slKind line `elem` ["柱", "ノンブル"] = V.RoleGenerated
+      | part `elem` [V.PartRuby, V.PartKenten] = V.RoleRuby
+      | slCopy line || slKind line == "目次の行" = V.RoleCopy
+      | null sources = V.RoleGenerated
+      | otherwise = V.RoleBody
+    plainRuns i line plain = boxes 0 0 (pnBoxes plain)
+      where
+        buf = pnBuf plain
+        boxes _ _ [] = []
+        boxes !row !from ((info, next) : rest) = clusters row from
+          where
+            clusters r a
+              | a >= next = boxes r next rest
+              | otherwise =
+                  let b = clusterEnd (a + 1)
+                      start = P.textStart buf a
+                      (r', places) = placesFrom (pnPlaces plain) r (fromIntegral start) (fromIntegral (P.textStart buf b))
+                      sources = merged (catMaybes places)
+                      firstPlace = case places of
+                        Just place : _ ->
+                          let lead = TU.lengthWord8 (T.take 1 (P.glyphText buf a))
+                           in Just (if stKind (pnPlaces plain) U.! rowOf r start == 0 then mkSpan (spanFile place) (spanStart place) (spanStart place + lead) else place)
+                        _ -> Nothing
+                   in V.SourceRun (slColumn line) i (foldr1 unionRect [glyphBox plain info j | j <- [a .. b - 1]]) (roleFor line V.PartBase sources) sources firstPlace : clusters r' b
+            clusterEnd j
+              | j < next && T.null (P.glyphText buf j) = clusterEnd (j + 1)
+              | otherwise = j
+        rowOf r start
+          | r + 1 < U.length (stByte (pnPlaces plain)) && fromIntegral (stByte (pnPlaces plain) U.! (r + 1)) <= start = rowOf (r + 1) start
+          | otherwise = r
     drawnClusters = \case
       [] -> []
       u : rest -> let (more, rest') = span (\x -> T.null (guText x) || guJoined x) rest in (u : more) : drawnClusters rest'
@@ -247,14 +318,7 @@ lineRuns manuscripts ls =
           sources = case chars of
             Just _ -> merged known
             Nothing -> [plainSpan (guSpan u) | inManuscript]
-          kind = slKind line
-          role
-            | kind `elem` ["柱", "ノンブル"] = V.RoleGenerated
-            | guGlyphPart u `elem` [V.PartRuby, V.PartKenten] = V.RoleRuby
-            | slCopy line || kind == "目次の行" = V.RoleCopy
-            | null sources = V.RoleGenerated
-            | otherwise = V.RoleBody
-       in V.SourceRun (slColumn line) i (foldr1 unionRect (map guBox cluster)) role sources (plainSpan <$> join (chars >>= listToMaybe >>= listToMaybe))
+       in V.SourceRun (slColumn line) i (foldr1 unionRect (map guBox cluster)) (roleFor line (guGlyphPart u) sources) sources (plainSpan <$> join (chars >>= listToMaybe >>= listToMaybe))
     run _ _ [] = error "lineRuns: an empty cluster"
     -- the places of the characters, those next to each other in one file as one (root ADR 0663)
     merged = foldr adjoin []
