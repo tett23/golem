@@ -1,6 +1,6 @@
 # ADR 0830: 開いているシートだけの PDF を、`golem lsp` が組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
