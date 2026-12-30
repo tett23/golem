@@ -1,0 +1,141 @@
+@label cli-import
+# ほかの形式から取り込む
+
+ほかの形式の原稿を、Golem の原稿に変えるコマンドです。
+
+どのコマンドも、同じように動きます。
+
+- [code: --output] のファイルがすでにあると、書かずに 1 で終わります。
+- 読めない入力では、何も書かずに 1 で終わります。
+
+[code: markdown]、[code: latex]、[code: tikz] では、[code: INPUT] に [code: -] を書くと標準入力から読み、[code: --output] に [code: -] を書くと標準出力に書きます。
+[code: aozora] と [code: bibtex] では、[code: -] という名前のファイルとして扱います。
+
+@label cli-import-markdown
+## [code: golem import markdown] Markdown
+
+書き方：
+
+```sh
+golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]
+```
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: INPUT] | 省けません | UTF-8 の Markdown のファイルです |
+| [code: --output] | 省けません | 書くファイルです |
+| [code: --dialect] | [code: gfm] | 書き方の種類です。[code: gfm]（GitHub）か [code: zenn] を書きます |
+| [code: --figure-alt] | 渡しません | 図の代替文を、出てくる順に並べた JSON の配列のファイルです |
+
+図になるのは、段落に一つだけ書いた画像です。
+[code: --figure-alt] を渡さないか、文が足りないときは、Markdown に書いた代替文を使います。
+
+変えられなかったところは、警告で知らせます。
+
+例：
+
+```sh
+golem import markdown draft.md --output chapters/02.gm
+```
+
+関係する項目：
+
+- [ref-title cli-fmt]
+
+@label cli-import-aozora
+## [code: golem import aozora] 青空文庫の形式
+
+書き方：
+
+```sh
+golem import aozora INPUT --output OUTPUT [--encoding utf-8|shift-jis] [--mode verse|prose]
+```
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: INPUT] | 省けません | 青空文庫の形式のテキストです |
+| [code: --output] | 省けません | 書くファイルです |
+| [code: --encoding] | [code: utf-8] | 文字コードです |
+| [code: --mode] | [code: verse] | [code: verse] は改行をそのまま残します。[code: prose] は散文として読みます |
+
+変えられない注記や、読めない文字があると、エラーになり、何も書きません。
+
+例：配布されている Shift_JIS のファイルを、散文として読みます。
+
+```sh
+golem import aozora kokoro.txt --encoding shift-jis --mode prose --output chapters/01.gm
+```
+
+関係する項目：
+
+- [ref-title cli-import]
+
+@label cli-import-latex
+## [code: golem import latex] LaTeX
+
+書き方：[code: golem import latex INPUT --output OUTPUT \[--figure-alt FILE\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: INPUT] | 省けません | UTF-8 の LaTeX のファイルです |
+| [code: --output] | 省けません | 書くファイルです |
+| [code: --figure-alt] | 渡しません | 図の代替文を、出てくる順に並べた JSON の配列のファイルです |
+
+変えられなかったところは、もとの文のまま残し、警告で知らせます。
+
+例：[code: figure-alt.json] に、図の数だけ文を書きます。
+
+```json
+["装置の全体", "温度の変化"]
+```
+
+```sh
+golem import latex paper.tex --output chapters/01.gm --figure-alt figure-alt.json
+```
+
+関係する項目：
+
+- [ref-title cli-import-tikz]
+- [ref-title cli-import-bibtex]
+
+@label cli-import-tikz
+## [code: golem import tikz] TikZ の図
+
+書き方：[code: golem import tikz INPUT --output OUTPUT \[--figure-alt FILE\]]
+
+引数は、[ref-title cli-import-latex] と同じです。
+
+[code: tikzpicture] の図を、Golem の原稿の図に変えます。
+代替文を渡さないと、空の代替文で出し、警告します。
+
+例：
+
+```sh
+golem import tikz graph.tikz --output graph.gm
+```
+
+関係する項目：
+
+- [ref-title cli-import-latex]
+
+@label cli-import-bibtex
+## [code: golem import bibtex] BibTeX の書誌
+
+書き方：[code: golem import bibtex INPUT --output OUTPUT]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: INPUT] | 省けません | UTF-8 の BibTeX のファイルです |
+| [code: --output] | 省けません | 書く CSL-JSON のファイルです |
+
+原稿ではなく、参考文献のデータ（CSL-JSON）を書きます。
+
+例：
+
+```sh
+golem import bibtex refs.bib --output refs.json
+```
+
+関係する項目：
+
+- [ref-title cli-import-latex]

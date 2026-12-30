@@ -1,0 +1,139 @@
+@label cli-suite-lock
+# [code: golem suite-lock] 道具のバージョンを固定する
+
+[code: suite.lock.toml] は、Golem と一緒に使う道具の、ソースと配布ファイルのハッシュを書いたファイルです。
+Golem の道具をまとめて配る人が使います。
+本を書くだけなら、要りません。
+
+[code: --publication] で組むとき、出版プロファイルの隣か本のルートに [code: suite.lock.toml] があると、[code: golem] はその形を確かめます。
+
+@label cli-suite-lock-format
+## ロックの書き方
+
+検査用のロックを自分で書き、[ref-title cli-suite-lock-finalize] で仕上げます。
+
+先頭に [code: version = 1] を書き、道具ごとに [code: \[tools.名前\]] の表を書きます。
+次の九つの道具は、省けません。
+
+- [code: aleph]
+- [code: emet]
+- [code: golem]
+- [code: ktav]
+- [code: mimoid]
+- [code: panini-lint]
+- [code: peg-hs]
+- [code: shem]
+- [code: sofel]
+
+| キー | 省いたとき | 中身 |
+|---|---|---|
+| [code: repository] | 省けません | リポジトリの URL です |
+| [code: version] | 省けません | バージョンです |
+| [code: commit] | 省けません | コミットの ID です |
+| [code: source-sha256] | 省けません | [ref-title cli-suite-lock-tree-hash] で計算したハッシュです |
+| [code: purpose] | 省けません | 使う目的です |
+| [code: dependencies] | 省けません | 使っているほかの道具の名前の配列です。無いときは空の配列にします |
+| [code: source-only] | 省けません | 配布ファイルを書かないなら [code: true]、書くなら [code: false] です |
+| [code: artifacts] | 配布ファイルを書きません | ターゲットの名前ごとの、配布ファイルの [code: name] と [code: sha256] です。[code: finalize] が書きます |
+| [code: abi] | 比べません | ABI のバージョンです。文字列で書きます |
+
+表に無いキーを書くと、エラーになります。
+
+例：検査用のロックの、[code: golem] のところです。
+ほかの八つも、同じように書きます。
+
+```toml
+version = 1
+
+[tools.golem]
+repository = "https://github.com/tett23/golem"
+version = "0.1.0"
+commit = "0123456789abcdef0123456789abcdef01234567"
+source-sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+purpose = "原稿を組む"
+dependencies = ["emet", "sofel"]
+abi = "9"
+source-only = true
+```
+
+関係する項目：
+
+- [ref-title cli-suite-lock-tree-hash]
+- [ref-title cli-suite-lock-finalize]
+
+@label cli-suite-lock-tree-hash
+## [code: tree-hash] ソースのハッシュを計算する
+
+書き方：[code: golem suite-lock tree-hash \[--repo DIR\] \[--commit REF\]]
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --repo] | 今のフォルダ | Git のリポジトリです |
+| [code: --commit] | [code: HEAD] | 計算するコミットです |
+
+例：
+
+```sh
+golem suite-lock tree-hash --repo ../golem --commit v0.1.0-rc4
+```
+
+関係する項目：
+
+- [ref-title cli-suite-lock-finalize]
+
+@label cli-suite-lock-finalize
+## [code: finalize] ロックを仕上げる
+
+書き方：[code: golem suite-lock finalize --verification-lock FILE \[--artifact TOOL:TARGET=FILE\] \[-o\|--out FILE\]]
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --verification-lock] | 省けません | 配布ファイルを作る前の、検査用のロックです |
+| [code: --artifact] | 足しません | 配布ファイルです。何度でも書けます |
+| [code: -o]、[code: --out] | 標準出力 | 仕上げたロックを書くファイルです |
+
+検査用のロックに、配布ファイルの名前とハッシュを足します。
+配布ファイルを足した道具は、[code: source-only] が [code: false] に変わります。
+検査用のロックのハッシュも、[code: verification-sha256] に書かれます。
+
+例：
+
+```sh
+golem suite-lock finalize --verification-lock verification.lock.toml \
+  --artifact golem:x86_64-linux=golem-x86_64-linux.tar.gz --out suite.lock.toml
+```
+
+関係する項目：
+
+- [ref-title cli-suite-lock-verify]
+
+@label cli-suite-lock-verify
+## [code: verify] ロックを確かめる
+
+書き方：
+
+```sh
+golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE] [--abi TOOL=ABI]
+```
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --lock] | 省けません | 確かめるロックです |
+| [code: --verification-lock] | 比べません | 仕上げる前の、検査用のロックです |
+| [code: --artifact] | 比べません | ハッシュを比べる配布ファイルです。何度でも書けます |
+| [code: --abi] | 比べません | 道具の ABI のバージョンです。何度でも書けます |
+
+形と、書いたファイルのハッシュが合うことを確かめます。
+合わないと、1 で終わります。
+
+例：
+
+```sh
+golem suite-lock verify --lock suite.lock.toml --verification-lock verification.lock.toml \
+  --artifact golem:x86_64-linux=golem-x86_64-linux.tar.gz
+```
+
+関係する項目：
+
+- [ref-title cli-suite-lock-finalize]
+- [ref-title cli-build-publication]

@@ -1,0 +1,122 @@
+@label cli-ci
+# CI で本を組む
+
+[code: golem] は、同じバージョンと同じ入力から、いつもバイト単位で同じ出力を作ります。
+CI では、組めることを確かめるだけでなく、出力が変わったかどうかもハッシュでわかります。
+
+@label cli-ci-github
+## GitHub Actions の例
+
+本のリポジトリの [code: .github/workflows/book.yml] に書きます。
+
+```yaml
+name: book
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: v0.1.0-rc4 # 使うリリースのタグに置き換えます
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install golem
+        run: |
+          name=golem-$TAG-x86_64-linux
+          base=https://github.com/tett23/golem/releases/download/$TAG
+          cd "$RUNNER_TEMP"
+          curl -fLO "$base/$name.tar.gz"
+          curl -fLO "$base/SHA256SUMS"
+          sha256sum --ignore-missing -c SHA256SUMS
+          tar -xzf "$name.tar.gz"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - run: golem plugin fetch
+      - run: golem fmt --check
+      - run: golem lint --profile prod
+      - run: golem preflight --marks japanese
+      - run: golem build --target pdf --profile prod --marks japanese
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pdf
+          path: build/pdf
+```
+
+どの手順も、エラーがあれば 1 で終わり、ジョブが止まります。
+
+本に合わせて、次のところを直します。
+
+- プラグインを URL で使わない本では、[code: golem plugin fetch] は要りません。書いてあっても、何もせずに終わります。
+- [code: golem preflight] と [code: golem build] の [code: --marks] は、同じにします。
+- 印刷しない本では、[code: golem preflight] を外します。
+
+関係する項目：
+
+- [ref-title cli-get]
+- [ref-title cli-exit-code]
+
+@label cli-ci-files
+## リポジトリに入れるもの
+
+| もの | 入れるか |
+|---|---|
+| 原稿、[code: manifest.toml]、[code: style.toml]、画像 | 入れます |
+| [code: preflight.toml] | 入れます |
+| [code: plugins.lock] | 入れます |
+| [code: publication.lock.json] | [code: --publication] を使うなら入れます |
+| [code: fonts/] | ライセンスが許すなら入れます |
+| [code: build/]、[code: .golem/] | 入れません |
+
+[code: golem] は、OS に入っているフォントを使いません。
+リポジトリに入れられないフォントは、CI の中で取り、ハッシュを確かめてから [code: fonts/] に置きます。
+
+[code: golem new] が作る [code: .gitignore] には、[code: build/] だけが入っています。
+[code: .golem/] を書き足します。
+
+例：[code: .gitignore] に書く行です。
+
+```text
+build/
+.golem/
+```
+
+関係する項目：
+
+- [ref-title cli-plugin-lock]
+- [ref-title cli-new]
+
+@label cli-ci-compare
+## 検査した PDF と渡す PDF が同じことを確かめる
+
+[code: golem preflight] の最後の行には、検査した PDF のハッシュが出ます。
+同じ [code: --marks] と [code: --profile prod] で組んだ PDF のハッシュと一致します。
+
+例：二つのハッシュを比べ、違えば止めます。
+
+```sh
+golem preflight --marks japanese 2> preflight.txt
+golem build --target pdf --profile prod --marks japanese
+hash=$(sha256sum build/pdf/*.pdf | cut -d ' ' -f 1)
+grep -q "$hash" preflight.txt
+```
+
+関係する項目：
+
+- [ref-title cli-preflight]
+
+@label cli-ci-json
+## エラーと警告をプログラムで読む
+
+[code: --format json] を付けて、標準エラー出力をファイルに向けます。
+
+例：エラーと警告を、コードごとに数えます。
+
+```sh
+golem check --format json 2> diagnostics.json || true
+jq -r '.[].code' diagnostics.json | sort | uniq -c
+```
+
+関係する項目：
+
+- [ref-title cli-diagnostics]

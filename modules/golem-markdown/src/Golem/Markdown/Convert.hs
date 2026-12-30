@@ -30,11 +30,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Markdown.Generated qualified as MdGen
-import Golem.Markdown.Import (convertMarkdown, convertParts, importMarkdown)
+import Golem.Markdown.Import (convertBlocksOf, convertMarkdown, convertParts)
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
-import Golem.Markdown.Parse (footnoteLabels, parseMarkdownLines)
+import Golem.Markdown.Parse (footnoteLabels, parseMarkdown, parseMarkdownLines)
 import Golem.Markdown.Syntax (MdSegment (..))
 import Golem.Markdown.TikZ.Generated qualified as TikzGen
 import Golem.Markdown.TikZ.Syntax (TikzItem (..))
@@ -111,9 +111,8 @@ importManuscript dialect figureAlts fid bytes = case TE.decodeUtf8' bytes of
      in (Nothing, [], [diagnostic "G10001" Error (mkSpan fid at at) "入力を UTF-8 として読めません"])
   Right text -> case dialect of
     Markdown Gfm ->
-      let _ = MdGen.parse text
-          (mOut, ds) = importMarkdown fid bytes
-       in (fmap TE.encodeUtf8 mOut, [], ds)
+      let (out, ds) = convertBlocksOf fid (evalState (mapM figureAlt (parseMarkdown text)) figureAlts)
+       in (Just (TE.encodeUtf8 out), [], ds)
     Markdown Zenn ->
       let (blocks, extraDs) = parseZennBlocks fid figureAlts text
           (outBytes, ws) = writeGm bytes blocks

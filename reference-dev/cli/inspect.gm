@@ -1,0 +1,106 @@
+@label cli-inspecting
+# 調べる、試す
+
+@label cli-help
+## [code: golem help] 使い方を読む
+
+書き方：[code: golem help \[SUBCOMMAND...\] \[--human\] \[--ai\]]
+
+| 引数 | はたらき |
+|---|---|
+| [code: SUBCOMMAND] | 読みたいコマンドです。[code: pdf replace] のように続けて書けます |
+| [code: --human] | 人が読む形で出します。省いたときと同じです |
+| [code: --ai] | プログラムで読める JSON で出します |
+
+[code: golem build --help] のように書いても、同じ使い方が出ます。
+[code: golem --version] は、バージョンを出します。
+
+例：[code: golem build] のオプションの名前を並べます。
+
+```sh
+golem help build --ai | jq -r '.options[].long'
+```
+
+関係する項目：
+
+- [ref-title cli-common-options]
+
+@label cli-explain
+## [code: golem explain] エラーの説明を読む
+
+書き方：[code: golem explain \[CODE...\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: CODE] | すべてのコードの一覧を出します | 読みたいコードです。何個でも書けます |
+
+意味、原因、直し方が出ます。
+無いコードを書くと、2 で終わります。
+
+[code: emet/E02101] のように [code: emet/] で始まる、Emet のコードも読めます。
+
+[code: lookup/no-key] のように、ほかの名前と [code: /] で始まるコードは、プラグインのものです。
+説明は [code: golem] に無いので、プラグインの作者の文書を読みます。
+
+例：
+
+```sh
+golem explain G04003
+```
+
+関係する項目：
+
+- [ref-title cli-diagnostics]
+
+@label cli-inspect
+## [code: golem inspect] 読みとった原稿を見る
+
+書き方：[code: golem inspect FILE \[--as cst\|ast\|ir\|cbor\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: FILE] | 省けません | 原稿のファイルです |
+| [code: --as] | [code: cst] | 見る形です |
+
+| 値 | 出るもの |
+|---|---|
+| [code: cst] | 空白も残した、書いたままの構文の木 |
+| [code: ast] | 命令や段落に分けた木 |
+| [code: ir] | 命令を動かした後の文書 |
+| [code: cbor] | [code: ir] を、プラグインに渡すのと同じ形にしたバイト列 |
+
+[code: cbor] は、プラグインのテストのデータを作るときに使えます。
+ほかの形は、人が読むためのもので、バージョンが変わると変わることがあります。
+
+例：
+
+```sh
+golem inspect chapters/01.gm --as cbor > document.cbor
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-request]
+
+@label cli-repl
+## [code: golem repl emet] Emet の式を試す
+
+書き方：[code: golem repl emet]
+
+Emet の式を一行ずつ読み、値を出します。
+標準入力から渡すこともできます。
+誤った式が一つでもあると、1 で終わります。
+
+例：
+
+```sh
+echo '1 + 2' | golem repl emet
+```
+
+```text
+3
+```
+
+関係する項目：
+
+- [ref-title cli-emet-compile]

@@ -1,0 +1,275 @@
+@label cli-build
+# [code: golem build] 本を組む
+
+書き方：
+
+```sh
+golem build [--target TARGET] [--profile dev|prod] [--marks japanese|western|none]
+```
+
+よく使うオプションは、次のとおりです。
+ほかのオプションは、下の項目に分けて書きます。
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --target] | 下の表を見ます | 作るものを選びます。何度でも書けます |
+| [code: --profile] | [code: dev] | 下書きか本番かを選びます |
+| [code: --marks] | [code: none] | PDF に付けるトンボです |
+| [code: --format] | [code: human] | エラーと警告の形です |
+| [code: --no-notices] | notice を出します | notice を出しません |
+| [code: -v]、[code: --verbose] | 出しません | 細かい情報も出します |
+
+出力は、[code: build/] の下の、ターゲットの名前のフォルダに書かれます。
+名前を付けた PDF は、[code: build/pdf-outputs/名前] に書かれます。
+同じターゲットの前の出力は消えます。
+
+エラーがあると 1 で終わります。
+
+例：入稿する PDF を組みます。
+
+```sh
+golem build --target pdf --profile prod --marks japanese
+```
+
+関係する項目：
+
+- [ref-title cli-preflight]
+- [ref-title cli-check]
+- [ref-title cli-common-options]
+
+@label cli-build-target
+## [code: --target] 作るもの
+
+| 値 | 作るもの | 省いたとき |
+|---|---|---|
+| [code: html] | HTML | 作ります |
+| [code: epub] | EPUB | 作ります |
+| [code: text] | プレーンテキスト | 作ります |
+| [code: markdown] | Markdown | [code: manifest.toml] に [code: \[targets.markdown\]] があれば作ります |
+| [code: pdf] | 印刷用の PDF | 作ります |
+| [code: pdf-screen] | 画面で読む PDF | 作りません |
+| [code: pdf:名前] | [code: manifest.toml] で名前を付けた PDF | 作りません |
+
+[code: --list-targets] を付けると、名前を付けた PDF を除いた一覧を出して終わります。
+[code: --format json] も使えます。
+
+例：HTML と EPUB だけを作ります。
+
+```sh
+golem build --target html --target epub
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-build-force-print
+## [code: --force-print] エラーを通して PDF を作る
+
+書き方：[code: golem build --target pdf --force-print CODE]
+
+紙面の見た目を変えない、次の三つのエラーを通します。
+何度でも書けます。
+
+- [code: G07107]
+- [code: G07120]
+- [code: G08134]
+
+ほかのコードを書くと、2 で終わります。
+
+PDF は、[code: build/pdf] ではなく [code: build/pdf-forced] に書かれます。
+しおりやリンクが欠けることがあるので、電子版として配ってはいけません。
+
+例：[code: G07107] を通して組みます。
+
+```sh
+golem build --target pdf --profile prod --force-print G07107
+```
+
+関係する項目：
+
+- [ref-title cli-explain]
+- [ref-title cli-preflight]
+
+@label cli-build-kept
+## 前に組めた PDF を取り出す
+
+PDF をエラー無しで組むたびに、その控えが [code: .golem/kept-pdf/] に残ります。
+次に組めなくなっても、前の PDF を取り出せます。
+
+残るのは、出力ごとに、[code: prod] の新しいものから三つと、[code: dev] の一番新しいもの一つです。
+どの入力から作ったかは、同じフォルダの [code: kept.json] に書かれます。
+
+控えが要らないときは、[code: .golem/kept-pdf] を消します。
+
+例：控えを並べます。
+
+```sh
+ls .golem/kept-pdf/pdf
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-build-publication
+## [code: --publication] 出版プロファイルを使う
+
+書き方：[code: golem build --publication FILE]
+
+[code: FILE] は、同じシリーズの本で判型などをそろえるための TOML のファイルです。
+[code: golem preflight] でも使えます。
+
+初めて使うと、読んだ設定とファイルのハッシュが、隣の [code: publication.lock.json] に書かれます。
+次からは、そこに書かれたものが変わっているとエラーになり、組みません。
+書かれるのは、選んだ設定と、[code: style.toml] や [code: preflight.toml] などの設定のファイルです。
+原稿は含まないので、原稿を直しても組めます。
+変えたことを認めるには、[code: publication.lock.json] を消してから組みなおします。
+
+例：判型を、選んだ本の設定から読みます。
+
+```toml
+version = 1
+
+[selection]
+book = "vol1"
+
+[profiles.vol1]
+kind = "book"
+trim = { width = "128mm", height = "182mm" }
+```
+
+```sh
+golem build --target pdf --publication publication.toml
+```
+
+関係する項目：
+
+- [ref-title cli-ci-files]
+- [ref-title cli-preflight]
+
+@label cli-build-galley
+## [code: --galley] ゲラを作る
+
+| オプション | はたらき |
+|---|---|
+| [code: --galley] | [code: style.toml] の [code: \[galley\]] の設定で、校正用の PDF を [code: build/galley] に書きます |
+| [code: --show-redlines] | 直していない赤字を、欄外に載せます |
+| [code: --galley-redlines FILE] | JSON のファイルに書いた赤字だけを載せます |
+
+[code: --galley] は、[code: --target] と一緒には使えません。
+[code: --galley-redlines] は、ほかの二つと一緒に書きます。
+
+例：ゲラを作ります。
+
+```sh
+golem build --galley
+```
+
+関係する項目：
+
+- [ref-title cli-build-source-map]
+
+@label cli-build-source-map
+## [code: --source-map] PDF と原稿の対応表
+
+書き方：[code: golem build --target pdf --source-map]
+
+PDF の隣に、紙面の場所と原稿の場所の対応表 [code: layout-map.json] を書きます。
+PDF を押して原稿に飛ぶような道具を作るときに使います。
+
+例：対応表を付けて組みます。
+
+```sh
+golem build --target pdf --source-map
+ls build/pdf
+```
+
+関係する項目：
+
+- [ref-title cli-build-snapshot]
+
+@label cli-build-timings
+## [code: --timings] 時間を測る
+
+| オプション | はたらき |
+|---|---|
+| [code: --timings FILE] | 処理ごとの時間を、JSON のファイルに書きます |
+| [code: --timings-detail] | 評価と組版の内訳も書きます。[code: --timings] と一緒に書きます |
+
+[code: FILE] は、本のフォルダの外の、まだ無いファイルにします。
+本の中や、すでにあるファイルを書くと、2 で終わります。
+
+時間の単位はナノ秒です。
+[code: --timings-detail] を付けると、組むのが遅くなります。
+
+例：PDF を組む時間を測ります。
+
+```sh
+golem build --target pdf --timings ../timings.json
+jq .root.elapsedNs ../timings.json
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-build-fonts
+## フォントのライセンスを確かめる
+
+| オプション | はたらき |
+|---|---|
+| [code: --check-font-licenses] | 出力に入れるフォントの許諾を、[code: ktav] のコマンドで確かめます |
+| [code: --ktav PATH] | 使う [code: ktav] の場所です |
+| [code: --ktav-state-dir DIR] | [code: ktav] の状態のフォルダです |
+| [code: --font-approval] | 使うフォントの一覧を出し、許可が届くまで待ちます |
+| [code: --staging-dir DIR] | [code: --font-approval] の出力を書くフォルダです |
+
+[code: ktav] は、フォントを管理する別のプログラムです。
+[code: golem] の配布ファイルには入っていません。
+
+[code: --font-approval] は、[code: golem] を動かすアプリのためのものです。
+[code: --staging-dir] と [code: --format json] を一緒に書きます。
+[code: DIR] は、すでにある空のフォルダの絶対パスにします。
+標準出力の一行目に、使うフォントの計画が出ます。
+計画の [code: planId] を使って、標準入力に一行の JSON を送ると、続きが動きます。
+
+```json
+{"type":"font-approval","version":1,"planId":"計画と同じ値","approved":true}
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-build-snapshot
+## [code: --snapshot-stdin] 保存していない原稿を組む
+
+| オプション | はたらき |
+|---|---|
+| [code: --snapshot-stdin] | 標準入力の JSON にあるファイルを、保存したファイルの代わりに使います |
+| [code: --no-output] | 何も書かず、エラーと警告だけを出します。[code: --snapshot-stdin] と一緒に書きます |
+
+エディタが、編集中の原稿をためし組みするためのものです。
+[code: --target pdf] を一つだけ書き、下書きの [code: --profile dev] で使います。
+ほかのターゲット、[code: --profile prod]、[code: --publication] とは一緒に使えません。
+
+標準入力には、変更の番号（[code: revision]）と、本のルートからのパスごとの中身を書きます。
+番号は、呼び出す側が決めます。
+
+```json
+{"revision": 7, "files": {"chapters/01.gm": "# 題\n\n本文。\n"}}
+```
+
+例：保存していない原稿を検査します。
+
+```sh
+golem build --target pdf --snapshot-stdin --no-output --format json < snapshot.json
+```
+
+[code: --format json] のエラーと警告には、[code: facts.revision] に変更の番号が入ります。
+
+関係する項目：
+
+- [ref-title cli-check]
+- [ref-title cli-kinsoku]

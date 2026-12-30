@@ -1,0 +1,98 @@
+@label cli-get
+# golem を手に入れる
+
+[code: golem] は、[link "https://github.com/tett23/golem/releases": GitHub の配布ページ]で配っています。
+
+| ファイル | 使うところ |
+|---|---|
+| [code: golem-<タグ>-x86_64-linux.tar.gz] | Linux（x86-64） |
+| [code: golem-<タグ>-aarch64-linux.tar.gz] | Linux（ARM64） |
+| [code: golem-<タグ>-aarch64-macos.tar.gz] | macOS 14 以降（Apple シリコン） |
+| [code: SHA256SUMS] | 上のファイルのハッシュ |
+
+Linux のものは静的にリンクしてあり、ディストリビューションを選びません。
+
+@notoc
+## 手順
+
+例：Linux（x86-64）に入れます。
+[code: TAG] は、使うリリースのタグに置き換えます。
+
+```sh
+TAG=v0.1.0-rc4
+NAME=golem-$TAG-x86_64-linux
+BASE=https://github.com/tett23/golem/releases/download/$TAG
+curl -fLO "$BASE/$NAME.tar.gz"
+curl -fLO "$BASE/SHA256SUMS"
+sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf "$NAME.tar.gz"
+"$NAME/golem" --version
+```
+
+macOS では、[code: NAME] を次のものに変えます。
+
+```sh
+NAME=golem-$TAG-aarch64-macos
+```
+
+ハッシュは、[code: sha256sum] の行の代わりに、次のように確かめます。
+
+```sh
+grep " $NAME.tar.gz\$" SHA256SUMS | shasum -a 256 -c -
+```
+
+展開したフォルダを、中身をまとめたまま好きな場所に置き、[code: PATH] に足します。
+
+どのリポジトリのどのワークフローが作ったかは、GitHub の CLI で確かめられます。
+
+```sh
+gh attestation verify "$NAME.tar.gz" --repo tett23/golem
+```
+
+@notoc
+## バージョンを決める
+
+バージョンは、タグで一つに決めて使います。
+バージョンが変わると、同じ原稿でも出力が変わることがあります。
+
+@label cli-get-image
+## コンテナイメージ
+
+[code: golem] の入ったコンテナイメージは、まだ配っていません。
+
+配布ファイルは静的にリンクしてあるので、手元のイメージに足せます。
+次の [code: Dockerfile] は、イメージの CPU に合うものを選び、ハッシュを確かめてから入れます。
+x86-64 と ARM64 のどちらでも使えます。
+[code: TAG] は、使うリリースのタグに置き換えます。
+
+```dockerfile
+FROM debian:stable-slim
+ARG TAG=v0.1.0-rc4
+ARG TARGETARCH
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+RUN cd /opt \
+  && case "$TARGETARCH" in \
+       amd64) arch=x86_64 ;; \
+       arm64) arch=aarch64 ;; \
+     esac \
+  && base=https://github.com/tett23/golem/releases/download/$TAG \
+  && name=golem-$TAG-$arch-linux \
+  && curl -fLO "$base/$name.tar.gz" \
+  && curl -fLO "$base/SHA256SUMS" \
+  && sha256sum --ignore-missing -c SHA256SUMS \
+  && tar -xzf "$name.tar.gz" \
+  && mv "$name" golem \
+  && rm "$name.tar.gz" SHA256SUMS
+ENV PATH="/opt/golem:$PATH"
+```
+
+[code: TARGETARCH] には、Docker の BuildKit がイメージの CPU の名前を入れます。
+
+[code: ca-certificates] は、[code: golem new] と [code: golem plugin fetch] がファイルを取るときに要ります。
+
+関係する項目：
+
+- [ref-title cli-ci]
+- [ref-title cli-environment]

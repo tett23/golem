@@ -12,7 +12,7 @@ import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Markdown
 import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), Dialect (..), MarkdownDialect (..), importManuscript)
-import Golem.Markdown.Import (convertMarkdown, importMarkdown)
+import Golem.Markdown.Import (convertMarkdown)
 import Golem.Markdown.Inline (normalizeLabel)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
 import Golem.Markdown.Tree (DestinationSpan (..))
@@ -207,6 +207,10 @@ codeOf = \case
 -- | The Golem source of Markdown text and the codes of its diagnostics.
 convert :: Text -> (Text, [Text])
 convert md = let (out, ds) = convertMarkdown (FileId 0) md in (out, codesOf ds)
+
+-- | The Golem source of the bytes of a GFM file and its diagnostics.
+importGfm :: BS.ByteString -> (Maybe Text, [Diagnostic])
+importGfm bytes = let (out, _, ds) = importManuscript (Markdown Gfm) [] (FileId 0) bytes in (fmap decodeUtf8 out, ds)
 
 codesOf :: [Diagnostic] -> [Text]
 codesOf ds = [c | Diagnostic {diagCode = DiagnosticCode c} <- ds]
@@ -455,7 +459,7 @@ tests commonMark gfm =
       testProperty "root ADR 0607 I1: the same Markdown gives the same source and diagnostics" $ property $ do
         md <- forAll genMarkdown
         convertMarkdown (FileId 0) md === convertMarkdown (FileId 0) md
-        importMarkdown (FileId 0) (encodeUtf8 md) === importMarkdown (FileId 0) (encodeUtf8 md),
+        importGfm (encodeUtf8 md) === importGfm (encodeUtf8 md),
       testCase "root ADR 0607 I1: the inputs of the boundary table give the same source twice" $
         mapM_ (\(_, md, _, _) -> convertMarkdown (FileId 0) md @?= convertMarkdown (FileId 0) md) boundaries,
       testGroup
@@ -464,12 +468,12 @@ tests commonMark gfm =
         | (name, md, out, codes) <- boundaries
         ],
       testCase "root ADR 0607 I5: bytes that are not UTF-8 write nothing and give one G10001" $ do
-        let (out, ds) = importMarkdown (FileId 0) (BS.pack [0x61, 0xff, 0x62])
+        let (out, ds) = importGfm (BS.pack [0x61, 0xff, 0x62])
         out @?= Nothing
         codesOf ds @?= ["G10001"]
         map (spanStart . diagSpan) ds @?= [1],
       testCase "root ADR 0607 I5: UTF-8 bytes give the source of their text" $
-        importMarkdown (FileId 0) (encodeUtf8 "あ\nい\n") @?= (Just "あい\n", []),
+        importGfm (encodeUtf8 "あ\nい\n") @?= (Just "あい\n", []),
       testGroup
         "root ADR 0607 I5: an element that is changed gives its code each time"
         [testCase ("root ADR 0607 I5: " <> name) $ snd (convert md) @?= codes | (name, md, codes) <- changed],
@@ -600,6 +604,12 @@ tests commonMark gfm =
             converted' dialect md = let (out, _, ds) = importManuscript dialect [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, ds)
         assertBool "there are inputs" (length inputs > 10)
         mapM_ (\md -> (md, converted' (Markdown Zenn) md) @?= (md, converted' (Markdown Gfm) md)) inputs,
+      testCase "root_adr0666_a1_figure_alt: both dialects of Markdown take the alternative texts in the order of the figures" $
+        forM_ [Gfm, Zenn] $ \dialect -> do
+          let withAlts alts = let (out, _, ds) = importManuscript (Markdown dialect) alts (FileId 0) "![a](a.png)\n\n- ![b](b.png)\n\n![c](c.png)\n" in (fmap decodeUtf8 out, ds)
+              figures = filter ("@figure" `T.isPrefixOf`) . map T.strip . concatMap (T.splitOn "- ") . maybe [] T.lines
+          figures (fst (withAlts ["一", "二"])) @?= ["@figure a.png alt=\"一\"", "@figure b.png alt=\"二\"", "@figure c.png alt=\"c\""]
+          figures (fst (withAlts [])) @?= ["@figure a.png alt=\"a\"", "@figure b.png alt=\"b\"", "@figure c.png alt=\"c\""],
       testCase "root_adr0666_a1_convert: LaTeX and TikZ convert supported constructs and warn on missing figure alt" $ do
         let tex = encodeUtf8 "\\section{導入}\\label{sec:intro}\n\\textbf{太字}と\\emph{斜体}、\\href{https://example.com}{例}、\\footnote{脚注}。\n\\begin{itemize}\\item 一\\item 二\\end{itemize}\n\\begin{tabular}{lr}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\n\\includegraphics{fig.png}\n"
             (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) tex

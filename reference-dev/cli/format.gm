@@ -1,0 +1,61 @@
+@label cli-format
+# 原稿を整える
+
+原稿のファイルを書き換えるコマンドです。
+どちらも、[code: --check] を付けると、書き換えずに、変わるファイルの名前だけを出します。
+
+@label cli-fmt
+## [code: golem fmt] 書き方をそろえる
+
+書き方：[code: golem fmt \[--check\] \[FILE...\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: FILE] | 本で使うファイルのすべて | 整えるファイルです。いくつも書けます |
+| [code: --check] | 書き換えます | 書き換えずに調べます。変わるファイルがあると 1 で終わります |
+
+整えるのは、次のファイルです。
+
+- 原稿（[code: .gm]）
+- 本で使う Emet のファイル（[code: .emet]）
+- [code: @table] で読む CSV と TSV のファイル
+
+行の終わりの空白や、見出しの前後の空行などをそろえます。
+組んだ結果は変わりません。
+
+例：CI で、整えていない原稿を見つけます。
+
+```sh
+golem fmt --check
+```
+
+関係する項目：
+
+- [ref-title cli-ci-github]
+- [ref-title cli-migrate]
+
+@label cli-migrate
+## [code: golem migrate] 古い書き方を直す
+
+書き方：[code: golem migrate \[--rule NAME\] \[--check\] \[--list\] \[FILE\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: FILE] | 本のファイルのすべて | 直すファイルです |
+| [code: --rule] | ふだん当てる規則のすべて | 当てる規則の名前です。何度でも書けます |
+| [code: --check] | 書き換えます | 書き換えずに調べます。変わるファイルがあると 1 で終わります |
+| [code: --list] | 書き換えます | 規則の一覧を出して終わります |
+
+[code: golem] のバージョンを上げて、前の書き方がエラーになったときに使います。
+書き換える前に、原稿をコミットしておきます。
+
+例：規則の一覧を見てから、直すところを調べます。
+
+```sh
+golem migrate --list
+golem migrate --check
+```
+
+関係する項目：
+
+- [ref-title cli-fmt]

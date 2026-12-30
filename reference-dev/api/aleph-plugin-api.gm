@@ -1,0 +1,218 @@
+@import common/values.gm * as values
+
+@label aleph-plugin-api
+# Aleph のプラグインの API
+
+確かめた Aleph のバージョン：[= values.aleph_version]
+
+[code: activate] は、引数 [code: aleph] を受け取ります。
+API のバージョンは、[code: aleph.version] で読めます。
+今は 2 です。
+
+v1.0.0-rc7 までの Aleph では 1 です。
+1 には、[code: registerContribution] と [code: openExternal] がありません。
+
+例：API 2 の無い Aleph では、知らせを出して終わります。
+
+```js
+export const activate = (aleph) => {
+  if (aleph.version < 2) {
+    aleph.toast("このプラグインには、新しい Aleph が要ります");
+    return;
+  }
+  aleph.registerContribution({
+    kind: "file-tree", id: "tables", label: "表",
+    permissions: [], extensions: [".csv"],
+  });
+};
+```
+
+プラグインは、一つずつ別の隔離した画面（sandbox の付いた iframe）で動きます。
+Aleph の画面、ほかのプラグイン、ファイル、ネットワークには触れません。
+原稿を書き換える API もありません。
+
+@label aleph-plugin-current
+## [code: current] 表示中のシート
+
+コマンド、ステータス、保存の関数は、表示中のシートを [code: current] として受け取ります。
+シートが無いときは [code: null] です。
+
+| 欄 | 型 | 中身 |
+|---|---|---|
+| [code: path] | 文字列 | ファイルのパスです |
+| [code: kind] | 文字列 | シートの形式です。Golem の原稿は [code: "gm"] です |
+| [code: text] | 文字列 | 本文です。保存していない変更も入ります |
+| [code: project] | 文字列か [code: null] | 本のフォルダのパスです |
+
+シートの情報は、使う人が許可した後にだけ渡されます。
+許可されないと、関数は呼ばれません。
+
+関係する項目：
+
+- [ref-title aleph-plugin-register-command]
+- [ref-title aleph-plugin-permissions]
+
+@label aleph-plugin-register-command
+## [code: registerCommand] コマンドを足す
+
+書き方：[code: aleph.registerCommand(名前, 関数)]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: 名前] | 文字列 | コマンドの一覧に出る名前です |
+| [code: 関数] | [code: (current) => void] | コマンドを選んだときに動きます。[code: async] でもかまいません |
+
+[code: activate] が終わる前に呼びます。
+関数は、30 秒のうちに終わるようにします。
+
+例：字数を知らせます。
+
+```js
+export const activate = (aleph) => {
+  aleph.registerCommand("字数を知らせる", (current) => {
+    const count = current ? [...current.text].length : 0;
+    aleph.toast(`${count} 字です`);
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-toast]
+- [ref-title aleph-plugin-current]
+
+@label aleph-plugin-register-status
+## [code: registerStatus] ステータスバーに文字を出す
+
+書き方：[code: aleph.registerStatus(関数)]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: 関数] | [code: (current) => string] | 出す文字を返します。空の文字列を返すと、何も出ません |
+
+[code: activate] が終わる前に呼びます。
+関数は、別のシートを表示したときと、表示中のシートの本文が変わったときに呼ばれます。
+[code: Promise] は返せません。
+関数の中で例外が起きると、何も出ません。
+
+押せる項目を出すときは、[ref-title aleph-plugin-item-status] を使います。
+
+例：見出しの数を出します。
+
+```js
+export const activate = (aleph) => {
+  aleph.registerStatus((current) => {
+    const heads = current?.text.match(/^#+ /gm) ?? [];
+    return heads.length ? `見出し ${heads.length}` : "";
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-item-status]
+- [ref-title aleph-plugin-current]
+
+@label aleph-plugin-on-save
+## [code: onSave] 保存を受け取る
+
+書き方：[code: aleph.onSave(関数)]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: 関数] | [code: (current) => void] | シートを保存した後に動きます。[code: async] でもかまいません |
+
+[code: activate] が終わる前に呼びます。
+[code: current.text] は、保存した本文です。
+保存を止めたり、本文を直したりはできません。
+
+例：二万字を超えたら知らせます。
+
+```js
+export const activate = (aleph) => {
+  aleph.onSave((current) => {
+    if (current && [...current.text].length > 20000) {
+      aleph.toast("二万字を超えました");
+    }
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-toast]
+
+@label aleph-plugin-toast
+## [code: toast] 知らせを出す
+
+書き方：[code: aleph.toast(文字列)]
+
+画面に短い知らせを出します。
+いつ呼んでもかまいません。
+
+例：プラグインを読んだことを知らせます。
+
+```js
+export const activate = (aleph) => aleph.toast("読みました");
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-on-save]
+
+@label aleph-plugin-open-external
+## [code: openExternal] 別のアプリで開く
+
+書き方：[code: aleph.openExternal(参照)]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: 参照] | 文字列 | 右クリックのメニューのイベントの [code: target.reference] です |
+
+使う人がメニューで選んだファイルを、別のアプリで開きます。
+パスを書いて開くことはできません。
+
+開くアプリは、使う人が設定の「Aleph プラグイン」の「アプリを選ぶ…」で決めます。
+決まっていないと、エラーの知らせが出ます。
+
+例は、[ref-title aleph-plugin-item-context-menu] にあります。
+
+関係する項目：
+
+- [ref-title aleph-plugin-item-context-menu]
+
+@label aleph-plugin-permissions
+## 権限
+
+[ref-title aleph-plugin-items] の項目には、使う権限を [code: permissions] に書きます。
+今、渡される情報に関わるのは、次の二つです。
+
+| 権限 | はたらき |
+|---|---|
+| [code: sheet.read] | シートのパスと本文を受け取ります。使う人に許可を求めます |
+| [code: file.open-external] | メニューで選んだファイルの参照を受け取ります |
+
+次の名前も書けますが、今はまだ何も起こりません。
+
+- [code: sheet.write]
+- [code: document.process]
+- [code: lsp.use]
+- [code: preview.render]
+- [code: git.read]
+- [code: plot.read]
+- [code: plot.write]
+- [code: clipboard.write-text]
+
+ほかの名前を書くと、その項目は登録されず、エラーの知らせが出ます。
+
+例：シートを読む項目と、読まない項目の書き方です。
+
+```js
+const reads = { permissions: ["sheet.read"] };
+const quiet = { permissions: [] };
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-items]
+- [ref-title aleph-plugin-current]

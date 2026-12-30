@@ -1,0 +1,83 @@
+@label golem-plugin-manifest
+# 本でプラグインを宣言する
+
+本の [code: manifest.toml] に、使うプラグインとフィルタを書きます。
+この項目は、プラグインの作者が、使う人に渡す説明を書くときにも使います。
+
+@label golem-plugin-declare
+## [code: \[plugins.名前\]] プラグインの宣言
+
+書き方：
+
+```toml
+[plugins.lookup]
+path = "plugins/lookup.wasm"
+data = { table = "data/words.tsv" }
+```
+
+名前は、英字の小文字で始め、英字の小文字、数字、[code: -] で書くことを勧めます。
+[code: emet] という名前は使えません。
+プラグインが出すエラーと警告のコードは、[code: lookup/no-key] のように、この名前で始まります。
+
+| キー | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: path] | 本のルートからのパス | [code: url] を書きます | 本の中の [code: .wasm] を使います |
+| [code: url] | HTTPS の URL | [code: path] を書きます | 配布された [code: .wasm] を使います |
+| [code: data] | 名前とファイルのパスの表 | 何も渡しません | プラグインにファイルの中身を渡します |
+| [code: overrides] | 命令の名前の配列 | 取り替えません | 組みこみの行の中の命令を、同じ名前の命令に取り替えます |
+| [code: block-overrides] | 命令の名前の配列 | 取り替えません | 組みこみの [code: @] の命令を、同じ名前の命令に取り替えます |
+
+[code: path] と [code: url] は、どちらか一つだけを書きます。
+[code: url] のプラグインは、[ref-title cli-plugin-lock] でハッシュを固定してから使います。
+
+[code: @import]、[code: @set]、[code: @frame]、[code: \[math\]] のように、取り替えられない命令もあります。
+その名前を書くと、エラーになります。
+
+[code: data] の名前は、プラグインが受け取ると宣言したものだけを書けます。
+渡すファイルは、一つのプラグインで合わせて 64 MiB までです。
+
+例：Golem の配布ページのプラグインを使います。
+タグは、使う [code: golem] と同じものにします。
+バージョンが違うと、ABI が合わずに [code: G06005] のエラーになることがあります。
+
+```toml
+[plugins.lookup]
+url = "https://github.com/tett23/golem/releases/download/v0.1.0-rc4/lookup.wasm"
+data = { table = "data/words.tsv" }
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-filters]
+- [ref-title cli-plugin-lock]
+- [ref-title golem-plugin-describe]
+
+@label golem-plugin-filters
+## [code: \[\[filters\]\]] フィルタを当てる
+
+書き方：
+
+```toml
+[[filters]]
+plugin = "names"
+filter = "fix-name"
+files = ["chapters/01.gm", "chapters/02.gm"]
+```
+
+| キー | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: plugin] | [code: \[plugins.名前\]] の名前 | 省けません | フィルタを持つプラグインです |
+| [code: filter] | フィルタの名前 | 省けません | プラグインが宣言した名前です |
+| [code: files] | 原稿のパスの配列 | 省けません | フィルタを当てる原稿です |
+
+フィルタは、書いた順に当たります。
+
+[code: files] には、原稿のパスを一つずつ書きます。
+[code: chapters/*.gm] のような書き方は使えません。
+どの原稿にも合わないパスを書いても、エラーも警告も出ません。
+フィルタが当たっていないと思ったら、最初にここを確かめます。
+
+関係する項目：
+
+- [ref-title golem-plugin-declare]
+- [ref-title golem-plugin-sdk-filter]

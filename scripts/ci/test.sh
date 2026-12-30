@@ -2547,8 +2547,8 @@ if step_if "name: The typefaces of the manuals are their fonts" "$MANUAL_IF" && 
 if step_if "name: The bars of the code of the developer manual" "$MANUAL_IF" && step_has "name: The bars of the code of the developer manual" "sh scripts/ci/pdf-text.sh \"\$pdf\"" && step_has "name: The bars of the code of the developer manual" "--lacks '\\|'"; then ok; else ng "ci.yml: the x86-64 runner of the outputs checks the bars of the developer manual with pdftotext"; fi
 # the reference builds after the manuals, its HTML is tested with the golem
 # that wrote it, and then uploaded (root ADR 0832)
-if step_if "name: The reference builds without diagnostics" "$MANUAL_IF" && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/build.sh reference' && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/test.sh' &&
-  step_if "name: The reference (root ADR 0832)" "$MANUAL_IF" && step_has "name: The reference (root ADR 0832)" 'path: reference/build/html'; then ok; else ng "ci.yml: the x86-64 runner of the outputs builds, tests and uploads the reference"; fi
+if step_if "name: The reference builds without diagnostics" "$MANUAL_IF" && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/build.sh reference reference-dev' && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/test.sh' &&
+  step_if "name: The reference (root ADR 0832)" "$MANUAL_IF" && step_has "name: The reference (root ADR 0832)" '            reference/build/html' && step_has "name: The reference (root ADR 0832)" '            reference-dev/build/html'; then ok; else ng "ci.yml: the x86-64 runner of the outputs builds, tests and uploads the reference"; fi
 # release-scripts installs the pinned Claude Code with mise before test.sh
 # and requires it (docs/adr/0058)
 RS=$WORK/release-scripts.yml

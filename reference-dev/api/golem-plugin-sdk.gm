@@ -1,0 +1,230 @@
+@label golem-plugin-sdk
+# Rust の SDK
+
+クレート [code: golem-plugin-sdk] は、[ref-title golem-plugin-abi] のデータの読み書きを受け持ちます。
+プラグインには、Rust の関数だけを書きます。
+
+クレートは、Golem のリポジトリの [code: extensions/golem-plugin-sdk] にあります。
+クレートの作り方は、[ref-title golem-plugin-start] にあります。
+
+同じリポジトリの [link "https://github.com/tett23/golem/tree/main/extensions": extensions] に、付属のプラグインのソースがあります。
+[code: lookup] は、行の中の命令とデータの短い見本です。
+
+@label golem-plugin-sdk-export
+## [code: export_plugin!] プラグインをエクスポートする
+
+書き方：[code: export_plugin!(describe, invoke);] か [code: export_plugin!(describe, invoke, check_data);]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: describe] | [code: fn() -> Description] | 持っているものを返します |
+| [code: invoke] | [code: fn(Request) -> Response] | 命令とフィルタを動かします |
+| [code: check_data] | [code: fn(&Data) -> Vec<DataDiagnostic>] | データを調べます。省けます |
+
+[code: Description] の欄は、[code: commands]、[code: blocks]、[code: filters]、[code: data]、[code: context]、[code: channels]、[code: math_delimiters] です。
+意味は [ref-title golem-plugin-describe] と同じです。
+使わない欄は、[code: ..Description::default()] で省きます。
+
+例：命令、フィルタ、データを持つプラグインの骨組みです。
+下の四つの項目の例は、この骨組みに足す関数です。
+
+```rust
+use golem_plugin_sdk::ir::figure;
+use golem_plugin_sdk::*;
+
+fn describe() -> Description {
+    Description {
+        blocks: vec!["bar".into()],
+        filters: vec!["fix-name".into()],
+        commands: vec!["codes".into()],
+        data: vec!["codes".into()],
+        ..Description::default()
+    }
+}
+
+fn invoke(request: Request) -> Response {
+    match request {
+        Request::Block(r) => bar(r),
+        Request::Filter(r) => fix_name(r),
+        Request::Command(r) => codes(r),
+    }
+}
+
+export_plugin!(describe, invoke, check_data);
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-sdk-command]
+- [ref-title golem-plugin-sdk-block]
+- [ref-title golem-plugin-sdk-filter]
+- [ref-title golem-plugin-sdk-check-data]
+
+@label golem-plugin-sdk-command
+## [code: Request::Command] 行の中の命令
+
+[code: CommandRequest] を受け取り、[code: Response::inlines] で答えます。
+
+| 欄 | 型 | 中身 |
+|---|---|---|
+| [code: name] | [code: String] | 呼ばれた命令の名前です |
+| [code: args] | [code: Vec<Arg>] | 引数です |
+| [code: slots] | [code: Vec<Vec<Inline>>] | [code: :] の後の文章です |
+| [code: span] | [code: Span] | 命令を書いた場所です。作る要素の位置に使います |
+| [code: context] | [code: Context] | [code: get("writing-mode")] のように、頼んだ設定を読みます |
+| [code: data] | [code: Data] | [code: get("名前")] で、ファイルの中身を読みます |
+
+[code: Arg] は、[code: Positional(値)] か [code: Keyword(名前, 値)] です。
+値の [code: ArgValue] は、[code: Int]、[code: Rational]、[code: Str]、[code: Bool]、[code: Null]、[code: Range]、[code: Array] のどれかです。
+
+例：データ [code: codes] の中身を、文字として出します。
+
+```rust
+fn codes(request: CommandRequest) -> Response {
+    let table = request.data.get("codes").unwrap_or_default();
+    let text = String::from_utf8_lossy(table).trim().to_string();
+    Response::inlines(vec![Inline::Text { span: request.span, text, origins: None }])
+}
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-request]
+- [ref-title golem-plugin-sdk-response]
+
+@label golem-plugin-sdk-block
+## [code: Request::Block] 行の先頭の命令
+
+[code: BlockCommandRequest] を受け取り、[code: Response::blocks] か [code: Response::blocks_with_images] で答えます。
+欄は [code: CommandRequest] と同じですが、[code: slots] の代わりに、字下げした文章の [code: body]（[code: Vec<Block>]）があります。
+
+図版は、[code: ir::figure(位置, 画像の名前, 代替文, キャプション)] で作ります。
+画像の中身は、[code: Image] で同じ応答に入れます。
+
+例：長さを渡すと、棒の図版を作ります。
+字下げした文章は、キャプションになります。
+
+```rust
+fn bar(request: BlockCommandRequest) -> Response {
+    let [Arg::Positional(ArgValue::Int(length))] = request.args.as_slice() else {
+        return Response::blocks(vec![]).with(Diagnostic {
+            code: "bad-args".into(),
+            severity: Severity::Error,
+            span: request.span,
+            message: "bar には長さを整数で一つ書きます".into(),
+        });
+    };
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="10"><rect width="{length}" height="10"/></svg>"#
+    );
+    let image = Image { name: "bar".into(), format: ImageFormat::Svg, bytes: svg.into_bytes() };
+    let block = figure(request.span, "bar", &format!("長さ{length}の棒"), request.body);
+    Response::blocks_with_images(vec![block], vec![image])
+}
+```
+
+```golem
+@bar 60
+  三月の売り上げ。
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-response]
+- [ref-title golem-plugin-sdk-response]
+
+@label golem-plugin-sdk-filter
+## [code: Request::Filter] フィルタ
+
+[code: FilterRequest] を受け取り、書き換えた [code: document] を [code: Response::document] で返します。
+[code: document.map_inlines(関数)] は、文書の中の、行の中の要素の並びのすべてに関数を当てます。
+
+地の文（[code: Inline::Text]）を書き換えたときは、[code: origins] を [code: None] にします。
+[code: origins] は、文字と原稿の場所の対応表で、文字と合わなくなるからです。
+
+例：「ゴーレム」を「Golem」に直します。
+
+```rust
+fn fix_name(mut request: FilterRequest) -> Response {
+    request.document.map_inlines(&mut |mut inlines| {
+        for inline in &mut inlines {
+            if let Inline::Text { text, origins, .. } = inline {
+                if text.contains("ゴーレム") {
+                    *text = text.replace("ゴーレム", "Golem");
+                    *origins = None;
+                }
+            }
+        }
+        inlines
+    });
+    Response::document(request.document)
+}
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-filters]
+- [ref-title golem-plugin-sdk-response]
+
+@label golem-plugin-sdk-check-data
+## [code: check_data] データを調べる
+
+[code: &Data] を受け取り、見つけた誤りを [code: Vec<DataDiagnostic>] で返します。
+原稿が命令を一度も使わなくても動くので、ファイルの誤りを早く知らせられます。
+
+例：空の行を警告します。
+
+```rust
+fn check_data(data: &Data) -> Vec<DataDiagnostic> {
+    let Some(bytes) = data.get("codes") else { return vec![] };
+    String::from_utf8_lossy(bytes)
+        .lines()
+        .zip(1..)
+        .filter(|(line, _)| line.trim().is_empty())
+        .map(|(_, number)| DataDiagnostic {
+            code: "empty-line".into(),
+            severity: Severity::Warning,
+            name: Some("codes".into()),
+            line: Some(number),
+            message: "空の行があります".into(),
+        })
+        .collect()
+}
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-check-data]
+- [ref-title golem-plugin-declare]
+
+@label golem-plugin-sdk-response
+## [code: Response] 応答とエラー
+
+| 書き方 | はたらき |
+|---|---|
+| [code: Response::inlines(要素)] | 行の中の命令の答えです |
+| [code: Response::blocks(ブロック)] | 行の先頭の命令の答えです |
+| [code: Response::blocks_with_images(ブロック, 画像)] | 画像のある答えです |
+| [code: Response::document(文書)] | フィルタの答えです |
+| [code: 応答.with(diagnostic)] | エラーか警告を一つ足します。何度でも書けます |
+
+diagnostic は [code: Diagnostic] で、[code: code]、[code: severity]、[code: span]、[code: message] を書きます。
+[code: severity] は [code: Severity::Error] か [code: Severity::Warning] です。
+原稿の書き誤りは、[code: panic!] で止めずに、diagnostic で返します。
+[code: panic!] すると、理由の文は失われ、[code: G06009] のエラーだけが出ます。
+
+例：引数の誤りをエラーにします。
+
+```rust
+Response::inlines(vec![]).with(Diagnostic {
+    code: "bad-args".into(),
+    severity: Severity::Error,
+    span: request.span,
+    message: "price には税抜きの値段を整数で一つ書きます".into(),
+})
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-response]
+- [ref-title golem-plugin-start]

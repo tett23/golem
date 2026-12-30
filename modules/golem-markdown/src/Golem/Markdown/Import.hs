@@ -3,13 +3,12 @@
 for each element that is changed or dropped.
 -}
 module Golem.Markdown.Import
-  ( importMarkdown,
-    convertMarkdown,
+  ( convertMarkdown,
+    convertBlocksOf,
     convertParts,
   )
 where
 
-import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (intToDigit, isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (rights)
@@ -29,39 +28,6 @@ import Golem.Markdown.Tree
 import Golem.Syntax.Diagnostic
 import Golem.Syntax.Span (FileId, mkSpan)
 import Golem.Unicode.CharClass (CharClass (..), charClass)
-
-{- | The bytes of a Markdown file: the Golem source and the diagnostics.
-Bytes that are not UTF-8 are G10001 at the first of them, and no source.
--}
-importMarkdown :: FileId -> ByteString -> (Maybe Text, [Diagnostic])
-importMarkdown fid bytes = case TE.decodeUtf8' bytes of
-  Right t -> let (out, ds) = convertMarkdown fid t in (Just out, ds)
-  Left _ ->
-    let at = invalidUtf8 bytes
-     in (Nothing, [diagnostic "G10001" Error (mkSpan fid at at) "入力を UTF-8 として読めません"])
-
--- | The offset of the first byte that is not part of a UTF-8 sequence.
-invalidUtf8 :: ByteString -> Int
-invalidUtf8 bs = go 0
-  where
-    n = BS.length bs
-    at = BS.index bs
-    cont i lo hi = i < n && at i >= lo && at i <= hi
-    go i
-      | i >= n = n
-      | b < 0x80 = go (i + 1)
-      | b >= 0xC2 && b <= 0xDF = if cont (i + 1) 0x80 0xBF then go (i + 2) else i
-      | b == 0xE0 = three 0xA0 0xBF
-      | b == 0xED = three 0x80 0x9F
-      | b >= 0xE1 && b <= 0xEF = three 0x80 0xBF
-      | b == 0xF0 = four 0x90 0xBF
-      | b == 0xF4 = four 0x80 0x8F
-      | b >= 0xF1 && b <= 0xF3 = four 0x80 0xBF
-      | otherwise = i
-      where
-        b = at i
-        three lo hi = if cont (i + 1) lo hi && cont (i + 2) 0x80 0xBF then go (i + 3) else i
-        four lo hi = if cont (i + 1) lo hi && cont (i + 2) 0x80 0xBF && cont (i + 3) 0x80 0xBF then go (i + 4) else i
 
 -- ------------------------------------------------------------ the conversion
 
@@ -94,8 +60,12 @@ firstReference label = M (\s d -> (not (Set.member label s), Set.insert label s,
 0607, in the order of the elements.
 -}
 convertMarkdown :: FileId -> Text -> (Text, [Diagnostic])
-convertMarkdown fid input =
-  let (parts, notes, ds) = convertParts fid [Right (parseMarkdown input) :: Either () [Block]]
+convertMarkdown fid = convertBlocksOf fid . parseMarkdown
+
+-- | The same for the blocks of a whole document.
+convertBlocksOf :: FileId -> [Block] -> (Text, [Diagnostic])
+convertBlocksOf fid blocks =
+  let (parts, notes, ds) = convertParts fid [Right blocks :: Either () [Block]]
       ls = intercalate [""] (concat (rights parts) <> notes)
       out = if null ls then "" else T.intercalate "\n" ls <> "\n"
    in (out, ds)

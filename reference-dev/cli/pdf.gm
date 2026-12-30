@@ -1,0 +1,175 @@
+@label cli-pdf
+# 表紙、PDF、図を扱う
+
+@label cli-cover
+## [code: golem cover] 表紙やカバーを作る
+
+書き方：[code: golem cover CONFIG (--plan \| --output DIR)]
+
+| 引数 | はたらき |
+|---|---|
+| [code: CONFIG] | 寸法と紙を書いた JSON のファイルです |
+| [code: --plan] | 計算した寸法を、JSON で標準出力に出します |
+| [code: --output] | [code: cover.pdf] と [code: finishing.json] を、新しいフォルダに書きます |
+
+[code: --plan] と [code: --output] は、どちらか一つを必ず書きます。
+[code: DIR] がすでにあると、エラーになります。
+
+[code: CONFIG] のキーは、次のとおりです。
+寸法の単位は、すべてミリメートルです。
+
+| キー | 省いたとき | 中身 |
+|---|---|---|
+| [code: kind] | 省けません | [code: "cover"]（本体の表紙）か [code: "jacket"]（カバー） |
+| [code: binding] | 省けません | とじる側です。[code: "left"] か [code: "right"] |
+| [code: widthMm]、[code: heightMm] | 省けません | 仕上がりの寸法 |
+| [code: bodyPaper] | 省けません | 本文の紙。[code: name]、[code: weight]、[code: thicknessMm] を書きます |
+| [code: outputPaper] | 省けません | 表紙の紙。[code: bodyPaper] と同じ形です |
+| [code: spine] | 省けません | 背。[code: {"widthMm": 9}] か [code: {"bodyPages": 120}] の形です |
+| [code: bleedMm] | 省けません | 塗り足し |
+| [code: finish] | 省けません | [code: "none"]、[code: "pp-gloss"]、[code: "pp-matte"] のどれか |
+| [code: artwork] | 型紙を作ります | 絵柄の PDF。設定のファイルからのパスです |
+| [code: frontFlapMm]、[code: backFlapMm] | 0 | 袖の幅。[code: "jacket"] では必ず書きます |
+
+[code: spine] に [code: bodyPages] を書くと、本文の紙の [code: thicknessMm] から背の幅を計算します。
+[code: thicknessMm] を省けないのは、このときの [code: bodyPaper] だけです。
+[code: {"bodyPages": 120, "adjustmentMm": 0.5}] のように書くと、計算した幅に足し引きできます。
+[code: adjustmentMm] は、[code: widthMm] と一緒には書けません。
+
+紙の [code: weight] には、一平方メートルの重さか、連量を書きます。
+
+- 一平方メートルの重さ：[code: {"grammageGsm": 128}]
+- 連量：[code: {"kg": 90, "widthMm": 788, "heightMm": 1091, "sheets": 1000}]
+
+例：120 ページの本の、表紙の型紙を作ります。
+
+```json
+{
+  "kind": "cover",
+  "binding": "left",
+  "widthMm": 176,
+  "heightMm": 250,
+  "bodyPaper": {
+    "name": "コート紙",
+    "weight": { "grammageGsm": 170 },
+    "thicknessMm": 0.15
+  },
+  "outputPaper": {
+    "name": "表紙の紙",
+    "weight": { "grammageGsm": 157 }
+  },
+  "spine": { "bodyPages": 120 },
+  "bleedMm": 3,
+  "finish": "pp-matte"
+}
+```
+
+```sh
+golem cover cover.json --plan
+golem cover cover.json --output cover
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-pdf-replace
+## [code: golem pdf replace] PDF のページを差し替える
+
+書き方：
+
+```sh
+golem pdf replace BASE --page N=FILE[:M] --output OUT [--plates FILE] [--format human|json]
+```
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: BASE] | 省けません | もとの PDF です |
+| [code: --page] | 省けません | もとの [code: N] ページ目を、[code: FILE] の [code: M] ページ目に替えます。[code: :M] を省くと 1 ページ目です。何度でも書けます |
+| [code: --output] | 省けません | 書く PDF です |
+| [code: --plates] | 渡しません | もとの PDF の [code: plates.json] です。特色のある PDF では省けません |
+| [code: --format] | [code: human] | 結果の形です |
+
+組みなおさずに、できた PDF のページだけを替えます。
+替えた記録が、[code: OUT] の名前に [code: .replaced.json] を付けたファイルに書かれます。
+
+[code: OUT] がすでにあると、書かずにエラーになります。
+読み上げのための構造は、できた PDF から除かれます。
+
+例：3 ページ目を、別の PDF の 1 ページ目に替えます。
+
+```sh
+golem pdf replace book.pdf --page 3=fixed.pdf:1 --output book-fixed.pdf
+```
+
+関係する項目：
+
+- [ref-title cli-build-kept]
+
+@label cli-svg
+## [code: golem svg] 図を SVG に書き出す
+
+書き方：
+
+```sh
+golem svg FILE [--figure LABEL] [--figures] [--out-dir DIR] [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o|--output FILE] [--format human|json]
+```
+
+[code: FILE] の種類で、書き方が変わります。
+
+| [code: FILE] | 書き出すもの | 使うオプション |
+|---|---|---|
+| [code: .gm] | [code: @path] で書いた図 | [code: --width] と [code: --height] を必ず書きます |
+| [code: .emet] | 図を返す関数 | [code: --entry] に関数の名前を書きます |
+| [code: manifest.toml] | 本の中の図 | [code: --figure] か、[code: --figures] と [code: --out-dir] を書きます |
+
+| オプション | はたらき |
+|---|---|
+| [code: --figure] | 一つの図を、ラベルで選びます |
+| [code: --figures] | 本の図をすべて書き出します |
+| [code: --out-dir] | [code: --figures] の書き先のフォルダです |
+| [code: --style] | 色などを書いた TOML のファイルです。[code: style.toml] と同じ書き方です |
+| [code: -o]、[code: --output] | 書くファイルです。省くと標準出力に出ます |
+
+例：[code: line.gm] の図を、20 mm 四方の SVG にします。
+
+```golem
+@path d="M 0 0 L 10 10"
+```
+
+```sh
+golem svg line.gm --width 20mm --height 20mm --output line.svg
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+
+@label cli-stats
+## [code: golem stats] 字数を数える
+
+書き方：[code: golem stats \[--chars-per-line N\] \[--lines-per-page N\]]
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --chars-per-line] | 20 | 換算に使う、一行の字数です |
+| [code: --lines-per-page] | 20 | 換算に使う、一ページの行数です |
+
+本文の字数、ワード数、行数と、原稿用紙などに換算したページ数を出します。
+
+例：40 字 30 行の用紙に換算します。
+
+```sh
+golem stats --chars-per-line 40 --lines-per-page 30
+```
+
+```text
+本文文字数: 11
+ワード数: 9
+組版後の行数: 2
+換算ページ数: 1 (40字 × 30行)
+```
+
+関係する項目：
+
+- [ref-title cli-inspect]
