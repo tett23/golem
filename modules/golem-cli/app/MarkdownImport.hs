@@ -4,28 +4,31 @@
 module MarkdownImport (run) where
 
 import Control.Exception (bracket, finally)
+import Control.Monad (when)
 import Data.Aeson qualified as J
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Markdown.Convert (Dialect (..), importManuscript)
+import Data.Text.IO qualified as TIO
+import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..), conversionSummary, importManuscript)
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic, hasErrors)
 import Golem.Syntax.Position (mkLineIndex)
 import Golem.Syntax.Render (SourceInfo (..))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 #if defined(mingw32_HOST_OS)
-import Control.Monad (when)
 import System.Directory (doesPathExist, removeFile, renameFile)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory)
+import System.FilePath (isAbsolute, takeDirectory, takeFileName)
 import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
 import System.IO.Error (alreadyExistsErrorType, mkIOError, tryIOError)
 #else
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory)
+import System.FilePath (isAbsolute, takeDirectory, takeFileName)
 import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
 import System.IO.Error (tryIOError)
 import System.Posix.Files (createLink)
@@ -58,9 +61,11 @@ run putHuman dialect input output mFigureAlt = do
               _ -> []
         bytes <- if input == "-" then BS.getContents else BS.readFile input
         let fid = FileId 0
-            (source, _warnings, ds) = importManuscript dialect figureAlts fid bytes
+            (source, warnings, ds) = importManuscript dialect figureAlts shownInput fid bytes
             sources = Map.singleton fid (SourceInfo input (mkLineIndex (TE.decodeUtf8Lenient bytes)))
         putHuman sources ds
+        -- the last line of a conversion counts what is left to do (root ADR 0834); GFM leaves nothing unconverted
+        when (isJust source && dialect /= Markdown Gfm) (TIO.hPutStrLn stderr (conversionSummary warnings))
         case source of
           Just out | not (hasErrors ds) -> write out >> pure ExitSuccess
           _ -> pure (ExitFailure 1)
@@ -68,6 +73,8 @@ run putHuman dialect input output mFigureAlt = do
     Left problem -> hPrint stderr problem >> pure (ExitFailure 1)
     Right code -> pure code
   where
+    -- the marks say where they were by the path given, without the folders of this computer
+    shownInput = T.pack (if isAbsolute input then takeFileName input else input)
     write bytes
       | output == "-" = BS.putStr bytes
       | otherwise = writeNew output bytes

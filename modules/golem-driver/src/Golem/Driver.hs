@@ -141,6 +141,7 @@ import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.PageValues (pageValuesJson)
 import Golem.Driver.Svg (activeDiagnostic)
+import Golem.Driver.Unconverted (draftName, isUnconverted, remainingFile, remainingText, unconvertedStops)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Eval.File.Block (collapseBlankLines)
@@ -684,6 +685,8 @@ that holds the lock. Neither is an error of the build.
 settleKeptPdfs :: BuildOptions -> IO [(FilePath, BS.ByteString)] -> Maybe [Target] -> BuildResult -> IO BuildResult
 settleKeptPdfs opts readFiles selectedTargets result
   | optKeptPdfs opts == NoKeptPdfs || optCheckOnly opts || isJust (optGalley opts) = pure result
+  -- a PDF with marks of what an import could not convert is not kept, and those kept before stay (root ADR 0834)
+  | any isUnconverted (brDiagnostics result), not (null (brWritten result)) = pure result
   | otherwise = do
       reports <- forM [(t, output) | t <- nub requested, Just output <- [keptOutput t]] $ \(t, output) ->
         case writtenOf t of
@@ -1000,7 +1003,11 @@ printInput opts e = do
 buildCoreIn :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
 buildCoreIn approval inMemory opts0 = do
   let obs = optTimings opts0
-  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (stageObserver obs) (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+  -- no force passes a mark of what an import could not convert, in dev either (root ADR 0834)
+  let withForced r
+        | Set.null (optForcePrint opts0) = r
+        | otherwise = first (\e -> e {evDiagnostics = map unconvertedStops (evDiagnostics e)}) <$> r
+  ev <- fmap withForced . observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (stageObserver obs) (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> do
       let report = finishWith Set.empty Set.empty
@@ -1990,6 +1997,16 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let root = maybe (optRoot opts) approvalStage approval
       obs = optTimings opts
       ft = projectFiles (evProject e)
+      -- the marks left are listed beside the pages that link to each other by their names (root ADR 0834)
+      listRemaining t act = do
+        r@(written, ds, pdf) <- act
+        if any isUnconverted (evDiagnostics e) && not (null written)
+          then do
+            let path = root </> targetOutputDir t </> remainingFile
+            hasStyle <- isPresent (optFiles opts) "style.toml"
+            writeUtf8File path (remainingText (diagnosticSources hasStyle e) (evDiagnostics e))
+            pure (written <> [path], ds, pdf)
+          else pure r
   bib <- observeSpan obs PhaseBibliography [] (pure $! evBibliography e)
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
@@ -2051,11 +2068,11 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
                 pure (written, ds <> writeDiags, pdf)
               else cleanDir (root </> targetOutputDir t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
-        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (web TargetHtml (writeHtmlTarget root (optFiles opts)))
+        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (listRemaining TargetHtml (web TargetHtml (writeHtmlTarget root (optFiles opts))))
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
         TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft webBase)
         TargetMarkdown
-          | null webDiags && not picturesStop -> writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook)
+          | null webDiags && not picturesStop -> listRemaining TargetMarkdown (writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook))
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
         TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
@@ -2472,14 +2489,14 @@ recolorWebFigures opts style drawn book site = case figureColor style of
   where
     hex = T.pack . concatMap (\byte -> let value = showHex byte "" in replicate (2 - length value) '0' <> value) . BS.unpack
 
--- | Writes the EPUB of the site to build/epub/book.epub.
+-- | Writes the EPUB of the site to build/epub/book.epub, under the name of 'draftName'.
 writeEpubTarget :: FilePath -> BuildOptions -> Evaluated -> HtmlConfig -> FileTable -> Book -> XhtmlSite -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeEpubTarget root opts e hcfg ft book site = do
   let project = evProject e
       manifest = projectManifest project
       style = evStyle e
       dir = root </> "build" </> "epub"
-      out = dir </> "book.epub"
+      out = dir </> draftName (evDiagnostics e) "book.epub"
       isbn = fromMaybe Nothing (tgEpub (manifestTargets manifest))
       cfg = epubConfig (manifestMetadata manifest) isbn (maybe False pageVertical (stPage style))
       report (code, message) = ([], [diagnostic code Error (mkSpan (projectManifestFile project) 0 0) ("EPUB の page-map を読み込めません: " <> message)], Nothing)
@@ -2555,8 +2572,9 @@ writeTextTarget root dev e bib ft book = do
     -- each document with the indents of its style (docs/adr ADR 0014)
     let pages = GT.renderText (mdLanguage md) (stNumbersVertical style) dev (textIndents . docStyles e) (textLists style) (stTableCaption style == CaptionBelow) bib (fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames)) gv ft book
     forM pages $ \(p, t) -> do
-      writeUtf8File (dir </> sub </> p) t
-      pure (dir </> sub </> p)
+      let path = dir </> sub </> draftName (evDiagnostics e) p
+      writeUtf8File path t
+      pure path
   pure (concat files, [], Nothing)
 
 {- | Writes the PDF for print to build/pdf with pages.json, where each of
@@ -2571,7 +2589,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       style = evStyle e
       dir = root </> outputDirOf opts TargetPdf
       screenDir = root </> targetOutputDir TargetPdfScreen
-      name = pdfFileName (mdId (manifestMetadata (projectManifest project)))
+      name = draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
       out = dir </> name
       screenOut = screenDir </> name
       pagesOut = dir </> "pages.json"
@@ -2801,7 +2819,7 @@ buildGalleyWithApproval approval request opts = do
                   inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book (evBibliography e)) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
                   input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) (evBibliography e)) {piMasters = Map.empty, piInputs = inputs}
                   dir = maybe (optRoot opts) approvalStage approval </> galleyDir
-                  out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
+                  out = dir </> draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
                   confirmApproval handshake pdfFonts =
                     confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] (map unnamedFontUse pdfFonts)
               r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
@@ -2998,7 +3016,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
     project = evProject e
     ds = namedPdfReports p
     dir = root </> targetOutputDir (TargetNamedPdf name)
-    filename = pdfFileName (mdId (manifestMetadata (projectManifest project)))
+    filename = draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
 
 {- | Delays in milliseconds between retries when replacing a named PDF
 directory on Windows (root ADR 0715): at most 4 retries, totalling 1.5s.

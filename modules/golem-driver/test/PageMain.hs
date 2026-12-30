@@ -64,6 +64,7 @@ import TableRowsSpec qualified
 import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import TitleNotesSpec (titleNotesTests)
+import UnconvertedSpec (unconvertedTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
 
@@ -99,6 +100,7 @@ tests =
       headingBoxesTests,
       overflowTests,
       softHyphenTests,
+      unconvertedTests,
       testGroup "verse (docs/adr ADR 0003)" verseTests,
       testGroup "paragraph indents (docs/adr ADR 0006)" indentTests,
       testGroup "list indents (golem-driver ADR 0013)" listTests,
