@@ -18,10 +18,11 @@ module Golem.Project
   )
 where
 
-import Control.DeepSeq (NFData)
+import Control.DeepSeq (NFData, rnf)
 import Control.Monad (foldM)
 import Data.Bifunctor (bimap, first)
 import Data.Char (toLower)
+import Data.Containers.ListUtils (nubOrd)
 import Data.Either (fromRight, lefts, rights)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
@@ -31,6 +32,7 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Conc (par)
 import GHC.Generics (Generic)
 import Golem.Parser (ParserOptions, noDelimiters, parseAstWith, parseWith)
 import Golem.Parser.AST (File (..))
@@ -228,7 +230,9 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
     Left ds -> pure (Left (ds, Map.empty))
     Right (ft1, chapters, seen, chapterSettings, _) -> do
       let queue = map fst chapters
-      r2 <- crawl ft1 seen Map.empty Map.empty queue
+      -- the chapters read ahead, each parsed on a core of its own while the imports are followed in order
+      ahead <- Map.fromList <$> traverse (\fid -> (fid,) <$> contentOf ft1 fid) (nubOrd queue)
+      r2 <- foldr (par . either (const ()) (rnf . snd)) (crawl ahead ft1 seen Map.empty Map.empty queue) (Map.elems ahead)
       pure $ case r2 of
         Left e -> Left e
         Right (ft2, sources, edges) ->
@@ -263,29 +267,33 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
                                     }
                                 ]
                     _ -> Right (ft', chs <> [(fid, master)], see (writtenPath p) rel seen, Map.insert fid own settings, Map.insert fid numbering numberings)
-    crawl ft _ sources edges [] = pure (Right (ft, sources, edges))
-    crawl ft seen sources edges (fid : rest)
-      | Map.member fid sources = crawl ft seen sources edges rest
+    -- a source with its syntax, which is computed when it is looked at
+    contentOf ft fid = do
+      let path = fromMaybe "" (lookupPath fid ft)
+          withSyntax (txt, readDiags) = ((txt, readDiags), parseAstWith opts fid txt)
+      -- an unsaved buffer is checked but not stopped (golem-parser ADR 0009)
+      fmap withSyntax <$> case Map.lookup path overlay of
+        Just t -> pure (Right (t, checkText fid t))
+        Nothing -> do
+          bytes <- filesRead files path
+          let safeReadSources failure =
+                let text = TE.decodeUtf8Lenient bytes
+                    (cst, _) = parseWith opts fid text
+                    info = SourceInfo path (mkLineIndex (concealedSource fid cst text))
+                 in failure {rfSources = Map.insert fid info (rfSources failure)}
+          pure (fmap (,[]) (first safeReadSources (readSourceFile fid path bytes)))
+    crawl _ ft _ sources edges [] = pure (Right (ft, sources, edges))
+    crawl ahead ft seen sources edges (fid : rest)
+      | Map.member fid sources = crawl ahead ft seen sources edges rest
       | otherwise = do
           let path = fromMaybe "" (lookupPath fid ft)
-          -- an unsaved buffer is checked but not stopped (golem-parser ADR 0009)
-          content <- case Map.lookup path overlay of
-            Just t -> pure (Right (t, checkText fid t))
-            Nothing -> do
-              bytes <- filesRead files path
-              let safeReadSources failure =
-                    let text = TE.decodeUtf8Lenient bytes
-                        (cst, _) = parseWith opts fid text
-                        info = SourceInfo path (mkLineIndex (concealedSource fid cst text))
-                     in failure {rfSources = Map.insert fid info (rfSources failure)}
-              pure (fmap (,[]) (first safeReadSources (readSourceFile fid path bytes)))
+          content <- maybe (contentOf ft fid) pure (Map.lookup fid ahead)
           -- the sources read so far and this one, where the errors point (ADR 0006)
           let known = Map.map sourceInfoOf sources
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
-            Right (txt, readDiags) -> do
+            Right ((txt, readDiags), (ast, cst, synDiags0)) -> do
               let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
-                  (ast, cst, synDiags0) = parseAstWith opts fid txt
                   synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites
@@ -313,6 +321,7 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
                         then failed collisions
                         else
                           crawl
+                            ahead
                             ft'
                             seen'
                             (Map.insert fid (SourceFile path txt cst ast goods synDiags) sources)
