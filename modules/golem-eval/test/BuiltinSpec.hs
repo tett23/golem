@@ -170,12 +170,12 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten", "math"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten", "math", "unconverted"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,
       testCase "takesNoSlot marks the commands without a prose slot" $
-        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"],
+        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up", "unconverted"],
       testCase "pluginCommandName refuses every built-in name" $ do
         map pluginCommandName builtinInlineCommands @?= map (const Nothing) builtinInlineCommands
         fmap unPluginCommandName (pluginCommandName "greet") @?= Just "greet"
@@ -187,7 +187,7 @@ tests =
     unknowns ds = [(start, end) | ("G02339", _, start, end) <- map diagSite ds]
     site src key = let start = T.length (fst (T.breakOn key src)) in (start, start + T.length key)
     invalidSlots name args slots
-      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"] = slots > 0
+      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up", "unconverted"] = slots > 0
       | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0
       | name == "cites" = slots == 0 || args > 0
       | name == "link" = slots > 1
@@ -199,6 +199,7 @@ tests =
         <> ["G02019" | name == "number-text", args /= 1]
         <> ["G02152" | name == "shy", args /= 0]
         <> ["G02301" | name == "fill", args /= 0]
+        <> [if args == 1 then "G02827" else "G02828" | name == "unconverted"]
     blockCodes name count body =
       ["G02096" | name `elem` ["column-break", "printings"], count > 0]
         <> ["G02096" | name == "no-page-break", count > 1]

@@ -36,6 +36,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Doc.IR hiding (joinSpans)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
+import Golem.Doc.Plain (unconvertedStyle)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
 import Golem.Project.Style.Types (CharBox (..), CharStyleDef (..), FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), charStyle, headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
@@ -205,6 +206,8 @@ targetOf = \case
   Ruby _ _ a -> T.concat (map targetOf (raBase a))
   Kenten _ _ xs -> T.concat (map targetOf xs)
   Color _ _ xs -> T.concat (map targetOf xs)
+  -- the tag of what an import could not convert is no text of the source (root ADR 0834)
+  CharStyle _ name _ | name == unconvertedStyle -> "\xFFFC"
   CharStyle _ _ xs -> T.concat (map targetOf xs)
   OpenTypeFeatures _ _ _ xs -> T.concat (map targetOf xs)
   FontAxes _ _ _ xs -> T.concat (map targetOf xs)
@@ -278,6 +281,7 @@ piecesOfOne labels p = \case
         ]
   Kenten sp k xs -> container (Kenten sp k) xs
   Color sp c xs -> container (Color sp c) xs
+  x@(CharStyle _ name _) | name == unconvertedStyle -> [(Nothing, x)]
   CharStyle sp c xs -> container (CharStyle sp c) xs
   x@(OpenTypeFeatures sp features fallback xs) -> fontContainer x (OpenTypeFeatures sp features fallback) xs
   x@(FontAxes sp instanceName axes xs) -> fontContainer x (FontAxes sp instanceName axes) xs

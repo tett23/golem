@@ -108,6 +108,8 @@ data BuiltinInline
     formula, [math: …] (root ADR 0784)
     -}
     BMath
+  | -- | what an import could not convert, its source as a value (root ADR 0834)
+    BUnconverted
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -157,13 +159,15 @@ builtinName = \case
   BDistribute -> "distribute"
   BHide -> "hide"
   BMath -> "math"
+  BUnconverted -> "unconverted"
 
 {- | The built-in inline commands no plugin and no listed name may override:
-hide (root ADR 0589), and math, whose TeX the parser reads by its name
-(root ADR 0784).
+hide (root ADR 0589), math, whose TeX the parser reads by its name
+(root ADR 0784), and unconverted, which no build in prod may lose (root ADR
+0834).
 -}
 fixedInlineCommands :: [BuiltinInline]
-fixedInlineCommands = [BHide, BMath]
+fixedInlineCommands = [BHide, BMath, BUnconverted]
 
 -- | The command of a name, the inverse of 'builtinName'.
 parseBuiltin :: Text -> Maybe BuiltinInline
@@ -297,6 +301,7 @@ inlineSignature = \case
   BJoinUp -> signature none [] NoSlots
   BHide -> signature none ["width"] OneSlot
   BMath -> plain
+  BUnconverted -> signature (one "text") ["source"] NoSlots
   BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
     signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
@@ -423,7 +428,9 @@ fixedBlockCommands =
     "frame",
     "hide",
     -- the parser reads the caption of a tikz fence by its name (root ADR 0784)
-    "math"
+    "math",
+    -- root ADR 0834
+    "unconverted"
   ]
 
 -- | The source-level signatures of block commands (root ADR 0515).
@@ -470,6 +477,7 @@ blockSignatures =
       ("nonumber", noArguments),
       ("notoc", noArguments),
       ("math", noArguments),
+      ("unconverted", keywords ["source"]),
       ("caption", required "caption"),
       ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
       ("table-style", required "name"),
