@@ -1065,7 +1065,7 @@ embedBookFilterOf hs prog path name = do
         count n = T.pack (show n)
         miscounted m =
           let d = diagnostic "E06120" Error caller ("本のフィルタが返した一覧の要素の数（" <> count m <> "）が、章のファイルの数（" <> count (length docs) <> "）と違います: " <> rePublicName rex)
-           in d {diagRelated = [(declared, "pub book の宣言")]}
+           in d {diagRelated = [(declared, "本のフィルタの宣言")]}
         declaresPath = \case
           PathNumber _ -> False
           _ -> True

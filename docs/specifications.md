@@ -14372,9 +14372,9 @@ LSP は、読み込んだ `.emet` のどれかが `setting` の関数を呼ん�
 | --- | --- | --- | --- |
 | `@inline` | `Inlines`、`Inline` | インラインのコマンド | `[book.tax-included 1000]` |
 | `@block` | `Blocks`、`Block` | ブロックコマンド | `@book.word-table data/words.tsv` |
-| `@filter` | — | フィルタ | `manifest.toml` の `[[filters]]` |
-| `@book` | — | 本のフィルタ | `manifest.toml` の `[[book-filters]]`（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)） |
-| — | ほかの型 | 式の関数 | 式文脈の `[= book.total(prices)]` |
+| `@filter` | なし | フィルタ | `manifest.toml` の `[[filters]]` |
+| `@book` | なし | 本のフィルタ | `manifest.toml` の `[[book-filters]]`（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)） |
+| なし | ほかの型 | 式の関数 | 式文脈の `[= book.total(prices)]` |
 
 一つの関数に種類の注釈を二つ書けば、G03401 とする。
 コマンドの関数は `Inlines` か `Blocks` の一覧を返す。
