@@ -149,8 +149,15 @@ perl "$WORK/client.pl" "$GOLEM" "$WORK" "$VALUES" 0 "$@" >"$WORK/answers.tsv" 2>
 WHOLE=$(find "$(dirname "$VALUES")" -name '*.pdf' | head -n 1)
 render "$WHOLE" "$WORK/whole"
 whole() { sed -n "${1}p" "$WORK/whole.txt"; }
+# the pages of the book with text of a manuscript, one number a line
+perl -MJSON::PP -0777 -ne '
+  my %pages = map { $_->{page} => 1 } @{ decode_json($_)->{runs} };
+  print "$_\n" for sort { $a <=> $b } keys %pages;
+' "$(dirname "$VALUES")/layout-map.json" >"$WORK/text-pages.txt"
 # whether a page of the book is of one colour: the PDF of a sheet leaves out
-# the blank pages in it (I9)
+# the blank pages in it (I9). A page with only what its master draws, as the
+# back of a cover, is left out too; it is named in the output, since the
+# image alone cannot tell it from a page of the sheet
 blank() {
   image_of_page=$(whole "$1")
   [ -n "$image_of_page" ] && perl -0777 -ne 's/\AP6\s+\d+\s+\d+\s+\d+\s//; exit($_ ne substr($_, 0, 3) x (length($_) / 3))' "$image_of_page"
@@ -164,19 +171,26 @@ while IFS="$tab" read -r n first numbers position seconds sheet; do
   count=0
   page=$first
   different=
+  skipped=
   while read -r image; do
     count=$((count + 1))
     while ! cmp -s "$image" "$(whole "$page")"; do
-      blank "$page" || { different="$different $page"; break; }
+      if ! blank "$page"; then
+        if [ -z "$(whole "$page")" ] || grep -qx "$page" "$WORK/text-pages.txt"; then
+          different="$different $page"
+          break
+        fi
+        skipped="$skipped $page"
+      fi
       page=$((page + 1))
     done
     page=$((page + 1))
   done <"$WORK/pages.txt"
   rm -rf "$WORK/pages"
   if [ "$count" -gt 0 ] && [ -z "$different" ]; then
-    echo "same	$sheet	$count pages from $first	$numbers/$position	$seconds s"
+    echo "same	$sheet	$count pages from $first	$numbers/$position	$seconds s${skipped:+	left out without text:$skipped}"
   else
-    echo "DIFFERENT	$sheet	$count pages from $first	$numbers/$position	$seconds s	pages:$different"
+    echo "DIFFERENT	$sheet	$count pages from $first	$numbers/$position	$seconds s	pages:$different${skipped:+	left out without text:$skipped}"
     status=1
   fi
 done <"$WORK/answers.tsv"
