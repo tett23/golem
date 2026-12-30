@@ -25,9 +25,10 @@ import Golem.Doc.IR
 import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
 import Golem.Layout.Paginate (NoteId (..), PageOutAt (..), Slotted (..), labelPages, markPages)
 import Golem.Syntax (FileId, SrcSpan (..))
+import Golem.Typeset.Flow.Build (paraStartAndKeep)
 import Golem.Typeset.Flow.Frames (placedPage)
 import Golem.Typeset.Flow.Heads (bookSections, headingPages, layoutLabels, masterBlockSites, pageInBook, pagesOf)
-import Golem.Typeset.Flow.Types (PdfLayout (..), PlacedFigure (..), PlacedFrame (..), Unit (..))
+import Golem.Typeset.Flow.Types (PdfLayout (..), PlacedFigure (..), PlacedFrame (..), Unit (..), UnitKind (..))
 import Golem.Typeset.Fonts (PdfInput (..))
 import Golem.Typeset.SheetScope (SheetScope (..))
 
@@ -49,7 +50,7 @@ data SheetPages = SheetPages
   { spFile :: !FileId,
     -- | the first page with something of the document
     spFirst :: !PageLabel,
-    -- | whether nothing of the documents before it is on that page
+    -- | whether a break puts it at the top of that page, with nothing of the documents before it
     spStartsPage :: !Bool,
     -- | from the first page to the last
     spPages :: !Int
@@ -66,7 +67,7 @@ bookPages inp layout =
     { bpLabels = Map.map inBook (labelPages (bookSections inp) pages),
       bpMarks = Map.map inBook (markPages (bookSections inp) pages),
       bpHeadings = Map.map (labelOf . fromInteger) (headingPages (plHeadingSpans layout) pages),
-      bpSheets = mapMaybe sheet (bookDocs (piBook inp))
+      bpSheets = mapMaybe sheet (zip [0 ..] (bookDocs (piBook inp)))
     }
   where
     pages = plPages layout
@@ -77,9 +78,46 @@ bookPages inp layout =
     order = Map.fromListWith min (zip (map docFile (bookDocs (piBook inp))) [0 :: Int ..])
     -- the document of each page that comes first in the book
     firsts = Map.mapMaybe (listToMaybe . sortOn (`Map.lookup` order) . Set.toList) contents
-    sheet (Document fid _) = case [n | (n, files) <- Map.toAscList contents, Set.member fid files] of
+    opening = openingDocuments (map snd (plUnits layout))
+    sheet (i, Document fid _) = case [n | (n, files) <- Map.toAscList contents, Set.member fid files] of
       [] -> Nothing
-      n : ns -> Just (SheetPages fid (labelOf n) (Map.lookup n firsts == Just fid) (NonEmpty.last (n :| ns) - n + 1))
+      n : ns -> Just (SheetPages fid (labelOf n) (Map.lookup n firsts == Just fid && Set.member i opening) (NonEmpty.last (n :| ns) - n + 1))
+
+{- | The places in the book of the documents that a break puts at the top of
+a page, not only the lines before them that fill the last one. The page
+breaks are chosen together between two such breaks (root ADR 0655), so
+that a document without one is laid out as in the book only with those
+before and after it. A break of the column, and one in a list, is not
+counted.
+-}
+openingDocuments :: [Unit] -> Set Int
+openingDocuments = go Nothing True
+  where
+    -- the document of the last unit with content, and whether the page is closed since it
+    go _ _ [] = Set.empty
+    go before closed (u : us)
+      | not (hasContent u) = go before (closed || closes u) us
+      | otherwise = (if before /= Just at && (closed || closes u) then Set.insert at else id) (go (Just at) False us)
+      where
+        at = uDocumentIndex u
+    hasContent u = case uKind u of
+      UBreak _ -> False
+      USection {} -> False
+      UMaster _ -> False
+      UGap _ -> False
+      UBlank _ -> False
+      UKeepNext _ -> False
+      UPageControl _ -> False
+      UHeldNeedLines {} -> False
+      UColumns _ -> False
+      USetColumns {} -> False
+      _ -> True
+    closes u = case uKind u of
+      UBreak k -> k /= BreakColumn
+      USection {} -> True
+      UHeading _ _ recto -> recto
+      UPara _ -> maybe False (/= BreakColumn) (fst (paraStartAndKeep u))
+      _ -> False
 
 {- | The documents with something on each page: a line, a figure, a note, a
 frame or a path.
