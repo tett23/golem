@@ -17794,7 +17794,7 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 
 `golem build` と `golem preflight` は、解決した入力を、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
 `output` のある出版プロファイルでは、ファイルの名前を `<出版プロファイルの幹>.edition.lock.json` とする（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
-`editions/bunko.toml` なら `editions/bunko.edition.lock.json` になり、一つのフォルダーに出版プロファイルをいくつ置いても、固定した入力を取り合わない。
+`editions/bunko.toml` なら `editions/bunko.edition.lock.json` になり、一つのフォルダに出版プロファイルをいくつ置いても、固定した入力を取り合わない。
 以下の `publication.lock.json` についての決まりは、この名前のファイルにも当てはまる。
 `golem check`、`golem lint`、`--snapshot-stdin` のビルドは、編集の途中で何度も動かすので、固定した入力のファイルを読まず、書かない。
 
@@ -17853,15 +17853,15 @@ output = "bunko"
 | 書くもの | `output` が無いとき | `output = "bunko"` |
 | --- | --- | --- |
 | ターゲットごとの出力 | `build/<ターゲット>/` | `build/editions/bunko/<ターゲット>/` |
-| 名前付き PDF、ゲラ、強制出力 | `build/pdf-outputs/`、`build/galley/`、`build/pdf-forced/` | `build/editions/bunko/` の同じ名前のフォルダー |
+| 名前付き PDF、ゲラ、強制出力 | `build/pdf-outputs/`、`build/galley/`、`build/pdf-forced/` | `build/editions/bunko/` の同じ名前のフォルダ |
 | [書き出せた PDF の控え](#書き出せた-pdf-の控え) | `.golem/kept-pdf/` | `.golem/kept-pdf/editions/bunko/` |
 
-消すのも、このフォルダーの、書くターゲットの分だけである。
+消すのも、このフォルダの、書くターゲットの分だけである。
 エディションのビルドは、成功しても失敗しても、`build/` のほかのファイルを変えない。
 
 `build/editions/<名前>/edition.json` には、書いた出版プロファイルの、ルートからのパスを `publication` に記録する。
 違う出版プロファイルが同じ名前に書こうとしたら、組む前に G03443 で止め、二つのパスを示す。
-出版プロファイルの名前を変えたときは、そのフォルダーを消して組み直す。
+出版プロファイルの名前を変えたときは、そのフォルダを消して組み直す。
 
 ルートの `manifest.toml` とエディションのマニフェストの両方の `chapters` に載るシートが、共通の原稿である。
 片方だけに載るシートは、その本だけのものである。

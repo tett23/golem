@@ -238,7 +238,7 @@ resourceOf k v = case k of
     path <- pathOf v
     -- a folder with a manifest.toml is a project of its own, on a file system without case too
     if map toLower (takeFileName path) == "manifest.toml" && path /= "manifest.toml"
-      then bad ("manifest に、ルートのほかの manifest.toml は使えません。そのフォルダーが別のプロジェクトになります: " <> T.pack path)
+      then bad ("manifest に、ルートのほかの manifest.toml は使えません。そのフォルダが別のプロジェクトになります: " <> T.pack path)
       else Right (File path)
   KeyOutput -> case v of
     Text' _ t -> maybe (bad ("output は、小文字で始まり、小文字、数字、- だけからなる名前です。con などの予約名は使えません: " <> t)) (Right . Name) (pdfOutputName t)

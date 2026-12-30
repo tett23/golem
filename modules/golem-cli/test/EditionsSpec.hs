@@ -56,7 +56,7 @@ legacyTests =
         styled <- treeOf (dir </> "build")
         Map.keys styled @?= Map.keys plain
         assertBool "the style is another" (styled /= plain)
-        listDirectory (dir </> ".golem/kept-pdf") >>= (@?= ["pdf"])
+        listDirectory (dir </> ".golem/kept-pdf") >>= (@?= [".gitignore", "pdf"]) . sort
         listDirectory (dir </> "editions") >>= (@?= ["publication.lock.json"]) . filter ("lock.json" `isSuffixOf`)
         lock <- readText dir "editions/publication.lock.json"
         assertBool "no key of an edition" (not (any (`T.isInfixOf` lock) ["\"manifest\"", "\"output\"", "manifest.toml"]))
@@ -146,8 +146,9 @@ lockTests =
         assertBool (T.unpack lock) ("editions/bunko-manifest.toml" `T.isInfixOf` lock)
         append dir "editions/bunko-manifest.toml" "\n"
         (code, ds) <- golemJson dir (["build", "--target", "pdf"] <> bunko)
-        (code, codesOf ds) @?= (ExitFailure 1, ["G03423"])
-        assertBool "the name of the lock" (all (("bunko.edition.lock.json" `T.isInfixOf`) . dMessage) ds),
+        -- the PDF kept from the build before is told too (root ADR 0800)
+        (code, codesOf ds) @?= (ExitFailure 1, ["G03423", "G08157"])
+        assertBool "the name of the lock" (all (("bunko.edition.lock.json" `T.isInfixOf`) . dMessage) [d | d <- ds, dCode d == "G03423"]),
       testCase "publication.toml with output beside one without: two locks" $ inBook $ \dir -> do
         readText dir "editions/bunko.toml" >>= write dir "editions/publication.toml"
         write dir "editions/style-only.toml" (publication "style = \"editions/bunko-style.toml\"\n")
@@ -368,10 +369,11 @@ checkTests =
         doesDirectoryExist (dir </> "build") >>= (@?= False),
       testCase "golem preflight of an edition counts the redlines of its sheets alone" $ inBook $ \dir -> do
         let name = "rl-01937a2b-0000-7000-8000-000000000001.json"
-        write dir "note.gm" "本文\n"
-        edit dir "manifest.toml" "\"two.gm\"," "\"two.gm\", \"note.gm\","
-        ticket <- readText "../golem-preflight/test/fixtures/redlines/open-kinds/.golem/redlines" name
-        write dir (".golem/redlines" </> name) (T.replace "chapters/02.gm" "note.gm" ticket)
+            fixture = "../golem-preflight/test/fixtures/redlines/open-kinds"
+        -- the redline as it is: a changed one is one of no manuscript, which counts
+        readText fixture "chapters/02.gm" >>= write dir "chapters/02.gm"
+        edit dir "manifest.toml" "\"two.gm\"," "\"two.gm\", \"chapters/02.gm\","
+        readText fixture (".golem/redlines" </> name) >>= write dir (".golem/redlines" </> name)
         forM_ [([], True), (bunko, False)] $ \(args, counted) -> do
           (_, ds) <- golemJson dir (["preflight"] <> args)
           assertEqual (show ds) counted (any ((`elem` ["G09115", "G09116"]) . dCode) ds)
