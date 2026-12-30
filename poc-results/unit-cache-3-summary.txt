@@ -1,0 +1,98 @@
+EXIT ['book-tempest-add', 'base', 'notices=0', 'exit=1', 'load=7.7']
+EXIT ['book-tempest-add', 'nocarry', 'notices=0', 'exit=1', 'load=7.7']
+EXIT ['book-tempest-add', 'nocarry', 'notices=0', 'exit=1', 'load=7.7']
+book-kanikosen	base	n=1	G	30.3 [30.3-30.3]	real	1.9 [1.9-1.9]	cpu	3.5 [3.5-3.5]	rss	1091.0 [1091.0-1091.0]	load	8.8 [8.8-8.8]	flow	0.0 [0.0-0.0]
+book-kanikosen	nocarry	n=2	G	27.4 [24.3-30.5]	real	1.8 [1.7-1.9]	cpu	3.0 [2.6-3.5]	rss	1087.0 [1053.0-1121.0]	load	9.3 [8.8-9.8]	flow	2.7 [2.7-2.7]
+book-kanikosen-add	base	n=1	G	30.4 [30.4-30.4]	real	1.9 [1.9-1.9]	cpu	3.5 [3.5-3.5]	rss	1092.0 [1092.0-1092.0]	load	9.8 [9.8-9.8]	flow	0.0 [0.0-0.0]
+book-kanikosen-add	nocarry	n=2	G	24.4 [24.4-24.5]	real	1.7 [1.7-1.7]	cpu	2.6 [2.6-2.6]	rss	1059.5 [1059.0-1060.0]	load	9.6 [9.4-9.8]	flow	2.7 [2.7-2.7]
+book-logic	base	n=1	G	37.3 [37.3-37.3]	real	2.4 [2.4-2.4]	cpu	4.5 [4.5-4.5]	rss	1115.0 [1115.0-1115.0]	load	9.4 [9.4-9.4]	flow	0.0 [0.0-0.0]
+book-logic	nocarry	n=2	G	35.6 [33.9-37.2]	real	2.4 [2.4-2.4]	cpu	4.3 [4.0-4.5]	rss	1169.5 [1138.0-1201.0]	load	8.8 [8.8-8.8]	flow	3.9 [3.9-3.9]
+book-logic-add	base	n=1	G	37.2 [37.2-37.2]	real	2.4 [2.4-2.4]	cpu	4.5 [4.5-4.5]	rss	1101.0 [1101.0-1101.0]	load	8.3 [8.3-8.3]	flow	0.0 [0.0-0.0]
+book-logic-add	nocarry	n=2	G	33.6 [33.3-33.9]	real	2.4 [2.3-2.4]	cpu	4.0 [4.0-4.0]	rss	1162.0 [1122.0-1202.0]	load	8.1 [7.9-8.3]	flow	4.1 [4.1-4.1]
+book-tempest	base	n=2	G	21.3 [21.3-21.4]	real	1.3 [1.2-1.3]	cpu	2.7 [2.6-2.7]	rss	1067.5 [1067.0-1068.0]	load	6.5 [5.1-7.9]	flow	0.0 [0.0-0.0]
+book-tempest	nocarry	n=4	G	20.1 [17.8-22.4]	real	1.3 [1.1-1.5]	cpu	2.4 [2.1-2.8]	rss	1021.5 [971.0-1068.0]	load	6.4 [5.1-7.9]	flow	2.2 [2.2-2.2]
+book-tempest-add	base	n=2	G	16.9 [12.5-21.3]	real	1.1 [0.7-1.4]	cpu	2.1 [1.7-2.6]	rss	1009.5 [969.0-1050.0]	load	6.4 [5.1-7.7]	flow	0.0 [0.0-0.0]
+book-tempest-add	nocarry	n=4	G	14.5 [10.0-19.6]	real	1.0 [0.7-1.4]	cpu	1.8 [1.2-2.4]	rss	956.5 [917.0-1053.0]	load	6.8 [6.0-7.7]	flow	2.8 [2.8-2.8]
+book-magazine	base	n=1	G	11.2 [11.2-11.2]	real	0.9 [0.9-0.9]	cpu	0.9 [0.9-0.9]	rss	878.0 [878.0-878.0]	load	7.7 [7.7-7.7]	flow	0.0 [0.0-0.0]
+book-magazine	nocarry	n=2	G	8.6 [8.5-8.7]	real	0.8 [0.7-0.8]	cpu	0.8 [0.8-0.8]	rss	879.0 [877.0-881.0]	load	7.9 [7.7-8.1]	flow	0.1 [0.1-0.1]
+book-magazine-add	base	n=1	G	11.2 [11.2-11.2]	real	0.9 [0.9-0.9]	cpu	0.9 [0.9-0.9]	rss	876.0 [876.0-876.0]	load	8.1 [8.1-8.1]	flow	0.0 [0.0-0.0]
+book-magazine-add	nocarry	n=2	G	8.6 [8.5-8.7]	real	0.8 [0.8-0.8]	cpu	0.8 [0.8-0.8]	rss	880.0 [878.0-882.0]	load	8.1 [8.1-8.1]	flow	0.1 [0.1-0.1]
+book-play	base	n=2	G	8.5 [8.5-8.5]	real	0.8 [0.8-0.8]	cpu	0.8 [0.8-0.8]	rss	845.5 [845.0-846.0]	load	7.0 [6.0-8.1]	flow	0.0 [0.0-0.0]
+book-play	nocarry	n=4	G	7.1 [7.0-7.3]	real	0.7 [0.7-0.7]	cpu	0.7 [0.7-0.8]	rss	859.0 [856.0-863.0]	load	7.0 [6.0-8.1]	flow	0.3 [0.3-0.3]
+book-play-add	base	n=1	G	8.5 [8.5-8.5]	real	0.7 [0.7-0.7]	cpu	0.8 [0.8-0.8]	rss	848.0 [848.0-848.0]	load	6.4 [6.4-6.4]	flow	0.0 [0.0-0.0]
+book-play-add	nocarry	n=2	G	7.0 [7.0-7.0]	real	0.7 [0.7-0.7]	cpu	0.7 [0.7-0.7]	rss	856.5 [855.0-858.0]	load	6.4 [6.4-6.4]	flow	0.4 [0.4-0.4]
+book-law-philosophy	base	n=1	G	72.0 [72.0-72.0]	real	4.7 [4.7-4.7]	cpu	8.2 [8.2-8.2]	rss	1628.0 [1628.0-1628.0]	load	6.4 [6.4-6.4]	flow	0.0 [0.0-0.0]
+book-law-philosophy	nocarry	n=2	G	65.8 [61.7-69.9]	real	4.4 [4.2-4.7]	cpu	7.5 [6.8-8.2]	rss	1518.5 [1507.0-1530.0]	load	7.8 [7.5-8.0]	flow	4.7 [4.7-4.7]
+book-law-philosophy-add	base	n=1	G	71.9 [71.9-71.9]	real	4.8 [4.8-4.8]	cpu	8.1 [8.1-8.1]	rss	1626.0 [1626.0-1626.0]	load	8.0 [8.0-8.0]	flow	0.0 [0.0-0.0]
+book-law-philosophy-add	nocarry	n=2	G	64.1 [62.0-66.1]	real	4.5 [4.4-4.7]	cpu	7.2 [6.8-7.5]	rss	1558.5 [1509.0-1608.0]	load	8.0 [7.9-8.0]	flow	5.2 [5.2-5.2]
+book-chemistry	base	n=1	G	327.5 [327.5-327.5]	real	26.2 [26.2-26.2]	cpu	33.5 [33.5-33.5]	rss	2610.0 [2610.0-2610.0]	load	8.1 [8.1-8.1]	flow	0.0 [0.0-0.0]
+book-chemistry	nocarry	n=2	G	304.7 [299.2-310.1]	real	25.0 [24.5-25.4]	cpu	31.4 [30.5-32.3]	rss	2503.5 [2404.0-2603.0]	load	10.1 [9.9-10.3]	flow	5.8 [5.8-5.8]
+book-chemistry-add	base	n=1	G	309.8 [309.8-309.8]	real	24.3 [24.3-24.3]	cpu	31.6 [31.6-31.6]	rss	2566.0 [2566.0-2566.0]	load	10.2 [10.2-10.2]	flow	0.0 [0.0-0.0]
+book-chemistry-add	nocarry	n=2	G	306.6 [306.1-307.1]	real	23.7 [23.6-23.8]	cpu	30.9 [30.8-30.9]	rss	2536.0 [2424.0-2648.0]	load	10.8 [9.9-11.7]	flow	6.0 [6.0-6.0]
+book-golem-suite-slides	base	n=1	G	13.7 [13.7-13.7]	real	1.0 [1.0-1.0]	cpu	1.3 [1.3-1.3]	rss	1047.0 [1047.0-1047.0]	load	9.4 [9.4-9.4]	flow	0.0 [0.0-0.0]
+book-golem-suite-slides	nocarry	n=2	G	12.2 [12.1-12.3]	real	0.9 [0.9-1.0]	cpu	1.2 [1.2-1.3]	rss	1039.5 [1026.0-1053.0]	load	9.2 [9.1-9.4]	flow	0.2 [0.2-0.2]
+book-golem-suite-slides-add	base	n=1	G	13.7 [13.7-13.7]	real	1.0 [1.0-1.0]	cpu	1.3 [1.3-1.3]	rss	1046.0 [1046.0-1046.0]	load	9.1 [9.1-9.1]	flow	0.0 [0.0-0.0]
+book-golem-suite-slides-add	nocarry	n=2	G	12.1 [12.1-12.2]	real	0.9 [0.9-0.9]	cpu	1.2 [1.2-1.2]	rss	1054.5 [1053.0-1056.0]	load	9.1 [9.1-9.1]	flow	0.3 [0.3-0.3]
+first	base	n=3	G	217.0 [216.9-217.4]	real	12.6 [12.2-12.7]	cpu	25.9 [25.3-26.0]	rss	2890.0 [2883.0-2900.0]	load	9.3 [9.1-10.2]	flow	0.0 [0.0-0.0]
+first	unit	n=3	G	228.3 [227.4-228.9]	real	13.6 [13.1-13.8]	cpu	27.7 [27.6-27.8]	rss	3110.0 [3057.0-3123.0]	load	10.3 [9.3-10.8]	flow	14.5 [14.5-14.5]
+warmfirst	unit	n=3	G	203.4 [203.3-203.9]	real	11.8 [11.7-11.8]	cpu	25.2 [25.0-25.3]	rss	2930.0 [2918.0-2944.0]	load	10.2 [9.7-11.5]	flow	14.5 [14.5-14.5]
+none	base	n=3	G	194.9 [194.6-195.4]	real	10.8 [10.5-11.4]	cpu	23.8 [23.4-23.8]	rss	2993.0 [2990.0-2996.0]	load	10.9 [10.7-14.7]	flow	0.0 [0.0-0.0]
+none	nocarry	n=3	G	184.0 [183.5-184.5]	real	10.6 [10.4-11.6]	cpu	21.4 [21.4-21.6]	rss	2910.0 [2906.0-2979.0]	load	11.8 [11.8-14.1]	flow	14.5 [14.5-14.5]
+none	carry	n=3	G	153.7 [153.4-154.4]	real	8.6 [8.2-9.0]	cpu	17.7 [17.7-17.7]	rss	3055.0 [3039.0-3066.0]	load	12.0 [11.4-12.9]	flow	14.5 [14.5-14.5]
+char	base	n=3	G	197.3 [197.2-197.6]	real	11.5 [11.1-11.6]	cpu	24.0 [23.8-24.1]	rss	2989.0 [2988.0-2991.0]	load	11.0 [10.6-12.8]	flow	0.0 [0.0-0.0]
+char	nocarry	n=3	G	186.9 [186.4-187.5]	real	11.4 [10.8-11.5]	cpu	21.7 [21.5-21.8]	rss	2914.0 [2910.0-2914.0]	load	11.1 [10.3-11.9]	flow	14.6 [14.6-14.6]
+char	carry	n=3	G	170.3 [169.6-170.4]	real	9.8 [9.4-10.1]	cpu	19.6 [19.5-19.8]	rss	2722.0 [2718.0-2727.0]	load	10.5 [10.2-11.1]	flow	14.6 [14.6-14.6]
+addpara	base	n=3	G	197.2 [196.3-197.8]	real	11.2 [10.9-11.8]	cpu	23.9 [23.7-23.9]	rss	2987.0 [2693.0-2989.0]	load	10.3 [9.3-12.8]	flow	0.0 [0.0-0.0]
+addpara	nocarry	n=3	G	183.4 [183.1-186.8]	real	10.6 [10.3-11.3]	cpu	21.1 [21.0-21.6]	rss	2738.0 [2728.0-2901.0]	load	11.5 [9.6-12.2]	flow	14.8 [14.8-14.8]
+addpara	carry	n=3	G	170.5 [169.6-170.9]	real	10.1 [9.3-10.2]	cpu	19.7 [19.7-19.9]	rss	2734.0 [2734.0-2747.0]	load	11.4 [9.5-11.9]	flow	14.8 [14.8-14.8]
+para	base	n=3	G	197.2 [196.6-197.5]	real	11.5 [10.7-12.2]	cpu	23.9 [23.8-24.1]	rss	2987.0 [2791.0-2989.0]	load	10.5 [9.0-10.9]	flow	0.0 [0.0-0.0]
+para	nocarry	n=3	G	186.2 [186.2-187.2]	real	10.8 [10.5-11.4]	cpu	21.4 [21.1-21.6]	rss	2908.0 [2906.0-2911.0]	load	11.4 [10.6-11.5]	flow	14.5 [14.5-14.5]
+para	carry	n=3	G	155.4 [153.8-156.8]	real	9.1 [8.5-9.4]	cpu	17.9 [17.7-17.9]	rss	3041.0 [3011.0-3045.0]	load	11.9 [11.4-13.3]	flow	14.5 [14.5-14.5]
+delpara	base	n=3	G	196.8 [196.6-197.5]	real	11.5 [10.6-11.9]	cpu	23.8 [23.7-23.9]	rss	2990.0 [2988.0-2992.0]	load	11.8 [10.8-13.2]	flow	0.0 [0.0-0.0]
+delpara	nocarry	n=3	G	187.2 [187.1-187.8]	real	11.3 [10.4-11.7]	cpu	21.8 [21.6-21.9]	rss	2914.0 [2909.0-2929.0]	load	12.5 [11.0-13.6]	flow	14.7 [14.7-14.7]
+delpara	carry	n=3	G	170.4 [169.8-170.5]	real	9.9 [9.3-10.1]	cpu	19.9 [19.7-19.9]	rss	2727.0 [2722.0-2728.0]	load	12.1 [10.0-13.7]	flow	14.7 [14.7-14.7]
+image-short	base	n=3	G	197.6 [197.4-197.7]	real	11.0 [10.6-11.4]	cpu	23.8 [23.7-23.8]	rss	2691.0 [2691.0-2691.0]	load	12.1 [9.9-12.5]	flow	0.0 [0.0-0.0]
+image-short	nocarry	n=3	G	186.3 [186.1-187.1]	real	11.3 [10.6-11.3]	cpu	21.7 [21.6-21.7]	rss	2983.0 [2982.0-2987.0]	load	11.8 [11.8-12.5]	flow	14.6 [14.6-14.6]
+image-short	carry	n=3	G	162.8 [162.2-162.9]	real	9.4 [8.8-9.5]	cpu	18.7 [18.6-18.8]	rss	2856.0 [2850.0-2860.0]	load	11.7 [11.6-13.7]	flow	14.6 [14.6-14.6]
+figmove	base	n=1	G	197.6 [197.6-197.6]	real	10.6 [10.6-10.6]	cpu	23.8 [23.8-23.8]	rss	3002.0 [3002.0-3002.0]	load	10.3 [10.3-10.3]	flow	0.0 [0.0-0.0]
+figmove	nocarry	n=1	G	188.7 [188.7-188.7]	real	10.5 [10.5-10.5]	cpu	21.8 [21.8-21.8]	rss	2987.0 [2987.0-2987.0]	load	9.3 [9.3-9.3]	flow	14.5 [14.5-14.5]
+figmove	carry	n=1	G	157.9 [157.9-157.9]	real	8.7 [8.7-8.7]	cpu	18.1 [18.1-18.1]	rss	3146.0 [3146.0-3146.0]	load	9.6 [9.6-9.6]	flow	14.5 [14.5-14.5]
+head	base	n=1	G	197.5 [197.5-197.5]	real	10.7 [10.7-10.7]	cpu	24.0 [24.0-24.0]	rss	2992.0 [2992.0-2992.0]	load	9.5 [9.5-9.5]	flow	0.0 [0.0-0.0]
+head	nocarry	n=1	G	182.9 [182.9-182.9]	real	10.2 [10.2-10.2]	cpu	20.9 [20.9-20.9]	rss	2734.0 [2734.0-2734.0]	load	9.4 [9.4-9.4]	flow	14.7 [14.7-14.7]
+head	carry	n=1	G	168.4 [168.4-168.4]	real	9.2 [9.2-9.2]	cpu	19.4 [19.4-19.4]	rss	2678.0 [2678.0-2678.0]	load	8.6 [8.6-8.6]	flow	14.7 [14.7-14.7]
+tail	base	n=1	G	197.9 [197.9-197.9]	real	10.7 [10.7-10.7]	cpu	23.7 [23.7-23.7]	rss	2987.0 [2987.0-2987.0]	load	7.7 [7.7-7.7]	flow	0.0 [0.0-0.0]
+tail	nocarry	n=1	G	186.9 [186.9-186.9]	real	10.5 [10.5-10.5]	cpu	21.6 [21.6-21.6]	rss	2905.0 [2905.0-2905.0]	load	7.5 [7.5-7.5]	flow	14.5 [14.5-14.5]
+tail	carry	n=1	G	157.6 [157.6-157.6]	real	8.6 [8.6-8.6]	cpu	18.0 [18.0-18.0]	rss	3085.0 [3085.0-3085.0]	load	7.6 [7.6-7.6]	flow	14.5 [14.5-14.5]
+image	base	n=1	G	200.3 [200.3-200.3]	real	10.6 [10.6-10.6]	cpu	24.0 [24.0-24.0]	rss	2791.0 [2791.0-2791.0]	load	8.3 [8.3-8.3]	flow	0.0 [0.0-0.0]
+image	nocarry	n=1	G	181.9 [181.9-181.9]	real	10.4 [10.4-10.4]	cpu	20.5 [20.5-20.5]	rss	2731.0 [2731.0-2731.0]	load	8.2 [8.2-8.2]	flow	14.5 [14.5-14.5]
+image	carry	n=1	G	153.4 [153.4-153.4]	real	8.1 [8.1-8.1]	cpu	17.3 [17.3-17.3]	rss	2867.0 [2867.0-2867.0]	load	7.9 [7.9-7.9]	flow	14.5 [14.5-14.5]
+('book-kanikosen', '0') distinct outputs: 1
+('book-kanikosen-add', '0') distinct outputs: 1
+('book-logic', '0') distinct outputs: 1
+('book-logic-add', '0') distinct outputs: 1
+('book-tempest', '0') distinct outputs: 1
+('book-tempest-add', '0')
+   distinct outputs:
+   2
+   out=e3b0c44298 err=510a653fe2 NONE
+   out=e3b0c44298 err=37517e5f3d layout-map.json=7e1153ba55 page-values.json=fce9f82918 pages.json=7741df09e0 urn-uuid-7d6f3a52-2c1e-4b8e-9a51-3f0d6c2e1a01.pdf=66ffc9fd63
+('book-magazine', '0') distinct outputs: 1
+('book-magazine-add', '0') distinct outputs: 1
+('book-play', '0') distinct outputs: 1
+('book-play-add', '0') distinct outputs: 1
+('book-law-philosophy', '0') distinct outputs: 1
+('book-law-philosophy-add', '0') distinct outputs: 1
+('book-chemistry', '0') distinct outputs: 1
+('book-chemistry-add', '0') distinct outputs: 1
+('book-golem-suite-slides', '0') distinct outputs: 1
+('book-golem-suite-slides-add', '0') distinct outputs: 1
+('none', '0') distinct outputs: 1
+('char', '0') distinct outputs: 1
+('addpara', '0') distinct outputs: 1
+('para', '0') distinct outputs: 1
+('delpara', '0') distinct outputs: 1
+('image-short', '0') distinct outputs: 1
+('figmove', '0') distinct outputs: 1
+('head', '0') distinct outputs: 1
+('tail', '0') distinct outputs: 1
+('image', '0') distinct outputs: 1
