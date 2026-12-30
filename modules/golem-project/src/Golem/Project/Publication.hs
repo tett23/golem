@@ -1,7 +1,8 @@
 {- | Publication profiles (root ADR 0664): a version 1 TOML file selects
 at most one profile for each of the label, the series, the book, the role
 and the author, and the profiles replace the inputs of the project by the
-units of each key. What is resolved is fixed in publication.lock.json.
+units of each key. What is resolved is fixed in publication.lock.json, or
+in a file of its own for an edition (root ADR 0848).
 -}
 module Golem.Project.Publication
   ( Layer (..),
@@ -10,6 +11,7 @@ module Golem.Project.Publication
     keyName,
     FontRecipe (..),
     Resource (..),
+    EditionName,
     Profile (..),
     Publication (..),
     PublicationError (..),
@@ -20,7 +22,13 @@ module Golem.Project.Publication
     Resolved (..),
     resolvePublication,
     resolvedFilesOf,
+    resolvedManifest,
+    selectedEdition,
+    mentionsEdition,
+    restyled,
     renderStyle,
+    styleOrigin,
+    lockFileNameOf,
     LockInput (..),
     renderLock,
     sha256Hex,
@@ -30,28 +38,31 @@ where
 import Control.Monad (unless, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isAsciiLower, isDigit)
+import Data.Char (isAsciiLower, isDigit, toLower)
 import Data.Either (lefts, rights)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
+import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Manifest (readTomlTable)
+import Data.Text.Encoding qualified as TE
+import Golem.Project.Manifest (PdfOutputName, pdfOutputName, readTomlTable)
 import Golem.Project.Paths (normalizeRelative)
+import Golem.Syntax (LineCol (..), lineColToOffset, mkLineIndex)
 import Golem.Syntax.Sha256 (sha256)
 import Numeric (showHex)
+import System.FilePath (takeBaseName, takeFileName)
 import Toml.Pretty (prettyToml)
 import Toml.Semantics (Table' (..), Value' (..), valueAnn)
-import Toml.Syntax (Position)
+import Toml.Syntax (Position (..))
 
 -- | The layers, in the order they are read: a later one replaces an earlier one.
 data Layer = LayerLabel | LayerSeries | LayerBook | LayerRole | LayerAuthor
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | What a profile replaces, each by its own unit.
-data Key = KeyTrim | KeyStyle | KeyFonts | KeyPreflight | KeyLint | KeyExtensions | KeyRegex
+data Key = KeyTrim | KeyStyle | KeyFonts | KeyPreflight | KeyLint | KeyExtensions | KeyRegex | KeyManifest | KeyOutput
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 layerName :: Layer -> Text
@@ -71,6 +82,13 @@ keyName = \case
   KeyLint -> "lint"
   KeyExtensions -> "extensions"
   KeyRegex -> "regex"
+  KeyManifest -> "manifest"
+  KeyOutput -> "output"
+
+{- | The name of an edition, a folder of build/editions: of the form of
+[pdf-outputs.\<name>], whose reserved names it refuses too (root ADR 0848).
+-}
+type EditionName = PdfOutputName
 
 {- | The font of one role: the ktav recipe and its sources, which are only
 fixed, and the table that replaces the role in style.toml.
@@ -88,6 +106,7 @@ data Resource
   | ByRole !(Map Text FontRecipe)
   | Ordered ![FilePath]
   | ByParagraph !(Map Text [Value' ()])
+  | Name !EditionName
   deriving stock (Eq, Show)
 
 data Profile = Profile
@@ -215,6 +234,15 @@ resourceOf k v = case k of
   KeyRegex -> case v of
     Table' _ (MkTable m) -> ByParagraph . Map.fromList <$> collect [(,) n <$> rulesOf rv | (n, (_, rv)) <- Map.toList m]
     _ -> bad "regex は段落スタイルごとの規則の配列です"
+  KeyManifest -> do
+    path <- pathOf v
+    -- a folder with a manifest.toml is a project of its own, on a file system without case too
+    if map toLower (takeFileName path) == "manifest.toml" && path /= "manifest.toml"
+      then bad ("manifest に、ルートのほかの manifest.toml は使えません。そのフォルダーが別のプロジェクトになります: " <> T.pack path)
+      else Right (File path)
+  KeyOutput -> case v of
+    Text' _ t -> maybe (bad ("output は、小文字で始まり、小文字、数字、- だけからなる名前です。con などの予約名は使えません: " <> t)) (Right . Name) (pdfOutputName t)
+    _ -> bad "output は名前の文字列です"
   _ -> File <$> pathOf v
   where
     bad msg = Left [syntaxError (Just (valueAnn v)) msg]
@@ -269,13 +297,20 @@ type Projection = (Maybe Resource, Maybe (Value' ()))
 {- | Resolves the selected layers in order over the project's style.toml.
 A key that a layer locks keeps the value it had after that layer: a later
 layer that changes it, directly or through a replaced style, is refused.
+A manifest without an output is refused too: its book would be written over
+the one of manifest.toml (root ADR 0848).
 -}
 resolvePublication :: Map FilePath (Table' ()) -> Maybe (Table' ()) -> Publication -> Either [PublicationError] Resolved
-resolvePublication styles projectStyle pub = case errors of
+resolvePublication styles projectStyle pub = case errors <> homeless of
   [] -> Right (Resolved resources (if any (`Map.member` resources) styleKeys then Just (effective resources) else Nothing) origins)
   es -> Left es
   where
-    styleKeys = [KeyStyle, KeyTrim, KeyFonts, KeyRegex]
+    styleKeys = KeyStyle : overlayKeys
+    homeless =
+      [ syntaxError Nothing (T.intercalate "、" (Map.findWithDefault [] KeyManifest origins) <> " が manifest を選んでいますが、output がありません。output にエディションの名前を書きます")
+      | Map.member KeyManifest resources,
+        not (Map.member KeyOutput resources)
+      ]
     (resources, origins, _, errors) = foldl' step (Map.empty, Map.empty, Map.empty, []) (selectedProfiles pub)
     step (res, orig, locks, errs) (origin, prof) =
       let res' = Map.unionWith merge (profileResources prof) res
@@ -308,6 +343,10 @@ resolvePublication styles projectStyle pub = case errors of
     tableList = \case
       Just (Table' () (MkTable m)) -> Map.toList m
       _ -> []
+
+-- | The keys written over the style table that the style names.
+overlayKeys :: [Key]
+overlayKeys = [KeyTrim, KeyFonts, KeyRegex]
 
 -- | The trim, then the fonts, then the regex styles over a style table.
 overlay :: Map Key Resource -> Table' () -> Table' ()
@@ -359,7 +398,72 @@ resolvedFilesOf r = nub (concatMap files (Map.elems (resolvedResources r)))
       _ -> []
     faceFiles (MkTable m) = mapMaybe (\n -> T.unpack <$> (textOf . snd =<< Map.lookup n m)) fontFileKeys
 
--- | What publication.lock.json records besides the resolution.
+-- | The manifest that a layer chose instead of manifest.toml (root ADR 0848).
+resolvedManifest :: Resolved -> Maybe FilePath
+resolvedManifest r = case Map.lookup KeyManifest (resolvedResources r) of
+  Just (File p) -> Just p
+  _ -> Nothing
+
+-- | The edition, when a layer gives output: the last one (root ADR 0848).
+selectedEdition :: Publication -> Maybe EditionName
+selectedEdition pub = case reverse [n | (_, prof) <- selectedProfiles pub, Just (Name n) <- [Map.lookup KeyOutput (profileResources prof)]] of
+  n : _ -> Just n
+  [] -> Nothing
+
+{- | Whether a profile of a publication file that cannot be resolved writes a
+key of the editions, so that the outputs of manifest.toml are not its own
+(root ADR 0848).
+-}
+mentionsEdition :: Text -> Bool
+mentionsEdition src = case readTomlTable src of
+  Just (MkTable top) | Just (_, Table' _ (MkTable profiles)) <- Map.lookup "profiles" top -> or [Map.member k m | (_, Table' _ (MkTable m)) <- Map.elems profiles, k <- [keyName KeyManifest, keyName KeyOutput]]
+  _ -> False
+
+-- | Whether a key is written over the style, so that its text is not that of the file.
+restyled :: Resolved -> Bool
+restyled r = any (`Map.member` resolvedResources r) overlayKeys
+
+{- | Where an offset of a style written by 'renderStyle' is in the text of
+the file it was made from (root ADR 0848): the same distance from the key or
+the value that the offset follows. For a key that the file does not have, as
+a layer wrote it, the place of the nearest table around it.
+-}
+styleOrigin :: Text -> Text -> Int -> Int
+styleOrigin file rendered offset = case [site | site@(_, _, at) <- sitesOf rendered, at <= offset] of
+  [] -> 0
+  before ->
+    let (path, value, at) = last (sortOnOffset before)
+     in case lookup (path, value) known of
+          Just start -> min (BS.length (TE.encodeUtf8 file)) (start + offset - at)
+          Nothing -> fromMaybe 0 (firstJust [lookup (up, False) known | up <- drop 1 (parents path)])
+  where
+    known = [((path, value), at) | (path, value, at) <- sitesOf file]
+    parents path = [take n path | n <- [length path, length path - 1 .. 1]]
+    sortOnOffset = map snd . Map.toAscList . Map.fromList . map (\site@(path, value, at) -> ((at, value, length path), site))
+    firstJust = foldr (\x rest -> if isJust x then x else rest) Nothing
+
+-- | The offsets of the keys (False) and the values (True) of a TOML text by their paths.
+sitesOf :: Text -> [([Text], Bool, Int)]
+sitesOf src = maybe [] (table []) (readTomlTable src)
+  where
+    index = mkLineIndex src
+    offset (Position _ l c) = fromMaybe 0 (lineColToOffset index (LineCol (l - 1) (c - 1)))
+    table path (MkTable m) = concat [(path <> [k], False, offset p) : value (path <> [k]) v | (k, (p, v)) <- Map.toList m]
+    value path v = case v of
+      Table' _ t -> table path t
+      List' _ vs -> (path, True, offset (valueAnn v)) : concat (zipWith (\i -> value (path <> [T.pack (show (i :: Int))])) [0 ..] vs)
+      _ -> [(path, True, offset (valueAnn v))]
+
+{- | The name of the file that fixes the inputs of a publication file, next
+to it: publication.lock.json, or one of its own for an edition, apart from
+that of a publication.toml without output (root ADR 0848).
+-}
+lockFileNameOf :: FilePath -> Maybe EditionName -> FilePath
+lockFileNameOf file edition
+  | isNothing edition = "publication.lock.json"
+  | otherwise = takeBaseName file <> ".edition.lock.json"
+
+-- | What the file of the fixed inputs records besides the resolution.
 data LockInput = LockInput
   { lockFiles :: !(Map FilePath ByteString),
     lockTools :: !(Map Text Text),
@@ -369,7 +473,7 @@ data LockInput = LockInput
 -- | A JSON value whose objects are written in the UTF-8 order of their keys.
 data Json = JText Text | JNumber Integer | JArray [Json] | JObject (Map Text Json)
 
-{- | publication.lock.json: the version, the selection, the origin of each
+{- | The file of the fixed inputs: the version, the selection, the origin of each
 key, the SHA-256 of each file, the tools, the order of the extensions, and
 optionally the SHA-256 of the verification suite.lock.toml (root ADR 0665).
 No date and no absolute path, so the same selection over the same files
