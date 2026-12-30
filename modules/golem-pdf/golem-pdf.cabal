@@ -25,6 +25,7 @@ library
                     Golem.Pdf.Marks
                     Golem.Pdf.Number
                     Golem.Pdf.Paint
+                    Golem.Pdf.PlateSpace
                     Golem.Pdf.Object
                     Golem.Pdf.Rect
                     Golem.Pdf.Replace

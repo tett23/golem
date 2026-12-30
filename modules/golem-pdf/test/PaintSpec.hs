@@ -6,6 +6,7 @@ module PaintSpec (tests) where
 import Codec.Compression.Zlib qualified as Z
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Pdf
 import Test.Tasty
@@ -62,6 +63,30 @@ tests =
     [ testCase "I7: q 0 0 0 1 k re f Q, then the registration colour" $
         paintsOf (onePage "q 0 0 0 1 k 0 0 1 1 re f Q /Reg cs 1 scn 0 0 1 1 re f" [reg] [])
           @?= [page' PsDeviceCmyk ["0", "0", "0", "1"] "f", page' (PsSeparation "All") ["1"] "f"],
+      testCase "root ADR 0837 I5: the plates painted are those with an amount in a fill, a stroke, a shading, a pattern or an image" $ do
+        let gold = OArr [OName "Separation", OName "P#20gold", OName "DeviceCMYK", ORef 99]
+            two = OArr [OName "DeviceN", OArr [OName "Gold", OName "Silver"], OName "DeviceCMYK", ORef 99]
+            exponential c0 c1 = ODict [("FunctionType", OInt 2), ("C0", OArr (map OInt c0)), ("C1", OArr (map OInt c1))]
+            image space bytes = OStream [("Subtype", OName "Image"), ("ColorSpace", space), ("BitsPerComponent", OInt 8)] bytes
+            shading c0 c1 = ODict [("ColorSpace", two), ("Function", ODict [("FunctionType", OInt 3), ("Functions", OArr [exponential c0 c1, exponential c1 c0])])]
+            resources =
+              [ ("ColorSpace", ODict [("G", gold), ("T", two)]),
+                ("Shading", ODict [("S", shading [0, 0] [0, 1]), ("Z", shading [0, 0] [0, 0])]),
+                ("Pattern", ODict [("P", ODict [("PatternType", OInt 2), ("Shading", shading [1, 0] [0, 0])]), ("C", OStream [("PatternType", OInt 1)] "/G cs 1 scn 0 0 1 1 re f")]),
+                ("XObject", ODict [("I", image two "\0\1\0\0"), ("W", image two "\0\0\0\0"), ("M", OStream [("Subtype", OName "Image"), ("ImageMask", OBool True)] "\0"), ("X", OArr [])])
+              ]
+            painted content = Set.toList (paintedPlates (onePage content resources []))
+        painted "/G cs 0.5 scn 0 0 1 1 re f" @?= ["P gold"]
+        painted "/G cs 0 scn 0 0 1 1 re f" @?= []
+        painted "/G cs 0.0 scn 0 0 1 1 re n" @?= []
+        painted "/T CS 0 0.1 SCN 0 0 m 1 1 l S" @?= ["Silver"]
+        painted "/S sh" @?= ["Silver"]
+        painted "/Z sh" @?= []
+        painted "/Pattern cs /P scn 0 0 1 1 re f" @?= ["Gold"]
+        painted "/Pattern cs /C scn 0 0 1 1 re f" @?= ["P gold"]
+        painted "/I Do" @?= ["Silver"]
+        painted "/W Do" @?= []
+        painted "/G cs 1 scn /M Do" @?= ["P gold"],
       testCase "I7: the colour set inside q is gone after Q" $
         map paSpace (paintsOf (onePage "q 0 0 1 0 k Q 0 0 1 1 re f" [] [])) @?= [PsDeviceGray],
       testCase "I7: after Q the initial colour, DeviceGray 0" $

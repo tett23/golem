@@ -5,7 +5,8 @@ not embed, and the spot colorants of its colour spaces. golem preflight
 reads them for G09019 to G09021, the tests of golem-driver for the plates
 Golem draws on. The images a page paints with their colour spaces, and
 what is transparent in a page and in the Form XObjects it calls, are read
-the same way for G09107 and G09109 (root ADR 0644).
+the same way for G09107 and G09109 (root ADR 0644), and so are the plates
+that get ink, for G08162 and G09117 (root ADR 0837).
 -}
 module Golem.Pdf.Paint
   ( Paint (..),
@@ -20,13 +21,16 @@ module Golem.Pdf.Paint
     transparenciesOf,
     unembeddedFonts,
     spotColorants,
+    paintedPlates,
   )
 where
 
 import Data.Array (Array, bounds, listArray, (!))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -106,7 +110,7 @@ data Transparency = Transparency
   deriving stock (Eq, Show)
 
 -- | What the reading of the content streams finds, in the order painted.
-data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency
+data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency | EvPlates ![Text]
 
 -- ------------------------------------------------------------------ objects
 
@@ -254,6 +258,15 @@ soft mask, and a graphics state set with @gs@ that has a soft mask, a
 transparenciesOf :: PdfObjects -> [Transparency]
 transparenciesOf pdf = [t | EvTransparency t <- eventsOf pdf]
 
+{- | The colorants of Separation and DeviceN that the pages paint with an
+amount that is not 0 (root ADR 0837): in the fills, the strokes and the
+text, the shadings, the tiling patterns, the images and the image masks, of
+the pages and the Form XObjects they call. What cannot be read counts as
+painted.
+-}
+paintedPlates :: PdfObjects -> Set Text
+paintedPlates pdf = Set.fromList (concat [names | EvPlates names <- eventsOf pdf])
+
 eventsOf :: PdfObjects -> [Event]
 eventsOf pdf =
   concat
@@ -269,6 +282,38 @@ eventsOf pdf =
       where
         paint op (sp, cs) = EvPaint (Paint page op src sp cs)
         fillAndStroke op gs = [paint op (gsFill gs), paint op (gsStroke gs)]
+        -- the plates of the same paints, whose colour may be a pattern
+        inked gs = concatMap (\case EvPaint p -> [EvPlates (colourPlates gs (paSpace p) (paComponents p))]; _ -> [])
+        colourPlates gs space components = case space of
+          PsPattern
+            | n : _ <- reverse components,
+              Just name <- nameOperand (TE.encodeUtf8 n),
+              Just pattern' <- look os "Pattern" res >>= look os name ->
+                patternPlates gs pattern'
+          _ -> inksOf space (map (T.any (`elem` ['1' .. '9'])) components)
+        patternPlates gs pattern' = case look os "PatternType" pattern' of
+          Just (OInt 2) -> maybe [] shadingPlates (look os "Shading" pattern')
+          _
+            | depth < maxFormDepth,
+              Just content' <- streamData os pattern' ->
+                let (_, inner) = run page src (depth + 1) (fromMaybe res (look os "Resources" pattern')) gs {gsFill = (PsDeviceGray, ["0"]), gsStroke = (PsDeviceGray, ["0"])} content'
+                 in concat [names | EvPlates names <- inner]
+            | otherwise -> []
+        shadingPlates shading = case look os "ColorSpace" shading of
+          Nothing -> []
+          Just space -> let (sp, initial) = spaceOf os res space in inksOf sp (fromMaybe (map (const True) initial) (look os "Function" shading >>= functionInks os))
+        imagePlates x = case look os "ColorSpace" x of
+          Nothing -> []
+          Just space -> case space of
+            OArr (family : base : _ : table : _)
+              | deref os family == OName "Indexed" ->
+                  let (sp, initial) = spaceOf os res (deref os base)
+                   in inksOf sp (samplesInks (length initial) 8 (case deref os table of OStr bytes -> Just bytes; other -> streamData os other))
+            _ ->
+              let (sp, initial) = spaceOf os res space
+                  depthOf = case look os "BitsPerComponent" x of Just (OInt b) -> fromInteger b; _ -> 0
+                  plain = not (any (isJust . (\k -> look os k x)) ["Decode", "DecodeParms"])
+               in inksOf sp (samplesInks (length initial) depthOf (if plain then streamData os x else Nothing))
         textPaints op gs = case gsRender gs of
           m | m `elem` [0, 4] -> [paint op (gsFill gs)]
           m | m `elem` [1, 5] -> [paint op (gsStroke gs)]
@@ -300,6 +345,7 @@ eventsOf pdf =
               same = (gs, stack, out)
               with gs' = (gs', stack, out)
               emit ps = (gs, stack, ps : out)
+              paintEach state ps = emit (ps <> inked state ps)
            in case op of
                 "q" -> (gs, gs : stack, out)
                 "Q" -> case stack of
@@ -316,14 +362,15 @@ eventsOf pdf =
                 _ | op `elem` ["sc", "scn"] -> with gs {gsFill = (fst (gsFill gs), argsT)}
                 _ | op `elem` ["SC", "SCN"] -> with gs {gsStroke = (fst (gsStroke gs), argsT)}
                 "Tr" | [a] <- args, [(m, "")] <- reads (show' a) -> with gs {gsRender = m}
-                _ | op `elem` ["f", "F", "f*"] -> emit [paint op (gsFill gs)]
-                _ | op `elem` ["S", "s"] -> emit [paint op (gsStroke gs)]
-                _ | op `elem` ["B", "B*", "b", "b*"] -> emit (fillAndStroke op gs)
-                _ | op `elem` ["Tj", "TJ", "'", "\""] -> emit (textPaints op gs)
+                _ | op `elem` ["f", "F", "f*"] -> paintEach gs [paint op (gsFill gs)]
+                _ | op `elem` ["S", "s"] -> paintEach gs [paint op (gsStroke gs)]
+                _ | op `elem` ["B", "B*", "b", "b*"] -> paintEach gs (fillAndStroke op gs)
+                _ | op `elem` ["Tj", "TJ", "'", "\""] -> paintEach gs (textPaints op gs)
                 "sh"
                   | [a] <- args,
                     Just n <- nameOperand a ->
-                      emit [paint op (maybe (gsFill gs) (spaceOf os res) (look os "Shading" res >>= look os n >>= look os "ColorSpace"))]
+                      let shading = look os "Shading" res >>= look os n
+                       in emit (paint op (maybe (gsFill gs) (spaceOf os res) (shading >>= look os "ColorSpace")) : [EvPlates (maybe [] shadingPlates shading)])
                 "gs"
                   | [a] <- args,
                     Just n <- nameOperand a,
@@ -337,6 +384,7 @@ eventsOf pdf =
                       emit
                         ( [EvImage (PageImage page src n (imageSpace x)) | look os "ImageMask" x /= Just (OBool True)]
                             <> [transparent (SoftMaskImage n) | Just _ <- [look os "SMask" x]]
+                            <> (if look os "ImageMask" x == Just (OBool True) then inked gs [paint op (gsFill gs)] else [EvPlates (imagePlates x)])
                         )
                 "Do"
                   | [a] <- args,
@@ -352,6 +400,47 @@ eventsOf pdf =
                        in emit ps
                 _ -> same
         show' = T.unpack . TE.decodeLatin1
+
+-- | The colorants of a colour space of plates whose components have ink.
+inksOf :: PaintSpace -> [Bool] -> [Text]
+inksOf space inks = case space of
+  PsSeparation name -> [name | or inks]
+  PsDeviceN names -> [name | (name, True) <- zip names inks]
+  _ -> []
+
+-- | Which components of a shading function have ink; nothing for a function that is not read.
+functionInks :: Objs -> Obj -> Maybe [Bool]
+functionInks os = go (0 :: Int)
+  where
+    go depth function
+      | depth > 8 = Nothing
+      | otherwise = case deref os function of
+          OArr fs -> concat <$> mapM (go (depth + 1)) fs
+          o -> case look os "FunctionType" o of
+            Just (OInt 2) -> Just (zipWith (||) (ends [False] "C0" o) (ends [True] "C1" o))
+            Just (OInt 3) | Just (OArr fs) <- look os "Functions" o -> mapM (go (depth + 1)) fs >>= union
+            _ -> Nothing
+    ends absent key o = case look os key o of
+      Just (OArr values) -> map (inked . deref os) values
+      _ -> absent
+    inked = \case
+      OInt v -> v /= 0
+      OReal t -> T.any (`elem` ['1' .. '9']) t
+      _ -> True
+    union = \case
+      [] -> Nothing
+      first : rest -> Just (foldl' (zipWith (||)) first rest)
+
+-- | Which channels of samples of 8 or 16 bits are not all 0; every one when the samples are not read.
+samplesInks :: Int -> Int -> Maybe ByteString -> [Bool]
+samplesInks channels bits samples = case samples of
+  Just bytes | channels > 0, bits `elem` [8, 16] -> [not (BS.null (BS.dropWhile (== 0) (channel bytes i))) | i <- [0 .. channels - 1]]
+  _ -> replicate channels True
+  where
+    width = bits `div` 8
+    channel bytes i
+      | channels == 1 = bytes
+      | otherwise = fst (BS.unfoldrN (BS.length bytes `div` channels) (\k -> let (at, byte) = k `divMod` width in (,k + 1) <$> bytes BS.!? ((at * channels + i) * width + byte)) 0)
 
 -- ------------------------------------------------------------------ fonts and spot colours
 
