@@ -1753,6 +1753,60 @@ font = "latin"
 字下げが大きすぎて、項目の行に一字も入らなくなると、エラー（G07117）になります。
 HTML では、[code: toc-1] などの [code: font] だけを目次の項目に使います。
 
+@label toc-by-hand
+## 目次を手で組む
+
+項目の並べ方や飾りを自由に決めたいときは、[code: @toc] に本体を書きます。[index reading=もくじ sub=手で組む sub-reading=てでくむ: 目次]
+PDF では、[code: @toc] の位置に本体をそのまま組み、項目を自動では作りません。
+大きな章番号を置く目次や、小見出しを一つの段落に続けて並べる目次も、この書き方で作れます。
+
+本体は [code: :::] の行で囲みます。
+見出しの題は [code: \[ref-title ラベル\]]、ページ番号は [code: \[ref-page ラベル\]] で出すので、見出しにはラベルを付けておきます。
+
+```
+@toc depth=2
+:::
+@style contents-chapter
+[ref-title a][style d: [aki 1zw][fill][aki 1zw]][ref-page a]
+
+@style contents-sections
+[ref-title b]（[ref-page b]）／[ref-title c]（[ref-page c]）
+:::
+```
+
+一つめの段落では、題とページ番号のあいだを点で埋めています。
+[code: \[fill\]] は行の余りを埋める空きです。
+前後に [code: \[aki 1zw\]] の空きを置き、点線の下線を持つ文字スタイル（この例では [code: d]）で全体を包むと、点が並びます。
+[code: \[fill\]] だけを包んでも、点は出ません。
+二つめの段落では、二つの小見出しを続けて並べています。
+段落スタイルと文字スタイルの名前は、自由に決められます。
+
+```toml
+[paragraph-styles.contents-chapter]
+first-line-indent = "0zw"
+space-before = 1
+
+[paragraph-styles.contents-sections]
+first-line-indent = "0zw"
+
+[character-styles.d.underline]
+style = "dotted"
+weight = "0.08zw"
+gap = "0.3zw"
+offset = "-0.45zw"
+```
+
+目次に載るはずの見出しが本体から抜けていると、その見出しの位置に警告（G04018）が出ます。
+載るはずの見出しは、[code: depth] までの階層で、[code: @notoc] を付けていない見出しです。
+後から見出しを足したときも、目次の書き忘れに気づけます。
+
+本体には、見出し、ラベル、注、索引の印、引用と、番号の付く図版や表を書けません（G04017）。
+目次の題は、[code: @toc] の前に見出しとして書いてください。
+
+HTML、EPUB、プレーンテキスト、Markdown には、本体のない [code: @toc] と同じ一覧が出ます。
+本体を組むのは PDF だけです。
+[code: toc-1] などの段落スタイルと、[code: \[toc\]] の [code: leader] は、手で組んだ目次には使いません。
+
 @label column-sets
 ## 原稿の途中で段組みを切り替える
 

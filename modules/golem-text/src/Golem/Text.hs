@@ -200,8 +200,9 @@ block c ind (Block sp _ _ body) = case body of
         line = T.strip (numbered sp Nothing cap num)
      in -- no line without a number and a caption (docs/adr/0200)
         if T.null line then "" else "［" <> line <> "］" <> T.concat [sidenotes c is | Block _ _ _ (Paragraph _ is) <- figCaption f]
-  ChannelOutput (TocOutput d) ->
-    T.intercalate "\n" [numbered (teSpan e) (Just (teLevel e)) (inlines c (teTitle e)) (teNumber e) | e <- bookToc (cBook c), teLevel e <= d]
+  ChannelOutput (TocOutput d) -> tocText d
+  -- a table set by hand is for the PDF alone (root ADR 0850)
+  TocBlock d _ -> tocText d
   ChannelOutput IndexOutput -> ""
   -- the body of each entry of a channel of a plugin on a line (golem-doc ADR 0007)
   ChannelOutput (CustomOutput _ _) -> T.intercalate "\n" [inlines c (ceBody e) | e <- channelAt (cBook c) sp]
@@ -241,6 +242,7 @@ block c ind (Block sp _ _ body) = case body of
     -- the entry, or the key that has none (golem-doc ADR 0004, 0005)
     T.intercalate "\n" [bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n <> maybe k entryText (Map.lookup k (bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (cBibliography c))) | (k, n) <- bibliographyAt (cBook c) sp]
   where
+    tocText d = T.intercalate "\n" [numbered (teSpan e) (Just (teLevel e)) (inlines c (teTitle e)) (teNumber e) | e <- bookToc (cBook c), teLevel e <= d]
     -- a title with its number and the separator of the language (golem-html ADR 0002), or by the format of its level (root ADR 0463)
     numbered site level title = maybe title (\n -> let key = (spanFile site, level) in numberedTitleText (cLanguage c) (Map.lookup key (bookTitleSeparators (cBook c))) (Map.lookup key (bookTitleFormats (cBook c))) n title)
     -- the markers of [lists] by depth; without numbers, those of a book without [lists] (golem-driver ADR 0013)

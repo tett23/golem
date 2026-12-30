@@ -93,6 +93,7 @@ regexStylesWithMatches rules d
       FigureBlock fig -> (\c -> FigureBlock fig {figCaption = c}) <$> traverse (block (Just "caption")) (figCaption fig)
       FrameBlock name bs -> FrameBlock name <$> traverse (block Nothing) bs
       QuoteBlock bs -> QuoteBlock <$> traverse (block Nothing) bs
+      TocBlock depth bs -> TocBlock depth <$> traverse (block Nothing) bs
       TheoremBlock st hd is -> TheoremBlock st hd <$> paragraph (rulesOf (fromMaybe (styleRefName st) forced)) is
       TableBlock t ->
         let cell = paragraph (rulesOf (fromMaybe "table" (styleRefNameOf (tableStyle t))))
@@ -152,6 +153,8 @@ applyInitialStyles style d = d {docBlocks = map block (docBlocks d)}
     block b = case blockBody b of
       Paragraph st is | Just c <- refStyle st >>= psInitialStyle -> b {blockBody = Paragraph st (firstText c is)}
       Heading level attrs is | Just c <- headingParaStyle style level >>= psInitialStyle -> b {blockBody = Heading level attrs (headingInitialStyled c is)}
+      -- the body of @toc is set at the top (root ADR 0850)
+      TocBlock depth held -> b {blockBody = TocBlock depth (fmap block held)}
       _ -> b
     -- a paragraph that begins with a displayed formula has no first character (root ADR 0783)
     firstText c is = case break isDisplayMath is of
@@ -396,6 +399,8 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
     unsupported def is = isJust (psDropLines def) && isNothing (psFitCharacters def) && any draws is && isNothing (splitInitialText is)
     top = \case
       Block sp _ _ (Paragraph st is) -> [warn sp | Just def <- [paraStyleWith style (styleRefNameOf st) (maybe [] refValues st)], unsupported def is]
+      -- the body of @toc is set at the top (root ADR 0850)
+      Block _ _ _ (TocBlock _ held) -> concatMap top held
       b -> nested b
     -- the paragraphs of the frames among blocks
     nested b = case blockBody b of

@@ -28,6 +28,7 @@ library
     Golem.Assemble.FrameMarkup
     Golem.Assemble.ListMarkers
     Golem.Assemble.Plain
+    Golem.Assemble.Toc
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -47,7 +48,7 @@ test-suite golem-assemble-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec PageReferencesSpec SamePlaceSpec TableNumberSpec TitleCopiesSpec
+  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec PageReferencesSpec RefFormSpec SamePlaceSpec TableNumberSpec TitleCopiesSpec TocSpec
   build-depends:
     , base
     , bytestring

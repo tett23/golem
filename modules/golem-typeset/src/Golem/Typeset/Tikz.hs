@@ -20,6 +20,7 @@ import Control.Monad (zipWithM)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Either (partitionEithers)
+import Data.Foldable (toList)
 import Data.List (mapAccumL, nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -204,6 +205,9 @@ tikzBook inp geom fonts book =
       QuoteBlock held ->
         let (k', (bs', f, e)) = blocks env k held
          in (k', (Block sp lbl lang (QuoteBlock bs'), f, e))
+      TocBlock d held ->
+        let (k', (bs', f, e)) = blocks env k (toList held)
+         in (k', (Block sp lbl lang (TocBlock d (overTocBody (const bs') held)), f, e))
       _ -> (k, (b, [], []))
     listItems env k items =
       let (k', rs) = mapAccumL (\j i -> blocks env j (itemBlocks i)) k items
@@ -260,6 +264,7 @@ bookHasTikz book = or [any hasTikz (docBlocks d) || not (null (documentPictures 
       DefList gs -> any (any (any hasTikz) . dgDefs) gs
       FrameBlock _ held -> any hasTikz held
       QuoteBlock held -> any hasTikz held
+      TocBlock _ held -> any hasTikz held
       _ -> False
 
 {- | Compile TikZ figures in a Book to SVG assets for HTML/EPUB (root ADR
@@ -341,6 +346,9 @@ tikzWebBook provider inp
       QuoteBlock held ->
         let (st', (bs', m', e')) = rewriteBlocks fonts fontSize tfMap st held
          in (st', (Block sp lbl lang (QuoteBlock bs'), m', e'))
+      TocBlock d held ->
+        let (st', (bs', m', e')) = rewriteBlocks fonts fontSize tfMap st (toList held)
+         in (st', (Block sp lbl lang (TocBlock d (overTocBody (const bs') held)), m', e'))
       _ -> (st, (b, Map.empty, []))
 
 allocSvgPath :: (Set.Set Text, Map Text ByteString) -> ByteString -> (Text, ByteString, (Set.Set Text, Map Text ByteString))

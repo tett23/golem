@@ -29,6 +29,7 @@ import Data.Either (partitionEithers)
 import Data.Functor.Const (Const (..))
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -98,6 +99,7 @@ blockKind (Block _ _ _ body) = case body of
   -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
   FrameBlock _ bs -> concatMap blockKind bs
   QuoteBlock bs -> concatMap blockKind bs
+  TocBlock _ _ -> refuse "一覧の出力"
   -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
   PathBlock _ -> []
   -- a master page takes no room in the flow (root ADR 0530)
@@ -135,6 +137,7 @@ allBlocks = concatMap (\b -> b : allBlocks (inner b))
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
       QuoteBlock bs -> bs
+      TocBlock _ bs -> NE.toList bs
       _ -> []
 
 -- | Restore original span/label/lang on blocks passed through Emet unchanged (since $in is stripped for pattern matching).
@@ -202,6 +205,9 @@ restoreBlocks inputs outputs = restoreRows (evalState (traverse restoreOne outpu
               QuoteBlock bs -> do
                 bs' <- traverse restoreOne bs
                 pure b {blockBody = QuoteBlock bs'}
+              TocBlock depth bs -> do
+                bs' <- traverse restoreOne bs
+                pure b {blockBody = TocBlock depth bs'}
               DefList items -> do
                 items' <- traverse (\dg -> (\ds -> dg {dgDefs = ds}) <$> traverse (traverse restoreOne) (dgDefs dg)) items
                 pure b {blockBody = DefList items'}
@@ -283,6 +289,7 @@ restoreBlocks inputs outputs = restoreRows (evalState (traverse restoreOne outpu
             }
       FrameBlock n bs -> FrameBlock n (map stripBlockMeta bs)
       QuoteBlock bs -> QuoteBlock (map stripBlockMeta bs)
+      TocBlock depth bs -> TocBlock depth (fmap stripBlockMeta bs)
       TheoremBlock st hd is -> TheoremBlock st hd (map stripInlineMeta is)
       MathBlock m -> MathBlock (stripRows m)
       other -> other
@@ -864,6 +871,7 @@ embedSeparatorFunction hs prog site path rex =
       FigureBlock f -> any hasSeparator (figCaption f)
       FrameBlock _ bs -> any hasSeparator bs
       QuoteBlock bs -> any hasSeparator bs
+      TocBlock _ bs -> any hasSeparator bs
       _ -> False
 
 embedExprFunction :: Handlers -> EmbedProgram -> FilePath -> EmbedEntry -> ResolvedExport -> Maybe ExprFunction
@@ -1016,6 +1024,7 @@ collectInlineSpans bs = concatMap inlineChildren (allBlocks bs)
           <> concatMap (concatMap (concatMap flatInlines)) (tableRows tbl)
       FrameBlock _ inner -> concatMap inlineChildren inner
       QuoteBlock inner -> concatMap inlineChildren inner
+      TocBlock _ inner -> concatMap inlineChildren inner
       FigureBlock fig -> concatMap inlineChildren (figCaption fig)
       _ -> []
     flatInlines :: InlineF r -> [(Text, SrcSpan)]
@@ -1112,6 +1121,7 @@ resolveHostEmbedValues fallback origBlocks iSpans bSpans callMap carried0 root =
           <> concatMap (concatMap (concatMap flatInl)) (tableRows tbl)
       FrameBlock _ bs -> concatMap collectAllInlines bs
       QuoteBlock bs -> concatMap collectAllInlines bs
+      TocBlock _ bs -> concatMap collectAllInlines bs
       FigureBlock f -> concatMap collectAllInlines (figCaption f)
       _ -> []
     flatInl :: Inline -> [Inline]
@@ -1167,6 +1177,7 @@ resolveHostEmbedValues fallback origBlocks iSpans bSpans callMap carried0 root =
             }
       FrameBlock n bs -> FrameBlock n (map stripBlkMeta bs)
       QuoteBlock bs -> QuoteBlock (map stripBlkMeta bs)
+      TocBlock depth bs -> TocBlock depth (fmap stripBlkMeta bs)
       x -> x
     zeroSp = mkSpan (FileId 0) 0 0
     go = \case

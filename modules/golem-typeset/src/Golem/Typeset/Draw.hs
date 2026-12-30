@@ -751,6 +751,7 @@ blocksWithin = concatMap $ \b ->
     OrderedList items -> blocksWithin (concatMap itemBlocks items)
     DefList gs -> blocksWithin (concat (concatMap dgDefs gs))
     FigureBlock f -> blocksWithin (figCaption f)
+    TocBlock _ held -> blocksWithin (toList held)
     _ -> []
 
 {- | G07104 (docs/adr ADR 0183): each character of the private use area a
@@ -1223,8 +1224,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
         not (all null (Map.elems (deHeads env)))
           || any (\(_, u) -> case uKind u of UTocEntry {} -> True; _ -> any derivedInline (uInlines u)) (plUnits layout)
       derivedInline = \case
-        Resolved _ RefTitle _ _ -> True
-        Resolved _ RefNumber _ _ -> True
+        Resolved _ kind _ _ -> kind /= RefPage
         _ -> False
       titleStops =
         [concealmentError sp "黒塗りの対象の見出しから派生した柱、目次、相互参照の内容を確定できません" | not (Set.null touchedHeadings), derivedTitles, (sp, _) <- take 1 hideSites]

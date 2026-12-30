@@ -1216,10 +1216,26 @@ HTML と EPUB では回さずに置きます。
 [code: \[ref-page ...\]] は、HTML と EPUB ではページがないので、指す箇所の題へのリンクになります。
 HTML でこの段落を読むと、前の文のページ番号の位置に、図の代替テキストへのリンクが入っています。
 
+章や節を [code: \[ref-number ...\]] で指すと、番号の数だけが「1.2」のように [code: .] でつながって出ます。
+見出しに「第一章」や「付録A」と出ている番号をそのまま使うには、[code: form=full] を書きます。
+
+```
+[ref-number markup form=full]
+[ref-number markup form=bare]
+```
+
+- [code: form=full]：見出しに出る番号と同じ形です。
+- [code: form=bare]：その番号から前後の字を除いた形です。「第一章」なら「一」、「付録A」なら「A」になります。
+
+たとえば、この章を [code: form=full] で指すと「[ref-number markup form=full]」、[code: form=bare] で指すと「[ref-number markup form=bare]」になります。
+番号の形は、[code: style.toml] の [code: \[headings\]] の [code: number] で決まります。
+図、表、リスト、数式、定理にも、同じ二つを使えます。
+
 注にも、[code: \[note label=名前: …\]] のように [code: label] でラベルを付けられます（[code: \[sidenote\]] と [code: \[endnote\]] も同じです）。
 [code: \[ref-number 名前\]] は注の番号に、[code: \[ref-page 名前\]] は PDF で注の印のあるページの番号になります。
 HTML と EPUB の [code: \[ref-page 名前\]] は、注が題を持たないので、注の番号へのリンクになります。
 番号には印の書式（[code: *] などの字や、漢数字などの表記）が写らないので、「注」などの字は参照の前後に書きます。
+注を指すときは、[code: form=full] と [code: form=bare] を使えません（G04019）。
 たとえば、この章の「注」の節の段落の終わりの注は、注[ref-number footnote-sample]です。
 注は題を持たないので、[code: \[ref-title ...\]] では指せません。
 [code: \[note 名前\]] の名前はラベルではないので、参照に使うときは [code: label] も書きます。
@@ -1274,6 +1290,7 @@ HTML と EPUB では、リンクの要素になります。
 PDF の目次には、見出しの題と、リーダー（点線）とページ番号を組みます。
 HTML と EPUB の目次は、見出しへのリンクの一覧になります。
 [code: @toc] は本に一つだけ置けます。
+並べ方や飾りを自由に決めたいときは、[code: @toc] に本体を書いて手で組みます（第[ref-number style]章の「[ref-title toc-by-hand]」、[ref-page toc-by-hand] ページ）。
 
 索引[index reading=さくいん: 索引]の項目は、本文の中に [code: \[index reading=読み: 語\]] で印を付けます。
 

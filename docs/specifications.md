@@ -178,6 +178,7 @@ IR の要素は、次の構造の要素にする。
 | 可視の区切り | `Div`。約物の文字はその葉に置き、罫線は `Layout` のアーティファクトにする（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)） |
 | 図版 | `Div` の中に、`Figure` とキャプションの `Caption`。`Figure` は `/Alt` に `alt` を、`/A << /O /Layout /BBox [...] /Placement /Block >>` に最初に描いたページの矩形を持つ |
 | 目次（`@toc`） | `TOC`、項目は `TOCI`。`TOCI` の中の `Reference` の中に見出しへの `Link` を置き、`Link` が項目の題と番号とページ番号を含む（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
+| 手で組んだ目次（本体のある `@toc`） | 本体の最上位の段落のうち、`[ref-title]` か `[ref-page]` を持つものを項目とし、`TOCI` の中の `P` にする。続いた項目を一つの `TOC` に入れる。項目でないブロックは、本文と同じ要素として `TOC` の外に置く（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)） |
 | 索引（`@index`） | `Index`、見出しの文字と項目の行は `P`。ページ番号は、項目の行の `P` の中の `Reference` の中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 参考文献（`@bibliography`） | `L`（`/ListNumbering /None`）、項目は `LI`、番号は `Lbl`、項目の文は `LBody` の中の `BibEntry` |
 | プラグインのチャネルの一覧 | `Div`、項目は `P` |
@@ -291,7 +292,7 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `ci` ジョブはこのジョブも待つので、適合しない PDF を組む変更はマージできない。
 
 検証する PDF は、`build-outputs` の x86-64 の `outputs` のランナーが組む。
-このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、検証用の出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
+このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、手で組んだ目次の `toc-conformance`（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)）と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、検証用の出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
 出力インテントには、`scripts/ci/testdata/conformance/golem-test-cmyk.icc`（Golem のために作った小さな CMYK のプロファイル）を使う。
 `style.toml` に `intent` がある本では、写しの `intent` をこのプロファイルに替える。
 
@@ -2098,9 +2099,9 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 | 種類 | コマンド |
 | --- | --- |
 | 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
-| 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない |
+| 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない。組み込みの `@toc`。手で組んだ目次の本体を、同じ書き方で渡す（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)） |
 | 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@math` |
-| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
+| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
 `.emet` の `pub block` が `Inlines` を取るときは、コマンド名と引数の後ろに `:` と空白を書き、行末までを一つの散文スロットとして渡せる（[root ADR 0693](adr/0693-accept-inline-prose-in-emet-block-commands.md)）。
@@ -2129,11 +2130,11 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 属性の内側の結果が空で、まとまりに本体も無いときは、G02010 とする。
 
 G02011 は、まとまりごとに一つ出す。
-G02011 の判定では、明示した本体だけを受け取る組み込みの `@figure` も、出すだけのコマンドと同じに数える。
+G02011 の判定では、明示した本体だけを受け取る組み込みの `@figure` と `@toc` も、出すだけのコマンドと同じに数える。
 出すだけのコマンドを cn でない位置に置き、その外側に属性があるとき、または cn が出すだけのコマンドで、まとまりの本体が直後の一つのブロックのときである。
 
 cn が出すだけのコマンドで、まとまりの本体が `:::` で囲んだブロックのときは G02123 とし、囲んだ中はふつうのブロックとして順に組む。
-組み込みの `@toc`、`@index`、`@bibliography`、`@channel`、`@table`、`@listing`、`@import`、`@path` の下に字下げした本体を書いたときは、G02097 とし、本体を組まない（[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)）。
+組み込みの `@index`、`@bibliography`、`@channel`、`@table`、`@listing`、`@import`、`@path` の下に字下げした本体を書いたときは、G02097 とし、本体を組まない（[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)）。
 `@import` のほかは、そのコマンドも何も出力しない。
 設定と改ページの仲間を抜いた後にコマンドが残らないまとまりに、`:::` で囲んだブロックがあるときも G02123 とする。
 G02011 と G02123 では、解いた先が分からない名前を出すだけのコマンドとして数え、ほかのまとまりと同じ規則で出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
@@ -2790,6 +2791,37 @@ S0 はソースファイルごとに独立して評価し、S1 は各ファイ�
 番号を持たない要素を `[ref-number ...]` で参照した場合と、題を持たない要素を `[ref-title ...]` で参照した場合は、コンパイルエラーとする（[golem-doc ADR 0003](golem-doc/adr/0003-document-diagnostic-codes.md)）。
 題名を識別子にすると、題を直すたびに参照が壊れるためである。
 
+`[ref-number ラベル form=<形>]` のキーワード引数 `form` は、番号の形を選ぶ（[root ADR 0851](adr/0851-refer-to-numbers-as-their-formats-write-them.md)）。
+見出し、図版、表、コードブロック、ディスプレイの数式、定理への参照に使える。
+
+| `form` | 組む番号 |
+| --- | --- |
+| `auto`（既定） | 見出しは番号の数を `.` でつなぎ、ほかは `bare` と同じ形にする |
+| `full` | 参照先に出る番号と同じ、書式の全体 |
+| `bare` | 書式の、最初の差し込みの前の字と、最後の差し込みの後の字を除いたもの |
+
+章の番号が 1、節の番号が 2 のとき、見出しへの参照は次のようになる。
+
+| 階層と書式 | `auto` | `full` | `bare` |
+| --- | --- | --- | --- |
+| 階層 1、`第{n}章` | `1` | `第1章` | `1` |
+| 階層 1、`第{n:kanji}章` | `1` | `第一章` | `一` |
+| 階層 1、`付録{n:upper-alpha}` | `1` | `付録A` | `A` |
+| 階層 2、`{n}` | `1.2` | `2` | `2` |
+| 階層 2、`{1}.{n}` | `1.2` | `1.2` | `1.2` |
+
+`full` と `bare` は、書式で組んだ文字列をそのまま組む。
+番号の表記は書式が決めているので、`[numbers]` の `vertical` による縦組みの表記の置き換えは行わない。
+番号と題のあいだの区切り（`number-title-separator`）と `title-format` は番号ではないので、どの形にも含めない。
+`\tag{A}` を書いた数式では、`full` は書式の最初の差し込みから最後の差し込みまでを `A` に置き換えた全体、`bare` は `A` である。
+定理の `full` は番号の書式だけで組み、「定理」などの語を含めない。
+参照先へのリンク、PDF の構造、直前の漢字と分けない規則は、どの形でも同じである。
+
+この三つ以外の値は [G02357](diagnostics/02.md#g02357) のエラーとする。
+注への `full` と `bare` は [G04019](diagnostics/04.md#g04019) のエラーとする。
+番号を持たない要素への参照は、どの形でも [G04005](diagnostics/04.md#g04005) になる。
+意味論 IR では、参照の種類 `RefNumberFull` と `RefNumberBare` で `full` と `bare` を表し、`form=auto` は `form` を書かない参照と同じ `RefNumber` にする。
+
 注には、`@label` ではなく、注のコマンドの名前付き引数 `label` でラベルを付ける（[root ADR 0422](adr/0422-references-to-notes.md)）。
 注のラベルは、ブロックのラベルと同じ名前の集まりに入る。
 注は番号を持ち、題を持たない。
@@ -2937,6 +2969,38 @@ EPUB のナビゲーション文書と HTML の目次のページ（`index.html`
 載せる見出しが一つもなければ、ナビゲーション文書にはナビゲーション文書そのものへのリンクを一つ置き、目次のページは空の一覧になる。
 
 HTML、EPUB、プレーンテキストの目次は、ページを持たないので、リンクの一覧と題の一覧のままである。
+
+#### 手で組んだ目次
+
+`@toc` に、字下げか `:::` で囲んだ本体を書くと、PDF はその位置に本体を組み、目次の項目を自動では作らない（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)）。
+本体は、その場所にじかに書いたブロックと同じに組む。
+`[toc]` の `leader`、段落スタイル `toc-<l>`、文字スタイル `toc-page-number`、エラー G07117 の検査は、本体のある `@toc` には当てない。
+直後の行に続けた段落と `@style` は本体ではない。
+ブロックの一つも無い本体は G02010 とし、何も組まない。
+
+本体は PDF のためだけにある。
+HTML、EPUB、プレーンテキスト、Markdown の出力は、本体を除いた同じ原稿の出力と等しい。
+目次に載る見出しの深さ、PDF のしおり、G04002 の検査も、本体の有無で変わらない。
+
+本体には、`@style` の本体と同じブロックと、改ページの仲間のコマンドを書ける。
+番号、一覧、参照先を作るものは書けず、一つごとに G04017 とする。
+
+- 見出し、`@label`、入れ子の `@toc`
+- 番号を持つ図版、表、コードブロック、数式、定理
+- 注、索引の印、引用、チャネルの項目
+- `@index`、`@bibliography`、`@channel`
+
+本体のある `@toc` では、見出しの書き忘れを調べる。
+調べる見出しは、同じ `depth` で本体の無い `@toc` に載る見出しである。
+そのうち、本体が `[ref-title]` でも `[ref-page]` でも参照しないものごとに、見出しの位置に警告（G04018）を一つ出し、関連する位置に `@toc` を示す。
+参照は、`.emet` の関数を評価した後の本体から、文字スタイル、表のセル、フレームなどの中もたどって集める。
+`[ref-number]` だけの参照は、目次に載せたことにしない。
+参照の順と回数、載らない見出しへの参照は調べない。
+
+意味論 IR では、本体のある `@toc` を `TocBlock`（深さと、一つ以上のブロックの並び）とする。
+CBOR ではタグ 25 の `[25, depth, [+ block]]`、Emet では構成子 `TocBlock Nat (List Block)` である。
+本体の無い `@toc` は、`ChannelOutput` の `TocOutput` のままである。
+プラグインと Emet のブロックコマンドは、ほかの一覧の出力と同じく `TocBlock` を返せない。
 
 #### 目次の項目の組み方
 
@@ -7823,7 +7887,7 @@ G07135 は、ほかの G07 系のエラーと同じく PDF をターゲットに
 二つめ以降の段落のラベルへの `[ref-number]` は [G04005](diagnostics/04.md#g04005)、`[ref-title]` は [G04006](diagnostics/04.md#g04006) になる。
 
 ディスプレイの数式の番号の書式は `[math]` の `number`（既定 `"({chapter}.{n})"`）で決め、階層 1 の見出しごとに 1 から数える。
-`\tag{A}` を書いた行は番号を消費せず、書式の最初の差し込みから最後の差し込みまでを `A` に置き換えて組み、`[ref-number]` は `A` を返す。
+`\tag{A}` を書いた行は番号を消費せず、書式の最初の差し込みから最後の差し込みまでを `A` に置き換えて組み、`[ref-number]` は `A` を返す（`form` で形を選べる。「ラベルと相互参照」の節）。
 
 ```toml
 [figures]
@@ -12992,6 +13056,7 @@ PDF のルビ内の注の配置は未対応であり、「既知の不具合」�
 参照には、印の書式を写さない。
 `mark-format` の番号の前後の字も、`{n:kanji}` などの番号の表記も写さず、番号はほかの数と同じ表記で組む。
 書き手が、参照の前後に「注」などの字を書く。
+注への参照には `form=full` と `form=bare` を使えない（[G04019](diagnostics/04.md#g04019)、[root ADR 0851](adr/0851-refer-to-numbers-as-their-formats-write-them.md)）。
 縦組みでは、ほかの数と同じく `[numbers]` の `vertical` の表記で組む。
 
 `numbering = "page"` の PDF で脚注か傍注を参照する `[ref-number]` は、番号の幅を予約する。

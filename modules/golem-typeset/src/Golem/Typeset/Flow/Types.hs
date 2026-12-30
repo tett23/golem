@@ -929,6 +929,10 @@ data FrameKind
     FDefItem
   | FDefBody
   | FToc
+  | -- | entries of a table of contents set by hand, next to each other (root ADR 0850): blocks of the source, so not 'FToc'
+    FTocByHand
+  | -- | one of them
+    FTocItem
   | FIndex
   | FBibliography
   | FChannel

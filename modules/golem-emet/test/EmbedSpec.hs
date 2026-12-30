@@ -19,7 +19,7 @@ import Golem.Doc.Cbor (blocksTerm)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed
 import Golem.Emet.Embed.Prelude (golemPreludeFiles)
-import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
+import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried, encodeInlinesValue, runEnc)
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import System.Directory (doesFileExist, listDirectory)
 import System.FilePath ((</>))
@@ -312,6 +312,28 @@ embedTests =
             Left (EmbedCallFailed _ ds) ->
               assertBool ("expected E04107, got " <> show ds) (any (\d -> edCode d == "emet/E04107") ds)
             other -> assertFailure ("expected spread limit failure, got: " <> show other),
+      testCase "root ADR 0851: the forms of [ref-number] survive the round trip of the values of Emet, and Emet reads and writes them" $ do
+        let refs = [D.Ref zeroSpan kind "a" | kind <- [minBound .. maxBound]]
+            kinds is = [(kind, l) | D.Ref _ kind l <- is]
+            (value, carried) = runEnc (encodeInlinesValue refs)
+        fmap kinds (decodeInlinesValue carried zeroSpan value) @?= Right (kinds refs)
+        let src =
+              T.unlines
+                [ "swap :: RefKind -> RefKind",
+                  "swap k = case k of {",
+                  "  RefNumberFull -> RefNumberBare",
+                  "  RefNumberBare -> RefNumberFull",
+                  "  _ -> k",
+                  "}",
+                  "",
+                  "pub forms :: String -> List Inline",
+                  "forms s = [Ref (swap RefNumberFull) s, Ref (swap RefNumberBare) s, Ref (swap RefNumber) s]"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig "forms" [ArgString "a"]
+          case raw of
+            Right (val, _, _) -> fmap kinds (decodeInlinesValue emptyCarried zeroSpan val) @?= Right [(D.RefNumberBare, "a"), (D.RefNumberFull, "a"), (D.RefNumber, "a")]
+            Left err -> assertFailure ("call forms failed: " <> show err),
       testCase "root ADR 0739 I1: Emet style constructors map only to style-ref without raw layout data" $ do
         let src =
               T.unlines

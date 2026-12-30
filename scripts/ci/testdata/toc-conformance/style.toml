@@ -1,0 +1,39 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "12Q"
+characters = 30
+lines = 24
+line-pitch = "20H"
+columns = 1
+position = { top = "24mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.math]
+latin = "fonts/math.otf"
+
+[headings.1]
+number = "第{n}章"
+
+# 目次の章の行：大きな数字、縦に立てた CHAPTER、章題
+[paragraph-styles.contents-chapter]
+first-line-indent = "0zw"
+space-before = 1
+space-after = 1
+
+# 目次の小見出しの行：一つの段落に流し込む
+[paragraph-styles.contents-sections]
+first-line-indent = "0zw"
+space-after = 1
+
+[character-styles.chapter-number]
+size = "2.4zw"
+
+[character-styles.leader]
+underline = { style = "dotted", weight = "0.08zw", gap = "0.3zw", offset = "-0.45zw" }

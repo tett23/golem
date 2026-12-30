@@ -1,0 +1,20 @@
+@notoc
+@nonumber
+# 目次
+
+@toc depth=2
+:::
+@style contents-chapter
+[style :chapter-number: 1] [math alt="CHAPTER": \tikz[baseline=0] \node[rotate=90, anchor=west, inner sep=0pt] {\tiny CHAPTER};] [ref-title clouds][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page clouds]
+
+@style contents-sections
+[ref-title high]（[ref-page high]）／[ref-title middle]（[ref-page middle]）／[ref-title low]（[ref-page low]）／[ref-title rain]（[ref-page rain]）
+
+空を見る前に、次の章で道具をそろえてもかまいません。
+
+@style contents-chapter
+[style :chapter-number: 2] [math alt="CHAPTER": \tikz[baseline=0] \node[rotate=90, anchor=west, inner sep=0pt] {\tiny CHAPTER};] [ref-title tools][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page tools]
+
+@style contents-sections
+[ref-title notebook]（[ref-page notebook]）／[ref-title camera]（[ref-page camera]）
+:::

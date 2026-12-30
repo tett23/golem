@@ -69,6 +69,8 @@ withoutInnerTheorems = map $ \b ->
         OrderedList items -> OrderedList (map item items)
         DefList gs -> DefList [g {dgDefs = map withoutTheorems (dgDefs g)} | g <- gs]
         QuoteBlock bs -> QuoteBlock (withoutTheorems bs)
+        -- the body of a table of contents is set at the top (root ADR 0850)
+        TocBlock depth bs -> TocBlock depth (overTocBody withoutInnerTheorems bs)
         other -> other
     }
   where

@@ -1,0 +1,17 @@
+# The tables of contents set by hand of root ADR 0850, for PDF/A-2a and PDF/UA-1 (veraPDF).
+chapters = ["contents.gm", "ch01.gm", "ch02.gm"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000850"
+title = "雲の見かた"
+language = "ja"
+date = 2026-12-30
+
+[[metadata.creators]]
+name = "Golem"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

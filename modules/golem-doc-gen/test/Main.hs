@@ -43,6 +43,7 @@ data BlockKind
   | KHidePage
   | KTextArtBlock
   | KQuoteBlock
+  | KTocBlock
   | KMathBlock
   | KTheoremBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
@@ -114,6 +115,7 @@ blockKind = \case
   HidePage {} -> KHidePage
   TextArtBlock {} -> KTextArtBlock
   QuoteBlock {} -> KQuoteBlock
+  TocBlock {} -> KTocBlock
   MathBlock {} -> KMathBlock
   TheoremBlock {} -> KTheoremBlock
 
@@ -188,6 +190,7 @@ kinds = foldMap block . docBlocks
       HidePage {} -> mempty
       TextArtBlock _ -> mempty
       QuoteBlock bs -> blocks bs
+      TocBlock _ bs -> foldMap block bs
       MathBlock _ -> mempty
       TheoremBlock _ _ is -> inlines is
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)

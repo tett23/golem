@@ -1091,6 +1091,8 @@ blockHtml c (Block sp lbl blang body) = case body of
           FigCaptionStart -> []
      in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl] <> concat [sidenotes c (pl <|> blang) is | Block _ _ pl (Paragraph _ is) <- figCaption f]
   ChannelOutput (TocOutput d) -> toc c (Just d)
+  -- a table set by hand is for the PDF alone (root ADR 0850)
+  TocBlock d _ -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
   ChannelOutput (CustomOutput name _) -> channelList c sp name
   ChannelOutput BibliographyOutput ->

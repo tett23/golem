@@ -11,7 +11,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble, tellApart)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble, automaticToc, tellApart)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
@@ -658,7 +658,18 @@ ruleTests =
 
 tests :: [TestTree]
 tests =
-  [ testCase "root ADR 0470 I5: HTML consumes note-local ordinals without changing shared-span legacy marks" $
+  [ testCase "root ADR 0850 I4: a table of contents set by hand is the list of a @toc without a body of its depth, in HTML and in XHTML" $
+      forM_ [1 .. 3] $ \depth -> do
+        let heading n l = Block (at n) Nothing Nothing (Heading l noHeadingAttrs [Text (at (n + 1)) "題"])
+            book toc = assembled [Block (at 1) Nothing Nothing toc : [heading (10 * l) l | l <- [1 .. 3]]]
+            byHand = book (TocBlock depth (para 2 [CharStyle (at 3) "strong" [Text (at 4) "手で組んだ目次"]] :| []))
+            made = book (ChannelOutput (TocOutput depth))
+            parts site = (sitePages site, siteCss site, siteAssets site, siteLicenses site, siteDiagnostics site)
+        forM_ [byHand, automaticToc byHand] $ \b -> do
+          parts (renderHtml cfg0 ft b) @?= parts (renderHtml cfg0 ft made)
+          parts (renderXhtml cfg0 ft b) @?= parts (renderXhtml cfg0 ft made)
+        assertBool "the list" (T.count "<li" (bodyA cfg0 byHand) == depth),
+    testCase "root ADR 0470 I5: HTML consumes note-local ordinals without changing shared-span legacy marks" $
       forM_ [(channel, variant) | channel <- [FootnoteChannel, SidenoteChannel, EndnoteChannel], variant <- [0 :: Int .. 3]] $ \(channel, variant) -> do
         let note = case channel of FootnoteChannel -> Note; SidenoteChannel -> Sidenote; EndnoteChannel -> Endnote
             items = [citeItem "a"]

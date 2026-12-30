@@ -42,7 +42,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import GHC.Generics (Generic)
-import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), locatorLabelName)
+import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), RefKind (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, gradientStyleKeys, paraStyleKeys, regexStyleKeys)
@@ -188,6 +188,8 @@ data InlineArgumentRule
   | PositionalDistributeWidth
   | RubySizeKeyword !Text
   | PositionalLabel
+  | -- | the label of [ref-number] and the keyword of the form of its number (root ADR 0851)
+    LabelAndNumberForm !Text ![(Text, RefKind)]
   | NoteLabels !Bool
   | IndexRangeKeyword ![(Text, IndexKind)]
   | CitationKeywordValues !Text
@@ -196,6 +198,10 @@ data InlineArgumentRule
 
 indexRangeValues :: [(Text, IndexKind)]
 indexRangeValues = [("begin", IndexRangeBegin), ("end", IndexRangeEnd)]
+
+-- | The values of @form=@ of @[ref-number]@ (root ADR 0851).
+refNumberForms :: [(Text, RefKind)]
+refNumberForms = [("auto", RefNumber), ("full", RefNumberFull), ("bare", RefNumberBare)]
 
 -- | The kinds of values accepted by the built-in pagination controls.
 data PaginationArgument
@@ -266,7 +272,7 @@ inlineSignature = \case
       { signatureInlineArgument =
           Just (NumberTextStyleKeyword "style" [("kanji", StyleKanji), ("kanji-digits", StyleKanjiDigits), ("tcy", StyleTcy)])
       }
-  BRefNumber -> reference
+  BRefNumber -> (signature (one "label") ["form"] NoSlots) {signatureInlineArgument = Just (LabelAndNumberForm "form" refNumberForms)}
   BRefTitle -> reference
   BRefPage -> reference
   BNote -> note
@@ -433,7 +439,7 @@ blockSignature name = Map.lookup name blockSignatures
 blockSignatures :: Map Text CommandSignature
 blockSignatures =
   Map.fromList
-    [ ("toc", (keywords ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
+    [ ("toc", (body noArguments ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
       ("index", noArguments),
       ("bibliography", noArguments),
       ("printings", noArguments),

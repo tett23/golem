@@ -135,7 +135,7 @@ ruby; the inside of one is not searched.
 linkElements :: [InlineF r] -> [Text]
 linkElements = concatMap $ \case
   Link {} -> ["link"]
-  Ref _ k _ -> [case k of RefNumber -> "ref-number"; RefTitle -> "ref-title"; RefPage -> "ref-page"]
+  Ref _ k _ -> [refCommand k]
   Note {} -> ["note"]
   Sidenote {} -> ["sidenote"]
   Endnote {} -> ["endnote"]
@@ -151,5 +151,12 @@ linkElements = concatMap $ \case
   Lang _ _ xs -> linkElements xs
   Distribute _ _ xs -> linkElements xs
   Boxed _ _ xs -> linkElements xs
-  Resolved _ k _ _ -> [case k of RefNumber -> "ref-number"; RefTitle -> "ref-title"; RefPage -> "ref-page"]
+  Resolved _ k _ _ -> [refCommand k]
   _ -> []
+  where
+    refCommand = \case
+      RefNumber -> "ref-number"
+      RefNumberFull -> "ref-number"
+      RefNumberBare -> "ref-number"
+      RefTitle -> "ref-title"
+      RefPage -> "ref-page"

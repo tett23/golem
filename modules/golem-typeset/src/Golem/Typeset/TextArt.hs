@@ -14,7 +14,9 @@ module Golem.Typeset.TextArt
   )
 where
 
+import Data.Foldable (toList)
 import Data.List (mapAccumL)
+import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -125,6 +127,8 @@ textArtBook sourceOf fonts style size book =
       DefList gs ->
         let (k', rs) = mapAccumL (\j g -> mapAccumL blocks j (dgDefs g)) k gs
          in (k', ([Block sp lbl lang (DefList [g {dgDefs = [x | (x, _, _) <- r]} | (g, r) <- zip gs rs])], concat [d | r <- rs, (_, d, _) <- r], concat [e | r <- rs, (_, _, e) <- r]))
+      -- a picture of nothing leaves no block (root ADR 0850)
+      TocBlock depth held -> let (k', (bs', d, e)) = blocks k (toList held) in (k', ([Block sp lbl lang (TocBlock depth left) | Just left <- [nonEmpty bs']], d, e))
       _ -> (k, ([b], [], []))
     listItems k items =
       let (k', rs) = mapAccumL (\j i -> blocks j (itemBlocks i)) k items

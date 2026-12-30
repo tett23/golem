@@ -16,6 +16,7 @@ where
 
 import Control.Monad (void)
 import Data.Bifunctor (first)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
@@ -106,6 +107,7 @@ blockLists = concatMap (bodyLists . blockBody)
       FigureBlock figure -> blockLists (figCaption figure)
       FrameBlock _ blocks -> blockLists blocks
       QuoteBlock blocks -> blockLists blocks
+      TocBlock _ blocks -> blockLists (NE.toList blocks)
       TheoremBlock _ _ xs -> [xs]
       _ -> []
 

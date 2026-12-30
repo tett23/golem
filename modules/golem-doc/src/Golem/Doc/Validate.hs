@@ -103,6 +103,10 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               <> ["区切りはラベルを持てません" | isJust lbl]
               <> ["区切りは言語を持てません" | isJust lang]
               <> ["区切りの名前は空にできません" | T.null name]
+        -- the body of a table of contents holds what may stand where the table does (root ADR 0850)
+        TocBlock depth bs ->
+          at ["目次の深さが範囲外です: " <> T.pack (show depth) | depth < 1 || depth > 6]
+            <> concatMap (blockAt top) bs
         _ -> bodyErrors body
       where
         at = map (sp,)
@@ -140,6 +144,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
           PageControl _ -> []
           BlankLines _ -> []
           Separator _ -> []
+          TocBlock _ _ -> []
           {- a frame holds paragraphs, or one figure without a caption and the
           arguments that place it (root ADR 0438, root ADR 0527), and is named as
           a style is -}

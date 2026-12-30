@@ -12,6 +12,7 @@ import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Driver
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.LayoutSpec (pageGeometry)
@@ -37,7 +38,20 @@ refNumberPdfTests =
           forM' [0 .. 13] $ \n -> do
             withRef <- bodyLines (paragraph n before)
             plain <- bodyLines (T.replicate n "あ" <> before <> number <> T.replicate 20 "い")
-            withRef @?= plain
+            withRef @?= plain,
+      testCase "root ADR 0851 I1: the lines of a reference with form=auto are those of one without form=" $
+        forM' [0 .. 13] $ \n -> do
+          let written form = bodyLines (T.replicate n "あ" <> "図[ref-number h" <> form <> "]" <> T.replicate 20 "い")
+          auto <- written " form=auto"
+          none <- written ""
+          auto @?= none,
+      testCase "root ADR 0851 I2, I3: in vertical text form=full and form=bare are the characters of the format, not in the notation of [numbers]" $ do
+        let style = TE.encodeUtf8 "[page]\nsize = \"A5\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 12\nlines = 10\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[headings.1]\nnumber = \"第{n}章\"\n"
+            paragraphOf body = do
+              ls <- linesOf style [("a.gm", "@label h\n# 章\n\n" <> body <> "\n")]
+              pure (T.concat (drop 1 [T.concat [bcText c | Box _ c <- its] | (_, its) <- ls]))
+        texts <- mapM paragraphOf ["あ[ref-number h]い", "あ[ref-number h form=full]い", "あ[ref-number h form=bare]い"]
+        texts @?= ["あ一い", "あ第1章い", "あ1い"]
     ]
   where
     forM' xs f = mapM_ f xs

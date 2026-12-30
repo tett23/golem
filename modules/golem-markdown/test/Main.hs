@@ -3,6 +3,7 @@ module Main (main) where
 import Control.Monad (forM_, replicateM, unless)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isDigit)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -361,7 +362,14 @@ tests :: [Example] -> [Example] -> TestTree
 tests commonMark gfm =
   testGroup
     "golem-markdown"
-    [ testCase "root ADR 0606 I2: the files of a book of 0, 1 and 2 files" $ do
+    [ testCase "root ADR 0850 I4: a table of contents set by hand is the list of a @toc without a body of its depth" $
+        forM_ [1 .. 3] $ \depth -> do
+          let at = mkSpan (FileId 0) 0 1
+              entry l t = TocEntry l Nothing [Text at t] t (FileId 0) at
+              rendered b = let (ft, book) = bookOf [("a.gm", [b])] in map snd (renderMarkdown config ft book {bookToc = [entry 1 "章", entry 2 "節", entry 3 "項"]})
+          rendered (TocBlock depth (Block at Nothing Nothing (Paragraph Nothing [Text at "手で組んだ目次"]) :| [])) @?= rendered (ChannelOutput (TocOutput depth))
+          map (length . T.lines) (rendered (ChannelOutput (TocOutput depth))) @?= [depth],
+      testCase "root ADR 0606 I2: the files of a book of 0, 1 and 2 files" $ do
         map fst (render []) @?= []
         map fst (render [("a.gm", [])]) @?= ["a.md"]
         map fst (render [("a.gm", []), ("chapters/02.gm", [])]) @?= ["a.md", "chapters/02.md"],

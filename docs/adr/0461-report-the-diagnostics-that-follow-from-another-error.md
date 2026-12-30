@@ -1,6 +1,6 @@
 # ADR 0461: ほかの誤りから続いて起きるdiagnosticも、箇所ごとに出す
 
-Status: accepted
+Status: superseded [{"part":"コマンドの種類の `@toc`","by":["docs/adr/0850-check-and-tag-hand-set-tables-of-contents.md"],"kind":"replace"}]
 
 ## 文脈
 

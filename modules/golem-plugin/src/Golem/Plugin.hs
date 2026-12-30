@@ -60,6 +60,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Unsafe qualified as BU
 import Data.Char (isAsciiLower, isDigit)
 import Data.List (sort)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
@@ -608,6 +609,7 @@ placeImages body images bs = do
       DefList gs -> concat (concatMap dgDefs gs)
       FrameBlock _ held -> held
       QuoteBlock held -> held
+      TocBlock _ held -> NE.toList held
       _ -> []
 
 {- | The kinds of blocks a block command makes, at any depth, and no label
@@ -634,6 +636,7 @@ blockKind (Block _ lbl _ body)
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
       QuoteBlock bs -> mapM_ blockKind bs
+      TocBlock _ _ -> refuse "一覧の出力"
       -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
@@ -880,6 +883,7 @@ blocksOf (Document _ bs) = concatMap go bs
         FigureBlock f -> concatMap go (figCaption f)
         FrameBlock _ inner -> concatMap go inner
         QuoteBlock inner -> concatMap go inner
+        TocBlock _ inner -> concatMap go inner
         _ -> []
 
 blockInlines :: Block -> [Inline]

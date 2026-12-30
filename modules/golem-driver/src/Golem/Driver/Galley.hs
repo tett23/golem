@@ -28,6 +28,7 @@ import Data.ByteString qualified as BS
 import Data.Char (isDigit, isHexDigit, isUpper)
 import Data.Either (lefts, rights)
 import Data.List (sortOn)
+import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -103,6 +104,7 @@ galleyBook book = book {bookDocs = [d {docBlocks = concatMap block (docBlocks d)
       FigureBlock fig -> [b {blockBody = Paragraph Nothing [Text (blockSpan b) (figureText (blockSpan b) fig)]}]
       FrameBlock _ bs -> [b {blockBody = QuoteBlock (concatMap block bs)}]
       QuoteBlock bs -> [b {blockBody = QuoteBlock (concatMap block bs)}]
+      TocBlock depth held -> [b {blockBody = TocBlock depth left} | Just left <- [nonEmpty (concatMap block held)]]
       MasterBlock _ -> []
       Paragraph st is -> [b {blockBody = Paragraph st (map inline is)}]
       Heading n at is -> [b {blockBody = Heading n at (map inline is)}]

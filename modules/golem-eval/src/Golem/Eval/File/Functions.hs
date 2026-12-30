@@ -14,6 +14,7 @@ module Golem.Eval.File.Functions
 where
 
 import Control.Monad.State.Strict
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Set qualified as Set
@@ -88,6 +89,7 @@ nameUses ctx is bs =
       FigureBlock f -> figCaption f
       FrameBlock _ inner -> inner
       QuoteBlock inner -> inner
+      TocBlock _ inner -> NE.toList inner
       _ -> []
     blockInlines (Block _ _ _ body) = case body of
       Paragraph _ xs -> xs
@@ -173,6 +175,7 @@ fillKentenBlock ctx (Block sp l lang body) = Block sp l lang $ case body of
   TableBlock t -> TableBlock t {tableCaption = map f <$> tableCaption t, tableHeader = map (map f) (tableHeader t), tableRows = map (map (map f)) (tableRows t)}
   FrameBlock name bs -> FrameBlock name (map (fillKentenBlock ctx) bs)
   QuoteBlock bs -> QuoteBlock (map (fillKentenBlock ctx) bs)
+  TocBlock depth bs -> TocBlock depth (fmap (fillKentenBlock ctx) bs)
   other -> other
   where
     f = fillKenten ctx

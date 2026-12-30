@@ -52,6 +52,7 @@ import Data.Bifunctor (first, second)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
+import Data.Foldable (toList)
 import Data.List (nub, sortOn, zipWith4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -1141,6 +1142,7 @@ loadResolutions inp = do
       BulletList items -> frameBlocksOf (concatMap itemBlocks items)
       OrderedList items -> frameBlocksOf (concatMap itemBlocks items)
       DefList gs -> frameBlocksOf (concat (concatMap dgDefs gs))
+      TocBlock _ held -> frameBlocksOf (toList held)
       _ -> []
 
 -- | The @figure blocks of a book, and those of its frames (root ADR 0527), with their spans.
@@ -1156,6 +1158,7 @@ figuresWithContext book = concat [concatMap (collect False) bs | Document _ bs <
       BulletList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
       OrderedList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
       DefList groups -> concatMap (concatMap (concatMap (collect underFigureFrame)) . dgDefs) groups
+      TocBlock _ held -> concatMap (collect underFigureFrame) held
       _ -> []
 
 -- | Check the source bound from its header, before loadFigures inflates PNG samples.

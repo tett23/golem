@@ -36,7 +36,11 @@ renderBibliography bib cites = renderBlocks bib cites Map.empty [ChannelOutput B
 
 -- | One file, a.gm, of blocks at offsets 0, 1, ... with the listing numbers by offset.
 renderBlocks :: Map Text [EntryPart Inline] -> [(Text, Int)] -> Map Int Text -> [BlockBody] -> [(FilePath, Text)]
-renderBlocks bib cites listings bodies =
+renderBlocks = renderWithToc []
+
+-- | The same with the headings of the book.
+renderWithToc :: [TocEntry] -> Map Text [EntryPart Inline] -> [(Text, Int)] -> Map Int Text -> [BlockBody] -> [(FilePath, Text)]
+renderWithToc entries bib cites listings bodies =
   let (fid, ft) = registerFile "a.gm" emptyFileTable
       book =
         Book
@@ -46,7 +50,7 @@ renderBlocks bib cites listings bodies =
             bookFigures = Map.empty,
             bookListings = Map.fromList [(mkSpan fid i (i + 1), t) | (i, t) <- Map.toList listings],
             bookTables = Map.empty,
-            bookToc = [],
+            bookToc = entries,
             bookTocDepth = Nothing,
             bookIndexes = [],
             -- the bibliography is the block at offset 0 (golem-doc ADR 0008)
@@ -105,7 +109,14 @@ tests :: TestTree
 tests =
   testGroup
     "golem-text"
-    [ testCase "root ADR 0470 I5: text keeps document occurrence when repeated sources reset note numbers" $
+    [ testCase "root ADR 0850 I4: a table of contents set by hand is the lines of a @toc without a body of its depth" $
+        forM_ [1 .. 3] $ \depth -> do
+          let entry l t = TocEntry l Nothing [Text (sp l) t] t (FileId 0) (sp l)
+              entries = [entry 1 "章", entry 2 "節", entry 3 "項"]
+              rendered b = renderWithToc entries Map.empty [] Map.empty [b]
+          rendered (TocBlock depth (Block (sp 9) Nothing Nothing (Paragraph Nothing [Text (sp 9) "手で組んだ目次"]) :| [])) @?= rendered (ChannelOutput (TocOutput depth))
+          rendered (ChannelOutput (TocOutput depth)) @?= [("a.txt", T.unlines (take depth ["章", "節", "項"]))],
+      testCase "root ADR 0470 I5: text keeps document occurrence when repeated sources reset note numbers" $
         forM_ [(channel, site, prefixCount, sameChapter) | channel <- [FootnoteChannel, SidenoteChannel, EndnoteChannel], site <- [0 :: Int .. 4], prefixCount <- [0, 1], sameChapter <- [False, True]] $ \(channel, site, prefixCount, sameChapter) -> do
           let items = [citeItem "a"]
               call :: InlineF r

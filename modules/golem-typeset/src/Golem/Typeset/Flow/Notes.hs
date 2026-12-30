@@ -290,6 +290,7 @@ labelSpans book = Map.fromListWith (\_ old -> old) (concatMap site (concat [bs |
         OrderedList items -> concatMap (concatMap site . itemBlocks) items
         DefList gs -> concatMap (concatMap (concatMap site) . dgDefs) gs
         FigureBlock fig -> concatMap site (figCaption fig)
+        TocBlock _ held -> concatMap site held
         _ -> []
 
 {- | Numbers of notes that the notation of [notes] mark-format cannot

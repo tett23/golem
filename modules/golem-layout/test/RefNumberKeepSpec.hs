@@ -52,6 +52,17 @@ refNumberKeepTests =
         linesOf False plain 5 (withRef ("ああああ図", "3-1", "いい")) @?= ["ああああ", "図3-1いい"],
       testCase "root ADR 0653 I1: 式 and ( of (2.4) are on one line" $
         [ls | w <- [2 .. 8], let ls = linesOf False plain w (withRef ("ああ式", "(2.4)", "い")), not (sameLine "式" "(2.4)" ls)] @?= [],
+      testCase "root ADR 0851: a number of form=full or form=bare is set as one of form=auto, not apart from an ideograph before it" $
+        [ (kind, t, v)
+        | kind <- [IR.RefNumberFull, IR.RefNumberBare],
+          v <- [False, True],
+          s <- settings,
+          before <- ["図", "これは"],
+          number <- "第一章" : numbers,
+          let t = (before, number, "で"),
+          shapes (itemsOf v s (withRefOf kind t)) /= shapes (itemsOf v s (withRef t))
+        ]
+          @?= [],
       testCase "root ADR 0653 I3: after a kana, a space or punctuation, the breaks are those of the number as plain text" $
         [ (t, v)
         | v <- [False, True],
@@ -79,7 +90,11 @@ plain = Setting True False False Nothing
 
 -- | The text before, a [ref-number] resolved to the number, and the text after.
 withRef :: (Text, Text, Text) -> [IR.Inline]
-withRef (a, n, b) = [IR.Text sp a | not (T.null a)] <> [IR.Resolved sp IR.RefNumber "x" [IR.Text sp n], IR.Text sp b]
+withRef = withRefOf IR.RefNumber
+
+-- | 'withRef' with the kind of the reference.
+withRefOf :: IR.RefKind -> (Text, Text, Text) -> [IR.Inline]
+withRefOf kind (a, n, b) = [IR.Text sp a | not (T.null a)] <> [IR.Resolved sp kind "x" [IR.Text sp n], IR.Text sp b]
 
 -- | The same text with the number written as plain text.
 plainText :: (Text, Text, Text) -> [IR.Inline]

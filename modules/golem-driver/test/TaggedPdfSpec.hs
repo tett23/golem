@@ -161,6 +161,44 @@ lastParagraph t =
 labelledRuby :: T.Text -> T.Text
 labelledRuby ruby = "@label a\n# 一章\n\n@label b\n# 二章\n\n" <> ruby <> "。\n"
 
+{- | The tables of contents set by hand (root ADR 0850): a book of two
+chapters and a section, and its table with the body given.
+-}
+tocBook :: T.Text -> T.Text
+tocBook body =
+  "@toc\n:::\n"
+    <> body
+    <> ":::\n\n@label a\n# 一章\n本文。\n\n@label b\n## 二節\n本文。\n\n@label c\n# 三章\n本文。\n"
+
+tocByHandTests :: [TestTree]
+tocByHandTests =
+  [ testCase "root ADR 0850 I6: every paragraph at the top of the body with [ref-title] or [ref-page] is a TOCI holding a P, those next to each other in one TOC" $
+      forM_ bodies $ \(name, body, tocs, entries) -> do
+        t <- treeLines <$> miniStructure horizontalStyle (tocBook body)
+        (name, count "TOC" t, count "TOCI" t) @?= (name, tocs, entries)
+        -- each TOCI holds one P and nothing else before it
+        assertBool name (and [next == "P" | (l, next) <- zip t (drop 1 t), l == "TOCI"]),
+    testCase "root ADR 0850 I6: the references of an entry stay a Reference with a Link in its P" $ do
+      t <- treeLines <$> miniStructure horizontalStyle (tocBook "[ref-title a][fill][ref-page a]\n")
+      take 4 (dropWhile (/= "TOC") t) @?= ["TOC", "TOCI", "P", "Reference"]
+      count "Reference" t @?= 2,
+    testCase "root ADR 0850: a page break in the body turns the page" $ do
+      let lineOf b = treeLines <$> miniStructure horizontalStyle (tocBook b)
+      t <- lineOf "[ref-title a][ref-title b]\n\n@page-break\n\n[ref-title c]\n"
+      (count "TOC" t, count "TOCI" t) @?= (1, 2)
+  ]
+  where
+    count name = length . filter (== name)
+    -- the body, and how many TOC and TOCI it gives
+    bodies =
+      [ ("no reference", "一章。\n", 0, 0),
+        ("three entries", "[ref-title a]\n\n[ref-page b]\n\n[ref-title c][ref-page c]\n", 1, 3),
+        ("three headings in one paragraph", "[ref-title a]／[ref-title b]／[ref-title c]\n", 1, 1),
+        ("a paragraph between two entries", "[ref-title a][ref-title b]\n\n後半。\n\n[ref-title c]\n", 2, 2),
+        ("a number alone", "[ref-number a]\n", 0, 0),
+        ("a list", "- [ref-title a]\n- [ref-title b]\n", 0, 0)
+      ]
+
 structureTests :: [TestTree]
 structureTests =
   [ structureGolden "structure-sample.txt" "sample" (Just "pdf-style") Nothing,
@@ -272,6 +310,7 @@ taggedPdfTests =
   testGroup
     "tagged PDF, PDF/A-2a and PDF/UA-1 (docs/adr ADR 0183)"
     $ structureTests
+      <> tocByHandTests
       <> orphanTests
       <> [ testCase "pdfa = \"2a\" without [color] intent is G03113 at the value, with no PDF but HTML and plain text, in dev and prod" $
              mapM_

@@ -443,6 +443,7 @@ masterBlockSites inp = Map.fromListWith (flip (<>)) [(fid, [(spanStart sp, name)
       BulletList items -> mastersIn (concatMap itemBlocks items)
       OrderedList items -> mastersIn (concatMap itemBlocks items)
       DefList gs -> mastersIn (concat (concatMap dgDefs gs))
+      TocBlock _ held -> mastersIn (toList held)
       _ -> []
 
 -- | 'pageMasterNames' of the files of the pages and the master pages @master selects.
