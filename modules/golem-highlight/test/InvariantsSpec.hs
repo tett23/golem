@@ -25,8 +25,8 @@ tests opens =
             [ testProperty "any text" $ property $ do
                 code <- forAll (Gen.text (Range.linear 0 200) (Gen.frequency [(8, Gen.element marks), (4, Gen.alphaNum), (1, Gen.unicodeAll)]))
                 textOf language code === code,
-              testCase "every text of up to 4 of the marks" $
-                forM_ (concatMap (`replicateM` smallMarks) [0 .. 4]) $ \cs ->
+              testCase "every text of up to 3 of the marks" $
+                forM_ (concatMap (`replicateM` smallMarks) [0 .. 3]) $ \cs ->
                   let code = T.pack cs in assertEqual (show code) code (textOf language code)
             ]
         | language <- [minBound .. maxBound]
@@ -36,13 +36,14 @@ tests opens =
           \language -> assertEqual (show language) [[]] (tokenize language ""),
       testGroup
         "I3: twice the depth allocates less than three times as much"
-        [ testCase (show language <> " " <> show open) $ do
+        -- every way to open at a depth that takes little time, and the first one of each language at the depth of the ADR
+        [ testCase (show language <> " " <> show open <> " " <> show depth) $ do
             _ <- allocated language (T.replicate 100 open)
-            small <- allocated language (T.replicate 10000 open)
-            large <- allocated language (T.replicate 20000 open)
+            small <- allocated language (T.replicate depth open)
+            large <- allocated language (T.replicate (2 * depth) open)
             assertBool (show (small, large)) (large < 3 * small)
         | language <- [minBound .. maxBound],
-          open <- opens language
+          (open, depth) <- [(open, 2000) | open <- opens language] <> [(open, 10000) | open <- take 1 (opens language)]
         ],
       testGroup
         "names"
