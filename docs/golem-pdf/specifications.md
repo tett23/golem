@@ -285,6 +285,7 @@ golem-pdf のテストの `X4ExpectationsSpec` は、実装のある行が期待
 - `ScaledGlyphRun` は、`q BT /F<n> <大きさ> Tf <比率> Tz`、改行、各グリフの `Tm` と `Tj`、`ET Q`、改行の順に書く。比率は千分率を 10 で割った百分率である。比率が 1000 でも同じ形で書く。
 - `StyledGlyphRun` は、`q` と `Q` の中で `Tz`、`Tr`、`w` を書く。
 - `GlyphRun`、`RotatedGlyphRun`、`TransformedGlyphRun` は `Tz` を書かない。
+- `GlyphSlice` は、行の字の配列（`GlyphBuf`）の中の範囲を、書体、大きさ、変形が同じ字のまとまりごとに、`GlyphRun`、`ScaledGlyphRun`、`RotatedGlyphRun` のどれかと同じ形で書く。
 - そのため、マークの内容のストリームを解釈し終えた時点の比率と `q` の深さは、解釈を始める前と同じである。`Form` の `Do` は、比率 100 の状態で呼ばれる。
 
 線で描くパスのマーク `StrokedPath` は、段落の囲みの角丸の枠に使う（[docs/adr/0271](../adr/0271-paragraph-backgrounds-and-borders.md)）。

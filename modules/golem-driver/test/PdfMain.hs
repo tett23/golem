@@ -29,6 +29,7 @@ import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
 import PdfX4FontsSpec (pdfX4FontsTests)
+import PlainGlyphsPdfSpec (plainGlyphsPdfTests)
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
@@ -76,6 +77,7 @@ tests =
       kunojiTests,
       latinWordFontTests,
       nestedKagiTests,
+      plainGlyphsPdfTests,
       quoteMarkPdfTests,
       refNumberPdfTests,
       runningHeadAkiTests,

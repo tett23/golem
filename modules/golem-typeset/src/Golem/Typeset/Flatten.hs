@@ -161,6 +161,7 @@ paintsOf st = \case
   P.RotatedGlyphRun {} -> [(Anywhere, CoveringPaint)]
   P.StyledGlyphRun {} -> [(Anywhere, CoveringPaint)]
   P.TransformedGlyphRun {} -> [(Anywhere, CoveringPaint)]
+  P.GlyphSlice {} -> [(Anywhere, CoveringPaint)]
   _ -> []
   where
     t = stTransform st

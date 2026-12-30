@@ -47,6 +47,9 @@ library
                     Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.GlyphUse
+                    Golem.Typeset.PageSummary
+                    Golem.Typeset.PlainRun
                     Golem.Typeset.Label
                     Golem.Typeset.Math
                     Golem.Typeset.Memo
@@ -152,6 +155,7 @@ test-suite golem-typeset-test
     PdfColorType3Spec
     PdfColorSpec
     PdfDctSpec
+    PlainRunSpec
     PositionEnumSpec
     PositionedSpec
     RunAtSqueezedSpec
@@ -192,4 +196,5 @@ test-suite golem-typeset-test
     , tasty-hedgehog >=1.4 && <1.5
     , tasty-hunit    >=0.10 && <0.11
     , text
+    , vector         >=0.13 && <0.14
   default-language: GHC2021
