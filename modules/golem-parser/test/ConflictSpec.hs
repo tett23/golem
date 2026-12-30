@@ -65,7 +65,8 @@ tests =
     [ testCase "I5 I6: the inputs of the table" $
         [(src, codes src) | (src, _) <- table] @?= table,
       testCase "I3 I5: the same codes at the same lines with CRLF" $
-        forM_ table $ \(src, _) -> places (T.replace "\n" "\r\n" src) @?= places src,
+        forM_ table $
+          \(src, _) -> places (T.replace "\n" "\r\n" src) @?= places src,
       testProperty "I5 I6: each conflict of a manuscript is G01104, G01105 or in an example, one of them" $ property $ do
         src <- forAll (T.concat <$> Gen.list (Range.linear 0 8) (Gen.element pieces))
         let (_, _, ds) = parseAst fid src

@@ -45,17 +45,17 @@ conflictTests =
           forM_ [["check"], ["check", "--profile", "prod"], ["preflight"]] $ \command -> do
             (_, out, err) <- golem dir command
             assertBool (out <> err) (not ("G0110" `isInfixOf` (out <> err))),
-      testCase "A4: a conflict in a CSV of one column and in a file of @listing is at its line of that file" $
-        inBook
+      testCase "A4: a conflict in a CSV of one column and in a file of @listing is at its line of that file"
+        $ inBook
           [ ("a.gm", "@table data/x.csv\n\n@listing src/x.sh\n"),
             ("data/x.csv", "a\n" <> conflict),
             ("src/x.sh", "one\ntwo\n" <> conflict)
           ]
-          $ \dir -> do
-            (code, _, err) <- golem dir ["check"]
-            code @?= ExitFailure 1
-            assertBool err ("data/x.csv:2:1: error[G01104]" `isInfixOf` err)
-            assertBool err ("src/x.sh:3:1: warning[G01105]" `isInfixOf` err),
+        $ \dir -> do
+          (code, _, err) <- golem dir ["check"]
+          code @?= ExitFailure 1
+          assertBool err ("data/x.csv:2:1: error[G01104]" `isInfixOf` err)
+          assertBool err ("src/x.sh:3:1: warning[G01105]" `isInfixOf` err),
       testCase "a CSV of two columns has G01104, and not G02154" $
         inBook [("a.gm", "@table data/x.csv\n"), ("data/x.csv", "a,b\n" <> conflict)] $ \dir -> do
           (code, _, err) <- golem dir ["check"]

@@ -45,8 +45,8 @@ tests :: TestTree
 tests =
   testGroup
     "conflicts of Git (root ADR 0853)"
-    [ testCase "I9: conflict-example changes nothing of the IR" $
-        forM_
+    [ testCase "I9: conflict-example changes nothing of the IR"
+        $ forM_
           [ ("```text", "\n" <> conflict <> "```\n"),
             ("```", "\n" <> conflict <> "```\n"),
             ("```text numbers=3 diff=true", "\n+a\n```\n"),
@@ -54,9 +54,9 @@ tests =
             ("@listing x.sh lines=2...4 lang=sh", "\n"),
             ("@caption 例\n```text", "\nx\n```\n")
           ]
-          $ \(opening, rest) ->
-            forM_ ["true", "false"] $ \value ->
-              shownIR (opening <> " conflict-example=" <> value <> rest) @?= shownIR (opening <> rest),
+        $ \(opening, rest) ->
+          forM_ ["true", "false"] $ \value ->
+            shownIR (opening <> " conflict-example=" <> value <> rest) @?= shownIR (opening <> rest),
       testCase "conflict-example takes true and false as they are written; another value is G02166" $ do
         let block value = "```text conflict-example=" <> value <> "\nx\n```\n"
         forM_ ["true", "false", "\"true\""] $ \value -> codes (block value) @?= []
