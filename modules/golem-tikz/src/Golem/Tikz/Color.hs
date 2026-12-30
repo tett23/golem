@@ -1,18 +1,23 @@
--- | Colour parsing, xcolor default CMYK swatches, and colour mixing (root ADR 0642).
+{- | Colour parsing, xcolor default CMYK swatches, and colour mixing (root ADR
+0642), of the tints of the plates for a swatch of plates (root ADR 0837).
+-}
 module Golem.Tikz.Color
   ( defaultSwatches,
     resolveColor,
     mixColor,
+    noPlateMessage,
   )
 where
 
 import Data.Char (isDigit, isSpace)
+import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Tikz.IR (CmykColor (..))
+import Golem.Doc.Drawing (PrintInks (..))
+import Golem.Tikz.IR (CmykColor (..), TikzColor (..), processColor, tikzPlates)
 
 -- | Default CMYK swatches for the 19 xcolor base names (0..10000 = 0%..100%).
 defaultSwatches :: Map Text CmykColor
@@ -40,11 +45,12 @@ defaultSwatches =
     ]
 
 {- | Resolve a TikZ colour expression: swatch name, {cmyk:...}, or name!p[!name2].
-Returns Left (code, message) on error (G08814 undefined, G08815 unsupported model, G08810 syntax).
+Returns Left (code, message) on error (G08814 undefined, G08815 unsupported
+model, G08810 syntax, G08160 a mix the plates cannot have).
 -}
-resolveColor :: (Text -> Maybe CmykColor) -> Text -> Either (Text, Text) CmykColor
+resolveColor :: (Text -> Maybe TikzColor) -> Text -> Either (Text, Text) TikzColor
 resolveColor lookupSwatch raw = case T.stripPrefix "{" t >>= T.stripSuffix "}" of
-  Just inner -> parseBracedColor inner
+  Just inner -> processColor <$> parseBracedColor inner
   Nothing -> case T.splitOn "!" t of
     [name] -> lookupOne name
     [name, pct] -> do
@@ -55,7 +61,7 @@ resolveColor lookupSwatch raw = case T.stripPrefix "{" t >>= T.stripSuffix "}" o
       c1 <- lookupOne name1
       c2 <- lookupOne name2
       p <- parsePercent pct
-      pure (mixColor c1 p c2)
+      either (\why -> Left ("G08160", noPlateMessage t (nub (tikzPlates c1 <> tikzPlates c2)) why)) Right (mixColor c1 p c2)
     _ -> Left ("G08810", "TikZ の色指定の構文が正しくありません: " <> t)
   where
     t = T.strip raw
@@ -64,7 +70,7 @@ resolveColor lookupSwatch raw = case T.stripPrefix "{" t >>= T.stripSuffix "}" o
        in case lookupSwatch k of
             Just c -> Right c
             Nothing -> case Map.lookup k defaultSwatches of
-              Just c -> Right c
+              Just c -> Right (processColor c)
               Nothing -> Left ("G08814", "未定義の色です: " <> k)
 
 parseBracedColor :: Text -> Either (Text, Text) CmykColor
@@ -128,16 +134,57 @@ parsePercent raw =
       | q >= 0 && q <= 1 = Right q
       | otherwise = Left ("G08816", "色の混合比が 0..100 の範囲外です: " <> raw)
 
-scaleColor :: CmykColor -> Rational -> CmykColor
-scaleColor (CmykColor c m y k) p =
-  CmykColor
-    (round (fromIntegral c * p))
-    (round (fromIntegral m * p))
-    (round (fromIntegral y * p))
-    (round (fromIntegral k * p))
+-- | A percentage of a colour: of each plate of one of plates, with its overprint.
+scaleColor :: TikzColor -> Rational -> TikzColor
+scaleColor (TikzColor c inks) p =
+  TikzColor (mixProcess c p (CmykColor 0 0 0 0)) (onPlates inks >>= \i -> Just i {piPlates = [(name, alternate, scaled p tint) | (name, alternate, tint) <- piPlates i]})
+  where
+    scaled part tint = round (fromIntegral tint * part)
 
-mixColor :: CmykColor -> Rational -> CmykColor -> CmykColor
-mixColor (CmykColor c1 m1 y1 k1) p (CmykColor c2 m2 y2 k2) =
+{- | Two colours mixed. A process colour of no ink is the white of the paper,
+which leaves a percentage of the other one. Two colours of plates are on the
+plates of both, in the order of their names, each tint rounded once. A
+colour of plates does not mix with another process colour, whatever the
+percentage is, nor with one of another overprint (root ADR 0837): 'Left'
+says why. The mix of two process colours has no overprint.
+-}
+mixColor :: TikzColor -> Rational -> TikzColor -> Either Text TikzColor
+mixColor a@(TikzColor c1 inks1) p b@(TikzColor c2 inks2) = case (onPlates inks1, onPlates inks2) of
+  (Nothing, Nothing) -> Right (processColor mixed)
+  (Just _, Nothing)
+    | paper c2 -> Right (scaleColor a p)
+  (Nothing, Just _)
+    | paper c1 -> Right (scaleColor b (1 - p))
+  (Just i1, Just i2)
+    | overprint i1 /= overprint i2 -> Left "オーバープリントの指定が違う色は混ぜられません"
+    | otherwise -> Right (TikzColor mixed (Just i1 {piPlates = both (piPlates i1) (piPlates i2)}))
+  _ -> Left "版の色とプロセスカラーは混ぜられません"
+  where
+    mixed = mixProcess c1 p c2
+    paper c = c == CmykColor 0 0 0 0
+    -- the mode is of no use without overprint
+    overprint i = (piOverprintStroke i, piOverprintFill i, if piOverprintStroke i || piOverprintFill i then piOverprintMode i else 0)
+    both xs ys =
+      [ (name, alternate, round (tint :: Rational))
+      | (name, (alternate, tint)) <- Map.toAscList (Map.unionWith (\(alternate, t) (_, t') -> (alternate, t + t')) (parts p xs) (parts (1 - p) ys))
+      ]
+    parts part plates = Map.fromList [(name, (alternate, fromIntegral tint * part)) | (name, alternate, tint) <- plates]
+
+-- | The inks of a colour of plates; nothing for a process colour, whose overprint a mix does not keep.
+onPlates :: Maybe PrintInks -> Maybe PrintInks
+onPlates inks = case inks of
+  Just i | not (null (piPlates i)) -> Just i
+  _ -> Nothing
+
+mixProcess :: CmykColor -> Rational -> CmykColor -> CmykColor
+mixProcess (CmykColor c1 m1 y1 k1) p (CmykColor c2 m2 y2 k2) =
   let q = 1 - p
       mix a b = round (fromIntegral a * p + fromIntegral b * q)
    in CmykColor (mix c1 c2) (mix m1 m2) (mix y1 y2) (mix k1 k2)
+
+{- | The message of G08160: what is painted, its plates, why they cannot have
+it, and how to write it (root ADR 0837).
+-}
+noPlateMessage :: Text -> [Text] -> Text -> Text
+noPlateMessage what plates why =
+  "版で表せない塗りです: " <> what <> "（版 " <> T.intercalate "、" plates <> "、" <> why <> "）。gold!50 のように、スウォッチの濃度で書きます"

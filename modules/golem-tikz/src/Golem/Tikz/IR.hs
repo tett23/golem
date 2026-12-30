@@ -1,7 +1,10 @@
--- | Figure IR types for TikZ drawings (root ADR 0642).
+-- | Figure IR types for TikZ drawings (root ADR 0642, 0837).
 module Golem.Tikz.IR
   ( Point,
     CmykColor (..),
+    TikzColor (..),
+    processColor,
+    tikzPlates,
     LineCapStyle (..),
     LineJoinStyle (..),
     LineStyle (..),
@@ -19,6 +22,7 @@ where
 import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import GHC.Generics (Generic)
+import Golem.Doc.Drawing (PrintInks (..))
 import Golem.Syntax.Span (FileId, SrcSpan)
 
 type Point = (Double, Double)
@@ -32,6 +36,25 @@ data CmykColor = CmykColor
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
+
+{- | A colour with what the PDF for print paints it with (root ADR 0837): the
+process colour is that of the PDF for the screen and of SVG, and the plates
+or the overprint of its swatch are nothing for a plain process colour, and
+in a picture that is not for print.
+-}
+data TikzColor = TikzColor
+  { tcProcess :: !CmykColor,
+    tcPrint :: !(Maybe PrintInks)
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+processColor :: CmykColor -> TikzColor
+processColor c = TikzColor c Nothing
+
+-- | The names of the plates of a colour; none for a process colour.
+tikzPlates :: TikzColor -> [Text]
+tikzPlates c = [name | Just inks <- [tcPrint c], (name, _, _) <- piPlates inks]
 
 data LineCapStyle = TikzCapButt | TikzCapRound | TikzCapSquare
   deriving stock (Eq, Show, Generic)
@@ -60,8 +83,8 @@ data Segment
 
 data TikzPath = TikzPath
   { tpShape :: ![Segment],
-    tpStroke :: !(Maybe CmykColor),
-    tpFill :: !(Maybe CmykColor),
+    tpStroke :: !(Maybe TikzColor),
+    tpFill :: !(Maybe TikzColor),
     tpWidth :: !Double,
     tpLineStyle :: !LineStyle,
     tpOpacity :: !Double,
@@ -102,7 +125,7 @@ data TikzLabel = TikzLabel
     (a x + c y, b x + d y)
     -} tlMatrix :: !(Double, Double, Double, Double),
     tlRole :: !Text,
-    tlColor :: !CmykColor,
+    tlColor :: !TikzColor,
     tlOpacity :: !Double,
     tlClip :: ![Segment],
     tlContent :: ![LabelRun]
