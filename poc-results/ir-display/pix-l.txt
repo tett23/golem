@@ -1,0 +1,12 @@
+== runs
+logic-off.pdf shem Ginstr=6.46 cpu=1.01 pages=112
+logic-runs.pdf shem Ginstr=6.34 cpu=1.03 pages=112
+pages 112 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+== state
+logic-off.pdf shem Ginstr=6.46 cpu=1.01 pages=112
+logic-state.pdf shem Ginstr=6.35 cpu=1.02 pages=112
+pages 112 different 6 (first page-0014.ppm), samples different 2973, of 1: 258 2: 36 3-4: 99 over 4: 2580, max 255
+== tj
+logic-off.pdf shem Ginstr=6.46 cpu=1.01 pages=112
+logic-tj.pdf shem Ginstr=6.14 cpu=1.04 pages=112
+pages 112 different 6 (first page-0014.ppm), samples different 2973, of 1: 258 2: 36 3-4: 99 over 4: 2580, max 255

@@ -1,0 +1,12 @@
+== runs
+manual-off.pdf shem Ginstr=35.98 cpu=5.58 pages=576
+manual-runs.pdf shem Ginstr=35.23 cpu=5.11 pages=576
+pages 576 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+== state
+manual-off.pdf shem Ginstr=35.98 cpu=5.58 pages=576
+manual-state.pdf shem Ginstr=33.37 cpu=4.46 pages=576
+pages 576 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+== tj
+manual-off.pdf shem Ginstr=35.98 cpu=5.58 pages=576
+manual-tj.pdf shem Ginstr=38.14 cpu=5.33 pages=576
+pages 576 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0

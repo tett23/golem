@@ -1,0 +1,12 @@
+== runs
+kanikosen-off.pdf shem Ginstr=5.41 cpu=0.81 pages=126
+kanikosen-runs.pdf shem Ginstr=5.21 cpu=0.80 pages=126
+pages 126 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+== state
+kanikosen-off.pdf shem Ginstr=5.41 cpu=0.81 pages=126
+kanikosen-state.pdf shem Ginstr=5.22 cpu=0.78 pages=126
+pages 126 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+== tj
+kanikosen-off.pdf shem Ginstr=5.41 cpu=0.81 pages=126
+kanikosen-tj.pdf shem Ginstr=5.00 cpu=0.72 pages=126
+pages 126 different 5 (first page-0025.ppm), samples different 15, of 1: 15 2: 0 3-4: 0 over 4: 0, max 1
