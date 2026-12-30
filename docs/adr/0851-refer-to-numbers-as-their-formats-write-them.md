@@ -1,6 +1,6 @@
 # ADR 0851: 見出しの番号を、書式で組んだ形で参照する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
