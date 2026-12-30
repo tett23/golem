@@ -226,7 +226,7 @@ Golem のライブラリのモジュール `Inline` と `Block` は、意味論 
 | `Inline.UnitVertical` | `UnitSideways`（横組みで組み、時計回りに 90 度回す）、`UnitUpright`（文字ごとの向きの規則に従う） |
 | `Inline.RubyAnnotation` | `RubyAnnotation Inlines String (Maybe String)`（親文字、読み、反対側の読み。[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。ルビの個別指定は、入力のルビをそのまま返すと引き継ぐ。ルビを新しく作ると既定の個別指定になる（[Golem ADR 0379](../adr/0379-extended-ruby-placement.md)） |
 | `Inline.NumberStyle` | `Kanji`、`KanjiDigits`、`TateChuYoko` |
-| `Inline.RefKind` | `RefNumber`、`RefTitle`、`RefPage` |
+| `Inline.RefKind` | `RefNumber`、`RefTitle`、`RefPage`、`RefNumberFull`、`RefNumberBare`（終わりの二つは `[ref-number]` の `form=full` と `form=bare`。[root ADR 0851](../adr/0851-refer-to-numbers-as-their-formats-write-them.md)） |
 | `Inline.AkiAmount` | `Zw Rat`、`Sp Nat` |
 | `Inline.Deferred` | なし（中身の読めない値） |
 | `Inline.Span` | なし（中身の読めない値。ソースの範囲か、範囲の無いことを表す。[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |

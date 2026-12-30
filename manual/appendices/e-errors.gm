@@ -754,6 +754,12 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
 = [strong: G04005 [code: 番号を持たない要素への参照です: …]]
   [code: @nonumber] の見出し、段落、キャプションのないコードブロックのような、番号のない箇所を [code: \[ref-number ...\]] で指しています。
   題を出すなら [code: \[ref-title ...\]] を使ってください。
+= [strong: G02357 [code: ref-number の form は auto、full、bare のどれかです: …]]
+  [code: \[ref-number\]] の [code: form] に、[code: auto]、[code: full]、[code: bare] のほかの値を書いています。
+  見出しに出る番号と同じ形なら [code: form=full]、前後の字を除いた形なら [code: form=bare] を書いてください。
+= [strong: G04019 [code: 注への参照に form=full と form=bare は使えません: …]]
+  注のラベルを、[code: form=full] か [code: form=bare] を付けた [code: \[ref-number\]] で指しています。
+  [code: form] を消し、「注」などの字は参照の前後に書いてください。
 = [strong: G04006 [code: 題を持たない要素への参照です: …]]
   段落や表のような、題のない箇所を [code: \[ref-title ...\]] で指しています。
   題があるのは、見出し、図版、キャプションを付けたコードブロックだけです。

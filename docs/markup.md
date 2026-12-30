@@ -2274,6 +2274,40 @@ HTML と EPUB とプレーンテキストには、U+00AD をそのまま書く�
 キャプションのないコードブロックは番号も題も持たない（[golem-driver ADR 0023](golem-driver/adr/0023-code-block-book-features.md)）。
 注には、注のコマンドの `label` でラベルを付ける。
 ラベルを付けた注は番号を持ち、題を持たない（「注のラベルと参照」の節）。
+
+`[ref-number ...]` のキーワード引数 `form` で、番号の形を選べる（[root ADR 0851](adr/0851-refer-to-numbers-as-their-formats-write-them.md)）。
+
+```golem
+[ref-number c1 form=full]
+[ref-number c1 form=bare]
+```
+
+| `form` | 組む番号 |
+| --- | --- |
+| `auto`（既定） | 見出しは番号の数を `.` でつなぎ、ほかは `bare` と同じ形にする |
+| `full` | 参照先に出る番号と同じ、書式の全体 |
+| `bare` | 書式の、最初の差し込みの前の字と、最後の差し込みの後の字を除いたもの |
+
+見出しの `auto` は、見出しの番号の書式に従わない。
+章の番号が 1、節の番号が 2 のとき、見出しへの参照は次のようになる。
+
+| 階層と書式 | `auto` | `full` | `bare` |
+| --- | --- | --- | --- |
+| 階層 1、`第{n}章` | `1` | `第1章` | `1` |
+| 階層 1、`第{n:kanji}章` | `1` | `第一章` | `一` |
+| 階層 1、`付録{n:upper-alpha}` | `1` | `付録A` | `A` |
+| 階層 2、`{n}` | `1.2` | `2` | `2` |
+| 階層 2、`{1}.{n}` | `1.2` | `1.2` | `1.2` |
+
+手で組む目次では、章の番号だけを大きな字で組める。
+
+```golem
+[style chapter-number: [ref-number c1 form=bare]]　[ref-title c1][fill][ref-page c1]
+```
+
+この三つ以外の値は G02357 のエラーになる。
+注への参照には `full` と `bare` を使えず、G04019 のエラーになる。
+
 相互参照のコマンドは散文スロットを取らず、`: ` の後に本文を書くとコンパイルエラーとなる（[golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)）。
 `[ref-title ...]` で写した題には、索引の印とプラグインのチャネルの項目（用語集の `[term]` など）を含めない。
 それらは見出しの位置だけで数え、写しの位置は索引や一覧に載らない（[docs/adr/0145](adr/0145-title-copies-drop-anchor-inlines.md)）。
