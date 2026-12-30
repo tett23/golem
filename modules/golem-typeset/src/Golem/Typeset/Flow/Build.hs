@@ -87,6 +87,7 @@ import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+import System.Environment (lookupEnv)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -154,6 +155,8 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+  -- PoC: the composed units kept between the builds of a PDF, in the directory of GOLEM_POC_FLOW_CACHE
+  pocFlowDir <- lookupEnv "GOLEM_POC_FLOW_CACHE"
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
@@ -168,11 +171,11 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
               <> Map.toList (noteLabelSpans (piBook inp))
           )
   let capacity = length (pgLineGrid geom)
-      globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
+      globalKey = P.sha256 (mconcat (if isJust pocFlowDir then take 2 (piInputs inp) <> take 1 (reverse (piInputs inp)) else piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
-        built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
+        built <- buildFlowCached stages (pocFlowDir <|> cacheDir) globalKey inp geom fonts figures prev assumed
         pagesResult <- runStage stages PhaseLayoutPaginate rnf $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
