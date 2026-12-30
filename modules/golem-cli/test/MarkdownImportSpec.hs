@@ -167,7 +167,8 @@ markdownImportTests =
 importTo :: FilePath -> FilePath -> String -> IO ()
 importTo dir input dialect = do
   (code, _, err) <- golemAt dir ["import", "markdown", input, "--dialect", dialect, "--output", "chapters" </> dialect <> ".gm"] ""
-  (code, err) @?= (ExitSuccess, "")
+  -- Zenn has notations that become marks, so its conversion ends with their count (root ADR 0834)
+  (code, err) @?= (ExitSuccess, if dialect == "zenn" then "変換できなかった箇所: 0 件（命令などの種類: 0）、一部を落とした項目: 0 件\n" else "")
 
 golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)
 golemAt dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir}
