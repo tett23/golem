@@ -79,7 +79,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCompact (loadChapterFlowCompact, saveChapterFlowCompact)
+import Golem.Typeset.GalleyCompact (loadAssumed, loadChapterFlowCompact, saveAssumed, saveChapterFlowCompact)
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
@@ -201,7 +201,8 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointWith (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  start <- maybe (pure emptyAssumed) loadAssumed pocFlowDir
+  result <- fixpointFrom start (forM_ pocFlowDir . flip saveAssumed) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -596,7 +597,11 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
+fixpointWith = fixpointFrom emptyAssumed (const (pure ()))
+
+-- | PoC: 'fixpointWith' from the pages that a build before ended with; the pages settled are handed over.
+fixpointFrom :: Assumed -> (Assumed -> IO ()) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom start keep sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing start
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -607,7 +612,7 @@ fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: In
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
           let actual = Assumed (labelPages sections pages) (markPages sections pages) (cutsOf built pages) (mastersOf built pages)
            in if actual == assumed
-                then pure (Right (built, pages))
+                then Right (built, pages) <$ keep actual
                 else
                   if i >= maxIterations
                     then pure (Left [if null (moved actual asLabels) && null (moved actual asMarks) then cutsNotSettled else notSettled (moved actual asLabels) (moved actual asMarks)])

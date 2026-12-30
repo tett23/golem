@@ -5,10 +5,11 @@ the sizes, the sites of the leaves, the texts, the glues and the penalties
 are tables of their distinct values; a line names the items of its unit by
 runs of places. What is rare goes through the codec of the galley.
 -}
-module Golem.Typeset.GalleyCompact (loadChapterFlowCompact, saveChapterFlowCompact) where
+module Golem.Typeset.GalleyCompact (loadAssumed, loadChapterFlowCompact, saveAssumed, saveChapterFlowCompact) where
 
 import Control.Exception (IOException, evaluate, try)
 import Control.Monad.State.Strict (State, gets, modify', runState)
+import Data.Binary (get, put)
 import Data.Binary.Get (Get, runGetOrFail)
 import Data.Binary.Put (Put, runPut)
 import Data.Bits (shiftL, shiftR, testBit, xor, (.&.), (.|.))
@@ -25,11 +26,13 @@ import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Leaf (..), Line (..)
 import Golem.Layout.Look (Look)
 import Golem.Layout.Paginate.Cache (getNoteId, getSourceNode, getSrcSpan, putNoteId, putSourceNode, putSrcSpan)
 import Golem.Layout.Table (SetCell (..), SetTable (..))
+import Golem.Layout.PageLabel (PageLabel (..))
 import Golem.Length (Sp (..))
+import Golem.Numerals.Notation (Notation (..), notations)
 import Golem.Project.Style.Resolve (SizeSource)
 import Golem.Syntax (FileId (..), Made (..), SourceNode (..), SrcSpan (..))
 import Golem.Syntax.Span (Segment (..))
-import Golem.Typeset.Flow.Types (Composed (..), PartLine (..))
+import Golem.Typeset.Flow.Types (Assumed (..), Composed (..), PartLine (..))
 import Golem.Typeset.GalleyCache
 import System.Directory (createDirectoryIfMissing, renameFile)
 import System.FilePath ((</>))
@@ -372,3 +375,40 @@ loadChapterFlowCompact cacheDir key = do
       bs <- rMany ((\i c k -> (i, (c, k))) <$> rNat <*> rComposed t <*> rInt)
       tables <- rMany ((,) <$> rNat <*> rTable t)
       pure (ChapterFlowCache s bs tables)
+
+-- ---------------------------------------------------------------- the pages assumed
+
+type Label = (Int, Integer, Maybe Text, Int)
+
+saveAssumed :: FilePath -> Assumed -> IO ()
+saveAssumed dir (Assumed ls ms cs masters) = do
+  _ <- try @IOException $ do
+    createDirectoryIfMissing True dir
+    BL.writeFile (dir </> "assumed.bin.tmp") . runPut $
+      put
+        ( [(k, label l) | (k, l) <- Map.toList ls],
+          [((f, a, b, n), label l) | (MkSrcSpan (FileId f) a b n _ _ _, l) <- Map.toList ms],
+          [(i, [(k, (x, y)) | (k, (Sp x, Sp y)) <- Map.toList m]) | (i, m) <- Map.toList cs],
+          Map.toList masters
+        )
+    renameFile (dir </> "assumed.bin.tmp") (dir </> "assumed.bin")
+  pure ()
+  where
+    label :: PageLabel -> Label
+    label (PageLabel i n notation first) = (i, n, notationName <$> notation, first)
+
+loadAssumed :: FilePath -> IO Assumed
+loadAssumed dir = do
+  res <- try @IOException (BS.readFile (dir </> "assumed.bin"))
+  pure $ case res of
+    Right b
+      | Right (_, _, (ls, ms, cs, masters)) <- runGetOrFail (get :: Get ([(Text, Label)], [((Int, Int, Int, Int), Label)], [(Int, [(Int, (Integer, Integer))])], [(Int, Maybe Text)])) (BL.fromStrict b) ->
+          Assumed
+            (Map.fromList [(k, label l) | (k, l) <- ls])
+            (Map.fromList [(MkSrcSpan (FileId f) x y n Unmade Nothing Nothing, label l) | ((f, x, y, n), l) <- ms])
+            (Map.fromList [(i, Map.fromList [(k, (Sp x, Sp y)) | (k, (x, y)) <- m]) | (i, m) <- cs])
+            (Map.fromList masters)
+    _ -> Assumed Map.empty Map.empty Map.empty Map.empty
+  where
+    label (i, n, notation, first) = PageLabel i n (notation >>= notationNamed') first
+    notationNamed' name = lookup name [(notationName x, x) | x <- notations]
