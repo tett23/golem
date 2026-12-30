@@ -11,6 +11,10 @@ publisher = "Golem samples"
 name = "Golem samples"
 role = "author"
 
+# The seed of every plate. The same seed always gives the same book.
+[vars]
+seed = 571
+
 [source]
 paragraph-separator = "blank-line"
 

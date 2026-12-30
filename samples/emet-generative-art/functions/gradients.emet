@@ -3,62 +3,63 @@ import golem::layout::*
 import golem::types::*
 import "./shape.emet"
 import "./experiments.emet"
+import "./noise.emet"
 
 @block("fold-survey")
-pub foldSurvey :: String -> Drawing
-foldSurvey alt =
-  plate alt (background (:"ink-f8f7f3") : List.map contour (List.range 0 53))
+pub foldSurvey :: Int -> String -> Drawing
+foldSurvey seed alt =
+  plate alt (background (:"ink-f8f7f3") : List.map (contour (knob seed 11 1 80 200) (knob seed 11 2 60 170) (knob seed 11 3 170 290) (knob seed 11 4 330 440)) (List.range 0 53))
 
 @block("copper-halo")
-pub copperHalo :: String -> Drawing
-copperHalo alt =
-  plate alt (background (:"ink-101a29") : List.map crescent (List.range 0 14))
+pub copperHalo :: Int -> String -> Drawing
+copperHalo seed alt =
+  plate alt (background (:"ink-101a29") : List.map (crescent (knob seed 12 1 0 359) (sense seed 12 2 * knob seed 12 3 6 21) (knob seed 12 4 3 12)) (List.range 0 14))
 
 @block("fault-lines")
-pub faultLines :: String -> Drawing
-faultLines alt =
-  plate alt (background (:"ink-f5eadc") : List.map stratum (List.range 0 13))
+pub faultLines :: Int -> String -> Drawing
+faultLines seed alt =
+  plate alt (background (:"ink-f5eadc") : List.map (stratum seed (knob seed 13 1 (0 - 30) 60) (sense seed 13 2)) (List.range 0 13))
 
 @block("deep-lantern")
-pub deepLantern :: String -> Drawing
-deepLantern alt =
-  plate alt (background (:"ink-0d1520") : List.map lantern (List.range 0 32))
+pub deepLantern :: Int -> String -> Drawing
+deepLantern seed alt =
+  plate alt (background (:"ink-0d1520") : List.map (lantern seed) (List.range 0 32))
 
 @block("shutter-field")
-pub shutterField :: String -> Drawing
-shutterField alt =
-  plate alt (background (:"ink-e5ebdd") : List.map shutter (List.range 0 33))
+pub shutterField :: Int -> String -> Drawing
+shutterField seed alt =
+  plate alt (background (:"ink-e5ebdd") : List.map (shutter seed (knob seed 15 1 4 29) (knob seed 15 2 4 29)) (List.range 0 33))
 
 @block
-pub heliotrope :: String -> Drawing
-heliotrope alt =
-  plate alt (background (:"ink-f7e4ca") : heliotropeFold)
+pub heliotrope :: Int -> String -> Drawing
+heliotrope seed alt =
+  plate alt (background (:"ink-f7e4ca") : heliotropeFold seed)
 
 @block("prism-register")
-pub prismRegister :: String -> Drawing
-prismRegister alt =
-  plate alt (background (:"ink-171326") : List.map prism (List.range 0 24))
+pub prismRegister :: Int -> String -> Drawing
+prismRegister seed alt =
+  plate alt (background (:"ink-171326") : List.map (prism seed) (List.range 0 24))
 
 @block
-pub glissade :: String -> Drawing
-glissade alt =
-  plate alt (background (:"ink-f2eae8") : acceleratingArcs)
+pub glissade :: Int -> String -> Drawing
+glissade seed alt =
+  plate alt (background (:"ink-f2eae8") : acceleratingArcs seed)
 
 @block("seed-atlas")
-pub seedAtlas :: String -> Drawing
-seedAtlas alt =
-  plate alt (background (:"ink-0d2326") : List.map seeds (List.range 0 175))
+pub seedAtlas :: Int -> String -> Drawing
+seedAtlas seed alt =
+  plate alt (background (:"ink-0d2326") : List.map (seeds seed (knob seed 19 1 136 143)) (List.range 0 175))
 
 @block("loom-index")
-pub loomIndex :: String -> Drawing
-loomIndex alt =
-  plate alt (background (:"ink-efeee8") : List.map weave (List.range 0 24))
+pub loomIndex :: Int -> String -> Drawing
+loomIndex seed alt =
+  plate alt (background (:"ink-efeee8") : List.map (weave seed) (List.range 0 24))
 
 -- Thin, closed Bézier ribbons print as continuous lines in grayscale.
-contour :: Int -> DrawingItem
-contour n =
-  shade (:"fold-survey") [m 56 (contourA n), c 227 (contourA n - 152) (385 - contourK n) (contourB n + 140) 544 (contourB n),
-     l 544 (contourB n + 1), c (385 - contourK n) (contourB n + 141) 227 (contourA n - 151) 56 (contourA n + 1), ClosePath]
+contour :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+contour rise fall west east n =
+  shade (:"fold-survey") [m 56 (contourA n), c west (contourA n - rise) (east - contourK n) (contourB n + fall) 544 (contourB n),
+     l 544 (contourB n + 1), c (east - contourK n) (contourB n + fall + 1) west (contourA n - rise + 1) 56 (contourA n + 1), ClosePath]
 
 contourA :: Int -> Int
 contourA n = 133 + 8 * n
@@ -70,10 +71,10 @@ contourK :: Int -> Int
 contourK n = div n 3
 
 -- Open crescents from concentric pairs of cubic edges.
-crescent :: Int -> DrawingItem
-crescent n =
-  turn (n * 11) 300 345 [shade (:"copper-halo") [m (crescentX n) 345, c (crescentX n) (crescentY n) (crescentX n + crescentW n) (crescentY n) (crescentX n + crescentW n) 345,
-       c (crescentX n + crescentW n - crescentZ n) (crescentY n + 10) (crescentX n + crescentZ n) (crescentY n + 10) (crescentX n) 345, ClosePath]]
+crescent :: Int -> Int -> Int -> Int -> DrawingItem
+crescent start step edge n =
+  turn (start + n * step) 300 345 [shade (:"copper-halo") [m (crescentX n) 345, c (crescentX n) (crescentY n) (crescentX n + crescentW n) (crescentY n) (crescentX n + crescentW n) 345,
+       c (crescentX n + crescentW n - (edge + n % 4)) (crescentY n + 10) (crescentX n + (edge + n % 4)) (crescentY n + 10) (crescentX n) 345, ClosePath]]
 
 crescentR :: Int -> Int
 crescentR n = 50 + 13 * n
@@ -87,89 +88,65 @@ crescentY n = 345 - crescentR n
 crescentW :: Int -> Int
 crescentW n = 2 * crescentR n
 
-crescentZ :: Int -> Int
-crescentZ n = 8 + n % 4
+stratum :: Int -> Int -> Int -> Int -> DrawingItem
+stratum seed slope way n = stratumBand (stratumY n) (stratumY n - slope) (way * mark seed 13 3 n 20 95)
 
-stratum :: Int -> DrawingItem
-stratum n =
-  shade (:"fault-lines") [m 64 (stratumY n), c 206 (stratumY n - stratumBend n) 355 (stratumY n + stratumBend n) 536 (stratumY n - 34), l 536 (stratumY n - 21),
-     c 355 (stratumY n + stratumBend n + 13) 206 (stratumY n - stratumBend n + 13) 64 (stratumY n + 13), ClosePath]
+stratumBand :: Int -> Int -> Int -> DrawingItem
+stratumBand west east bend =
+  shade (:"fault-lines") [m 64 west, c 206 (west - bend) 355 (west + bend) 536 east, l 536 (east + 13),
+     c 355 (west + bend + 13) 206 (west - bend + 13) 64 (west + 13), ClosePath]
 
 stratumY :: Int -> Int
 stratumY n = 145 + 28 * n
 
-stratumBend :: Int -> Int
-stratumBend n = 22 + (n * 71) % 62
+lantern :: Int -> Int -> DrawingItem
+lantern seed n =
+  turn (div (n * 360) 33 + mark seed 14 1 n (0 - 5) 5) 300 345 [lanternBody (mark seed 14 2 n 80 275)]
 
-lantern :: Int -> DrawingItem
-lantern n =
-  turn (n * 23) 300 345 [shade (:"deep-lantern") [m 300 (lanternY n), q (300, lanternY n) (300 + div (lanternR n) 5, lanternY n + 35) (300, lanternY n + 69),
-       q (300, lanternY n + 69) (300 - div (lanternR n) 5, lanternY n + 35) (300, lanternY n), ClosePath]]
+lanternBody :: Int -> DrawingItem
+lanternBody r =
+  shade (:"deep-lantern") [m 300 (345 - r), q (300, 345 - r) (300 + div r 5, 380 - r) (300, 414 - r),
+     q (300, 414 - r) (300 - div r 5, 380 - r) (300, 345 - r), ClosePath]
 
-lanternR :: Int -> Int
-lanternR n = 93 + (n * 63) % 175
+shutter :: Int -> Int -> Int -> Int -> DrawingItem
+shutter seed crest base n = shutterBlade (shutterX n) (shutterCrest crest n + mark seed 15 3 n 0 12) (shutterBase base n - mark seed 15 4 n 0 12)
 
-lanternY :: Int -> Int
-lanternY n = 345 - lanternR n
-
-shutter :: Int -> DrawingItem
-shutter n =
-  shade (:"shutter-field") [m (shutterX n) (shutterCrest n), l (shutterX n + 8) (shutterCrest n - 12), l (shutterX n + 8) (shutterBase n - 12), l (shutterX n) (shutterBase n),
-     ClosePath]
+shutterBlade :: Int -> Int -> Int -> DrawingItem
+shutterBlade x top bottom =
+  shade (:"shutter-field") [m x top, l (x + 8) (top - 12), l (x + 8) (bottom - 12), l x bottom, ClosePath]
 
 shutterX :: Int -> Int
 shutterX n = 55 + 15 * n
 
-shutterCrest :: Int -> Int
-shutterCrest n = 146 + div ((n - 14) * (n - 14)) 4
+shutterCrest :: Int -> Int -> Int
+shutterCrest center n = 146 + div ((n - center) * (n - center)) 4
 
-shutterBase :: Int -> Int
-shutterBase n = 551 - div ((n - 19) * (n - 19)) 4
+shutterBase :: Int -> Int -> Int
+shutterBase center n = 551 - div ((n - center) * (n - center)) 4
 
-prism :: Int -> DrawingItem
-prism n =
-  shade (:"prism-register") [m (prismX n) (prismY n + prismTilt n), l (prismX n + 37) (prismY n), l (prismX n + 83) (prismY n + 15), l (prismX n + 46) (prismY n + prismTilt n + 15),
-     ClosePath, m (prismX n) (prismY n + prismTilt n + 5), l (prismX n + 42) (prismY n + prismTilt n + 20),
-     l (prismX n + 42) (prismY n + prismTilt n + 48), l (prismX n) (prismY n + prismTilt n + 33), ClosePath]
+prism :: Int -> Int -> DrawingItem
+prism seed n = prismFaces (57 + 96 * (n % 5)) (107 + 101 * div n 5) (mark seed 17 1 n 6 58)
 
-prismX :: Int -> Int
-prismX n = 57 + 96 * (n % 5)
+prismFaces :: Int -> Int -> Int -> DrawingItem
+prismFaces x y tilt =
+  shade (:"prism-register") [m x (y + tilt), l (x + 37) y, l (x + 83) (y + 15), l (x + 46) (y + tilt + 15), ClosePath,
+     m x (y + tilt + 5), l (x + 42) (y + tilt + 20), l (x + 42) (y + tilt + 48), l x (y + tilt + 33), ClosePath]
 
-prismY :: Int -> Int
-prismY n = 107 + 101 * div n 5
+seeds :: Int -> Int -> Int -> DrawingItem
+seeds seed step n = turn (n * step) 300 345 [seedBody (mark seed 19 2 n 291 307) (345 - seedsR n) (2 + div n 43)]
 
-prismTilt :: Int -> Int
-prismTilt n = 12 + (n * 37) % 44
-
-seeds :: Int -> DrawingItem
-seeds n =
-  turn (n * 137) 300 345 [shade (:"seed-atlas") [m (seedsX n) (seedsY n - seedsD n), q (seedsX n, seedsY n - seedsD n) (seedsX n + 3 * seedsD n, seedsY n) (seedsX n, seedsY n + 3 * seedsD n),
-       q (seedsX n, seedsY n + 3 * seedsD n) (seedsX n - 3 * seedsD n, seedsY n) (seedsX n, seedsY n - seedsD n), ClosePath]]
+seedBody :: Int -> Int -> Int -> DrawingItem
+seedBody x y d =
+  shade (:"seed-atlas") [m x (y - d), q (x, y - d) (x + 3 * d, y) (x, y + 3 * d),
+     q (x, y + 3 * d) (x - 3 * d, y) (x, y - d), ClosePath]
 
 seedsR :: Int -> Int
 seedsR n = 36 + div (5 * n) 4
 
-seedsX :: Int -> Int
-seedsX n = 299 + ((n * 71) % 17) - 8
+weave :: Int -> Int -> DrawingItem
+weave seed n = weaveRibbon (66 + 19 * n) (mark seed 20 1 n 105 235) (mark seed 20 2 n 24 78)
 
-seedsY :: Int -> Int
-seedsY n = 345 - seedsR n
-
-seedsD :: Int -> Int
-seedsD n = 2 + div n 43
-
-weave :: Int -> DrawingItem
-weave n =
-  shade (:"loom-index") [m (weaveX n) (weaveY n), l (weaveX n + weaveFold n) (weaveY n + 102), l (weaveX n + weaveFold n) (weaveY n + 351),
-     l (weaveX n) (weaveY n + 249), l (weaveX n) (weaveY n), ClosePath,
-     m (weaveX n + 5) (weaveY n + 32), l (weaveX n + 5) (weaveY n + 234),
-     l (weaveX n + weaveFold n - 5) (weaveY n + 322), l (weaveX n + weaveFold n - 5) (weaveY n + 120), ClosePath]
-
-weaveX :: Int -> Int
-weaveX n = 66 + 19 * n
-
-weaveY :: Int -> Int
-weaveY n = 112 + (n * 67) % 111
-
-weaveFold :: Int -> Int
-weaveFold n = 24 + (n * 31) % 61
+weaveRibbon :: Int -> Int -> Int -> DrawingItem
+weaveRibbon x y fold =
+  shade (:"loom-index") [m x y, l (x + fold) (y + 102), l (x + fold) (y + 351), l x (y + 249), l x y, ClosePath,
+     m (x + 5) (y + 32), l (x + 5) (y + 234), l (x + fold - 5) (y + 322), l (x + fold - 5) (y + 120), ClosePath]

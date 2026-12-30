@@ -31,10 +31,14 @@ Emet のブロック関数は、図版の寸法と描画項目に原稿の代替
 画面用は `golem build --target pdf-screen` で `build/pdf-screen/` に書く。
 最初の 10 点の命令は `functions/gallery.emet`、グラデーションの 10 点は `functions/gradients.emet`、21 点目以降は `functions/series.emet` にある。
 21 点目以降の描画規則は `functions/studies.emet` と `functions/experiments.emet` に書く。
-原稿では `@gallery.meridian "Thin black curves on white paper."` や `@series.silver-thread-01 "Fine black curves crossing in a warped loom."` のように、命令に代替テキストを渡す。
+原稿では `@gallery.meridian [= vars.seed] "Thin black curves on white paper."` や `@series.silver-thread-01 [= vars.seed] "Fine black curves crossing in a warped loom."` のように、命令にシード値と代替テキストを渡す。
 グラデーションと色は `style.toml` で定義する。
 別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
-Tidal Archive のモデル番号と図柄を変えるには、`.gm` の `tidalModel` を変更する。
+
+### 図柄を変える
+
+100 点の図柄を変えるには、`manifest.toml` の `[vars]` の `seed` を 0 から 999982 までの別の整数に書き換えて、組み直す。
+擬似乱数の作り方は `functions/noise.emet` に書く。
 
 ### 全100点
 
