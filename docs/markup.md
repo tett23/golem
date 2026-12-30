@@ -1186,16 +1186,17 @@ PDF では、版面の行長を超えた行を折り返し、折り返した部�
 @toc depth=2
 :::
 @style contents-chapter
-第1章　[ref-title c1][style :leader: [fill]][ref-page c1]
+第1章　[ref-title c1][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page c1]
 
 @style contents-section
-[ref-title c1s1][style :leader: [fill]][ref-page c1s1]
+[ref-title c1s1][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page c1s1]
 :::
 ```
 
 `@toc` に字下げか `:::` で囲んだ本体を書けば、PDF はその位置に本体を組み、目次の項目を自動では作らない（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)）。
 章題は `[ref-title ラベル]`、ページ番号は `[ref-page ラベル]` で出し、配置と飾りは段落スタイルと文字スタイルで決める。
-題とページ番号のあいだを点で埋めるには、`[fill]` を、点線の下線（`underline = { style = "dotted" }`）を持つ文字スタイルで包む。
+題とページ番号のあいだを点で埋めるには、`[fill]` の前後に `[aki 0.2zw]` のような空きを置き、点線の下線（`underline = { style = "dotted" }`）を持つ文字スタイルで全体を包む。
+下線は箱から箱まで引くので、`[fill]` だけを包んでも点は出ない（[docs/adr/0270](adr/0270-underline-and-strikethrough.md)）。
 二つ以上のブロックを本体にするには、`:::` で囲む。
 `@toc` の直後の行に続けた段落と `@style` は、本体にならない。
 `:::` の中が空なら、エラー（G02010）になる。

@@ -36,4 +36,4 @@ space-after = 1
 size = "2.4zw"
 
 [character-styles.leader]
-underline = { style = "dotted", weight = "0.4pt", offset = "-0.3zw" }
+underline = { style = "dotted", weight = "0.08zw", gap = "0.3zw", offset = "-0.45zw" }

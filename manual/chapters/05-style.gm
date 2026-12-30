@@ -1767,15 +1767,17 @@ PDF では、[code: @toc] の位置に本体をそのまま組み、項目を自
 @toc depth=2
 :::
 @style contents-chapter
-[style :num: 1]　[ref-title c1][style :dots: [fill]][ref-page c1]
+[ref-title a][style dot: [aki 1zw][fill][aki 1zw]][ref-page a]
 
 @style contents-sections
-[ref-title s1]（[ref-page s1]）／[ref-title s2]（[ref-page s2]）
+[ref-title b]（[ref-page b]）／[ref-title c]（[ref-page c]）
 :::
 ```
 
 一つめの段落では、題とページ番号のあいだを点で埋めています。
-[code: \[fill\]] は行の余りを埋める空きで、点線の下線を持つ文字スタイルで包むと、その空きに点が並びます。
+[code: \[fill\]] は行の余りを埋める空きです。
+前後に [code: \[aki 1zw\]] の空きを置き、点線の下線を持つ文字スタイルで全体を包むと、点が並びます。
+[code: \[fill\]] だけを包んでも、点は出ません。
 二つめの段落では、二つの小見出しを続けて並べています。
 段落スタイルと文字スタイルの名前は、自由に決められます。
 
@@ -1787,13 +1789,11 @@ space-before = 1
 [paragraph-styles.contents-sections]
 first-line-indent = "0zw"
 
-[character-styles.num]
-size = "2.4zw"
-
-[character-styles.dots.underline]
+[character-styles.dot.underline]
 style = "dotted"
-weight = "0.4pt"
-offset = "-0.3zw"
+weight = "0.08zw"
+gap = "0.3zw"
+offset = "-0.45zw"
 ```
 
 目次に載るはずの見出しが本体から抜けていると、その見出しの位置に警告（G04018）が出ます。
