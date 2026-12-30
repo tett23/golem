@@ -32,6 +32,7 @@ library
                     Golem.Typeset.Flatten
                     Golem.Typeset.Galley
                     Golem.Typeset.GalleyCache
+    Golem.Typeset.GalleyCompact
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures
@@ -101,6 +102,7 @@ library
     , golem-tikz
     , golem-unicode
     , mtl           >=2.3  && <2.4
+    , primitive
     , text          >=2.0  && <2.2
     , time          >=1.12 && <1.15
     , vector        >=0.13 && <0.14

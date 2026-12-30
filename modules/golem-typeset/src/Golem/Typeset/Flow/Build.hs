@@ -19,7 +19,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
-import Control.Monad (forM, forM_, join)
+import Control.Monad (forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
@@ -79,7 +79,8 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
+import Golem.Typeset.GalleyCompact (loadAssumed, loadChapterFlowCompact, saveAssumed, saveChapterFlowCompact)
+import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -87,6 +88,7 @@ import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+import System.Environment (lookupEnv)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -154,6 +156,8 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+  -- PoC: the composed units kept between the builds of a PDF, in the directory of GOLEM_POC_FLOW_CACHE
+  pocFlowDir <- lookupEnv "GOLEM_POC_FLOW_CACHE"
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
@@ -168,11 +172,11 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
               <> Map.toList (noteLabelSpans (piBook inp))
           )
   let capacity = length (pgLineGrid geom)
-      globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
+      globalKey = P.sha256 (mconcat (if isJust pocFlowDir then take 2 (piInputs inp) <> take 1 (reverse (piInputs inp)) else piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
-        built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
+        built <- buildFlowCached stages (pocFlowDir <|> cacheDir) globalKey inp geom fonts figures prev assumed
         pagesResult <- runStage stages PhaseLayoutPaginate rnf $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
@@ -197,7 +201,8 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointWith (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  start <- maybe (pure emptyAssumed) loadAssumed pocFlowDir
+  result <- fixpointFrom start (forM_ pocFlowDir . flip saveAssumed) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -592,7 +597,11 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
+fixpointWith = fixpointFrom emptyAssumed (const (pure ()))
+
+-- | PoC: 'fixpointWith' from the pages that a build before ended with; the pages settled are handed over.
+fixpointFrom :: Assumed -> (Assumed -> IO ()) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom start keep sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing start
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -603,7 +612,7 @@ fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: In
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
           let actual = Assumed (labelPages sections pages) (markPages sections pages) (cutsOf built pages) (mastersOf built pages)
            in if actual == assumed
-                then pure (Right (built, pages))
+                then Right (built, pages) <$ keep actual
                 else
                   if i >= maxIterations
                     then pure (Left [if null (moved actual asLabels) && null (moved actual asMarks) then cutsNotSettled else notSettled (moved actual asLabels) (moved actual asMarks)])
@@ -2094,12 +2103,13 @@ composeUnits cacheDir globalKey fe images prev = do
   (diskMisses, diskSingles, diskBesides, diskTables) <- case cacheDir of
     Nothing -> pure (Map.empty, Map.empty, Map.empty, Map.empty)
     Just dir -> do
-      loaded <- forM docGroups $ \(docIdx, docUnits) ->
-        if any (refersToPage . snd) docUnits
+      loaded <- (if piParallel inp then mapConcurrently else mapM) `flip` docGroups $ \(docIdx, docUnits) ->
+        -- nothing to read when the round before gives every unit that the cache could
+        if all (\(i, u) -> Set.member i unchanged || refersToPage u) docUnits
           then pure Nothing
           else do
             let key = docKeyFor docUnits
-            mCached <- loadChapterFlowCache dir key
+            mCached <- loadChapterFlowCompact dir key
             pure $ case mCached of
               Nothing -> Just (Left (docIdx, key, docUnits))
               Just c ->
@@ -2127,7 +2137,9 @@ composeUnits cacheDir globalKey fe images prev = do
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
       reusedBesideDisk i =
         case Map.lookup i figures of
-          Just _ ->
+          Just _
+            | maybe True refersToPage (Map.lookup i unitAt) -> Nothing
+            | otherwise ->
             let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
                 cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
              in if not (null cached) && length cached == length afterIds then Just cached else Nothing
@@ -2183,11 +2195,12 @@ composeUnits cacheDir globalKey fe images prev = do
     if free && not (null jobs)
       then pure ()
       else forM_ (Map.elems diskMisses) $ \(key, docUnits) ->
-        let relOf = Map.fromList (zip (map fst docUnits) [0 ..])
+        -- a unit that refers to a page is of the pages of this round alone, and is left out
+        let relOf = Map.fromList [(i, rel) | ((i, u), rel) <- zip docUnits [0 ..], not (refersToPage u)]
             cSingles = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId singles]]
             cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
             cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
-         in saveChapterFlowCache dir key (ChapterFlowCache cSingles cBesides cTables)
+         in saveChapterFlowCompact dir key (ChapterFlowCache cSingles cBesides cTables)
   pure (units, widths, map fst jobs, composed)
 
 numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built
