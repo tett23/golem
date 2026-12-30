@@ -5122,14 +5122,14 @@ FAKE
 chmod +x "$CB/deno" "$CB/bin/node"
 cb_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
 : >"$WORK/in"
-# the form of the lists: three lines for each of the fourteen inputs
-# (the six of int-width, docs/adr/0247 section 7)
+# the form of the lists: three lines for each of the fifteen inputs
+# (the six of int-width, docs/adr/0247 section 7; code-colors, root ADR 0856)
 cb_form() {
   for name in kanikosen determinism pdf complex-vertical complex-horizontal broken-style missing-font broken-cmap \
-    int-width int-width-reference int-width-icc int-width-png int-width-png-chunk int-width-printing; do
+    int-width int-width-reference int-width-icc int-width-png int-width-png-chunk int-width-printing code-colors; do
     grep -Eq "^([0-9a-f]{64}|-)  $name/pdf\$" "$1" && grep -Eq "^[0-9a-f]{64}  $name/diagnostics\$" "$1" && grep -Eq "^exit [0-9]+  $name\$" "$1" || return 1
   done
-  [ "$(wc -l <"$1" | tr -d ' ')" = 42 ]
+  [ "$(wc -l <"$1" | tr -d ' ')" = 45 ]
 }
 run env DENO="$CB/deno" sh "$HERE/../wasm/compare.sh" --deno golem.wasm
 cp "$WORK/out" "$CB/deno.txt"
