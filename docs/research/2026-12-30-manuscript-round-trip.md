@@ -140,7 +140,7 @@ Git の画面は「競合を解消して手動でコミットしてください�
 ![衝突の跡が残った原稿をコミットした直後の画面](2026-12-30-manuscript-round-trip/conflict-committed.png)
 
 この画面の裏側は代わりのプログラムなので、Aleph の Rust の処理はソースを読んで確かめた。
-[ステージの処理](https://github.com/tett23/aleph/blob/627661ac/src-tauri/src/git.rs#L991)は、衝突した状態のファイルも、中身を見ずに足す。
+[ステージの処理](https://github.com/tett23/aleph/blob/627661ac/src-tauri/src/git.rs#L991) は、衝突した状態のファイルも、中身を見ずに足す。
 libgit2 は、足したファイルの衝突を解消済みとして扱う。
 そのため、直後にある衝突の有無の検査は通ると読める。
 この処理を実際に動かす試験は、まだ行っていない。
