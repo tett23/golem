@@ -1978,7 +1978,7 @@ G02272 は、重なる名前を並べたどちらの `@import` にも出し、G0
 並べた名前が、その使う場所で上書きできる組み込みのコマンド（「プラグイン」の節の「種類」の表）と同じなら、エラーにしない（[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)、[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 その名前の呼び出しは、`@import` を書いたファイルの中で、`@import` の行より後で、組み込みのコマンドの代わりに取り込んだ関数を呼ぶ。
 `@import` の行より前の呼び出しと、ほかのファイルの呼び出しは、組み込みのコマンドを呼ぶ。
-上書きできないインラインのコマンドは `hide` と `math` だけであり、G02270 は、この二つと、ブロックの上書きできない名前だけで出る（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+上書きできないインラインのコマンドは `hide`、`math`、`unconverted` だけであり、G02270 は、この三つと、ブロックの上書きできない名前だけで出る（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)、[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
 たとえば、`@inline("index")` の関数と `@block("index")` の関数の両方を公開する `.emet` から `{ index }` を並べると、`[index …]` と `@index` のどちらも取り込んだ関数を呼ぶ。
 `{ frame }` を並べると、G02270 が一つ出て、`@frame` は組み込みのままである。
 
