@@ -1,6 +1,6 @@
 # ADR 0232: 版、フォント、図版、リンク、EPUB の確かめを、プリフライトの検査と CI の構造の検査に移す
 
-Status: accepted
+Status: superseded [{"part":"G09021 の条件のうち、Separation と DeviceN を値によらず数える部分の、加工版の色材","by":["docs/adr/0838-check-finishing-plates-by-role.md"],"kind":"replace"}]
 
 ## 文脈
 
