@@ -7,6 +7,8 @@ have is read from the disk.
 -}
 module Golem.Cli.Snapshot
   ( Snapshot (..),
+    SnapshotProblem (..),
+    readSnapshot,
     parseSnapshot,
     snapshotPath,
     readSnapshotFile,
@@ -18,6 +20,7 @@ import Control.Monad (foldM, unless, when)
 import Data.Aeson.Decoding.ByteString (bsToTokens)
 import Data.Aeson.Decoding.Tokens (Number (..), TkArray (..), TkRecord (..), Tokens (..))
 import Data.Aeson.Key qualified as Key
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -39,28 +42,37 @@ data Snapshot = Snapshot
 -- | A JSON value with the keys of an object in order, duplicates kept.
 data Json = JObject [(Text, Json)] | JArray [Json] | JString Text | JInteger Integer | JOther
 
+-- | Why a snapshot is refused: a path that is not in the project, or anything else.
+data SnapshotProblem = OutsidePath !Text | Malformed !Text
+  deriving stock (Eq, Show)
+
 -- | The snapshot of the bytes of standard input, or why it is refused.
 parseSnapshot :: BS.ByteString -> Either Text Snapshot
-parseSnapshot bytes = do
-  (top, rest) <- value (bsToTokens bytes)
-  unless (BS.all (`BS.elem` " \t\r\n") rest) (Left "JSON の後に余分な文字があります")
+parseSnapshot = first (\case OutsidePath why -> why; Malformed why -> why) . readSnapshot
+
+-- | 'parseSnapshot' that tells the refusals apart (root ADR 0855).
+readSnapshot :: BS.ByteString -> Either SnapshotProblem Snapshot
+readSnapshot bytes = do
+  (top, rest) <- first Malformed (value (bsToTokens bytes))
+  unless (BS.all (`BS.elem` " \t\r\n") rest) (malformed "JSON の後に余分な文字があります")
   fields <- case top of
     JObject fs -> Right fs
-    _ -> Left "標準入力には JSON のオブジェクトを書きます"
+    _ -> malformed "標準入力には JSON のオブジェクトを書きます"
   revision <- case lookup "revision" fields of
     Just (JInteger n) | n >= 0 -> Right (fromInteger n)
-    _ -> Left "revision には 0 以上の整数を書きます"
+    _ -> malformed "revision には 0 以上の整数を書きます"
   files <- case lookup "files" fields of
     Just (JObject fs) -> foldM addFile Map.empty fs
-    _ -> Left "files にはパスから全文への表を書きます"
+    _ -> malformed "files にはパスから全文への表を書きます"
   pure (Snapshot revision files)
   where
+    malformed = Left . Malformed
     addFile acc (path, text) = do
-      key <- maybe (Left ("プロジェクトの中の相対パスではありません: " <> path)) Right (snapshotPath path)
-      when (Map.member key acc) (Left ("同じパスが二度あります: " <> path))
+      key <- maybe (Left (OutsidePath ("プロジェクトの中の相対パスではありません: " <> path))) Right (snapshotPath path)
+      when (Map.member key acc) (malformed ("同じパスが二度あります: " <> path))
       case text of
         JString t -> Right (Map.insert key t acc)
-        _ -> Left ("files の値には文字列を書きます: " <> path)
+        _ -> malformed ("files の値には文字列を書きます: " <> path)
 
 {- | A path of the table relative to the project, with @.@ and @..@ taken
 away lexically and @/@ between its parts; Nothing for an empty or

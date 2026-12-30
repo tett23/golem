@@ -113,6 +113,7 @@ data Command
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportManuscript Dialect FilePath FilePath (Maybe FilePath)
+  | ImportLatex FilePath FilePath (Maybe FilePath) (Maybe FilePath) Bool Bool
   | ImportBibtex FilePath FilePath
   | EmetCompile FilePath FilePath
   | EmetRepl
@@ -490,10 +491,13 @@ markdownOptions =
 
 latexOptions :: Parser Command
 latexOptions =
-  ImportManuscript Latex
+  ImportLatex
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の原稿（- は標準入力）")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しい .gm ファイル（- は標準出力）")
     <*> optional (strOption (long "figure-alt" <> metavar "FILE" <> help "図の代替文を入力順に並べた JSON 文字列配列"))
+    <*> optional (strOption (long "project" <> metavar "DIR" <> help "本のフォルダ（--snapshot-stdin と使う）"))
+    <*> switch (long "snapshot-stdin" <> help "標準入力の未保存のファイルを重ね、ファイルを書かずに答える")
+    <*> option (choice "出力形式" [("human", False), ("json", True)]) (long "format" <> value False <> metavar "human|json" <> help "json は結果を一行の JSON で標準出力に書く（--snapshot-stdin と使う）")
 
 tikzOptions :: Parser Command
 tikzOptions =
@@ -595,6 +599,12 @@ run = \case
   Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportManuscript dialect input output mFigureAlt -> MarkdownImport.run putHuman dialect input output mFigureAlt
+  ImportLatex input output mFigureAlt project snapshot json
+    | not snapshot, isJust project || json -> refuseOptions "golem import latex: --project と --format json は --snapshot-stdin と使います"
+    | not snapshot -> MarkdownImport.run putHuman Latex input output mFigureAlt
+    | output /= "-" || not json -> refuseOptions "golem import latex: --snapshot-stdin には --output - と --format json が要ります"
+    | input == "-" -> refuseOptions "golem import latex: --snapshot-stdin では INPUT に - を使えません"
+    | otherwise -> MarkdownImport.runForEditor putHuman (MarkdownImport.Editor input project mFigureAlt)
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata (Just setSheet)
   Explain code -> explain code
