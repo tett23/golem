@@ -1,6 +1,6 @@
 # ADR 0845: 小口の染めと箔を指示として書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
