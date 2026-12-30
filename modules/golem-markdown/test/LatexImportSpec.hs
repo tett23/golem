@@ -217,7 +217,7 @@ latexImportTests fuzzing =
         forM_ ["../x", "/etc/passwd", "a/../../x", "~/x", "C:/x"] $ \path -> do
           let r = importText ("前\\input{" <> path <> "}後\n")
           gmOf r @?= "前[unconverted \"\\\\input{" <> path <> "}\" source=\"main.tex:1:2\"]後\n"
-          assertBool (show (reasons "G10100" r)) (any ("フォルダーの外" `T.isInfixOf`) (reasons "G10100" r)),
+          assertBool (show (reasons "G10100" r)) (any ("フォルダの外" `T.isInfixOf`) (reasons "G10100" r)),
       testCase "root ADR 0835 I3: a file the reader finds outside is a mark" $
         gmOf (importWith (Map.fromList [("x.tex", LatexFileOutside)]) "\\input{x}\n") @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n\\input{x}\n```\n",
       testCase "root ADR 0835: input reads the file in its place, and the places have its name" $ do

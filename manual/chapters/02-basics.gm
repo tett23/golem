@@ -228,7 +228,7 @@ Shift_JIS のテキストには [code: --encoding shift-jis] を付けます。
 
 [code: golem import markdown article.md --dialect zenn --output article.gm] で Markdown（GFM または Zenn）を、[code: golem import latex paper.tex --output paper.gm] で LaTeX を、[code: golem import tikz chart.tex --output chart.gm] で TikZ の図を Golem 原稿に変換できます。
 図の代替テキストをまとめて渡すには [code: --figure-alt alt.json] に UTF-8 の JSON 文字列配列を指定します。
-LaTeX の原稿が [code: \\input] で読むファイルや、雛形の [code: .cls] と [code: .sty] は、原稿と同じフォルダーに置いておきます。
+LaTeX の原稿が [code: \\input] で読むファイルや、雛形の [code: .cls] と [code: .sty] は、原稿と同じフォルダに置いておきます。
 取り込みは、雛形で定義した簡単な命令を展開し、題名や著者名などの値を警告に書きます。
 
 未対応の命令や環境、読めなかったプリアンブルは、[code: \[unconverted "…"\]] か [code: @unconverted] という印に原文を入れて残します。[index reading=みへんかんのしるし: 未変換の印]

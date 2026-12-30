@@ -214,13 +214,16 @@ collect env file text = do
           | word == "newif", Just (Command _, _, after) <- nextLexeme at (skipArgumentSpace rest) = same after
           | opensCondition word = go at (Open groups (conditions + 1) environments) unread rest
           | word == "fi" = go at (Open groups (max 0 (conditions - 1)) environments) unread rest
-          | word == "newtheorem", Just (name, end) <- readTheorem rest = do
+          | word == "newtheorem",
+            Just (name, end) <- readTheorem rest = do
               unless local . modify' $ \m -> m {msTheorems = Theorem name (textUpTo t end) (file, offset t) (offset end) (collectInStyle env) : msTheorems m}
               same end
-          | Just ending <- lookup word loaders, Just (options, names, end) <- readLoader rest = do
+          | Just ending <- lookup word loaders,
+            Just (options, names, end) <- readLoader rest = do
               load word ending (offset t, offset end) options names
               same end
-          | word `elem` ["input", "include"], Just (path, end) <- readPath rest = do
+          | word `elem` ["input", "include"],
+            Just (path, end) <- readPath rest = do
               found <- fetch (collectReader env) own file (offset t, offset end) (inputPaths path)
               forM_ (either (const Nothing) Just found) $ \child -> readable own child >>= collect env {collectLocal = local} child
               same end
@@ -316,7 +319,7 @@ textLimit :: Text
 textLimit = "展開した後の文字列の合計の上限 16 MiB"
 
 outsideFolder :: Text
-outsideFolder = "入力のフォルダーの外のファイルは読みません"
+outsideFolder = "入力のフォルダの外のファイルは読みません"
 
 -- | The path from the folder of the input, or why it is none.
 pathWithin :: Text -> Either Text FilePath
@@ -607,7 +610,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       | Just (_, end) <- readDefinition at word rest = if maybe False (`Set.member` taken) here then consume end ReadAsDefinition else through end
       | word == "makeatletter" = takenOut rest ReadAsDefinition >>= walk ctx True
       | word == "makeatother" = takenOut rest ReadAsDefinition >>= walk ctx False
-      | word == "newtheorem", Just theorem <- (`Map.lookup` theorems) =<< here, Just (_, end) <- readTheorem rest = do
+      | word == "newtheorem",
+        Just theorem <- (`Map.lookup` theorems) =<< here,
+        Just (_, end) <- readTheorem rest = do
           say (theoremNotice theorem)
           consume end ReadAsDefinition
       | isJust (lookup word loaders), Just (_, _, end) <- readLoader rest = consume end ReadAsDefinition
@@ -677,7 +682,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
 
         begin name after
           | name `elem` verbatims = through (afterVerbatim name after)
-          | name == "document", cRoot ctx, cKeeps ctx = do
+          | name == "document",
+            cRoot ctx,
+            cKeeps ctx = do
               modify' (\s -> s {eAtLineStart = False})
               let body = ctx {cKeeps = False}
               copy body t (textUpTo t after) False

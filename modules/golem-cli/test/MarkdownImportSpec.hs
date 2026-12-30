@@ -23,8 +23,8 @@ import Hedgehog.Range qualified as Range
 import System.Directory (createDirectory, createDirectoryLink, createFileLink, doesFileExist, removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Info (os)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit

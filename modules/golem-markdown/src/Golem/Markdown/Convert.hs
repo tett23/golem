@@ -957,7 +957,8 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
 
             flushPara [] rest = pure rest
             flushPara acc rest
-              | place == InBody, all rawOrBlank acc = do
+              | place == InBody,
+                all rawOrBlank acc = do
                   raws <- mapM (\(sp, why) -> IRBlock (toByteSpan sp) <$> rawBlock sp why) [(sp, why) | TexRaw sp why <- reverse acc]
                   pure (raws <> rest)
               | otherwise = do
