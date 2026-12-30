@@ -19,7 +19,7 @@ module Golem.Layout.Paginate.Cache
     getText,
     putSp,
     getSp,
-    putSrcSpan,
+    putSrcSpan, spanMark,
     getSrcSpan,
     getSourceNode,
     putSourceNode,
@@ -317,8 +317,13 @@ putSp (Sp n) = putInteger n
 getSp :: Get Sp
 getSp = Sp <$> getInteger
 
+spanMark :: Int
+spanMark = 0x5bd1e995a7c3f00d
+
 putSrcSpan :: SrcSpan -> Put
 putSrcSpan (MkSrcSpan (FileId f) s e nth m orig sn) = do
+  -- PoC: a mark by which the kept units find that a value has a span written out
+  putInt spanMark
   putInt f
   putInt s
   putInt e
@@ -330,7 +335,7 @@ putSrcSpan (MkSrcSpan (FileId f) s e nth m orig sn) = do
 getSrcSpan :: Get SrcSpan
 getSrcSpan =
   MkSrcSpan . FileId
-    <$> getInt
+    <$> (getInt *> getInt)
     <*> getInt
     <*> getInt
     <*> getInt
