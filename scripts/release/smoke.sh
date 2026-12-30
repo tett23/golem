@@ -121,6 +121,14 @@ build_clean() {
   (cd "$p" && "$GOLEM" build --format json "$@") 2>"$WORK/build.err" || fail "golem build in $p: $(cat "$WORK/build.err")"
   [ "$(cat "$WORK/build.err")" = "[]" ] || fail "golem build in $p wrote diagnostics: $(cat "$WORK/build.err")"
 }
+# preflight_clean NAME ARG...: golem preflight --format json ARG... in NAME;
+# it exits with 0, and its stderr is the empty list of diagnostics
+preflight_clean() {
+  p=$1
+  shift
+  (cd "$p" && "$GOLEM" preflight --format json "$@") 2>"$WORK/preflight.err" || fail "golem preflight in $p: $(cat "$WORK/preflight.err")"
+  [ "$(cat "$WORK/preflight.err")" = "[]" ] || fail "golem preflight in $p wrote diagnostics: $(cat "$WORK/preflight.err")"
+}
 step "golem new --no-fonts"
 no_fonts book-ja
 no_fonts book-en --language en
@@ -142,6 +150,15 @@ with_fonts() {
     for t in html epub text pdf; do
       [ -n "$(ls -A "$p/build/$t" 2>/dev/null)" ] || fail "no $t output in $p"
     done
+  done
+  # as they are, for print: the PDF with crop marks and the checks before
+  # handing off to the printer (root ADR 0829 A1, A2)
+  step "golem build --profile prod --marks japanese and golem preflight (root ADR 0829)"
+  for p in book book-en-fonts; do
+    mv "$p/build" "$p-build-dev"
+    build_clean "$p" --profile prod --marks japanese
+    [ -n "$(ls -A "$p/build/pdf" 2>/dev/null)" ] || fail "no pdf output in $p with --profile prod --marks japanese"
+    preflight_clean "$p" --marks japanese
   done
 }
 

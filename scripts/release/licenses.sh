@@ -49,7 +49,8 @@
 # golem-unicode (the ISC license of libgrapheme, whose implementation it
 # follows, and the Unicode License of the Unicode data of its tables;
 # docs/adr/0411) and GMP (from the GMP source archive, GMP_SOURCE) are
-# always added.
+# always added. The license document of the ICC profile that golem new writes
+# (root ADR 0829) is added too, but not with --wasm: golem.wasm lacks it.
 # A component without a license file is an error (exit code 1).
 #
 # Environment:
@@ -330,6 +331,10 @@ copy "$EMET_ROOT/mimoid-LICENSE" mimoid
 for l in $HYPH_LANGUAGES; do
   copy "$ROOT/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt" "hyph-$l"
 done
+# the ICC profile that golem new writes, which golem.wasm does not have (root ADR 0829)
+if [ "$WASM" = false ]; then
+  copy "$ROOT/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt" japan-color-2011-coated
+fi
 # the wasi-sdk of the toolchain (docs/adr/0199): licenses/wasi-sdk/, whose
 # VERSION must be the wasi-sdk of scripts/fetch-ghc-wasm.sh
 if [ "$WASM" = true ]; then
@@ -485,6 +490,10 @@ done
   line '' 'under the MIT licence (one of LPPL 1.3 and MIT)'
   line hyph-pt/ 'the Portuguese hyphenation patterns of hyph-utf8'
   line hyph-nl/ 'the Dutch hyphenation patterns of hyph-utf8'
+  if [ -d "$OUT/japan-color-2011-coated" ]; then
+    line japan-color-2011-coated/ 'the ICC profile Japan Color 2011 Coated, which'
+    line '' 'golem new writes into a project for print'
+  fi
   if [ -d "$OUT/wasi-sdk" ]; then
     line wasi-sdk/wasi-libc/ 'wasi-libc (with musl, COPYRIGHT-musl) of wasi-sdk'
     line wasi-sdk/llvm/ 'libc++, libc++abi and compiler-rt of LLVM, of wasi-sdk'

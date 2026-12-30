@@ -727,14 +727,15 @@ jobs:
           scripts/gen-parser.sh
           git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
       # the modules that embed VERSION in golem-driver, docs/diagnostics/*.md in
-      # golem-evaluate and the hyphenation patterns in golem-layout in place of
+      # golem-evaluate, the hyphenation patterns in golem-layout and the license
+      # document of the output profile in golem-driver in place of
       # Template Haskell, on tests-rest-a (docs/adr/0203, root ADR 0434,
-      # root ADR 0457, root ADR 0779)
+      # root ADR 0457, root ADR 0779, root ADR 0829)
       - name: Generated modules match VERSION and docs/diagnostics/
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           sh scripts/gen-embedded.sh
-          git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs
+          git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs
       # the rules of Golem.hpeg have the shapes that the Lean model of the
       # grammar expects; the proofs themselves run at night (root ADR 0795)
       - name: Node for the shape of the grammar model (root ADR 0795)
@@ -886,6 +887,11 @@ jobs:
           for project in manual manual-dev; do
             (cd "$project" && "$GOLEM" preflight --rules ../scripts/ci/manual-preflight.toml)
           done
+      # the Japanese and the English template of golem new, as it writes them,
+      # with the fonts that the manuals have too
+      - name: A new project for print builds with crop marks and passes the preflight (root ADR 0829)
+        if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
+        run: sh scripts/ci/new-print-project.sh "$(cabal list-bin -v0 golem)" manual/fonts
       - name: The typefaces of the manuals are their fonts (docs/adr/0232)
         if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
         run: |
@@ -1351,6 +1357,8 @@ jobs:
       # (docs/adr/0238 section 2, I1)
       - name: golem.wasm has no instruction of the legacy exception handling (docs/adr/0238)
         run: sh scripts/wasm/legacy-eh.sh golem.wasm
+      - name: golem.wasm has no ICC profile of golem new (root ADR 0829)
+        run: sh scripts/wasm/lacks-profile.sh golem.wasm modules/golem-driver/data/icc/JapanColor2011Coated.icc
       - name: Save the wasm toolchain and its cabal store
         if: always() && steps.ghcwasm.outputs.cache-hit != 'true' && steps.build.outcome != 'skipped'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1626,6 +1634,7 @@ jobs:
             !modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs
             !modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
+            !modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs
             !modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
             !modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs
@@ -1664,7 +1673,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106, root ADR
   # 0604): the tests of the crates, and the committed extensions/*.wasm are

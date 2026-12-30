@@ -1380,6 +1380,7 @@ golem-evaluate のフラグは、組むプラグインのモジュールを変�
 
 golem-driver のフラグは、`golem new` を組むかどうかだけを決める。
 真なら golem-plugin に依存して `src-plugins/` の `Golem.Driver.New` を組み、偽なら組まない。
+`golem new` が書く ICC プロファイルも、真のときだけ、`cbits/japan_color_2011_coated.c` が `data/icc/` から実行ファイルに埋め込む（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
 
 二つの `Golem.Evaluate.Plugins` は同じ名前と型を export し、`Golem.Evaluate` と `Golem.Evaluate.Functions` が使う golem-plugin の型と値（`HostContext`、`defaultCacheDir`、`maxDataBytes`）も、このモジュールを通して取り込む。
 プラグインのない版は、`HostContext` を同じ形の型として、`maxDataBytes` を同じ値として持つ。
@@ -1492,6 +1493,7 @@ wasm32 で SKIP になったテストはこのときの SKIP に含まれ、一�
 CI の `wasm` ジョブは、組んだ直後の `golem.wasm` に古い形の例外処理の命令がないことを `scripts/wasm/legacy-eh.sh` で確かめる（[ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md) の I1）。
 このスクリプトは、モジュールを Node で二度検証し、既定の Node では正しく、`--no-experimental-wasm-legacy-eh` を付けた Node では正しくないとき 1 で終わる。
 既定の Node でも正しくないモジュールは、別の誤りとして 2 で終わる。
+同じジョブは、`golem new` の ICC プロファイルが `golem.wasm` に入っていないことを、プロファイルの先頭の 128 バイト（ヘッダー）を探す `scripts/wasm/lacks-profile.sh` で確かめる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
 その後、`golem.wasm` を Node の `node:wasi` で動かす。
 
 `scripts/wasm/compare.sh` の入力には、不正な cmap の部分表を持つ `broken-cmap` がある。
@@ -2678,6 +2680,10 @@ CI では、`build-outputs` の x86-64 の `outputs` のランナーが PDF を�
 CI は、見た目の回帰テストのほかに、組んだ出力の中身を道具で確かめる。
 CI の `build-outputs` の x86-64 の `outputs-checks` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）と特色の色空間（`spot-colors`、G09020）だけをエラーにする。
+
+同じランナーは、`scripts/ci/new-print-project.sh` で、`golem new` の印刷用の雛形が編集なしで組めることを確かめる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
+日本語と英語の雛形を `--no-fonts` で作り、マニュアルのために取得したフォントを写す。
+`--marks` の三つの値ごとに、`golem build --profile prod` と `golem preflight` の終了コードが 0 で、診断が一つもないことを求める。
 
 同じランナーは、`scripts/ci/pdf-fonts.sh` で二冊の PDF の書体を確かめる。
 `pdf-fonts.sh` は、PDF のフォントの辞書の `BaseFont` を `qpdf --json` で読み、サブセットの印（六つの大文字と `+`）を除いた名前を、並べ替えて一度ずつ書く。
@@ -16434,17 +16440,32 @@ SVG は標準出力に書く。
 - 最初の章の原稿（`chapters/01.gm`）
 - 出力のディレクトリを除く `.gitignore`（`build/` の一行）
 - プリフライトの設定 `preflight.toml`（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）
+- 出力インテントの ICC プロファイル `icc/JapanColor2011Coated.icc` と、その許諾の文書 `icc/LICENSE-JapanColor2011Coated.txt`（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）
+
+`--screen` を付けない雛形は印刷用であり、付けた雛形は画面用である。
+二つの違いは、塗り足し、出力インテント、プリフライトの設定だけである。
 
 マニフェストの `id` は、`golem new` が乱数から生成する。
 外部検査付きビルドの計画 ID も実行ごとに発行し、成果物には記録しない。
 
 `preflight.toml` は、`based-on = "print"` の一行と、`print` の主な値をコメントで書き写した例からなる。
-`--screen` を付けた雛形では、`style.toml` の塗り足しを省き、`preflight.toml` に `based-on = "screen"` の一行を書く（[ADR 0327](adr/0327-screen-preflight-and-template.md)）。
 コメントの言語だけを雛形の言語に合わせる。
 例の後には、`page-count` の段落と、墨一色の本のための段落（`[cmy-plates]` の `severity = "error"` と `[image-color-space]` の `allowed = ["gray"]`）を、どちらもコメントで書く（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 `preflight.toml` は、`--no-fonts` を付けても作る。
 フォントの取得に失敗したときは、ほかのファイルと同じく書かない。
-ただし、雛形のプロジェクトは、そのままでは `print` のプリフライトを通らない（出力インテントの欠けの G09014）。
+`--screen` を付けた雛形では、`style.toml` の塗り足しと出力インテントを省き、`icc/` の二つのファイルを書かず、`preflight.toml` に `based-on = "screen"` の一行を書く（[ADR 0327](adr/0327-screen-preflight-and-template.md)）。
+
+印刷用の雛形の `style.toml` は、末尾の `[color]` に `intent = "icc/JapanColor2011Coated.icc"` を書く（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
+このプロファイルは、コート紙のオフセット印刷向けの Japan Color 2011 Coated であり、雛形の言語によらず同じである。
+直前のコメントで、ほかの用紙に刷るときや印刷所の指定があるときの差し替え方を示す。
+ICC プロファイルと許諾の文書は golem の実行ファイルに埋め込んであり、ネットワークから取得しない。
+そのため、`--no-fonts` を付けたときも書く。
+フォントの取得に失敗したときは、ほかのファイルと同じく書かない。
+wasm の成果物には埋め込まない。
+
+印刷用の雛形は、フォントがそろっていれば、編集しなくても `print` のプリフライトを通る。
+`golem build --profile prod` も、`--marks` のどの値でも診断なしで終わる。
+出力インテントがあるので、フォントにない字の G08100 は dev のビルドでもエラーになる（「PDF/X-4 と出力インテント」の節）。
 
 版面とフォントと塗り足しは、`--language` で選ぶ雛形の言語に合わせて決める。
 言語は日本語（既定）と英語である。
@@ -16476,7 +16497,7 @@ PDF は、フォントを置くまで G08002 で止まる。
 雛形のパスとの衝突は、次の二つのコードで報告する。
 
 - **G03131**：`manifest.toml` か `style.toml` にエントリ（種類を問わない）がある。あるものそれぞれに出し、このときはほかの衝突を報告しない。
-- **G03132**：`chapters/01.gm`、`preflight.toml`、フォントとそのライセンスの文書のパスにエントリがあるか、途中の要素（`chapters`、`fonts`）がシンボリックリンクでないディレクトリでない。途中の要素が当たったときは、その要素のパスで一つだけ出す。`--no-fonts` のときは、`fonts` とその下を検査しない。すべての衝突を、パスのバイト列の昇順に一度に出す。
+- **G03132**：`chapters/01.gm`、`preflight.toml`、`icc/` の二つのファイル、フォントとそのライセンスの文書のパスにエントリがあるか、途中の要素（`chapters`、`icc`、`fonts`）がシンボリックリンクでないディレクトリでない。途中の要素が当たったときは、その要素のパスで一つだけ出す。`--no-fonts` のときは `fonts` とその下を、`--screen` のときは `icc` とその下を検査しない。すべての衝突を、パスのバイト列の昇順に一度に出す。
 
 検査は、引数、プロジェクトの有無、雛形との衝突の順に進み、前の段にエラーがあれば後の段を調べない。
 検査はすべてフォントの取得より前に終える。
@@ -17568,6 +17589,8 @@ sofel と emet に対応させるのは、`third_party/sofel/<向け>/lib/libsof
 対応の付かないアーカイブが一つでもあれば、配布物を作らずに止まる。
 リンクマップによらず、golem-unicode の注記はいつも `THIRD_PARTY_LICENSES/golem-unicode/` に入れる（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
 注記は、golem-unicode が実装に倣った libgrapheme 3.0.0 の ISC ライセンスと、表の元にした Unicode 17.0.0 のデータの Unicode License である。
+`golem new` が書く ICC プロファイルの許諾の文書も、リンクマップによらず `THIRD_PARTY_LICENSES/japan-color-2011-coated/` に入れる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
+wasm のアーカイブにはプロファイルがないので、入れない。
 
 構成要素の文書の出どころは、構成要素ごとに決まっている。
 
@@ -17619,6 +17642,8 @@ release.yml は、週に一度、月曜の 15:17 UTC にも、`schedule` で `ma
 配布物のビルドは、CI と同じ用意のスクリプトで wasmtime、sofel、emet を用意する（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 Linux では、Alpine のコンテナに rustup が無いので、sofel と emet を musl の向けにコンテナの外で作り、コンテナの中のビルドがそれを使う。
 `ci.yml` の `build` と `wasm` のジョブが動かす `scripts/fetch-*.sh` の集まりと、リリースの側が動かす集まりが同じであることは、`scripts/ci/test.sh` が確かめる。
+
+リリースの smoke ジョブは、`golem new` でフォントを取得して作った日本語と英語のプロジェクトを、編集せずに `golem build --profile prod --marks japanese` で組み、`golem preflight` にかけて、診断が一つもないことを確かめる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
 
 リリースの smoke ジョブは、三つのプラットフォームのアーカイブを展開し、中の `golem` でフォントの外部承認を試す。
 Linux では、ランナーのほかに alpine と debian:stable-slim のコンテナでも同じ検査をする（[root ADR 0593](adr/0593-distribute-font-approval-cli.md)）。

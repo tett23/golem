@@ -1,6 +1,6 @@
 # ADR 0273: プロジェクトのないディレクトリなら、空でなくても golem new で作る
 
-Status: accepted
+Status: superseded [{"part":"雛形が書くパスの一覧と、I4 の新しく作るディレクトリの一覧","by":["docs/adr/0829-give-print-projects-an-output-intent.md"]}]
 
 ## 文脈
 

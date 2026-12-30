@@ -1,6 +1,7 @@
 {- | The template of `golem new` (golem-cli ADR 0003): a page, fonts and a
 first chapter for Japanese or English, with the fonts fetched from tagged
-releases and checked against fixed hashes.
+releases and checked against fixed hashes. The template for print also has
+an output intent, whose ICC profile Golem carries (root ADR 0829).
 -}
 module Golem.Driver.New
   ( Language (..),
@@ -20,6 +21,7 @@ where
 
 import Control.Exception (IOException, try)
 import Control.Monad (forM_)
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd)
 import Data.Either (lefts, rights)
@@ -28,6 +30,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Driver.New.Embedded (profileLicenseText)
+import Golem.Driver.New.Profile (japanColor2011Coated)
 import Golem.Plugin.Lock (Fetcher, hashHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, pathIsSymbolicLink)
 import System.FilePath (splitDirectories, takeDirectory, (</>))
@@ -35,18 +39,24 @@ import System.FilePath (splitDirectories, takeDirectory, (</>))
 data Language = Japanese | English
   deriving stock (Eq, Show)
 
-{- | The files of a new project, given the UUID of its id; the screen
-template uses the screen preflight rules and omits bleed.
+{- | The files of a new project, given the UUID of its id; the text files
+are in UTF-8 whatever the locale (docs/adr/0002-determinism.md). The template
+for print has an output intent, with the ICC profile and its license document
+(root ADR 0829); the screen template uses the screen preflight rules and
+omits the bleed and the output intent.
 -}
-templateFilesFor :: Bool -> Language -> Text -> [(FilePath, Text)]
+templateFilesFor :: Bool -> Language -> Text -> [(FilePath, ByteString)]
 templateFilesFor screen lang uuid =
-  [ ("manifest.toml", manifest),
-    ("style.toml", style),
-    ("chapters/01.gm", chapter),
-    ("preflight.toml", if screen then "based-on = \"screen\"\n" else preflightToml lang),
+  [ ("manifest.toml", TE.encodeUtf8 manifest),
+    ("style.toml", TE.encodeUtf8 style),
+    ("chapters/01.gm", TE.encodeUtf8 chapter),
+    ("preflight.toml", TE.encodeUtf8 (if screen then "based-on = \"screen\"\n" else preflightToml lang)),
     (".gitignore", "build/\n")
   ]
+    <> (if screen then [] else [(profilePath, japanColor2011Coated), ("icc/LICENSE-JapanColor2011Coated.txt", TE.encodeUtf8 profileLicenseText)])
   where
+    profilePath :: FilePath
+    profilePath = "icc/JapanColor2011Coated.icc"
     (code, title, chapter) = case lang of
       Japanese -> ("ja", "無題", "# はじめに\n\n本文。\n")
       English -> ("en", "Untitled", "# Introduction\n\nBody text.\n")
@@ -73,10 +83,18 @@ templateFilesFor screen lang uuid =
         page "A6" "right" "vertical" "3mm" "12.5Q" 38 16 "20H" "14mm" "14mm"
           <> fonts "# Noto Serif JP (Noto Serif CJK 2.003, Subset OTF), SIL Open Font License 1.1" "ja = \"fonts/NotoSerifJP-Regular.otf\"" "ja-license = \"fonts/LICENSE-NotoSerifJP.txt\""
           <> rest "第{n:kanji}章"
+          <> intent
+            [ "# 印刷の色の条件（出力インテント）です。コート紙のオフセット印刷向けの Japan Color 2011 Coated です。",
+              "# 上質紙や新聞用紙に刷るときや、印刷所の指定があるときは、その ICC プロファイルを icc/ に置き、次の行を書き換えます。"
+            ]
       English ->
         page "mass-market" "left" "horizontal" "0.125in" "9.5pt" 24 33 "12pt" "16mm" "15mm"
           <> fonts "# Source Serif 4 Regular (4.005R), SIL Open Font License 1.1" "latin = \"fonts/SourceSerif4-Regular.otf\"" "latin-license = \"fonts/LICENSE-SourceSerif4.md\""
           <> rest "Chapter {n}"
+          <> intent
+            [ "# The printing condition (output intent): Japan Color 2011 Coated, for offset printing on coated paper in Japan.",
+              "# For uncoated paper or newsprint, or when your printer names another condition, put its ICC profile in icc/ and change the line below."
+            ]
     -- the bleed is the usual one of the printers of the language
     -- (golem-pdf ADR 0010): 3mm in Japan, 0.125in in English
     page :: Text -> Text -> Text -> Text -> Text -> Int -> Int -> Text -> Text -> Text -> [Text]
@@ -106,6 +124,9 @@ templateFilesFor screen lang uuid =
       [ "[headings.1]",
         "number = \"" <> number <> "\""
       ]
+    -- the output intent, with how to change it (root ADR 0829)
+    intent :: [Text] -> [Text]
+    intent comment = if screen then [] else [""] <> comment <> ["[color]", "intent = \"" <> T.pack profilePath <> "\""]
 
 {- | preflight.toml (golem-cli ADR 0006): based on print, with the main
 values of print as comments, in the language of the template. The keys
@@ -322,7 +343,7 @@ entryAt p =
 fonts, if given, are fetched and checked first; if any check or fetch
 fails, nothing is written.
 -}
-createProject :: FilePath -> [(FilePath, Text)] -> Maybe (Fetcher, [FontSource]) -> IO (Either NewError Plan)
+createProject :: FilePath -> [(FilePath, ByteString)] -> Maybe (Fetcher, [FontSource]) -> IO (Either NewError Plan)
 createProject dir files fonts = do
   let writes = map fst files <> maybe [] (map fsPath . snd) fonts
   (target, entries) <- targetEntries dir writes
@@ -334,9 +355,7 @@ createProject dir files fonts = do
         es@(_ : _) -> pure (Left (FetchFailed es))
         [] -> do
           let wanted p = p `elem` planWrites plan
-          -- UTF-8 whatever the locale (docs/adr/0002-determinism.md)
-          forM_ [(p, TE.encodeUtf8 t) | (p, t) <- files, wanted p] $ \(p, b) -> write (dir </> p) >> BS.writeFile (dir </> p) b
-          forM_ [(p, b) | (p, b) <- rights fetched, wanted p] $ \(p, b) -> write (dir </> p) >> BS.writeFile (dir </> p) b
+          forM_ [(p, b) | (p, b) <- files <> rights fetched, wanted p] $ \(p, b) -> write (dir </> p) >> BS.writeFile (dir </> p) b
           pure (Right plan)
   where
     write = createDirectoryIfMissing True . takeDirectory
