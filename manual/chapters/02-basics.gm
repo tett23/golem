@@ -228,7 +228,13 @@ Shift_JIS のテキストには [code: --encoding shift-jis] を付けます。
 
 [code: golem import markdown article.md --dialect zenn --output article.gm] で Markdown（GFM または Zenn）を、[code: golem import latex paper.tex --output paper.gm] で LaTeX を、[code: golem import tikz chart.tex --output chart.gm] で TikZ の図を Golem 原稿に変換できます。
 図の代替テキストをまとめて渡すには [code: --figure-alt alt.json] に UTF-8 の JSON 文字列配列を指定します。
-未対応の命令や環境、プリアンブルは原文のまま残し、警告の位置を確認して整えられるようにします。
+未対応の命令や環境、プリアンブルは、[code: \[unconverted "…"\]] か [code: @unconverted] という印に原文を入れて残します。[index reading=みへんかんのしるし: 未変換の印]
+変換の最後に、残った印の数が表示されます。
+
+印は、一つずつ Golem の書き方に直すか、内容が要らなければ消します。
+印が残っていても、書きかけの確認のために組むことはできます。
+印の位置には「未変換：」で始まる黒い札が入り、PDF のファイルの名前には [code: -unconverted] が付きます。
+入稿用の [code: --profile prod] では、印が一つでも残っていると G02827 のエラーになり、何も書き出しません。
 
 @label toml
 ## TOML の書き方

@@ -2114,7 +2114,7 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 | --- | --- |
 | 本体を受け取るコマンド | `.emet` のブロックコマンドのうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない。組み込みの `@toc`。手で組んだ目次の本体を、同じ書き方で渡す（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)） |
-| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@math` |
+| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@math`、`@unconverted` |
 | 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `.emet` のブロックコマンドなど） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
@@ -11335,7 +11335,7 @@ markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1z
 | 字の組み方 | `ruby`、`warichu`、`upright`、`tcy`、`number-text`、`dakuten`、`ivs`、`cid`、`q`、`shy`、`distribute` | 書ける。中に `[folio]` と `[running-head]` は書けない |
 | 空き | `aki`、`fill`、`kern` | 書ける |
 | 参照と注 | `ref-number`、`ref-title`、`ref-page`、`cite`、`cites`、`index`、`note`、`sidenote`、`endnote`、`link` | 書けない |
-| ほか | `math`、`hide`、`br`、`join-left`、`join-up` | 書けない |
+| ほか | `math`、`hide`、`br`、`join-left`、`join-up`、`unconverted` | 書けない |
 
 書けないものは、`markup` の値の位置で G02356 とする。
 式、ラベル、段落の区切り、強制改行、プラグインと `.emet` のコマンド、チャネル項目も G02356 である。
@@ -15166,13 +15166,14 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
-| インライン | 右の列のほかの組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`br`、`join-left`、`join-up`、`dakuten` の三十九。`br`、`join-left`、`join-up` は [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)） | `hide`（[root ADR 0589](adr/0589-hide-manuscript-and-pdf-content.md)）と `math`（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)） |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十一 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`、`math`）と、`frame`、`hide` の十七。`math` は [root ADR 0784](adr/0784-write-math-with-explicit-commands.md) で足し、`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| インライン | 右の列のほかの組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`br`、`join-left`、`join-up`、`dakuten` の三十九。`br`、`join-left`、`join-up` は [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)） | `hide`（[root ADR 0589](adr/0589-hide-manuscript-and-pdf-content.md)）、`math`（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）、`unconverted`（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)） |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十一 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`、`math`、`unconverted`）と、`frame`、`hide` の十八。`math` は [root ADR 0784](adr/0784-write-math-with-explicit-commands.md) で足し、`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、次の種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
 `math` は、パーサーが名前を見て中身を生の文字列として読むので、上書きした側がほかのコマンドと同じ引数を受け取れない。
+`unconverted` は、上書きすると変換できなかった箇所が気づかれずに出力に残るので、上書きできない（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
 この種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
 組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十一（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
@@ -16750,6 +16751,7 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 通したエラーは、重大度を警告に下げ、メッセージの頭に `強制出力: ` を付け、`facts` に `forced` を `true` として書く。
 G07107 と G07120 には、ルビの親文字の中に注を書いた本では注の印が紙面から欠けることも添える（「[既知の不具合](#既知の不具合)」）。
 通していないエラーが一つでもあれば、PDF を書かない。
+原稿に残る未変換の印（[G02827](diagnostics/02.md#g02827)）は通せず、dev でもエラーにする（「[変換できなかった箇所が残る原稿](#変換できなかった箇所が残る原稿)」の節）。
 設定ファイルには、同じ働きのキーを置かない。
 一度書いた設定が、次の本や次の刷りで黙って適用され続けるのを避けるためである。
 
@@ -16809,6 +16811,50 @@ Golem は Shem を呼ばないので、通した PDF が刷れるとは言わな
 しおり、リンク、読み上げの順は、通した PDF で欠けるか乱れる。
 紙の本には影響しないが、同じ PDF を電子版として配ってはならない。
 
+### 変換できなかった箇所が残る原稿
+
+`golem import` が書いた未変換の印（`[unconverted …]` と `@unconverted`）が残る原稿は、dev では書きかけとして組めるが、prod では組めない（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
+変換できなかったことに気づかないまま提出するのを防ぐためにある。
+
+`golem build` と `golem check` は、印ごとに [G02827](diagnostics/02.md#g02827) を一つ出す。
+重大度は dev で警告、prod でエラーである。
+`golem preflight` は常に prod で組むので、エラーになる。
+`--force-print` を付けたビルドは、dev でもエラーにする。
+印を残したまま prod を通す設定やオプションは無い。
+原文の無い印は [G02828](diagnostics/02.md#g02828) のエラーになる。
+
+dev では、印の位置に、原文ではなく**未変換の札**を組む。
+札の文字は、命令か環境の名前（無ければ種類）と `source` だけで、引数や中身は出さない。
+`source` がなければ括弧を省く。
+
+| 出力 | 札 |
+| --- | --- |
+| PDF、HTML、EPUB | 黒（PDF では K100）の地に白の文字で「未変換：`\term`（main.tex:12:4）」 |
+| テキスト、Markdown | 【未変換：`\term`（main.tex:12:4）】 |
+
+インラインの札は文の中に、ブロックの札は一つの段落として置く。
+書体と字の大きさは周りの文字と同じで、地と文字の色はスウォッチや `style.toml` に依らない。
+長い札は行の終わりで折り返し、行ごとに地を塗る。
+見出しの中の札は、目次、柱、しおりでは【未変換：…】の文字だけで出す。
+札には `[[regex-styles]]` の置き換えも当てない。
+
+印が残る dev の出力は、ファイルの名前で見分けられる。
+
+| 出力 | 名前 |
+| --- | --- |
+| `pdf`、`pdf-screen`、名前付き PDF、ゲラ、EPUB、テキスト | 拡張子の前に `-unconverted` を足す（例: `thesis-unconverted.pdf`）。テキストでは、印のない章のファイルにも足す |
+| HTML、Markdown | ファイルの名前は変えず、出力のフォルダーに `UNCONVERTED.txt` を足し、残っている箇所を一行ずつ並べる |
+
+`pages.json`、`layout-map.json`、`plates.json` の名前は変えない。
+印を消して同じ対象を書き出すと、フォルダーを片付けてから書くので、元の名前のファイルだけになる。
+
+`--format human` では、出力を書いたときに標準エラー出力の最後に次の要約を出し、`--no-notices` でも消さない。
+`--format json` では要約を出さず、G02827 の `facts` の `unconverted` を `true` とする。
+
+```text
+書きかけの出力: 変換できなかった箇所が 3 件残っています。提出には使えません
+```
+
 ### 書き出せた PDF の控え
 
 `golem build` は、`pdf` か `pdf:<名前>` をエラー無しで書き出すと、dev でも prod でも、その PDF と隣に書いたファイルを `.golem/kept-pdf/` に写す（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
@@ -16821,6 +16867,7 @@ Golem は Shem を呼ばないので、通した PDF が刷れるとは言わな
 - `--snapshot-stdin` のビルド。保存した原稿から作った出力ではない。
 - `--font-approval` のビルド。出力を公開するのは呼び出し側である。
 - `--force-print` のビルド。エラー無しで書き出した PDF ではない。
+- 未変換の印が残るビルド（「[変換できなかった箇所が残る原稿](#変換できなかった箇所が残る原稿)」の節）。前の控えは消さない。
 - `pdf-screen` とゲラ。入稿に使わない。
 - PDF をファイルに書かない `golem check`、`golem preflight`、`--no-output` のビルド。
 
@@ -17157,8 +17204,24 @@ G07173 は dev でも prod でも警告であり、PDF を書くかどうかを�
 
 `golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]`、`golem import latex INPUT --output OUTPUT [--figure-alt FILE]`、`golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` は、Markdown（GFM と Zenn）、LaTeX、単体の TikZ を共通の中間表現と `.gm` 書き出し器で UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)）。
 `--dialect` の既定は `gfm` である。
-Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは原文バイト列のまま保持して警告（G10100）を出す。
-LaTeX は `section`、`subsection`、`subsubsection`、`emph`、`textbf`、`textit`、`itemize`、`enumerate`、`description`、`verbatim`、`footnote`、`label`、`ref`、`tabular`（`l`、`c`、`r` 列と `booktabs`）、`amsmath`、`amssymb`、`unicode-math` の数式、`graphicx`（`\includegraphics`）、`hyperref`（`\href` と `\url`）、および `tikzpicture`、`tikzcd`、`axis` を変換し、プリアンブル（G10102）と未対応構文（G10100）は原文バイト列のまま保持する。
+Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは未変換の印にして警告（G10100）を出す。
+LaTeX は `section`、`subsection`、`subsubsection`、`emph`、`textbf`、`textit`、`itemize`、`enumerate`、`description`、`verbatim`、`footnote`、`label`、`ref`、`tabular`（`l`、`c`、`r` 列と `booktabs`）、`amsmath`、`amssymb`、`unicode-math` の数式、`graphicx`（`\includegraphics`）、`hyperref`（`\href` と `\url`）、および `tikzpicture`、`tikzcd`、`axis` を変換し、プリアンブル（G10102）と未対応構文（G10100）は未変換の印にする。
+未変換の印は、変換できなかった箇所の原文を値として持つコマンドである（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
+
+- 文の中の命令はインラインの `[unconverted "\\term{ml}" source="main.tex:12:4"]` とし、前後の文を同じ段落のままにする。見出し、強調、脚注、表のセルの中でも同じである。
+- 段落の外の命令、環境、独立した数式はブロックの `@unconverted source="main.tex:20:1"` とし、直後のコードブロックに原文を置く。コードブロックの言語は、LaTeX と TikZ で `tex`、Zenn で `markdown` である。
+- 印の値は、改行を LF にそろえた原文と一致する。コードブロックの中の ```` ``` ```` で始まる行には、前に空白を一つ足して G10007 を出す。
+- `source` は `ファイル:行:桁` の形で、ファイルはコマンドに書いた相対パス、絶対パスならファイル名だけである。
+- document 環境の前は一つのブロックの印にする。`\end{document}` とその後の空白は印にせず、その後に空白のほかがあれば、そこも一つの印にする。
+- 行き先のラベルが印の中にだけある `\ref` も印にする。ラベルは、印の原文の `\label` の引数か、ほかの命令の引数として探す。
+- 項目の一部を落としたときは、落としたものと元の値を警告（G10103）に書く。`\section*` などの星印、`\includegraphics` の指定、`tabular` の縦の位置、縦罫、列の幅、列の間の指定、行の間隔がこれに当たる。`\hline` と `booktabs` の横罫は、Golem の表の罫線に任せ、警告しない。
+
+LaTeX の文法は、どの UTF-8 の入力も最後まで読む。
+命令の名前には、pTeX と同じく仮名と漢字も含める。
+読めない一字はその字だけを印にし、次の字から読み直す。
+閉じない環境は、残りの全体を一つの印にする。
+GFM のほかの変換は、最後に、未変換の箇所の数、その命令などの種類の数、一部を落とした項目の数を標準エラー出力の一行に書く。
+
 三つのコマンドは、数式と図を次のとおりに書き出す（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 
 - 行の中の数式は `[math: 式]`、独立した数式は `@math` と言語が `tex` の囲み、TikZ の図は `@math` と言語が `tikz` の囲みで書く。
