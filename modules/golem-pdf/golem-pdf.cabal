@@ -18,6 +18,7 @@ library
   exposed-modules:  Golem.Pdf
                     Golem.Pdf.Drawing
                     Golem.Pdf.DrawingUse
+                    Golem.Pdf.GlyphBuf
                     Golem.Pdf.Gradient
                     Golem.Pdf.Image
                     Golem.Pdf.Import
@@ -60,6 +61,7 @@ library
     , text              >=2.0  && <2.2
     , time              >=1.12 && <1.16
     , unicode-transforms >=0.4 && <0.5
+    , vector            >=0.13 && <0.14
     , zlib              >=0.7  && <0.8
   default-language: GHC2021
 
@@ -71,6 +73,7 @@ test-suite golem-pdf-test
   other-modules:    DrawingSpec
                     FoldMarksSpec
                     FormMatrixSpec
+                    GlyphBufSpec
                     HexSpec
                     HorizontalScalingSpec
                     ImageSpec
@@ -107,6 +110,7 @@ test-suite golem-pdf-test
     , tasty-hunit    >=0.10 && <0.11
     , temporary
     , text
+    , vector         >=0.13 && <0.14
     , zlib
   -- uuid does not build on wasm32 (entropy and network-info): UuidSpec
   -- compares the document ID with it on the other targets only

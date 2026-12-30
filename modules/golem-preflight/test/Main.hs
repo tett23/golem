@@ -21,6 +21,7 @@ import Golem.Preflight.View
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import PageColourSpec qualified
+import PageRunsSpec qualified
 import PlatesSpec qualified
 import RedlinesSpec qualified
 import RulesSchemaSpec qualified
@@ -152,6 +153,7 @@ tests =
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
       PageColourSpec.tests,
+      PageRunsSpec.tests,
       DrawnFigureSpec.tests,
       RedlinesSpec.tests,
       FontTablesSpec.tests,

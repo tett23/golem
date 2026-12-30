@@ -60,6 +60,7 @@ module Golem.Pdf.Writer
     parPages,
     pageStreamWithCarrier,
     markWithCarrier,
+    sliceMarks,
     contentLeaves,
     orphanLeaves,
     rectObj,
@@ -90,12 +91,14 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Vector.Unboxed qualified as U
 import GHC.Conc (par, pseq)
 import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), forcePath, solidStroke)
 import Golem.Length (Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
+import Golem.Pdf.GlyphBuf
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image
 import Golem.Pdf.Import
@@ -195,6 +198,12 @@ data OutlineDirection = OutlineHorizontal | OutlineVertical
 data Mark
   = -- | font, size, glyphs with their origins
     GlyphRun !FontRef !Sp ![(GlyphId, Sp, Sp)]
+  | {- | the glyphs of a buffer from one to before another, each of its runs
+    as a 'GlyphRun', a 'ScaledGlyphRun' or a 'RotatedGlyphRun'; the ranges
+    among them drawn inside an 'ActualText' of their own, in order. The
+    ranges are lazy: they read the ToUnicode entries of every page.
+    -}
+    GlyphSlice !GlyphBuf !Int !Int [(Int, Int, Text)]
   | -- | a glyph run drawn with horizontal scaling in permille (golem-layout ADR 0005)
     ScaledGlyphRun !FontRef !Sp !Int ![(GlyphId, Sp, Sp)]
   | {- | Latin text in vertical writing: glyphs turned 90° clockwise, each
@@ -286,6 +295,7 @@ data Mark
 instance NFData Mark where
   rnf = \case
     GlyphRun font size glyphs -> rnf (font, size, glyphs)
+    GlyphSlice _ _ _ replaced -> rnf replaced
     ScaledGlyphRun font size scale glyphs -> rnf (font, size, scale, glyphs)
     RotatedGlyphRun font size glyphs -> rnf (font, size, glyphs)
     Rule rect -> rect `seq` ()
@@ -354,6 +364,22 @@ instance NFData Move where
   rnf = \case
     MoveBy x y -> rnf (x, y)
     MoveTurn turn rect -> rect `seq` rnf turn
+
+-- | The marks a 'GlyphSlice' stands for.
+sliceMarks :: GlyphBuf -> Int -> Int -> [(Int, Int, Text)] -> [Mark]
+sliceMarks buf from to = \case
+  (a, b, t) : rest -> map run (runsIn buf from a) <> (ActualText t (map run (runsIn buf a b)) : sliceMarks buf b to rest)
+  [] -> map run (runsIn buf from to)
+  where
+    run (r, first, next) =
+      let font = FontRef (fromIntegral (gbRunFont buf U.! r))
+          size = spOf (gbRunSize buf U.! r)
+          scale = gbRunScale buf U.! r
+          glyphs = [(fromIntegral (gbCode buf U.! i), spOf (gbX buf U.! i), spOf (gbY buf U.! i)) | i <- [first .. next - 1]]
+       in if scale == turnedRun
+            then RotatedGlyphRun font size glyphs
+            else if scale == 1000 then GlyphRun font size glyphs else ScaledGlyphRun font size (fromIntegral scale) glyphs
+    spOf = Sp . toInteger
 
 -- | The marks of content, in order.
 contentMarks :: Content -> [Mark]
@@ -656,8 +682,32 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
     fontName' f = "/F" <> B.intDec (Map.findWithDefault 0 f fontNames)
     -- glyph codes are CIDs, at most 0xFFFF (docs/adr ADR 0254)
     glyphs gs = mconcat ["1 0 0 1 " <> num x <> sp <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj" <> nl | (g, x, y) <- gs]
+    slice buf from to = \case
+      (a, b, t) : rest ->
+        foldMap (bufRun buf) (runsIn buf from a)
+          <> "/Span << /ActualText "
+          <> serialize (pdfTextString t)
+          <> " >> BDC"
+          <> nl
+          <> foldMap (bufRun buf) (runsIn buf a b)
+          <> "EMC"
+          <> nl
+          <> slice buf b to rest
+      [] -> foldMap (bufRun buf) (runsIn buf from to)
+    bufRun buf (r, from, to) =
+      let scale = gbRunScale buf U.! r
+          start = "BT " <> fontName' (FontRef (fromIntegral (gbRunFont buf U.! r))) <> sp <> bufNum (gbRunSize buf U.! r) <> " Tf"
+          each matrix = foldMap (\i -> matrix <> bufNum (gbX buf U.! i) <> sp <> bufNum (gbY buf U.! i) <> " Tm <" <> hex4 (gbCode buf U.! i) <> "> Tj" <> nl) [from .. to - 1]
+       in if scale == turnedRun
+            then start <> nl <> each "0 -1 1 0 " <> "ET" <> nl
+            else
+              if scale == 1000
+                then start <> nl <> each "1 0 0 1 " <> "ET" <> nl
+                else "q " <> start <> sp <> ratio (toInteger scale % 10) <> " Tz" <> nl <> each "1 0 0 1 " <> "ET Q" <> nl
+    bufNum = num . Sp . toInteger
     mark = \case
       GlyphRun f size gs -> "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> glyphs gs <> "ET" <> nl
+      GlyphSlice buf from to replaced -> slice buf from to replaced
       -- inside q and Q, so that the scaling does not outlive the run (golem-pdf ADR 0015)
       ScaledGlyphRun f size scale gs ->
         "q BT " <> fontName' f <> sp <> num size <> " Tf " <> ratio (toInteger scale % 10) <> " Tz" <> nl <> glyphs gs <> "ET Q" <> nl
@@ -1266,6 +1316,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       Turned _ _ ms -> markOutlineTexts ms
       _ -> []
     fontsOf = \case
+      GlyphSlice buf from to _ -> [FontRef (fromIntegral (gbRunFont buf U.! r)) | (r, _, _) <- runsIn buf from to]
       GlyphRun f _ _ -> [f]
       ScaledGlyphRun f _ _ _ -> [f]
       RotatedGlyphRun f _ _ -> [f]
@@ -1685,8 +1736,8 @@ alignVerticalGlyphs fonts = content
           Just (Map.fromList moved)
       | otherwise = Nothing
     content = \case
-      Tagged l ms -> Tagged l (map mark ms)
-      Artifact k ms -> Artifact k (map mark ms)
+      Tagged l ms -> Tagged l (concatMap marks ms)
+      Artifact k ms -> Artifact k (concatMap marks ms)
       Moved m cs -> Moved m (map content cs)
     moveBy f size th (a, b, c, d) (g, x, y) = case Map.lookup f shifts >>= Map.lookup g of
       Nothing -> (g, x, y)
@@ -1696,6 +1747,14 @@ alignVerticalGlyphs fonts = content
             dy = dvy * s
          in (g, x + Sp (round (a * dx + c * dy)), y + Sp (round (b * dx + d * dy)))
     upright = (1, 0, 0, 1)
+    -- a slice with a glyph to move becomes the marks of its runs
+    moves buf (r, from, to) = case Map.lookup (FontRef (fromIntegral (gbRunFont buf U.! r))) shifts of
+      Just moved -> any (\i -> Map.member (fromIntegral (gbCode buf U.! i)) moved) [from .. to - 1]
+      Nothing -> False
+    marks = \case
+      GlyphSlice buf from to replaced
+        | not (Map.null shifts), any (moves buf) (runsIn buf from to) -> map mark (sliceMarks buf from to replaced)
+      m -> [mark m]
     mark = \case
       GlyphRun f size gs -> GlyphRun f size (map (moveBy f size 1 upright) gs)
       ScaledGlyphRun f size scale gs -> ScaledGlyphRun f size scale (map (moveBy f size (toInteger scale % 1000) upright) gs)
@@ -1705,16 +1764,16 @@ alignVerticalGlyphs fonts = content
          in StyledGlyphRun style f size (map (moveBy f size (toInteger (rsScale style) % 1000) matrix) gs)
       TransformedGlyphRun f size stroke gs ->
         TransformedGlyphRun f size stroke [let (g', x', y') = moveBy f size 1 m (g, x, y) in (m, g', x', y') | (m, g, x, y) <- gs]
-      Saved ms -> Saved (map mark ms)
-      Clipped r ms -> Clipped r (map mark ms)
-      ClippedPath p ms -> ClippedPath p (map mark ms)
-      ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map mark ms)
-      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map mark ms)
-      ActualText t ms -> ActualText t (map mark ms)
-      OutlineCluster d r t ms -> OutlineCluster d r t (map mark ms)
-      PdfKitFormula d r t ms -> PdfKitFormula d r t (map mark ms)
-      Translated x y ms -> Translated x y (map mark ms)
-      Turned t r ms -> Turned t r (map mark ms)
+      Saved ms -> Saved (concatMap marks ms)
+      Clipped r ms -> Clipped r (concatMap marks ms)
+      ClippedPath p ms -> ClippedPath p (concatMap marks ms)
+      ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (concatMap marks ms)
+      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (concatMap marks ms)
+      ActualText t ms -> ActualText t (concatMap marks ms)
+      OutlineCluster d r t ms -> OutlineCluster d r t (concatMap marks ms)
+      PdfKitFormula d r t ms -> PdfKitFormula d r t (concatMap marks ms)
+      Translated x y ms -> Translated x y (concatMap marks ms)
+      Turned t r ms -> Turned t r (concatMap marks ms)
       other -> other
 
 screenContent :: Content -> Content

@@ -15,6 +15,7 @@ import Golem.Preflight.View qualified as V
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Typeset.Draw (GlyphUse (..), OutlineStatus (..), PageDrawn (..), collectGlyphMaps)
+import Golem.Typeset.PlainRun (DrawnUse (..), glyphUses)
 import Golem.Typeset.TextLayer (ClusterPart (..), toUnicodeOf)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -37,7 +38,6 @@ mkUse ref glyph txt part atSpan =
       guGlyphPart = V.PartBase,
       guSpan = atSpan,
       guAt = atSpan,
-      guLeaf = Nothing,
       guLook = plainLook "body" (Sp 100),
       guBox = Rect 0 0 0 0,
       guOrigins = Nothing,
@@ -46,7 +46,7 @@ mkUse ref glyph txt part atSpan =
     }
 
 mkPage :: [GlyphUse] -> PageDrawn
-mkPage uses = PageDrawn [] uses [] [] [] False 0 [] [] [] [] []
+mkPage uses = PageDrawn [] (map OneUse uses) [] [] [] False 0 [] [] [] [] []
 
 -- | Reference implementation matching the pre-ADR-0726 logic.
 refCollectGlyphMaps ::
@@ -57,9 +57,9 @@ refCollectGlyphMaps ::
   )
 refCollectGlyphMaps drawn = (uses, used, firstUses)
   where
-    uses = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse drawn, u <- reverse (pdUses pd)]
+    uses = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse drawn, u <- reverse (glyphUses (pdUses pd))]
     used = Map.map (\gs -> let entries = toUnicodeOf gs in entries <> [(g, "") | g <- Map.keys (Map.fromList [(g, ()) | (g, _, _) <- gs, g /= 0]), g `notElem` map fst entries]) uses
-    firstUses = Map.fromListWith (\a b -> if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b) [((guRef u, guGlyph u), guAt u) | pd <- drawn, u <- pdUses pd]
+    firstUses = Map.fromListWith (\a b -> if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b) [((guRef u, guGlyph u), guAt u) | pd <- drawn, u <- glyphUses (pdUses pd)]
 
 genClusterPart :: Gen ClusterPart
 genClusterPart = Gen.element [ClusterWhole, ClusterLead, ClusterRest]

@@ -16,7 +16,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Containers.ListUtils (nubOrd)
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.List (intersperse, mapAccumL, sortOn)
 import Data.Map.Strict (Map)
@@ -27,6 +28,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.PageRuns (pageRuns, runCount)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex, offsetToUtf16LineCol)
 import Golem.Syntax.Sha256 (sha256)
@@ -48,20 +50,27 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
         ("mode", text mode),
         ("pages", array (map page numbered)),
         ("pdfSha256", hex (sha256 pdf)),
-        ("runs", array [run r | (_, rs) <- numbered, r <- rs]),
+        ("runs", array [run r | p <- numbered, r <- runsOn p]),
         ("version", B.intDec 1)
       ]
   where
-    -- the runs, each with its page
-    flat = [(n, r) | (n, f) <- zip [1 :: Int ..] frames, r <- pfRuns f]
-    lineIds = Map.fromList (zip (nubOrd [(n, srLine r) | (n, r) <- flat, srRole r == RoleBody]) [0 :: Int ..])
-    -- each page with its runs, numbered on from those of the pages before it
-    numbered = snd (mapAccumL numberPage 0 (zip [1 ..] frames))
-    numberPage first (n, f) =
-      let number i r = Numbered i n (if srRole r == RoleBody then Map.lookup (n, srLine r) lineIds else Nothing) r
-       in (first + length (pfRuns f), (f, zipWith number [first ..] (pfRuns f)))
-    page (f, rs) =
-      let firsts = [firstRun c rs | c <- [1 .. length (pfColumns f)]]
+    -- each page with the ids of its first run and of its lines, numbered on from those of the pages before it
+    numbered = snd (mapAccumL numberPage (0, 0) (zip [1 ..] (zip frames bodyLines)))
+    numberPage (first, firstLine) (n, (f, ls)) =
+      ((first + runCount (pfRuns f), firstLine + length ls), NumberedPage f n first (IntMap.fromList (zip ls [firstLine ..])))
+    -- the lines of each page with a run of the body, in the order of their first such runs
+    bodyLines = map (nubInt . map srLine . filter ((== RoleBody) . srRole) . pageRuns . pfRuns) frames
+    nubInt = go IntSet.empty
+      where
+        go _ [] = []
+        go seen (x : xs) | IntSet.member x seen = go seen xs
+        go seen (x : xs) = x : go (IntSet.insert x seen) xs
+    -- the runs of a page, made from its arrays for each reader
+    runsOn (NumberedPage f n first lineIds) =
+      [Numbered i n (if srRole r == RoleBody then IntMap.lookup (srLine r) lineIds else Nothing) r | (i, r) <- zip [first ..] (pageRuns (pfRuns f))]
+    page p@(NumberedPage f _ _ _) =
+      let rs = runsOn p
+          firsts = [firstRun c rs | c <- [1 .. length (pfColumns f)]]
           starts = map (>>= startOf) firsts
        in object $
             [ ("columnRects", array (map rect (pfColumns f))),
@@ -126,3 +135,6 @@ data Numbered = Numbered
     _nLine :: !(Maybe Int),
     nRun :: !SourceRun
   }
+
+-- | A page with its number, the id of its first run and the ids of its lines.
+data NumberedPage = NumberedPage !PageFrame !Int !Int !(IntMap Int)

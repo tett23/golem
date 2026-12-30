@@ -14,6 +14,7 @@ import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.PageRuns (packRuns)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId (..), mkSpan)
 import Test.Tasty
@@ -39,7 +40,7 @@ layoutMapJsonTests =
     nameJson = "\"a\\\"\\\\" <> TE.encodeUtf8 "\x3042" <> ".gm\""
     -- an e with a combining accent (3 bytes), an emoji (4 bytes, two units of UTF-16), a line feed, x
     manuscripts = Map.fromList [(file, (name, "e\x0301\x1F600\nx"))]
-    page rs = PageFrame {pfMediaBox = Rect (Sp 0) (Sp 0) (Sp 30) (Sp 40), pfTrimBox = Rect (Sp 1) (Sp 2) (Sp 20) (Sp 30), pfVertical = False, pfColumns = [], pfRuns = rs, pfFolds = Nothing}
+    page rs = PageFrame {pfMediaBox = Rect (Sp 0) (Sp 0) (Sp 30) (Sp 40), pfTrimBox = Rect (Sp 1) (Sp 2) (Sp 20) (Sp 30), pfVertical = False, pfColumns = [], pfRuns = packRuns rs, pfFolds = Nothing}
     blank = page []
     again = page [run (Just 1) 0 RoleBody [] Nothing]
     full =

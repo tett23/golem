@@ -39,6 +39,7 @@ import PdfColorShadingSpec (pdfColorShadingTests)
 import PdfColorSpec (pdfColorTests)
 import PdfColorType3Spec (pdfColorType3Tests)
 import PdfDctSpec (pdfDctTests)
+import PlainRunSpec (plainRunTests)
 import PositionEnumSpec (positionEnumTests)
 import PositionedSpec (positionedTests)
 import RuleShapeSpec (ruleShapeTests)
@@ -61,6 +62,7 @@ tests =
     [ bibliographyTests,
       drawingLabelTests,
       pdfDctTests,
+      plainRunTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
       halftoneTests,

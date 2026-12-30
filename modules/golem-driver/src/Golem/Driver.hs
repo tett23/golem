@@ -161,6 +161,7 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
+import Golem.Preflight.PageRuns (runCount)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
 import Golem.Preflight.View (FontView (..), PageFrame (..), View (..))
@@ -2599,7 +2600,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                     writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                     -- the source map of the same layout, before the PDF (root ADR 0663)
                     let bytes = pdfBytes output
-                        runs = sum (map (length . pfRuns) (vwFrames view))
+                        runs = sum (map (runCount . pfRuns) (vwFrames view))
                         mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" runs runs 0] else id
                     serialize [TTargetPdf] output
                     sourceMap <- mapStage $ do

@@ -128,21 +128,25 @@ contentSizes contents =
       P.TransformedGlyphRun _ _ _ gs -> length gs
       _ -> 0
 
--- | A mark and the marks in it.
+-- | A mark and the marks in it; the glyphs of a line in arrays as the marks they stand for.
 allMarks :: P.Mark -> [P.Mark]
-allMarks mark =
-  mark : case mark of
-    P.Saved ms -> concatMap allMarks ms
-    P.Clipped _ ms -> concatMap allMarks ms
-    P.ClippedPath _ ms -> concatMap allMarks ms
-    P.Translated _ _ ms -> concatMap allMarks ms
-    P.ActualText _ ms -> concatMap allMarks ms
-    P.ConcealableGlyphs _ _ ms -> concatMap allMarks ms
-    P.OutlineCluster _ _ _ ms -> concatMap allMarks ms
-    P.PdfKitFormula _ _ _ ms -> concatMap allMarks ms
-    P.ColourGlyphBox _ _ ms -> concatMap allMarks ms
-    P.Turned _ _ ms -> concatMap allMarks ms
-    _ -> []
+allMarks = \case
+  P.GlyphSlice buf from to replaced -> concatMap allMarks (P.sliceMarks buf from to replaced)
+  mark -> mark : marksIn mark
+
+marksIn :: P.Mark -> [P.Mark]
+marksIn = \case
+  P.Saved ms -> concatMap allMarks ms
+  P.Clipped _ ms -> concatMap allMarks ms
+  P.ClippedPath _ ms -> concatMap allMarks ms
+  P.Translated _ _ ms -> concatMap allMarks ms
+  P.ActualText _ ms -> concatMap allMarks ms
+  P.ConcealableGlyphs _ _ ms -> concatMap allMarks ms
+  P.OutlineCluster _ _ _ ms -> concatMap allMarks ms
+  P.PdfKitFormula _ _ _ ms -> concatMap allMarks ms
+  P.ColourGlyphBox _ _ ms -> concatMap allMarks ms
+  P.Turned _ _ ms -> concatMap allMarks ms
+  _ -> []
 
 -- | The pages of columns, which are one or more to a page.
 pagesIn :: [PageOutAt position] -> Int
