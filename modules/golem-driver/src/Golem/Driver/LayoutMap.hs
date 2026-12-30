@@ -63,7 +63,7 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     -- the elements of the arrays of a few pages at a time, joined by commas
     parts = chunksOf 8 numbered
     joined = BL.toStrict . B.toLazyByteString . mconcat . intersperse (B.char7 ',')
-    runParts = [joined [run r | p <- ps, r <- runsOn p] | ps <- parts]
+    runParts = [joined (snd (mapAccumL run Nothing (concatMap runsOn ps))) | ps <- parts]
     pageParts = [joined (map page ps) | ps <- parts]
     chunksOf n xs = case splitAt n xs of
       ([], _) -> []
@@ -109,16 +109,25 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       b <- IntSet.lookupLE (spanStart sp) =<< Map.lookup (spanFile sp) boundaries
       pure (name, position (spanFile sp) b)
     start (name, p) = object [("file", B.byteString name), ("position", p)]
-    run (Numbered i n lineId r) =
-      object
-        [ ("column", maybe nullValue B.intDec (srColumn r)),
-          ("id", B.intDec i),
-          ("lineId", maybe nullValue B.intDec lineId),
-          ("page", B.intDec n),
-          ("rect", rect (srRect r)),
-          ("role", text (roleName (srRole r))),
-          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", B.byteString name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]])
-        ]
+    -- a run, from the last place found in the runs before it to that of its own
+    run at (Numbered i n lineId r) =
+      ( at',
+        object
+          [ ("column", maybe nullValue B.intDec (srColumn r)),
+            ("id", B.intDec i),
+            ("lineId", maybe nullValue B.intDec lineId),
+            ("page", B.intDec n),
+            ("rect", rect (srRect r)),
+            ("role", text (roleName (srRole r))),
+            ("sources", array sources)
+          ]
+      )
+      where
+        (at', sources) = mapAccumL source at [(sp, name) | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]]
+    source at (sp, name) =
+      let start' = placeFrom at (spanFile sp) (spanStart sp)
+          end = placeFrom (Just start') (spanFile sp) (spanEnd sp)
+       in (Just end, object [("end", positionOf end), ("file", B.byteString name), ("start", positionOf start')])
     roleName = \case
       RoleBody -> "body"
       RoleRuby -> "ruby"
@@ -126,12 +135,23 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       RoleGenerated -> "generated"
     -- the names of the manuscripts as JSON, encoded once: every run has them
     names = Map.map (TE.encodeUtf8 . jsonString . fst) manuscripts
-    indexes = Map.map (mkLineIndex . snd) manuscripts
+    indexes = Map.map (\(_, t) -> (mkLineIndex t, TE.encodeUtf8 t)) manuscripts
     -- the byte offsets of the starts of the grapheme clusters of each manuscript
     boundaries = Map.map (\(_, t) -> IntSet.fromList (scanl (+) 0 (map (BS.length . TE.encodeUtf8) (graphemeClusters t)))) manuscripts
-    position fid b =
-      let LineCol l c = maybe (LineCol 0 0) (`offsetToUtf16LineCol` b) (Map.lookup fid indexes)
-       in object [("byte", B.intDec b), ("column", B.intDec c), ("line", B.intDec l)]
+    position fid b = positionOf (placeFrom Nothing fid b)
+    positionOf (Place _ b l c) = object [("byte", B.intDec b), ("column", B.intDec c), ("line", B.intDec l)]
+    {- the line and the column of a place: on from the last one when it is a
+    little after it in its file, and from the start of its line otherwise -}
+    placeFrom at fid b = case Map.lookup fid indexes of
+      Nothing -> Place fid b 0 0
+      Just (index, bytes)
+        | Just (Place file b0 l c) <- at, file == fid, b0 <= b, b - b0 <= 256 -> BS.foldl' step (Place fid b l c) (BS.take (b - b0) (BS.drop b0 bytes))
+        | otherwise -> let LineCol l c = offsetToUtf16LineCol index b in Place fid b l c
+    step (Place fid b l c) byte
+      | byte == 10 = Place fid b (l + 1) 0
+      | byte >= 0x80 && byte < 0xC0 = Place fid b l c
+      | byte >= 0xF0 = Place fid b l (c + 2)
+      | otherwise = Place fid b l (c + 1)
     nullValue = B.string7 "null"
     rect (Rect x y w h) = sps [x, y, x + w, y + h]
     sps = array . map (B.integerDec . unSp)
@@ -140,6 +160,9 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     -- the keys are written as they are: ASCII without a character that JSON escapes
     object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [B.char7 '"' <> B.byteString k <> B.string7 "\":" <> v | (k, v) <- fs]) <> B.char7 '}'
     array vs = B.char7 '[' <> mconcat (intersperse (B.char7 ',') vs) <> B.char7 ']'
+
+-- | A byte of a file with its line and its column in UTF-16 units, both from 0.
+data Place = Place !FileId !Int !Int !Int
 
 -- | A run with its id, its page and its line id.
 data Numbered = Numbered
