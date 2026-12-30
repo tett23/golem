@@ -44,66 +44,22 @@ module Golem.Layout.KnuthPlass
     glueRatio,
     glueAmounts,
     reachedLimit,
-    irTrial,
   )
 where
 
 import Control.DeepSeq (NFData)
-import Data.ByteString.Char8 qualified as BC
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL, maximumBy, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
-import Data.Ratio (denominator, numerator, (%))
+import Data.Ratio ((%))
 import Data.Text (Text)
-import Data.Text qualified as T
 import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as VU
 import GHC.Generics (Generic)
 import Golem.Doc.IR (MathExpr)
-import Golem.Layout.Look (BoxSource, Look (..))
+import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
-import System.Environment (lookupEnv)
-import System.IO (stderr)
-import System.IO.Unsafe (unsafePerformIO)
-
-{- | Whether a trial of the item IR is on (PoC, 2026-12-30): its number is in
-GOLEM_POC_IR, a comma-separated list. One binary measures each alone.
--}
-irTrial :: Int -> Bool
-irTrial n = show n `elem` trials
-
-trials :: [String]
-trials = unsafePerformIO (maybe [] (words . map (\c -> if c == ',' then ' ' else c)) <$> lookupEnv "GOLEM_POC_IR")
-{-# NOINLINE trials #-}
-
-counting :: Bool
-counting = irTrial 0
-{-# NOINLINE counting #-}
-
--- | One letter for each item, for the counts of the runs and the neighbours.
-itemLetter :: Item -> Char
-itemLetter = \case
-  Box _ c
-    | T.null (bcText c) -> 'M'
-    | lkCode (bcLook c) -> 'C'
-    | bcExpandable c -> 'E'
-    | T.compareLength (bcText c) 1 == EQ -> 'J'
-    | otherwise -> 'B'
-  Glue w y z _ _
-    | w == 0 && y == 0 && z == 0 -> '0'
-    | y >= filStretch -> 'f'
-    | w == 0 -> 's'
-    | y == 0 && z == 0 -> 'k'
-    | otherwise -> 'g'
-  Penalty w p h
-    | p >= infPenalty -> 'I'
-    | p <= negate infPenalty -> 'F'
-    | isPatternHyphen h -> 'h'
-    | h == ExplicitHyphen -> 'x'
-    | w /= 0 -> 'w'
-    | p == 0 -> 'z'
-    | otherwise -> 'p'
 
 {- | What a box shows. Golem's composition fills these in; the algorithm
 only reads the microtypography fields.
@@ -583,17 +539,10 @@ itemsAfterBreak items i = dropWhile (not . startsLine) (drop (i + 1) items)
 (from 0), so lines can differ in length (L*(i), ADR 0001 and 0004).
 -}
 breakParagraph :: Params -> (Int -> Sp) -> [Item] -> Breaks
-breakParagraph ps lineWidth items
-  | counting = unsafePerformIO (r <$ BC.hPutStr stderr (BC.pack ("IRCOUNT " <> show (brPass r) <> " " <> show (length (brLines r)) <> " " <> map itemLetter items <> "\n")))
-  | otherwise = r
-  where
-    r
-      | trial5, Just sums <- itemSums ps items = breakWith sums ps lineWidth items
-      | otherwise = breakParagraph' ps lineWidth items
-
-trial5 :: Bool
-trial5 = irTrial 5
-{-# NOINLINE trial5 #-}
+breakParagraph ps lineWidth items = case itemSums ps items of
+  Just sums -> breakWith sums ps lineWidth items
+  -- lengths whose sums could leave an Int
+  Nothing -> breakParagraph' ps lineWidth items
 
 {- | The sums of the width, the stretch, the shrink and the width of the
 expandable boxes before each item, unboxed; Nothing where a length is 2^40
@@ -1136,78 +1085,7 @@ glue by its amount ('glueAmounts'). Offsets are rounded once from exact
 rationals, so rounding never accumulates along the line.
 -}
 placeLine :: Line -> [(Item, Sp)]
-placeLine l
-  | trial6, Just placed <- placeUniform l = placed
-  | otherwise = placeLine' l
-
-trial6 :: Bool
-trial6 = irTrial 6
-{-# NOINLINE trial6 #-}
-
-{- | 'placeLine' of a line whose glue takes up one ratio: one pass for the
-sums, and one that adds the offsets over one denominator, which the ratio
-and the expansion give. Nothing for a line with a [fill] or an order of
-adjustment that has something to adjust.
--}
-placeUniform :: Line -> Maybe [(Item, Sp)]
-placeUniform l
-  | fills || staged = Nothing
-  | otherwise = Just (go (unSp (edgeS - protS) * den) its)
-  where
-    its = lineItems l
-    (protS, protE) = lineProtrusion l
-    (edgeS, edgeE) = lineEdge l
-    x = toInteger (lineExpansion l)
-    Totals natural0 ys zs expandable = foldl' total (Totals 0 0 0 0) its
-    total (Totals w y z e) = \case
-      Box w' c -> Totals (w + w') y z (if bcExpandable c then e + w' else e)
-      Glue w' y' z' _ _ -> Totals (w + w') (y + y') (z + z') e
-      Penalty {} -> Totals w y z e
-    -- a penalty's width (a hyphen) counts only where the line breaks
-    endWidth = case its of
-      [] -> 0
-      _ -> case last its of
-        Penalty w _ _ -> w
-        _ -> 0
-    -- what the glue takes up, in thousandths of sp
-    rest = unSp (lineTarget l - natural0 - endWidth + protS + protE - edgeS - edgeE) * 1000 - unSp expandable * x
-    fills = any isFillGlue its
-    staged = case lineAdjustOrder l of
-      AdjustStaged {} -> rest /= 0
-      AdjustUniform -> False
-    ratio
-      | rest > 0 && ys > 0 = maybe id min (lineStretchLimit l) (rest % (1000 * unSp ys))
-      | rest < 0 && zs > 0 = max (-1) (rest % (1000 * unSp zs))
-      | otherwise = 0
-    (p, q) = (numerator ratio, denominator ratio)
-    (den, unit)
-      | x == 0 = (q, 1)
-      | otherwise = (1000 * q, 1000)
-    p' = p * unit
-    expanded = (1000 + x) * q
-    go !_ [] = []
-    go !n (it : more) = (it, Sp (roundHalfEven n den)) : go n' more
-      where
-        n' = case it of
-          Box (Sp w) c
-            | x /= 0 && bcExpandable c -> n + w * expanded
-            | otherwise -> n + w * den
-          Glue (Sp w) (Sp y) (Sp z) _ _ -> n + w * den + (if ratio >= 0 then y else z) * p'
-          Penalty {} -> n
-
--- | A quotient rounded once, half to even; the divisor is positive.
-roundHalfEven :: Integer -> Integer -> Integer
-roundHalfEven n d
-  | d == 1 = n
-  | otherwise =
-      let (q, m) = n `divMod` d
-       in case compare (2 * m) d of
-            LT -> q
-            GT -> q + 1
-            EQ -> if even q then q else q + 1
-
-placeLine' :: Line -> [(Item, Sp)]
-placeLine' l =
+placeLine l =
   let its = lineItems l
       (protS, _) = lineProtrusion l
       (edgeS, _) = lineEdge l

@@ -68,7 +68,7 @@ import Data.Char (GeneralCategory (..), generalCategory, isDigit, isLetter, isSp
 import Data.Either (lefts, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, sort, tails, zip4, zip5)
+import Data.List (groupBy, mapAccumL, sort, zip4, zip5)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -564,10 +564,9 @@ composeInlinesTree env inls =
       leaves = [l | (l, _, _) <- sourced0]
       -- padCode and scriptRanges keep one piece for each piece
       unpadded = map snd sourced
-      pieces
-        | trial2 = (if any (maybe False isScript . pieceLook) unpadded then scriptRanges env else id) (if any (maybe False lkCode . pieceLook) unpadded then padCode unpadded else unpadded)
-        | otherwise = scriptRanges env (padCode unpadded)
-      envs = if trial3 then lookEnvs env pieces else map (const env) pieces
+      among p = any (maybe False p . pieceLook) unpadded
+      pieces = (if among isScript then scriptRanges env else id) ((if among lkCode then padCode else id) unpadded)
+      envs = lookEnvs env pieces
       (revItems, _, anchors, codeSpaces, revBounds) =
         foldl' emit ([], 0, [], IntSet.empty, []) (zip5 (zip leaves envs) (map fst sourced) prevs (zip leads pieces) nexts)
       items = reverse revItems
@@ -607,7 +606,7 @@ composeInlinesTree env inls =
         q | solid q -> Nothing
         _ -> acc
       nexts = drop 1 (scanr (\p acc -> if solid p then Just p else acc) Nothing pieces)
-      spaced = holdLocatorGaps items locatorBounds ((if trial1 then normalize else normalizeOld) env codeSpaces (if trial2 && not (any kerned items) then items else kernPairs env items))
+      spaced = holdLocatorGaps items locatorBounds (normalize env codeSpaces (if any kerned items then kernPairs env items else items))
       kerned = \case
         Box _ c -> lkKerning (bcLook c) == KernMetrics
         _ -> False
@@ -616,9 +615,9 @@ composeInlinesTree env inls =
       {- the spaces between words (golem-layout ADR 0032) and the spaces of
       inline code (golem-layout ADR 0037) before the end of the paragraph
       and before a forced break go; kernPairs keeps the items one for one -}
-      dropped = (if trial2 then trailingSpaces' else trailingSpaces) (if trial2 && IntSet.null codeSpaces then IntSet.empty else IntSet.fromList [j | (i, j) <- positions, IntSet.member i codeSpaces]) spaced
+      dropped = trailingSpaces (if IntSet.null codeSpaces then IntSet.empty else IntSet.fromList [j | (i, j) <- positions, IntSet.member i codeSpaces]) spaced
       normalized
-        | trial2 && IntSet.null dropped = spaced
+        | IntSet.null dropped = spaced
         | otherwise = [x | (k, x) <- zip [0 ..] spaced, not (IntSet.member k dropped)]
       at0 i = let j = fromMaybe (length spaced) (lookup i positions) in j - IntSet.size (fst (IntSet.split j dropped))
       -- the ranges that do not break (docs/adr ADR 0272): a penalty goes before each space they hold
@@ -659,8 +658,8 @@ wide as it. With the item each item went to.
 -}
 layDistributes :: ComposeEnv -> [Item] -> ([Item], Int -> Int)
 layDistributes env items
-  | trial2 && not (any isStart items) = (items, id)
-  | otherwise = layDistributes' env items
+  | not (any isStart items) = (items, id)
+  | otherwise = layPhrases env items
   where
     isStart = \case
       Box _ c -> boxKind c == KindDistributeStart
@@ -685,8 +684,9 @@ lookEnvs env = go Nothing
     same :: Look -> Look -> Bool
     same a b = isTrue# (reallyUnsafePtrEquality# a b)
 
-layDistributes' :: ComposeEnv -> [Item] -> ([Item], Int -> Int)
-layDistributes' env items =
+-- | 'layDistributes' of items that have a phrase to lay.
+layPhrases :: ComposeEnv -> [Item] -> ([Item], Int -> Int)
+layPhrases env items =
   let groups = cut items
       starts = Map.fromList (zip (scanl (+) 0 (map fst groups)) (scanl (+) 0 (map (length . snd) groups)))
    in (concatMap snd groups, \i -> maybe i snd (Map.lookupLE i starts))
@@ -824,7 +824,7 @@ fitItemsWith ends env w items0
               characters = scanl (+) 0 (map T.length gs)
            in Just
                 [ Box
-                    (zwToSp (lkSize lk) (ceWordAdvance env lk g) + tr * fromIntegral (T.length g))
+                    (L.zwToSp (lkSize lk) (ceWordAdvance env lk g) + tr * fromIntegral (T.length g))
                     ( still
                         c
                           { bcText = g,
@@ -1291,8 +1291,8 @@ the penalties of 10000 kinsoku put before them (golem-layout ADR 0028).
 Glue that is not of a space stays, even if it neither stretches nor
 shrinks; so does all else.
 -}
-trailingSpaces' :: IntSet.IntSet -> [Item] -> IntSet.IntSet
-trailingSpaces' codeSpaces = go 0 IntSet.empty
+trailingSpaces :: IntSet.IntSet -> [Item] -> IntSet.IntSet
+trailingSpaces codeSpaces = go 0 IntSet.empty
   where
     -- outside a run of items after a box: only a space or a kept penalty starts one
     go :: Int -> IntSet.IntSet -> [Item] -> IntSet.IntSet
@@ -1317,38 +1317,6 @@ trailingSpaces' codeSpaces = go 0 IntSet.empty
       | otherwise = foldl' (flip IntSet.insert) acc revRun
     isLineEnd = \case
       Penalty {} : Glue 0 y 0 OtherGlue _ : Penalty _ q NoHyphen : _ -> y == filStretch && q <= negate infPenalty
-      _ -> False
-
-trailingSpaces :: IntSet.IntSet -> [Item] -> IntSet.IntSet
-trailingSpaces codeSpaces = go 0 [] False IntSet.empty
-  where
-    go _ revRun hasSpace acc [] = flush revRun hasSpace acc
-    go !k revRun !hasSpace !acc rest@(x : xs) =
-      let acc' = if isLineEnd rest then flush revRun hasSpace acc else acc
-          sp = isSpace' k x
-          revRun' = if sp || isKept x then k : revRun else revRun
-       in if stops x
-            then go (k + 1) [] False acc' xs
-            else go (k + 1) revRun' (hasSpace || sp) acc' xs
-    flush revRun hasSpace acc
-      | not hasSpace = acc
-      | otherwise = foldl' (flip IntSet.insert) acc revRun
-    isSpace' k x = isWordSpace x || (IntSet.member k codeSpaces && isGlue x)
-    isGlue = \case
-      Glue {} -> True
-      _ -> False
-    stops = \case
-      Box {} -> True
-      Penalty _ p _ -> p <= negate infPenalty
-      _ -> False
-    isKept = \case
-      Penalty _ p NoHyphen -> p >= infPenalty
-      _ -> False
-    isLineEnd = \case
-      Penalty _ p NoHyphen : Glue 0 y 0 OtherGlue _ : Penalty _ q NoHyphen : _ -> p >= infPenalty && y == filStretch && q <= negate infPenalty
-      _ -> False
-    isWordSpace = \case
-      Glue {itemStretch = y} -> y > 0 && y < filStretch
       _ -> False
 
 {- | Where each item ends up after 'normalize', which only inserts items
@@ -1410,7 +1378,7 @@ piecesOf env inl = case inl of
   InlineUnit sp a t ->
     let ulk = ceRestyle env lk inl
         upright = ceVertical env && unitVertical a == UnitUpright
-     in at sp [PBox ulk t (unitBoxKind (unitClass a) upright) (zwToSp (lkSize ulk) (ceUnitAdvance env upright ulk t)) | not (T.null t)]
+     in at sp [PBox ulk t (unitBoxKind (unitClass a) upright) (L.zwToSp (lkSize ulk) (ceUnitAdvance env upright ulk t)) | not (T.null t)]
   VariationGlyph sp base selector _ -> at sp (oneGlyph lk (VariationRequest sp base selector) (T.pack [base, selector]))
   DirectCid sp cid role collection t -> at sp (oneGlyph lk (CidRequest cid role collection) t)
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
@@ -1434,14 +1402,14 @@ piecesOf env inl = case inl of
   Upright sp t ->
     let units = graphemeClusters t
         offsets = scanl (+) 0 (map T.length units)
-        w = zwToSp (lkSize lk) (ceCellRatio env)
+        w = L.zwToSp (lkSize lk) (ceCellRatio env)
         pieces
           | ceVertical env = [((i +), PBox lk u KindUpright w) | (i, u) <- zip offsets units]
           | otherwise = textPiecesWith (Just env) (False, False) lk t
      in literal sp t pieces
   Warichu sp t ->
-    let half = lk {lkSize = zwToSp (lkSize lk) (1 % 2)}
-        measure text = sum [zwToSp (lkSize half) (ceWordAdvance env half u) + tracking half | u <- graphemeClusters text]
+    let half = lk {lkSize = L.zwToSp (lkSize lk) (1 % 2)}
+        measure text = sum [L.zwToSp (lkSize half) (ceWordAdvance env half u) + tracking half | u <- graphemeClusters text]
         (a, b) = splitWarichu measure t
      in at sp [PWarichu lk a b (max (measure a) (measure b)) | not (T.null t)]
   Number sp n style -> at sp (numberPieces env n style)
@@ -1518,7 +1486,7 @@ piecesOf env inl = case inl of
      in at sp [PMathBox lk (MathBoxPicture key w h d) (toSp w)]
   where
     lk = ceLook env
-    toSp = zwToSp (lkSize lk)
+    toSp = L.zwToSp (lkSize lk)
     at sp = map (((ceSizeSource env, sp), const (spanStart sp), const sp),)
     literal sp t ps =
       let indexed = writtenCharacters sp t
@@ -1975,7 +1943,7 @@ strippedPieces env lk (edgeBefore, edgeAfter) shys t
         Just e <- env =
           let (kind, w)
                 | ceVertical e = (KindUpright, lkSize lk)
-                | otherwise = (KindText, zwToSp (lkSize lk) (ceWordAdvance e lk u))
+                | otherwise = (KindText, L.zwToSp (lkSize lk) (ceWordAdvance e lk u))
            in (i, PBox lk u kind w) : go rest
       | c == ' ' =
           let (spaces, remaining) = span (\(_, (v, _), _) -> T.isPrefixOf " " v) rest
@@ -2056,7 +2024,7 @@ boxedPieces env sp b xs =
   let inner = piecesAll env xs
       chars = displayedInlines env xs
       look = fromMaybe (ceLook env) (listToMaybe (mapMaybe (pieceLook . snd) inner))
-      width = zwToSp (ceFontSize env) (ibWidth b)
+      width = L.zwToSp (ceFontSize env) (ibWidth b)
       tcy = ibKind b == BoxTcy && ceVertical env
       boxed = look {lkBox = Just (width, ibInnerTracking b)}
       traced = joinOrigins [(s, t) | Text s t <- universeOf xs] sp
@@ -2177,7 +2145,7 @@ withRubyReading env look =
       size = case roSize (lkRubyOptions look) of
         Nothing -> lkSize reading
         Just (RubySizeAbsolute n) -> n
-        Just (RubySizeRelative r) -> zwToSp (if isScript look then lkNominalSize look else lkSize look) r
+        Just (RubySizeRelative r) -> L.zwToSp (if isScript look then lkNominalSize look else lkSize look) r
    in look {lkRubyReading = Just reading {lkSize = size, lkNominalSize = size}}
 
 {- | The characters of a ruby base, each with its look (golem-layout ADR
@@ -2265,37 +2233,8 @@ withRuby = \case
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
 
 -- | The advance of a character in a look, in sp.
-trial1, trial2, trial3, trial4 :: Bool
-trial1 = irTrial 1
-trial2 = irTrial 2
-trial3 = irTrial 3
-trial4 = irTrial 4
-{-# NOINLINE trial1 #-}
-{-# NOINLINE trial2 #-}
-{-# NOINLINE trial3 #-}
-{-# NOINLINE trial4 #-}
-
--- | 'L.zwToSp' without the reduction of the product: the ratio is rounded half to even from its numerator and denominator.
-zwToSp :: Sp -> Rational -> Sp
-zwToSp size r
-  | trial4 = zwFast size r
-  | otherwise = L.zwToSp size r
-
-zwFast :: Sp -> Rational -> Sp
-zwFast (Sp size) r
-  | d == 1 = Sp n
-  | otherwise =
-      let (q, m) = n `divMod` d
-       in Sp $ case compare (2 * m) d of
-            LT -> q
-            GT -> q + 1
-            EQ -> if even q then q else q + 1
-  where
-    d = denominator r
-    n = numerator r * size
-
 advance :: ComposeEnv -> Look -> Char -> Sp
-advance env lk c = zwToSp (lkSize lk) (ceCellRatio env * ceAdvance env lk c)
+advance env lk c = L.zwToSp (lkSize lk) (ceCellRatio env * ceAdvance env lk c)
 
 -- | The tracking of a look in sp: lkTracking thousandths of its size (docs/adr/0020).
 tracking :: Look -> Sp
@@ -2316,7 +2255,7 @@ kernPairs env = \case
       bcLook p == bcLook c,
       lkKerning (bcLook p) == KernMetrics,
       not (lkCode (bcLook p)) ->
-        let k = zwToSp (lkSize (bcLook p)) (ceKern env (bcLook p) a b)
+        let k = L.zwToSp (lkSize (bcLook p)) (ceKern env (bcLook p) a b)
          in Box (w + k) p {bcEdgeEnd = bcEdgeEnd p - k} : kernPairs env rest
   x : rest -> x : kernPairs env rest
   [] -> []
@@ -2351,7 +2290,7 @@ punctuation.
 narrowPunctuation :: CharClass -> Sp -> Sp -> Maybe (Sp, Sp)
 narrowPunctuation cls size a
   | (pre, post) /= (0, 0) && a < size =
-      let w = max a (size - zwToSp size (pre + post))
+      let w = max a (size - L.zwToSp size (pre + post))
           off = case cls of
             Opening -> w - a
             MiddleDot -> Sp ((unSp w - unSp a) `div` 2)
@@ -2398,11 +2337,11 @@ baseAdvances env lk looks base =
   where
     -- a base character and its combining characters, shaped together (golem-driver ADR 0036)
     unit l u
-      | Just CidRequest {} <- lkInlineGlyph l = zwToSp (lkSize l) (ceWordAdvance env l u)
+      | Just CidRequest {} <- lkInlineGlyph l = L.zwToSp (lkSize l) (ceWordAdvance env l u)
       | ceVertical env, isEmojiCluster u, usesUnicodeFont (Just env) l u = lkSize l
       | otherwise = case T.unpack u of
           [c] -> advance env l c
-          _ -> zwToSp (lkSize l) (ceWordAdvance env l u)
+          _ -> L.zwToSp (lkSize l) (ceWordAdvance env l u)
 
 -- | Recover the positioned base units and the look of each one.
 rubyBaseUnits :: Look -> [Look] -> Text -> [(Text, Look)]
@@ -2491,10 +2430,10 @@ scriptRanges env = go
       PLocator lk label delimiter value after inner -> PLocator (set lk) label delimiter value after inner
       PSpace lk held n -> PSpace (set lk) held n
       PBox lk t kind w -> PBox (set lk) t kind (if w == lkSize lk then lkSize (set lk) else w)
-      PMathBox lk mb@(MathBoxPicture _ w _ _) _ -> PMathBox (set lk) mb (zwToSp (lkSize (set lk)) w)
+      PMathBox lk mb@(MathBoxPicture _ w _ _) _ -> PMathBox (set lk) mb (L.zwToSp (lkSize (set lk)) w)
       PMathBox lk mb w -> PMathBox (set lk) mb (if w == lkSize lk then lkSize (set lk) else w)
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
-      PWarichu lk a b w -> PWarichu (set lk) a b (zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))
+      PWarichu lk a b w -> PWarichu (set lk) a b (L.zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))
       PAki lk a -> PAki (set lk) a
       PKern lk q -> PKern (set lk) q
       PCode lk t ps pe -> PCode (set lk) t ps pe
@@ -2526,7 +2465,7 @@ readingAdvances env lk = maybe [] reading
       | ceVertical env, isEmojiCluster u, usesUnicodeFont (Just env) r u = lkSize r
       | otherwise = case T.unpack u of
           [c] -> advance env r c
-          _ -> zwToSp (lkSize r) (ceCellRatio env * ceWordAdvance env r u)
+          _ -> L.zwToSp (lkSize r) (ceCellRatio env * ceWordAdvance env r u)
 
 {- | The items of a piece between its neighbours, given whether the boxes
 of a Latin word right before it have a character before a run of hyphens
@@ -2541,17 +2480,17 @@ itemsFor env lead prev p next = case p of
         (pre, post) = punctSpace cls
         -- with variation selectors: shaped together with them
         full
-          | Just CidRequest {} <- lkInlineGlyph lk = zwToSp fs (ceWordAdvance env lk (T.cons c vs))
+          | Just CidRequest {} <- lkInlineGlyph lk = L.zwToSp fs (ceWordAdvance env lk (T.cons c vs))
           | T.null vs = advance env lk c
-          | otherwise = zwToSp fs (ceCellRatio env * ceWordAdvance env lk (T.cons c vs))
+          | otherwise = L.zwToSp fs (ceCellRatio env * ceWordAdvance env lk (T.cons c vs))
         -- a glyph narrower than full width takes a box of max a (1zw - aki) (docs/adr/0302)
-        w = maybe (full - zwToSp fs (pre + post)) fst (narrowPunctuation cls fs full)
+        w = maybe (full - L.zwToSp fs (pre + post)) fst (narrowPunctuation cls fs full)
         -- tracking after the character, given back at the line end (docs/adr/0020)
         t = tracking lk
         originalFull
           | Just CidRequest {} <- lkInlineGlyph lk = full
-          | T.null vs = zwToSp fs (ceAdvance env lk c)
-          | otherwise = zwToSp fs (ceWordAdvance env lk (T.cons c vs))
+          | T.null vs = L.zwToSp fs (ceAdvance env lk c)
+          | otherwise = L.zwToSp fs (ceWordAdvance env lk (T.cons c vs))
         cellEnd = originalFull - full
         -- kenten on characters other than punctuation and separators (golem-driver ADR 0019)
         tag
@@ -2569,7 +2508,7 @@ itemsFor env lead prev p next = case p of
     where
       -- a word outside a span that a character of both scripts joined is set in the Latin font (root ADR 0628)
       latinWord = isNothing (lkLang look) && T.any (\c -> isJoinerCharacter c && not (latinWordChar look c)) word
-      lk = if trial3 && lkLatinWord look == latinWord then look else look {lkLatinWord = latinWord}
+      lk = if lkLatinWord look == latinWord then look else look {lkLatinWord = latinWord}
   PSpace lk held count ->
     let sw = advance env lk ' '
         outlined = isJust (lkOutline lk)
@@ -2621,7 +2560,7 @@ itemsFor env lead prev p next = case p of
                     room
                       | isKanaClass cls = Sp (unSp (advance env lk' c) `div` 2)
                       | Just (punctWidth, offset) <- narrowPunctuation cls (lkSize lk') (advance env lk' c) = if before then punctWidth - offset - advance env lk' c else offset
-                      | otherwise = zwToSp (lkSize lk') (if before then post else pre)
+                      | otherwise = L.zwToSp (lkSize lk') (if before then post else pre)
                  in min (rsOverhang style) room
           Just (PRuby lk' _ b ls Nothing) -> case (if before then reverse else id) (rubyBaseUnits lk' ls b) of
             (u, lc) : _ | Just (c, _) <- T.uncons u, isKanaClass (charClass c) -> min (rsOverhang style) (Sp (unSp (advance env lc c) `div` 2))
@@ -2653,23 +2592,23 @@ itemsFor env lead prev p next = case p of
   -- zw is the size of the type at its place; an empty box: no break between it and a neighbouring box (golem-layout ADR 0012)
   PAki lk a ->
     let w = case a of
-          AkiZw r -> zwToSp (lkSize lk) r
+          AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
      in [Box w (BoxContent "" False 0 0 (fromEnum KindAki) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   PKern lk q ->
-    [Box (zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing Nothing)]
+    [Box (L.zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing Nothing)]
   -- root ADR 0491
   PFill _ -> [fillGlue]
   PHide lk amount ->
     let w = case amount of
-          AkiZw r -> zwToSp (lkSize lk) r
+          AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
      in [Box w (BoxContent "" False 0 0 (fromEnum KindHide) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   {- the start of the phrase of a [distribute], an empty box that keeps its
-  width, zw the size of the type there; 'layDistributes' lays the phrase -}
+  width, zw the size of the type there; 'layPhrases lays the phrase -}
   PDistributeStart lk a ->
     let w = case a of
-          AkiZw r -> zwToSp (lkSize lk) r
+          AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
      in [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeStart) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing (Just (w, [])) Nothing)]
   PDistributeEnd -> [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeEnd) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
@@ -2724,7 +2663,7 @@ markLayout env lk parts ps pe =
       txt = markPartsText parts
       units
         | ceVertical env = concatMap vertical parts
-        | otherwise = [(KindText, txt, zwToSp m (ceWordAdvance env lk txt), T.length txt)]
+        | otherwise = [(KindText, txt, L.zwToSp m (ceWordAdvance env lk txt), T.length txt)]
       vertical = \case
         MarkTcy t -> [(KindTcy, t, m, 1)]
         MarkText t -> concatMap units' (groupBy (\a b -> latin a == latin b) (clusters t))
@@ -2732,11 +2671,11 @@ markLayout env lk parts ps pe =
         MarkFlat t -> [(KindFlat, u, Sp (unSp (advanceOf u) `div` 2), T.length u) | u <- clusters t]
       -- a run of Latin text is turned as one; each other character stands in its own box
       units' us@(u : _)
-        | latin u = let run = T.concat us in [(KindRotated, run, zwToSp m (ceWordAdvance env lk run), T.length run)]
+        | latin u = let run = T.concat us in [(KindRotated, run, L.zwToSp m (ceWordAdvance env lk run), T.length run)]
       units' us = [(KindText, u, advanceOf u, T.length u) | u <- us]
       advanceOf u = case T.unpack u of
         [c] -> advance env lk c
-        _ -> zwToSp m (ceWordAdvance env lk u)
+        _ -> L.zwToSp m (ceWordAdvance env lk u)
       latin u = maybe False (isLatinClass . lookClass lk . fst) (T.uncons u)
       chars = sum [k | (_, _, _, k) <- units]
       -- each unit after the one before it and the tracking of that one's characters
@@ -2863,7 +2802,7 @@ codeItems env lk run padStart padEnd =
           | emoji && ceVertical env = (KindUpright, lkSize lk)
           | ceVertical env && latin = (KindRotated, measured)
           | otherwise = (KindText, measured)
-        measured = zwToSp (lkSize lk) (ceWordAdvance env lk seg)
+        measured = L.zwToSp (lkSize lk) (ceWordAdvance env lk seg)
         ps = if i == 0 then padStart else 0
         pe = if i == lastIx then padEnd else 0
   ]
@@ -3054,16 +2993,16 @@ wordItems env lk lead word shys joinedShys =
       tr = tracking lk
       -- the tracking after each character, given back at the line end (docs/adr/0020)
       box (k, t) =
-        let w = zwToSp (lkSize lk) (ceWordAdvance env lk t)
+        let w = L.zwToSp (lkSize lk) (ceWordAdvance env lk t)
             ps = maybe 0 (min w . protIn t fst . fst) (T.uncons t)
             pe = maybe 0 (min w . protIn t snd . snd) (T.unsnoc t)
             end = k + T.length t
-            boxLook = if trial3 && null (lkOutlineRanges lk) then lk else lk {lkOutlineRanges = [(max k lo - k, min end hi - k, sp) | (lo, hi, sp) <- lkOutlineRanges lk, lo < end, k < hi]}
+            boxLook = if null (lkOutlineRanges lk) then lk else lk {lkOutlineRanges = [(max k lo - k, min end hi - k, sp) | (lo, hi, sp) <- lkOutlineRanges lk, lo < end, k < hi]}
          in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag boxLook 0 (negate tr) [] 0 0 (sliceBoxSource (ceBoxSource env) word k t) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing Nothing)
       -- the advance of the character at the line end, without tracking, by its ratio (golem-layout ADR 0014)
       protAt pick c = if ceProtrusion env then Sp (unSp (advance env lk c) * pick (protrusionRatio c) `div` 1000) else 0
       -- that of a character at an end of a box, in the font of the box (docs/adr/0222)
-      protIn t pick c = if ceProtrusion env then Sp (unSp (zwToSp (lkSize lk) (ceWordCharAdvance env lk t c)) * pick (protrusionRatio c) `div` 1000) else 0
+      protIn t pick c = if ceProtrusion env then Sp (unSp (L.zwToSp (lkSize lk) (ceWordCharAdvance env lk t c)) * pick (protrusionRatio c) `div` 1000) else 0
       withPens pen = concat . zipWith (\i x -> (if i > (0 :: Int) then pen else []) <> x) [0 ..]
       -- each box with the index of its first character in the word (docs/adr ADR 0195)
       indexed = snd (mapAccumL (\k (pen, ts) -> let (k', ixs) = mapAccumL (\k0 t -> (k0 + T.length t, (k0, t))) k ts in (k', (pen, ixs))) 0 elements)
@@ -3333,433 +3272,6 @@ data Before e
   | -- | The preceding text and its following manual boundary (root ADR 0551).
     AfterKern !e !(Maybe Text)
 
-{- | (before irTrial 1) Inserts break opportunities and spacing between neighbouring boxes:
-no break where a prohibition applies (golem-layout ADR 0002), and the
-spacing of the aki set of the paragraph (docs/adr ADR 0019). The spaces
-of the line start and the line end are the edges of the boxes. An [aki]
-is an empty box between its neighbours: the set adds no space there, and
-it has no edges (golem-layout ADR 0012). The indices given are those of
-the glue of the spaces of inline code among the items (golem-layout ADR
-0038).
--}
-normalizeOld :: ComposeEnv -> IntSet.IntSet -> [Item] -> [Item]
-normalizeOld env codeSpaces its0 = go (0 :: Int) AtStart True its0
-  where
-    set = ceAkiSet env
-    go _ _ _ [] = []
-    go k before first (x : rest) = case x of
-      -- an [aki]: no spacing around it, no edges; the paragraph's first character is still to come
-      Box _ c | boxKind c == KindAki -> x : go (k + 1) AfterAki first rest
-      Box _ marker | isKernBox marker ->
-        case before of
-          AfterBox prev _ joined -> x : go (k + 1) (AfterKern prev joined) first rest
-          -- A duplicate has already been diagnosed; only the first counts.
-          _ -> Box 0 marker : go (k + 1) before first rest
-      -- a [fill]: no spacing around it, as an [aki] (root ADR 0491)
-      Glue {itemKind = FillGlue} -> x : go (k + 1) AfterAki first rest
-      {- the phrase of a [distribute] (root ADR 0491): from outside one
-      Japanese character with no spacing of the aki set before or after it,
-      a break before and after it where one may be between it and an
-      ideograph; the phrase spaced on its own, as no start of a paragraph -}
-      Box _ c
-        | boxKind c == KindDistributeStart ->
-            let (inner, more) = phraseOf (0 :: Int) [] rest
-                broken = case outside before of
-                  Just p -> [Penalty 0 0 NoHyphen | not (prohibitedAcross False p (ideograph c) Nothing)]
-                  Nothing -> []
-                k' = k + 1 + length inner
-             in broken <> [x] <> go (k + 1) AfterAki False inner <> case more of
-                  e : after -> e : go (k' + 1) (AfterDistribute c) False after
-                  [] -> []
-      {- a note mark joins the box before it (golem-driver ADR 0018): no
-      break and no spacing before it, and the spacing of the pair around
-      it after it; it has no edges. So does each box of a range of
-      superscript or subscript (docs/adr/0269): no break and no spacing
-      before it and inside it, and after it those of the pair around it -}
-      Box w c
-        | boxKind c == KindNoteMark || isScript (bcLook c) ->
-            let before' = case before of
-                  AtStart -> AfterStartMark
-                  -- the boxes of a Latin word are no longer next to each other
-                  AfterBox p b _ -> AfterBox p b Nothing
-                  other -> other
-             in Penalty 0 infPenalty NoHyphen : Box w c {bcEdgeStart = 0, bcEdgeEnd = 0} : go (k + 1) before' first rest
-      Box w c ->
-        let spacing = case before of
-              -- inside code: a break after a slash, no spacing (golem-driver ADR 0017)
-              -- inside a URL: a break after the characters of url.sty's breaks (golem-layout ADR 0018)
-              AfterBox p _ _ | lkUrl (bcLook p) && lkUrl (bcLook c) -> [Penalty 0 n NoHyphen | Just n <- [urlBreakAfter (bcText p)]]
-              {- inside code: also a break of 100 after a run of low lines, but
-              the first of the run, a box of low lines alone with no box before
-              it (golem-layout ADR 0031) -}
-              {- inside code, where a Japanese character is on either side: a
-              break where no prohibition applies, of 100 after a low line and
-              0 otherwise, the only one there (golem-layout ADR 0034) -}
-              AfterBox p _ _
-                | codeOnly p && codeOnly c && japaneseAt (lastClass p) (firstClass c) ->
-                    [codeBreak p (if "_" `T.isSuffixOf` baseOf p then 100 else 0) | not (prohibitedAcross True p c next)]
-              {- inside code: also a break of 100 after a run of hyphen-minus
-              signs and full stops between two Latin characters, but where a
-              slash, a low line or two digits are beside it (golem-layout ADR
-              0045); 'codeItems' cuts the boxes there -}
-              AfterBox p afterBox _
-                | breaksAsCode (bcLook p) && breaksAsCode (bcLook c) ->
-                    [codeBreak p 0 | "/" `T.isSuffixOf` bcText p]
-                      <> [codeBreak p 100 | "_" `T.isSuffixOf` baseOf p, afterBox || T.any (/= '_') (baseOf p)]
-                      <> [codeBreak p 100 | codeOnly p && codeOnly c, afterStops p c]
-              {- two boxes of a Latin word next to each other: the break of an
-              explicit hyphen where the word joined breaks there, nothing
-              otherwise (docs/adr ADR 0280) -}
-              AfterBox p _ (Just joined) | bcExpandable c -> joinedBreak p c next joined
-              AfterBox p _ _ -> between (IntSet.member k asciiKept) p c next
-              AfterKern p joined ->
-                let gaps = case joined of
-                      Just _ | bcExpandable c -> []
-                      _ -> [g | g@Glue {} <- between False p c next]
-                 in Penalty 0 infPenalty NoHyphen : gaps
-              AtStart -> leading c
-              -- the space of the paragraph start, after the mark: no break there
-              AfterStartMark -> case leading c of
-                [] -> []
-                l -> Penalty 0 infPenalty NoHyphen : l
-              AfterAki -> []
-              AfterDistribute d -> [Penalty 0 0 NoHyphen | not (prohibitedAcross False (ideograph d) c next)]
-            next = wordAfter c rest
-            joined' = case before of
-              AfterBox _ _ (Just j) | bcExpandable c -> Just (j <> bcText c)
-              AfterKern _ (Just j) | bcExpandable c -> Just (j <> bcText c)
-              _ -> if bcExpandable c then Just (bcText c) else Nothing
-         in spacing <> [Box w (withEdges first c)] <> go (k + 1) (AfterBox c (isBoxBefore before) joined') False rest
-      {- a space between words: no break at it where the character after it
-      may not start a line or the one before it may not end one; its width
-      and the spacing after it as before (golem-layout ADR 0028); a space
-      of inline code likewise, which still neither stretches nor shrinks
-      (golem-layout ADR 0038) -}
-      Glue {}
-        | wordSpace x || IntSet.member k codeSpaces,
-          AfterBox p _ _ <- before,
-          Just (c, more) <- nextBox rest,
-          prohibitedAcross False p c (wordAfter c more) || IntSet.member k asciiSpaceKept ->
-            Penalty 0 infPenalty NoHyphen : x : go (k + 1) AtStart first rest
-      -- a break after a written hyphen or dash: none where a prohibition applies across it (golem-layout ADR 0028)
-      Penalty _ _ ExplicitHyphen
-        | AfterBox p _ _ <- before,
-          Box _ c : more <- rest,
-          prohibitedAcross True p c (wordAfter c more) ->
-            go (k + 1) AtStart first rest
-      _ -> x : go (k + 1) AtStart first rest
-    isBoxBefore = \case
-      AfterBox {} -> True
-      AfterKern {} -> True
-      _ -> False
-    -- the box before, the phrase of a [distribute] one ideograph (root ADR 0491)
-    outside = \case
-      AfterBox p _ _ -> Just p
-      AfterDistribute d -> Just (ideograph d)
-      _ -> Nothing
-    ideograph c = c {bcText = "\x6F22", bcTag = fromEnum KindText}
-    -- the items of a phrase up to its end, a phrase inside it whole, and the end with what follows it
-    phraseOf depth acc = \case
-      [] -> (reverse acc, [])
-      xs@(y@(Box _ d) : ys)
-        | boxKind d == KindDistributeEnd, depth == 0 -> (reverse acc, xs)
-        | boxKind d == KindDistributeEnd -> phraseOf (depth - 1) (y : acc) ys
-        | boxKind d == KindDistributeStart -> phraseOf (depth + 1) (y : acc) ys
-      y : ys -> phraseOf depth (y : acc) ys
-    {- between two boxes of a Latin word next to each other, the characters
-    of the word up to the first of them given (docs/adr ADR 0280): a
-    break of an explicit hyphen where 'explicitParts' cuts the word they
-    make, with the rules of one in a word (golem-layout ADR 0008, golem-layout
-    ADR 0028); nothing elsewhere, no spacing -}
-    joinedBreak p c next joined =
-      let explicitP = ceExplicitHyphenPenalty env
-          word = joined <> bcText c
-          cuts = scanl (+) 0 (map T.length (explicitParts word))
-       in [ Penalty 0 explicitP ExplicitHyphen
-          | T.length joined `elem` cuts,
-            explicitP < infPenalty,
-            not (prohibitedAcross True p c next)
-          ]
-    -- a box of code, not of a URL (golem-layout ADR 0034)
-    codeOnly b = lkCode (bcLook b) && not (lkUrl (bcLook b))
-    -- a box of code that ends with a run of hyphen-minus signs and full stops after a character, before one code breaks after the run at (golem-layout ADR 0045)
-    afterStops p c =
-      let stops = T.takeWhileEnd isCodeStop (baseOf p)
-          body = T.dropWhileEnd isCodeStop (baseOf p)
-       in not (T.null stops) && case (T.unsnoc body, T.uncons (baseOf c)) of
-            (Just (_, x), Just (y, _)) -> stopBreaksBetween (bcLook p) x y
-            _ -> False
-    japaneseAt a b = maybe False (not . isLatinClass) a || maybe False (not . isLatinClass) b
-    {- a break inside code other than at a space: in code, as wide as the
-    wrap mark of the box before it, which the line ends with when it
-    breaks there (golem-layout ADR 0034) -}
-    codeBreak p n
-      | codeOnly p, let m = lkWrapMark (bcLook p), not (T.null m) = Penalty (wrapMarkWidth (bcLook p) m) n (WrapMark m)
-      | otherwise = Penalty 0 n NoHyphen
-    {- the width of the wrap mark, 3/5 of the size of the code: the square
-    of the shape of the default mark, or the advance of the text of another
-    at that size (golem-layout ADR 0042) -}
-    wrapMarkWidth lk m
-      | m == shapedWrapMark = wrapMarkSize (lkSize lk)
-      | otherwise = zwToSp (wrapMarkSize (lkSize lk)) (ceWordAdvance env lk m)
-    -- the glue of a space between words: it stretches, but not as the glue that fills the last line; a space of code does not
-    wordSpace = \case
-      Glue {itemStretch = y} -> y > 0 && y < filStretch
-      _ -> False
-    -- the box after the spaces, if a box of text comes next
-    nextBox = \case
-      g : more | wordSpace g -> nextBox more
-      Box _ c : more | boxKind c `notElem` [KindAki, KindNoteMark] -> Just (c, more)
-      _ -> Nothing
-    {- the box of a Latin word right after a box of one, with no item
-    between them: the next box of the joined word (docs/adr ADR 0280) -}
-    wordAfter c = \case
-      Box _ marker : rest | isKernBox marker -> wordAfter c rest
-      Box _ d : _ | bcExpandable c && bcExpandable d && not (isScript (bcLook d)) -> Just d
-      _ -> Nothing
-    {- the prohibitions across a space or a written hyphen: the line start
-    and the line end, and two inseparable characters across a written
-    hyphen only; not the rule that keeps two Latin words together -}
-    prohibitedAcross hyphen p c next =
-      let pk = breakClass lastChar lastClass p
-          ck = startClass c next
-       in startProhibited c ck
-            || endProhibited p pk
-            || (hyphen && pk == Just Inseparable && ck == Just Inseparable)
-    {- the line-start and line-end prohibitions of the classes, with the
-    named kinsoku set of the paragraph (root ADR 0675): a grapheme it
-    removes is allowed, one it adds is prohibited, matched in the text as
-    written; a ruby and a tate-chu-yoko are matched by their classes only -}
-    startProhibited c = kinsokuSetAdjusted ksStartAdd ksStartRemove (firstCluster c) . maybe False (lineStartProhibited (ceKinsokuStrict env))
-    endProhibited p = kinsokuSetAdjusted ksEndAdd ksEndRemove (lastCluster p) . maybe False lineEndProhibited
-    kinsokuSetAdjusted add remove cluster byClass = case cluster of
-      Just g
-        | g `elem` add (ceKinsokuSet env) -> True
-        | g `elem` remove (ceKinsokuSet env) -> False
-      _ -> byClass
-    edgeText c = if boxKind c `elem` [KindTcy, KindFit] || isRuby c then [] else graphemeClusters (bcText c)
-    firstCluster = listToMaybe . edgeText
-    lastCluster = listToMaybe . reverse . edgeText
-    sizeOf = lkSize . bcLook
-    -- the glue of an aki, of its kind, in the size its amounts are of (docs/adr/0278)
-    glueOf kind base (A.Aki n o m) =
-      let sp = zwToSp base
-       in [Glue (sp o) (sp m - sp o) (sp o - sp n) kind base]
-    -- the space before the first box of a paragraph, in the box's size
-    leading c = case akiFirst c of
-      Just b | a <- akiBetween set AkiParagraphStart (AkiChar b), a /= noAki -> glueOf ParagraphStartGlue (sizeOf c) a
-      _ -> []
-    -- the line start (but not the paragraph start) and the line end are fixed, in the box's size
-    withEdges first c = case (akiFirst c, akiLast c) of
-      (Just f, Just l) ->
-        let edge a = zwToSp (sizeOf c) (A.akiOptimum a)
-         in c
-              { bcEdgeStart = bcEdgeStart c + (if first then 0 else edge (akiBetween set AkiLineStart (AkiChar f))),
-                bcEdgeEnd = bcEdgeEnd c + edge (akiBetween set (AkiChar l) AkiLineEnd)
-              }
-      _ -> c
-    -- Use a non-numeric ideograph only for the outside of a tcy box
-    -- (root ADR 0479). Its stored/drawn text stays intact. This keeps
-    -- outer kinsoku and number-unit rules without leaking inner characters.
-    -- Other edges come from base characters without combining characters.
-    baseOf = baseText . bcText
-    firstChar c
-      | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
-      | Just ch <- unitClassChar c = Just ch
-      | isEmojiBox c = Just '漢'
-      | boxKind c == KindMath = Just 'A'
-      | otherwise = case T.uncons (baseOf c) of
-          Just (ch, _) | not (isRuby c) -> Just ch
-          _ -> Nothing
-    lastChar c
-      | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
-      | Just ch <- unitClassChar c = Just ch
-      | isEmojiBox c = Just '漢'
-      | boxKind c == KindMath = Just 'A'
-      | otherwise = case T.unsnoc (baseOf c) of
-          Just (_, ch) | not (isRuby c) -> Just ch
-          _ -> Nothing
-    {- a unit is one ideograph or one Latin letter from outside (root ADR
-    0602): its own characters give no class, no kinsoku and no aki -}
-    unitClassChar c = case boxKind c of
-      k | k `elem` [KindUnitIdeograph, KindUnitUprightIdeograph] -> Just '漢'
-      k | k `elem` [KindUnitWestern, KindUnitUprightWestern] -> Just 'A'
-      _ -> Nothing
-    isUnit c = isJust (unitClassChar c)
-    {- an emoji box, an emoji cluster that matches a rule of unicode-fonts
-    (root ADR 0549), is an ideograph from outside whatever its characters
-    (root ADR 0622): a keycap or ©️ takes the aki and the kinsoku of an
-    ideograph at its place -}
-    isEmojiBox c =
-      boxKind c `elem` [KindText, KindUpright]
-        && isEmojiCluster (bcText c)
-        && usesUnicodeFont (Just env) (bcLook c) (bcText c)
-    firstClass c = lookClass (bcLook c) <$> firstChar c
-    lastClass c = lookClass (bcLook c) <$> lastChar c
-    {- a character of both scripts in a Latin span (docs/adr ADR 0187): no
-    aki beside it, and the line breaks beside it as beside the Japanese
-    character, by the kinsoku of its Japanese class (docs/adr/0211) -}
-    latinDual c = \case
-      Just ch -> isDualCharacter ch && maybe False (not . spanIsJapanese) (lkLang (bcLook c))
-      Nothing -> False
-    breakClass edge cls c = if latinDual c (edge c) then dualJapaneseClass <$> edge c else cls c
-    {- the class of the first character of a box for kinsoku: an apostrophe
-    at the start of a Latin word, U+2019 with a letter or a digit after it
-    in the joined word (its combining characters left out), is Latin, in
-    no span and in a Latin one alike (golem-layout ADR 0030, docs/adr ADR
-    0283); after a box of the apostrophe alone, the next character is the
-    first of the box of the word after it given -}
-    startClass c next
-      | bcExpandable c,
-        Just ('\x2019', more) <- T.uncons (baseOf c),
-        Just (n, _) <- T.uncons more <|> (next >>= T.uncons . baseOf),
-        isLetter n || generalCategory n == DecimalNumber =
-          Just Western
-      | otherwise = breakClass firstChar firstClass c
-    isRuby c = boxKind c `elem` [KindRuby, KindGroupRuby]
-    -- a Latin word is Latin text at both ends, quotation marks and dashes included
-    akiFirst c = if bcExpandable c then Just Western else firstClass c
-    akiLast c = if bcExpandable c then Just Western else lastClass c
-    isPunct k = k `elem` [Opening, Closing, FullStop, Comma, MiddleDot]
-    {- the kind of the aki between two classes (docs/adr/0278): the first of
-    middle dots, brackets, commas, full stops, Japanese and Latin, and
-    other Japanese characters that it is -}
-    akiKind a b
-      | a == MiddleDot || b == MiddleDot = MiddleDotGlue
-      | a == Closing || b == Opening = BracketsGlue
-      | a == Comma = CommaGlue
-      | a == FullStop = FullStopGlue
-      | isLatinClass a /= isLatinClass b = JapaneseWesternGlue
-      | otherwise = BetweenCharactersGlue
-    {- the items before which no break is, by the bracket kinsoku of an
-    ASCII bracket beside Japanese text (root ADR 0650): a box right after a
-    box that ends with an ASCII opening bracket whose character before it,
-    in its box or at the end of the box right before it, is Japanese, and a
-    box that starts with an ASCII closing bracket whose character after it
-    is Japanese, right before a box. Not a bracket of code or of a URL;
-    a bracket inside a Latin word has a Latin character beside it -}
-    asciiKept =
-      IntSet.fromList
-        [ k
-        | (k, before2, Just (Box _ p), Box _ c, after) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (map Just (drop 1 its0) <> [Nothing]),
-          asciiOpening before2 p || asciiClosing c after
-        ]
-    {- the glue of the spaces across which no break is, by the same
-    kinsoku (root ADR 0650, golem-layout ADR 0028): a space right after a
-    box that ends with such an opening bracket, and a space before such a
-    closing bracket with only spaces between -}
-    asciiSpaceKept =
-      IntSet.fromList
-        [ k
-        | (k, before2, before1, Glue {}, rest) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (drop 1 (tails its0)),
-          maybe False (\case Box _ p -> asciiOpening before2 p; _ -> False) before1 || closingAfterSpaces rest
-        ]
-    closingAfterSpaces = \case
-      Glue {} : more -> closingAfterSpaces more
-      Box _ c : more -> asciiClosing c (listToMaybe more)
-      _ -> False
-    asciiOpening before2 p = case T.unsnoc (baseOf p) of
-      Just (body, ch)
-        | ch `elem` ("([{" :: String),
-          lastChar p == Just ch,
-          not (breaksAsCode (bcLook p)) ->
-            japanese (classBefore before2 p body)
-      _ -> False
-    classBefore before2 p body = case (T.unsnoc body, before2) of
-      (Just (_, b), _) -> Just (lookClass (bcLook p) b)
-      (Nothing, Just (Box _ q)) -> lastClass q
-      _ -> Nothing
-    asciiClosing c after = case T.uncons (baseOf c) of
-      Just (ch, rest)
-        | ch `elem` (")]}" :: String),
-          firstChar c == Just ch,
-          not (breaksAsCode (bcLook c)) ->
-            japanese (classAfter c rest after)
-      _ -> False
-    classAfter c rest after = case (T.uncons rest, after) of
-      (Just (b, _), _) -> Just (lookClass (bcLook c) b)
-      (Nothing, Just (Box _ d)) -> firstClass d
-      _ -> Nothing
-    japanese = maybe False (not . isLatinClass)
-    between asciiBracket p c next =
-      let pc = lastClass p
-          cc = firstClass c
-          pk = breakClass lastChar lastClass p
-          ck = startClass c next
-          inseparable = pk == Just Inseparable && ck == Just Inseparable
-          noBreak =
-            startProhibited c ck
-              || endProhibited p pk
-              || inseparable
-              || asciiBracket
-              || (maybe False isLatinClass pc && maybe False isLatinClass cc && bcExpandable p && bcExpandable c)
-              -- a Latin unit next to Latin text is one word with it (root ADR 0602)
-              || (maybe False isLatinClass pc && maybe False isLatinClass cc && (isUnit p || isUnit c))
-          noAkiHere = latinDual p (lastChar p) || latinDual c (firstChar c)
-          {- the pairs of JLReq 3.1.10 (golem-layout ADR 0049): two Arabic
-          digits in horizontal writing, a prefixed abbreviation and a
-          numeral, a numeral and a postfixed abbreviation; not between two
-          boxes of code or of a URL, nor at the edge of a ruby. The break
-          is taken out as an infinite penalty -}
-          pairKept =
-            not (breaksAsCode (bcLook p) && breaksAsCode (bcLook c)) && case (lastChar p, firstChar c) of
-              (Just a, Just b) ->
-                (not (ceVertical env) && isArabicDigit a && isArabicDigit b)
-                  || (isPrefixedAbbreviation a && isNumeral b)
-                  || (isNumeral a && isPostfixedAbbreviation b)
-                  || refNumberKept
-              _ -> False
-          {- the number of a [ref-number] and an ideograph right before it
-          (root ADR 0653): the first box of the number after a box that is
-          not of it, whose last character is of the class ideograph (JLReq
-          cl-19) -}
-          refNumberKept = lkRefNumber (bcLook c) && not (lkRefNumber (bcLook p)) && lastClass p == Just Ideograph
-          {- a number and its unit (docs/adr/0275): an Arabic digit and a
-          kana or a kanji after it, not between two boxes of code or of a
-          URL, nor at the edge of a ruby, in vertical writing too; a box of
-          code next to one of prose is not excluded, the same boundary as
-          pairKept (docs/adr/0282) -}
-          numberUnit =
-            not (breaksAsCode (bcLook p) && breaksAsCode (bcLook c)) && case (lastChar p, firstChar c) of
-              (Just a, Just b) -> isArabicDigit a && lookClass (bcLook c) b `elem` [Kana, Ideograph]
-              _ -> False
-          {- the penalty of the break: none where a prohibition or a pair of
-          golem-layout ADR 0049 keeps it, number-unit-penalty before a unit,
-          put before the glue, which is then no break -}
-          kept
-            | noBreak || pairKept = Just infPenalty
-            | numberUnit = Just (min infPenalty (ceNumberUnitPenalty env))
-            | otherwise = Nothing
-          candidate = fromMaybe 0 kept
-          pen = [Penalty 0 n NoHyphen | Just n <- [kept]]
-          -- a ruby is an ideograph next to punctuation, so that the punctuation keeps its space
-          classes = case (akiLast p, akiFirst c) of
-            (Nothing, Just b) | isPunct b -> Just (Ideograph, b)
-            (Just a, Nothing) | isPunct a -> Just (a, Ideograph)
-            (Just a, Just b) -> Just (a, b)
-            _ -> Nothing
-          -- zw: the punctuation's size, the larger of two, or the paragraph's
-          base a b
-            | isPunct a && isPunct b = max (sizeOf p) (sizeOf c)
-            | isPunct a = sizeOf p
-            | isPunct b = sizeOf c
-            | otherwise = ceFontSize env
-       in case classes of
-            Just (a, b)
-              | not noAkiHere,
-                aki <- akiBetween set (AkiChar a) (AkiChar b),
-                aki /= noAki ->
-                  {- the adjustment of a line widens neither two
-                  inseparable characters nor a pair of golem-layout ADR
-                  0049, in every set (root ADR 0362): the width and the
-                  shrink of the set are kept, the stretch is 0 -}
-                  let adjusted
-                        | inseparable || pairKept = aki {A.akiMaximum = A.akiOptimum aki}
-                        | otherwise = aki
-                   in pen <> glueOf (akiKind a b) (base a b) adjusted
-            Just _ -> [Penalty 0 candidate NoHyphen | not noBreak]
-            Nothing -> if noBreak then [] else [Penalty 0 candidate NoHyphen | not (bcExpandable p && bcExpandable c)]
-
 {- | What a box is at its two ends for the spacing and the line breaks: the
 base text, the characters, their classes and the classes the breaks take.
 Taken once for a box, which is asked for them by the pair before it and
@@ -4008,7 +3520,7 @@ normalize env codeSpaces = go (0 :: Int) Nothing Nothing AtStart True
     at that size (golem-layout ADR 0042) -}
     wrapMarkWidth lk m
       | m == shapedWrapMark = wrapMarkSize (lkSize lk)
-      | otherwise = zwToSp (wrapMarkSize (lkSize lk)) (ceWordAdvance env lk m)
+      | otherwise = L.zwToSp (wrapMarkSize (lkSize lk)) (ceWordAdvance env lk m)
     -- the glue of a space between words: it stretches, but not as the glue that fills the last line; a space of code does not
     wordSpace = \case
       Glue {itemStretch = y} -> y > 0 && y < filStretch
@@ -4055,7 +3567,7 @@ normalize env codeSpaces = go (0 :: Int) Nothing Nothing AtStart True
     sizeOf = lkSize . edgeLook
     -- the glue of an aki, of its kind, in the size its amounts are of (docs/adr/0278)
     glueOf kind base (A.Aki n o m) =
-      let sp = zwToSp base
+      let sp = L.zwToSp base
        in [Glue (sp o) (sp m - sp o) (sp o - sp n) kind base]
     -- the space before the first box of a paragraph, in the box's size
     leading c = case akiFirst c of
@@ -4067,7 +3579,7 @@ normalize env codeSpaces = go (0 :: Int) Nothing Nothing AtStart True
         | es <- if first then 0 else startEdges `V.unsafeIndex` fromEnum f,
           ee <- endEdges `V.unsafeIndex` fromEnum l,
           es /= 0 || ee /= 0 ->
-            let edge = zwToSp (sizeOf c)
+            let edge = L.zwToSp (sizeOf c)
                 b = eBox c
              in Box w b {bcEdgeStart = bcEdgeStart b + edge es, bcEdgeEnd = bcEdgeEnd b + edge ee}
       _ -> x

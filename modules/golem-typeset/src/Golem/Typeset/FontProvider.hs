@@ -40,7 +40,6 @@ import Golem.Font.CidKeyed (CidKeyedError (..), cidKeyedCff, seacComponents)
 import Golem.Font.Vertical (verticalOrigins)
 import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), HtmlGlyphResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
-import Golem.Layout.KnuthPlass (irTrial)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.NestedKagi (shortKagiCid)
 import Golem.Layout.Orientation (turnsInVertical)
@@ -423,12 +422,11 @@ provide fid colouredFaces body roles ruleFaces variants =
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
-    advanceOf = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)))
     advanceIn = memoCharacters (Map.keys roles) (\(s, t) -> sum (map shAdvance (shapeText s t)))
-    advance = if irTrial 3 then (\s -> case s of Shaping {} -> advanceIn s; ScopedShaping {} -> advanceApart s) else advanceApart
-    advanceApart s c = case s of
-      Shaping {} -> advanceOf (s, T.singleton c)
-      ScopedShaping {} -> sum (map shAdvance (shapeText s (T.singleton c)))
+    -- a shaping gives a function of its characters: a caller that keeps it does not look the shaping up again
+    advance = \case
+      s@Shaping {} -> advanceIn s
+      s@ScopedShaping {} -> sum . map shAdvance . shapeText s . T.singleton
     pairKern = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)) - sum [advance s c | c <- T.unpack t])
     kern s a b = case s of
       Shaping {} -> pairKern (s, T.pack [a, b])
