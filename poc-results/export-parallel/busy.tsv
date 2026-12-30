@@ -1,0 +1,5 @@
+mode	book	round	version	load	G	cpu_s	real_s	rss_mb	exit	pdf	map	pages	stdout	stages
+sm	manual	0	base	32.0	190.62	21.73	13.85	2978	0	9916ff86a7	8ca07e0292	b3e2aaaa27	e3b0c44298	{}
+sm	manual	0	p3	35.3	150.87	17.25	10.46	2933	0	9916ff86a7	8ca07e0292	b3e2aaaa27	e3b0c44298	{}
+sm	manual	1	p3	40.4	150.58	17.18	10.66	3005	0	9916ff86a7	8ca07e0292	b3e2aaaa27	e3b0c44298	{}
+sm	manual	1	base	43.3	191.59	22.14	15.5	2984	0	9916ff86a7	8ca07e0292	b3e2aaaa27	e3b0c44298	{}
