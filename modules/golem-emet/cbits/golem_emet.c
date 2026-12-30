@@ -135,6 +135,18 @@ void golem_emet_program_free(EmetProgram *program) {
   emet_program_free(program);
 }
 
+int32_t golem_emet_program_exports_cbor(
+    const EmetProgram *program,
+    uint8_t **out_ptr,
+    size_t *out_len,
+    size_t *out_cap
+) {
+  EmetBytes resp = {NULL, 0, 0};
+  int32_t rc = emet_program_exports_cbor(program, &resp);
+  write_out(resp, out_ptr, out_len, out_cap);
+  return rc;
+}
+
 int32_t golem_emet_call_cbor(
     const EmetProgram *program,
     const uint8_t *req_cbor_ptr,

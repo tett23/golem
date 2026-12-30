@@ -34,6 +34,9 @@ module Golem.Emet.Embed
     EmbedExplain (..),
     EmbedExplainError (..),
     loadEntry,
+    inProcessParser,
+    parseSource,
+    writeDiskCst,
     entryExports,
     entryDiagnostics,
     formatEmbedSource,
@@ -82,7 +85,7 @@ import Data.Int (Int64)
 import Data.List (find, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -185,6 +188,14 @@ foreign import ccall safe "golem_emet_load_memory_project"
 
 foreign import ccall safe "golem_emet_program_free"
   c_programFree :: Ptr EmetProgram -> IO ()
+
+foreign import ccall safe "golem_emet_program_exports_cbor"
+  c_programExportsCbor ::
+    Ptr EmetProgram ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
 
 foreign import ccall safe "golem_emet_call_cbor"
   c_callCbor ::
@@ -462,32 +473,16 @@ loadEntry entryPath closureSources = do
               unregisterHostEntry entryKey
               pure (Left (EmbedLoadFailed loadDiags))
             else do
-              exports <- queryEntryExports engine (T.pack entryPath) allFiles
-              lintDiags <-
-                if any ("where" `T.isInfixOf`) (Map.elems closureSources)
-                  then do
-                    let lintReq =
-                          TMap
-                            [ (TString "kind", TString "lint"),
-                              (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
-                              (TString "closure_only", TBool True),
-                              (TString "allowed_effects", TList (map TString golemAllowedEffects))
-                            ]
-                    (lintRc, lintBytes) <- withCborBytes lintReq $ \ptr len ->
-                      callOutBytes (c_ideQueryCbor engine ptr len)
-                    pure $
-                      if lintRc == 0
-                        then
-                          [ relocate d
-                          | d <- extractResultDiagnostics lintBytes,
-                            edFile d `Map.member` origByFile,
-                            edCode d `elem` ["E02109", "emet/E02109"]
-                          ]
-                        else []
-                  else pure []
+              (exports, checkDiags) <- programExports prog
+              let whereDiags =
+                    [ relocate d
+                    | d <- checkDiags,
+                      edFile d `Map.member` origByFile,
+                      edCode d == "emet/E02109"
+                    ]
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> lintDiags) handlersRef warningsRef lock closedRef
+              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> whereDiags) handlersRef warningsRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -748,19 +743,14 @@ callEntryNamedWithConfig entry cfg fnName posArgs namedArgs = do
       Left err -> pure (Left err)
       Right resolvedArgs -> callEntryWithConfig entry cfg (exName ex) resolvedArgs
 
-queryEntryExports :: Ptr EmetEngine -> Text -> Map Text Text -> IO [EmbedExport]
-queryEntryExports engine entryKey allFiles = do
-  let reqTerm =
-        TMap
-          [ (TString "kind", TString "exports"),
-            (TString "file", TString entryKey),
-            (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
-          ]
-  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
-    callOutBytes (c_ideQueryCbor engine ptr len)
-  if rc /= 0
-    then pure []
-    else pure (parseExportsResponse respBytes)
+-- | The exports and the diagnostics that emet found when it loaded the program.
+programExports :: Ptr EmetProgram -> IO ([EmbedExport], [EmbedDiagnostic])
+programExports prog = do
+  (rc, respBytes) <- callOutBytes (c_programExportsCbor prog)
+  pure $
+    if rc /= 0
+      then ([], [])
+      else (parseExportsResponse respBytes, extractExportsDiagnostics respBytes)
 
 parseExportsResponse :: ByteString -> [EmbedExport]
 parseExportsResponse bs = case decodeTermFromBytes bs of
@@ -1316,7 +1306,7 @@ parserInitLock :: MVar Bool
 parserInitLock = unsafePerformIO (newMVar False)
 
 {-# NOINLINE globalParserState #-}
-globalParserState :: IORef (Maybe (PGInterp.Interpreter, Maybe FilePath, IORef (Map ByteString (Int, ByteString))))
+globalParserState :: IORef (Maybe (Maybe PGInterp.Interpreter, Maybe FilePath, IORef (Map ByteString (Int, ByteString))))
 globalParserState = unsafePerformIO (newIORef Nothing)
 
 sha256Hex :: ByteString -> String
@@ -1367,10 +1357,15 @@ hsParseCallback srcPtr srcLen outPtr outLen = do
       poke outPtr nullPtr
       poke outLen 0
       pure 2
-    Just (ip, mCacheDir, cstCache) -> inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen
+    Just (mInterp, mCacheDir, cstCache) -> inProcessParser mInterp mCacheDir cstCache srcPtr srcLen outPtr outLen
 
-inProcessParser :: PGInterp.Interpreter -> Maybe FilePath -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
-inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
+{- | The parser callback of emet: the kept tree of the source, from the memory
+or the disk, or the result of 'parseSource'. The interpreter is a thunk that
+prepares the grammar of emet, and only a source without a kept tree needs it
+(root ADR 0860).
+-}
+inProcessParser :: Maybe PGInterp.Interpreter -> Maybe FilePath -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
+inProcessParser mInterp mCacheDir cstCache srcPtr srcLen outPtr outLen = do
   if srcPtr == nullPtr
     then pure 2
     else do
@@ -1385,8 +1380,8 @@ inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
           res <- case diskHit of
             Just cached -> pure cached
             Nothing -> do
-              let parsed = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
-              for_ mCacheDir (\dir -> writeDiskCst dir bs parsed)
+              let parsed = parseSource mInterp bs
+              for_ mCacheDir (\dir -> when (isJust mInterp) (writeDiskCst dir bs parsed))
               pure parsed
           when (Map.size cache < 2048) $ do
             let !key = BS.copy bs
@@ -1405,6 +1400,18 @@ inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
           poke outLen (fromIntegral len)
           pure (fromIntegral code)
 
+{- | Parse a source without a kept tree. Without an interpreter the status is
+the 2 of a failed parser, which emet reports as E01014.
+-}
+parseSource :: Maybe PGInterp.Interpreter -> ByteString -> (Int, ByteString)
+parseSource mInterp bs = case mInterp of
+  Nothing -> (2, BS.empty)
+  Just ip -> PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+
+{- | Register the parser callback. The grammar is not parsed here: the
+interpreter is Nothing when the grammar of emet is broken, which is known at
+the first source without a kept tree.
+-}
 ensureInProcessParser :: IO Bool
 ensureInProcessParser = do
   done <- readMVar parserInitLock
@@ -1417,19 +1424,19 @@ ensureInProcessParser = do
           (_, gramBytes) <- callOutBytes (\p l c -> c_grammarSource p l c >> pure 0)
           case TE.decodeUtf8' gramBytes of
             Left _ -> pure (False, False)
-            Right gramTxt ->
-              case PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a) of
-                Left _ -> pure (False, False)
-                Right ip -> do
-                  mCacheDir <- resolveCstCacheDir gramBytes
-                  cstCache <- newIORef Map.empty
-                  writeIORef globalParserState (Just (ip, mCacheDir, cstCache))
-                  rc <- c_setParserCallback c_hsParseCallback
-                  if rc == 0
-                    then pure (True, True)
-                    else do
-                      writeIORef globalParserState Nothing
-                      pure (False, False)
+            Right gramTxt -> do
+              let mInterp =
+                    either (const Nothing) Just $
+                      PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a)
+              mCacheDir <- resolveCstCacheDir gramBytes
+              cstCache <- newIORef Map.empty
+              writeIORef globalParserState (Just (mInterp, mCacheDir, cstCache))
+              rc <- c_setParserCallback c_hsParseCallback
+              if rc == 0
+                then pure (True, True)
+                else do
+                  writeIORef globalParserState Nothing
+                  pure (False, False)
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do
@@ -1543,12 +1550,14 @@ extractDiagnosticsFromTerm term = case lookupField "diagnostics" term of
           col = fromMaybe 1 (lookupInt "column" item)
       pure (EmbedDiagnostic code sev msg file line col)
 
-extractResultDiagnostics :: ByteString -> [EmbedDiagnostic]
-extractResultDiagnostics bs = case decodeTermFromBytes bs of
-  Right term -> case lookupField "result" term of
-    Just (TList items) -> mapMaybe parseDiag items
-    _ -> []
-  Left _ -> []
+-- | The diagnostics in the result of 'c_programExportsCbor'.
+extractExportsDiagnostics :: ByteString -> [EmbedDiagnostic]
+extractExportsDiagnostics bs = case decodeTermFromBytes bs of
+  Right term
+    | Just res <- lookupField "result" term,
+      Just (TList items) <- lookupField "diagnostics" res ->
+        mapMaybe parseDiag items
+  _ -> []
   where
     parseDiag item = do
       rawCode <- lookupString "code" item

@@ -76,6 +76,7 @@ test-suite golem-emet-test
     , tasty          >=1.4 && <1.6
     , tasty-hedgehog >=1.4 && <1.5
     , tasty-hunit    >=0.10 && <0.11
+    , temporary      >=1.3  && <1.4
     , text
   default-language: GHC2021
   -- wasm32 has no threaded runtime: -threaded does not link there, and

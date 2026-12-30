@@ -12,6 +12,7 @@ import RecipesSpec (recipesTests)
 import System.Directory (doesFileExist)
 import System.Environment (getExecutablePath, lookupEnv, setEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.IO.Temp (withSystemTempDirectory)
 import System.Info (os)
 import Test.Tasty
 
@@ -19,7 +20,10 @@ main :: IO ()
 main = do
   ensurePegHsEnv
   enterPackageDirectory
-  defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, recipesTests]))
+  -- the trees that the user keeps are neither read nor written (root ADR 0860 A4)
+  withSystemTempDirectory "golem-emet-test" $ \cache -> do
+    setEnv "XDG_CACHE_HOME" cache
+    defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, recipesTests]))
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do

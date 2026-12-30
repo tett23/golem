@@ -191,8 +191,8 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 | ライブラリ | バージョン |
 |---|---|
-| emet | コミット c6a731cc |
-| mimoid | コミット 3707622b |
+| emet | コミット 9a51fd43 |
+| mimoid | コミット fb775e01 |
 | sofel | v1.0.0-rc6 の後のコミット aa174521 |
 | wasmtime | 48.0.12 |
 | zlib | 1.3.2 |
