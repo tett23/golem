@@ -543,7 +543,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 
 ##### `changes`
 
-`changes` は、次のことを確かめ、変更のパスからビルドが要るかを決める。
+`changes` は、次のことを確かめ、変更のパスから、ビルドが要るかと、macOS でのスクリプトのテストが要るかを決める。
 
 - ビルドが読む `docs/` の下の文書が一覧にあること。
 - 全パッケージが `-Werror=incomplete-patterns` でビルドされること（`scripts/ci/incomplete-patterns.sh`、[docs/adr/0027](./docs/adr/0027-exhaustive-command-dispatch-by-types.md)）。
@@ -669,6 +669,7 @@ shem は、shem のアーカイブを `third_party/downloads` に `scripts/visua
 ##### `scripts-macos`
 
 `scripts-macos` は、macOS 15 のランナーで、`PATH` をシステムの道具（BSD 版の `awk`、`sed`、`find`、`grep`）だけにして、`scripts/` の下の六本のテスト（`scripts/ci/test.sh`、`scripts/manual/test.sh`、`scripts/env-determinism/test.sh`、`scripts/release/test.sh`、`scripts/test.sh`、`scripts/visual/test.sh`）を、`scripts/ci/run-all.sh` で同時に、600 秒の期限を付けて実行する（[docs/adr/0079](./docs/adr/0079-shell-tests-on-macos.md)、[docs/adr/0154](./docs/adr/0154-scripts-macos-tests-at-once-with-deadline.md)）。
+`scripts/`、`.github/`、`tools/`、`mise.toml` のどれも変えないプルリクエストでは省く（[root ADR 0817](./docs/adr/0817-run-the-macos-script-tests-only-for-script-changes.md)）。
 
 ##### `format`
 
@@ -746,6 +747,7 @@ sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofe
 
 `ci` は、依存するジョブの結果を `scripts/ci/gate.sh` で検査する。
 `changes` が成功してビルドは不要と判定した場合に限り、ビルドやテストを行うジョブの省略を認める。
+`scripts-macos` だけは、`changes` が成功してスクリプトのテストは不要と判定した場合の省略も認める（[root ADR 0817](./docs/adr/0817-run-the-macos-script-tests-only-for-script-changes.md)）。
 必要なジョブが失敗、中断または省略になると `ci` も失敗する。
 別の step で、同じ実行の終わったジョブ（省かれたもの、step を一つも走らせずに取り消されたもの、`ci` 自身を除く）のログを読み、`scripts/ci/warnings-allowed.tsv` にない warning がないことを確かめる（`scripts/ci/job-logs.sh`、`scripts/ci/log-warnings.sh`、[docs/adr/0245](./docs/adr/0245-keep-the-warnings-of-ci-at-zero.md)、[docs/adr/0427](./docs/adr/0427-warning-gate-and-jobs-without-logs.md)）。
 ジョブの一覧は全ページを取得し、取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](./docs/adr/0349-retry-ci-job-list-on-rate-limit.md)）。

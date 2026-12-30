@@ -7,7 +7,8 @@
 #   gate.sh --names         the jobs that the job ci needs
 #
 # Required jobs must succeed. Jobs in BUILD_JOBS may be skipped if changes
-# succeeded and gave the explicit build=false result (root ADR 0681).
+# succeeded and gave the explicit build=false result (root ADR 0681), and
+# scripts-macos also if it gave the explicit scripts=false (root ADR 0817).
 # Add new jobs here and to the needs of ci. The optional caches and
 # cache-dist jobs are in neither list (docs/adr/0228).
 set -eu
@@ -24,11 +25,13 @@ BAD=$(jq -rs --arg names "$NAMES" --arg build_jobs "$BUILD_JOBS" '
   else .[0] end
   | . as $needs
   | ($needs.changes.result == "success" and $needs.changes.outputs.build == "false") as $docs_only
+  | ($needs.changes.result == "success" and $needs.changes.outputs.scripts == "false") as $no_scripts
   | ($build_jobs | split(" ")) as $skippable
   | ($names | split(" "))[] as $job
   | ($needs[$job].result // "missing") as $result
   | if $result == "success" then empty
     elif $result == "skipped" and $docs_only and ($skippable | index($job)) != null then empty
+    elif $result == "skipped" and $no_scripts and $job == "scripts-macos" then empty
     else "gate: \($job): \($result)"
     end
 ') || exit 1

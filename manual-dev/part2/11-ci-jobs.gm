@@ -84,6 +84,11 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 [code: docs/diagnostics/] の文書やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
 判定器が見つからないときや差分を取得できないときも、ビルドとテストを実行する。
 
+[code: changes] は、macOS でのスクリプトのテストが要るかも、[code: scripts/ci/needs-script-tests.sh] で決める。
+プルリクエストが [code: scripts/]、[code: .github/]、[code: tools/]、[code: mise.toml] のどれも変えなければ [code: false] になり、[code: scripts-macos] だけが省かれる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0817-run-the-macos-script-tests-only-for-script-changes.md]（root ADR 0817「スクリプトを変えないプルリクエストでは scripts-macos を省く」）]
+この判定も、ベース側の判定器で行う。
+ベース側に判定器がないとき、差分を取得できないとき、プルリクエスト以外で起動したときは [code: true] になる。
+
 [code: changes] が [code: false] を出すと、ビルドとテストのジョブは省かれる。
 [code: scripts-linux] は action の固定を検査し、Node の準備とスクリプトのテストを省く。
 [code: docs.yml] の [code: adr] と [code: textlint] は文書だけの変更でも走る。
@@ -344,6 +349,9 @@ API キーは渡さない。
 バージョンを上げるプルリクエストは、ここで一致を確かめられる（第[ref-number release]章）。
 
 [code: scripts-macos] は、macOS 15 のランナーで [code: scripts/] の下の六本のテスト（[code: scripts/ci/test.sh]、[code: scripts/manual/test.sh]、[code: scripts/env-determinism/test.sh]、[code: scripts/release/test.sh]、[code: scripts/test.sh]、[code: scripts/visual/test.sh]）を実行する。
+macOS のランナーは少なく、順番待ちが長いので、スクリプトに関わるファイルを変えないプルリクエストでは省く。
+テストはほかのファイルも読むが、その中身の誤りは、Linux で走る同じテストが見つける。
+[code: main] への push では省かない。
 [code: PATH] は [code: /usr/bin:/bin:/usr/sbin:/sbin] だけにし、GNU 版の道具を足さない。
 スクリプトが BSD 版の [code: awk]、[code: sed]、[code: find]、[code: grep] で動かないことを、リリースや手元で初めて知るのではなく、プルリクエストで知るためである（第[ref-number build-test]章）。
 [code: jq] は macOS 15 の [code: /usr/bin] にある。
