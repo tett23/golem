@@ -37,6 +37,7 @@ import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.PdfReplace (ReplaceOptions, replaceCommand, replaceOptions)
+import Golem.Cli.RunnableTime (runnableTimeNs)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
 import Golem.Cli.Syntax (syntaxOfPaths)
@@ -1039,7 +1040,7 @@ validateTimingsPath = \case
 withTimings :: Profile -> Maybe (FilePath, TimingsDetail) -> (Maybe TimingsObserver -> IO ExitCode) -> IO ExitCode
 withTimings _ Nothing k = k Nothing
 withTimings profile (Just (outPath, detail)) k = do
-  session <- startTimingsSession detail realTimingsClock
+  session <- startTimingsSession detail (realTimingsClock runnableTimeNs)
   exitCode <- k (Just (observerOfSession session))
   let resultTag = if exitCode == ExitSuccess then ResultOk else ResultError
       profileName = case profile of Dev -> "dev"; Prod -> "prod"

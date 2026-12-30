@@ -49,6 +49,7 @@ import ListTargetsSpec (listTargetsTests)
 import LocaleSpec (localeTests)
 import MarkdownImportSpec (markdownImportTests)
 import MigrateSpec (migrateTests)
+import ParallelismSpec (parallelismTests)
 import PathAnchorSpec (pathAnchorTests)
 import PdfReplaceSpec (pdfReplaceTests)
 import RtsSpec (rtsTests)
@@ -323,6 +324,7 @@ tests =
       suiteLockCliTests,
       timingsTests,
       detailedTimingsTests,
+      parallelismTests,
       testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
         let files =
               [ ("manifest.toml", crManifest ["a.gm"]),

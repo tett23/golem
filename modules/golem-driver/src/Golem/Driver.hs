@@ -118,6 +118,7 @@ import Foreign.C.Types (CInt (..))
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
+import Golem.Doc.Count (IrCount (..))
 import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
@@ -153,7 +154,7 @@ import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, mis
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
-import Golem.Preflight.View (FontView (..), View (..))
+import Golem.Preflight.View (FontView (..), PageFrame (..), View (..))
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
@@ -2507,7 +2508,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       keepPrevious = hasPdfConcealment project book
       obs = optTimings opts
       -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
-      serialize pdfTargets bytes = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (void (Exception.evaluate bytes)))
+      serialize pdfTargets prepared = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (pdfCounts prepared) (void (Exception.evaluate (pdfBytes prepared))))
       writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
   r <- preparePdfOutputsWithSourceMapTimed (printed && not inMemory && optSourceMap opts && not keepPrevious) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
@@ -2543,8 +2544,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                     writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                     -- the source map of the same layout, before the PDF (root ADR 0663)
                     let bytes = pdfBytes output
-                        mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] else id
-                    serialize [TTargetPdf] bytes
+                        runs = sum (map (length . pfRuns) (vwFrames view))
+                        mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" runs runs 0] else id
+                    serialize [TTargetPdf] output
                     sourceMap <- mapStage $ do
                       made <- sourceMapArtifact opts e bytes view
                       forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
@@ -2566,7 +2568,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                 Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
-                  serialize [TTargetPdfScreen] (pdfBytes prepared)
+                  serialize [TTargetPdfScreen] prepared
                   writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []

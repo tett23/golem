@@ -31,6 +31,21 @@ static const char *first_argument(int argc, char *argv[])
     return "";
 }
 
+/* Whether golem build is asked for the detailed timings, which read the
+ * statistics of the garbage collector (root ADR 0831). GHC keeps them only
+ * when it is told to at the start. An argument that only looks like the
+ * option costs the statistics and nothing else.
+ */
+static bool detailed_timings(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--timings-detail") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int main(int argc, char *argv[])
 {
     const char *command = first_argument(argc, argv);
@@ -41,6 +56,8 @@ int main(int argc, char *argv[])
     if (strcmp(command, "lsp") == 0 || strcmp(command, "check") == 0 ||
         strcmp(command, "--version") == 0) {
         config.rts_opts = getNumberOfProcessors() == 1 ? "-N1 -A64m" : "-N2 -A64m";
+    } else if (strcmp(command, "build") == 0 && detailed_timings(argc, argv)) {
+        config.rts_opts = "-N -A64m -T";
     }
     return hs_main(argc, argv, &ZCMain_main_closure, config);
 }

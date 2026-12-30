@@ -163,9 +163,9 @@ timingsTests =
           rep4 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s4 "0.0.0" "dev" ResultOk
           collectPhases (trRoot rep4) @?= phases1,
       testCase "root ADR 0683 I4: report bytes" $ do
-        let snap0 = Just (RtsStatsSnapshot 100 2 1 500)
-            snap1 = Just (RtsStatsSnapshot 100 2 1 500)
-            snap2 = Just (RtsStatsSnapshot 99 2 1 500)
+        let snap0 = Just (RtsStatsSnapshot 100 2 1 500 0)
+            snap1 = Just (RtsStatsSnapshot 100 2 1 500 0)
+            snap2 = Just (RtsStatsSnapshot 99 2 1 500 0)
         computeRtsDelta Nothing Nothing @?= Nothing
         computeRtsDelta snap0 snap2 @?= Nothing
         let reportZero =
@@ -173,7 +173,8 @@ timingsTests =
                 { trGolemVersion = "1.2.3",
                   trProfile = "prod",
                   trResult = ResultOk,
-                  trRoot = TimingsSpan PhaseBuild [] 10 10 Nothing [],
+                  trCapabilities = Nothing,
+                  trRoot = TimingsSpan PhaseBuild [] 10 10 Nothing Nothing Nothing [] [],
                   trRts = computeRtsDelta snap0 snap1
                 }
             expectedZero =
@@ -255,7 +256,7 @@ timingsTests =
 
 -- | A clock that stands still, and measures nothing of the stages (root ADR 0801).
 stoppedClock :: TimingsClock
-stoppedClock = TimingsClock {tcNowNs = pure 0, tcRts = pure Nothing, tcCpuNs = pure 0, tcForce = \_ _ -> pure ()}
+stoppedClock = TimingsClock {tcNowNs = pure 0, tcRts = pure Nothing, tcCpuNs = pure 0, tcRunnableNs = pure Nothing, tcForce = \_ _ -> pure ()}
 
 runFakeClock :: [Word64] -> Maybe RtsStatsSnapshot -> (TimingsSession -> IO ()) -> IO (Either Text TimingsReport)
 runFakeClock ticks rts act = do
