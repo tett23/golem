@@ -3,6 +3,7 @@
 module Main (main) where
 
 import AliasLspSpec (aliasLspTests)
+import ConflictSpec (conflictTests)
 import Control.Concurrent (forkIO)
 import Control.Monad (forM_, void)
 import Data.Aeson qualified as J
@@ -883,6 +884,7 @@ tests =
       setRenameTests,
       aliasLspTests,
       tableWatchTests,
+      conflictTests,
       staleS1Tests,
       standaloneEmetTests,
       publishTests,

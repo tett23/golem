@@ -14,6 +14,7 @@ import System.IO (IOMode (ReadMode), withFile)
 #else
 import Control.Exception (finally)
 #endif
+import ConflictSpec (conflictTests)
 import Control.Monad (forM_)
 import CoverSpec (coverTests)
 import Data.Aeson qualified as J
@@ -290,6 +291,7 @@ tests =
       migrateTests,
       coverTests,
       forcePrintTests,
+      conflictTests,
       keptPdfTests,
       pdfReplaceTests,
       missingFontTests,
