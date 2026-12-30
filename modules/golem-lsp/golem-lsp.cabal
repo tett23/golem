@@ -32,6 +32,7 @@ library
     , containers    >=0.6  && <0.8
     , directory     >=1.3  && <1.4
     , filepath      >=1.4  && <1.6
+    , golem-driver
     , golem-emet
     , golem-evaluate
     , golem-eval
@@ -57,7 +58,7 @@ test-suite golem-lsp-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AliasLspSpec ConflictSpec EditingSpec FileMoveSpec FileRenameSpec FunctionsLspSpec InlayHintSpec MovedReferencesSpec MultiRootSpec PositionEnumSpec PublishSpec SemanticTokensSpec SetRenameSpec SheetPdfSpec StaleS1Spec StandaloneEmetSpec Support TableWatchSpec TomlSpec
+  other-modules:    AliasLspSpec ConflictSpec EditingSpec FileMoveSpec FileRenameSpec FunctionsLspSpec InlayHintSpec MovedReferencesSpec MultiRootSpec PositionEnumSpec PublicationSpec PublishSpec SemanticTokensSpec SetRenameSpec SheetPdfSpec StaleS1Spec StandaloneEmetSpec Support TableWatchSpec TomlSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
   ghc-options:      -threaded "-with-rtsopts=-N"
