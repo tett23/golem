@@ -307,7 +307,7 @@ done &lt;deps.txt</code></pre></figure>
 <p>Internationalization and characterization of buildsystem interoperability requirements are discussed in the literature under names like reproducibility and incrementality. Unquestionably, well-understood, straightforward implementations outperform overcomplicated counterparts.</p>
 </body>
 </html>
-== OEBPS/chapters/03.xhtml (deflate, time 315532800, 10012 bytes)
+== OEBPS/chapters/03.xhtml (deflate, time 315532800, 10036 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -347,7 +347,7 @@ done app.o</code></pre>
   <span class="fu">cat</span> <span class="st">&quot;logs/</span><span class="va">$name</span><span class="st">.log&quot;</span>
   <span class="cf">return</span> <span class="va">$code</span>
 <span class="kw">}</span>
-<span class="cf">for</span> t <span class="kw">in</span> app.o util.o<span class="kw">;</span> <span class="cf">do</span>
+<span class="cf">for</span> <span class="va">t</span> <span class="kw">in</span> app.o util.o<span class="kw">;</span> <span class="cf">do</span>
   <span class="ex">run</span> <span class="st">&quot;</span><span class="va">$t</span><span class="st">&quot;</span> sh <span class="st">&quot;rules/</span><span class="va">$t</span><span class="st">.sh&quot;</span> <span class="kw">&amp;</span>
 <span class="cf">done</span>
 <span class="bu">wait</span></code></pre>
