@@ -7,12 +7,24 @@ module Golem.Doc.Plain
     placedInline,
     deferredInline,
     unlikeText,
+    unconvertedStyle,
+    unconvertedBracketed,
   )
 where
 
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+
+{- | The character style of the tag set in place of what an import could not
+convert (root ADR 0834, 'Golem.Doc.Unconverted').
+-}
+unconvertedStyle :: Text
+unconvertedStyle = "golem:unconverted"
+
+-- | The words of a tag between the brackets it has where it has no ground.
+unconvertedBracketed :: Text -> Text
+unconvertedBracketed t = "【" <> t <> "】"
 
 {- | The plain text of an inline, with the text of a number given: the
 notations of numbers are in golem-numerals, which the library of golem-doc
@@ -28,7 +40,9 @@ inlineTextWith number = text
       Ruby _ _ a -> foldMap text (raBase a)
       Kenten _ _ xs -> foldMap text xs
       Color _ _ xs -> foldMap text xs
-      CharStyle _ _ xs -> foldMap text xs
+      CharStyle _ name xs
+        | name == unconvertedStyle -> unconvertedBracketed (foldMap text xs)
+        | otherwise -> foldMap text xs
       OpenTypeFeatures _ _ _ xs -> foldMap text xs
       FontAxes _ _ _ xs -> foldMap text xs
       FontFallback _ _ xs -> foldMap text xs

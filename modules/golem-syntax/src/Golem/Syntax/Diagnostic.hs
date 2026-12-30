@@ -229,7 +229,8 @@ profileDependentCodes =
     DiagnosticCode "G08103", -- an OpenType feature the font of the PDF has not (docs/adr/0268)
     DiagnosticCode "G07127", -- caption indents that leave no character (docs/adr/0389)
     DiagnosticCode "G07128", -- sidenote indents that leave no character (docs/adr/0389)
-    DiagnosticCode "G07139" -- text left past the last frame of a thread (root ADR 0674)
+    DiagnosticCode "G07139", -- text left past the last frame of a thread (root ADR 0674)
+    DiagnosticCode "G02827" -- a mark of what an import could not convert (root ADR 0834)
   ]
 
 {- | The codes of golem preflight whose severity the preflight rules decide:

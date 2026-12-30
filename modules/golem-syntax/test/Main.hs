@@ -239,7 +239,7 @@ tests =
         -- the stage that gives each of them
         map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "05", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "08", "02"]
         map stage infoCodes @?= ["01", "02", "05", "07", "05"]
-        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07"]
+        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07", "02"]
         assertBool "preflight is 09" (all ((== "09") . stage) preflightCodes),
       testCase "root ADR 0810: the order of a span takes part in equality and order, and is shown when it is not 0" $ do
         let sp0 = mkSpan (FileId 2) 3 5
