@@ -7,9 +7,9 @@ the sizes, the sites of the leaves, the texts, the glues and the penalties
 are tables of their distinct values; a line names the items of its unit by
 runs of places. What is rare goes through the codec of the galley.
 -}
-module Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), loadAssumed, loadUnits, saveAssumed, saveUnits, unitKey, outsideSpans, insideOf) where
+module Golem.Typeset.GalleyCompact (Kept (..), Reads (..), Wanted (..), loadAssumed, loadUnits, saveAssumed, saveUnits, segments, trimUnits, keptBytes, unitKey, outsideSpans, insideOf) where
 
-import Control.Exception (IOException, evaluate, try)
+import Control.Exception (IOException, evaluate, onException, try)
 import Control.Monad (when)
 import Control.Monad.State.Strict (State, gets, modify', runState)
 import Data.Binary (get, put)
@@ -28,7 +28,9 @@ import Data.Functor.Identity (Identity (..))
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe)
+import Data.List (isPrefixOf, isSuffixOf, sortBy)
+import Data.Maybe (catMaybes, isJust, listToMaybe)
+import Data.Ord (Down (..), comparing)
 import Data.Primitive.SmallArray (SmallArray, indexSmallArray, sizeofSmallArray, smallArrayFromListN)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -49,7 +51,9 @@ import Golem.Typeset.Flow.Types (Assumed (..), Composed (..), Frame (..), FrameK
 import Golem.Typeset.Flow.Seal (Dep (..), Trace, hash128, readTrace)
 import Golem.Typeset.GalleyCache
 import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
-import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile, renameFile)
+import Data.Time.Clock (getCurrentTime)
+import System.Directory (createDirectoryIfMissing, getFileSize, getModificationTime, listDirectory, removeFile, renameFile, setModificationTime)
+import System.IO (hClose, openBinaryTempFile)
 import System.FilePath ((</>))
 
 -- ---------------------------------------------------------------- writing
@@ -60,7 +64,7 @@ data Places = Places !Int !(Map.Map ByteString Int) !IntSet.IntSet
 emptyTable :: Places
 emptyTable = Places 0 Map.empty IntSet.empty
 
-data W = W {wLooks :: !Places, wSizes :: !Places, wSites :: !Places, wTexts :: !Places, wSmall :: !Places, wNodes :: !Places, wFixed :: !Bool, wOwn :: !Int, mLooks :: [(Look, Int)], mSizes :: [(SizeSource, Int)], mSites :: [([Int], Int)], mNodes :: [(SourceNode, Int)], mSmall :: [(Item, Int)]}
+data W = W {wLooks :: !Places, wSizes :: !Places, wSites :: !Places, wTexts :: !Places, wSmall :: !Places, wNodes :: !Places, wFixed :: !Bool, wOwn :: !Int, wFile :: !Int, mLooks :: [(Look, Int)], mSizes :: [(SizeSource, Int)], mSites :: [([Int], Int)], mNodes :: [(SourceNode, Int)], mSmall :: [(Item, Int)]}
 
 intern :: (W -> Places) -> (Places -> W -> W) -> ByteString -> State W Int
 intern field set k = do
@@ -142,7 +146,8 @@ span' x@(MkSrcSpan (FileId f) a b nth made orig node) = case made of
   Unmade -> do
     os <- maybe (pure mempty) (\ss -> (\bs -> nat (length ss) <> mconcat bs) <$> mapM seg ss) orig
     n <- maybe (pure mempty) (fmap nat . met mNodes (\m w -> w {mNodes = m}) (node' . bytesOf . putSourceNode)) node
-    pure (nat (maybe 0 (const 2) orig + maybe 0 (const 4) node) <> nat f <> nat a <> int (b - a) <> int nth <> os <> n)
+    own <- gets wFile
+    pure (nat (maybe 0 (const 2) orig + maybe 0 (const 4) node) <> nat (if f == own then 0 else f + 1) <> nat a <> int (b - a) <> int nth <> os <> n)
   _ -> pure (nat 1 <> old (putSrcSpan x))
   where
     seg (Segment k n s) = (\bs -> nat (fromEnum k) <> int n <> bs) <$> span' s
@@ -239,7 +244,9 @@ table' = \case
       b <- list (\(x, ps) -> (old (putSrcSpan x) <>) <$> list (\(PartLine r x' l) -> (\(_, q) -> int r <> sp x' <> q) <$> line' none 0 l) ps) sns
       pure (a <> b <> nat (length mks) <> foldMap (old . putSrcSpan) mks)
 
--- | What is kept of a unit.
+-- | The definitions a unit read: of a unit composed now, or of one that was kept.
+data Reads = Reading !Trace | Reads !(Set.Set Dep)
+
 data Kept = KeptSingle !Composed | KeptBeside !(Composed, Int) | KeptTable !TableResult
 
 -- | A unit looked for: its key, and the file and the offset it starts at.
@@ -257,7 +264,9 @@ unitKey given sourceOf grouped cuts widths unit@(Unit kind _label inlines sp loo
   Wanted (hash128 (bytesOf key)) f base index
   where
     SrcSpan (FileId f) base _ = sp
-    move = moveSpan f (negate base)
+    -- the file of the unit is one number for all: a chapter put before it changes that of the file
+    move = moveSpan f home (negate base)
+    home = -1
     nowhere = SrcSpan (FileId 0) 0 0
     spansOf = concatMap (getConst . traverseInlineSpans (\x -> Const [x]))
     bare = map (runIdentity . traverseInlineSpans (const (Identity nowhere)))
@@ -304,41 +313,55 @@ tableTexts t = maybe id (:) (tableCaption t) (tableHeader t <> concat (tableRows
 insideOf :: SrcSpan -> SrcSpan -> Bool
 insideOf a b = spanFile a == spanFile b && spanStart a >= spanStart b && spanEnd a <= spanEnd b
 
-moveSpan :: Int -> Int -> SrcSpan -> SrcSpan
-moveSpan f d x@(MkSrcSpan (FileId g) a b nth made orig node)
-  | d == 0 = x
+-- | The spans in the file f moved by d, in the file to.
+moveSpan :: Int -> Int -> Int -> SrcSpan -> SrcSpan
+moveSpan f to d x@(MkSrcSpan (FileId g) a b nth made orig node)
+  | d == 0 && f == to = x
   | otherwise =
       let !k = if f == g then d else 0
-       in MkSrcSpan (FileId g) (a + k) (b + k) nth (moveMade made) (map (\(Segment c n s) -> Segment c n (moveSpan f d s)) <$> orig) (moveNode f d <$> node)
+       in MkSrcSpan (FileId (if f == g then to else g)) (a + k) (b + k) nth (moveMade made) (map (\(Segment c n s) -> Segment c n (moveSpan f to d s)) <$> orig) (moveNode f to d <$> node)
   where
     moveMade = \case
       Unmade -> Unmade
-      Borrowed s -> Borrowed (moveSpan f d s)
-      Placeless s -> Placeless (moveSpan f d s)
+      Borrowed s -> Borrowed (moveSpan f to d s)
+      Placeless s -> Placeless (moveSpan f to d s)
 
-moveNode :: Int -> Int -> SourceNode -> SourceNode
-moveNode f d (SourceNode path s) = SourceNode path (moveSpan f d s)
+moveNode :: Int -> Int -> Int -> SourceNode -> SourceNode
+moveNode f to d (SourceNode path s) = SourceNode path (moveSpan f to d s)
 
-segmentPath :: FilePath -> Int -> Int -> FilePath
-segmentPath cacheDir doc k = cacheDir </> "flow" </> ("doc-" <> show doc <> "." <> show k <> ".units")
+-- | The files of the units kept of a document, by the name of the document, the newest first, with their sizes.
+segments :: FilePath -> ByteString -> IO [FilePath]
+segments cacheDir doc = do
+  names <- either (const [] :: IOException -> [FilePath]) id <$> try (listDirectory (cacheDir </> "flow"))
+  timed <- mapM (\n -> either (const Nothing :: IOException -> Maybe a) (Just . (,cacheDir </> "flow" </> n)) <$> try (getModificationTime (cacheDir </> "flow" </> n))) [n | n <- names, (named doc <> "-") `isPrefixOf` n, ".units" `isSuffixOf` n]
+  pure (map snd (sortBy (comparing (Down . fst)) (catMaybes timed)))
+
+named :: ByteString -> String
+named = concatMap (\w -> [digit (w `shiftR` 4), digit (w .&. 15)]) . BS.unpack . BS.take 8
+  where
+    digit n = toEnum (fromIntegral n + if n < 10 then 48 else 87)
+
+-- | The first bytes of a file: the form of the units kept, and the hash of the rest.
+form :: ByteString
+form = "golem units 1\n"
 
 {- | What is kept of units, written: the bytes are made before the trace of
 a unit is read, so that all of it was evaluated. A unit that read a value
 outside its key is left out. A unit equal to one before it in the same
-document is written once.
+document is written once. With files to replace, those are removed once the
+new one is there.
 -}
-saveUnits :: FilePath -> Int -> (Dep -> ByteString) -> [(Wanted, Trace, Kept)] -> IO ()
-saveUnits _ _ _ [] = pure ()
-saveUnits cacheDir doc hashOf units = do
-  let one w0 (Wanted key f base index, trace, kept) = do
-        let ((kind, b), w1) = flip runState w0 {wFixed = False, wOwn = index, mLooks = [], mSizes = [], mSites = [], mNodes = [], mSmall = []} $ case kept of
-              KeptSingle c -> (0 :: Int,) <$> composed' c
-              KeptBeside (c, k) -> (1,) . (<> int k) <$> composed' c
-              KeptTable r -> (2,) <$> table' r
+saveUnits :: FilePath -> ByteString -> [FilePath] -> (Dep -> ByteString) -> [(Wanted, Reads, Kept)] -> IO ()
+saveUnits _ _ _ _ [] = pure ()
+saveUnits cacheDir doc replaced hashOf units = do
+  let one w0 (Wanted key f base index, reads', kept) = do
+        let (b, w1) = runState (kept' kept) (unitState w0 f index)
             !bytes = build b
             fixed = hasSpan bytes || wFixed w1
-        (deps, out) <- readTrace trace
-        let !made = B.byteString key <> nat kind <> nat (fromEnum fixed) <> nat f <> nat base
+        (deps, out) <- case reads' of
+          Reading trace -> readTrace trace
+          Reads deps -> pure (deps, Nothing)
+        let !made = B.byteString key <> nat (fromEnum fixed) <> nat f <> nat base
         pure $ case out of
           Just _ -> (w0, Nothing)
           Nothing -> (w1, Just (made, deps, raw bytes))
@@ -349,25 +372,55 @@ saveUnits cacheDir doc hashOf units = do
           | otherwise -> one w x >>= \(w', y) -> go w' (Set.insert (wtKey k) seen) (maybe acc (: acc) y) more
       table (Places n m _) = nat n <> foldMap raw (Map.elems (Map.fromList [(i, k) | (k, i) <- Map.toList m]))
   _ <- try @IOException $ do
-    (w1, body) <- go (W emptyTable emptyTable emptyTable emptyTable emptyTable emptyTable False 0 [] [] [] [] []) Set.empty [] units
+    (w1, body) <- go emptyState Set.empty [] units
     if null body
       then pure ()
       else do
-        createDirectoryIfMissing True (cacheDir </> "flow")
-        n <- segments cacheDir doc
-        let at = if n >= 12 then 0 else n
-            path = segmentPath cacheDir doc at
+        let dir = cacheDir </> "flow"
             sets = Map.fromList (zip (Set.toList (Set.fromList [d | (_, d, _) <- body])) [0 ..])
             set ds = nat (Set.size ds) <> foldMap (\d@(Dep a c n') -> nat (2 * fromEnum a + fromEnum c) <> raw (TE.encodeUtf8 n') <> B.byteString (hashOf d)) (Set.toList ds)
-        when (at /= n) (mapM_ (removeFile . segmentPath cacheDir doc) [0 .. n - 1])
-        BL.writeFile (path <> ".tmp") (B.toLazyByteString (foldMap table [wLooks w1, wSizes w1, wSites w1, wTexts w1, wNodes w1, wSmall w1] <> nat (Map.size sets) <> foldMap set (Map.keys sets) <> nat (length body) <> foldMap (\(a, d, b) -> a <> nat (sets Map.! d) <> b) body))
-        renameFile (path <> ".tmp") path
+            !content = build (foldMap table [wLooks w1, wSizes w1, wSites w1, wTexts w1, wNodes w1, wSmall w1] <> nat (Map.size sets) <> foldMap set (Map.keys sets) <> nat (length body) <> foldMap (\(a, d, b) -> a <> nat (sets Map.! d) <> b) body)
+            !sum' = hash128 content
+            path = dir </> (named doc <> "-" <> named sum' <> ".units")
+        createDirectoryIfMissing True dir
+        -- a name of its own: another golem may write the same
+        (temporary, h) <- openBinaryTempFile dir "writing.tmp"
+        (BS.hPut h (form <> sum') >> BS.hPut h content >> hClose h >> renameFile temporary path) `onException` (hClose h >> removeFile temporary)
+        mapM_ (\p -> when (p /= path) (removeQuietly p)) replaced
   pure ()
 
-segments :: FilePath -> Int -> IO Int
-segments cacheDir doc = go 0
-  where
-    go k = doesFileExist (segmentPath cacheDir doc k) >>= \e -> if e then go (k + 1) else pure k
+removeQuietly :: FilePath -> IO ()
+removeQuietly p = either (const () :: IOException -> ()) id <$> try (removeFile p)
+
+emptyState :: W
+emptyState = W emptyTable emptyTable emptyTable emptyTable emptyTable emptyTable False 0 0 [] [] [] [] []
+
+unitState :: W -> Int -> Int -> W
+unitState w f index = w {wFixed = False, wOwn = index, wFile = f, mLooks = [], mSizes = [], mSites = [], mNodes = [], mSmall = []}
+
+kept' :: Kept -> State W B.Builder
+kept' = \case
+  KeptSingle c -> (nat 0 <>) <$> composed' c
+  KeptBeside (c, k) -> (\b -> nat 1 <> b <> int k) <$> composed' c
+  KeptTable r -> (nat 2 <>) <$> table' r
+
+-- | The bytes of one unit with its tables: two compositions with the same bytes are read as the same.
+keptBytes :: Wanted -> Kept -> ByteString
+keptBytes (Wanted _ f _ index) k =
+  let (b, w) = runState (kept' k) (unitState emptyState f index)
+   in build (b <> foldMap (\(Places _ m _) -> foldMap (\(x, i) -> raw x <> nat i) (Map.toAscList m)) [wLooks w, wSizes w, wSites w, wTexts w, wNodes w, wSmall w])
+
+{- | The files used last kept, up to a number of bytes: the others are
+removed, those left by a golem that was stopped too.
+-}
+trimUnits :: FilePath -> Integer -> IO ()
+trimUnits cacheDir most = do
+  let dir = cacheDir </> "flow"
+  names <- either (const [] :: IOException -> [FilePath]) id <$> try (listDirectory dir)
+  files <- catMaybes <$> mapM (\n -> either (const Nothing :: IOException -> Maybe a) Just <$> try ((\t s -> (t, s, dir </> n)) <$> getModificationTime (dir </> n) <*> getFileSize (dir </> n))) names
+  let newest = sortBy (comparing (\(t, _, _) -> Down t)) files
+      sizes = drop 1 (scanl (\n (_, s, _) -> n + s) 0 newest)
+  mapM_ removeQuietly [p | ((_, _, p), upTo) <- zip newest sizes, upTo > most]
 
 -- ---------------------------------------------------------------- reading
 
@@ -434,9 +487,10 @@ rSpan nodes file delta =
   rNat >>= \case
     1 -> rOld getSrcSpan
     flags -> do
-      f <- rNat
+      f0 <- rNat
       a0 <- rNat
-      let !a = if f == file then a0 + delta else a0
+      let !f = if f0 == 0 then file else f0 - 1
+          !a = if f0 == 0 then a0 + delta else a0
       len <- rInt
       nth <- rInt
       orig <- if testBit flags 1 then Just <$> rMany ((\k n x -> Segment (toEnum k) n x) <$> rNat <*> rInt <*> rSpan nodes file delta) else pure Nothing
@@ -530,35 +584,40 @@ rTable t =
         <*> rMany (rOld getSrcSpan)
 
 {- | The units looked for that are kept, by the numbers they are looked for
-under: those whose definitions read are the same now.
+under, with the definitions they read, which are the same now. A file that is not whole, or of
+another form, is removed and its units are composed again. A file that
+gave a unit is marked as used.
 -}
-loadUnits :: FilePath -> Int -> (Dep -> Maybe ByteString) -> [(Int, Wanted)] -> IO [(Int, Kept)]
-loadUnits _ _ _ [] = pure []
-loadUnits cacheDir doc hashOf wanted = do
-  n <- segments cacheDir doc
-  go [n - 1, n - 2 .. 0] wanted
+loadUnits :: [FilePath] -> (Dep -> Maybe ByteString) -> [(Int, Wanted)] -> IO [(Int, (Kept, Set.Set Dep))]
+loadUnits files hashOf = go files
   where
     go _ [] = pure []
     go [] _ = pure []
-    go (k : ks) left = do
-      res <- try @IOException (BS.readFile (segmentPath cacheDir doc k))
-      let dir = either (const (const (error "no kept units"), Map.empty)) (run directory) res
-          (found, rest) = partitionEithers [maybe (Right x) (Left . (i,)) (hit (snd dir) w) | x@(i, w) <- left]
-          ts = Map.fromList [(p, fst dir p) | (_, (p, _)) <- found]
-      here <- mapM (\(i, (p, f)) -> (i,) <$> evaluate (f (ts Map.! p))) found
-      (here <>) <$> go ks rest
+    go (path : more) left = do
+      res <- try @IOException (BS.readFile path)
+      let whole = [body | Right b <- [res], Just rest <- [BS.stripPrefix form b], let (sum', body) = BS.splitAt 16 rest, BS.length sum' == 16, hash128 body == sum']
+      case whole of
+        [] -> removeQuietly path >> go more left
+        body : _ -> do
+          let (tables, kept) = run directory body
+              (found, rest) = partitionEithers [maybe (Right x) (Left . (i,)) (hit kept w) | x@(i, w) <- left]
+              ts = Map.fromList [(p, tables p) | (_, (p, _, _)) <- found]
+          here <- mapM (\(i, (p, deps, f)) -> (i,) . (,deps) <$> evaluate (f (ts Map.! p))) found
+          if null found then pure () else either (const () :: IOException -> ()) id <$> try (getCurrentTime >>= setModificationTime path)
+          (here <>) <$> go more rest
     hit units (Wanted key f base index) =
       listToMaybe
-        [ ((f, base - base0), \(T a b c d e g h i _ _) -> run (kept kind (T a b c d e g h i index [index, 0])) bytes)
-        | (kind, fixed, f0, base0, valid, bytes) <- Map.findWithDefault [] key units,
+        [ ((f0, f, base - base0), deps, \(T a b c d e g h i _ _) -> run (rKept (T a b c d e g h i index [index, 0])) bytes)
+        | (fixed, f0, base0, (valid, deps), bytes) <- Map.findWithDefault [] key units,
           valid,
-          f0 == f && not (fixed && base0 /= base)
+          not (fixed && (f0 /= f || base0 /= base))
         ]
-    kept :: Int -> T -> R Kept
-    kept kind t = case kind of
-      0 -> KeptSingle <$> rComposed t
-      1 -> (\c k -> KeptBeside (c, k)) <$> rComposed t <*> rInt
-      _ -> KeptTable <$> rTable t
+    rKept :: T -> R Kept
+    rKept t =
+      rNat >>= \case
+        0 -> KeptSingle <$> rComposed t
+        1 -> (\c k -> KeptBeside (c, k)) <$> rComposed t <*> rInt
+        _ -> KeptTable <$> rTable t
     table g = rArray (rOld g)
     directory = do
       looks <- table getLook
@@ -566,10 +625,10 @@ loadUnits cacheDir doc hashOf wanted = do
       sites <- rArray (run (rMany rInt) <$> rRaw)
       texts <- rArray (TE.decodeUtf8 . BS.copy <$> rRaw)
       nodes <- table getSourceNode
-      small <- table getItem
-      sets <- rArray (and <$> rMany ((\a name h -> hashOf (Dep (a >= 2) (odd a) (TE.decodeUtf8 name)) == Just h) <$> rNat <*> rRaw <*> rTake 16))
-      let moved (f, d) = T looks sizes sites texts (if d == 0 then nodes else fmap (moveNode f d) nodes) small f d 0 []
-      units <- rMany ((\key kind fixed f base set bytes -> (key, [(kind, fixed /= 0, f, base, indexSmallArray sets set, bytes)])) <$> rTake 16 <*> rNat <*> rNat <*> rNat <*> rNat <*> rNat <*> rRaw)
+      small' <- table getItem
+      sets <- rArray ((\ds -> (and [hashOf d == Just h | (d, h) <- ds], Set.fromList (map fst ds))) <$> rMany ((\a name h -> (Dep (a >= 2) (odd a) (TE.decodeUtf8 (BS.copy name)), h)) <$> rNat <*> rRaw <*> rTake 16))
+      let moved (f0, f, d) = T looks sizes sites texts (if d == 0 && f0 == f then nodes else fmap (moveNode f0 f d) nodes) small' f d 0 []
+      units <- rMany ((\key fixed f base set bytes -> (key, [(fixed /= 0, f, base, indexSmallArray sets set, bytes)])) <$> rTake 16 <*> rNat <*> rNat <*> rNat <*> rNat <*> rRaw)
       pure (moved, Map.fromListWith (flip (<>)) units)
 
 rTake :: Int -> R ByteString

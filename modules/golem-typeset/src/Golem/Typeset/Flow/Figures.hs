@@ -10,6 +10,8 @@ module Golem.Typeset.Flow.Figures
     tableFrame,
     placeFigure,
     keepsOffPages,
+    BesideFigure (..),
+    besideFigure,
     composeBeside,
     besideCut,
     forceComposed,
@@ -512,23 +514,34 @@ figure that draws nothing (root ADR 0440).
 keepsOffPages :: [Diagnostic] -> Bool
 keepsOffPages = any ((== DiagnosticCode "G07135") . diagCode)
 
+-- | All that the paragraphs beside a figure are composed with of it: PoC, the key of the units kept is made of the same record.
+data BesideFigure = BesideFigure
+  { bfExclusion :: !Exclusion,
+    bfExclusionLength :: !Sp,
+    -- | the frames of the unit of the figure
+    bfFrames :: ![Frame]
+  }
+  deriving stock (Show)
+
+besideFigure :: Map Int Unit -> Int -> PlacedFigure -> BesideFigure
+besideFigure unitAt i pf = BesideFigure (fromMaybe (error "composeBeside: figure without exclusion") (pfExclusion pf)) (pfExclusionLength pf) (maybe [] uFrames (Map.lookup i unitAt))
+
 {- | The paragraphs right after a wrapped figure, in order, composed beside
 its exclusion: each by its index, with the line of the exclusion it starts
 at. A paragraph with rules is not set beside a figure (golem-driver ADR
 0027).
 -}
-composeBeside :: FlowEnv -> Map Int Sp -> Map Int Unit -> Int -> PlacedFigure -> IO [(Int, (Composed, Int))]
-composeBeside fe widths unitAt i pf = go (i + 1) 0 0
+composeBeside :: FlowEnv -> Map Int Sp -> Map Int Unit -> Int -> BesideFigure -> IO [(Int, (Composed, Int))]
+composeBeside fe widths unitAt i (BesideFigure ex exLength figureFrames) = go (i + 1) 0 0
   where
-    itemPath u = case [take (n + 1) (uFrames u) | (n, Frame _ FItem _) <- zip [0 ..] (uFrames u)] of
+    itemPath frames = case [take (n + 1) frames | (n, Frame _ FItem _) <- zip [0 ..] frames] of
       [] -> []
       contexts -> fromMaybe [] (listToMaybe (reverse contexts))
-    sameItem u = compKeepParts (stComposition (piStyle (feInput fe))) == KeepColumn || itemPath u == maybe [] itemPath (Map.lookup i unitAt)
-    ex = fromMaybe (error "composeBeside: figure without exclusion") (pfExclusion pf)
+    sameItem u = compKeepParts (stComposition (piStyle (feInput fe))) == KeepColumn || itemPath (uFrames u) == itemPath figureFrames
     pagePitch = pgLinePitch (feGeom fe)
     pageFace = pgFontSize (feGeom fe)
     free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
-    outside = (0, pfExclusionLength pf)
+    outside = (0, exLength)
     unitPitch u = fromMaybe pagePitch (unitParaStyle u >>= resolvedParagraphPitch (uStyle u))
     narrowed u distance k =
       if free

@@ -12,6 +12,7 @@ module Golem.Typeset.Flow.Seal
     Sealed (..),
     newTrace,
     readTrace,
+    onlyReading,
     sealFlow,
     sealUnit,
     sealGrouped,
@@ -38,7 +39,7 @@ import Data.ByteString.Internal qualified as BI
 import Data.Word (Word64)
 import Golem.Length (Sp)
 import Golem.LayoutSpec (PageGeometry (..))
-import Golem.Project (Project (..))
+import Golem.Project (Manifest (..), Project (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Types (Style (..))
 import Golem.Syntax (SrcSpan (..))
@@ -51,20 +52,29 @@ data Dep = Dep {depOfDocument :: !Bool, depParagraph :: !Bool, depName :: !Text}
   deriving stock (Eq, Ord, Show)
 
 -- | What was read: the definitions, and the first value read that no key has.
-newtype Trace = Trace (IORef (Set.Set Dep, Maybe String))
+data Trace
+  = Trace !(IORef (Set.Set Dep, Maybe String))
+  | -- | nothing but these definitions may be read: a unit composed again with it shows that its trace has all that it read
+    Only !(Set.Set Dep)
 
 newTrace :: IO Trace
 newTrace = Trace <$> newIORef (Set.empty, Nothing)
 
 readTrace :: Trace -> IO (Set.Set Dep, Maybe String)
 readTrace (Trace r) = readIORef r
+readTrace (Only s) = pure (s, Nothing)
+
+onlyReading :: Set.Set Dep -> Trace
+onlyReading = Only
 
 noting :: Trace -> Dep -> a -> a
+noting (Only s) d x = if Set.member d s then x else error ("PoC: read, and not written down: " <> show d)
 noting (Trace r) d x = unsafePerformIO (atomicModifyIORef' r (\(s, w) -> ((Set.insert d s, w), ()))) `seq` x
 {-# NOINLINE noting #-}
 
 -- | A value no key has: the unit that reads it is not kept.
 outside :: Trace -> String -> a -> a
+outside (Only _) what _ = error ("PoC: read, and not written down: " <> what)
 outside (Trace r) what x = unsafePerformIO (atomicModifyIORef' r (\(s, w) -> ((s, maybe (Just what) Just w), ()))) `seq` x
 {-# NOINLINE outside #-}
 
@@ -93,14 +103,13 @@ styleRest :: Style -> ByteString
 styleRest st = TE.encodeUtf8 (T.pack (show (Map.keys (stCharStyles st), Map.keys (stParaStyles st), st {stCharStyles = Map.empty, stParaStyles = Map.empty, stMasters = Map.empty, stMasterDefs = Map.empty, stFrames = Map.empty, stFrameLinks = Map.empty, stPaths = Map.empty})))
 
 {- | What every unit may read of the flow: with 'sealFlow', which hands over
-the same values. The first and the last of the inputs are the manifest and
-the options.
+the same values, and nothing it does not hand over.
 -}
 roundInput :: FlowEnv -> ByteString
 roundInput (FlowEnv inp geom _fonts _assumed params measure atEnd _bodyEnv _tocReserve _sourceAt reserve _document) =
-  mconcat (take 1 (piInputs inp) <> take 1 (reverse (piInputs inp)))
+  TE.encodeUtf8 (T.pack (show ((projectManifest (piProject inp)) {manifestChapters = []})))
     <> styleRest (piStyle inp)
-    <> TE.encodeUtf8 (T.pack (show (geom {pgMasters = Map.empty}, params, measure, atEnd, reserve, Map.map lsHyphenationExceptions (piLocalStyles inp))))
+    <> TE.encodeUtf8 (T.pack (show (geom {pgMasters = Map.empty}, params, measure, atEnd, reserve, Map.filter (/= mempty) (Map.map lsHyphenationExceptions (piLocalStyles inp)))))
 
 {- | The flow a unit is composed in. The places of the characters are asked
 only of the spans that @known@ says the key has the source of. The cuts
@@ -109,7 +118,7 @@ are those the key has; without any there, reading those of the round marks.
 sealFlow :: Trace -> (SrcSpan -> Bool) -> Map Int (Map Int (Sp, Sp)) -> FlowEnv -> FlowEnv
 sealFlow t known knownCuts (FlowEnv inp geom fonts assumed params measure atEnd _bodyEnv tocReserve sourceAt reserve document) = fe
   where
-    fe = FlowEnv sealedInput geom {pgMasters = gone "the geometry of masters" (pgMasters geom)} fonts sealedAssumed params measure atEnd body (outside t "toc reserve" tocReserve) places reserve document
+    fe = FlowEnv sealedInput geom {pgMasters = gone "the geometry of masters" (pgMasters geom)} fonts sealedAssumed params measure atEnd body (outside t "toc reserve" tocReserve) places reserve (outside t "document" document)
     body = lookEnv fe (bodyLook (piStyle sealedInput) (pgFontSize geom))
     places sp = if known sp then sourceAt sp else outside t "a source" (sourceAt sp)
     sealedAssumed = case assumed of
@@ -118,7 +127,7 @@ sealFlow t known knownCuts (FlowEnv inp geom fonts assumed params measure atEnd 
       PdfInput files project style book parallel inputs bibliography marks localStyles masters styleFile runningVars projectVars styleText paths scope ->
         PdfInput
           (outside t "files" files)
-          project {projectSources = gone "sources" (projectSources project)}
+          (sealedProject project)
           (tracedStyle t False style)
           (outside t "book" book)
           parallel
@@ -135,6 +144,14 @@ sealFlow t known knownCuts (FlowEnv inp geom fonts assumed params measure atEnd 
           (outside t "scope" scope)
     localRest ls = LocalStyles (gone "local styles" (lsCharStyles ls)) (gone "local styles" (lsParaStyles ls)) (gone "local styles" (lsRegexStyles ls)) (lsHyphenationExceptions ls) (gone "local styles" (lsGradients ls))
 
+{- | The project: the manifest but for its chapters, which is in the key
+of every unit; a list of the chapters stops the build when an entry of it
+is read.
+-}
+sealedProject :: Project -> Project
+sealedProject (Project _ _ _ _ manifest _ _ _ _ _ _) =
+  Project (never "root") (never "files of the project") (never "manifest file") (never "manifest text") manifest {manifestChapters = [never "chapters"]} (never "chapters") (never "sources") (never "imports") (never "order") (never "source settings") (never "syntax")
+
 -- | A unit as it is composed, and the widths of the markers of its lists.
 data Sealed = Sealed {slUnit :: !Unit, slWidths :: !(Map Int Sp)}
 
@@ -145,7 +162,7 @@ around it are numbered from 0, with the width of the innermost one.
 sealUnit :: Trace -> Map Int Sp -> Unit -> Sealed
 sealUnit t widths u@(Unit kind label inlines sp look style _lists marker para rules stanza source frames index lang box context document columns boxes part) =
   Sealed
-    (Unit kind' (outside t "label" label) inlines sp look (tracedStyle t True style) lists marker para (outside t "rules" rules) stanza source frames' index (outside t "language" lang) box (maybe Nothing (outside t "context of citations" . Just) context) document columns boxes part)
+    (Unit kind' (outside t "label" label) inlines sp look (tracedStyle t True style) lists marker para (outside t "rules" rules) stanza source frames' index (outside t "language" lang) box (maybe Nothing (outside t "context of citations" . Just) context) (outside t "document" document) columns boxes part)
     (case reverse lists of i : _ -> Map.singleton i (innerOf widths u); [] -> Map.empty)
   where
     lists = zipWith const [0 ..] (uLists u)

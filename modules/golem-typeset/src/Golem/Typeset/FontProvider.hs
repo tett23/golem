@@ -19,6 +19,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM)
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromLeft)
@@ -52,6 +53,7 @@ import Golem.Project.Style.Types (Composition (..), FontEmbeddingSelection (..),
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
+import Golem.Typeset.Flow.Seal (hash128)
 import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
 import Golem.Typeset.Memo (fromShapingTextKey, memoCharacters, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
@@ -156,7 +158,12 @@ loadWithControls files fid style locals scopes directRoles =
                       (allFaces, variants) <- loadVariants fid faces scopes
                       -- the faces with colour glyphs, read once (root ADR 0596, root ADR 0594)
                       coloured <- mapM (\(_, f, _) -> fontHasColour f) allFaces
-                      pure (Right (provide fid [(f, p, c) | ((_, f, p), c) <- zip allFaces coloured] body roleFaces ruleFaces variants))
+                      let made = provide fid [(f, p, c) | ((_, f, p), c) <- zip allFaces coloured] body roleFaces ruleFaces variants
+                          -- PoC: the arguments of 'provide', which is pure: a font is its bytes at its coordinates
+                          identity = BS.concat (concat [[hash128 b, shown (fontCoordinates f, p, c)] | ((b, f, p), c) <- zip allFaces coloured] <> [shown (body, roleFaces, ruleFaces, variants)])
+                          shown :: (Show a) => a -> BS.ByteString
+                          shown = TE.encodeUtf8 . T.pack . show
+                      pure (Right (first (\fonts -> fonts {lfIdentity = Just identity}) made))
 
 type Face = (BS.ByteString, Font, FilePath)
 
@@ -418,7 +425,8 @@ provide fid colouredFaces body roles ruleFaces variants =
           lfPunctuationProportional = \role -> let (_, _, _, _, allowed) = roleOf role in allowed,
           -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
           lfHasFeature = fontHasFeature . fontAt,
-          lfFontOf = Just . fontAt
+          lfFontOf = Just . fontAt,
+          lfIdentity = Nothing
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}

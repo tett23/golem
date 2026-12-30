@@ -47,7 +47,8 @@ testFonts =
       lfRoleFeatures = const [],
       lfPunctuationProportional = const False,
       lfHasFeature = \_ _ -> True,
-      lfFontOf = const Nothing
+      lfFontOf = const Nothing,
+      lfIdentity = Nothing
     }
   where
     shaped t

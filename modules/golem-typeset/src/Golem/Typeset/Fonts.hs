@@ -190,7 +190,9 @@ data LoadedFonts = LoadedFonts
     -- | whether the GSUB or GPOS table of a face number lists a feature tag (docs/adr/0268)
     lfHasFeature :: Int -> Text -> Bool,
     -- | the underlying font handle of a face number, if available (root ADR 0640)
-    lfFontOf :: Int -> Maybe F.Font
+    lfFontOf :: Int -> Maybe F.Font,
+    -- | PoC: a hash of all that the functions above are made of; without one no composed unit is kept
+    lfIdentity :: Maybe ByteString
   }
 
 {- | The colour glyphs of a face (root ADR 0596, root ADR 0594): its units

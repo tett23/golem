@@ -699,6 +699,7 @@ fakeFonts =
       lfPunctuationProportional = const False,
       lfHasFeature = \_ _ -> True,
       lfFontOf = const Nothing,
+      lfIdentity = Nothing,
       lfEmbed = \_ vertical used ->
         pure . Right $
           (Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 (filter (not . T.null . snd) used) ("Adobe", "Identity", 0), False)

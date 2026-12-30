@@ -57,20 +57,21 @@ data SourceFile = SourceFile
   deriving anyclass (NFData)
 
 data Project = Project
-  { projectRoot :: !FilePath,
-    projectFiles :: !FileTable,
-    projectManifestFile :: !FileId,
-    projectManifestText :: !Text,
+  { -- PoC: lazy but for the manifest, so that a unit is composed with the rest put out of reach
+    projectRoot :: FilePath,
+    projectFiles :: FileTable,
+    projectManifestFile :: FileId,
+    projectManifestText :: Text,
     projectManifest :: !Manifest,
-    projectChapters :: ![(FileId, Maybe Text)], -- manifest order
-    projectSources :: !(Map FileId SourceFile),
-    projectImports :: !ImportGraph,
+    projectChapters :: [(FileId, Maybe Text)], -- manifest order
+    projectSources :: Map FileId SourceFile,
+    projectImports :: ImportGraph,
     -- | evaluation order
-    projectOrder :: ![FileId],
+    projectOrder :: [FileId],
     -- | how each source file is read (docs/adr ADR 0013)
-    projectSourceSettings :: !(Map FileId SourceSettings),
+    projectSourceSettings :: Map FileId SourceSettings,
     -- | the syntax of every source file (root ADR 0785)
-    projectSyntax :: !ParserOptions
+    projectSyntax :: ParserOptions
   }
   deriving stock (Generic)
   deriving anyclass (NFData)

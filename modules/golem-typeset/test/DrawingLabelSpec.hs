@@ -167,7 +167,8 @@ fonts =
       lfRoleFeatures = const [],
       lfPunctuationProportional = const False,
       lfHasFeature = \_ _ -> False,
-      lfFontOf = const Nothing
+      lfFontOf = const Nothing,
+      lfIdentity = Nothing
     }
   where
     unused = error "lfEmbed is not used"

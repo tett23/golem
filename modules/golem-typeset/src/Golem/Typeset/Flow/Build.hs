@@ -20,7 +20,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
-import Control.Monad (forM_, join, void)
+import Control.Monad (forM_, join, unless, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
@@ -82,8 +82,8 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.Flow.Seal (Dep (..), Sealed (..), hash128, newTrace, readTrace, roundInput, sealFlow, sealGrouped, sealUnit, styleRest)
-import Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), insideOf, loadAssumed, loadUnits, outsideSpans, saveAssumed, saveUnits, unitKey)
+import Golem.Typeset.Flow.Seal (Dep (..), Sealed (..), hash128, newTrace, onlyReading, readTrace, roundInput, sealFlow, sealGrouped, sealUnit, styleRest)
+import Golem.Typeset.GalleyCompact (Kept (..), Reads (..), Wanted (..), insideOf, keptBytes, loadAssumed, segments, trimUnits, loadUnits, outsideSpans, saveAssumed, saveUnits, unitKey)
 import Golem.Typeset.GalleyCache (loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
@@ -96,6 +96,8 @@ import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 import System.CPUTime (getCPUTime)
 import System.Directory (getFileSize, getModificationTime)
 import System.Environment (getExecutablePath, lookupEnv)
+import System.IO (IOMode (ReadMode), withBinaryFile)
+import Data.Foldable (fold)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -165,15 +167,15 @@ layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> Lo
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- PoC: the composed units kept between the builds of a PDF, in the directory of GOLEM_POC_FLOW_CACHE
   pocFlowDir <- lookupEnv "GOLEM_POC_FLOW_CACHE"
-  -- what is of no value of the flow: the bytes of the fonts and those of this golem
-  identity <- case pocFlowDir <|> cacheDir of
-    Nothing -> pure BS.empty
-    Just _ -> do
-      let fontFiles = nubOrd [f | role <- Map.elems (stFonts (piStyle inp)), Just f <- [frJa role, frLatin role] <> map (Just . ufFont) (frUnicodeFonts role)]
-      -- its size and time: hashing its 360 MB takes longer than what is kept saves
-      program <- getExecutablePath >>= \exe -> (,) <$> getFileSize exe <*> getModificationTime exe
-      fontBytes <- mapM (\f -> filesRead (piFiles inp) (fromRight f (normalizeRelative f))) fontFiles
-      pure (BS.concat (TE.encodeUtf8 (T.pack (show program)) : [hash128 b | b <- fontBytes]))
+  -- without the pages of the build before, the rounds start as without a cache
+  noCarry <- isJust <$> lookupEnv "GOLEM_POC_NOCARRY"
+  -- what is of no value of the flow: what the fonts are made of, and this golem; without the fonts nothing is kept
+  identity <- case lfIdentity fonts of
+    Just made | isJust (pocFlowDir <|> cacheDir) -> do
+      -- its head has the UUID the linker makes of its contents: hashing its 360 MB takes longer than what is kept saves
+      program <- getExecutablePath >>= \exe -> (,,) <$> getFileSize exe <*> getModificationTime exe <*> withBinaryFile exe ReadMode (`BS.hGet` 65536)
+      pure (Just (hash128 (made <> TE.encodeUtf8 (T.pack (show program)))))
+    _ -> pure Nothing
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
@@ -188,11 +190,12 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
               <> Map.toList (noteLabelSpans (piBook inp))
           )
   let capacity = length (pgLineGrid geom)
-      globalKey = identity
+      globalKey = fold identity
+      unitsDir = identity *> (pocFlowDir <|> cacheDir)
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
-        built <- buildFlowCached stages (pocFlowDir <|> cacheDir) globalKey inp geom fonts figures prev assumed
+        built <- buildFlowCached stages unitsDir globalKey inp geom fonts figures prev assumed
         (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reuse) -> either (const []) (\pages -> paginateCounts built pages reuse) result) $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
@@ -220,7 +223,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
       settled built assumed actual = if settledUnits inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
       -- a sheet laid out alone starts from the pages of its book, and carries nothing (root ADR 0830)
-      carried = if isNothing (piScope inp) then pocFlowDir else Nothing
+      carried = if isNothing (piScope inp) && not noCarry then pocFlowDir else Nothing
   start <- maybe (pure (assumedBefore inp)) loadAssumed carried
   result <- fixpointFrom start (forM_ carried . flip saveAssumed) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
@@ -2162,6 +2165,9 @@ composeUnits cacheDir globalKey fe images prev = do
       sources = Map.map (TE.encodeUtf8 . sfText) (projectSources (piProject inp))
       sourceOf sp = maybe BS.empty (BS.take (spanEnd sp - spanStart sp) . BS.drop (spanStart sp)) (Map.lookup (spanFile sp) sources)
       roundKey = hash128 (globalKey <> roundInput fe)
+      -- what is kept of a document is named by its path, which a chapter put before it does not change
+      documentFiles = Map.fromList (zip [0 ..] (map docFile (concat (bookChapters (piBook inp)))))
+      documentName k = hash128 (TE.encodeUtf8 (maybe (T.pack (show k)) (T.pack . sfPath) ((`Map.lookup` projectSources (piProject inp)) =<< Map.lookup k documentFiles)))
       docStyles = Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units]
       docKeys = Map.fromList [(k, hash128 (roundKey <> styleRest st)) | (k, st) <- Map.toList docStyles]
       definitions st = (LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stCharStyles st), LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stParaStyles st))
@@ -2188,14 +2194,15 @@ composeUnits cacheDir globalKey fe images prev = do
           [ (i, [(j, w {wtKey = hash128 (BS.concat [given, wtKey w, TE.encodeUtf8 (T.pack (show n))])}) | (n, (j, w)) <- zip [0 :: Int ..] keys])
           | not free,
             (i, pf) <- jobs,
-            Just figure <- [Map.lookup i unitAt],
             let run = runAfter i pf,
             not (any (refersToPage . snd) run),
             let keys = [(j, keyOf True Nothing (Map.fromList [(0, listInner widths u) | not (null (uLists u))]) u) | (j, u) <- run]
-                given = BS.concat (TE.encodeUtf8 (T.pack (show (pfExclusion pf, pfExclusionLength pf, Map.lookup i (asCuts assumed), [(n, l) | Frame n _ l <- uFrames figure]))) : map (wtKey . snd) keys)
+                given = BS.concat (TE.encodeUtf8 (T.pack (show (besideFigure unitAt i pf, Map.lookup i (asCuts assumed)))) : map (wtKey . snd) keys)
           ]
   -- PoC: the CPU time of each part, in the file of GOLEM_POC_STAT
   stat <- lookupEnv "GOLEM_POC_STAT"
+  -- PoC: every unit composed once more with what its trace does not have out of reach
+  verify <- isJust <$> lookupEnv "GOLEM_POC_VERIFY"
   let clock = if isJust stat then getCPUTime else pure 0
       force parts = if isJust stat then void (mapConcurrently (evaluate . rnf) parts) else pure ()
   c0 <- clock
@@ -2210,11 +2217,14 @@ composeUnits cacheDir globalKey fe images prev = do
         -- nothing to read when the round before gives every unit that the cache could
         let own = [(2 * i, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i wanted]]
             beside = [(2 * j + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just ws <- [Map.lookup i groupKeys], (j, w) <- ws]
-        loadUnits dir docIdx (definitionOf docIdx) (own <> beside)
-  let diskSingles = Map.fromList [(k `div` 2, c) | (k, KeptSingle c) <- Map.toList disk]
+            looked = own <> beside
+        files <- if null looked then pure [] else segments dir (documentName docIdx)
+        found <- loadUnits files (definitionOf docIdx) looked
+        pure [(k, (x, deps, docIdx)) | (k, (x, deps)) <- found]
+  let diskSingles = Map.fromList [(k `div` 2, c) | (k, (KeptSingle c, _, _)) <- Map.toList disk]
       -- the line of the exclusion, and whether the paragraph is the last beside it
-      diskBesides = Map.fromList [(k `div` 2, (c, n `div` 2, odd n)) | (k, KeptBeside (c, n)) <- Map.toList disk]
-      diskTables = Map.fromList [(k `div` 2, c) | (k, KeptTable c) <- Map.toList disk]
+      diskBesides = Map.fromList [(k `div` 2, (c, n `div` 2, odd n)) | (k, (KeptBeside (c, n), _, _)) <- Map.toList disk]
+      diskTables = Map.fromList [(k `div` 2, c) | (k, (KeptTable c, _, _)) <- Map.toList disk]
   c3 <- clock
   let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
       reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
@@ -2239,17 +2249,32 @@ composeUnits cacheDir globalKey fe images prev = do
           trace <- newTrace
           let run = [(j, Map.findWithDefault u j unitAt) | (j, u) <- runAfter i pf]
               others = Set.fromList (concatMap (outsideSpans . snd) run)
-              inFlow = sealFlow trace (\sp -> any ((sp `insideOf`) . uSpan . snd) run || Set.member sp others) (Map.filterWithKey (\k _ -> k == i) (asCuts assumed)) fe
-              unitsOfRun = Map.fromList ([(j, sealGrouped trace u) | (j, u) <- run] <> [(i, u) | Just u <- [Map.lookup i unitAt]])
-          found <- composeBeside inFlow widths unitsOfRun i pf
-          pure (found, [(w, trace, KeptBeside (c, 2 * n + fromEnum (k == length found))) | (k, (j, (c, n))) <- zip [1 ..] found, Just w <- [lookup j keys]])
-        _ -> (,[]) <$> composeBeside fe widths unitAt i pf
+              inFlow t = sealFlow t (\sp -> any ((sp `insideOf`) . uSpan . snd) run || Set.member sp others) (Map.filterWithKey (\k _ -> k == i) (asCuts assumed)) fe
+              beside t = composeBeside (inFlow t) widths (Map.fromList [(j, sealGrouped t u) | (j, u) <- run]) i (besideFigure unitAt i pf)
+              keptOf found = [(w, KeptBeside (c, 2 * n + fromEnum (k == length found))) | (k, (j, (c, n))) <- zip [1 ..] found, Just w <- [lookup j keys]]
+          found <- beside trace
+          when verify $ do
+            let bytes = BS.concat (map (uncurry keptBytes) (keptOf found))
+            (deps, out) <- BS.length bytes `seq` readTrace trace
+            when (isNothing out) $ do
+              again <- beside (onlyReading deps)
+              when (BS.concat (map (uncurry keptBytes) (keptOf again)) /= bytes) (error ("PoC: not the same composition beside a figure: unit " <> show i))
+          pure (found, [(w, trace, x) | (w, x) <- keptOf found])
+        _ -> (,[]) <$> composeBeside fe widths unitAt i (besideFigure unitAt i pf)
       -- a unit composed from sealed values, and how it is kept
       composeOwn i u plain inSeal = case (cacheDir, Map.lookup i wanted) of
         (Just _, Just w) -> do
           trace <- newTrace
           let (u', widths') = sealed trace u
           c <- inSeal (flowOf trace Map.empty u) widths' u'
+          when verify $ do
+            let !bytes = keptBytes w c
+            (deps, out) <- readTrace trace
+            when (isNothing out) $ do
+              let only = onlyReading deps
+                  (again, widths2) = sealed only u
+              c2 <- inSeal (flowOf only Map.empty u) widths2 again
+              when (keptBytes w c2 /= bytes) (error ("PoC: not the same composition: unit " <> show i))
           pure (c, [(w, trace, c)])
         _ -> (,[]) <$> plain
   besideParts <- mapper (\(i, pf) -> maybe (maybe (composeGroup i pf) (pure . (,[])) (reusedBesideDisk i)) (pure . (,[])) (reusedBeside i)) jobs
@@ -2282,8 +2307,19 @@ composeUnits cacheDir globalKey fe images prev = do
   c4 <- clock
   -- what was composed in this round, by document
   let made = Map.fromListWith (flip (<>)) [(wtDocument i, [x]) | (i, xs) <- zip (map fst jobs) (map snd besideParts) <> zip (map fst rest) (map snd singleParts) <> zip [i' | (i', _, _, _, _, _) <- tableUnits] (map snd tableParts), x <- xs]
+      besideWanted = Map.fromList (concat (Map.elems groupKeys))
       wtDocument i = maybe 0 uDocumentIndex (Map.lookup i unitAt)
-  forM_ cacheDir $ \dir -> (if piParallel inp then void . mapConcurrently id else sequence_) [saveUnits dir doc (fromMaybe BS.empty . definitionOf doc) (reverse xs) | (doc, xs) <- Map.toList (Map.map reverse made)]
+  forM_ cacheDir $ \dir -> do
+    (if piParallel inp then void . mapConcurrently id else sequence_)
+      [ do
+          files <- segments dir (documentName doc)
+          -- in the first round, where every unit was looked for, many files of a document are made one, with what is of use now
+          let old = [(w, Reads deps, x) | (k, (x, deps, d)) <- Map.toList disk, d == doc, Just w <- [if even k then Map.lookup (k `div` 2) wanted else Map.lookup (k `div` 2) besideWanted]]
+              (replaced, others) = if isNothing prev && length files >= 12 then (files, old) else ([], [])
+          saveUnits dir (documentName doc) replaced (fromMaybe BS.empty . definitionOf doc) (others <> [(w, Reading trace, x) | (w, trace, x) <- xs])
+      | (doc, xs) <- Map.toList made
+      ]
+    unless (Map.null made) (trimUnits dir 64_000_000)
   c5 <- clock
   forM_ stat $ \file -> do
     outs <- mapM (\(w, trace, _) -> (\(_, o) -> (wtIndex w, o)) <$> readTrace trace) (concat (Map.elems made))
