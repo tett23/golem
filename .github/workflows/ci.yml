@@ -175,8 +175,9 @@ jobs:
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/visual/test.sh
 
-  # Build emet (and unpinned arm sofel) once per architecture per CI run and
-  # share via per-run artifact with SHA256SUMS verification (root ADR 0749).
+  # Build emet and sofel once per architecture per CI run and share them with
+  # build, build-outputs and cache-dist via a per-run artifact with
+  # SHA256SUMS verification (root ADR 0749, root ADR 0815).
   # Does not cache unpacked third_party/ trees (root ADR 0243 I6).
   native-deps:
     needs: changes
@@ -190,23 +191,23 @@ jobs:
         include:
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            with_sofel: false
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            with_sofel: true
     name: native-deps (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Restore the archives of the downloads (docs/adr/0243)
+      # the archives of emet and sofel alone; those of wasmtime are in the
+      # cache of cache-dist (root ADR 0815)
+      - id: downloads
+        name: Restore the archives of emet and sofel (docs/adr/0243, root ADR 0815)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
-      - name: Build sofel C API (root ADR 0581, root ADR 0749)
-        if: matrix.with_sofel
+          key: downloads-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+      - name: Build sofel C API (root ADR 0581, root ADR 0749, root ADR 0815)
         timeout-minutes: 15
         run: sh scripts/fetch-sofel.sh
       - name: Build emet C API (root ADR 0659, root ADR 0749)
@@ -215,18 +216,19 @@ jobs:
       - name: Pack native-deps artifact with SHA256SUMS (root ADR 0749)
         env:
           TARGET: ${{ matrix.target }}
-          WITH_SOFEL: ${{ matrix.with_sofel }}
-        run: |
-          if [ "$WITH_SOFEL" = true ]; then
-            sh scripts/ci/native-deps.sh pack "$RUNNER_TEMP/native-deps" "$TARGET" --with-sofel
-          else
-            sh scripts/ci/native-deps.sh pack "$RUNNER_TEMP/native-deps" "$TARGET"
-          fi
+        run: sh scripts/ci/native-deps.sh pack "$RUNNER_TEMP/native-deps" "$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-deps-${{ matrix.runner }}
           path: ${{ runner.temp }}/native-deps
           if-no-files-found: error
+      # a push to main saves the archives it fetched (docs/adr/0243, root ADR 0815)
+      - name: Save the archives of emet and sofel (docs/adr/0243, root ADR 0815)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/downloads
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
 
   build:
     needs: [changes, native-deps]
@@ -515,20 +517,21 @@ jobs:
       - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
-      # the archives of the downloads, from the cache of main; each is checked
-      # by its SHA-256 before it is used (docs/adr/0243)
+      # the archive of wasmtime, from the cache of main; it is checked by its
+      # SHA-256 before it is used (docs/adr/0243, root ADR 0815)
       - id: downloads
         name: Restore the archives of the downloads (docs/adr/0243)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}
       # the retries of scripts/ci/fetch-url.sh take 7 minutes at the most
       - name: wasmtime C API (golem-plugin ADR 0001)
         timeout-minutes: 10
         run: scripts/fetch-wasmtime.sh
-      # Download and verify prebuilt emet (and arm sofel) from native-deps
-      # before running fetch-sofel.sh / fetch-emet.sh (root ADR 0749).
+      # Download and verify prebuilt emet and sofel from native-deps
+      # before running fetch-sofel.sh / fetch-emet.sh (root ADR 0749, root
+      # ADR 0815).
       - name: Download native-deps artifact (root ADR 0749)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -976,7 +979,7 @@ jobs:
   # pushes to main alone, and does not run for release.yml, which saves
   # nothing (docs/adr/0045, docs/adr/0228, docs/adr/0395, root ADR 0416)
   cache-dist:
-    needs: changes
+    needs: [changes, native-deps]
     if: needs.changes.outputs.build == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     timeout-minutes: 30
     strategy:
@@ -1092,18 +1095,28 @@ jobs:
       - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
-      # the archives of the downloads, from the cache of main; each is checked
-      # by its SHA-256 before it is used (docs/adr/0243)
+      # the archive of wasmtime, from the cache of main; it is checked by its
+      # SHA-256 before it is used (docs/adr/0243, root ADR 0815)
       - id: downloads
         name: Restore the archives of the downloads (docs/adr/0243)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}
       # the retries of scripts/ci/fetch-url.sh take 7 minutes at the most
       - name: wasmtime C API (golem-plugin ADR 0001)
         timeout-minutes: 10
         run: scripts/fetch-wasmtime.sh
+      # Download and verify prebuilt emet and sofel from native-deps
+      # before running fetch-sofel.sh / fetch-emet.sh (root ADR 0749, root
+      # ADR 0815).
+      - name: Download native-deps artifact (root ADR 0749)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-deps-${{ matrix.runner }}
+          path: ${{ runner.temp }}/native-deps
+      - name: Verify and unpack native-deps artifact (root ADR 0749)
+        run: sh scripts/ci/native-deps.sh unpack "$RUNNER_TEMP/native-deps"
       - name: sofel C API (root ADR 0581)
         timeout-minutes: 15
         run: sh scripts/fetch-sofel.sh

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Pack and unpack per-run native dependency artifacts (emet and unpinned sofel)
-# with mandatory SHA256SUMS verification (root ADR 0749 I2).
+# Pack and unpack per-run native dependency artifacts (emet and sofel) with
+# mandatory SHA256SUMS verification (root ADR 0749 I2, root ADR 0815 I1).
 #
-#   native-deps.sh pack DEST_DIR TARGET [--with-sofel]
+#   native-deps.sh pack DEST_DIR TARGET
 #   native-deps.sh unpack ARTIFACT_DIR
 #
 # GOLEM_ROOT overrides the repository root (for tests).
@@ -11,7 +11,7 @@ set -eu
 ROOT=${GOLEM_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 
 usage() {
-  echo "usage: native-deps.sh pack DEST_DIR TARGET [--with-sofel] | unpack ARTIFACT_DIR" >&2
+  echo "usage: native-deps.sh pack DEST_DIR TARGET | unpack ARTIFACT_DIR" >&2
   exit 2
 }
 
@@ -41,23 +41,16 @@ shift
 
 case "$CMD" in
   pack)
-    [ $# -ge 2 ] && [ $# -le 3 ] || usage
+    [ $# -eq 2 ] || usage
     DEST=$1
     TARGET=$2
-    WITH_SOFEL=false
-    if [ $# -eq 3 ]; then
-      [ "$3" = --with-sofel ] || usage
-      WITH_SOFEL=true
-    fi
     case "$TARGET" in
       '' | *..* | */*) echo "native-deps: invalid target $TARGET" >&2; exit 2 ;;
     esac
     rm -rf "$DEST"
     mkdir -p "$DEST"
     copy_pkg emet "$TARGET" "$DEST"
-    if [ "$WITH_SOFEL" = true ]; then
-      copy_pkg sofel "$TARGET" "$DEST"
-    fi
+    copy_pkg sofel "$TARGET" "$DEST"
     (
       cd "$DEST"
       find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r rel; do

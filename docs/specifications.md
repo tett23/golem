@@ -661,6 +661,11 @@ CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-
 `tests-rest-a` は生成したパーサーを確かめるための `peg-hs` も、`tests-rest-b` は `golem` のほかの、ネイティブで組める実行ファイルも組む（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md)）。
 これらも組むのは、これらを組むテストのスイートがなく、`ci` が待つジョブで `-Werror` のコンパイルを確かめるためである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md)）。
 新しく足した実行ファイルも、`tests-rest-b` で組む。
+emet と sofel は、ジョブ `native-deps` がアーキテクチャごとに一度だけ組み、`SHA256SUMS` を付けた成果物で `build`、`build-outputs`、`cache-dist` に配る（[root ADR 0815](adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md)）。
+受け取るジョブは、`scripts/ci/native-deps.sh unpack` で照合してから展開し、照合に失敗すれば展開せずに失敗する。
+取得したアーカイブのキャッシュは二つに分け、どちらも `main` への push でキャッシュが外れたときだけ保存する（[root ADR 0815](adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md)）。
+`downloads-build-` は `scripts/fetch-wasmtime.sh` のハッシュをキーに持ち、`cache-dist` が保存する。
+`downloads-native-` は `scripts/fetch-sofel.sh` と `scripts/fetch-emet.sh` のハッシュをキーに持ち、`native-deps` が保存する。
 `cabal build all` を組んで `dist-newstyle` を保存するのは、アーキテクチャごとに一つ動くジョブ `cache-dist` で、`ci` はこのジョブを待たない（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I3）。
 ビルドの計画を読む検査は、どのランナーでも `cabal build all` の計画を読み、組んだときの計画と要素の一覧が等しいことを `scripts/ci/same-plan.sh` で確かめる。
 出力を作るランナーは、`build` と同じ手順を走らせるジョブ `build-outputs` に分ける（[root ADR 0814](adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。

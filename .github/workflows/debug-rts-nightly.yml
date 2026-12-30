@@ -157,7 +157,12 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}
+      - name: Restore the archives of emet and sofel (docs/adr/0243, root ADR 0815)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/downloads
+          key: downloads-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
       - name: wasmtime C API (golem-plugin ADR 0001)
         timeout-minutes: 10
         run: |
