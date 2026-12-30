@@ -229,6 +229,10 @@ tests =
         let source = "@style :rule\n@path d=\"M 0 0 L 1 1\"\n"
         codes ctx source @?= []
         fmap pdLineStyle (erPaths (evalResult ctx source)) @?= Map.singleton 1 (Just "rule"),
+      testCase "root ADR 0515 I1: a @path after a @style with an indented body is G02097 once and puts out nothing" $ do
+        let source = "@style rule\n@path d=\"M 20 40 L 190 40\"\n  一\n"
+        filter (== "G02097") (codes ctx source) @?= ["G02097"]
+        bodies ctx source @?= [],
       testCase "root ADR 0525 I8: the CBOR of the semantic IR of a chapter with @path has no coordinates of it" $ do
         let r = evalResult ctx "本文。\n\n@style rule\n@path d=\"M 123.25 456.5 L 190 40\"\n"
             bytes = encodeDocument (erDocument r)

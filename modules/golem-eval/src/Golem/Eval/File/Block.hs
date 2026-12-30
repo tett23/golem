@@ -930,7 +930,7 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
           Left d -> report d
         pure []
       "hide" -> hideCommand ctx sp args body
-      "toc" -> withoutBody $ do
+      "toc" -> withoutBody body $ do
         depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
           Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
           Nothing -> pure (Just 2)
@@ -939,9 +939,9 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
       "note" -> noteDefinition ctx FootKind sp args body
       -- the body of an endnote of more than one paragraph (root ADR 0412)
       "endnote" -> noteDefinition ctx EndKind sp args body
-      "index" -> withoutBody (pure [block sp (ChannelOutput IndexOutput)])
-      "bibliography" -> withoutBody (pure [block sp (ChannelOutput BibliographyOutput)])
-      "channel" -> withoutBody (channelBlock ctx sp args)
+      "index" -> withoutBody body (pure [block sp (ChannelOutput IndexOutput)])
+      "bibliography" -> withoutBody body (pure [block sp (ChannelOutput BibliographyOutput)])
+      "channel" -> withoutBody body (channelBlock ctx sp args)
       "printings" -> printingsBlock ctx sp args body
       "separator" -> case separatorName args body of
         Just name' -> pure [block sp (Separator name')]
@@ -949,7 +949,7 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
       -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
       "frame" -> frameBlock ctx sp args body
       -- a path of the manuscript without a @style before it (root ADR 0525)
-      "path" -> withoutBody (pathCommand ctx sp sp NoPathStyle args)
+      "path" -> withoutBody body (pathCommand ctx sp sp NoPathStyle args)
       {- the master page of the pages after it in the file (root ADR 0530): one
       name and no body (G02333), of [masters] (G02334); else dropped -}
       "master" -> case (map A.locValue args, body) of
@@ -967,8 +967,8 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
         | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
       _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
       "figure" -> figure ctx sp args body
-      "table" -> withoutBody (csvTable ctx sp args)
-      "listing" -> withoutBody (listing ctx sp args)
+      "table" -> withoutBody body (csvTable ctx sp args)
+      "listing" -> withoutBody body (listing ctx sp args)
       "style" -> styleBody ctx sp (nsp /= sp) (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
       "lang" | not (null body) -> langBody ctx sp args body
       -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
@@ -985,9 +985,12 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
               Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
               Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
               Just (Loaded _) -> pure []
-  where
-    -- a call with a body it cannot have puts out nothing; the static pass reports G02097 (root ADR 0515)
-    withoutBody = fmap (\blocks -> if null body then blocks else [])
+
+{- | The output of a built-in command that takes no body: nothing when the
+call has one, which the static pass reports as G02097 (root ADR 0515).
+-}
+withoutBody :: [A.Located A.Block] -> M [Block] -> M [Block]
+withoutBody body = fmap (\blocks -> if null body then blocks else [])
 
 {- | The names of the variables a file sets, wherever they are, for G02274
 (root ADR 0451): an @import clashes with a @set before it or after it.
@@ -2849,9 +2852,9 @@ styleBody ctx sp written headerEnd args body
         [target]
           | styleTarget isBuiltin target == Just "table" ->
               dispatchWith StyleTableTarget (tableStyled target)
-        [target@(A.Located _ (A.BlockCommand _ pathArgs _ _))]
+        [target@(A.Located _ (A.BlockCommand _ pathArgs _ pathBody))]
           | styleTarget isBuiltin target == Just "path" ->
-              dispatchWith StylePathTarget (prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args'))
+              dispatchWith StylePathTarget (prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> withoutBody pathBody (pathCommand ctx (A.locSpan target) sp st args')))
         _
           | any (isJust . styleTarget isBuiltin) body ->
               dispatchWith StyleMixedTarget (fmap concat (mapM (evalBlock ctx) body))
