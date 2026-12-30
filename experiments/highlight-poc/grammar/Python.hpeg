@@ -1,0 +1,59 @@
+%module Hl.Python
+%import Kinds.hpeg
+
+%{
+import Data.Text (Text)
+import qualified Data.Text as T
+import Hl.Token
+}%
+
+# The Python Language Reference, 2 "Lexical analysis".
+Toks :: [Token]
+Toks <- ts:Tok* { concat ts }
+
+Tok :: [Token]
+Tok <- n:Pl<'\n' [ \t]*> d:Do<Pre? ('"""' (!'"""' ('\\' . / .))* '"""'? / "'''" (!"'''" ('\\' . / .))* "'''"?)> { n ++ d }
+     / Pl<[ \t\r\n\\]+>
+     / Co<'#' (![\n] .)*>
+     / Str
+     / k:Kw<('def' / 'class') !IdPart> s:Pl<[ \t]+> f:Fu<Name> { k ++ s ++ f }
+     / Im<('import' / 'from') !IdPart>
+     / Cf<CfWord !IdPart>
+     / Kw<KwWord !IdPart>
+     / Cn<('True' / 'False' / 'None' / 'NotImplemented' / 'Ellipsis') !IdPart>
+     / d:Pl<'.'> n:Pl<Name> { d ++ n }
+     / Bu<Builtin !IdPart>
+     / Va<('self' / 'cls') !IdPart>
+     / Pl<Name>
+     / Bn<'0' ([xX] [0-9A-Fa-f_]+ / [oO] [0-7_]+ / [bB] [01_]+)>
+     / Fl<Digits '.' Digits? Exp? [jJ]? / '.' Digits Exp? [jJ]? / Digits Exp [jJ]?>
+     / Dv<Digits [jJ]?>
+     / At<'@' Name ('.' Name)*>
+     / Op<[-+*/%&|^~<>!=:@]+>
+     / Pl<.>
+
+# A string that is not closed takes the rest of the line, or of the code
+# when it has three quotes. A raw string has no escapes.
+Str :: [Token]
+Str <- p:St<RawPre '"""'> b:St<(!'"""' ('\\' . / .))*> e:St<'"""'>? { p ++ b ++ maybe [] id e }
+     / p:St<RawPre "'''"> b:St<(!"'''" ('\\' . / .))*> e:St<"'''">? { p ++ b ++ maybe [] id e }
+     / p:Vs<RawPre '"' ((!["\\\n] .) / '\\' .)* '"'?> { p }
+     / p:Vs<RawPre "'" ((!['\\\n] .) / '\\' .)* "'"?> { p }
+     / p:St<Pre? '"""'> b:(St<(!'"""' (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<'"""'>? { p ++ concat b ++ maybe [] id e }
+     / p:St<Pre? "'''"> b:(St<(!"'''" (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<"'''">? { p ++ concat b ++ maybe [] id e }
+     / p:St<Pre? '"'> b:(St<(!["\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<'"'>? { p ++ concat b ++ maybe [] id e }
+     / p:St<Pre? "'"> b:(St<(!['\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<"'">? { p ++ concat b ++ maybe [] id e }
+RawPre <- [bBfFtT]? [rR] / [rR] [bBfFtT]
+Pre <- [bBuUfFtT]
+Esc <- '\\' ('N{' (![}\n] .)* '}' / 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex / [0-7] [0-7]? [0-7]? / .)
+Hex <- [0-9a-fA-F]
+
+Name <- IdStart IdPart*
+IdStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+Digits <- [0-9] [0-9_]*
+Exp <- [eE] [-+]? Digits
+
+CfWord <- 'as' !'sert' !'ync' / 'assert' / 'async' / 'await' / 'break' / 'continue' / 'elif' / 'else' / 'except' / 'finally' / 'for' / 'if' / 'pass' / 'raise' / 'return' / 'try' / 'while' / 'with' / 'yield'
+KwWord <- 'and' / 'class' / 'def' / 'del' / 'global' / 'in' / 'is' / 'lambda' / 'nonlocal' / 'not' / 'or'
+Builtin <- 'abs' / 'all' / 'any' / 'bool' / 'bytes' / 'callable' / 'dict' / 'enumerate' / 'filter' / 'float' / 'frozenset' / 'getattr' / 'hasattr' / 'int' / 'isinstance' / 'issubclass' / 'iter' / 'len' / 'list' / 'map' / 'max' / 'min' / 'next' / 'object' / 'open' / 'print' / 'property' / 'range' / 'repr' / 'reversed' / 'set' !'attr' / 'setattr' / 'sorted' / 'str' / 'sum' / 'super' / 'tuple' / 'type' / 'zip'

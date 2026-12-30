@@ -1,0 +1,3 @@
+x = f"""open
+   {y!r}
+class A(B): ...

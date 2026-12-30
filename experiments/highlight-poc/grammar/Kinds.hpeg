@@ -1,0 +1,72 @@
+%library
+# One template for each kind of token.
+
+Pl<p> :: [Token]
+Pl<p> <- t:$p { [Token Plain t] }
+
+Kw<p> :: [Token]
+Kw<p> <- t:$p { [Token Keyword t] }
+
+Cf<p> :: [Token]
+Cf<p> <- t:$p { [Token ControlFlow t] }
+
+Dt<p> :: [Token]
+Dt<p> <- t:$p { [Token DataType t] }
+
+Dv<p> :: [Token]
+Dv<p> <- t:$p { [Token DecVal t] }
+
+Bn<p> :: [Token]
+Bn<p> <- t:$p { [Token BaseN t] }
+
+Fl<p> :: [Token]
+Fl<p> <- t:$p { [Token Float t] }
+
+Ch<p> :: [Token]
+Ch<p> <- t:$p { [Token Char' t] }
+
+St<p> :: [Token]
+St<p> <- t:$p { [Token String' t] }
+
+Vs<p> :: [Token]
+Vs<p> <- t:$p { [Token VerbatimString t] }
+
+Sc<p> :: [Token]
+Sc<p> <- t:$p { [Token SpecialChar t] }
+
+Co<p> :: [Token]
+Co<p> <- t:$p { [Token Comment t] }
+
+Do<p> :: [Token]
+Do<p> <- t:$p { [Token Documentation t] }
+
+Fu<p> :: [Token]
+Fu<p> <- t:$p { [Token Function t] }
+
+Va<p> :: [Token]
+Va<p> <- t:$p { [Token Variable t] }
+
+Op<p> :: [Token]
+Op<p> <- t:$p { [Token Operator t] }
+
+At<p> :: [Token]
+At<p> <- t:$p { [Token Attribute t] }
+
+Pp<p> :: [Token]
+Pp<p> <- t:$p { [Token Preprocessor t] }
+
+Cn<p> :: [Token]
+Cn<p> <- t:$p { [Token Constant t] }
+
+Bu<p> :: [Token]
+Bu<p> <- t:$p { [Token BuiltIn t] }
+
+Im<p> :: [Token]
+Im<p> <- t:$p { [Token Import t] }
+
+An<p> :: [Token]
+An<p> <- t:$p { [Token Annotation t] }
+
+Ot<p> :: [Token]
+Ot<p> <- t:$p { [Token Other t] }
+

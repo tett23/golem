@@ -1,0 +1,11 @@
+run: |
+  if: not a key
+    # not a comment
+  x: 1
+- name: "a: b" # comment
+  steps:
+    - run: >-
+        folded: text
+      if: true
+    - uses: a/b@v1
+...

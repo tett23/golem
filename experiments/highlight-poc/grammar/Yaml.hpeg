@@ -1,0 +1,72 @@
+%module Hl.Yaml
+%import Kinds.hpeg
+
+%{
+import Data.Text (Text)
+import qualified Data.Text as T
+import Hl.Token
+}%
+
+# YAML 1.2.2: 6 structural productions, 7 flow styles, 8.1 block scalars.
+Toks :: [Token]
+Toks <- ts:Line* { concat ts }
+
+Line :: [Token]
+Line <- Kw<('---' / '...') &[ \t\n]>
+      / Pp<'%' (![\n] .)*>
+      / Pl<[ \t]* '\n'>
+      / i:Pl<[ \t]*> c:Co<'#' (![\n] .)*> { i ++ c }
+      / &. i:Pl<' '*> d:Dashes k:Entry(T.length (i ++! d)) { i ++ d ++ k }
+      / Pl<.>
+
+# The dashes of nested sequences are part of the indentation.
+Dashes :: [Token]
+Dashes <- ds:Dash* { concat ds }
+
+Dash :: [Token]
+Dash <- o:Op<'-'> s:Pl<[ \t]+ / &'\n'> { o ++ s }
+
+Entry(col :: Int) :: [Token]
+Entry <- k:Fu<Key> c:Op<':' &[ \t\n] / ':' !.> v:Value(col)? { k ++ c ++ maybe [] id v }
+       / v:Value(max 0 (col - 1)) { v }
+
+Value(col :: Int) :: [Token]
+Value <- a:Pre* s:Scalar(col) { concat a ++ s }
+       / a:Pre+ { concat a }
+Pre :: [Token]
+Pre <- Pl<[ \t]+> / Dt<'!' (![ \t\n] .)*> / At<[&*] (![ \t\n,\[\]{}] .)+>
+Scalar(col :: Int) :: [Token]
+Scalar <- h:Kw<[|>] [-+0-9]*> r:Rest b:Block(col) { h ++ r ++ b }
+        / xs:Flow+ n:Pl<'\n'>? { concat xs ++ maybe [] id n }
+        / Pl<'\n'>
+Rest :: [Token]
+Rest <- s:Pl<[ \t]*> c:Co<'#' (![\n] .)*>? n:Pl<'\n'>? { s ++ maybe [] id c ++ maybe [] id n }
+
+# The lines that are deeper than the key, and blank lines, are the scalar.
+Block(col :: Int) :: [Token]
+Block <- ls:St<([ \t]* '\n' / Deep(col) (![\n] .)+ '\n'?)*> { ls }
+Deep(col :: Int) :: ()
+Deep <- ' '* &{ _col > col } ![ \n]
+
+Flow :: [Token]
+Flow <- s:Pl<[ \t]+> c:Co<'#' (![\n] .)*> { s ++ c }
+      / Pl<[ \t]+>
+      / St<'"' ((!["\\] .) / '\\' .)* '"' / "'" ((!['] .) / "''")* "'">
+      / k:Fu<(![ \t\n,\[\]{}:#"'&*!|>%@`] .)(![\n,\[\]{}:] .)*> c:Op<':' &[ \t]> { k ++ c }
+      / Cn<('true' / 'false' / 'null' / '~') End>
+      / Fl<[-+]? [0-9]+ '.' [0-9]* End>
+      / Dv<[-+]? [0-9]+ End>
+      / At<[&*] (![ \t\n,\[\]{}] .)+>
+      / Op<[\[\]{},]>
+      / Pl<((![ \t\n,\[\]{}:#"'] .) / ':' ![ \t\n] / ' ' ![#\n] / ['"#])+>
+      / Pl<(![\n] .)>
+End <- &([ \t]* [,\]}\n] / [ \t]+ '#' / [ \t]* !.)
+Key <- '"' (!["\n] .)* '"' / "'" (!['\n] .)* "'" / ![-?#\[\]{},&*!|>%@`] ((![\n:#] .) / ':' ![ \t\n] / '#')+
+
+%{
+textOf :: [Token] -> Text
+textOf ts = T.concat [t | Token _ t <- ts]
+
+(++!) :: [Token] -> [Token] -> Text
+a ++! b = T.append (textOf a) (textOf b)
+}%

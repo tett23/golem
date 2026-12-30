@@ -1,0 +1,104 @@
+%module Hl.Shell
+%import Kinds.hpeg
+
+%{
+import Data.Text (Text)
+import qualified Data.Text as T
+import Hl.Token
+}%
+
+# POSIX.1-2024, Shell Command Language, 2 "Shell Command Language" (2.2
+# quoting, 2.3 token recognition, 2.4 reserved words, 2.7.4 here-documents),
+# and the Bash Reference Manual for $'...', [[ and <<<.
+Toks :: [Token]
+Toks <- ts:Command* { concat ts }
+
+# At the start of a command, a reserved word is one and a word is the name.
+Command :: [Token]
+Command <- Pl<[ \t\r\n]+>
+         / Co<'#' (![\n] .)*>
+         / Fors
+         / Cf<Reserved !WordPart>
+         / Kw<('{' / '}' / '[[' / ']]' / '!') !WordPart>
+         / Kw<('function' / 'export' / 'local' / 'readonly' / 'declare') !WordPart>
+         / Assign
+         / HereLine
+         / f:Fu<Name> p:Op<[ \t]* '()'> { f ++ p }
+         / b:Bu<Builtin !WordPart> a:Arg* { b ++ concat a }
+         / w:Word a:Arg* { w ++ concat a }
+         / Op<[|&;()<>]+>
+         / Pl<.>
+
+Fors :: [Token]
+Fors <- f:Cf<('for' / 'case' / 'select') !WordPart> s:Pl<[ \t]+> w:Word t:Pl<[ \t\n]*> i:Cf<'in' !WordPart>? a:Arg*
+        { f ++ s ++ w ++ t ++ maybe [] id i ++ concat a }
+Reserved <- 'if' / 'then' / 'elif' / 'else' / 'fi' / 'do' !'ne' / 'done' / 'case' / 'esac' / 'while' / 'until' / 'for' / 'in' / 'select'
+Builtin <- 'cd' / 'echo' / 'eval' / 'exec' / 'exit' / 'printf' / 'pwd' / 'read' / 'return' / 'set' / 'shift' / 'test' / 'trap' / 'true' / 'false' / 'umask' / 'unset' / 'wait' / '[' / ':' / '.' / 'break' / 'continue'
+
+Assign :: [Token]
+Assign <- v:Va<Name ('[' (![\]\n] .)* ']')?> o:Op<'+'? '='> w:Word? { v ++ o ++ maybe [] id w }
+
+Arg :: [Token]
+Arg <- Pl<[ \t]+ / '\\\n'>
+     / HereLine
+     / Op<[0-9]* ('<<<' / [<>] [<>&|]? '-'?) / '&>' '>'?>
+     / Word
+
+# "<<EOF rest of the line", then the bodies in order. A line can start two.
+HereLine :: [Token]
+HereLine <- HereRest([])
+HereRest(open :: [(Bool, Text)]) :: [Token]
+HereRest <- o:Op<HereOp> s:Pl<[ \t]*> h:HereWord r:HereArg* t:HereNext(open ++ [(T.isSuffixOf (T.pack "-") (textOf o), delimiter (textOf h))]) { o ++ s ++ h ++ concat r ++ t }
+HereNext(open :: [(Bool, Text)]) :: [Token]
+HereNext <- HereRest(open)
+          / n:Pl<'\n'> b:Bodies(open) { n ++ b }
+          / { [] }
+Bodies(open :: [(Bool, Text)]) :: [Token]
+Bodies <- &{ not (null open) } b:Body(fst (head open), snd (head open)) r:Bodies(tail open) { b ++ r }
+        / { [] }
+HereArg :: [Token]
+HereArg <- !HereOp t:HereItem { t }
+HereItem :: [Token]
+HereItem <- Pl<[ \t]+ / '\\\n'> / Op<'<<<' / [|&;()<>]> / Word / Pl<(![\n] .)>
+HereOp <- [0-9]* '<<' !'<' '-'?
+HereWord :: [Token]
+HereWord <- St<"'" (!['\n] .)* "'" / '"' (!["\n] .)* '"' / '\\'? (![ \t\n|&;()<>'"] .)+>
+Body(dash :: Bool, end :: Text) :: [Token]
+Body <- ls:BodyLine(dash, end)+ e:BodyEnd(dash, end)? { concat ls ++ maybe [] id e }
+      / BodyEnd(dash, end)
+BodyLine(dash :: Bool, end :: Text) :: [Token]
+BodyLine <- !BodyEnd(dash, end) t:St<(![\n] .)* '\n' / (![\n] .)+> { t }
+BodyEnd(dash :: Bool, end :: Text) :: [Token]
+BodyEnd <- t:Pl<'\t'*> l:Kw<(![\n] .)+> &{ textOf l == end && (dash || T.null (textOf t)) } { t ++ l }
+
+Word :: [Token]
+Word <- ps:Part+ { concat ps }
+Part :: [Token]
+Part <- St<"'" (!['] .)* "'"?>
+      / St<"$'" ((!['\\] .) / '\\' .)* "'"?>
+      / Quoted
+      / Expand
+      / Sc<'\\' .>
+      / Pl<(![ \t\r\n|&;()<>'"$\\`] .)+>
+      / Op<'`'>
+      / Pl<'$'>
+WordPart <- (![ \t\r\n|&;()<>] .)
+Quoted :: [Token]
+Quoted <- o:St<'$'? '"'> xs:(Expand / Sc<'\\' [$`"\\\n]> / St<(!["$\\] .)+> / St<[$\\]>)* c:St<'"'>? { o ++ concat xs ++ maybe [] id c }
+Expand :: [Token]
+Expand <- Op<'$((' (!'))' (![\n] .))* '))'>
+        / o:Op<'$('> xs:InParen* e:Op<')'>? { o ++ concat xs ++ maybe [] id e }
+        / Va<'${' Brace* '}'?>
+        / Va<'$' (Name / [0-9@*#?$!-])>
+InParen :: [Token]
+InParen <- !')' c:Command { c }
+Brace <- '${' Brace* '}'? / (![}$] .) / '$'
+Name <- [A-Za-z_] [A-Za-z0-9_]*
+
+%{
+textOf :: [Token] -> Text
+textOf ts = T.concat [t | Token _ t <- ts]
+
+delimiter :: Text -> Text
+delimiter = T.filter (`notElem` "'\"\\")
+}%
