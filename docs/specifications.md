@@ -829,7 +829,7 @@ CI のランナーの時間のばらつきが大きいためである（[ADR 018
 矢印は、元のモジュールが先のモジュールを使うことを表す。
 図を読みやすくするため、次の矢印を省いている。
 
-- golem-syntax への矢印：golem-syntax は golem-regex、golem-font、golem-svg、golem-length、golem-geometry、golem-numerals、golem-unicode、golem-fixtures、golem-test-support を除くすべてのモジュールが使うので、golem-parser からの矢印だけを示す。
+- golem-syntax への矢印：golem-syntax は golem-regex、golem-font、golem-svg、golem-length、golem-geometry、golem-numerals、golem-highlight、golem-unicode、golem-fixtures、golem-test-support を除くすべてのモジュールが使うので、golem-parser からの矢印だけを示す。
 - golem-length への矢印：golem-length も、golem-syntax と同じく使うモジュール（golem-doc、golem-driver、golem-eval、golem-evaluate、golem-geometry、golem-html、golem-layout、golem-layout-spec、golem-pdf、golem-preflight、golem-project、golem-typeset）が多いので、矢印を省く。
 - ほかの依存を通して届く依存の矢印。
 
@@ -852,6 +852,7 @@ flowchart TD
     assemble["golem-assemble<br/>文書構造（S1）の集約"]
     bibliography["golem-bibliography<br/>参考文献"]
     numerals["golem-numerals<br/>数の表記（最下層）"]
+    highlight["golem-highlight<br/>コードの字句（最下層）"]
     syntax["golem-syntax<br/>diagnostic とソース位置（最下層）"]
     length["golem-length<br/>長さの型と単位の変換（最下層）"]
     unicode["golem-unicode<br/>書記素と語の分割、文字クラス<br/>ラテン文字のキー（最下層）"]
@@ -914,6 +915,7 @@ flowchart TD
     preflight --> project
     project --> assemble
     project --> geometry
+    project --> highlight
     project --> regex
     text --> assemble
     text --> bibliography
@@ -1442,13 +1444,12 @@ wasm のビルドは、別の cabal のプロジェクトのファイル `cabal.
 ツールチェーンは、ghc-wasm-meta（コミット `8079eb96`）の 9.10 の flavour の配布物（GHC `9.10.3.20260731`、wasi-sdk、libffi-wasm、cabal 3.14.2.0、Template Haskell を評価する Node）で、`scripts/fetch-ghc-wasm.sh` が x86-64 の Linux の向けだけを、SHA-256 と `autogen.json` の SRI の値（16 進に直したもの）で確かめて `third_party/ghc-wasm/` に取る。
 
 Hackage のパッケージの版は `cabal.project.freeze` と同じにする。
-`cabal.project.wasm.freeze` は、`cabal.project.freeze` から wasm の GHC の boot のパッケージと、cborg、`skylighting`、`skylighting-core` を除いたものである。
+`cabal.project.wasm.freeze` は、`cabal.project.freeze` から wasm の GHC の boot のパッケージと、cborg を除いたものである。
 boot のパッケージの版は wasm の GHC のものになる（`time` は 1.14 で、ネイティブの freeze は 1.12.2）ので、wasm の freeze に書かない。
 二つの freeze の両方にあるパッケージの版が一致することを、`scripts/ci/wasm-freeze.sh` が確かめる。
 
-cborg、`skylighting`、`skylighting-core` は、この比べから外す（[ADR 0202](adr/0202-packages-that-do-not-build-for-wasm.md)）。
+cborg は、この比べから外す（[ADR 0202](adr/0202-packages-that-do-not-build-for-wasm.md)）。
 cborg は、32 ビットで組める上流のコミット `6ef2791c` を使う。
-`skylighting-core` 0.15.0.1 と `skylighting` 0.15.0.1 は、`scripts/fetch-wasm-packages.sh` が Hackage のアーカイブを SHA-256 で確かめて `third_party/wasm-packages/` に展開し、`Skylighting.Parser` と `Skylighting.Loader`、その再エクスポート、`xml-conduit` の依存を除く `scripts/wasm/patches/` の差分を当てる。
 
 golem-font は、wasm に向けて組むときに sofel の `wasm32-wasip1` の静的ライブラリをリンクする。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
 wasm の例外処理で使う命令は、[root ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md) の検査に従う。
@@ -1474,7 +1475,6 @@ wasm32 の `Int` は 32 ビットなので、ネイティブで通る断言が w
 `-threaded` で組む `golem-test-support-par-test` は走らせない。
 組むのは `cabal.project.wasm-tests` で、`cabal.project.wasm` と `cabal.project.wasm.freeze` を取りこみ、テストを組む。
 テストだけが使う golem-test-support と golem-doc-gen を `packages:` に足す。
-`skylighting` と `skylighting-core` のテストは組まない。
 wasm32 には threaded の実行時システムがないので、`-threaded` と `-N` は wasm32 では付けない。
 golem-pdf のテストは、wasm32 で組めない uuid を、ほかのターゲットでだけ使い、uuid と比べるテストは wasm32 では組まない。
 golem-pdf のテストは、`Int` に収まらない PDF のオブジェクトの番号を `Int64` で書き、`Int` のリテラルは wasm32 の `Int` に収める（[ADR 0300](adr/0300-build-the-suites-of-golem-driver-and-golem-pdf-on-wasm32.md)）。
@@ -5342,15 +5342,17 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 | `added`、`removed` | スウォッチの名前 | なし | 差分の追加した行と削除した行の背景。なければ塗らない |
 | `wrap-mark` | 文字列 | `""` | 折り返した行の行末に描く印 |
 | `continued` | 文字列 | `""` | 改ページで分かれたコードブロックの、分かれる側の末尾に描く文言 |
+| `plain-languages` | 文字列の配列 | `[]` | 色分けが無くても警告（G04109）を出さない言語の名前（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)） |
 
 `[code.colors]` は、字句の種類からスウォッチの名前への表であり、PDF と HTML の色分けに使う。
-字句の種類は、skylighting の `TokenType` を kebab-case にした名前（`keyword`、`data-type`、`comment`、`string` など 30 種）である。
+字句の種類は、`keyword`、`data-type`、`comment`、`string` など 30 種であり、言語ごとの使い方は「コードの色分け」に示す。
 表にない種類の字句と、`[code.colors]` を書かない本の字句は、本文の文字の色で組む。
 既定を色なしにするのは、本文を墨一色で刷る本が多いためである。
 
 ただし、強調の網の既定だけは、名前を持たないプロセスカラーの墨 15% とする。
 強調には行番号や印のような別の手がかりがなく、色を設定しない本で強調が見えなくなるのを避けるためである。
 `[code]` の未知のキーは G03136、真偽値でない `line-numbers` は G03142、`[code.colors]` の未知の字句の種類は G03136、差し込みを含まない `number` は G03006、`[color.swatches]` にないスウォッチは G03013 とする。
+文字列の配列でない `plain-languages` は G03142、色分けのある言語を含む `plain-languages` は G03439 とする。
 
 PDF では、コードブロックを次のように組む。
 
@@ -5375,10 +5377,64 @@ PDF では、コードブロックを次のように組む。
 - `file` があれば、最初の部分の先頭に一行を足し、ファイル名をコードの列の始まりに置く。この行と最初のコードの一行は同じページに置き、改ページの後の部分には繰り返さない。
 - キャプションは、リスト番号、区切り（「目次と文書構造の参照」の節の番号と題のあいだの区切り、[golem-driver ADR 0042](golem-driver/adr/0042-listing-caption-number-separator.md)）、キャプションを、背景の外のコードブロックの上に、段落スタイル `caption` の `font` と `size` で、行送りの比を保って組む。キャプションは行の格子の上から始め、最後の行の後からコードブロックの格子の行を占める。キャプションと最初のコードの一行が同じページに収まらなければ、キャプションごと次のページに送る。
 - 強調する行と、`added` か `removed` の色を持つ差分の行は、その行（折り返した続きの行を含む）のコードの行送りの帯を背景の左右いっぱいに、背景の上、文字の下に塗る。強調と差分が重なれば強調の色で塗る。
-- 言語の名前が skylighting の構文にあれば、HTML と同じく字句に分け、`[code.colors]` の表にある種類の字句の文字の色だけを変える。構文にない言語と、字句に分けるのに失敗した場合は、色を付けずに組み、diagnostic を出さない。
+- 色分けのある言語（「コードの色分け」）のコードは、HTML と同じく字句に分け、`[code.colors]` の表にある種類の字句の文字の色だけを変える。色分けの無い言語のコードは、色を付けずに組む。
 - 注釈の印は丸数字（① は U+2460、㉑ は U+3251、㊱ は U+32B1 から）で描き、同じ行の複数の印は空白の送り一つ分を空けて並べる。印を持つ行の行末の最大に空白の送りの 2 倍を足した位置から並べて、どの印もコードの列に収まれば、すべての印をその位置にそろえる。収まらなければ各行の行末から空白の送りの 2 倍の後に置き、それでも収まらない行は印の前で折り返し、続きの行の始まりの位置に置く。
 - `wrap-mark` が空でなければ、次の行に続く各行の行末に、その文字列をコードの列の終わりにそろえて描き、その幅の分だけ折り返しの幅を狭める。
 - `continued` が空でなければ、改ページで分かれたコードブロックの最後の部分のほかの各部分の末尾に一行を足し、その文字列をコードの列の終わりにそろえて描く。この行もその部分が占める格子の行に数え、コードの一行、この行、上下の `padding` が一ページに収まらなければ G07162 とする。
+
+#### コードの色分け
+
+コードの色分けは、golem-highlight が、peg-hs の文法から生成したパーサーでコードを字句に分けて行う（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+HTML、EPUB、PDF は、同じ字句を使う。
+字句の文字を順につなぐと、元のコードになる。
+どのコードも字句に分けられ、文法に合わない字は、色の無い字句にする。
+
+色を分けられる言語と、その名前、使う字句の種類は、次のとおりである。
+名前は、大文字と小文字を区別しない。
+
+| 言語 | 名前 | 字句の種類 |
+| --- | --- | --- |
+| Haskell | `haskell`、`hs`、`chs`、`hs-boot` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`special-char`、`verbatim-string`、`operator`、`preprocessor` |
+| TOML | `toml`、`cf`、`cnf`、`conf`、`rc` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`error`、`constant`、`special-char`、`verbatim-string`、`operator` |
+| シェル | `sh`、`bash`、`zsh`、`ebuild`、`eclass`、`exheres-0`、`exlib` | `keyword`、`dec-val`、`base-n`、`string`、`comment`、`other`、`function`、`special-char`、`special-string`、`variable`、`control-flow`、`operator`、`built-in`、`extension`、`preprocessor`、`attribute` |
+| Rust | `rust`、`rs` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`constant`、`special-char`、`verbatim-string`、`documentation`、`control-flow`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| TypeScript | `typescript`、`ts`、`tsx`、`cts`、`mts` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`annotation`、`comment-var`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| JSON | `json`、`jsonc`、`cast`、`geojson`、`gltf`、`jsonl`、`ndjson`、`theme` | `data-type`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char` |
+| Lua | `lua`、`rockspec` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`variable`、`control-flow`、`operator`、`attribute` |
+| TeX | `tex`、`latex`、`bbx`、`cbx`、`cls`、`dtx`、`lbx`、`ltx`、`pgf`、`sty`、`tikz` | `keyword`、`comment`、`function`、`special-char`、`verbatim-string`、`special-string`、`built-in`、`extension` |
+| Markdown | `markdown`、`md`、`mmd` | `keyword`、`data-type`、`dec-val`、`string`、`comment`、`other`、`alert`、`function`、`special-char`、`special-string`、`variable`、`operator`、`preprocessor`、`attribute`、`information` |
+| YAML | `yaml`、`yml`、`ksy` | `keyword`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`preprocessor`、`attribute` |
+| 差分 | `diff`、`rej` | `keyword`、`data-type`、`string`、`variable` |
+| JavaScript | `javascript`、`js`、`jsx`、`cjs`、`javascript react (jsx)`、`javascriptreact`、`julius`、`kwinscript`、`mjs` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`annotation`、`comment-var`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| HTML | `html`、`aspx`、`shtm`、`shtml` | `keyword`、`data-type`、`dec-val`、`string`、`comment`、`other`、`operator` |
+| CSS | `css` | `keyword`、`data-type`、`dec-val`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`import`、`variable`、`operator`、`extension`、`preprocessor`、`attribute`、`information` |
+| SQL | `sql`、`ddl`、`sql (mysql)`、`sql (postgresql)`、`sqlmysql`、`sqlpostgresql` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`variable`、`control-flow`、`operator` |
+| Python | `python`、`py`、`pyi`、`pyw`、`sage` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute`、`warning` |
+| Java | `java` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`import`、`documentation`、`annotation`、`comment-var`、`control-flow`、`operator`、`built-in`、`attribute` |
+| C# | `csharp`、`cs`、`ashx`、`c#` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`operator`、`preprocessor`、`attribute` |
+| C++ | `cpp`、`c++`、`cxx`、`c++m`、`cc`、`ccm`、`cppm`、`cu`、`cuh`、`cxxm`、`h++`、`hcc`、`hh`、`hpp`、`hxx`、`inl`、`ino`、`iso c++`、`isocpp`、`ixx`、`moc`、`mpp`、`pde` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`import`、`control-flow`、`operator`、`preprocessor`、`attribute` |
+| PowerShell | `powershell`、`ps1`、`psd1`、`psm1` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`special-char`、`verbatim-string`、`annotation`、`variable`、`control-flow`、`operator`、`attribute` |
+| C | `c`、`h` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`import`、`control-flow`、`operator`、`preprocessor`、`attribute` |
+| PHP | `php`、`php/php` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Go | `go` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`control-flow`、`operator`、`built-in` |
+| Kotlin | `kotlin`、`kt`、`kts` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`annotation`、`comment-var`、`variable`、`control-flow`、`operator`、`attribute` |
+| XML | `xml`、`svg`、`brd`、`dae`、`daml`、`docbook`、`fb2`、`kcfg`、`page`、`qrc`、`rdf`、`rss`、`sch`、`scxml`、`ui`、`wsdl`、`xbel`、`xsd`、`xspf` | `keyword`、`data-type`、`dec-val`、`base-n`、`string`、`comment`、`other`、`function` |
+| Ruby | `ruby`、`rb`、`gemspec`、`rake`、`rjs`、`rxml` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`operator`、`warning` |
+
+HTML の中の JavaScript と CSS、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
+Markdown の中のコードの言語が表に無ければ、その部分を色なしとし、diagnostic は出さない。
+
+表に無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04108 を出す。
+言語が `text` か `plain` のとき、`plain-languages` にある名前のとき、言語を書かないときは、警告を出さない。
+警告の位置は言語の名前であり、コードブロックごとに一つ出す。
+名前が、一字の追加、削除、置き換えか、隣り合う二字の入れ替えで表の名前になれば、その名前をメッセージに添える。
+当たる名前が二つ以上あれば、文字の順で最初のものにする。
+ただし、どちらかの名前が二字以下のときは添えない。
+この警告は評価の段階で出すので、出力の形によらず、LSP と `golem check` も出す。
+
+文法は `modules/golem-highlight/grammar/` に置き、生成したパーサーをコミットする。
+peg-hs は `[^x]` を「`^` か `x` の一字」と読むので、文法には `[^` で始まる文字クラスを書かない。
+`scripts/gen-parser.sh` は、生成の前に `scripts/ci/negated-classes.sh` でこの形を探し、見つければ失敗する。
 
 #### 本文の中のコード
 
@@ -18146,6 +18202,14 @@ wasm のアーカイブにはプロファイルがないので、入れない。
 sofel と emet の Rust の標準ライブラリの文書は、配布物を作るときだけ要るので、`GOLEM_SOFEL_LICENSES=1` と `GOLEM_EMET_LICENSES=1` を付けて用意のスクリプトを動かしたときに置く。
 二つは違う版の Rust で組み、文書の内容も違うので、それぞれの文書を入れる。
 sofel、emet、mimoid の文書が一つでも無ければ、`scripts/release/licenses.sh` は失敗する。
+
+golem にリンクするパッケージのライセンスは、決めた一覧のものに限る（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+一覧は、MIT、BSD-2-Clause、BSD-3-Clause、ISC、Zlib、Apache-2.0、MPL-2.0 と、これらを `AND` でつないだものである。
+`.cabal` の古い書き方の `BSD2` と `BSD3` は、BSD-2-Clause と BSD-3-Clause と読む。
+`scripts/release/licenses.sh` は、`golem` の実行ファイルから cabal の計画をたどって届くパッケージのライセンスを読み、一覧に無いものか、ライセンスの欄の無いものがあれば、その名前と版とライセンスを出して 1 で終わる。
+ビルドの道具と、テストだけが使うパッケージは対象にしない。
+CI は `licenses.sh --terms <plan.json>` で、ネイティブの計画と wasm の計画を PR のたびに検査する。
+MPL-2.0 のパッケージには、ライセンスの文書に加えて、元のアーカイブの URL を書いた `SOURCE` を添える。
 `licenses.sh` は、`THIRD_PARTY_LICENSES/README` に、直下のすべてのディレクトリの項目を書く（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 
 wasmtime の文書は、リリースのたびに照合する。
@@ -18217,7 +18281,7 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 ライセンスの文書の扱いには、wasm の版に固有の決まりがある。
 
 - GHC の仮想のパッケージ `system-cxx-std-lib` は、C++ の標準ライブラリにリンクする設定だけを持ち、コードを持たない。そのライセンスは同梱した libc++ と libc++abi のものなので、`rts` と同じく `haskell/` の下に置かない。`licenses/wasi-sdk/llvm/` に二つの文書がなければ失敗する（[ADR 0240](adr/0240-skip-the-code-less-system-cxx-std-lib-in-the-licenses-of-golem-wasm.md)）。ネイティブの配布物の依存に `system-cxx-std-lib` が入れば、ライセンスの文書のないほかのパッケージと同じく失敗する。
-- 上流のコミットを使う cborg には、そのリポジトリとコミットを添える。差分を当てた `skylighting` と `skylighting-core` には、その差分と元のアーカイブの URL を添える（[ADR 0202](adr/0202-packages-that-do-not-build-for-wasm.md)）。
+- 上流のコミットを使う cborg には、そのリポジトリとコミットを添える（[ADR 0202](adr/0202-packages-that-do-not-build-for-wasm.md)）。
 - wasi-sdk の配布物はライセンスの文書を持たないので、上流から取った文書を `licenses/wasi-sdk/` に置く。その `VERSION` が `scripts/fetch-ghc-wasm.sh` の wasi-sdk と一致しなければ失敗する。
 - wasm にリンクした GMP の版は、wasm の GHC の `ghc-gmp.h` から読む（`scripts/release/gmp-version.sh` を `GMP_GHC=wasm32-wasi-ghc` で動かす）。そのソースのアーカイブは、ネイティブの配布物の GMP と同じく `scripts/release/fetch-gmp.sh` で取ってリリースに添える。
 

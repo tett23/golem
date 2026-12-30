@@ -199,7 +199,6 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 | hyph-utf8（欧文の八つの言語のハイフネーションのパターン） | コミット 5684c0f |
 | wasm のツールチェーン（ghc-wasm-meta の 9.10 の flavour） | ghc-wasm-meta のコミット 8079eb96、GHC 9.10.3.20260731、wasi-sdk（clang 21.1.8）、cabal 3.14.2.0 |
 | cborg（wasm の版だけ） | 上流のコミット 6ef2791c |
-| skylighting、skylighting-core（wasm の版だけ） | Hackage の 0.15.0.1 に `scripts/wasm/patches/` の差分を当てたもの |
 
 固定の仕方は、ライブラリごとに違う。
 
@@ -212,7 +211,6 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 wasm の版だけは、ネイティブの版と違うパッケージを使う（[docs/adr/0202](./docs/adr/0202-packages-that-do-not-build-for-wasm.md)）。
 32 ビットで組めない cborg 0.2.10.0 の代わりに、上流のコミット 6ef2791c を `cabal.project.wasm` の `source-repository-package` で使う。
-`network` に依存する `xml-conduit` を外すために、Hackage の `skylighting` 0.15.0.1 と `skylighting-core` 0.15.0.1 に `Skylighting.Parser` と `Skylighting.Loader` を除く差分（`scripts/wasm/patches/`）を当てたものを、`scripts/fetch-wasm-packages.sh` で `third_party/wasm-packages/` に置いて使う。
 
 ライセンスの文書のうち、ビルドの環境から取れないものはリポジトリに置く。
 `licenses/` には、配布物の `THIRD_PARTY_LICENSES/` に写すライセンスの文書のうち、ビルドの環境から取れないもの（`libwasmtime.a` に入った Rust のクレートなどの文書と、Alpine のパッケージが入れない文書と、wasi-sdk の配布物が持たない文書の `licenses/wasi-sdk/`）を置く（[docs/adr/0007](./docs/adr/0007-third-party-licenses.md)）。
@@ -321,6 +319,8 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 同じスクリプトが、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）も生成する。
 テストは、二つの文法が同じ入力を受理することを確かめる（[golem-parser ADR 0007](./docs/golem-parser/adr/0007-grammar-label-safety.md)）。
 `%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）も生成し、テストは、二つのパーサーが同じ構文木と構文エラーを返すことを確かめる（[golem-parser ADR 0015](./docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
+
+コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg`）からは、言語ごとのパーサー（`modules/golem-highlight/src/Golem/Highlight/Grammar/`）を生成する（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
 
 ```bash
 scripts/gen-parser.sh
@@ -711,7 +711,7 @@ Neovim は `tools/editors/fetch-nvim.sh` が版とアーカイブの SHA-256 で
 `wasm-compare` は、`golem.wasm` がネイティブの `golem` と同じ PDF と diagnostics を返すことを確かめる（[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 
 組む手順は次のとおりである。
-ghc-wasm-meta の 9.10 の flavour のツールチェーンを `scripts/fetch-ghc-wasm.sh` で取り、`skylighting` の差分を `scripts/fetch-wasm-packages.sh` で当てる。
+ghc-wasm-meta の 9.10 の flavour のツールチェーンを `scripts/fetch-ghc-wasm.sh` で取る。
 sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofel.sh --wasm` で用意する。
 `cabal.project.wasm.freeze` の版が `cabal.project.freeze` と一致することを `scripts/ci/wasm-freeze.sh` で確かめてから、`cabal.project.wasm` で `golem-wasm` を組む。
 組んだ直後の `golem.wasm` に例外処理の古い形の命令がないことを `scripts/wasm/legacy-eh.sh` で確かめる（Node で `--no-experimental-wasm-legacy-eh` を付けて検証する、[docs/adr/0238](./docs/adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
