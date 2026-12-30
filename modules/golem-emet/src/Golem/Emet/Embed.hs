@@ -186,6 +186,14 @@ foreign import ccall safe "golem_emet_load_memory_project"
 foreign import ccall safe "golem_emet_program_free"
   c_programFree :: Ptr EmetProgram -> IO ()
 
+foreign import ccall safe "golem_emet_program_exports_cbor"
+  c_programExportsCbor ::
+    Ptr EmetProgram ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
 foreign import ccall safe "golem_emet_call_cbor"
   c_callCbor ::
     Ptr EmetProgram ->
@@ -462,32 +470,16 @@ loadEntry entryPath closureSources = do
               unregisterHostEntry entryKey
               pure (Left (EmbedLoadFailed loadDiags))
             else do
-              exports <- queryEntryExports engine (T.pack entryPath) allFiles
-              lintDiags <-
-                if any ("where" `T.isInfixOf`) (Map.elems closureSources)
-                  then do
-                    let lintReq =
-                          TMap
-                            [ (TString "kind", TString "lint"),
-                              (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
-                              (TString "closure_only", TBool True),
-                              (TString "allowed_effects", TList (map TString golemAllowedEffects))
-                            ]
-                    (lintRc, lintBytes) <- withCborBytes lintReq $ \ptr len ->
-                      callOutBytes (c_ideQueryCbor engine ptr len)
-                    pure $
-                      if lintRc == 0
-                        then
-                          [ relocate d
-                          | d <- extractResultDiagnostics lintBytes,
-                            edFile d `Map.member` origByFile,
-                            edCode d `elem` ["E02109", "emet/E02109"]
-                          ]
-                        else []
-                  else pure []
+              (exports, checkDiags) <- programExports prog
+              let whereDiags =
+                    [ relocate d
+                    | d <- checkDiags,
+                      edFile d `Map.member` origByFile,
+                      edCode d == "emet/E02109"
+                    ]
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> lintDiags) handlersRef warningsRef lock closedRef
+              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> whereDiags) handlersRef warningsRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -748,19 +740,14 @@ callEntryNamedWithConfig entry cfg fnName posArgs namedArgs = do
       Left err -> pure (Left err)
       Right resolvedArgs -> callEntryWithConfig entry cfg (exName ex) resolvedArgs
 
-queryEntryExports :: Ptr EmetEngine -> Text -> Map Text Text -> IO [EmbedExport]
-queryEntryExports engine entryKey allFiles = do
-  let reqTerm =
-        TMap
-          [ (TString "kind", TString "exports"),
-            (TString "file", TString entryKey),
-            (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
-          ]
-  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
-    callOutBytes (c_ideQueryCbor engine ptr len)
-  if rc /= 0
-    then pure []
-    else pure (parseExportsResponse respBytes)
+-- | The exports and the diagnostics that emet found when it loaded the program.
+programExports :: Ptr EmetProgram -> IO ([EmbedExport], [EmbedDiagnostic])
+programExports prog = do
+  (rc, respBytes) <- callOutBytes (c_programExportsCbor prog)
+  pure $
+    if rc /= 0
+      then ([], [])
+      else (parseExportsResponse respBytes, extractExportsDiagnostics respBytes)
 
 parseExportsResponse :: ByteString -> [EmbedExport]
 parseExportsResponse bs = case decodeTermFromBytes bs of
@@ -1549,12 +1536,14 @@ extractDiagnosticsFromTerm term = case lookupField "diagnostics" term of
           col = fromMaybe 1 (lookupInt "column" item)
       pure (EmbedDiagnostic code sev msg file line col)
 
-extractResultDiagnostics :: ByteString -> [EmbedDiagnostic]
-extractResultDiagnostics bs = case decodeTermFromBytes bs of
-  Right term -> case lookupField "result" term of
-    Just (TList items) -> mapMaybe parseDiag items
-    _ -> []
-  Left _ -> []
+-- | The diagnostics in the result of 'c_programExportsCbor'.
+extractExportsDiagnostics :: ByteString -> [EmbedDiagnostic]
+extractExportsDiagnostics bs = case decodeTermFromBytes bs of
+  Right term
+    | Just res <- lookupField "result" term,
+      Just (TList items) <- lookupField "diagnostics" res ->
+        mapMaybe parseDiag items
+  _ -> []
   where
     parseDiag item = do
       rawCode <- lookupString "code" item
