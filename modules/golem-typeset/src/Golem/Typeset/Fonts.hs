@@ -388,38 +388,38 @@ producer version = "Golem " <> version
 
 data PdfInput = PdfInput
   { -- | how the files of the project are read (docs/adr/0199)
-    piFiles :: !Files,
-    piProject :: !Project,
-    piStyle :: !Style,
-    piBook :: !Book,
-    piParallel :: !Bool,
+    piFiles :: Files,
+    piProject :: Project,
+    piStyle :: Style,
+    piBook :: Book,
+    piParallel :: Bool,
     -- | bytes of every input, for the instance ID
-    piInputs :: ![ByteString],
+    piInputs :: [ByteString],
     -- | the formatted entries of the bibliography by key (golem-driver ADR 0007)
-    piBibliography :: !(Map Text [EntryPart Inline]),
+    piBibliography :: (Map Text [EntryPart Inline]),
     -- | the crop marks (golem-pdf ADR 0004)
-    piMarks :: !(Maybe P.MarkStyle),
+    piMarks :: (Maybe P.MarkStyle),
     -- | the styles each file defines (docs/adr ADR 0014)
-    piLocalStyles :: !(Map FileId LocalStyles),
+    piLocalStyles :: (Map FileId LocalStyles),
     -- | the master page of each chapter file that names one (golem-driver ADR 0014)
-    piMasters :: !(Map FileId Text),
+    piMasters :: (Map FileId Text),
     {- | where diagnostics about style.toml point: style.toml, or the
     manifest without one (golem-driver ADR 0016)
-    -} piStyleFile :: !FileId,
+    -} piStyleFile :: FileId,
     {- | the variables of each chapter file that its running heads show,
     as text, by their names with the namespace (golem-driver ADR 0022)
-    -} piRunningVars :: !(Map FileId (Map [Text] Text)),
+    -} piRunningVars :: (Map FileId (Map [Text] Text)),
     {- | the text of every value of [vars] of manifest.toml a running head
     can show, by its path (docs/adr/0185, docs/adr/0196)
-    -} piProjectVars :: !(Map [Text] Text),
+    -} piProjectVars :: (Map [Text] Text),
     -- | the text of style.toml, empty without one: where G07106 points (docs/adr/0213)
-    piStyleText :: !Text,
+    piStyleText :: Text,
     {- | the table of the shapes of the manuscript of each file (root ADR
     0525): the coordinates of each path block by its number, which the
     PDF adds to the layout IR it makes from style.toml
-    -} piPaths :: !(Map FileId (Map Int PathDef)),
+    -} piPaths :: (Map FileId (Map Int PathDef)),
     -- | the sheet laid out alone, with the pages of the rest of the book; Nothing for the whole book (root ADR 0830)
-    piScope :: !(Maybe SheetScope)
+    piScope :: (Maybe SheetScope)
   }
 
 -- | The language of the book, [metadata] language (golem-html ADR 0002).

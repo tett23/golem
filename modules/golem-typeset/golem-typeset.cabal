@@ -34,7 +34,8 @@ library
                     Golem.Typeset.Flatten
                     Golem.Typeset.Galley
                     Golem.Typeset.GalleyCache
-    Golem.Typeset.GalleyCompact
+                    Golem.Typeset.GalleyCompact
+                    Golem.Typeset.Flow.Seal
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures

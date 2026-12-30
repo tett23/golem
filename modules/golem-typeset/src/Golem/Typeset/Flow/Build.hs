@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -Wwarn #-}
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
@@ -19,7 +20,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
-import Control.Monad (forM_, join)
+import Control.Monad (forM_, join, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
@@ -27,6 +28,7 @@ import Data.Either (fromRight)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
+import Data.Map.Lazy qualified as LM
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -78,7 +80,8 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), loadAssumed, loadUnits, saveAssumed, saveUnits, unitKey)
+import Golem.Typeset.Flow.Seal (Dep (..), Sealed (..), hash128, newTrace, readTrace, roundInput, sealFlow, sealGrouped, sealUnit, styleRest)
+import Golem.Typeset.GalleyCompact (Kept (..), Wanted (..), insideOf, loadAssumed, loadUnits, outsideSpans, saveAssumed, saveUnits, unitKey)
 import Golem.Typeset.GalleyCache (loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
@@ -88,6 +91,7 @@ import Golem.Typeset.SheetScope (SheetScope (..))
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+import System.CPUTime (getCPUTime)
 import System.Environment (lookupEnv)
 
 {- | Composition, line breaking and pagination, with page references
@@ -2141,22 +2145,65 @@ composeUnits cacheDir globalKey fe images prev = do
       isTable u = case uKind u of
         UTable {} -> True
         _ -> False
-      -- PoC: each unit is kept by a key of its own
-      roundKey = P.sha256 (globalKey <> TE.encodeUtf8 (T.pack (show (Map.toAscList widths))))
-      wanted = Map.fromList [(i, unitKey roundKey (Map.lookup i (asCuts assumed)) u) | (i, u) <- units, not (refersToPage u)]
-      -- a paragraph beside a figure is also set by the figure and the paragraphs around it
-      besideKeys = Map.fromList [(j, w {wtKey = BS.take 16 (P.sha256 (BS.concat [wtKey w, wtKey first, BS.concat [wtKey x | k <- ks, Just x <- [Map.lookup k wanted]]]))}) | (i, u) <- units, isFigure u, Just first <- [Map.lookup i wanted], let ks = takeWhile (\k -> maybe False (\v -> not (isFigure v) && not (isTable v) && not (isGap v)) (Map.lookup k unitAt)) [i + 1 ..], j <- ks, Just w <- [Map.lookup j wanted]]
+      -- PoC: each unit is kept by a key of its own, and composed from sealed values ('Golem.Typeset.Flow.Seal')
+      free = freeAlignment inp
+      sources = Map.map (TE.encodeUtf8 . sfText) (projectSources (piProject inp))
+      sourceOf sp = maybe BS.empty (BS.take (spanEnd sp - spanStart sp) . BS.drop (spanStart sp)) (Map.lookup (spanFile sp) sources)
+      roundKey = hash128 (roundInput fe)
+      docStyles = Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units]
+      docKeys = Map.fromList [(k, hash128 (roundKey <> styleRest st)) | (k, st) <- Map.toList docStyles]
+      definitions st = (LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stCharStyles st), LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stParaStyles st))
+      bookDefinitions = definitions (piStyle inp)
+      docDefinitions = LM.map definitions docStyles
+      definitionOf doc (Dep ofDocument paragraph name) =
+        let (chars, paras) = if ofDocument then docDefinitions Map.! doc else bookDefinitions
+         in Map.lookup name (if paragraph then paras else chars)
+      keyOf grouped cuts widths' u = unitKey (docKeys Map.! uDocumentIndex u) sourceOf grouped cuts widths' u
+      sealed trace u = let Sealed u' widths' = sealUnit trace widths u in (u', widths')
+      kept u = not (refersToPage u) && not (isFigure u) && not (isGap u)
+      flowOf trace cuts u =
+        let others = Set.fromList (outsideSpans u)
+         in sealFlow trace (\sp -> sp `insideOf` uSpan u || Set.member sp others) cuts (forUnit fe u)
+      -- as 'sealUnit' gives them, without a trace
+      wanted = Map.fromList [(i, keyOf False (Map.lookup i (asCuts assumed)) (Map.fromList [(0, listInner widths u) | not (null (uLists u))]) u) | (i, u) <- units, kept u]
+      -- the paragraphs beside a figure, one key for all of them: the exclusion, which has the size of the image, its cuts, and every paragraph that can be beside it
+      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
+      -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
+      jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
+      runAfter i pf = [(j, u) | j <- takeWhile (\k -> maybe False (\v -> not (isFigure v) && not (isTable v) && not (isGap v)) (Map.lookup k unitAt)) [i + 1 .. i + maybe 0 exLines (pfExclusion pf)], Just u <- [Map.lookup j unitAt]]
+      groupKeys =
+        Map.fromList
+          [ (i, [(j, w {wtKey = hash128 (BS.concat [given, wtKey w, TE.encodeUtf8 (T.pack (show n))])}) | (n, (j, w)) <- zip [0 :: Int ..] keys])
+          | not free,
+            (i, pf) <- jobs,
+            Just figure <- [Map.lookup i unitAt],
+            let run = runAfter i pf,
+            not (any (refersToPage . snd) run),
+            let keys = [(j, keyOf True Nothing (Map.fromList [(0, listInner widths u) | not (null (uLists u))]) u) | (j, u) <- run]
+                given = BS.concat (TE.encodeUtf8 (T.pack (show (pfExclusion pf, pfExclusionLength pf, Map.lookup i (asCuts assumed), [(n, l) | Frame n _ l <- uFrames figure]))) : map (wtKey . snd) keys)
+          ]
+  -- PoC: the CPU time of each part, in the file of GOLEM_POC_STAT
+  stat <- lookupEnv "GOLEM_POC_STAT"
+  let clock = if isJust stat then getCPUTime else pure 0
+      force parts = if isJust stat then void (mapConcurrently (evaluate . rnf) parts) else pure ()
+  c0 <- clock
+  force [map snd us | (_, us) <- docGroups]
+  c1 <- clock
+  force [[BS.length (wtKey w) | (i, _) <- us, Just w <- [Map.lookup i wanted]] | isJust cacheDir, (_, us) <- docGroups]
+  c2 <- clock
   disk <- case cacheDir of
     Nothing -> pure Map.empty
     Just dir ->
       fmap (Map.fromList . concat) $ flip (if piParallel inp then mapConcurrently else mapM) docGroups $ \(docIdx, docUnits) -> do
         -- nothing to read when the round before gives every unit that the cache could
         let own = [(2 * i, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i wanted]]
-            beside = [(2 * i + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just w <- [Map.lookup i besideKeys]]
-        loadUnits dir docIdx (own <> beside)
+            beside = [(2 * j + 1, w) | (i, _) <- docUnits, not (Set.member i unchanged), Just ws <- [Map.lookup i groupKeys], (j, w) <- ws]
+        loadUnits dir docIdx (definitionOf docIdx) (own <> beside)
   let diskSingles = Map.fromList [(k `div` 2, c) | (k, KeptSingle c) <- Map.toList disk]
-      diskBesides = Map.fromList [(k `div` 2, c) | (k, KeptBeside c) <- Map.toList disk]
+      -- the line of the exclusion, and whether the paragraph is the last beside it
+      diskBesides = Map.fromList [(k `div` 2, (c, n `div` 2, odd n)) | (k, KeptBeside (c, n)) <- Map.toList disk]
       diskTables = Map.fromList [(k `div` 2, c) | (k, KeptTable c) <- Map.toList disk]
+  c3 <- clock
   let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
       reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
       -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
@@ -2167,22 +2214,34 @@ composeUnits cacheDir globalKey fe images prev = do
             -- the figure, the paragraphs beside it, and the unit after them, if there is one
             around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
-      reusedBesideDisk i =
-        case Map.lookup i figures of
-          Just _
-            | maybe True refersToPage (Map.lookup i unitAt) -> Nothing
-            | otherwise ->
-            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
-                cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
-             in if not (null cached) && length cached == length afterIds then Just cached else Nothing
-          Nothing -> Nothing
+      reusedBesideDisk i = do
+        run <- Map.lookup i groupKeys
+        let found = takeWhile (isJust . snd) [(j, Map.lookup j diskBesides) | (j, _) <- run]
+            (before, rest') = break (\(_, (_, _, final)) -> final) [(j, x) | (j, Just x) <- found]
+        final <- listToMaybe rest'
+        Just [(j, (c, n)) | (j, (c, n, _)) <- before <> [final]]
       mapper :: (a -> IO b) -> [a] -> IO [b]
       mapper = if piParallel inp then mapConcurrently else mapM
-      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
-      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
-      -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
-      jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
-  besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
+      composeGroup i pf = case (cacheDir, Map.lookup i groupKeys) of
+        (Just _, Just keys@(_ : _)) -> do
+          trace <- newTrace
+          let run = [(j, Map.findWithDefault u j unitAt) | (j, u) <- runAfter i pf]
+              others = Set.fromList (concatMap (outsideSpans . snd) run)
+              inFlow = sealFlow trace (\sp -> any ((sp `insideOf`) . uSpan . snd) run || Set.member sp others) (Map.filterWithKey (\k _ -> k == i) (asCuts assumed)) fe
+              unitsOfRun = Map.fromList ([(j, sealGrouped trace u) | (j, u) <- run] <> [(i, u) | Just u <- [Map.lookup i unitAt]])
+          found <- composeBeside inFlow widths unitsOfRun i pf
+          pure (found, [(w, trace, KeptBeside (c, 2 * n + fromEnum (k == length found))) | (k, (j, (c, n))) <- zip [1 ..] found, Just w <- [lookup j keys]])
+        _ -> (,[]) <$> composeBeside fe widths unitAt i pf
+      -- a unit composed from sealed values, and how it is kept
+      composeOwn i u plain inSeal = case (cacheDir, Map.lookup i wanted) of
+        (Just _, Just w) -> do
+          trace <- newTrace
+          let (u', widths') = sealed trace u
+          c <- inSeal (flowOf trace Map.empty u) widths' u'
+          pure (c, [(w, trace, c)])
+        _ -> (,[]) <$> plain
+  besideParts <- mapper (\(i, pf) -> maybe (maybe (composeGroup i pf) (pure . (,[])) (reusedBesideDisk i)) (pure . (,[])) (reusedBeside i)) jobs
+  let besides = Map.fromList (concatMap fst besideParts)
   -- 2. every other unit on its own
   let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
       tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
@@ -2190,8 +2249,15 @@ composeUnits cacheDir globalKey fe images prev = do
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
-  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (Map.lookup i diskSingles)) pure (reused cuSingles i)) rest
-  tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (Map.lookup i diskTables)) (pure . (i,)) (reused cuTables i)) tableUnits
+      single i flow widths' u = forceComposed (composeUnit flow widths' (\k -> unitLineWidth flow (uKind u) k - cutWidth i k) (startCut i) u)
+  singleParts <- mapper (\(i, u) -> maybe (maybe (composeOwn i u (KeptSingle <$> single i (forUnit fe u) widths u) (\flow widths' u' -> KeptSingle <$> single i flow widths' u')) (pure . (,[]) . KeptSingle) (Map.lookup i diskSingles)) (pure . (,[]) . KeptSingle) (reused cuSingles i)) rest
+  let singles = Map.fromList [(i, c) | ((i, _), (KeptSingle c, _)) <- zip rest singleParts]
+      table i flow u t = let r = composeTable flow {feDocumentIndex = uDocumentIndex u} i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t in KeptTable r <$ forceTable r
+      sealedTable i flow _ u' = case uKind u' of
+        UTable t -> table i flow u' t
+        _ -> error "composeUnits: a table that is no table"
+  tableParts <- mapper (\(i, u, _, _, _, t) -> maybe (maybe (composeOwn i u (table i (forUnit fe u) u t) (sealedTable i)) (pure . (,[]) . KeptTable) (Map.lookup i diskTables)) (pure . (,[]) . KeptTable) (reused cuTables i)) tableUnits
+  let tables = Map.fromList [(i, c) | ((i, _, _, _, _, _), (KeptTable c, _)) <- zip tableUnits tableParts]
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -2201,16 +2267,17 @@ composeUnits cacheDir globalKey fe images prev = do
             Set.fromList
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
-      free = freeAlignment inp
-  let new i = not (Set.member i unchanged)
-  forM_ cacheDir $ \dir ->
-    if free && not (null jobs)
-      then pure ()
-      else forM_ docGroups $ \(docIdx, docUnits) ->
-        saveUnits dir docIdx $
-          [(w, KeptSingle c) | (i, _) <- docUnits, new i, Map.notMember i diskSingles, Just w <- [Map.lookup i wanted], Just c <- [Map.lookup i singles]]
-            <> [(w, KeptBeside c) | (i, _) <- docUnits, new i, Map.notMember i diskBesides, Just w <- [Map.lookup i besideKeys], Just c <- [Map.lookup i besides]]
-            <> [(w, KeptTable c) | (i, _) <- docUnits, new i, Map.notMember i diskTables, Just w <- [Map.lookup i wanted], Just c <- [Map.lookup i tables]]
+  c4 <- clock
+  -- what was composed in this round, by document
+  let made = Map.fromListWith (flip (<>)) [(wtDocument i, [x]) | (i, xs) <- zip (map fst jobs) (map snd besideParts) <> zip (map fst rest) (map snd singleParts) <> zip [i' | (i', _, _, _, _, _) <- tableUnits] (map snd tableParts), x <- xs]
+      wtDocument i = maybe 0 uDocumentIndex (Map.lookup i unitAt)
+  forM_ cacheDir $ \dir -> (if piParallel inp then void . mapConcurrently id else sequence_) [saveUnits dir doc (fromMaybe BS.empty . definitionOf doc) (reverse xs) | (doc, xs) <- Map.toList (Map.map reverse made)]
+  c5 <- clock
+  forM_ stat $ \file -> do
+    outs <- mapM (\(w, trace, _) -> (\(_, o) -> (wtIndex w, o)) <$> readTrace trace) (concat (Map.elems made))
+    let ms a b = show ((b - a) `div` 1000000000)
+        why = Map.toList (Map.fromListWith (+) [(o, 1 :: Int) | (_, Just o) <- outs])
+    appendFile file (unwords ["units=" <> show (length units), "unchanged=" <> show (Set.size unchanged), "wanted=" <> show (Map.size wanted), "read=" <> show (Map.size disk), "sealed=" <> show (length outs), "notkept=" <> show why, "sealedUnits=" <> show (take 40 (map fst outs)), "cpu ms: units " <> ms c0 c1, "keys " <> ms c1 c2, "load " <> ms c2 c3, "compose " <> ms c3 c4, "save " <> ms c4 c5] <> "\n")
   let takenOver =
         Set.fromList
           ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]

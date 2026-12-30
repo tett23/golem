@@ -563,14 +563,14 @@ blockNoteInlineLists = blockInlineListsWithCodeCaptions
 
 -- | The page labels assumed in a round of S2: of labels and of index marks (golem-driver ADR 0007, docs/adr/0260).
 data Assumed = Assumed
-  { asLabels :: !(Map Text PageLabel),
-    asMarks :: !(Map SrcSpan PageLabel),
+  { asLabels :: (Map Text PageLabel),
+    asMarks :: (Map SrcSpan PageLabel),
     -- | the cuts of the lines under the frames of wrap around, by unit and line (root ADR 0438)
-    asCuts :: !(Map Int (Map Int (Sp, Sp))),
+    asCuts :: (Map Int (Map Int (Sp, Sp))),
     -- | the master page of each page, when a master page has frames of wrap around (root ADR 0456)
-    asMasters :: !(Map Int (Maybe Text)),
+    asMasters :: (Map Int (Maybe Text)),
     -- | the page of a label or a mark that has none yet: 1, or not known for a sheet laid out alone (root ADR 0830)
-    asUnplaced :: !PageLabel
+    asUnplaced :: PageLabel
   }
   deriving stock (Eq, Show)
 
