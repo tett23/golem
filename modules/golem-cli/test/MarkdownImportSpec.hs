@@ -4,6 +4,7 @@ of the footnotes it makes (root ADR 0854).
 -}
 module MarkdownImportSpec (markdownImportTests) where
 
+import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.List (isInfixOf, isSubsequenceOf, (\\))
@@ -19,9 +20,10 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
-import System.Directory (createDirectory, doesFileExist, removeFile)
+import System.Directory (createDirectory, createDirectoryLink, createFileLink, doesFileExist, removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
@@ -125,6 +127,44 @@ markdownImportTests =
           assertEqual errt ExitSuccess ct
           tGm <- TE.decodeUtf8 <$> BS.readFile (root </> "chart.gm")
           assertBool (T.unpack tGm) ("@math\n```tikz alt=\"図の説明\"" `T.isInfixOf` tGm),
+      testCase "root ADR 0835 I3: golem import latex reads the files of the folder of its input, and says where their marks are" $
+        withSystemTempDirectory "golem-import-0835" $ \root -> do
+          createDirectory (root </> "book")
+          createDirectory (root </> "book/chapters")
+          writeUtf8 (root </> "book/lab.sty") "\\newcommand{\\lab}[1]{\\emph{#1}}\n"
+          writeUtf8 (root </> "book/main.tex") "\\usepackage{lab}\n\\input{chapters/one}\n"
+          writeUtf8 (root </> "book/chapters/one.tex") "甲\\lab{乙}\n丙\\foo{丁}\n"
+          (code, _, err) <- golemAt root ["import", "latex", "book/main.tex", "--output", "a.gm"] ""
+          assertEqual err ExitSuccess code
+          out <- TE.decodeUtf8 <$> BS.readFile (root </> "a.gm")
+          assertBool (T.unpack out) ("甲[italic: 乙]" `T.isInfixOf` out && "source=\"book/chapters/one.tex:2:2\"" `T.isInfixOf` out)
+          assertBool err ("book/chapters/one.tex:2:2" `isInfixOf` err),
+      testCase "root ADR 0835 I3: a path out of the folder of the input, by its name or by a symbolic link, is a mark and is not read" $
+        unless (os == "mingw32") . withSystemTempDirectory "golem-import-0835" $ \root -> do
+          createDirectory (root </> "book")
+          createDirectory (root </> "outside")
+          writeUtf8 (root </> "secret.tex") "秘密"
+          writeUtf8 (root </> "outside/secret.tex") "秘密"
+          writeUtf8 (root </> "book/inner.tex") "中身"
+          createFileLink (root </> "secret.tex") (root </> "book/link.tex")
+          createDirectoryLink (root </> "outside") (root </> "book/folder")
+          createFileLink (root </> "book/inner.tex") (root </> "book/within.tex")
+          writeUtf8 (root </> "book/main.tex") (T.unlines ["\\input{" <> path <> "}\n" | path <- ["../secret", T.pack (root </> "secret.tex"), "link", "folder/secret", "within"]])
+          (code, _, err) <- golemAt (root </> "book") ["import", "latex", "main.tex", "--output", "a.gm"] ""
+          assertEqual err ExitSuccess code
+          out <- TE.decodeUtf8 <$> BS.readFile (root </> "book/a.gm")
+          assertBool (T.unpack out) (not ("秘密" `T.isInfixOf` out) && "中身" `T.isInfixOf` out)
+          T.count "@unconverted" out @?= 4
+          assertBool err (not ("秘密" `isInfixOf` err)),
+      testCase "root ADR 0835 I2: a file over 4 MiB and an input that reads itself stop with an error and write nothing" $
+        withSystemTempDirectory "golem-import-0835" $ \root -> do
+          BS.writeFile (root </> "big.tex") (BS.replicate (4 * 1024 * 1024 + 1) 97)
+          forM_ ["\\input{big}\n", "\\input{main}\n"] $ \source -> do
+            writeUtf8 (root </> "main.tex") source
+            (code, _, err) <- golemAt root ["import", "latex", "main.tex", "--output", "a.gm"] ""
+            assertEqual err (ExitFailure 1) code
+            assertBool err ("error[G10108]" `isInfixOf` err)
+            doesFileExist (root </> "a.gm") >>= assertBool "no output" . not,
       testCase "root ADR 0854 A1: a book of the footnotes of both dialects passes golem check" $
         withSystemTempDirectory "golem-import-0854" $ \root -> do
           (new, _, newErr) <- golemAt root ["new", "book", "--no-fonts"] ""
@@ -165,6 +205,9 @@ importTo dir input dialect = do
   (code, _, err) <- golemAt dir ["import", "markdown", input, "--dialect", dialect, "--output", "chapters" </> dialect <> ".gm"] ""
   -- Zenn has notations that become marks, so its conversion ends with their count (root ADR 0834)
   (code, err) @?= (ExitSuccess, if dialect == "zenn" then "変換できなかった箇所: 0 件（命令などの種類: 0）、一部を落とした項目: 0 件\n" else "")
+
+writeUtf8 :: FilePath -> Text -> IO ()
+writeUtf8 path = BS.writeFile path . TE.encodeUtf8
 
 golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)
 golemAt dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir}
