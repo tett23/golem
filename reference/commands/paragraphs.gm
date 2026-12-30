@@ -10,7 +10,7 @@
 書き方：[code: [= sig.block_style]]
 
 本体の段落に段落スタイルを付けます。
-本体が表一つなら表のスタイルを、[ref-title block-path]なら線のスタイルを付けます。
+本体が表一つなら表のスタイルを、[code: @path] なら線のスタイルを付けます。
 
 @label block-style-def
 ## [code: @style-def] スタイルの定義

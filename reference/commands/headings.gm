@@ -2,7 +2,7 @@
 
 # 見出しと一覧
 
-見出しの番号と目次、本の情報から作る一覧のための命令です。
+見出しの番号、目次、発行の履歴、プラグインが集めた項目の一覧のための命令です。
 
 @label block-number
 ## [code: @number] 番号の指定
@@ -49,7 +49,7 @@
 [code: manifest.toml] に書いた発行の日付と版と刷を、一項目を一段落にして並べます。
 
 @label block-channel
-## [code: @channel] プラグインの一覧
+## [code: @channel] プラグインが集めた項目の一覧
 
 書き方：[code: [= sig.block_channel]]
 

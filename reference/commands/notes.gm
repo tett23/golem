@@ -10,7 +10,7 @@
 書き方：[code: [= sig.inline_note]]
 
 その位置に脚注の印を付けます。
-注の本文は [code: :] の後に書くか、[ref-title block-note]に書いて名前で指します。
+注の本文は [code: :] の後に書くか、[code: @note] に書いて名前で指します。
 
 @label block-note
 ## [code: @note] 脚注の本文
@@ -18,7 +18,7 @@
 書き方：[code: [= sig.block_note]]
 
 二つ以上の段落がある脚注の本文を、本体に書きます。
-本文を引く位置には、同じ名前の[ref-title inline-note]を書きます。
+本文を引く位置には、同じ名前の [code: \[note\]] を書きます。
 
 @label inline-endnote
 ## [code: \[endnote\]] 章末の注
@@ -34,12 +34,12 @@
 書き方：[code: [= sig.block_endnote]]
 
 二つ以上の段落がある章末の注の本文を、本体に書きます。
-本文を引く位置には、同じ名前の[ref-title inline-endnote]を書きます。
+本文を引く位置には、同じ名前の [code: \[endnote\]] を書きます。
 
 @label inline-sidenote
 ## [code: \[sidenote\]] 傍注
 
 書き方：[code: [= sig.inline_sidenote]]
 
-版面の横の領域に置く注を書きます。
-横組みの本で使えます。
+PDF で、版面の横の領域に注を置きます。
+使えるのは横組みの本だけで、[code: style.toml] に [code: \[sidenotes\]] の設定が要ります。

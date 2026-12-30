@@ -24,8 +24,9 @@ PDF で、隣り合う二字のカーニングを、指定した量に置き換�
 
 書き方：[code: [= sig.inline_fill]]
 
-行の余りの分だけ伸びる空きを入れます。
+PDF で、行の余りの分だけ伸びる空きを入れます。
 署名を行末に寄せるときなどに使います。
+HTML と EPUB では、空白一つになります。
 
 @label inline-distribute
 ## [code: \[distribute\]] 均等割り付け
