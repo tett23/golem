@@ -186,6 +186,19 @@ tests =
     testCase "a sidenote is marked ※n and its body follows the paragraph" $
       let book = bookOf [para 0 [txt "本文", Sidenote (at 1) 1 Nothing (noteBody (at 1) [txt "補足。"]), txt "。"], para 5 [txt "次。"]]
        in only (horizontal book) @?= "本文※1。\n※1 補足。\n\n次。\n",
+    testCase "golem-text ADR 0001: the body of a sidenote follows the heading, item, term, caption, theorem or note its mark is in" $ do
+      let side i n t = Sidenote (at i) n Nothing (noteBody (at i) [txt t])
+          out body = only (horizontal (bookOf [Block (at 0) Nothing Nothing body]))
+          item i is = ListItem Nothing [para i is]
+          fig = Figure (FigureFile "a.png") Nothing "代替" Nothing Nothing [para 3 [txt "図", side 4 1 "補足。"]] Nothing False False Nothing noPlacement
+      out (Heading 1 noHeadingAttrs [txt "題", side 1 1 "補足。"]) @?= "題※1\n※1 補足。\n"
+      out (BulletList [item 1 [txt "甲", side 2 1 "一。"], ListItem Nothing [para 3 [txt "乙", side 4 2 "二。"], Block (at 5) Nothing Nothing (BulletList [item 6 [txt "丙", side 7 3 "三。"]])]])
+        @?= "・甲※1\n※1 一。\n・乙※2\n※2 二。\n　・丙※3\n※3 三。\n"
+      out (DefList [DefGroup [[txt "甲", side 1 1 "一。"], [txt "乙", side 2 2 "二。"]] [[para 3 [txt "説明"]]]]) @?= "甲※1\n※1 一。\n乙※2\n※2 二。\n　説明\n"
+      out (FigureBlock fig) @?= "［図※1］\n※1 補足。\n"
+      out (TheoremBlock (StyleRef "theorem" mempty) (TheoremHead Nothing False) [txt "命題", side 1 1 "補足。"]) @?= "命題※1\n※1 補足。\n"
+      out (Paragraph Nothing [txt "本文", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注の文", side 2 1 "補足。"])]) @?= "本文*1\n\n注\n*1 注の文※1\n※1 補足。\n"
+      out (Paragraph Nothing [txt "本文", Sidenote (at 1) 1 Nothing (noteBody (at 1) [txt "外", side 2 2 "内。"])]) @?= "本文※1\n※1 外※2\n※2 内。\n",
     testGroup
       "ruby is base（reading）"
       [ testCase "root ADR 0379 I1: both readings remain in text output" $

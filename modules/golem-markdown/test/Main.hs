@@ -414,6 +414,14 @@ tests commonMark gfm =
                 P.FootnoteDef 0 "1" [P.Paragraph 0 [P.Str "一つめ"]],
                 P.FootnoteDef 0 "2" [P.Paragraph 0 [P.Str "二つめ"]]
               ],
+      testCase "root ADR 0606 I4: a sidenote in a quote, a theorem, a note or a sidenote has its definition" $ do
+        let side n body = Sidenote sp n Nothing (noteBody sp body)
+            quote = QuoteBlock [Block sp Nothing Nothing (para [txt "引用", side 1 [txt "甲"]])]
+            theorem = TheoremBlock (StyleRef "theorem" mempty) (TheoremHead Nothing False) [txt "命題", side 2 [txt "乙"]]
+            noted = para [txt "本文", Note sp 1 Nothing (noteBody sp [txt "注", side 3 [txt "丙", side 4 [txt "丁"]]])]
+            md = one [quote, theorem, noted]
+        [T.count ("[^s" <> n <> "]: ") md | n <- ["1", "2", "3", "4"]] @?= [1, 1, 1, 1]
+        [T.count t md | t <- ["甲", "乙", "丙", "丁"]] @?= [1, 1, 1, 1],
       testCase "root ADR 0606: ruby, kenten, a language, emphasis and links" $ do
         let ruby = Ruby sp () (RubyAnnotation [Text sp "漢<字"] "かん" Nothing defaultRubyOptions)
         one [para [ruby]] @?= "<ruby>漢&lt;字<rp>（</rp><rt>かん</rt><rp>）</rp></ruby>\n"

@@ -37,6 +37,17 @@ tests =
           forM_ [0 :: Int .. 7] $ \n -> fmap ltNumber (Map.lookup (label n) (bookLabels book)) @?= Just (Just (Number (at n) (fromIntegral (n + 1)) Nothing))
           when (kind == 0) $ concatMap (map (\(_, n, _) -> n) . documentNotes) (bookDocs book) @?= [1 .. 8]
           when (kind == 2) $ concatMap (map (\(_, n, _) -> n) . documentEndnotes) (bookDocs book) @?= [1 .. 8],
+      testCase "root ADR 0482 I1: a note in a theorem is numbered and collected in the order of the text" $
+        forM_ [0 :: Int .. 2] $ \kind -> do
+          let constructor = case kind of 0 -> Note; 1 -> Sidenote; _ -> Endnote
+              note k n = constructor (at n) k Nothing (noteBody (at n) [Text (at n) "body"])
+              theorem = TheoremBlock (StyleRef "theorem" mempty) (TheoremHead Nothing False)
+              blocks ks = [Block (at n) Nothing Nothing (body [note k n]) | (n, body, k) <- zip3 [0 ..] [Paragraph Nothing, theorem, Paragraph Nothing] ks]
+              (book, diagnostics) = assemble config noEval [Document (FileId 0) (blocks [0, 0, 0])]
+          diagnostics @?= []
+          bookDocs book @?= [Document (FileId 0) (blocks [1, 2, 3])]
+          when (kind == 0) $ concatMap (map (\(_, n, _) -> n) . documentNotes) (bookDocs book) @?= [1 .. 3]
+          when (kind == 2) $ concatMap (map (\(_, n, _) -> n) . documentEndnotes) (bookDocs book) @?= [1 .. 3],
       testCase "root ADR 0482 I1: ruby citations inside written note bodies retain their bibliography association" $
         forM_ [0 :: Int .. 2] $ \kind -> do
           let constructor = case kind of 0 -> Note; 1 -> Sidenote; _ -> Endnote

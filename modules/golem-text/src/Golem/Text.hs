@@ -137,7 +137,7 @@ file c (Document _ bs) chapter =
       notes = [(docIndex, sp, n, paragraphs) | (docIndex, d) <- chapter, (sp, n, paragraphs) <- documentNotes d]
       noteMark n = (if cVariant c == Vertical then "※" else "*") <> T.pack (show n)
       -- the first paragraph after the mark, each other on a line of its own (docs/adr/0263)
-      listText channel title ns = T.intercalate "\n" (title : [noteMark n <> " " <> T.intercalate "\n" [inlines context xs | (context, xs) <- noteContexts (c {cDocumentIndex = docIndex}) channel sp n ps] | (docIndex, sp, n, ps) <- ns])
+      listText channel title ns = T.intercalate "\n" (title : [noteMark n <> " " <> T.intercalate "\n" [inlines context xs <> sidenotes context xs | (context, xs) <- noteContexts (c {cDocumentIndex = docIndex}) channel sp n ps] | (docIndex, sp, n, ps) <- ns])
       -- the endnotes after the notes, under a title of their own (root ADR 0412)
       endnotes = [(docIndex, sp, n, paragraphs) | (docIndex, d) <- chapter, (sp, n, paragraphs) <- documentEndnotes d]
       lists = [listText FootnoteChannel (notesTitle (cLanguage c)) notes | not (null notes)] <> [listText EndnoteChannel (endnotesTitle (cLanguage c)) endnotes | not (null endnotes)]
@@ -162,17 +162,17 @@ block c ind (Block sp _ _ body) = case body of
         partText indent = \case
           TextPart xs -> lead indent <> T.intercalate ("\n" <> lead rest) (map (inlines c) (splitAtLineBreaks xs))
           MathPart _ _ m -> mathBlockText m
-     in T.intercalate "\n" (zipWith partText (first : repeat rest) (paragraphParts is)) <> sidenotes is
+     in T.intercalate "\n" (zipWith partText (first : repeat rest) (paragraphParts is)) <> sidenotes c is
   Heading l _ is ->
     let num = Map.lookup sp (bookHeadings (cBook c)) >>= hiNumberText
-     in numbered sp (Just l) (inlines c is) num
+     in numbered sp (Just l) (inlines c is) num <> sidenotes c is
   BulletList items -> T.intercalate "\n" [indentBy ind <> spaced (atDepth (tlBullets (cLists c)) depth) <> itemText (ind + 1) it | it <- items]
   OrderedList items ->
     T.intercalate "\n" [indentBy ind <> marker n <> itemText (ind + 1) it | (n, it) <- zip (itemNumbers items) items]
   DefList gs ->
     T.intercalate
       "\n"
-      [ T.intercalate "\n" (map ((indentBy ind <>) . inlines c) ts <> [T.intercalate "\n" (map (block c (ind + 1)) d) | d <- ds])
+      [ T.intercalate "\n" (map (\t -> indentBy ind <> inlines c t <> sidenotes c t) ts <> [T.intercalate "\n" (map (block c (ind + 1)) d) | d <- ds])
       | DefGroup ts ds <- gs
       ]
   -- the caption a line before or after the rows, as that of a code block (docs/adr/0262)
@@ -180,7 +180,7 @@ block c ind (Block sp _ _ body) = case body of
     let caption = [numbered sp Nothing (inlines c is) (Map.lookup sp (bookTables (cBook c))) | Just is <- [tableCaption t]]
         -- a joined cell is empty, and the lines of a cell are joined by a space (root ADR 0636)
         rows = map (T.intercalate "\t" . map (T.intercalate " " . map (inlines c) . splitAtLineBreaks)) (tableHeader t : tableRows t)
-     in T.intercalate "\n" (if cTableCaptionBelow c then rows <> caption else caption <> rows) <> sidenotes (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
+     in T.intercalate "\n" (if cTableCaptionBelow c then rows <> caption else caption <> rows) <> sidenotes c (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
   -- the caption, the file name, the diff marks and the callouts (golem-driver ADR 0023)
   CodeBlock code ->
     let num = Map.lookup sp (bookListings (cBook c))
@@ -192,14 +192,14 @@ block c ind (Block sp _ _ body) = case body of
           Just DiffContext -> " "
           Nothing -> ""
         line l = mark l <> clText l <> T.concat [" " <> circled n | n <- clCallouts l]
-     in T.intercalate "\n" (caption <> maybe [] pure (codeFile code) <> map line (codeLines code)) <> sidenotes (fromMaybe [] (codeCaption code))
+     in T.intercalate "\n" (caption <> maybe [] pure (codeFile code) <> map line (codeLines code)) <> sidenotes c (fromMaybe [] (codeCaption code))
   FigureBlock f | Just src <- figureFileSource (figSource f), Map.member src (bookDrawings (cBook c)) -> figAlt f
   FigureBlock f ->
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.intercalate "" [inlines c is | Block _ _ _ (Paragraph _ is) <- figCaption f]
         line = T.strip (numbered sp Nothing cap num)
      in -- no line without a number and a caption (docs/adr/0200)
-        if T.null line then "" else "［" <> line <> "］"
+        if T.null line then "" else "［" <> line <> "］" <> T.concat [sidenotes c is | Block _ _ _ (Paragraph _ is) <- figCaption f]
   ChannelOutput (TocOutput d) ->
     T.intercalate "\n" [numbered (teSpan e) (Just (teLevel e)) (inlines c (teTitle e)) (teNumber e) | e <- bookToc (cBook c), teLevel e <= d]
   ChannelOutput IndexOutput -> ""
@@ -228,7 +228,7 @@ block c ind (Block sp _ _ body) = case body of
         written = case paragraphParts is of
           TextPart xs : rest | isJust title -> (headText <> "\x3000" <> inlines c xs) : map partText rest
           parts -> [headText | isJust title] <> map partText parts
-     in T.intercalate "\n" written <> qedText
+     in T.intercalate "\n" written <> qedText <> sidenotes c is
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -258,10 +258,17 @@ block c ind (Block sp _ _ body) = case body of
        in if gap then m <> (if cVariant c == Vertical then "　" else " ") else m
     inItem = c {cInList = True, cDepth = depth}
     itemText i (ListItem _ bs) = case bs of
-      (Block _ _ _ (Paragraph Nothing is) : rest) | not (any isLineBreak is) -> T.intercalate "\n" (inlines c is : map (block inItem i) rest)
+      (Block _ _ _ (Paragraph Nothing is) : rest) | not (any isLineBreak is) -> T.intercalate "\n" ((inlines c is <> sidenotes c is) : map (block inItem i) rest)
       _ -> T.intercalate "\n" (map (block inItem i) bs)
-    sidenotes is =
-      T.concat ["\n※" <> T.pack (show n) <> " " <> T.intercalate "\n" [inlines context xs | (context, xs) <- noteContexts c SidenoteChannel noteSpan n (noteParagraphs nb)] | (_, noteSpan, n, nb) <- inlineSidenotes is]
+
+-- | The sidenotes of a paragraph, a line for each after it, followed by those in its own body.
+sidenotes :: Ctx -> [Inline] -> Text
+sidenotes c is =
+  T.concat
+    [ "\n※" <> T.pack (show n) <> " " <> T.intercalate "\n" [inlines context xs | (context, xs) <- bodies] <> T.concat [sidenotes context xs | (context, xs) <- bodies]
+    | (_, noteSpan, n, nb) <- inlineSidenotes is,
+      let bodies = noteContexts c SidenoteChannel noteSpan n (noteParagraphs nb)
+    ]
 
 inlines :: Ctx -> [InlineF r] -> Text
 inlines c = T.concat . map one . rubyRuns (cRubyAdjacent c) snd . inlineContexts c
