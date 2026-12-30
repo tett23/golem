@@ -1,11 +1,12 @@
 {- | golem import markdown (root ADR 0607): the command run as a process,
-and the source it makes read back by golem-parser (I2, I3, I4).
+and the source it makes read back by golem-parser (I2, I3, I4); the names
+of the footnotes it makes (root ADR 0854).
 -}
 module MarkdownImportSpec (markdownImportTests) where
 
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isSubsequenceOf, (\\))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -18,7 +19,7 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
-import System.Directory (doesFileExist)
+import System.Directory (createDirectory, doesFileExist, removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -123,8 +124,46 @@ markdownImportTests =
           (ct, _, errt) <- golemAt root ["import", "tikz", "chart.tex", "--output", "chart.gm", "--figure-alt", "alt.json"] ""
           assertEqual errt ExitSuccess ct
           tGm <- TE.decodeUtf8 <$> BS.readFile (root </> "chart.gm")
-          assertBool (T.unpack tGm) ("@math\n```tikz alt=\"図の説明\"" `T.isInfixOf` tGm)
+          assertBool (T.unpack tGm) ("@math\n```tikz alt=\"図の説明\"" `T.isInfixOf` tGm),
+      testCase "root ADR 0854 A1: a book of the footnotes of both dialects passes golem check" $
+        withSystemTempDirectory "golem-import-0854" $ \root -> do
+          (new, _, newErr) <- golemAt root ["new", "book", "--no-fonts"] ""
+          assertEqual newErr ExitSuccess new
+          let book = root </> "book"
+              manifest = book </> "manifest.toml"
+          createDirectory (book </> "fonts")
+          -- golem check looks for the font file and does not read it
+          BS.writeFile (book </> "fonts/NotoSerifJP-Regular.otf") "font"
+          BS.writeFile (book </> "a.md") (TE.encodeUtf8 "# 題\n\n一[^1]、二[^Note]、三[^注]。\n\n[^1]: 甲\n\n[^Note]: 乙\n\n[^注]: 丙\n")
+          mapM_ (importTo book "a.md") ["gfm", "zenn"]
+          before <- TE.decodeUtf8 <$> BS.readFile manifest
+          let edited = T.replace "[\"chapters/01.gm\"]" "[\"chapters/gfm.gm\", \"chapters/zenn.gm\"]" before
+          assertBool (T.unpack before) (edited /= before)
+          BS.writeFile manifest (TE.encodeUtf8 edited)
+          (code, _, err) <- golemAt book ["check"] ""
+          (code, err) @?= (ExitSuccess, ""),
+      testCase "root ADR 0854 A2: a footnote added at the front adds its lines and changes no other" $
+        withSystemTempDirectory "golem-import-0854" $ \root -> do
+          createDirectory (root </> "chapters")
+          let body = "一[^1]。\n\n二[^注]。\n\n"
+              notes = "[^1]: 甲\n\n[^注]: 乙\n"
+              source dialect = T.lines . TE.decodeUtf8 <$> BS.readFile (root </> "chapters" </> dialect <> ".gm")
+          BS.writeFile (root </> "old.md") (TE.encodeUtf8 (body <> notes))
+          BS.writeFile (root </> "new.md") (TE.encodeUtf8 ("零[^new]。\n\n" <> body <> "[^new]: 新\n\n" <> notes))
+          let compared dialect = do
+                old <- importTo root "old.md" dialect >> source dialect
+                removeFile (root </> "chapters" </> dialect <> ".gm")
+                new <- importTo root "new.md" dialect >> source dialect
+                assertBool (show (old, new)) (old `isSubsequenceOf` new)
+                filter (not . T.null) (new \\ old) @?= ["零[note fn-new]。", "@note fn-new", "  新"]
+          mapM_ compared ["gfm", "zenn"]
     ]
+
+-- | Imports a Markdown file in a dialect as the chapter of its name.
+importTo :: FilePath -> FilePath -> String -> IO ()
+importTo dir input dialect = do
+  (code, _, err) <- golemAt dir ["import", "markdown", input, "--dialect", dialect, "--output", "chapters" </> dialect <> ".gm"] ""
+  (code, err) @?= (ExitSuccess, "")
 
 golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)
 golemAt dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir}

@@ -11,7 +11,7 @@ where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
+import Data.Char (intToDigit, isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (rights)
 import Data.List (intercalate)
 import Data.Map.Strict (Map)
@@ -67,8 +67,8 @@ invalidUtf8 bs = go 0
 
 data Env = Env
   { envFile :: FileId,
-    -- | the number of each footnote that is written, by its normalized label
-    envNotes :: Map Text Int
+    -- | the normalized labels of the footnotes that are written
+    envNotes :: Set Text
   }
 
 newtype M a = M (Set Text -> [Diagnostic] -> (a, Set Text, [Diagnostic]))
@@ -101,8 +101,8 @@ convertMarkdown fid input =
    in (out, ds)
 
 {- | The source of the blocks of one document that other things stand
-between: the lines of each block, the lines of each footnote, which are
-numbered through the document, and the warnings.
+between: the lines of each block, the lines of each footnote of the
+document, in the order of the definitions, and the warnings.
 -}
 convertParts :: FileId -> [Either a [Block]] -> ([Either a [[Text]]], [[Text]], [Diagnostic])
 convertParts fid parts =
@@ -110,12 +110,12 @@ convertParts fid parts =
       defs = footnoteDefs blocks
       firstDefs = Map.fromListWith (\_ old -> old) [(normalizeLabel l, (o, bs)) | (o, l, bs) <- defs]
       used = referenced firstDefs (mainRefs blocks)
-      numbered = zip [1 :: Int ..] [(o, l, bs) | (o, l, bs) <- defs, Set.member (normalizeLabel l) used, fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o]
-      env = Env fid (Map.fromList [(normalizeLabel l, k) | (k, (_, l, _)) <- numbered])
+      written = [(normalizeLabel l, bs) | (o, l, bs) <- defs, Set.member (normalizeLabel l) used, fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o]
+      env = Env fid (Set.fromList (map fst written))
       M run = do
         main <- mapM (either (pure . Left) (fmap (Right . map chunkLines) . convertBlocks env)) parts
-        noteChunks <- mapM (noteChunk env) numbered
-        mapM_ (\(o, l, _) -> if Map.member (normalizeLabel l) (envNotes env) && fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o then pure () else warn env "G10009" o "どこからも参照されない脚注の定義を落としました") defs
+        noteChunks <- mapM (noteChunk env) written
+        mapM_ (\(o, l, _) -> if Set.member (normalizeLabel l) (envNotes env) && fmap fst (Map.lookup (normalizeLabel l) firstDefs) == Just o then pure () else warn env "G10009" o "どこからも参照されない脚注の定義を落としました") defs
         pure (main, map chunkLines noteChunks)
       ((converted, notes), _, ds) = run Set.empty []
    in (converted, notes, reverse ds)
@@ -283,10 +283,23 @@ htmlChunks ls = [Chunk True (paragraph g) | g <- groups (map snd ls), not (null 
       let lines' = map (\l -> lineText (guardLine True [PText (escape Body l)])) g
        in zipWith (\k l -> if k < length lines' then l <> "\\" else l) [1 :: Int ..] lines'
 
-noteChunk :: Env -> (Int, (Offset, Text, [Block])) -> M Chunk
-noteChunk env (k, (_, _, bs)) = do
+{- | The name of a footnote, made of its normalized label alone (root ADR
+0854): the label where @\@note@ can have its characters, and the bytes of
+its UTF-8 in hexadecimal elsewhere. The two prefixes keep them apart.
+-}
+noteName :: Text -> Text
+noteName label
+  | T.all nameChar label = "fn-" <> label
+  | otherwise = "fnx-" <> T.pack (concatMap hex (BS.unpack (TE.encodeUtf8 label)))
+  where
+    nameChar c = isAsciiLower c || isDigit c || c == '-' || c == '_'
+    hex byte = let (high, low) = fromIntegral byte `divMod` 16 in [intToDigit high, intToDigit low]
+
+-- | A footnote, by its normalized label.
+noteChunk :: Env -> (Text, [Block]) -> M Chunk
+noteChunk env (label, bs) = do
   paragraphs <- mapMaybeM body bs
-  pure (Chunk False (("@note fn-" <> T.pack (show k)) : intercalate [""] (map (map indent . chunkLines) paragraphs)))
+  pure (Chunk False (("@note " <> noteName label) : intercalate [""] (map (map indent . chunkLines) paragraphs)))
   where
     body = \case
       Paragraph _ is -> Just <$> paragraphChunk env False is
@@ -330,15 +343,15 @@ renderInlines env place is = concat <$> mapM one (rubies (softBreaks (if place =
         RawHtml o raw -> do
           warn env "G10004" o "HTML を、文字のまま置きました"
           pure [PText (escape place (htmlText raw))]
-        FootnoteRef o label -> case Map.lookup (normalizeLabel label) (envNotes env) of
-          Just k -> do
-            isFirst <- firstReference (normalizeLabel label)
-            if isFirst
-              then pure [PMark ("[note fn-" <> T.pack (show k) <> "]")]
-              else do
-                warn env "G10010" o "同じ脚注の二つめ以降の参照を落としました"
-                pure []
-          Nothing -> pure [PText (escape place ("[^" <> label <> "]"))]
+        FootnoteRef o label
+          | Set.member (normalizeLabel label) (envNotes env) -> do
+              isFirst <- firstReference (normalizeLabel label)
+              if isFirst
+                then pure [PMark ("[note " <> noteName (normalizeLabel label) <> "]")]
+                else do
+                  warn env "G10010" o "同じ脚注の二つめ以降の参照を落としました"
+                  pure []
+          | otherwise -> pure [PText (escape place ("[^" <> label <> "]"))]
         MathInline t -> pure [PMark (mathCommand t)]
     slot open inner = [PMark open] <> guardEnds inner <> [PMark "]"]
 
