@@ -1,16 +1,17 @@
 {- | The colours of code (root ADR 0856): the tokens of a text in a language,
 from the grammars in grammar/, which peg-hs turns into parsers.
 -}
-module Golem.Highlight (
-  Language (..),
-  Token (..),
-  TokenKind (..),
-  languageOf,
-  languageNames,
-  tokenize,
-  tokenKinds,
-  kindName,
-) where
+module Golem.Highlight
+  ( Language (..),
+    Token (..),
+    TokenKind (..),
+    languageOf,
+    languageNames,
+    tokenize,
+    tokenKinds,
+    kindName,
+  )
+where
 
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map

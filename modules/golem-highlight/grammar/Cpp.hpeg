@@ -1,13 +1,140 @@
 %module Golem.Highlight.Grammar.Cpp
 %import Kinds.hpeg
+%import CLex.hpeg
+
+# C++: the working draft of ISO/IEC 14882, clauses [lex], [cpp] and [dcl]
+# (https://eel.is/c++draft/lex, https://eel.is/c++draft/cpp; read on 2026-12-30).
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import Golem.Highlight.Token
 }%
 
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- l:LineStart? ts:Tok* { fold l <> mconcat ts }
+
+# A directive or the start of the global module fragment ([module.global.frag]) begins a line, so the rule for line feeds looks for it. A predicate on _col would
+# count the columns from the start of the line for every token, in a time that is quadratic in a long line.
+LineBreak :: Pieces
+LineBreak <- n:Pl<[\n]+> l:LineStart? { n <> fold l }
+
+LineStart :: Pieces
+LineStart <- Directive / Kw<'module' &([ \t]* ';')>
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- LineBreak
+     / Pl<[ \t\r]+>
+     / Co<CommentText>
+     / Vs<RawString>
+     / String
+     / Character
+     / Attributes
+     / Number
+     / ModuleWord
+     / Word
+     / Op<OperatorText>
+     / Pl<.>
+
+# [lex.key]: keywords, and [lex.name]: identifiers.
+Word :: Pieces
+Word <- Cf<ControlWord !IdPart>
+      / Dt<TypeWord !IdPart / LibraryType !IdPart>
+      / Cn<ConstantWord !IdPart>
+      / Kw<KeyWord !IdPart>
+      / Pl<Ident>
+
+# [stmt], [expr.throw], [except.pre]: the keywords of statements. default is one only as a label
+# ([stmt.label]); in "= default" it is of a definition ([dcl.fct.def.default]).
+ControlWord <- 'break' / 'case' / 'catch' / 'continue' / 'co_await' / 'co_return' / 'co_yield'
+             / 'default' &([ \t]* ':') / 'do' / 'else' / 'for' / 'goto' / 'if' / 'return'
+             / 'switch' / 'throw' / 'try' / 'while'
+
+# [dcl.type.simple]: the keywords that name types.
+TypeWord <- 'bool' / 'char8_t' / 'char16_t' / 'char32_t' / 'char' / 'double' / 'float' / 'int' / 'long'
+          / 'short' / 'signed' / 'unsigned' / 'void' / 'wchar_t'
+
+# [cstddef.syn], [cstdint.syn]: the types with the names of C.
+LibraryType <- 'size_t' / 'ptrdiff_t' / 'max_align_t' / 'nullptr_t'
+             / 'u'? 'int' ('_least' / '_fast')? ('8' / '16' / '32' / '64') '_t'
+             / 'u'? 'int' ('ptr' / 'max') '_t'
+
+# [lex.bool], [lex.nullptr]: literals; [support.types.nullptr]: NULL.
+ConstantWord <- 'true' / 'false' / 'nullptr' / 'NULL'
+
+# [lex.key] table 5: the other keywords; table 6: the alternative representations, reserved too;
+# [lex.name] table 4: final and override.
+KeyWord <- 'alignas' / 'alignof' / 'asm' / 'auto' / 'class' / 'concept' / 'consteval' / 'constexpr'
+         / 'constinit' / 'const_cast' / 'const' / 'contract_assert' / 'decltype' / 'default' / 'delete'
+         / 'dynamic_cast' / 'enum' / 'explicit' / 'export' / 'extern' / 'friend' / 'inline' / 'mutable'
+         / 'namespace' / 'new' / 'noexcept' / 'operator' / 'private' / 'protected' / 'public' / 'register'
+         / 'reinterpret_cast' / 'requires' / 'sizeof' / 'static_assert' / 'static_cast' / 'static' / 'struct'
+         / 'template' / 'this' / 'thread_local' / 'typedef' / 'typeid' / 'typename' / 'union' / 'using'
+         / 'virtual' / 'volatile'
+         / 'and_eq' / 'and' / 'bitand' / 'bitor' / 'compl' / 'not_eq' / 'not' / 'or_eq' / 'or' / 'xor_eq' / 'xor'
+         / 'final' / 'override'
+
+# [module.unit], [module.import], [cpp.import]: module and import are keywords only before a name.
+ModuleWord :: Pieces
+ModuleWord <- k:Kw<'import' !IdPart> s:Pl<[ \t]+> &('<' (![>\n] .)* '>' / '"') h:Im<HeaderText> { k <> s <> h }
+            / Kw<('import' / 'module') &([ \t]+ [A-Za-z_:])>
+
+# [lex.icon], [lex.fcon]: numbers; [lex.ext]: with the suffix of the user.
+Number :: Pieces
+Number <- Fl<FloatText IdPart*>
+        / Bn<BasedText IdPart*>
+        / Dv<Digits IdPart*>
+
+# [lex.string]: string literals; [lex.ext]: with the suffix of the user.
+String :: Pieces
+String <- o:St<EncPrefix? '"'> xs:(St<(!["\\\n] .)+> / Sc<EscapeText> / St<'\\'>)* c:St<'"' IdPart*>? { o <> mconcat xs <> fold c }
+
+# [lex.ccon]: character literals; [lex.ext]: with the suffix of the user.
+Character :: Pieces
+Character <- o:Ch<EncPrefix? '\''> xs:(Ch<(!['\\\n] .)+> / Sc<EscapeText> / Ch<'\\'>)* c:Ch<'\'' IdPart*>? { o <> mconcat xs <> fold c }
+
+# [lex.string]: raw strings. The characters before the parenthesis are an argument of the rules,
+# since the same ones close the string.
+RawString <- EncPrefix? 'R"' d:$DChar* '(' RawBody(d)
+DChar <- ![ ()\\\t\r\n"] .
+RawBody(d :: Text) :: ()
+RawBody <- (!')' . / !RawEnd(d) ')')* RawEnd(d)?
+RawEnd(d :: Text) :: ()
+RawEnd <- ')' x:$DChar* '"' &{ x == d } IdPart* { () }
+
+# [dcl.attr.grammar]: attributes. Two brackets in a row open nothing else. An open one ends with its declaration.
+Attributes :: Pieces
+Attributes <- o:Op<'[['> xs:Attribute* c:Op<']]'>? { o <> mconcat xs <> fold c }
+
+Attribute :: Pieces
+Attribute <- Kw<'using' !IdPart>
+           / At<Ident>
+           / AttributeArgs
+           / Pl<[ \t\r\n]+>
+           / Co<CommentText>
+           / Op<[:,.]>
+
+AttributeArgs :: Pieces
+AttributeArgs <- o:Op<'('> xs:(AttributeArgs / ArgsTok)* c:Op<')'>? { o <> mconcat xs <> fold c }
+
+ArgsTok :: Pieces
+ArgsTok <- ![);{}] Tok
+
+# [cpp]: preprocessing directives. The names in them are not looked up as keywords ([cpp.pre]).
+Directive :: Pieces
+Directive <- s:Pl<[ \t]+>? d:DirectiveText { fold s <> d }
+
+DirectiveText :: Pieces
+DirectiveText <- n:Pp<Hash IncludeName [ \t]*> h:Im<HeaderText>? ts:DirectiveTok* { n <> fold h <> mconcat ts }
+               / Pp<Hash MessageText>
+               / n:Pp<Hash Ident?> ts:DirectiveTok* { n <> mconcat ts }
+
+DirectiveTok :: Pieces
+DirectiveTok <- Co<CommentText>
+              / Vs<RawString>
+              / String
+              / Character
+              / Number
+              / Pp<Ident / [ \t\r]+ / Splice>
+              / Op<OperatorText>
+              / Pp<![\n] .>

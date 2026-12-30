@@ -2,12 +2,88 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+-- | HTML 4.12.1 "The script element": the language of the text of a script
+-- with these attributes; a data block of another type has none.
+scriptLanguage :: Pieces -> Text
+scriptLanguage attributes = case dropWhile (not . isType) [p | p@(Piece (Just _) _) <- pieces attributes] of
+  _ : Piece (Just Operator) _ : value -> language (T.toLower (T.strip (T.filter (`notElem` ("\"'" :: String)) (T.concat [t | Piece _ t <- takeWhile isValue value]))))
+  _ -> "javascript"
+  where
+    isType = \case
+      Piece (Just Other) t -> T.toLower t == "type"
+      _ -> False
+    isValue = \case
+      Piece (Just String') _ -> True
+      _ -> False
+    language t
+      | t `elem` ["", "module"] || t `elem` javaScriptTypes = "javascript"
+      | t `elem` ["importmap", "speculationrules", "application/json", "text/json"] || "+json" `T.isSuffixOf` t = "json"
+      | otherwise = ""
+    -- MIME Sniffing Standard, 4.6 "MIME type groups": the JavaScript MIME types.
+    javaScriptTypes =
+      ["application/" <> x <> s | x <- ["", "x-"], s <- scripts]
+        <> ["text/" <> x <> s | x <- ["", "x-"], s <- scripts]
+        <> ["text/javascript1." <> v | v <- ["0", "1", "2", "3", "4", "5"]]
+        <> ["text/jscript", "text/livescript"]
+    scripts = ["javascript", "ecmascript"]
 }%
 
+# HTML Living Standard (https://html.spec.whatwg.org/multipage/syntax.html),
+# 13.1 "Writing HTML documents".
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Comment / Doctype / Script / Style / Title / Tag / Reference / Pl<(![<&] .)+> / Pl<.>
+
+# 13.1.6 Comments, 13.1.5 CDATA sections. Other text after "<!" is read as a
+# comment up to ">" (13.2.5.41 Bogus comment state), and so are "<?xml" and
+# 13.1.7 Processing instructions, which end at ">" too.
+Comment :: Pieces
+Comment <- Co<'<!--' (!'-->' .)* '-->'?>
+         / Co<'<![CDATA[' (!']]>' .)* ']]>'?>
+         / Co<!DoctypeName ('<!' / '<?') (![>] .)* '>'?>
+
+# 13.1.1 The DOCTYPE.
+Doctype :: Pieces
+Doctype <- o:Dt<DoctypeName> xs:(St<'"' (![">] .)* '"'? / "'" (!['>] .)* "'"?> / Pl<(![>"'] .)+>)* c:Dt<'>'>? { o <> mconcat xs <> fold c }
+DoctypeName <- '<!' [dD] [oO] [cC] [tT] [yY] [pP] [eE]
+
+# 13.1.2 Elements: the raw text elements (script, style) and the escapable raw
+# text elements (textarea, title) hold no tags. 13.1.2.6 says where they end.
+Script :: Pieces
+Script <- o:Dt<'<'> n:Kw<ScriptName !NamePart> as:Attribute* c:Dt<'>'> t:$(!('</' ScriptName !NamePart) .)* { o <> n <> mconcat as <> c <> piece (Embedded (scriptLanguage (mconcat as)) t) }
+Style :: Pieces
+Style <- o:Dt<'<'> n:Kw<StyleName !NamePart> as:Attribute* c:Dt<'>'> t:$(!('</' StyleName !NamePart) .)* { o <> n <> mconcat as <> c <> piece (Embedded "css" t) }
+Title :: Pieces
+Title <- o:Dt<'<'> n:Kw<TitleName !NamePart> as:Attribute* c:Dt<'>'> ts:(Reference / Pl<(!('</' TitleName !NamePart) ![&] .)+ / '&'>)* { o <> n <> mconcat as <> c <> mconcat ts }
+ScriptName <- [sS] [cC] [rR] [iI] [pP] [tT]
+StyleName <- [sS] [tT] [yY] [lL] [eE]
+TitleName <- [tT] [iI] [tT] [lL] [eE] / [tT] [eE] [xX] [tT] [aA] [rR] [eE] [aA]
+
+# 13.1.2.1 Start tags, 13.1.2.2 End tags.
+Tag :: Pieces
+Tag <- o:Dt<'<' '/'?> n:Kw<[a-zA-Z] NamePart*> as:Attribute* c:Dt<'/'? '>'>? { o <> n <> mconcat as <> fold c }
+NamePart <- !White ![/<>] .
+White <- [ \t\n\r\u{C}]
+
+# 13.1.2.3 Attributes: empty, unquoted, single-quoted and double-quoted.
+Attribute :: Pieces
+Attribute <- Pl<White+>
+           / n:Ot<(!White !["'<>/=] .)+> v:Value? { n <> fold v }
+           / Pl<'/' !'>' / ["'=]>
+Value :: Pieces
+Value <- s:Pl<White+>? e:Op<'='> t:Pl<White+>? v:ValueText? { fold s <> e <> fold t <> fold v }
+ValueText :: Pieces
+ValueText <- o:St<'"'> xs:(Reference / St<(!["&] .)+ / '&'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+           / o:St<"'"> xs:(Reference / St<(!['&] .)+ / '&'>)* c:St<"'">? { o <> mconcat xs <> fold c }
+           / xs:(Reference / St<(!White !["'=<>`&] .)+ / '&'>)+ { mconcat xs }
+
+# 13.1.4 Character references.
+Reference :: Pieces
+Reference <- Dv<'&' ('#' [xX] [0-9a-fA-F]+ / '#' [0-9]+ / [a-zA-Z] [a-zA-Z0-9]*) ';'>

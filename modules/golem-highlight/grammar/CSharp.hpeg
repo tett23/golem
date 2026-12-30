@@ -1,13 +1,206 @@
 %module Golem.Highlight.Grammar.CSharp
 %import Kinds.hpeg
 
+# C#: the C# language specification, draft of version 8, clause 6 and 12.8.3 and annex D
+# (https://github.com/dotnet/csharpstandard, branch draft-v8), and for what is newer the C# language
+# reference, "C# keywords", "Raw string literals" and "String interpolation"
+# (https://learn.microsoft.com/dotnet/csharp/language-reference/).
+
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
+import qualified Data.Text as T
 import Golem.Highlight.Token
+
+lit :: TokenKind -> Text -> Pieces
+lit kind t = if T.null t then mempty else piece (Piece (Just kind) t)
 }%
 
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- l:LineStart? ts:Tok* { fold l <> mconcat ts }
+
+# A directive or an attribute section begins a line, so the rule for line feeds looks for it. A predicate on _col would
+# count the columns from the start of the line for every token, in a time that is quadratic in a long line.
+LineBreak :: Pieces
+LineBreak <- n:Pl<[\n]+> l:LineStart? { n <> fold l }
+
+LineStart :: Pieces
+LineStart <- Directive / AttributeSection
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- LineBreak
+     / Pl<[ \t\r]+>
+     / LineDoc
+     / BlockDoc
+     / Co<'//' (![\n] .)* / '/*' (!'*/' .)* '*/'?>
+     / InterpolatedRaw
+     / Vs<RawString>
+     / InterpolatedVerbatim
+     / Verbatim
+     / Interpolated
+     / String
+     / Ch<'\'' ('\\' ![\n] . / !['\n] .)* '\''?>
+     / Number
+     / NewType
+     / Word
+     / Pl<'@' Ident>
+     / Op<'::' / '..' / (!'//' !'/*' !('.' [0-9]) [\-+*/%&|^!=<>.?~])+ / [()\[\]{};,:]>
+     / Pl<'$'+>
+     / Pl<.>
+
+# 6.4.3: identifiers. Any character beyond ASCII counts as a letter.
+Ident <- IdStart IdPart*
+IdStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+Name <- Ident ('.' Ident)*
+Gap <- [ \t\r\n]+
+
+Word :: Pieces
+Word <- Dt<(TypeWord !IdPart / ('dynamic' / 'nint' / 'nuint') &Follows)>
+      / Cn<('true' / 'false' / 'null') !IdPart>
+      / Kw<(KeyWord !IdPart / KeyContext)>
+      / Fu<Ident &([ \t]* TypeArguments? '(')>
+      / Pl<Ident>
+
+# 6.2.5: names between angle brackets before a parenthesis are the type arguments of the call.
+TypeArguments <- '<' (TypeArguments / [A-Za-z0-9_., \t?\[\]\u{80}-\u{10FFFF}])* '>'
+
+# 8.2.1, 8.3.1: the keywords that name types.
+TypeWord <- 'bool' / 'byte' / 'char' / 'decimal' / 'double' / 'float' / 'int' / 'long' / 'object' / 'sbyte'
+          / 'short' / 'string' / 'uint' / 'ulong' / 'ushort' / 'void'
+
+# 6.4.4: the other keywords.
+KeyWord <- 'abstract' / 'as' / 'base' / 'break' / 'case' / 'catch' / 'checked' / 'class' / 'const' / 'continue'
+         / 'default' / 'delegate' / 'do' / 'else' / 'enum' / 'event' / 'explicit' / 'extern' / 'finally'
+         / 'fixed' / 'foreach' / 'for' / 'goto' / 'if' / 'implicit' / 'interface' / 'internal' / 'in' / 'is'
+         / 'lock' / 'namespace' / 'new' / 'operator' / 'out' / 'override' / 'params' / 'private' / 'protected'
+         / 'public' / 'readonly' / 'ref' / 'return' / 'sealed' / 'sizeof' / 'stackalloc' / 'static' / 'struct'
+         / 'switch' / 'this' / 'throw' / 'try' / 'typeof' / 'unchecked' / 'unsafe' / 'using' / 'virtual'
+         / 'volatile' / 'while'
+
+# 6.4.4 and "C# keywords": the contextual keywords, known by what follows them.
+KeyContext <- ('async' / 'await' / 'partial' / 'record' / 'required' / 'scoped' / 'file' / 'allows' / 'alias' / 'var'
+               / 'from' / 'join' / 'let' / 'into' / 'on' / 'equals' / 'by' / 'orderby' / 'select' / 'group'
+               / 'where' / 'when') &Follows
+            / ('and' / 'or' / 'not') &(Gap [A-Za-z0-9_<>("'\-{\[$@])
+            / ('get' / 'set' / 'init' / 'add' / 'remove') &([ \t\r\n]* (';' / '{' / '=>'))
+            / ('ascending' / 'descending') &([ \t\r\n]* ([,)] / !. / ('select' / 'group') !IdPart))
+            / 'yield' &(Gap ('return' / 'break') !IdPart)
+            / 'with' &([ \t\r\n]* '{')
+            / 'nameof' &([ \t]* '(')
+            / 'global' &'::'
+            / ('notnull' / 'unmanaged') !IdPart
+
+# An operator that is a word follows a name, so that the word before it is a name and not a keyword.
+Follows <- Gap !(('is' / 'as' / 'in' / 'and' / 'or' / 'when' / 'with' / 'switch') !IdPart) [A-Za-z0-9_("'$@\u{80}-\u{10FFFF}]
+
+# 12.8.17: the name after new is of a type, not of a method.
+NewType :: Pieces
+NewType <- k:Kw<'new' !IdPart> s:Pl<Gap> t:(Dt<TypeWord !IdPart> / Pl<Name>) { k <> s <> t }
+
+# 6.4.5.3, 6.4.5.4: integer and real literals. A digit is needed after the point.
+Number :: Pieces
+Number <- Fl<(Digits? '.' Digits Exponent? / Digits Exponent) [fFdDmM]? / Digits [fFdDmM] !IdPart>
+        / Bn<'0' ([xX] [0-9A-Fa-f_]+ / [bB] [01_]+) IntegerEnd>
+        / Dv<Digits IntegerEnd>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+IntegerEnd <- [uU] [lL]? / [lL] [uU]? / ''
+
+# 6.4.5.6: regular string literals, and "UTF-8 string literals": the suffix.
+String :: Pieces
+String <- o:St<'"'> xs:(St<(!["\\\n] .)+> / Sc<Escape> / St<'\\'>)* c:St<'"' 'u8'?>? { o <> mconcat xs <> fold c }
+
+# 6.4.2, 6.4.5.5: escape sequences.
+Escape <- '\\' ( 'x' Hex Hex? Hex? Hex?
+               / 'u' Hex Hex Hex Hex
+               / 'U' Hex Hex Hex Hex Hex Hex Hex Hex
+               / ![\n] .)
+Hex <- [0-9A-Fa-f]
+
+# 6.4.5.6: verbatim string literals.
+Verbatim :: Pieces
+Verbatim <- o:Vs<'@"'> xs:(Sc<'""'> / Vs<(!'"' .)+>)* c:Vs<'"' 'u8'?>? { o <> mconcat xs <> fold c }
+
+# "Raw string literals": as many quotes close the string as open it, so their count is an argument.
+RawString <- q:$('"""' '"'*) RawBody(T.length q)
+RawBody(q :: Int) :: ()
+RawBody <- (!'"' . / FewQuotes(q))* ('"'+ 'u8'?)?
+FewQuotes(q :: Int) :: ()
+FewQuotes <- x:$'"'+ &{ T.length x < q } { () }
+
+# 12.8.3: interpolated regular strings.
+Interpolated :: Pieces
+Interpolated <- o:St<'$"'> xs:InterpolatedPart* c:St<'"'>? { o <> mconcat xs <> fold c }
+
+InterpolatedPart :: Pieces
+InterpolatedPart <- Sc<'{{' / '}}' / Escape>
+                  / Interpolation
+                  / St<(!["\\{}\n] .)+ / [}\\]>
+
+# 12.8.3: interpolated verbatim strings.
+InterpolatedVerbatim :: Pieces
+InterpolatedVerbatim <- o:Vs<'$@"' / '@$"'> xs:InterpolatedVerbatimPart* c:Vs<'"'>? { o <> mconcat xs <> fold c }
+
+InterpolatedVerbatimPart :: Pieces
+InterpolatedVerbatimPart <- Sc<'{{' / '}}' / '""'>
+                          / Interpolation
+                          / Vs<(!["{}] .)+ / '}'>
+
+Interpolation :: Pieces
+Interpolation <- o:Ss<'{'> ts:InterpolationTok* f:Ss<Format>? c:Ss<'}'>? { o <> mconcat ts <> fold f <> fold c }
+
+# 12.8.3: a colon outside any bracket starts the format.
+Format <- ':' (!["{}\n] .)*
+
+InterpolationTok :: Pieces
+InterpolationTok <- Bracketed
+                  / ![})\]] !(':' !':') t:Tok { t }
+                  / Op<[)\]]>
+
+Bracketed :: Pieces
+Bracketed <- o:Op<[(\[{]> ts:BracketedTok* c:Op<[)\]}]>? { o <> mconcat ts <> fold c }
+
+BracketedTok :: Pieces
+BracketedTok <- Bracketed
+              / ![)\]}] t:Tok { t }
+
+# "String interpolation", interpolated raw strings: the count of $ says how many braces open an interpolation.
+InterpolatedRaw :: Pieces
+InterpolatedRaw <- d:$'$'+ q:$('"""' '"'*) xs:InterpolatedRawPart(T.length d, T.length q)* c:Vs<'"'+>? { lit VerbatimString (d <> q) <> mconcat xs <> fold c }
+
+InterpolatedRawPart(d :: Int, q :: Int) :: Pieces
+InterpolatedRawPart <- o:$'{'+ &{ T.length o >= d } ts:InterpolationTok* f:Ss<Format>? c:Ss<Braces(d)>? { lit VerbatimString (T.dropEnd d o) <> lit SpecialString (T.takeEnd d o) <> mconcat ts <> fold f <> fold c }
+                     / Vs<(!["{] .)+ / '{'+ / FewQuotes(q)>
+Braces(n :: Int) :: ()
+Braces <- &{ n <= 0 } / &{ n > 0 } '}' Braces(n - 1)
+
+# D: documentation comments, with XML tags.
+LineDoc :: Pieces
+LineDoc <- o:Do<'///' !'/'> xs:(An<XmlTag> / Do<(!XmlOpen ![\n] .)+>)* { o <> mconcat xs }
+
+BlockDoc :: Pieces
+BlockDoc <- o:Do<'/**' ![*/]> xs:(An<XmlTag> / Do<(!XmlOpen !'*/' .)+>)* c:Do<'*/'>? { o <> mconcat xs <> fold c }
+
+XmlOpen <- '<' [/!?]? [A-Za-z\-]
+XmlTag <- XmlOpen (!'*/' ![<>\n] .)* '>'?
+
+# 6.5: pre-processing directives, one to a line. A comment may end the line of the directives that take no message.
+Directive :: Pieces
+Directive <- s:Pl<[ \t]+>? d:Pp<'#' [ \t]* (MessageName !IdPart (![\n] .)* / (!'//' ![\n] .)*)> { fold s <> d }
+MessageName <- 'error' / 'warning' / 'region' / 'endregion' / 'pragma'
+
+# 23.3: attribute sections. A bracket opens one when it begins a line and the line goes on as a declaration or ends.
+AttributeSection :: Pieces
+AttributeSection <- s:Pl<[ \t]+>? &SectionShape o:Op<'['> xs:Attribute* c:Op<']'>? { fold s <> o <> mconcat xs <> fold c }
+
+SectionShape <- '[' [ \t]* IdStart ('[' [, ]* ']' / '"' ('\\' ![\n] . / !["\n] .)* '"' / ![\]"\n] .)* ']' [ \t\r]* ([\n\[A-Za-z_@/] / !.)
+
+Attribute :: Pieces
+Attribute <- At<Ident ('.' Ident)*>
+           / Pl<[ \t\r]+>
+           / AttributeArgs
+           / Op<[,:.<>?]>
+
+AttributeArgs :: Pieces
+AttributeArgs <- &'(' t:Bracketed { t }

@@ -1,13 +1,51 @@
 %module Golem.Highlight.Grammar.TypeScript
-%import Kinds.hpeg
+%import Script.hpeg
 
 %{
-import Data.Text (Text)
+import Data.Foldable (fold)
 import Golem.Highlight.Token
 }%
 
+# The TypeScript Handbook and Reference of https://www.typescriptlang.org/docs/
+# (branch v2 of microsoft/TypeScript-Website), over the tokens of ECMA-262 in
+# Script.hpeg.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- h:Is<Hashbang>(Comment)? ts:ScriptTok<Word, Value, Key>* { fold h <> mconcat ts }
 
-Tok :: Pieces
-Tok <- Pl<.>
+# A name before ":" is a name, even if it is a word of the language elsewhere.
+Key :: Pieces
+Key <- No<Name &('?'? ':')>
+
+# The words that the Handbook adds: Everyday Types (type, interface), Classes
+# (abstract, implements, override, private, protected, public, readonly),
+# Narrowing (is, and asserts of "Assertion functions"), Keyof Type Operator, Conditional
+# Types (infer), Symbols (unique), Modules and Namespaces (declare, global,
+# module, namespace), Generics (out), and the release notes of 4.9 (accessor,
+# satisfies). Each is a name too where nothing follows it.
+Word :: Pieces
+Word <- &[a-z] w:TypeWord { w }
+TypeWord :: Pieces
+TypeWord <- Is<('abstract' / 'accessor' / 'asserts' / 'declare' / 'global' / 'implements' / 'infer' / 'interface' / 'is' / 'keyof' / 'module' / 'namespace'
+           / 'out' / 'override' / 'private' / 'protected' / 'public' / 'readonly' / 'satisfies' / 'type' / 'unique') Contextual
+           / ('keyof' / 'readonly') !IdPart &([ \t]* '(')>(Keyword)
+      / !'void' w:EcmaWord { w }
+      / Is<'void' [ \t]+ &[0-9a-zA-Z_$(]>(Keyword)
+
+# Everyday Types and More on Functions: the primitive types, any, unknown,
+# object, never and void.
+Value :: Pieces
+Value <- &[a-z] v:Primitive { v }
+       / &[A-Z] v:Is<Utility !IdPart>(BuiltIn) { v }
+       / EcmaValue
+       / Is<Name &(TypeArguments '(')>(Function)
+Primitive :: Pieces
+Primitive <- Is<('any' / 'bigint' / 'boolean' / 'never' / 'number' / 'object' / 'string' / 'symbol' / 'unknown' / 'void') !IdPart !('?'? ':') ![(]>(DataType)
+
+# Utility Types.
+Utility <- 'Awaited' / 'Capitalize' / 'ConstructorParameters' / 'Exclude' / 'Extract' / 'InstanceType' / 'Lowercase' / 'NoInfer' / 'NonNullable'
+         / 'OmitThisParameter' / 'Omit' / 'Parameters' / 'Partial' / 'Pick' / 'Readonly' / 'Record' / 'Required' / 'ReturnType'
+         / 'ThisParameterType' / 'ThisType' / 'Uncapitalize' / 'Uppercase'
+
+# More on Functions: the type parameters and the type arguments before "(".
+TypeArguments :: ()
+TypeArguments <- '<' (TypeArguments / '=>' / ![<>;\n] .)* '>'

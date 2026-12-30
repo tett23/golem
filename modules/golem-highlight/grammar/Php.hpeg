@@ -1,13 +1,163 @@
 %module Golem.Highlight.Grammar.Php
 %import Kinds.hpeg
+%language OverloadedStrings
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+-- The words in small letters: keywords are the same in any case of letters
+-- (PHP Manual, "List of Keywords").
+wordKinds :: Map Text TokenKind
+wordKinds =
+  Map.fromList $
+    concat
+      -- PHP Manual, Appendices, "List of Keywords", with self and parent of
+      -- "List of other reserved words".
+      [ kind Keyword "__halt_compiler abstract and as class clone const declare echo empty enddeclare eval extends final fn function global implements include include_once instanceof insteadof interface isset list namespace new or parent print private protected public readonly require require_once self static trait unset use var xor"
+      , kind ControlFlow "break case catch continue default die do else elseif endfor endforeach endif endswitch endwhile exit finally for foreach goto if match return switch throw try while yield"
+      , -- "List of other reserved words"; Language Reference, Types.
+        kind DataType "array bool callable float int iterable mixed never object string void"
+      , kind Constant "true false null"
+      , -- "List of Keywords", Compile-time constants.
+        kind Constant "__class__ __dir__ __file__ __function__ __line__ __method__ __property__ __namespace__ __trait__"
+      , -- Classes and Objects, "Magic Methods".
+        kind BuiltIn "__construct __destruct __call __callstatic __get __set __isset __unset __sleep __wakeup __serialize __unserialize __tostring __invoke __set_state __clone __debuginfo"
+      , -- "Predefined Exceptions" and the exceptions of the SPL.
+        kind BuiltIn "argumentcounterror arithmeticerror assertionerror badfunctioncallexception badmethodcallexception closedgeneratorexception compileerror divisionbyzeroerror domainexception error errorexception exception fibererror invalidargumentexception lengthexception logicexception outofboundsexception outofrangeexception overflowexception parseerror rangeexception requestparsebodyexception runtimeexception typeerror underflowexception unexpectedvalueexception unhandledmatcherror valueerror"
+      ]
+  where
+    kind k ws = [(w, k) | w <- T.words ws]
+
+isKnown :: Text -> Bool
+isKnown word = Map.member (T.toLower word) wordKinds
+
+-- The words before the name of a class, an interface or a namespace.
+beforeNames :: [Text]
+beforeNames = ["class", "interface", "trait", "enum", "extends", "implements", "new", "namespace", "instanceof", "insteadof", "function", "fn", "goto"]
 }%
 
+# The specification: the PHP Manual (php.net, read on 2026-12-30); the comments
+# name its pages.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- h:StartsOutside? ts:Tok* { fold h <> mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<[ \t\r\n]+>
+     / c:Kw<'?>'> o:Outside { c <> o }
+     / Kw<OpenTag>
+     / Comment
+     / AttributeName
+     / Va<'$'+ Name>
+     / Heredoc
+     / String
+     / Number
+     / Member
+     / Named
+     / Word
+     / Op<'<=>'>
+     / Pl<'=>' / '...' / [()\[\]{}\\]>
+     / Op<'??=' / '??'>
+     / Ot<[;,:?]>
+     / Op<[+\-*/%=!<>&|^~.@]>
+     / Pl<.>
+
+# "PHP tags", "Escaping from HTML": what is outside of the tags is no code. A
+# code without a tag is all PHP, unless it starts with a tag of HTML.
+OpenTag <- '<?php' !NameChar / '<?='
+StartsOutside :: Pieces
+StartsOutside <- &([ \t\r\n]* '<' [a-zA-Z/!?] / (!'<?' !'?>' .)* OpenTag) Outside
+Outside :: Pieces
+Outside <- t:Pl<(!OpenTag .)*> o:Kw<OpenTag>? { t <> fold o }
+
+# "Comments"; "List of Parser Tokens", T_DOC_COMMENT
+Comment :: Pieces
+Comment <- Co<('//' / '#' !'[') (!'\n' !'?>' .)*>
+         / o:Do<'/**' &[ \t\r\n]> ps:DocPart* c:Do<'*/'>? { o <> mconcat ps <> fold c }
+         / Co<'/*' (!'*/' .)* '*/'?>
+DocPart :: Pieces
+DocPart <- An<'@' [a-zA-Z] [a-zA-Z\-]*>
+         / Do<(!'*/' !'@' .)+>
+         / Do<'@'>
+# "Attribute syntax"
+AttributeName :: Pieces
+AttributeName <- At<'#[' ([ \t]* '\\'? Name ('\\' Name)*)?>
+
+# "List of Keywords", "Variables: Basics" (the form of a name)
+NameStart <- [a-zA-Z_\u{80}-\u{10FFFF}]
+NameChar <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+Name <- NameStart NameChar*
+Word :: Pieces
+Word <- Cf<[yY] [iI] [eE] [lL] [dD] [ \t]+ [fF] [rR] [oO] [mM] !NameChar>
+      / Kw<'enum' &([ \t]+ NameStart)>
+      / w:$Name !'\\' &{ isKnown w } { piece (Piece (Map.lookup (T.toLower w) wordKinds) w) }
+      / Fu<Name &([ \t]* '(')>
+      / Constant
+      / Pl<Name>
+# "Constants: Syntax": by custom the names of constants are in capitals
+Constant :: Pieces
+Constant <- Cn<[A-Z_] [A-Z0-9_]* !NameChar !'\\' !'::'>
+# The name that a class, a function or a namespace gets, or that is of a class
+Named :: Pieces
+Named <- w:$Name &{ T.toLower w `elem` beforeNames } s:Pl<[ \t]+ '&'?> n:$Name &{ not (isKnown n) } { piece (Piece (Just (if w == "goto" then ControlFlow else Keyword)) w) <> s <> piece (Piece Nothing n) }
+# "Classes and Objects": a name after -> or :: is of the object or the class
+Member :: Pieces
+Member <- a:Pl<'?'? '->' [ \t]*> n:Pl<Name> { a <> n }
+        / a:Pl<'::'> n:Constant { a <> n }
+        / a:Pl<'::'> n:Pl<!('class' !NameChar) !('__' [a-z]) Name> { a <> n }
+        / Pl<'::' / '?->' / '->'>
+
+# "Integers", "Floating point numbers"
+Number :: Pieces
+Number <- Bn<'0' ([xX] Hex ('_'? Hex)* / [bB] [01] ('_'? [01])* / [oO]? [0-7] ('_'? [0-7])* ![0-9.eE])>
+        / Fl<Digits '.' !'.' Digits? Exponent? / '.' Digits Exponent? / Digits Exponent>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+Exponent <- [eE] [+\-]? Digits
+Hex <- [0-9a-fA-F]
+
+# "Strings": single quoted, double quoted; "Execution Operators" for `...`
+String :: Pieces
+String <- o:St<'\''> ps:SinglePart* c:St<'\''>? { o <> mconcat ps <> fold c }
+        / o:St<'"'> ps:DoublePart* c:St<'"'>? { o <> mconcat ps <> fold c }
+        / o:St<'`'> ps:BacktickPart* c:St<'`'>? { o <> mconcat ps <> fold c }
+SinglePart :: Pieces
+SinglePart <- Sc<'\\' [\\']> / St<(![\\'] .)+> / St<!'\'' .>
+DoublePart :: Pieces
+DoublePart <- Sc<Escape / '\\"'> / Interpolation / St<(![\\"${] .)+> / St<!'"' .>
+BacktickPart :: Pieces
+BacktickPart <- Sc<Escape / '\\`'> / Interpolation / St<(![\\`${] .)+> / St<!'`' .>
+Escape <- '\\' ([nrtvef\\$] / [0-7] [0-7]? [0-7]? / 'x' Hex Hex? / 'u{' Hex+ '}')
+
+# "Strings", "String interpolation": the basic and the advanced syntax
+Interpolation :: Pieces
+Interpolation <- v:Va<'$' Name> m:SimpleMember? { v <> fold m }
+               / o:Pl<'{' &'$'> ts:InterpolationTok* c:Pl<'}'>? { o <> mconcat ts <> fold c }
+               / o:Va<'${' Name?> ts:InterpolationTok* c:Va<'}'>? { o <> mconcat ts <> fold c }
+SimpleMember :: Pieces
+SimpleMember <- o:Pl<'['> i:(Dv<'-'? [0-9]+> / Va<'$' Name> / Pl<Name>) c:Pl<']'> { o <> i <> c }
+              / Pl<'?'? '->' Name>
+InterpolationTok :: Pieces
+InterpolationTok <- o:Pl<'{'> ts:InterpolationTok* c:Pl<'}'>? { o <> mconcat ts <> fold c }
+                  / !'}' Tok
+
+# "Strings": heredoc and nowdoc
+Heredoc :: Pieces
+Heredoc <- m:$('<<<' [ \t]* '\'') n:$Name '\'' &('\r'? '\n') ls:HeredocLine(n, True)* e:HeredocClose(n, VerbatimString)?
+           { piece (Piece (Just VerbatimString) (m <> n <> "'")) <> mconcat ls <> fold e }
+         / m:$('<<<' [ \t]* '"'?) n:$Name q:$'"'? &('\r'? '\n') ls:HeredocLine(n, False)* e:HeredocClose(n, SpecialString)?
+           { piece (Piece (Just SpecialString) (m <> n <> q)) <> mconcat ls <> fold e }
+HeredocClose(name :: Text, kind :: TokenKind) :: Pieces
+HeredocClose <- s:Pl<'\r'? '\n' [ \t]*> w:$Name &{ w == name } { s <> piece (Piece (Just kind) w) }
+HeredocLine(name :: Text, raw :: Bool) :: Pieces
+HeredocLine <- !HeredocClose(name, String') n:Pl<'\r'? '\n'> ps:HeredocPart(raw)* { n <> mconcat ps }
+HeredocPart(raw :: Bool) :: Pieces
+HeredocPart <- &{ raw } Vs<(!'\n' .)+>
+             / !{ raw } Sc<Escape>
+             / !{ raw } Interpolation
+             / !{ raw } St<(![\\${\n] .)+>
+             / !{ raw } St<!'\n' .>

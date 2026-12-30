@@ -1,11 +1,12 @@
 -- | The tokens that the grammars of golem-highlight give (root ADR 0856).
-module Golem.Highlight.Token (
-  TokenKind (..),
-  Piece (..),
-  Pieces,
-  piece,
-  pieces,
-) where
+module Golem.Highlight.Token
+  ( TokenKind (..),
+    Piece (..),
+    Pieces,
+    piece,
+    pieces,
+  )
+where
 
 import Data.Text (Text)
 

@@ -8,69 +8,3479 @@ import qualified Prelude as PegPrelude
 import qualified Peg.Runtime.Internal as PegRt
 import Prelude
 
-{-# LINE 5 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+{-# LINE 6 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+import Data.Foldable (fold)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
-{-# LINE 15 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+
+-- | CommonMark 4.5: the first word of the info string names the language.
+infoLanguage :: Text -> Text
+infoLanguage = T.toLower . T.takeWhile (`notElem` (" \t\r{," :: String)) . T.strip
+{-# LINE 21 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
 
 -- | Parse the whole input with the rule @Toks@.
 parse :: PegRt.Text -> PegPrelude.Either PegRt.ParseError (
-{-# LINE 9 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+{-# LINE 24 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
  {-# COLUMN 9 #-}Pieces
-{-# LINE 21 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 27 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
 parse peg'input =
   Prelude.fst (PegRt.runParser peg'config (peg'newStore) peg'rule'Toks peg'input)
 
 peg'config :: PegRt.Config
-peg'config = PegRt.defaultConfig
+peg'config = PegRt.defaultConfig {PegRt.cfgTabstop = 4}
 
 data Peg'Store peg's = Peg'Store
   { peg'memo'Toks :: PegRt.Table peg's (
-{-# LINE 9 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+{-# LINE 24 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
  {-# COLUMN 9 #-}Pieces
-{-# LINE 33 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 39 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
   , peg'rep'Toks'1 :: PegRt.RepTable peg's
-  , peg'memo'Tok :: PegRt.Table peg's (
-{-# LINE 12 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
- {-# COLUMN 8 #-}Pieces
-{-# LINE 39 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+  , peg'memo'Block :: PegRt.ArgTable peg's (
+{-# LINE 27 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 45 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 27 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 49 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
+  , peg'memo'Eol :: PegRt.Table peg's (())
+  , peg'memo'BlankLine :: PegRt.Table peg's (())
+  , peg'rep'BlankLine'1 :: PegRt.RepTable peg's
+  , peg'rep'BlankLine'2 :: PegRt.RepTable peg's
+  , peg'memo'Newline :: PegRt.Table peg's (
+{-# LINE 46 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Pieces
+{-# LINE 58 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Indent :: PegRt.Table peg's (())
+  , peg'memo'Break :: PegRt.Table peg's (
+{-# LINE 51 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 64 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'BreakLine :: PegRt.Table peg's (())
+  , peg'rep'BreakLine'1 :: PegRt.RepTable peg's
+  , peg'rep'BreakLine'2 :: PegRt.RepTable peg's
+  , peg'rep'BreakLine'3 :: PegRt.RepTable peg's
+  , peg'rep'BreakLine'4 :: PegRt.RepTable peg's
+  , peg'rep'BreakLine'5 :: PegRt.RepTable peg's
+  , peg'rep'BreakLine'6 :: PegRt.RepTable peg's
+  , peg'memo'Stars :: PegRt.Table peg's (
+{-# LINE 54 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 10 #-}()
+{-# LINE 76 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Stars'1 :: PegRt.RepTable peg's
+  , peg'memo'Dashes :: PegRt.Table peg's (
+{-# LINE 56 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-}()
+{-# LINE 82 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Dashes'1 :: PegRt.RepTable peg's
+  , peg'memo'Underscores :: PegRt.Table peg's (
+{-# LINE 58 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}()
+{-# LINE 88 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Underscores'1 :: PegRt.RepTable peg's
+  , peg'memo'Heading :: PegRt.Table peg's (
+{-# LINE 62 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Pieces
+{-# LINE 94 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'HeadingStart :: PegRt.Table peg's (())
+  , peg'memo'Setext :: PegRt.ArgTable peg's (
+{-# LINE 67 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 100 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 67 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}Pieces
+{-# LINE 104 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'SetextAhead :: PegRt.ArgTable peg's (
+{-# LINE 69 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 109 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 69 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 113 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'SetextAhead'1 :: PegRt.RepArgTable peg's (
+{-# LINE 69 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 118 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Underline :: PegRt.Table peg's (())
+  , peg'rep'Underline'1 :: PegRt.RepTable peg's
+  , peg'rep'Underline'2 :: PegRt.RepTable peg's
+  , peg'rep'Underline'3 :: PegRt.RepTable peg's
+  , peg'rep'Underline'4 :: PegRt.RepTable peg's
+  , peg'memo'IndentedCode :: PegRt.ArgTable peg's (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 128 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Pieces
+{-# LINE 132 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Fence :: PegRt.ArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 137 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 141 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fence'1 :: PegRt.RepArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 146 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fence'2 :: PegRt.RepArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 151 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fence'3 :: PegRt.RepArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 156 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fence'4 :: PegRt.RepArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 161 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fence'5 :: PegRt.RepArgTable peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 166 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'FenceBody :: PegRt.ArgTable peg's ((
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 171 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Char
+{-# LINE 175 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Int
+{-# LINE 179 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}Text
+{-# LINE 183 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 63 #-}Pieces
+{-# LINE 187 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'FenceBody'1 :: PegRt.RepArgTable peg's ((
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 192 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Char
+{-# LINE 196 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Int
+{-# LINE 200 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}Text
+{-# LINE 204 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'FenceBody'2 :: PegRt.RepArgTable peg's ((
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 209 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Char
+{-# LINE 213 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Int
+{-# LINE 217 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}Text
+{-# LINE 221 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'FenceBody'3 :: PegRt.RepArgTable peg's ((
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 226 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Char
+{-# LINE 230 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Int
+{-# LINE 234 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}Text
+{-# LINE 238 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'memo'FenceEnd :: PegRt.ArgTable peg's ((
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Char
+{-# LINE 243 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Int
+{-# LINE 247 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 34 #-}Pieces
+{-# LINE 251 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'FenceEnd'1 :: PegRt.RepArgTable peg's ((
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Char
+{-# LINE 256 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Int
+{-# LINE 260 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'FenceEnd'2 :: PegRt.RepArgTable peg's ((
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Char
+{-# LINE 265 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Int
+{-# LINE 269 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'memo'Margin :: PegRt.ArgTable peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 274 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 88 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}()
+{-# LINE 278 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Margin'1 :: PegRt.RepArgTable peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 283 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Quote :: PegRt.ArgTable peg's (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 288 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 292 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Quote'1 :: PegRt.RepArgTable peg's (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 297 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Quote'2 :: PegRt.RepArgTable peg's (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 302 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'QuoteMark :: PegRt.Table peg's (())
+  , peg'rep'QuoteMark'1 :: PegRt.RepTable peg's
+  , peg'rep'QuoteMark'2 :: PegRt.RepTable peg's
+  , peg'rep'QuoteMark'3 :: PegRt.RepTable peg's
+  , peg'memo'LazyLine :: PegRt.ArgTable peg's (
+{-# LINE 97 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 311 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 97 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 315 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'LazyLine'1 :: PegRt.RepArgTable peg's (
+{-# LINE 97 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 320 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'QuotedFence :: PegRt.Table peg's (
+{-# LINE 99 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Pieces
+{-# LINE 325 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'QuotedFence'1 :: PegRt.RepTable peg's
+  , peg'rep'QuotedFence'2 :: PegRt.RepTable peg's
+  , peg'rep'QuotedFence'3 :: PegRt.RepTable peg's
+  , peg'memo'QuotedLine :: PegRt.ArgTable peg's ((
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 17 #-}Char
+{-# LINE 333 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 28 #-}Int
+{-# LINE 337 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-}Pieces
+{-# LINE 341 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'QuotedEnd :: PegRt.ArgTable peg's ((
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 346 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 350 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 35 #-}Pieces
+{-# LINE 354 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'QuotedEnd'1 :: PegRt.RepArgTable peg's ((
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 359 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 363 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'QuotedEnd'2 :: PegRt.RepArgTable peg's ((
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 368 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 372 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'QuotedEnd'3 :: PegRt.RepArgTable peg's ((
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 377 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 381 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'QuotedEnd'4 :: PegRt.RepArgTable peg's ((
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 386 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 390 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'memo'Item :: PegRt.Table peg's (
+{-# LINE 110 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 9 #-}Pieces
+{-# LINE 395 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Item'1 :: PegRt.RepTable peg's
+  , peg'memo'Padding :: PegRt.Table peg's (())
+  , peg'memo'Solid :: PegRt.Table peg's (())
+  , peg'memo'Marker :: PegRt.Table peg's (())
+  , peg'memo'Task :: PegRt.Table peg's (
+{-# LINE 118 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 9 #-}Pieces
+{-# LINE 404 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'ItemBody :: PegRt.ArgTable peg's (
+{-# LINE 120 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 409 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 120 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 413 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'ItemBody'1 :: PegRt.RepArgTable peg's (
+{-# LINE 120 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 418 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'ItemLine :: PegRt.ArgTable peg's (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 423 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 427 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Column :: PegRt.ArgTable peg's (
+{-# LINE 124 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 432 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 124 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}()
+{-# LINE 436 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Column'1 :: PegRt.RepArgTable peg's (
+{-# LINE 124 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 441 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Paragraph :: PegRt.ArgTable peg's (
+{-# LINE 130 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 446 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 130 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Pieces
+{-# LINE 450 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Paragraph'1 :: PegRt.RepArgTable peg's (
+{-# LINE 130 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 455 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Interrupt :: PegRt.ArgTable peg's (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 460 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 464 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Interrupt'1 :: PegRt.RepArgTable peg's (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 469 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Interrupt'2 :: PegRt.RepArgTable peg's (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 474 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Continues :: PegRt.ArgTable peg's (
+{-# LINE 134 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 479 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 134 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 483 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'HtmlBlock :: PegRt.Table peg's (
+{-# LINE 139 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 488 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'HtmlBlock'1 :: PegRt.RepTable peg's
+  , peg'rep'HtmlBlock'2 :: PegRt.RepTable peg's
+  , peg'rep'HtmlBlock'3 :: PegRt.RepTable peg's
+  , peg'memo'RawPiece :: PegRt.Table peg's (
+{-# LINE 143 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Pieces
+{-# LINE 496 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'RawStart :: PegRt.Table peg's (())
+  , peg'memo'RawEnd :: PegRt.Table peg's (())
+  , peg'memo'RawName :: PegRt.Table peg's (())
+  , peg'memo'HtmlStart :: PegRt.Table peg's (())
+  , peg'memo'HtmlName :: PegRt.Table peg's (())
+  , peg'memo'HtmlLine :: PegRt.Table peg's (
+{-# LINE 154 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Pieces
+{-# LINE 506 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'HtmlLine'1 :: PegRt.RepTable peg's
+  , peg'rep'HtmlLine'2 :: PegRt.RepTable peg's
+  , peg'memo'HtmlPiece :: PegRt.Table peg's (
+{-# LINE 157 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 513 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Definition :: PegRt.Table peg's (
+{-# LINE 162 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Pieces
+{-# LINE 518 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Table :: PegRt.ArgTable peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 523 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 527 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Table'1 :: PegRt.RepArgTable peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 532 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Table'2 :: PegRt.RepArgTable peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 537 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Table'3 :: PegRt.RepArgTable peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 542 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Table'4 :: PegRt.RepArgTable peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 547 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'DelimiterRow :: PegRt.Table peg's (())
+  , peg'rep'DelimiterRow'1 :: PegRt.RepTable peg's
+  , peg'rep'DelimiterRow'2 :: PegRt.RepTable peg's
+  , peg'rep'DelimiterRow'3 :: PegRt.RepTable peg's
+  , peg'rep'DelimiterRow'4 :: PegRt.RepTable peg's
+  , peg'rep'DelimiterRow'5 :: PegRt.RepTable peg's
+  , peg'memo'Row :: PegRt.Table peg's (
+{-# LINE 172 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 8 #-}Pieces
+{-# LINE 558 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Row'1 :: PegRt.RepTable peg's
+  , peg'memo'Inline :: PegRt.ArgTable peg's ((
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Bool
+{-# LINE 564 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 568 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Pieces
+{-# LINE 572 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Text :: PegRt.ArgTable peg's (
+{-# LINE 190 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Bool
+{-# LINE 577 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 190 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 25 #-}Pieces
+{-# LINE 581 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'TextRun :: PegRt.Table peg's (())
+  , peg'rep'TextRun'1 :: PegRt.RepTable peg's
+  , peg'memo'CodeSpan :: PegRt.ArgTable peg's (
+{-# LINE 196 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 588 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 196 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 592 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeSpan'1 :: PegRt.RepArgTable peg's (
+{-# LINE 196 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 597 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'CodeEnd :: PegRt.ArgTable peg's ((
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Int
+{-# LINE 602 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Int
+{-# LINE 606 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )) (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 32 #-}()
+{-# LINE 610 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeEnd'1 :: PegRt.RepArgTable peg's ((
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Int
+{-# LINE 615 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Int
+{-# LINE 619 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'CodeEnd'2 :: PegRt.RepArgTable peg's ((
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Int
+{-# LINE 624 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Int
+{-# LINE 628 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'rep'CodeEnd'3 :: PegRt.RepArgTable peg's ((
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Int
+{-# LINE 633 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ), (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Int
+{-# LINE 637 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+  , peg'memo'CodeText :: PegRt.ArgTable peg's (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 642 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 646 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeText'1 :: PegRt.RepArgTable peg's (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 651 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeText'2 :: PegRt.RepArgTable peg's (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 656 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeText'3 :: PegRt.RepArgTable peg's (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 661 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'CodeMark :: PegRt.ArgTable peg's (
+{-# LINE 206 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 666 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 206 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 670 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'CodeMark'1 :: PegRt.RepArgTable peg's (
+{-# LINE 206 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 675 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Bracketed :: PegRt.ArgTable peg's (
+{-# LINE 212 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 680 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 212 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 684 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'LinkText :: PegRt.ArgTable peg's (
+{-# LINE 214 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 689 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 214 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 693 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'LinkText'1 :: PegRt.RepArgTable peg's (
+{-# LINE 214 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 698 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Destination :: PegRt.ArgTable peg's (
+{-# LINE 216 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 703 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 216 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 707 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Destination'1 :: PegRt.RepArgTable peg's (
+{-# LINE 216 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 712 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Autolink :: PegRt.Table peg's (())
+  , peg'rep'Autolink'1 :: PegRt.RepTable peg's
+  , peg'rep'Autolink'2 :: PegRt.RepTable peg's
+  , peg'rep'Autolink'3 :: PegRt.RepTable peg's
+  , peg'rep'Autolink'4 :: PegRt.RepTable peg's
+  , peg'memo'HtmlComment :: PegRt.Table peg's (
+{-# LINE 224 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Pieces
+{-# LINE 722 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'CommentEnd :: PegRt.Table peg's (
+{-# LINE 226 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 727 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Tag :: PegRt.Table peg's (
+{-# LINE 228 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 8 #-}Pieces
+{-# LINE 732 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Tag'1 :: PegRt.RepTable peg's
+  , peg'memo'TagText :: PegRt.Table peg's (())
+  , peg'rep'TagText'1 :: PegRt.RepTable peg's
+  , peg'rep'TagText'2 :: PegRt.RepTable peg's
+  , peg'rep'TagText'3 :: PegRt.RepTable peg's
+  , peg'rep'TagText'4 :: PegRt.RepTable peg's
+  , peg'rep'TagText'5 :: PegRt.RepTable peg's
+  , peg'rep'TagText'6 :: PegRt.RepTable peg's
+  , peg'memo'TagName :: PegRt.Table peg's (())
+  , peg'rep'TagName'1 :: PegRt.RepTable peg's
+  , peg'memo'Attribute :: PegRt.Table peg's (
+{-# LINE 232 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 747 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'AttributeName :: PegRt.Table peg's (())
+  , peg'rep'AttributeName'1 :: PegRt.RepTable peg's
+  , peg'memo'AttributeValue :: PegRt.Table peg's (())
+  , peg'rep'AttributeValue'1 :: PegRt.RepTable peg's
+  , peg'rep'AttributeValue'2 :: PegRt.RepTable peg's
+  , peg'rep'AttributeValue'3 :: PegRt.RepTable peg's
+  , peg'memo'White :: PegRt.Table peg's (())
+  , peg'memo'Reference :: PegRt.Table peg's (
+{-# LINE 241 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 759 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'0 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 764 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'1 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 769 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'2 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 774 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'3 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 779 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Fu'4 :: PegRt.Table peg's (
+{-# LINE 37 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 784 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fu'4'1 :: PegRt.RepTable peg's
+  , peg'memo'Fu'5 :: PegRt.Table peg's (
+{-# LINE 37 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 790 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Fu'5'1 :: PegRt.RepTable peg's
+  , peg'rep'Fu'5'2 :: PegRt.RepTable peg's
+  , peg'memo'In'6 :: PegRt.ArgTable peg's (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 797 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 91 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 801 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'In'6'1 :: PegRt.RepArgTable peg's (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 806 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'In'6'2 :: PegRt.RepArgTable peg's (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 811 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'7 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 816 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'8 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 821 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'8'1 :: PegRt.RepTable peg's
+  , peg'memo'Pl'9 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 827 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'9'1 :: PegRt.RepTable peg's
+  , peg'memo'At'10 :: PegRt.Table peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 833 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'At'11 :: PegRt.Table peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 838 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'At'11'1 :: PegRt.RepTable peg's
+  , peg'rep'At'11'2 :: PegRt.RepTable peg's
+  , peg'memo'Ss'12 :: PegRt.Table peg's (
+{-# LINE 55 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 845 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'13 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 850 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Ss'14 :: PegRt.Table peg's (
+{-# LINE 55 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 855 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Va'15 :: PegRt.Table peg's (
+{-# LINE 70 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 860 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'16 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 865 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'16'1 :: PegRt.RepTable peg's
+  , peg'memo'Pl'17 :: PegRt.ArgTable peg's (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 871 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 875 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Co'18 :: PegRt.Table peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 880 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Co'18'1 :: PegRt.RepTable peg's
+  , peg'rep'Co'18'2 :: PegRt.RepTable peg's
+  , peg'rep'Co'18'3 :: PegRt.RepTable peg's
+  , peg'rep'Co'18'4 :: PegRt.RepTable peg's
+  , peg'memo'Pl'19 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 889 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'20 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 894 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'20'1 :: PegRt.RepTable peg's
+  , peg'memo'Pl'21 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 900 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Ot'22 :: PegRt.Table peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 905 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Ot'22'1 :: PegRt.RepTable peg's
+  , peg'memo'Ot'23 :: PegRt.Table peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 911 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Ot'23'1 :: PegRt.RepTable peg's
+  , peg'rep'Ot'23'2 :: PegRt.RepTable peg's
+  , peg'memo'Pp'24 :: PegRt.Table peg's (
+{-# LINE 85 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 918 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pp'25 :: PegRt.Table peg's (
+{-# LINE 85 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 923 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Sc'26 :: PegRt.Table peg's (
+{-# LINE 49 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 928 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Ot'27 :: PegRt.Table peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 933 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Al'28 :: PegRt.ArgTable peg's (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 938 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 34 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 942 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Ot'29 :: PegRt.Table peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 947 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Ot'29'1 :: PegRt.RepTable peg's
+  , peg'memo'Co'30 :: PegRt.Table peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 953 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Ot'31 :: PegRt.ArgTable peg's (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 958 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 962 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Co'32 :: PegRt.ArgTable peg's (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 967 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 971 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'33 :: PegRt.ArgTable peg's (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 976 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 980 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'At'34 :: PegRt.Table peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 985 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'35 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 990 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'36 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 995 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'36'1 :: PegRt.RepTable peg's
+  , peg'memo'Co'37 :: PegRt.Table peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1001 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Dt'38 :: PegRt.Table peg's (
+{-# LINE 10 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1006 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Kw'39 :: PegRt.Table peg's (
+{-# LINE 7 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1011 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Dt'40 :: PegRt.Table peg's (
+{-# LINE 10 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1016 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Pl'41 :: PegRt.Table peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1021 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Pl'41'1 :: PegRt.RepTable peg's
+  , peg'memo'Ot'42 :: PegRt.Table peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1027 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Op'43 :: PegRt.Table peg's (
+{-# LINE 76 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1032 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'St'44 :: PegRt.Table peg's (
+{-# LINE 25 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1037 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'memo'Dv'45 :: PegRt.Table peg's (
+{-# LINE 13 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1042 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+  , peg'rep'Dv'45'1 :: PegRt.RepTable peg's
+  , peg'rep'Dv'45'2 :: PegRt.RepTable peg's
+  , peg'rep'Dv'45'3 :: PegRt.RepTable peg's
   }
 
 peg'newStore :: PegRt.ST peg's (Peg'Store peg's)
 peg'newStore =
-  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable
+  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable
 
 peg'rule'Toks :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 9 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+{-# LINE 24 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
  {-# COLUMN 9 #-}Pieces
-{-# LINE 50 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 1056 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
 peg'rule'Toks =
   PegRt.memo peg'memo'Toks "Toks"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
-          ; ts <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Toks'1) "Toks*1" (peg'rule'Tok)
+          ; ts <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Toks'1) "Toks*1" (PegRt.withCol (\_col -> peg'rule'Block (
+{-# LINE 25 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}0
+{-# LINE 1065 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 10 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
- {-# COLUMN 18 #-} mconcat ts 
-{-# LINE 61 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 25 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-} mconcat ts 
+{-# LINE 1071 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
           }
       ])
 
-peg'rule'Tok :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 12 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
- {-# COLUMN 8 #-}Pieces
-{-# LINE 69 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+peg'rule'Block :: (
+{-# LINE 27 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 1079 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 27 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 1083 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
-peg'rule'Tok =
-  PegRt.memo peg'memo'Tok "Tok"
+peg'rule'Block n =
+  PegRt.memoArg peg'memo'Block "Block" n
     (PegRt.choice
       [ do { peg'v0 <- peg'rule'Pl'0
+          ; PegPrelude.pure peg'v0
+          }
+      , do { peg'v1 <- PegRt.withCol (\_col -> peg'rule'IndentedCode (
+{-# LINE 29 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}n
+{-# LINE 1094 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v1
+          }
+      , do { peg'v2 <- peg'rule'Break
+          ; PegPrelude.pure peg'v2
+          }
+      , do { peg'v3 <- peg'rule'Heading
+          ; PegPrelude.pure peg'v3
+          }
+      , do { peg'v4 <- PegRt.withCol (\_col -> peg'rule'Fence (
+{-# LINE 32 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}n
+{-# LINE 1107 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v4
+          }
+      , do { peg'v5 <- peg'rule'QuotedFence
+          ; PegPrelude.pure peg'v5
+          }
+      , do { peg'v6 <- PegRt.withCol (\_col -> peg'rule'Quote (
+{-# LINE 34 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}n
+{-# LINE 1117 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v6
+          }
+      , do { peg'v7 <- peg'rule'Item
+          ; PegPrelude.pure peg'v7
+          }
+      , do { peg'v8 <- peg'rule'HtmlBlock
+          ; PegPrelude.pure peg'v8
+          }
+      , do { peg'v9 <- peg'rule'Definition
+          ; PegPrelude.pure peg'v9
+          }
+      , do { peg'v10 <- PegRt.withCol (\_col -> peg'rule'Table (
+{-# LINE 38 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}n
+{-# LINE 1133 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v10
+          }
+      , do { peg'v11 <- PegRt.withCol (\_col -> peg'rule'Setext (
+{-# LINE 39 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 17 #-}n
+{-# LINE 1140 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v11
+          }
+      , do { peg'v12 <- PegRt.withCol (\_col -> peg'rule'Paragraph (
+{-# LINE 40 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}n
+{-# LINE 1147 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v12
+          }
+      , do { peg'v13 <- peg'rule'Pl'1
+          ; PegPrelude.pure peg'v13
+          }
+      ])
+
+peg'rule'Eol :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Eol =
+  PegRt.memo peg'memo'Eol "Eol"
+    (PegRt.choice
+      [ do { PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.notP (PegRt.anyChar)
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'BlankLine :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'BlankLine =
+  PegRt.memo peg'memo'BlankLine "BlankLine"
+    (PegRt.choice
+      [ do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BlankLine'1) "BlankLine*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'BlankLine'2) "BlankLine*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; PegRt.notP (PegRt.anyChar)
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Newline :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 46 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Pieces
+{-# LINE 1185 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Newline =
+  PegRt.memo peg'memo'Newline "Newline"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Pl'2
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'Indent :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Indent =
+  PegRt.memo peg'memo'Indent "Indent"
+    (PegRt.choice
+      [ do { PegRt.skipOptional (PegRt.lit " " "' '")
+          ; PegRt.skipOptional (PegRt.lit " " "' '")
+          ; PegRt.skipOptional (PegRt.lit " " "' '")
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Break :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 51 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 1209 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Break =
+  PegRt.memo peg'memo'Break "Break"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Pl'3
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'BreakLine :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'BreakLine =
+  PegRt.memo peg'memo'BreakLine "BreakLine"
+    (PegRt.choice
+      [ do { _ <- peg'rule'Indent
+          ; _ <- PegRt.choice [do { PegRt.lit "*" "'*'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'1) "BreakLine*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit "*" "'*'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'2) "BreakLine*2" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; _ <- peg'rule'Stars
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "-" "'-'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'3) "BreakLine*3" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit "-" "'-'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'4) "BreakLine*4" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; _ <- peg'rule'Dashes
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "_" "'_'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'5) "BreakLine*5" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit "_" "'_'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'BreakLine'6) "BreakLine*6" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; _ <- peg'rule'Underscores
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Stars :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 54 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 10 #-}()
+{-# LINE 1250 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Stars =
+  PegRt.memo peg'memo'Stars "Stars"
+    (PegRt.choice
+      [ do { PegRt.lit "*" "'*'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Stars'1) "Stars*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; _ <- PegRt.choice [do { _ <- peg'rule'Stars
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Dashes :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 56 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-}()
+{-# LINE 1269 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Dashes =
+  PegRt.memo peg'memo'Dashes "Dashes"
+    (PegRt.choice
+      [ do { PegRt.lit "-" "'-'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Dashes'1) "Dashes*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; _ <- PegRt.choice [do { _ <- peg'rule'Dashes
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Underscores :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 58 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}()
+{-# LINE 1288 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Underscores =
+  PegRt.memo peg'memo'Underscores "Underscores"
+    (PegRt.choice
+      [ do { PegRt.lit "_" "'_'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Underscores'1) "Underscores*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; _ <- PegRt.choice [do { _ <- peg'rule'Underscores
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Heading :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 62 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Pieces
+{-# LINE 1307 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Heading =
+  PegRt.memo peg'memo'Heading "Heading"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; h <- peg'rule'Fu'4
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 63 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-} h <> fold e 
+{-# LINE 1319 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'HeadingStart :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'HeadingStart =
+  PegRt.memo peg'memo'HeadingStart "HeadingStart"
+    (PegRt.choice
+      [ do { _ <- peg'rule'Indent
+          ; PegRt.lit "#" "'#'"
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.andP (PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]"
+          ; PegPrelude.pure ()
+          }, do { PegRt.notP (PegRt.anyChar)
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Setext :: (
+{-# LINE 67 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 1347 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 67 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}Pieces
+{-# LINE 1351 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Setext n =
+  PegRt.memoArg peg'memo'Setext "Setext" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.andP (PegRt.withCol (\_col -> peg'rule'SetextAhead (
+{-# LINE 68 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}n
+{-# LINE 1360 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; h <- peg'rule'Fu'5
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 68 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 85 #-} h <> fold e 
+{-# LINE 1368 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'SetextAhead :: (
+{-# LINE 69 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 1376 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 69 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 1380 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'SetextAhead n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'SetextAhead "SetextAhead" n
+    (PegRt.choice
+      [ do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'SetextAhead'1) "SetextAhead*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; _ <- PegRt.choice [do { _ <- peg'rule'Underline
+          ; PegPrelude.pure ()
+          }, do { PegRt.notP (PegRt.withCol (\_col -> peg'rule'Interrupt (
+{-# LINE 70 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 67 #-}n
+{-# LINE 1397 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _ <- PegRt.withCol (\_col -> peg'rule'SetextAhead (
+{-# LINE 70 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 82 #-}n
+{-# LINE 1402 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Underline :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Underline =
+  PegRt.memo peg'memo'Underline "Underline"
+    (PegRt.choice
+      [ do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Underline'1) "Underline*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Underline'2) "Underline*2" (PegRt.lit "=" "'='")
+          ; PegPrelude.pure ()
+          }, do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Underline'3) "Underline*3" (PegRt.lit "-" "'-'")
+          ; PegPrelude.pure ()
+          }]
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Underline'4) "Underline*4" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; PegRt.andP (peg'rule'Eol)
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'IndentedCode :: (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 1429 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Pieces
+{-# LINE 1433 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'IndentedCode n =
+  PegRt.memoArg peg'memo'IndentedCode "IndentedCode" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; c <- PegRt.withCol (\_col -> peg'rule'In'6 (
+{-# LINE 75 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}n
+{-# LINE 1442 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 75 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 72 #-} c <> fold e 
+{-# LINE 1449 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Fence :: (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 1457 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 79 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 1461 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Fence n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Fence "Fence" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; f <- PegRt.capture (PegRt.choice [do { PegRt.lit "```" "'```'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Fence'1) "Fence*1" (PegRt.lit "`" "'`'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "~~~" "'~~~'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Fence'2) "Fence*2" (PegRt.lit "~" "'~'")
+          ; PegPrelude.pure ()
+          }])
+          ; l <- PegRt.capture (PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Fence'3) "Fence*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n'), ('`', '`')] "[\\n`]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }]))
+          ; PegRt.andP (peg'rule'Eol)
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; b <- PegRt.withCol (\_col -> peg'rule'FenceBody (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 95 #-}n
+{-# LINE 1485 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 98 #-}T.head f
+{-# LINE 1489 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 108 #-}T.length f
+{-# LINE 1493 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 120 #-}infoLanguage l
+{-# LINE 1497 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; c <- PegRt.optional (PegRt.withCol (\_col -> peg'rule'FenceEnd (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 147 #-}T.head f
+{-# LINE 1502 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 80 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 157 #-}T.length f
+{-# LINE 1506 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 81 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-} i <> piece (Piece (Just Information) (f <> l)) <> fold e <> b <> fold c 
+{-# LINE 1512 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; f <- PegRt.capture (PegRt.choice [do { PegRt.lit "~~~" "'~~~'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Fence'4) "Fence*4" (PegRt.lit "~" "'~'")
+          ; PegPrelude.pure ()
+          }])
+          ; l <- PegRt.capture (PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Fence'5) "Fence*5" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }]))
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; b <- PegRt.withCol (\_col -> peg'rule'FenceBody (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 76 #-}n
+{-# LINE 1529 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 79 #-}T.head f
+{-# LINE 1533 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 89 #-}T.length f
+{-# LINE 1537 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 101 #-}infoLanguage l
+{-# LINE 1541 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; c <- PegRt.optional (PegRt.withCol (\_col -> peg'rule'FenceEnd (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 128 #-}T.head f
+{-# LINE 1546 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 82 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 138 #-}T.length f
+{-# LINE 1550 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 83 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-} i <> piece (Piece (Just Information) (f <> l)) <> fold e <> b <> fold c 
+{-# LINE 1556 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'FenceBody :: (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 1564 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Char
+{-# LINE 1568 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Int
+{-# LINE 1572 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}Text
+{-# LINE 1576 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 84 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 63 #-}Pieces
+{-# LINE 1580 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'FenceBody n c k language =
+  let peg'key = (n, c, k, language) in
+  PegRt.memoArg peg'memo'FenceBody "FenceBody" (n, c, k, language)
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'FenceBody'1) "FenceBody*1" (PegRt.choice [do { PegRt.notP (PegRt.withCol (\_col -> peg'rule'FenceEnd (
+{-# LINE 85 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 28 #-}c
+{-# LINE 1590 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 85 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 31 #-}k
+{-# LINE 1594 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; PegRt.choice [do { _ <- peg'rule'BlankLine
+          ; PegPrelude.pure ()
+          }, do { PegRt.andP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'Margin (
+{-# LINE 85 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 56 #-}n
+{-# LINE 1601 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.choice [do { PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'FenceBody'2) "FenceBody*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }, do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'FenceBody'3) "FenceBody*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 85 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 95 #-} piece (if T.null language then Piece (Just Information) t else Embedded language t) 
+{-# LINE 1625 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'FenceEnd :: (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Char
+{-# LINE 1633 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}Int
+{-# LINE 1637 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 86 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 34 #-}Pieces
+{-# LINE 1641 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'FenceEnd c k =
+  let peg'key = (c, k) in
+  PegRt.memoArg peg'memo'FenceEnd "FenceEnd" (c, k)
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'8
+          ; f <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'FenceEnd'1) "FenceEnd*1" (PegRt.lit "`" "'`'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'FenceEnd'2) "FenceEnd*2" (PegRt.lit "~" "'~'")
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.predicate (\_col -> 
+{-# LINE 87 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 45 #-} T.head f == c && T.length f >= k 
+{-# LINE 1657 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; s <- peg'rule'Pl'9
+          ; PegRt.andP (peg'rule'Eol)
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 87 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 113 #-} i <> piece (Piece (Just Information) f) <> s <> fold e 
+{-# LINE 1666 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Margin :: (
+{-# LINE 88 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 1674 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}()
+{-# LINE 1678 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Margin n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Margin "Margin" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Margin'1) "Margin*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.predicate (\_col -> 
+{-# LINE 89 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-} _col >= n 
+{-# LINE 1689 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 89 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 34 #-} () 
+{-# LINE 1695 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Quote :: (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 1703 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 93 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 1707 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Quote n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Quote "Quote" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; m <- peg'rule'At'10
+          ; xs <- PegRt.many1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Quote'1) "Quote*1" (PegRt.withCol (\_col -> peg'rule'Inline (
+{-# LINE 94 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-}True
+{-# LINE 1718 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 94 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 42 #-}-1
+{-# LINE 1722 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; ls <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Quote'2) "Quote*2" (PegRt.withCol (\_col -> peg'rule'LazyLine (
+{-# LINE 94 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 70 #-}n
+{-# LINE 1728 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 94 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 75 #-} m <> mconcat xs <> fold e <> mconcat ls 
+{-# LINE 1734 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; m <- peg'rule'At'10
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 95 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 38 #-} m <> fold e 
+{-# LINE 1744 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'QuoteMark :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'QuoteMark =
+  PegRt.memo peg'memo'QuoteMark "QuoteMark"
+    (PegRt.choice
+      [ do { _ <- peg'rule'Indent
+          ; PegRt.lit ">" "'>'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuoteMark'1) "QuoteMark*1" (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuoteMark'2) "QuoteMark*2" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuoteMark'3) "QuoteMark*3" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'LazyLine :: (
+{-# LINE 97 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 1767 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 97 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 1771 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'LazyLine n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'LazyLine "LazyLine" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; PegRt.notP (PegRt.withCol (\_col -> peg'rule'Interrupt (
+{-# LINE 98 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 35 #-}n
+{-# LINE 1782 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; xs <- PegRt.many1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'LazyLine'1) "LazyLine*1" (PegRt.withCol (\_col -> peg'rule'Inline (
+{-# LINE 98 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 48 #-}True
+{-# LINE 1787 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 98 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-}-1
+{-# LINE 1791 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 98 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 71 #-} mconcat xs <> fold e 
+{-# LINE 1798 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'QuotedFence :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 99 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Pieces
+{-# LINE 1806 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'QuotedFence =
+  PegRt.memo peg'memo'QuotedFence "QuotedFence"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; m <- PegRt.capture (peg'rule'QuoteMark)
+          ; f <- PegRt.capture (PegRt.choice [do { PegRt.lit "```" "'```'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuotedFence'1) "QuotedFence*1" (PegRt.lit "`" "'`'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "~~~" "'~~~'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuotedFence'2) "QuotedFence*2" (PegRt.lit "~" "'~'")
+          ; PegPrelude.pure ()
+          }])
+          ; l <- PegRt.capture (PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'QuotedFence'3) "QuotedFence*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n'), ('`', '`')] "[\\n`]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }]))
+          ; PegRt.andP (peg'rule'Eol)
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; ls <- PegRt.many (PegRt.iteration "QuotedFence*4" (PegRt.withCol (\_col -> peg'rule'QuotedLine (
+{-# LINE 100 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 103 #-}T.head f
+{-# LINE 1829 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 100 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 113 #-}T.length f
+{-# LINE 1833 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))))
+          ; c <- PegRt.optional (PegRt.withCol (\_col -> peg'rule'QuotedEnd (
+{-# LINE 100 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 138 #-}T.head f
+{-# LINE 1838 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 100 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 148 #-}T.length f
+{-# LINE 1842 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 101 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 17 #-} piece (Piece (Just Attribute) (m <> f <> l)) <> fold e <> mconcat ls <> fold c 
+{-# LINE 1848 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'QuotedLine :: (
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 17 #-}Char
+{-# LINE 1856 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 28 #-}Int
+{-# LINE 1860 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 102 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-}Pieces
+{-# LINE 1864 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'QuotedLine c k =
+  PegRt.memoArg peg'memo'QuotedLine "QuotedLine" (c, k)
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.notP (PegRt.withCol (\_col -> peg'rule'QuotedEnd (
+{-# LINE 103 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}c
+{-# LINE 1873 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 103 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}k
+{-# LINE 1877 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; l <- peg'rule'At'11
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 103 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 72 #-} l <> fold e 
+{-# LINE 1885 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'QuotedEnd :: (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Char
+{-# LINE 1893 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}Int
+{-# LINE 1897 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 104 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 35 #-}Pieces
+{-# LINE 1901 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'QuotedEnd c k =
+  let peg'key = (c, k) in
+  PegRt.memoArg peg'memo'QuotedEnd "QuotedEnd" (c, k)
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; m <- PegRt.capture (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'QuotedEnd'1) "QuotedEnd*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit ">" "'>'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'QuotedEnd'2) "QuotedEnd*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('>', '>')] "[ \\t>]")
+          ; PegPrelude.pure ()
+          }])
+          ; f <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'QuotedEnd'3) "QuotedEnd*3" (PegRt.lit "`" "'`'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'QuotedEnd'4) "QuotedEnd*4" (PegRt.lit "~" "'~'")
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.predicate (\_col -> 
+{-# LINE 105 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 57 #-} T.head f == c && T.length f >= k 
+{-# LINE 1921 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; s <- peg'rule'Pl'9
+          ; PegRt.andP (peg'rule'Eol)
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 105 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 125 #-} piece (Piece (Just Attribute) (m <> f)) <> s <> fold e 
+{-# LINE 1930 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Item :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 110 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 9 #-}Pieces
+{-# LINE 1938 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Item =
+  PegRt.memo peg'memo'Item "Item"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; m <- peg'rule'Ss'12
+          ; s <- PegRt.optional (peg'rule'Pl'13)
+          ; t <- PegRt.optional (peg'rule'Task)
+          ; b <- PegRt.withCol (\_col -> peg'rule'ItemBody (
+{-# LINE 111 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 76 #-}_col
+{-# LINE 1950 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 111 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 83 #-} m <> fold s <> fold t <> b 
+{-# LINE 1956 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; m <- peg'rule'Ss'14
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; b <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Item'1) "Item*1" (PegRt.withCol (\_col -> peg'rule'ItemLine (
+{-# LINE 112 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 56 #-}2
+{-# LINE 1965 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 112 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 61 #-} m <> fold e <> mconcat b 
+{-# LINE 1971 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Padding :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Padding =
+  PegRt.memo peg'memo'Padding "Padding"
+    (PegRt.choice
+      [ do { PegRt.lit " " "' '"
+          ; PegRt.skipOptional (PegRt.lit " " "' '")
+          ; PegRt.skipOptional (PegRt.lit " " "' '")
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Solid :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Solid =
+  PegRt.memo peg'memo'Solid "Solid"
+    (PegRt.choice
+      [ do { PegRt.notP (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\n', '\n')] "[ \\t\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Marker :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Marker =
+  PegRt.memo peg'memo'Marker "Marker"
+    (PegRt.choice
+      [ do { PegRt.cls [('-', '-'), ('+', '+'), ('*', '*')] "[-+*]"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.cls [('0', '9')] "[0-9]"
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.skipOptional (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegRt.cls [('.', '.'), (')', ')')] "[.)]"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Task :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 118 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 9 #-}Pieces
+{-# LINE 2021 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Task =
+  PegRt.memo peg'memo'Task "Task"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Va'15
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'ItemBody :: (
+{-# LINE 120 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 2034 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 120 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 2038 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'ItemBody n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'ItemBody "ItemBody" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; x <- PegRt.optional (PegRt.withCol (\_col -> peg'rule'Block (
+{-# LINE 121 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}n
+{-# LINE 2048 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; xs <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ItemBody'1) "ItemBody*1" (PegRt.withCol (\_col -> peg'rule'ItemLine (
+{-# LINE 121 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}n
+{-# LINE 2053 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 121 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 42 #-} fold x <> mconcat xs 
+{-# LINE 2059 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'ItemLine :: (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 2067 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 2071 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'ItemLine n =
+  PegRt.memoArg peg'memo'ItemLine "ItemLine" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; b <- PegRt.optional (peg'rule'Pl'16)
+          ; i <- PegRt.withCol (\_col -> peg'rule'Pl'17 (
+{-# LINE 123 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 33 #-}n
+{-# LINE 2081 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; x <- PegRt.withCol (\_col -> peg'rule'Block (
+{-# LINE 123 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 66 #-}n
+{-# LINE 2087 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 123 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 70 #-} fold b <> i <> x 
+{-# LINE 2093 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Column :: (
+{-# LINE 124 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Int
+{-# LINE 2101 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 124 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 21 #-}()
+{-# LINE 2105 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Column n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Column "Column" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Column'1) "Column*1" (PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"
+          ; PegRt.predicate (\_col -> 
+{-# LINE 125 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-} _col <= n 
+{-# LINE 2116 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.choice [do { PegRt.predicate (\_col -> 
+{-# LINE 125 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 38 #-} _col >= n 
+{-# LINE 2123 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\t" "'\\t'"
+          ; PegPrelude.pure ()
+          }]
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 125 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 60 #-} () 
+{-# LINE 2133 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Paragraph :: (
+{-# LINE 130 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 2141 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 130 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Pieces
+{-# LINE 2145 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Paragraph n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Paragraph "Paragraph" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; xs <- PegRt.many1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Paragraph'1) "Paragraph*1" (PegRt.withCol (\_col -> peg'rule'Inline (
+{-# LINE 131 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}False
+{-# LINE 2155 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 131 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 31 #-}n
+{-# LINE 2159 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 131 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 47 #-} mconcat xs <> fold e 
+{-# LINE 2166 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Interrupt :: (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 2174 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 132 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 2178 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Interrupt n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Interrupt "Interrupt" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Interrupt'1) "Interrupt*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.predicate (\_col -> 
+{-# LINE 133 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-} _col < n + 4 
+{-# LINE 2189 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegRt.choice [do { PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "#" "'#'"
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.skipOptional (PegRt.lit "#" "'#'")
+          ; PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]"
+          ; PegPrelude.pure ()
+          }, do { PegRt.notP (PegRt.anyChar)
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "```" "'```'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Interrupt'2) "Interrupt*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n'), ('`', '`')] "[\\n`]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "~~~" "'~~~'"
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'BreakLine
+          ; PegPrelude.pure ()
+          }, do { PegRt.choice [do { PegRt.cls [('-', '-'), ('+', '+'), ('*', '*')] "[-+*]"
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "1" "'1'"
+          ; PegRt.cls [('.', '.'), (')', ')')] "[.)]"
+          ; PegPrelude.pure ()
+          }]
+          ; PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"
+          ; PegRt.notP (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
+          ; PegPrelude.pure ()
+          }, do { PegRt.predicate (\_col -> 
+{-# LINE 133 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 178 #-} _col < n 
+{-# LINE 2228 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; _ <- peg'rule'Marker
+          ; PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]"
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'HtmlStart
+          ; PegPrelude.pure ()
+          }]
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 133 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 227 #-} () 
+{-# LINE 2244 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Continues :: (
+{-# LINE 134 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 2252 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 134 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 2256 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Continues n =
+  PegRt.memoArg peg'memo'Continues "Continues" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.predicate (\_col -> 
+{-# LINE 135 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-} n >= 0 
+{-# LINE 2265 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; PegRt.notP (PegRt.withCol (\_col -> peg'rule'Interrupt (
+{-# LINE 135 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 53 #-}n
+{-# LINE 2272 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; PegRt.andP (PegRt.anyChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 135 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 60 #-} () 
+{-# LINE 2279 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'HtmlBlock :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 139 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 2287 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'HtmlBlock =
+  PegRt.memo peg'memo'HtmlBlock "HtmlBlock"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; c <- peg'rule'Co'18
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 140 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 148 #-} i <> c 
+{-# LINE 2299 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'19
+          ; xs <- PegRt.many1Memo (PegRt.repSlot PegPrelude.. peg'rep'HtmlBlock'1) "HtmlBlock*1" (peg'rule'RawPiece)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 141 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 51 #-} i <> mconcat xs 
+{-# LINE 2309 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; PegRt.andP (PegRt.choice [do { _ <- peg'rule'HtmlStart
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'TagText
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'HtmlBlock'2) "HtmlBlock*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")
+          ; _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }])
+          ; xs <- PegRt.many1Memo (PegRt.repSlot PegPrelude.. peg'rep'HtmlBlock'3) "HtmlBlock*3" (peg'rule'HtmlLine)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 142 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 77 #-} i <> mconcat xs 
+{-# LINE 2326 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'RawPiece :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 143 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Pieces
+{-# LINE 2334 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'RawPiece =
+  PegRt.memo peg'memo'RawPiece "RawPiece"
+    (PegRt.choice
+      [ do { PegRt.notP (peg'rule'RawEnd)
+          ; peg'v0 <- peg'rule'HtmlPiece
+          ; PegPrelude.pure peg'v0
+          }
+      , do { peg'v1 <- peg'rule'Newline
+          ; PegPrelude.pure peg'v1
+          }
+      ])
+
+peg'rule'RawStart :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'RawStart =
+  PegRt.memo peg'memo'RawStart "RawStart"
+    (PegRt.choice
+      [ do { PegRt.lit "<" "'<'"
+          ; _ <- peg'rule'RawName
+          ; PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('>', '>')] "[ \\t>]"
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'RawEnd :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'RawEnd =
+  PegRt.memo peg'memo'RawEnd "RawEnd"
+    (PegRt.choice
+      [ do { PegRt.lit "</" "'</'"
+          ; _ <- peg'rule'RawName
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'RawName :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'RawName =
+  PegRt.memo peg'memo'RawName "RawName"
+    (PegRt.choice
+      [ do { PegRt.cls [('p', 'p'), ('P', 'P')] "[pP]"
+          ; PegRt.cls [('r', 'r'), ('R', 'R')] "[rR]"
+          ; PegRt.cls [('e', 'e'), ('E', 'E')] "[eE]"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.cls [('s', 's'), ('S', 'S')] "[sS]"
+          ; PegRt.cls [('c', 'c'), ('C', 'C')] "[cC]"
+          ; PegRt.cls [('r', 'r'), ('R', 'R')] "[rR]"
+          ; PegRt.cls [('i', 'i'), ('I', 'I')] "[iI]"
+          ; PegRt.cls [('p', 'p'), ('P', 'P')] "[pP]"
+          ; PegRt.cls [('t', 't'), ('T', 'T')] "[tT]"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.cls [('s', 's'), ('S', 'S')] "[sS]"
+          ; PegRt.cls [('t', 't'), ('T', 'T')] "[tT]"
+          ; PegRt.cls [('y', 'y'), ('Y', 'Y')] "[yY]"
+          ; PegRt.cls [('l', 'l'), ('L', 'L')] "[lL]"
+          ; PegRt.cls [('e', 'e'), ('E', 'E')] "[eE]"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.cls [('t', 't'), ('T', 'T')] "[tT]"
+          ; PegRt.cls [('e', 'e'), ('E', 'E')] "[eE]"
+          ; PegRt.cls [('x', 'x'), ('X', 'X')] "[xX]"
+          ; PegRt.cls [('t', 't'), ('T', 'T')] "[tT]"
+          ; PegRt.cls [('a', 'a'), ('A', 'A')] "[aA]"
+          ; PegRt.cls [('r', 'r'), ('R', 'R')] "[rR]"
+          ; PegRt.cls [('e', 'e'), ('E', 'E')] "[eE]"
+          ; PegRt.cls [('a', 'a'), ('A', 'A')] "[aA]"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'HtmlStart :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'HtmlStart =
+  PegRt.memo peg'memo'HtmlStart "HtmlStart"
+    (PegRt.choice
+      [ do { PegRt.lit "<!--" "'<!--'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "<?" "'<?'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "<![CDATA[" "'<![CDATA['"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "<!" "'<!'"
+          ; PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]"
+          ; PegPrelude.pure ()
+          }
+      , do { _ <- peg'rule'RawStart
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "<" "'<'"
+          ; PegRt.skipOptional (PegRt.lit "/" "'/'")
+          ; _ <- peg'rule'HtmlName
+          ; PegRt.choice [do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('>', '>')] "[ \\t\\r>]"
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "/>" "'/>'"
+          ; PegPrelude.pure ()
+          }, do { _ <- peg'rule'Eol
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'HtmlName :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'HtmlName =
+  PegRt.memo peg'memo'HtmlName "HtmlName"
+    (PegRt.choice
+      [ do { PegRt.lit "address" "'address'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "article" "'article'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "aside" "'aside'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "basefont" "'basefont'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "base" "'base'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "blockquote" "'blockquote'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "body" "'body'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "caption" "'caption'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "center" "'center'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "colgroup" "'colgroup'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "col" "'col'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "dd" "'dd'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "details" "'details'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "dialog" "'dialog'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "dir" "'dir'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "div" "'div'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "dl" "'dl'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "dt" "'dt'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "fieldset" "'fieldset'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "figcaption" "'figcaption'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "figure" "'figure'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "footer" "'footer'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "form" "'form'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "frameset" "'frameset'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "frame" "'frame'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "h" "'h'"
+          ; PegRt.cls [('1', '6')] "[1-6]"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "header" "'header'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "head" "'head'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "hr" "'hr'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "html" "'html'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "iframe" "'iframe'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "legend" "'legend'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "link" "'link'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "li" "'li'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "main" "'main'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "menuitem" "'menuitem'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "menu" "'menu'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "nav" "'nav'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "noframes" "'noframes'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "ol" "'ol'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "optgroup" "'optgroup'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "option" "'option'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "param" "'param'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "p" "'p'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "search" "'search'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "section" "'section'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "summary" "'summary'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "table" "'table'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "tbody" "'tbody'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "td" "'td'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "tfoot" "'tfoot'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "thead" "'thead'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "th" "'th'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "title" "'title'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "track" "'track'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "tr" "'tr'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "ul" "'ul'"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'HtmlLine :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 154 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 13 #-}Pieces
+{-# LINE 2625 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'HtmlLine =
+  PegRt.memo peg'memo'HtmlLine "HtmlLine"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; xs <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'HtmlLine'1) "HtmlLine*1" (peg'rule'HtmlPiece)
+          ; e <- peg'rule'Newline
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 155 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 49 #-} mconcat xs <> e 
+{-# LINE 2638 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.notP (peg'rule'BlankLine)
+          ; xs <- PegRt.many1Memo (PegRt.repSlot PegPrelude.. peg'rep'HtmlLine'2) "HtmlLine*2" (peg'rule'HtmlPiece)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 156 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 39 #-} mconcat xs 
+{-# LINE 2648 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'HtmlPiece :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 157 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 2656 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'HtmlPiece =
+  PegRt.memo peg'memo'HtmlPiece "HtmlPiece"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'HtmlComment
+          ; PegPrelude.pure peg'v0
+          }
+      , do { peg'v1 <- peg'rule'Tag
+          ; PegPrelude.pure peg'v1
+          }
+      , do { peg'v2 <- peg'rule'Reference
+          ; PegPrelude.pure peg'v2
+          }
+      , do { peg'v3 <- peg'rule'Pl'20
+          ; PegPrelude.pure peg'v3
+          }
+      , do { peg'v4 <- peg'rule'Pl'21
+          ; PegPrelude.pure peg'v4
+          }
+      ])
+
+peg'rule'Definition :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 162 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Pieces
+{-# LINE 2681 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Definition =
+  PegRt.memo peg'memo'Definition "Definition"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; d <- peg'rule'Ot'22
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 163 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 63 #-} i <> d 
+{-# LINE 2693 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; i <- peg'rule'Pl'7
+          ; d <- peg'rule'Ot'23
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 164 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 98 #-} i <> d <> fold e 
+{-# LINE 2704 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Table :: (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 12 #-}Int
+{-# LINE 2712 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 168 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}Pieces
+{-# LINE 2716 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Table n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Table "Table" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.andP (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Table'1) "Table*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('|', '|'), ('\n', '\n')] "[|\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "|" "'|'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Table'2) "Table*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Table'3) "Table*3" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; _ <- peg'rule'DelimiterRow
+          ; PegPrelude.pure ()
+          }])
+          ; h <- peg'rule'Row
+          ; i <- peg'rule'Pl'8
+          ; d <- peg'rule'Pp'24
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; rs <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Table'4) "Table*4" (PegRt.choice [do { PegRt.notP (peg'rule'BlankLine)
+          ; PegRt.notP (PegRt.withCol (\_col -> peg'rule'Interrupt (
+{-# LINE 169 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 140 #-}n
+{-# LINE 2745 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; peg'v0 <- peg'rule'Row
+          ; PegPrelude.pure peg'v0
+          }])
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 170 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-} h <> i <> d <> fold e <> mconcat rs 
+{-# LINE 2754 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'DelimiterRow :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'DelimiterRow =
+  PegRt.memo peg'memo'DelimiterRow "DelimiterRow"
+    (PegRt.choice
+      [ do { PegRt.andP (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'DelimiterRow'1) "DelimiterRow*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('|', '|'), ('\n', '\n')] "[|\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "|" "'|'"
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit "|" "'|'")
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'DelimiterRow'2) "DelimiterRow*2" (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'DelimiterRow'3) "DelimiterRow*3" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.skipOptional (PegRt.lit ":" "':'")
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'DelimiterRow'4) "DelimiterRow*4" (PegRt.lit "-" "'-'")
+          ; PegRt.skipOptional (PegRt.lit ":" "':'")
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'DelimiterRow'5) "DelimiterRow*5" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.skipOptional (PegRt.lit "|" "'|'")
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit "\r" "'\\r'")
+          ; PegRt.andP (peg'rule'Eol)
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Row :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 172 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 8 #-}Pieces
+{-# LINE 2788 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Row =
+  PegRt.memo peg'memo'Row "Row"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; xs <- PegRt.many1Memo (PegRt.repSlot PegPrelude.. peg'rep'Row'1) "Row*1" (PegRt.choice [do { peg'v0 <- peg'rule'Pp'25
+          ; PegPrelude.pure peg'v0
+          }, do { peg'v1 <- PegRt.withCol (\_col -> peg'rule'Inline (
+{-# LINE 173 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}False
+{-# LINE 2799 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 173 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-}-2
+{-# LINE 2803 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v1
+          }])
+          ; e <- PegRt.optional (peg'rule'Newline)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 173 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 54 #-} mconcat xs <> fold e 
+{-# LINE 2812 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Inline :: (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Bool
+{-# LINE 2820 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 2824 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}Pieces
+{-# LINE 2828 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Inline quoted n =
+  PegRt.memoArg peg'memo'Inline "Inline" (quoted, n)
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Sc'26
+          ; PegPrelude.pure peg'v0
+          }
+      , do { peg'v1 <- PegRt.withCol (\_col -> peg'rule'CodeSpan (
+{-# LINE 180 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 20 #-}n
+{-# LINE 2839 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v1
+          }
+      , do { peg'v2 <- peg'rule'HtmlComment
+          ; PegPrelude.pure peg'v2
+          }
+      , do { peg'v3 <- peg'rule'Ot'27
+          ; PegPrelude.pure peg'v3
+          }
+      , do { peg'v4 <- peg'rule'Tag
+          ; PegPrelude.pure peg'v4
+          }
+      , do { peg'v5 <- peg'rule'Reference
+          ; PegPrelude.pure peg'v5
+          }
+      , do { peg'v6 <- PegRt.withCol (\_col -> peg'rule'Al'28 (
+{-# LINE 185 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-}n
+{-# LINE 2858 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v6
+          }
+      , do { peg'v7 <- peg'rule'Ot'29
+          ; PegPrelude.pure peg'v7
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.andP (PegRt.withCol (\_col -> peg'rule'Bracketed (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 22 #-}n
+{-# LINE 2869 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; o <- peg'rule'Co'30
+          ; t <- PegRt.withCol (\_col -> peg'rule'Ot'31 (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 37 #-}n
+{-# LINE 2875 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; c <- PegRt.withCol (\_col -> peg'rule'Co'32 (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 55 #-}n
+{-# LINE 2880 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 104 #-} o <> t <> c 
+{-# LINE 2886 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'v8 <- PegRt.withCol (\_col -> peg'rule'Text (
+{-# LINE 188 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}quoted
+{-# LINE 2892 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v8
+          }
+      , do { peg'v9 <- PegRt.withCol (\_col -> peg'rule'Pl'33 (
+{-# LINE 189 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-}n
+{-# LINE 2899 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure peg'v9
+          }
+      ])
+
+peg'rule'Text :: (
+{-# LINE 190 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Bool
+{-# LINE 2908 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 190 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 25 #-}Pieces
+{-# LINE 2912 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Text quoted =
+  PegRt.memoArg peg'memo'Text "Text" quoted
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.predicate (\_col -> 
+{-# LINE 191 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 11 #-} quoted 
+{-# LINE 2921 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; t <- peg'rule'At'34
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 191 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-} t 
+{-# LINE 2928 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; t <- peg'rule'Pl'35
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 192 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-} t 
+{-# LINE 2937 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'TextRun :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'TextRun =
+  PegRt.memo peg'memo'TextRun "TextRun"
+    (PegRt.choice
+      [ do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'TextRun'1) "TextRun*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\\', '\\'), ('`', '`'), ('<', '<'), ('&', '&'), ('!', '!'), ('[', '['), ('|', '|'), ('\n', '\n')] "[\\\\`<&!\\[|\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'CodeSpan :: (
+{-# LINE 196 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 2961 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 196 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}Pieces
+{-# LINE 2965 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'CodeSpan n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'CodeSpan "CodeSpan" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; o <- PegRt.capture (PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeSpan'1) "CodeSpan*1" (PegRt.lit "`" "'`'"))
+          ; PegRt.andP (PegRt.withCol (\_col -> peg'rule'CodeEnd (
+{-# LINE 197 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 30 #-}T.length o
+{-# LINE 2976 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 197 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 42 #-}n
+{-# LINE 2980 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; c <- PegRt.capture (PegRt.withCol (\_col -> peg'rule'CodeText (
+{-# LINE 197 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 57 #-}T.length o
+{-# LINE 2985 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 197 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 70 #-} piece (Piece (Just Information) (o <> c)) 
+{-# LINE 2991 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { peg'v0 <- peg'rule'Pl'36
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'CodeEnd :: (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Int
+{-# LINE 3002 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}Int
+{-# LINE 3006 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 199 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 32 #-}()
+{-# LINE 3010 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'CodeEnd k n =
+  let peg'key = (k, n) in
+  PegRt.memoArg peg'memo'CodeEnd "CodeEnd" (k, n)
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeEnd'1) "CodeEnd*1" (PegRt.lit "`" "'`'"))
+          ; PegRt.predicate (\_col -> 
+{-# LINE 200 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 22 #-} T.length t == k 
+{-# LINE 3021 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 200 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 42 #-} () 
+{-# LINE 3027 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      , do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeEnd'2) "CodeEnd*2" (PegRt.lit "`" "'`'")
+          ; _ <- PegRt.withCol (\_col -> peg'rule'CodeEnd (
+{-# LINE 201 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 25 #-}k
+{-# LINE 3034 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 201 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 28 #-}n
+{-# LINE 3038 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeEnd'3) "CodeEnd*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('`', '`'), ('\n', '\n'), ('|', '|'), ('\\', '\\')] "[`\\n|\\\\]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\" "'\\\\'"
+          ; PegRt.skipOptional (PegRt.lit "|" "'|'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.predicate (\_col -> 
+{-# LINE 202 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 44 #-} n /= -2 
+{-# LINE 3053 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegRt.lit "|" "'|'"
+          ; PegPrelude.pure ()
+          }]
+          ; _ <- PegRt.withCol (\_col -> peg'rule'CodeEnd (
+{-# LINE 202 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 68 #-}k
+{-# LINE 3061 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 202 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 71 #-}n
+{-# LINE 3065 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }
+      , do { _ <- PegRt.withCol (\_col -> peg'rule'Continues (
+{-# LINE 203 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 22 #-}n
+{-# LINE 3072 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _ <- PegRt.withCol (\_col -> peg'rule'CodeEnd (
+{-# LINE 203 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 33 #-}k
+{-# LINE 3077 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) (
+{-# LINE 203 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 36 #-}n
+{-# LINE 3081 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'CodeText :: (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 3090 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 204 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 3094 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'CodeText k =
+  let peg'key = k in
+  PegRt.memoArg peg'memo'CodeText "CodeText" k
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeText'1) "CodeText*1" (PegRt.choice [do { PegRt.notP (PegRt.withCol (\_col -> peg'rule'CodeMark (
+{-# LINE 205 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}k
+{-# LINE 3104 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )))
+          ; PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeText'2) "CodeText*2" (PegRt.lit "`" "'`'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeText'3) "CodeText*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('`', '`')] "[`]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }])
+          ; _ <- PegRt.withCol (\_col -> peg'rule'CodeMark (
+{-# LINE 205 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 57 #-}k
+{-# LINE 3119 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 205 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 61 #-} () 
+{-# LINE 3125 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'CodeMark :: (
+{-# LINE 206 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 3133 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 206 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 3137 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'CodeMark k =
+  let peg'key = k in
+  PegRt.memoArg peg'memo'CodeMark "CodeMark" k
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeMark'1) "CodeMark*1" (PegRt.lit "`" "'`'"))
+          ; PegRt.predicate (\_col -> 
+{-# LINE 207 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-} T.length t == k 
+{-# LINE 3148 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 207 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 43 #-} () 
+{-# LINE 3154 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Bracketed :: (
+{-# LINE 212 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Int
+{-# LINE 3162 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 212 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}()
+{-# LINE 3166 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Bracketed n =
+  PegRt.memoArg peg'memo'Bracketed "Bracketed" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "[" "'['"
+          ; _ <- PegRt.withCol (\_col -> peg'rule'LinkText (
+{-# LINE 213 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 27 #-}n
+{-# LINE 3176 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegRt.lit "]" "']'"
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 213 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 35 #-} () 
+{-# LINE 3183 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'LinkText :: (
+{-# LINE 214 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 3191 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 214 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 3195 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'LinkText n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'LinkText "LinkText" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'LinkText'1) "LinkText*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('[', '['), (']', ']'), ('\\', '\\'), ('\n', '\n')] "[\\[\\]\\\\\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\" "'\\\\'"
+          ; PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Bracketed (
+{-# LINE 215 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 55 #-}n
+{-# LINE 3212 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "[]" "'[]'"
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Continues (
+{-# LINE 215 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 77 #-}n
+{-# LINE 3220 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }])
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 215 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 83 #-} () 
+{-# LINE 3228 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Destination :: (
+{-# LINE 216 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 3236 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 216 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 3240 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Destination n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'Destination "Destination" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "(" "'('"
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Destination'1) "Destination*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('(', '('), (')', ')'), ('\\', '\\'), ('\n', '\n')] "[()\\\\\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\" "'\\\\'"
+          ; PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Destination (
+{-# LINE 217 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 62 #-}n
+{-# LINE 3258 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Continues (
+{-# LINE 217 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 77 #-}n
+{-# LINE 3264 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit ")" "')'"
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 217 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 87 #-} () 
+{-# LINE 3273 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Autolink :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'Autolink =
+  PegRt.memo peg'memo'Autolink "Autolink"
+    (PegRt.choice
+      [ do { PegRt.lit "<" "'<'"
+          ; PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Autolink'1) "Autolink*1" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('+', '+'), ('.', '.'), ('-', '-')] "[a-zA-Z0-9+.\\-]")
+          ; PegRt.lit ":" "':'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Autolink'2) "Autolink*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [(' ', ' '), ('<', '<'), ('>', '>'), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ <>\\t\\r\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "<" "'<'"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Autolink'3) "Autolink*3" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('.', '.'), ('!', '!'), ('#', '#'), ('$', '$'), ('%', '%'), ('&', '&'), ('\'', '\''), ('*', '*'), ('+', '+'), ('/', '/'), ('=', '='), ('?', '?'), ('_', '_'), ('`', '`'), ('{', '{'), ('|', '|'), ('}', '}'), ('~', '~'), ('-', '-')] "[a-zA-Z0-9.!#$%&'*+/=?_`{|}~\\-]")
+          ; PegRt.lit "@" "'@'"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Autolink'4) "Autolink*4" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('.', '.'), ('-', '-')] "[a-zA-Z0-9.\\-]")
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'HtmlComment :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 224 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 16 #-}Pieces
+{-# LINE 3305 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'HtmlComment =
+  PegRt.memo peg'memo'HtmlComment "HtmlComment"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Co'37
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'CommentEnd :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 226 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 3318 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'CommentEnd =
+  PegRt.memo peg'memo'CommentEnd "CommentEnd"
+    (PegRt.choice
+      [ do { PegRt.lit "-->" "'-->'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.anyChar
+          ; _ <- peg'rule'CommentEnd
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Tag :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 228 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 8 #-}Pieces
+{-# LINE 3335 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Tag =
+  PegRt.memo peg'memo'Tag "Tag"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.andP (peg'rule'TagText)
+          ; o <- peg'rule'Dt'38
+          ; n <- peg'rule'Kw'39
+          ; as <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Tag'1) "Tag*1" (peg'rule'Attribute)
+          ; c <- peg'rule'Dt'40
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 229 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 76 #-} o <> n <> mconcat as <> c 
+{-# LINE 3350 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'TagText :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'TagText =
+  PegRt.memo peg'memo'TagText "TagText"
+    (PegRt.choice
+      [ do { PegRt.lit "<" "'<'"
+          ; _ <- peg'rule'TagName
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagText'1) "TagText*1" (PegRt.choice [do { _ <- PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'TagText'2) "TagText*2" (peg'rule'White)
+          ; _ <- peg'rule'AttributeName
+          ; PegRt.skipOptional (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagText'3) "TagText*3" (peg'rule'White)
+          ; PegRt.lit "=" "'='"
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagText'4) "TagText*4" (peg'rule'White)
+          ; _ <- peg'rule'AttributeValue
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }])
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagText'5) "TagText*5" (peg'rule'White)
+          ; PegRt.skipOptional (PegRt.lit "/" "'/'")
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "</" "'</'"
+          ; _ <- peg'rule'TagName
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagText'6) "TagText*6" (peg'rule'White)
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'TagName :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'TagName =
+  PegRt.memo peg'memo'TagName "TagName"
+    (PegRt.choice
+      [ do { PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'TagName'1) "TagName*1" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('-', '-')] "[a-zA-Z0-9\\-]")
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Attribute :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 232 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 3397 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Attribute =
+  PegRt.memo peg'memo'Attribute "Attribute"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Pl'41
+          ; PegPrelude.pure peg'v0
+          }
+      , do { peg'v1 <- peg'rule'Ot'42
+          ; PegPrelude.pure peg'v1
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; o <- peg'rule'Op'43
+          ; s <- PegRt.optional (peg'rule'Pl'41)
+          ; v <- peg'rule'St'44
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 235 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 60 #-} o <> fold s <> v 
+{-# LINE 3416 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'AttributeName :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'AttributeName =
+  PegRt.memo peg'memo'AttributeName "AttributeName"
+    (PegRt.choice
+      [ do { PegRt.cls [('a', 'z'), ('A', 'Z'), ('_', '_'), (':', ':')] "[a-zA-Z_:]"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'AttributeName'1) "AttributeName*1" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_'), ('.', '.'), (':', ':'), ('-', '-')] "[a-zA-Z0-9_.:\\-]")
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'AttributeValue :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'AttributeValue =
+  PegRt.memo peg'memo'AttributeValue "AttributeValue"
+    (PegRt.choice
+      [ do { PegRt.lit "\"" "'\"'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'AttributeValue'1) "AttributeValue*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('"', '"')] "[\"]")
+          ; PegRt.notP (PegRt.choice [do { _ <- peg'rule'White
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "\"" "'\"'"
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.lit "'" "\"'\""
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'AttributeValue'2) "AttributeValue*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\'', '\'')] "[']")
+          ; PegRt.notP (PegRt.choice [do { _ <- peg'rule'White
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "'" "\"'\""
+          ; PegPrelude.pure ()
+          }
+      , do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'AttributeValue'3) "AttributeValue*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n'), ('"', '"'), ('\'', '\''), ('=', '='), ('<', '<'), ('>', '>'), ('`', '`')] "[ \\t\\r\\n\"'=<>`]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'White :: PegRt.P (Peg'Store peg's) peg's (())
+peg'rule'White =
+  PegRt.memo peg'memo'White "White"
+    (PegRt.choice
+      [ do { PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]"
+          ; PegPrelude.pure ()
+          }
+      ])
+
+peg'rule'Reference :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 241 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 14 #-}Pieces
+{-# LINE 3479 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Reference =
+  PegRt.memo peg'memo'Reference "Reference"
+    (PegRt.choice
+      [ do { peg'v0 <- peg'rule'Dv'45
           ; PegPrelude.pure peg'v0
           }
       ])
@@ -78,10 +3488,29 @@ peg'rule'Tok =
 peg'rule'Pl'0 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
  {-# COLUMN 10 #-}Pieces
-{-# LINE 82 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 3492 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
 peg'rule'Pl'0 =
-  PegRt.nomemo "Pl'0"
+  PegRt.memo peg'memo'Pl'0 "Pl'0"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'BlankLine))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3503 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'1 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3511 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'1 =
+  PegRt.memo peg'memo'Pl'1 "Pl'1"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; t <- PegRt.capture (PegRt.voidP (PegRt.anyChar))
@@ -89,7 +3518,1062 @@ peg'rule'Pl'0 =
           ; PegPrelude.pure (
 {-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
  {-# COLUMN 16 #-} piece (Piece Nothing t) 
-{-# LINE 93 "/private/tmp/claude-501/s/692050385004/scratchpad/impl/modules/golem-highlight/../golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+{-# LINE 3522 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'2 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3530 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'2 =
+  PegRt.memo peg'memo'Pl'2 "Pl'2"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.lit "\n" "'\\n'"))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3541 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'3 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3549 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'3 =
+  PegRt.memo peg'memo'Pl'3 "Pl'3"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'BreakLine))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3560 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Fu'4 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 37 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3568 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Fu'4 =
+  PegRt.memo peg'memo'Fu'4 "Fu'4"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { _ <- peg'rule'HeadingStart
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Fu'4'1) "Fu'4*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 38 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Function) t) 
+{-# LINE 3585 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Fu'5 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 37 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3593 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Fu'5 =
+  PegRt.memo peg'memo'Fu'5 "Fu'5"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Fu'5'1) "Fu'5*1" (PegRt.choice [do { PegRt.notP (peg'rule'Underline)
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Fu'5'2) "Fu'5*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "\n" "'\\n'"
+          ; PegPrelude.pure ()
+          }])
+          ; _ <- peg'rule'Underline
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 38 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Function) t) 
+{-# LINE 3614 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'In'6 :: (
+{-# LINE 74 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 3622 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 91 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3626 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'In'6 n =
+  let peg'key = n in
+  PegRt.memoArg peg'memo'In'6 "In'6" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'In'6'1) "In'6*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.predicate (\_col -> 
+{-# LINE 75 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 31 #-} _col >= n + 4 
+{-# LINE 3637 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          ; PegRt.skipMany1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'In'6'2) "In'6*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 92 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Information) t) 
+{-# LINE 3649 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'7 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3657 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'7 =
+  PegRt.memo peg'memo'Pl'7 "Pl'7"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'Indent))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3668 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'8 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3676 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'8 =
+  PegRt.memo peg'memo'Pl'8 "Pl'8"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Pl'8'1) "Pl'8*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3687 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'9 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3695 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'9 =
+  PegRt.memo peg'memo'Pl'9 "Pl'9"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Pl'9'1) "Pl'9*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r')] "[ \\t\\r]")))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3706 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'At'10 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3714 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'At'10 =
+  PegRt.memo peg'memo'At'10 "At'10"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'QuoteMark))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 89 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Attribute) t) 
+{-# LINE 3725 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'At'11 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3733 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'At'11 =
+  PegRt.memo peg'memo'At'11 "At'11"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'At'11'1) "At'11*1" (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegRt.lit ">" "'>'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'At'11'2) "At'11*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 89 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Attribute) t) 
+{-# LINE 3751 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ss'12 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 55 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3759 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ss'12 =
+  PegRt.memo peg'memo'Ss'12 "Ss'12"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { _ <- peg'rule'Indent
+          ; _ <- peg'rule'Marker
+          ; PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 56 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just SpecialString) t) 
+{-# LINE 3774 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'13 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3782 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'13 =
+  PegRt.memo peg'memo'Pl'13 "Pl'13"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { _ <- peg'rule'Padding
+          ; PegRt.andP (peg'rule'Solid)
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3796 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ss'14 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 55 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3804 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ss'14 =
+  PegRt.memo peg'memo'Ss'14 "Ss'14"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { _ <- peg'rule'Indent
+          ; _ <- peg'rule'Marker
+          ; PegRt.andP (peg'rule'Eol)
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 56 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just SpecialString) t) 
+{-# LINE 3819 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Va'15 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 70 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3827 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Va'15 =
+  PegRt.memo peg'memo'Va'15 "Va'15"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "[" "'['"
+          ; PegRt.cls [(' ', ' '), ('x', 'x'), ('X', 'X')] "[ xX]"
+          ; PegRt.lit "]" "']'"
+          ; PegRt.andP (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 71 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Variable) t) 
+{-# LINE 3843 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'16 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3851 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'16 =
+  PegRt.memo peg'memo'Pl'16 "Pl'16"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Pl'16'1) "Pl'16*1" (peg'rule'BlankLine)))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3862 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'17 :: (
+{-# LINE 122 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 15 #-}Int
+{-# LINE 3870 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3874 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'17 n =
+  PegRt.memoArg peg'memo'Pl'17 "Pl'17" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.withCol (\_col -> peg'rule'Column (
+{-# LINE 123 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 43 #-}n
+{-# LINE 3883 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3889 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Co'18 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3897 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Co'18 =
+  PegRt.memo peg'memo'Co'18 "Co'18"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "<!--" "'<!--'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Co'18'1) "Co'18*1" (PegRt.choice [do { PegRt.notP (PegRt.lit "-->" "'-->'")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit "-->" "'-->'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "<?" "'<?'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Co'18'2) "Co'18*2" (PegRt.choice [do { PegRt.notP (PegRt.lit "?>" "'?>'")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit "?>" "'?>'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "<![CDATA[" "'<![CDATA['"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Co'18'3) "Co'18*3" (PegRt.choice [do { PegRt.notP (PegRt.lit "]]>" "']]>'")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit "]]>" "']]>'")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "<!" "'<!'"
+          ; PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Co'18'4) "Co'18*4" (PegRt.choice [do { PegRt.notP (PegRt.cls [('>', '>')] "[>]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.skipOptional (PegRt.lit ">" "'>'")
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 29 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Comment) t) 
+{-# LINE 3937 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'19 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3945 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'19 =
+  PegRt.memo peg'memo'Pl'19 "Pl'19"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { _ <- peg'rule'Indent
+          ; PegRt.andP (peg'rule'RawStart)
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3959 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'20 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3967 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'20 =
+  PegRt.memo peg'memo'Pl'20 "Pl'20"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Pl'20'1) "Pl'20*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [('<', '<'), ('&', '&'), ('\n', '\n')] "[<&\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 3981 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'21 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 3989 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'21 =
+  PegRt.memo peg'memo'Pl'21 "Pl'21"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 4003 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'22 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4011 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'22 =
+  PegRt.memo peg'memo'Ot'22 "Ot'22"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "[" "'['"
+          ; PegRt.lit "^" "'^'"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Ot'22'1) "Ot'22*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [(']', ']'), ('[', '['), ('\n', '\n')] "[\\]\\[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "]:" "']:'"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4030 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'23 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4038 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'23 =
+  PegRt.memo peg'memo'Ot'23 "Ot'23"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "[" "'['"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Ot'23'1) "Ot'23*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [(']', ']'), ('[', '['), ('\\', '\\'), ('\n', '\n')] "[\\]\\[\\\\\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\" "'\\\\'"
+          ; PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "]:" "']:'"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Ot'23'2) "Ot'23*2" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\n', '\n')] "[\\n]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4064 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pp'24 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 85 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4072 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pp'24 =
+  PegRt.memo peg'memo'Pp'24 "Pp'24"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'DelimiterRow))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 86 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Preprocessor) t) 
+{-# LINE 4083 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pp'25 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 85 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4091 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pp'25 =
+  PegRt.memo peg'memo'Pp'25 "Pp'25"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.lit "|" "'|'"))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 86 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Preprocessor) t) 
+{-# LINE 4102 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Sc'26 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 49 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4110 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Sc'26 =
+  PegRt.memo peg'memo'Sc'26 "Sc'26"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "\\" "'\\\\'"
+          ; PegRt.cls [('!', '/'), (':', '@'), ('[', '`'), ('{', '~')] "[!-/:-@\\[-`{-~]"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 50 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just SpecialChar) t) 
+{-# LINE 4124 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'27 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4132 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'27 =
+  PegRt.memo peg'memo'Ot'27 "Ot'27"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'Autolink))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4143 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Al'28 :: (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 4151 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 34 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4155 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Al'28 n =
+  PegRt.memoArg peg'memo'Al'28 "Al'28" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "!" "'!'"
+          ; _ <- PegRt.withCol (\_col -> peg'rule'Bracketed (
+{-# LINE 185 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 28 #-}n
+{-# LINE 4165 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; _ <- PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'Destination (
+{-# LINE 185 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 44 #-}n
+{-# LINE 4170 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Bracketed (
+{-# LINE 185 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 59 #-}n
+{-# LINE 4176 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }]
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 35 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Alert) t) 
+{-# LINE 4186 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'29 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4194 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'29 =
+  PegRt.memo peg'memo'Ot'29 "Ot'29"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "[" "'['"
+          ; PegRt.lit "^" "'^'"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Ot'29'1) "Ot'29*1" (PegRt.choice [do { PegRt.notP (PegRt.cls [(']', ']'), ('[', '['), ('\n', '\n'), (' ', ' '), ('\t', '\t')] "[\\]\\[\\n \\t]")
+          ; PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "]" "']'"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4213 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Co'30 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4221 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Co'30 =
+  PegRt.memo peg'memo'Co'30 "Co'30"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.lit "[" "'['"))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 29 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Comment) t) 
+{-# LINE 4232 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'31 :: (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 4240 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4244 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'31 n =
+  PegRt.memoArg peg'memo'Ot'31 "Ot'31" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.withCol (\_col -> peg'rule'LinkText (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 49 #-}n
+{-# LINE 4253 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4259 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Co'32 :: (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 4267 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4271 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Co'32 n =
+  PegRt.memoArg peg'memo'Co'32 "Co'32" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "]" "']'"
+          ; PegRt.skipOptional (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'Destination (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 75 #-}n
+{-# LINE 4281 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.withCol (\_col -> peg'rule'Bracketed (
+{-# LINE 187 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 90 #-}n
+{-# LINE 4287 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "[]" "'[]'"
+          ; PegPrelude.pure ()
+          }])
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 29 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Comment) t) 
+{-# LINE 4299 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'33 :: (
+{-# LINE 178 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 29 #-}Int
+{-# LINE 4307 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ) -> PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4311 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'33 n =
+  PegRt.memoArg peg'memo'Pl'33 "Pl'33" n
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.withCol (\_col -> peg'rule'Continues (
+{-# LINE 189 "modules/golem-highlight/grammar/Markdown.hpeg" #-}
+ {-# COLUMN 24 #-}n
+{-# LINE 4320 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    ))))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 4326 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'At'34 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 88 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4334 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'At'34 =
+  PegRt.memo peg'memo'At'34 "At'34"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'TextRun))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 89 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Attribute) t) 
+{-# LINE 4345 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'35 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4353 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'35 =
+  PegRt.memo peg'memo'Pl'35 "Pl'35"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'TextRun))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 4364 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'36 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4372 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'36 =
+  PegRt.memo peg'memo'Pl'36 "Pl'36"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Pl'36'1) "Pl'36*1" (PegRt.lit "`" "'`'")))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 4383 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Co'37 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 28 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4391 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Co'37 =
+  PegRt.memo peg'memo'Co'37 "Co'37"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "<!--" "'<!--'"
+          ; _ <- peg'rule'CommentEnd
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 29 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Comment) t) 
+{-# LINE 4405 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Dt'38 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 10 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4413 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Dt'38 =
+  PegRt.memo peg'memo'Dt'38 "Dt'38"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "<" "'<'"
+          ; PegRt.skipOptional (PegRt.lit "/" "'/'")
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 11 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just DataType) t) 
+{-# LINE 4427 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Kw'39 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 7 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4435 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Kw'39 =
+  PegRt.memo peg'memo'Kw'39 "Kw'39"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'TagName))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 8 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Keyword) t) 
+{-# LINE 4446 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Dt'40 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 10 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4454 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Dt'40 =
+  PegRt.memo peg'memo'Dt'40 "Dt'40"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.skipOptional (PegRt.lit "/" "'/'")
+          ; PegRt.lit ">" "'>'"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 11 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just DataType) t) 
+{-# LINE 4468 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Pl'41 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 4 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4476 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Pl'41 =
+  PegRt.memo peg'memo'Pl'41 "Pl'41"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Pl'41'1) "Pl'41*1" (peg'rule'White)))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 5 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece Nothing t) 
+{-# LINE 4487 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Ot'42 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 31 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4495 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Ot'42 =
+  PegRt.memo peg'memo'Ot'42 "Ot'42"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'AttributeName))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 32 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Other) t) 
+{-# LINE 4506 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Op'43 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 76 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4514 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Op'43 =
+  PegRt.memo peg'memo'Op'43 "Op'43"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.lit "=" "'='"))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 77 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just Operator) t) 
+{-# LINE 4525 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'St'44 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 25 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4533 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'St'44 =
+  PegRt.memo peg'memo'St'44 "St'44"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (peg'rule'AttributeValue))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 26 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just String') t) 
+{-# LINE 4544 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'Dv'45 :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 13 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 10 #-}Pieces
+{-# LINE 4552 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
+    )
+peg'rule'Dv'45 =
+  PegRt.memo peg'memo'Dv'45 "Dv'45"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; t <- PegRt.capture (PegRt.voidP (PegRt.choice [do { PegRt.lit "&" "'&'"
+          ; PegRt.choice [do { PegRt.lit "#" "'#'"
+          ; PegRt.cls [('x', 'x'), ('X', 'X')] "[xX]"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Dv'45'1) "Dv'45*1" (PegRt.cls [('0', '9'), ('a', 'f'), ('A', 'F')] "[0-9a-fA-F]")
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "#" "'#'"
+          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Dv'45'2) "Dv'45*2" (PegRt.cls [('0', '9')] "[0-9]")
+          ; PegPrelude.pure ()
+          }, do { PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]"
+          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Dv'45'3) "Dv'45*3" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9')] "[a-zA-Z0-9]")
+          ; PegPrelude.pure ()
+          }]
+          ; PegRt.lit ";" "';'"
+          ; PegPrelude.pure ()
+          }]))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 14 "modules/golem-highlight/grammar/Kinds.hpeg" #-}
+ {-# COLUMN 16 #-} piece (Piece (Just DecVal) t) 
+{-# LINE 4577 "modules/golem-highlight/src/Golem/Highlight/Grammar/Markdown.hs" #-}
     )
           }
       ])

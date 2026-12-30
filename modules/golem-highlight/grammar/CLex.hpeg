@@ -1,0 +1,51 @@
+%library
+# The shapes of the tokens that C and C++ share. "C" is ISO/IEC 9899:2024, working draft N3220;
+# "C++" is the working draft of ISO/IEC 14882 at eel.is/c++draft.
+# Only what a text matches is here; the kinds are given in C.hpeg and Cpp.hpeg.
+
+# C 6.4.2, C++ [lex.name]: identifiers. Any character beyond ASCII counts as a letter.
+Ident <- IdStart IdPart*
+IdStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+
+# C 5.1.1.2 phase 2, C++ [lex.phases] phase 2: a backslash at the end of a line joins the next one.
+Splice <- '\\' [ \t\r]* '\n'
+
+# C 6.4.9, C++ [lex.comment]: comments. They do not nest.
+CommentText <- '//' (Splice / ![\n] .)* / '/*' (!'*/' .)* '*/'?
+
+# C 6.4.4.3, C++ [lex.fcon]: floating constants, without the suffix.
+FloatText <- '0' [xX] (Hexes? '.' Hexes / Hexes '.'?) [pP] [+\-]? Digits
+           / (Digits? '.' Digits / Digits '.' !'.') Exponent?
+           / Digits Exponent
+Exponent <- [eE] [+\-]? Digits
+
+# C 6.4.4.2, C++ [lex.icon]: integer constants with a prefix, without the suffix. 0o is of C++.
+BasedText <- '0' ([xX] Hexes / [bBoO] Digits / ('\''? [0-9])+)
+Digits <- [0-9] ('\''? [0-9])*
+Hexes <- Hex ('\''? Hex)*
+Hex <- [0-9A-Fa-f]
+
+# C 6.4.4.5 and 6.4.5, C++ [lex.ccon] and [lex.string]: the prefixes and the escape sequences.
+# C++ takes \x{}, \u{}, \o{} and \N{}; any other character after a backslash may be an escape too.
+EncPrefix <- 'u8' / [uUL]
+EscapeText <- '\\' ( [xuoN] '{' (![}"'\n] .)* '}'
+                   / 'x' Hex+
+                   / 'u' Hex Hex Hex Hex
+                   / 'U' Hex Hex Hex Hex Hex Hex Hex Hex
+                   / [0-7] [0-7]? [0-7]?
+                   / [ \t\r]* '\n'
+                   / .)
+
+# C 6.4.7, C++ [lex.header]: header names.
+HeaderText <- '<' (![>\n] .)* '>'? / '"' (!["\n] .)* '"'?
+
+# C 6.10.1, C++ [cpp.pre]: the start of a directive. %: is another spelling of #.
+Hash <- ('#' / '%:') [ \t]*
+IncludeName <- ('include' / 'embed') !IdPart
+# The rest of these lines is a message or is for the implementation, so it is not of tokens
+# (C 6.10.7, 6.10.8, C++ [cpp.error], [cpp.pragma]); comments are taken out before (phase 3).
+MessageText <- ('error' / 'warning' / 'pragma') !IdPart (Splice / !'//' !'/*' ![\n] .)*
+
+# C 6.4.6, C++ [lex.operators]: a run of operators, or one bracket or separator.
+OperatorText <- (!'//' !'/*' !('.' [0-9]) [\-+*/%&|^!=<>.:?~])+ / [()\[\]{};,]

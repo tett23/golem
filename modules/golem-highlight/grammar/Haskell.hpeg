@@ -2,12 +2,203 @@
 %import Kinds.hpeg
 
 %{
+import Data.Char (isAlpha, isAlphaNum, isLower, isPunctuation, isSymbol, isUpper)
+import Data.Foldable (fold)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+word :: Text -> Pieces
+word w
+  | Set.member w reserved = piece (Piece (Just Keyword) w)
+  | Set.member w prelude = piece (Piece (Just Function) w)
+  | otherwise = piece (Piece Nothing w)
+
+names :: Bool -> Text -> [(Text, Text)] -> Pieces
+names declared w ws = name w <> mconcat [piece (Piece Nothing s) <> name x | (s, x) <- ws]
+  where
+    name x
+      | declared = piece (Piece (Just Other) x)
+      | otherwise = word x
+
+-- Haskell 2010 Report 2.4, reservedid, but for the wild card _, which is
+-- a pattern. forall and mdo: GHC User's Guide 9.10.3, 6.11.1 and 6.2.3.
+reserved :: Set Text
+reserved =
+  Set.fromList
+    ( T.words
+        "case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where \
+        \forall mdo"
+    )
+
+-- The functions that the Prelude exports: Report 9 and the Prelude of GHC 9.10.3.
+prelude :: Set Text
+prelude =
+  Set.fromList
+    ( T.words
+        "abs acos acosh all and any appendFile asTypeOf asin asinh atan atan2 atanh break ceiling compare concat concatMap const cos cosh \
+        \curry cycle decodeFloat div divMod drop dropWhile either elem encodeFloat enumFrom enumFromThen enumFromThenTo enumFromTo error \
+        \errorWithoutStackTrace even exp exponent fail filter flip floatDigits floatRadix floatRange floor fmap foldMap foldl foldl' foldl1 \
+        \foldr foldr1 fromEnum fromInteger fromIntegral fromRational fst gcd getChar getContents getLine head id init interact ioError \
+        \isDenormalized isIEEE isInfinite isNaN isNegativeZero iterate last lcm length lex liftA2 lines log logBase lookup map mapM mapM_ \
+        \mappend max maxBound maximum maybe mconcat mempty min minBound minimum mod negate not notElem null odd or otherwise pi pred print \
+        \product properFraction pure putChar putStr putStrLn quot quotRem read readFile readIO readList readLn readParen reads readsPrec \
+        \realToFrac recip rem repeat replicate return reverse round scaleFloat scanl scanl1 scanr scanr1 seq sequence sequenceA sequence_ \
+        \show showChar showList showParen showString shows showsPrec significand signum sin sinh snd span splitAt sqrt subtract succ sum \
+        \tail take takeWhile tan tanh toEnum toInteger toRational traverse truncate uncurry undefined unlines until unwords unzip unzip3 \
+        \userError words writeFile zip zip3 zipWith zipWith3"
+    )
+
+-- Report 2.4, reservedop: the signs of definitions, types, alternatives and
+-- generators are not operators. The rest is marked as the operators are. The
+-- other signs of the first four: GHC User's Guide, UnicodeSyntax.
+operator :: Text -> Pieces
+operator w = piece (Piece (Just (if w `elem` ["=", "->", "<-", "=>", "::", "\x2192", "\x2190", "\x21D2", "\x2237"] then Other else Operator)) w)
 }%
 
+# Haskell 2010 Language Report, chapter 2 "Lexical Structure", and the
+# extensions of the GHC User's Guide 9.10.3, chapter 6. Every alternative of
+# Tok consumes, and the last takes any character, so that no input fails.
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<[ \t\r\n]+>
+     / Pragma
+     / Comment
+     / Pp<Directive>
+     / String
+     / Char
+     / Number
+     / Import
+     / Foreign
+     / Extension
+     / Names
+     / Quote
+     / Op<'`' (QVar / QCon / VarId) '`'>
+     / Pl<QVar>
+     / Dt<QCon>
+     / Word
+     / Symbols
+     / Pl<.>
+
+Line <- (!'\n' .)*
+
+# Report 12: pragmas.
+Pragma :: Pieces
+Pragma <- Ot<'{-#' (!'#-}' .)* '#-}'?>
+
+# Report 2.3: dashes that go on as an operator are no comment; nested comments nest.
+Comment :: Pieces
+Comment <- Co<'{-' Nested / '--' '-'* !OpChar Line>
+Nested <- ('{-' Nested / !'-}' .)* '-}'?
+
+# GHC User's Guide 5.11.3: a line for the C preprocessor. The names of the
+# directives are those of ISO C, 6.10.
+Directive <- &'#' &{ _col == 0 } '#' [ \t]* DirectiveName !IdPart ('\\' '\r'? '\n' / !'\n' .)*
+DirectiveName <- 'ifdef' / 'ifndef' / 'if' / 'elifdef' / 'elifndef' / 'elif' / 'else' / 'endif' / 'include' / 'define' / 'undef' / 'line' / 'error' / 'warning' / 'pragma'
+
+# Report 2.6: strings, escapes and gaps. GHC User's Guide: MultilineStrings
+# (9.12.1), and MagicHash for the # after a literal.
+String :: Pieces
+String <- o:St<'"""'> xs:LongPart* c:St<'"""'>? { o <> mconcat xs <> fold c }
+        / o:St<'"'> xs:StringPart* c:St<'"' Hash?>? { o <> mconcat xs <> fold c }
+LongPart :: Pieces
+LongPart <- St<(!('"""' / '\\') .)+> / Sc<Escape> / St<'\\'>
+StringPart :: Pieces
+StringPart <- St<(!["\\\n] .)+> / Sc<Escape> / St<'\\'>
+Escape <- '\\' (Escaped / '&' / [ \t\r\n]+ '\\')
+Escaped <- [abfnrtv\\"'] / '^' [A-Z@\[\\\]_^] / [0-9]+ / 'o' [0-7]+ / 'x' HexDigit+ / Ascii
+Ascii <- 'NUL' / 'SOH' / 'STX' / 'ETX' / 'EOT' / 'ENQ' / 'ACK' / 'BEL' / 'BS' / 'HT' / 'LF' / 'VT' / 'FF' / 'CR' / 'SO' / 'SI' / 'DLE'
+       / 'DC1' / 'DC2' / 'DC3' / 'DC4' / 'NAK' / 'SYN' / 'ETB' / 'CAN' / 'EM' / 'SUB' / 'ESC' / 'FS' / 'GS' / 'RS' / 'US' / 'SP' / 'DEL'
+
+# Report 2.6: characters. GHC User's Guide, TemplateHaskell and DataKinds: a
+# mark before a name quotes the name.
+Char :: Pieces
+Char <- Ch<"'" !['\\\n] . "'" Hash?>
+      / o:Ch<"'"> e:Sc<'\\' Escaped> c:Ch<"'" Hash?> { o <> e <> c }
+      / Dt<"'" "'"? QCon>
+      / Pl<"'" "'"? (QVar / VarId)>
+
+# Report 2.5. GHC User's Guide: BinaryLiterals, NumericUnderscores,
+# HexFloatLiterals, MagicHash and ExtendedLiterals.
+Number :: Pieces
+Number <- Fl<'0' [xX] Hexadecimal ('.' Hexadecimal BinaryExponent? / BinaryExponent) Hash?>
+        / Bn<'0' ([xX] Hexadecimal / [oO] '_'* [0-7] [0-7_]* / [bB] '_'* [01] [01_]*) NumberHash?>
+        / Fl<Decimal ('.' Decimal Exponent? / Exponent) Hash?>
+        / Dv<Decimal NumberHash?>
+Decimal <- [0-9] [0-9_]*
+Hexadecimal <- '_'* HexDigit [0-9A-Fa-f_]*
+HexDigit <- [0-9A-Fa-f]
+Exponent <- [eE] [-+]? Decimal
+BinaryExponent <- [pP] [-+]? Decimal
+NumberHash <- '#' ('Int' / 'Word') ('8' / '16' / '32' / '64')? !IdPart / Hash
+Hash <- '#'+ !(OpChar / IdPart)
+
+# Report 5.3: qualified, as and hiding are words of imports only; safe: GHC
+# User's Guide, Safe Haskell (6.18). The parts may stand on lines that are indented.
+Import :: Pieces
+Import <- k:Kw<'import' !IdPart> xs:ImportPart* { k <> mconcat xs }
+ImportPart :: Pieces
+ImportPart <- Pl<('\r'? '\n')? [ \t]+> / Kw<('qualified' / 'as' / 'hiding' / 'safe') !IdPart> / Dt<QCon> / Pragma / String
+
+# Report 8.4 and 8.5; capi, prim and interruptible: GHC User's
+# Guide 6.17.
+Foreign :: Pieces
+Foreign <- k:Kw<'foreign' !IdPart> s:Pl<[ \t]+> i:Kw<('import' / 'export') !IdPart> xs:ForeignPart* { k <> s <> i <> mconcat xs }
+ForeignPart :: Pieces
+ForeignPart <- Pl<('\r'? '\n')? [ \t]+>
+             / Kw<('ccall' / 'capi' / 'prim' / 'stdcall' / 'cplusplus' / 'jvm' / 'dotnet' / 'safe' / 'unsafe' / 'interruptible') !IdPart>
+
+# GHC User's Guide: TypeFamilies, RoleAnnotations, DerivingStrategies,
+# DerivingVia, PatternSynonyms and LambdaCase. These words are names in other
+# places. rec and proc of Arrows are not marked: they are common names.
+Extension :: Pieces
+Extension <- a:Kw<('type' / 'data') !IdPart> s:Pl<[ \t]+> b:Kw<('family' / 'role') !IdPart> { a <> s <> b }
+           / a:Kw<'deriving' !IdPart> s:Pl<[ \t\r\n]+> b:Kw<('stock' / 'anyclass') !IdPart> { a <> s <> b }
+           / Kw<'via' !IdPart &([ \t]+ (ConStart / '('))>
+           / Kw<'pattern' !IdPart &([ \t]+ ConStart)>
+           / a:Op<'\\'> b:Kw<'cases' !IdPart> { a <> b }
+
+# Report 4.4.1: the names before :: are declared. The names are read once, and
+# get their kinds when the text after them is known.
+Names :: Pieces
+Names <- w:$Name ws:NextName* d:Declared { names d w ws }
+NextName :: (Text, Text)
+NextName <- s:$(White ',' White) !Extension w:$Name { (s, w) }
+Name :: ()
+Name <- w:$VarId &{ not (Set.member w reserved) } { () }
+Declared :: Bool
+Declared <- &(White ('::' / '\u{2237}') !OpChar) { True } / { False }
+White <- [ \t\r\n]*
+
+# GHC User's Guide: QuasiQuotes, and the quotations of TemplateHaskell, whose
+# code is Haskell. Without a |] it is a list comprehension. The search for the
+# |] stops at the next opening, so that no text is searched twice.
+Quote :: Pieces
+Quote <- Op<'[' [edtp] '|' &QuoteRest>
+       / Vs<'[' (QVar / VarId) '|' QuoteRest>
+QuoteRest <- (!('|]' / '[' (QVar / VarId)? '|') .)* '|]'
+
+# Report 2.4: names. GHC User's Guide, MagicHash: a # may end a name.
+Word :: Pieces
+Word <- w:$VarId { word w }
+QVar <- (Con '.')+ VarId
+QCon <- Con ('.' Con)*
+Con <- ConStart IdPart* Hash?
+VarId <- VarStart IdPart* Hash?
+VarStart :: ()
+VarStart <- [a-z_] / c:$Wide &{ T.all (\x -> isLower x || isAlpha x && not (isUpper x)) c } { () }
+ConStart :: ()
+ConStart <- [A-Z] / c:$Wide &{ T.all isUpper c } { () }
+IdPart :: ()
+IdPart <- [A-Za-z0-9_'] / c:$Wide &{ T.all isAlphaNum c } { () }
+Wide <- [\u{80}-\u{10FFFF}]
+
+# Report 2.4: a run of symbols is one operator.
+Symbols :: Pieces
+Symbols <- w:$OpChar+ { operator w }
+OpChar :: ()
+OpChar <- [!#$%&*+./<=>?@\\|~:\-^] / c:$Wide &{ T.all (\x -> isSymbol x || isPunctuation x) c } { () }

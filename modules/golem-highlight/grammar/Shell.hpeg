@@ -1,13 +1,399 @@
 %module Golem.Highlight.Grammar.Shell
 %import Kinds.hpeg
+%language OverloadedStrings
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+-- The words of POSIX.1-2024, XCU 2.4 "Reserved Words", Bash Reference Manual
+-- 5.3, 3.2.1 "Reserved Words", and the Zsh manual, 6.5 "Reserved Words"; with
+-- break, continue and return of XCU 2.15 "Special Built-In Utilities", which
+-- change the flow of control. "case", "for" and "function" with what follows
+-- them have rules of their own.
+reservedWords :: Map Text TokenKind
+reservedWords =
+  Map.fromList $
+    [(w, ControlFlow) | w <- T.words "if then elif else fi do done while until for select case esac foreach repeat end break continue return"]
+      <> [(w, Keyword) | w <- T.words "{ } ! time coproc function nocorrect"]
+
+-- The names of commands that a shell or the system must have.
+commands :: Map Text TokenKind
+commands = Map.fromList ([(w, Function) | w <- T.words utilities] <> [(w, BuiltIn) | w <- T.words builtins])
+
+-- Bash Reference Manual 5.3, 4.1 "Bourne Shell Builtins" and 4.2 "Bash
+-- Builtin Commands" (POSIX.1-2024, XCU 2.15 is part of them), and the Zsh
+-- manual, 17 "Shell Builtin Commands". Those that name parameters are in
+-- declarations, "[", "test" and "let" have rules of their own, and true and
+-- false are utilities (XCU 3).
+builtins :: Text
+builtins =
+  ": . alias autoload bg bind bindkey builtin bye caller cd chdir command compgen complete compopt dirs disable disown \
+  \echo echotc echoti emulate enable eval exec exit fc fg functions getln hash help history jobs kill limit logout \
+  \noglob popd print printf pushd pushln pwd rehash sched set setopt shift shopt source suspend times trap ttyctl \
+  \type ulimit umask unalias unfunction unhash unlimit unsetopt vared wait whence where which zcompile zformat zle \
+  \zmodload zparseopts zprof zpty zregexparse zstyle"
+
+-- The same sections: the builtins whose arguments are names of parameters.
+declarations :: Text
+declarations = "declare export float getopts integer local mapfile read readarray readonly typeset unset"
+
+-- POSIX.1-2024, XCU 3 "Utilities", without the builtins above.
+utilities :: Text
+utilities =
+  "admin ar asa at awk basename batch bc c17 cal cat cflow chgrp chmod chown cksum cmp comm compress cp crontab csplit \
+  \ctags cut cxref date dd delta df diff dirname du ed env ex expand expr false file find fold fuser gencat get getconf \
+  \gettext grep head iconv id ipcrm ipcs join lex link ln locale localedef logger logname lp ls m4 mailx make man mesg \
+  \mkdir mkfifo more msgfmt mv newgrp ngettext nice nl nm nohup od paste patch pathchk pax pr prs ps readlink realpath \
+  \renice rm rmdel rmdir sact sccs sed sh sleep sort split strings strip stty tabs tail talk tee timeout touch tput tr \
+  \true tsort tty uname uncompress unexpand unget uniq unlink uucp uudecode uuencode uustat uux val vi wc what who write \
+  \xargs xgettext yacc zcat"
+
+-- A here-document: whether its lines lose their leading tabs, whether its
+-- delimiter was quoted, and the delimiter.
+type Delimiter = (Bool, Bool, Text)
+
+delimiter :: Text -> Text -> Delimiter
+delimiter dash word = (dash == "-", T.any quote word, T.filter (not . quote) word)
+  where
+    quote c = c `elem` ['\'', '"', '\\']
+
+ends :: Delimiter -> Text -> Text -> Bool
+ends (strip, _, word) tabs line = if strip then line == word else tabs <> line == word
+
+isRaw :: Delimiter -> Bool
+isRaw (_, raw, _) = raw
+
+firstOf :: [Delimiter] -> Delimiter
+firstOf ds = case ds of
+  d : _ -> d
+  [] -> (False, False, "")
 }%
 
+# The specifications: POSIX.1-2024 (The Open Group Base Specifications Issue
+# 8), XCU 2 "Shell Command Language", cited as "2.x"; the Bash Reference
+# Manual, edition 5.3, cited as "Bash"; and the Zsh manual, cited as "Zsh".
+#
+# The argument b is True within `...`, where a ` ends whatever is open (Bash
+# 3.5.4: the first unquoted ` ends the substitution).
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- ts:Tok(False)* { mconcat ts }
 
-Tok :: Pieces
-Tok <- Pl<.>
+# What can stand where a command starts (2.9.1 "Simple Commands", 2.10.2).
+Tok(b :: Bool) :: Pieces
+Tok <- Blank
+     / Sc<'\\' '\r'? '\n'>
+     / Comment(b)
+     / Case(b)
+     / For(b)
+     / FunctionDefinition
+     / Time
+     / Return
+     / Reserved
+     / ArithmeticCommand(b)
+     / Conditional(b)
+     / Test(b)
+     / Here(b)
+     / Redirect(b)
+     / Assign(b)
+     / Let(b)
+     / Declare(b)
+     / Command(b)
+     / Subshell(b)
+     / Cf<CaseEnd>
+     / Kw<Separator>
+     / Pl<.>
+
+# 2.3 "Token Recognition": blanks, operators and comments
+Blank :: Pieces
+Blank <- Pl<[ \t\r\n]+>
+Sp <- [ \t\r]
+Meta <- [ \t\r\n;&|<>()]
+WordChar <- !Meta !'`' .
+Name <- [a-zA-Z_] [a-zA-Z0-9_]*
+Separator <- '&&' / '||' / '|&' / [;|&()]
+CaseEnd <- ';;&' / ';;' / ';&'
+Tick(b :: Bool) :: ()
+Tick <- &{ b } '`'
+Comment(b :: Bool) :: Pieces
+Comment <- Co<'#' (!'\n' !Tick(b) .)*>
+
+# 2.4 "Reserved Words", 2.9.4 "Compound Commands"
+Reserved :: Pieces
+Reserved <- w:$WordChar+ &{ Map.member w reservedWords } { piece (Piece (Map.lookup w reservedWords) w) }
+Time :: Pieces
+Time <- k:Kw<'time' !WordChar> s:Pl<Sp+> o:At<'-p' !WordChar> { k <> s <> o }
+# 2.15 "Special Built-In Utilities": break [n], continue [n], return [n]
+Return :: Pieces
+Return <- k:Cf<('break' / 'continue' / 'return') !WordChar> s:Pl<Sp+> n:Dv<[0-9]+ !WordChar> { k <> s <> n }
+
+# 2.9.4.1 "Grouping Commands"
+Subshell(b :: Bool) :: Pieces
+Subshell <- o:Kw<'('> ts:(!')' !Tick(b) Tok(b))* c:Kw<')'>? { o <> mconcat ts <> fold c }
+
+# 2.9.4.2 "The for Loop", Bash 3.2.5.1 (select), Zsh 6.3 (foreach)
+For(b :: Bool) :: Pieces
+For <- k:Cf<ForWord !WordChar> s:Pl<Sp+> v:Va<Name !WordChar> t:Pl<[ \t\r\n]+> i:Kw<'in' !WordChar> as:Arg(b)*
+       { k <> s <> v <> t <> i <> mconcat as }
+     / k:Cf<ForWord !WordChar> s:Pl<Sp+> v:Va<Name !WordChar> { k <> s <> v }
+ForWord <- 'foreach' / 'for' / 'select'
+
+# 2.9.4.3 "Case Conditional Construct"
+Case(b :: Bool) :: Pieces
+Case <- k:Cf<'case' !WordChar> s:Pl<Sp+> w:Word(b) t:Pl<[ \t\r\n]+> i:Kw<'in' !WordChar> cs:CaseItem(b)* e:Cf<Esac>?
+        { k <> s <> w <> t <> i <> mconcat cs <> fold e }
+Esac <- 'esac' !WordChar
+CaseItem(b :: Bool) :: Pieces
+CaseItem <- Blank
+          / Comment(b)
+          / Cf<CaseEnd>
+          / !Esac o:Kw<'('>? ps:Pattern(b)+ ts:CaseBody(b) { fold o <> mconcat ps <> ts }
+          / !Esac !Tick(b) Kw<[()]>
+CaseBody(b :: Bool) :: Pieces
+CaseBody <- c:Kw<')'> ts:(!CaseEnd !Esac !Tick(b) Tok(b))* { c <> mconcat ts }
+          / { mempty }
+Pattern(b :: Bool) :: Pieces
+Pattern <- !Esac Pl<Sp+>
+         / Kw<'|'>
+         / Quote(b)
+         / Expansion(b, False)
+         / Escape
+         / Ss<Bracket>
+         / Pp<[*?]+>
+         / !Esac Ss<(!Meta !['"$`\\*?\[] .)+>
+         / Ss<[$\[]>
+
+# 2.9.5 "Function Definition Command", Bash 3.3 "Shell Functions"
+FunctionDefinition :: Pieces
+FunctionDefinition <- Fu<(!['"$\\=] WordChar)+ Sp* '(' Sp* ')'>
+                    / k:Kw<'function' !WordChar> s:Pl<Sp+> n:Fu<WordChar+ (Sp* '(' Sp* ')')?> { k <> s <> n }
+
+# 2.9.1.2 "Variable Assignments", Bash 6.7 "Arrays"
+Assign(b :: Bool) :: Pieces
+Assign <- &(Name ('[' (![\[\]\n] .)* ']')? '+'? '=') v:Va<Name> i:Index(b)? o:Op<'+'? '='> x:Value(b)
+          { v <> fold i <> o <> x }
+Value(b :: Bool) :: Pieces
+Value <- o:Va<'('> ts:ArrayItem(b)* c:Va<')'>? { o <> mconcat ts <> fold c }
+       / Word(b)
+       / { mempty }
+ArrayItem(b :: Bool) :: Pieces
+ArrayItem <- Blank
+           / Comment(b)
+           / &('[' (![\[\]\n] .)* ']=') i:Index(b) o:Op<'='> { i <> o }
+           / Word(b)
+           / !')' !Tick(b) Pl<.>
+Index(b :: Bool) :: Pieces
+Index <- Op<'[' [@*] ']'>
+       / o:Op<'['> ts:(!']' !Tick(b) !'\n' Arithmetic(b))* c:Op<']'>? { o <> mconcat ts <> fold c }
+
+# 2.9.1.4 "Command Search and Execution"
+Command(b :: Bool) :: Pieces
+Command <- n:CommandName as:Arg(b)* { n <> mconcat as }
+         / ns:NamePart(b)+ as:Arg(b)* { mconcat ns <> mconcat as }
+CommandName :: Pieces
+CommandName <- w:$WordChar+ &{ Map.member w commands } { piece (Piece (Map.lookup w commands) w) }
+NamePart(b :: Bool) :: Pieces
+NamePart <- Quote(b)
+          / Expansion(b, False)
+          / Escape
+          / Ex<(!Special WordChar)+>
+          / Ex<'$'>
+Special <- ['"$`\\]
+
+# Bash 4.2 (declare, local, read), 2.15 (export, readonly, unset)
+Declare(b :: Bool) :: Pieces
+Declare <- w:$WordChar+ &{ w `elem` T.words declarations } as:DeclareArg(b)* { piece (Piece (Just BuiltIn) w) <> mconcat as }
+DeclareArg(b :: Bool) :: Pieces
+DeclareArg <- Assign(b) / Va<Name !WordChar> / Arg(b)
+
+# Bash 4.2 (let), 6.5 "Shell Arithmetic"
+Let(b :: Bool) :: Pieces
+Let <- k:Bu<'let' !WordChar> ts:LetArg(b)* { k <> mconcat ts }
+LetArg(b :: Bool) :: Pieces
+LetArg <- Pl<Sp+> / Comment(b) / ![\n;&|<>()] !Tick(b) Arithmetic(b)
+
+# The words after the name of a command (2.9.1 "Simple Commands"). The options
+# are those of XBD 12.2 "Utility Syntax Guidelines", and --name of GNU and Zsh.
+Arg(b :: Bool) :: Pieces
+Arg <- Pl<Sp+>
+     / Comment(b)
+     / Redirect(b)
+     / o:At<'-' (!Special ![=*?\[{] WordChar)+> v:OptionValue(b) { o <> v }
+     / Word(b)
+OptionValue(b :: Bool) :: Pieces
+OptionValue <- e:Op<'='> ps:WordPart(b)* { e <> mconcat ps }
+             / ps:WordPart(b)* { mconcat ps }
+
+Word(b :: Bool) :: Pieces
+Word <- ps:WordPart(b)+ { mconcat ps }
+WordPart(b :: Bool) :: Pieces
+WordPart <- Quote(b)
+          / Expansion(b, False)
+          / ProcessSubstitution(b)
+          / Escape
+          / ExtendedPattern(b)
+          / Braces(b)
+          / Ss<Bracket>
+          / Pp<[*?]+>
+          / Pl<(!Special ![*?\[{] !([+@!] '(') WordChar)+>
+          / Pl<WordChar>
+
+# 2.14 "Pattern Matching Notation" (2.14.1: bracket expressions), Bash 3.5.8.1
+Bracket <- '[' '!'? ']'? BracketChar* (BracketClass BracketChar*)? (BracketClass BracketChar*)? ']'
+BracketChar <- !['"$`\\\[\]/] !Meta .
+BracketClass <- '[:' [a-z]+ ':]'
+ExtendedPattern(b :: Bool) :: Pieces
+ExtendedPattern <- o:Pp<[?*+@!] '('> ps:ExtendedPart(b)* c:Pp<')'>? { o <> mconcat ps <> fold c }
+ExtendedPart(b :: Bool) :: Pieces
+ExtendedPart <- Op<'|'> / WordPart(b)
+
+# Bash 3.5.1 "Brace Expansion"
+Braces(b :: Bool) :: Pieces
+Braces <- &('{' (!',' !'..' BraceChar)* (',' / '..') BraceChar* '}') o:Op<'{'> ps:BracePart(b)* c:Op<'}'>
+          { o <> mconcat ps <> c }
+BraceChar <- ![{}'"`\\] WordChar
+BracePart(b :: Bool) :: Pieces
+BracePart <- Op<',' / '..'> / Expansion(b, False) / Pl<(!',' !'..' !'$' BraceChar)+> / Pl<'$'>
+
+# 2.2 "Quoting", Bash 3.1.2
+Escape :: Pieces
+Escape <- Sc<'\\' ('\r\n' / .)?>
+Quote(b :: Bool) :: Pieces
+Quote <- St<'\'' (!'\'' .)* '\''?>
+       / o:St<'$\''> ps:AnsiPart* c:St<'\''>? { o <> mconcat ps <> fold c }
+       / o:St<'$'? '"'> ps:DoublePart(b)* c:St<'"'>? { o <> mconcat ps <> fold c }
+# 2.2.4 "Dollar-Single-Quotes", Bash 3.1.2.4 "ANSI-C Quoting"
+AnsiPart :: Pieces
+AnsiPart <- Sc<'\\' (['"?\\abeEfnrtv] / 'x' Hex Hex? / 'u' Hex Hex? Hex? Hex? / 'U' Hex Hex? Hex? Hex? Hex? Hex? Hex? Hex? / 'c' . / [0-7] [0-7]? [0-7]?)>
+          / St<(!['\\] .)+>
+          / St<!'\'' .>
+Hex <- [0-9a-fA-F]
+# 2.2.3 "Double-Quotes"
+DoublePart(b :: Bool) :: Pieces
+DoublePart <- Sc<'\\' [$`"\\\n]>
+            / Expansion(b, True)
+            / St<(!["\\$`] .)+>
+            / St<!["`] .>
+
+# 2.6 "Word Expansions". The argument q is True within "..." and in a
+# here-document, where a ' is an ordinary character (2.2.3, 2.7.4).
+Expansion(b :: Bool, q :: Bool) :: Pieces
+Expansion <- o:Va<'$(('> ts:(!'))' !Tick(b) Arithmetic(b))* c:Va<'))'>? { o <> mconcat ts <> fold c }
+           / o:Va<'$('> ts:(!')' !Tick(b) Tok(b))* c:Va<')'>? { o <> mconcat ts <> fold c }
+           / o:Va<'${'> h:ParameterHead(b, q) c:Va<'}'>? { o <> h <> fold c }
+           / Va<'$' (Name / [0-9@*#?$!_\-])>
+           / !{ b } o:Kw<'`'> ts:(!'`' Tok(True))* c:Kw<'`'>? { o <> mconcat ts <> fold c }
+
+# 2.5.2 "Special Parameters", 2.6.2 "Parameter Expansion", Bash 3.5.3
+ParameterHead(b :: Bool, q :: Bool) :: Pieces
+ParameterHead <- f:Op<'(' [a-zA-Z@#%]+ ')'>? p:Op<[!#] &[a-zA-Z0-9_@*]>? n:Va<Name / [0-9]+ / [@*#?$!\-]> i:Index(b)? r:ParameterRest(b, q)
+                 { fold f <> fold p <> n <> fold i <> r }
+               / ps:ParameterPart(b, q, False)* { mconcat ps }
+ParameterRest(b :: Bool, q :: Bool) :: Pieces
+ParameterRest <- o:Op<':'? [\-=?+] / '%%' / '%' / '##' / '#' / '^^' / '^' / ',,' / ',' / '@'> ps:ParameterPart(b, q, False)*
+                 { o <> mconcat ps }
+               / o:Op<'//' / '/#' / '/%' / '/'> ps:ParameterPart(b, q, True)* { o <> mconcat ps }
+               / o:Op<':'> ts:(![}\n] !Tick(b) Arithmetic(b))* { o <> mconcat ts }
+               / ps:ParameterPart(b, q, False)* { mconcat ps }
+ParameterPart(b :: Bool, q :: Bool, slash :: Bool) :: Pieces
+ParameterPart <- !(&{ q } '\'') Quote(b)
+               / Expansion(b, q)
+               / Escape
+               / &{ slash } Op<'/'>
+               / Ss<Bracket>
+               / Pp<[*?]+>
+               / Pl<(!['"$`\\*?\[/}\n] .)+>
+               / Pl<![}`\n] .>
+
+# 2.6.4 "Arithmetic Expansion", Bash 6.5 "Shell Arithmetic" (base#n)
+Arithmetic(b :: Bool) :: Pieces
+Arithmetic <- Blank
+            / o:Op<'('> ts:(!')' !Tick(b) Arithmetic(b))* c:Op<')'>? { o <> mconcat ts <> fold c }
+            / Bn<'0' [xX] Hex+ / [0-9]+ '#' [0-9a-zA-Z@_]+ / '0' [0-7]+>
+            / Dv<[0-9]+>
+            / Va<Name>
+            / Expansion(b, False)
+            / Quote(b)
+            / Escape
+            / Kw<';'>
+            / Op<[+\-*/%=<>!~&^|?:,\[\]]+>
+            / !Tick(b) Pl<.>
+ArithmeticCommand(b :: Bool) :: Pieces
+ArithmeticCommand <- o:Kw<'(('> ts:(!'))' !Tick(b) Arithmetic(b))* c:Kw<'))'>? { o <> mconcat ts <> fold c }
+
+# XCU 3, test; Bash 6.4 "Bash Conditional Expressions"
+Test(b :: Bool) :: Pieces
+Test <- o:Bu<'[' !WordChar> ts:TestPart(b)* c:Bu<']' !WordChar>? { o <> mconcat ts <> fold c }
+      / o:Bu<'test' !WordChar> ts:TestPart(b)* { o <> mconcat ts }
+TestPart(b :: Bool) :: Pieces
+TestPart <- !(']' !WordChar) Pl<Sp+>
+          / Ot<TestOperator !WordChar>
+          / !(']' !WordChar) Word(b)
+TestOperator <- '-' ('eq' / 'ne' / 'lt' / 'le' / 'gt' / 'ge' / 'ef' / 'nt' / 'ot' / [a-hknoprstuvwxzGLNORS]) / '==' / '=' / '!=' / '!'
+# Bash 3.2.5.2 "Conditional Constructs"
+Conditional(b :: Bool) :: Pieces
+Conditional <- o:Kw<'[[' !WordChar> ts:ConditionalPart(b)* c:Kw<']]' !WordChar>? { o <> mconcat ts <> fold c }
+ConditionalPart(b :: Bool) :: Pieces
+ConditionalPart <- Blank
+                 / Kw<'&&' / '||' / [()]>
+                 / o:Ot<'=~' !WordChar> s:Pl<Sp+> ps:RegexPart(b)* { o <> s <> mconcat ps }
+                 / Ot<TestOperator !WordChar / [<>]>
+                 / !(']]' !WordChar) Word(b)
+RegexPart(b :: Bool) :: Pieces
+RegexPart <- Quote(b) / Expansion(b, False) / Escape / Ss<(!Special ![ \t\r\n;] .)+> / Ss<'$'>
+
+# 2.7 "Redirection", Bash 3.6
+Redirect(b :: Bool) :: Pieces
+Redirect <- n:Dv<[0-9]+ &[<>]>? o:Op<'>&' / '<&'> t:(Dv<[0-9]+ &(Meta / '`' / !.)> / Op<'-' &(Meta / '`' / !.)>)? { fold n <> o <> fold t }
+          / n:Dv<[0-9]+ &[<>]>? o:Op<'<<<' / '<>' / '>>' / '>|' / '&>>' / '&>' / '<' ![<(] / '>' !'('> s:Pl<Sp+>? w:RedirectTarget(b)?
+            { fold n <> o <> fold s <> fold w }
+RedirectTarget(b :: Bool) :: Pieces
+RedirectTarget <- !'#' Word(b)
+# Bash 3.5.6 "Process Substitution", Zsh 14.2 (=(...))
+ProcessSubstitution(b :: Bool) :: Pieces
+ProcessSubstitution <- o:Op<[<>] '('> ts:(!')' !Tick(b) Tok(b))* c:Op<')'>? { o <> mconcat ts <> fold c }
+
+# 2.7.4 "Here-Document": the rest of the line of the operator, in which there
+# can be more of them, then the bodies in their order.
+Here(b :: Bool) :: Pieces
+Here <- h:HereOperator r:HereRest(b, [snd h]) { fst h <> r }
+      / Op<'<<'>
+HereOperator :: (Pieces, Delimiter)
+HereOperator <- n:$[0-9]* '<<' !'<' d:$'-'? s:$Sp* w:$HereWord+
+                { (piece (Piece (Just DecVal) n) <> piece (Piece (Just Operator) ("<<" <> d <> s <> w)), delimiter d w) }
+HereWord <- '\'' (!['\n] .)* '\'' / '"' (!["\n] .)* '"' / '\\' !'\n' . / !Special WordChar
+HereRest(b :: Bool, ds :: [Delimiter]) :: Pieces
+HereRest <- h:HereOperator r:HereRest(b, ds <> [snd h]) { fst h <> r }
+          / n:Pl<'\r'? '\n'> bs:HereBodies(ds) { n <> bs }
+          / !')' !Tick(b) t:HereRestPart(b) r:HereRest(b, ds) { t <> r }
+          / { mempty }
+HereRestPart(b :: Bool) :: Pieces
+HereRestPart <- s:Kw<Separator> t:Pl<Sp+>? ws:HereRestWord(b)* c:HereRestCommand(b)? { s <> fold t <> mconcat ws <> fold c }
+              / Arg(b)
+              / Pl<!'\n' .>
+HereRestWord(b :: Bool) :: Pieces
+HereRestWord <- w:Reserved s:Pl<Sp+>? { w <> fold s }
+              / w:Assign(b) s:Pl<Sp+>? { w <> fold s }
+HereRestCommand(b :: Bool) :: Pieces
+HereRestCommand <- Conditional(b) / Test(b) / Declare(b) / CommandName / ns:NamePart(b)+ { mconcat ns }
+HereBodies(ds :: [Delimiter]) :: Pieces
+HereBodies <- !{ null ds } t:HereBody(firstOf ds) n:Pl<'\r'? '\n'> r:HereBodies(drop 1 ds) { t <> n <> r }
+            / !{ null ds } HereBody(firstOf ds)
+            / { mempty }
+HereBody(d :: Delimiter) :: Pieces
+HereBody <- ls:HereLine(d)* e:HereEnd(d)? { mconcat ls <> fold e }
+HereEnd(d :: Delimiter) :: Pieces
+HereEnd <- t:$'\t'* w:$(![\r\n] .)* &{ ends d t w } { piece (Piece (Just Operator) (t <> w)) }
+HereLine(d :: Delimiter) :: Pieces
+HereLine <- !HereEnd(d) ps:HerePart(isRaw d)* n:Pl<'\n'> { mconcat ps <> n }
+          / !HereEnd(d) ps:HerePart(isRaw d)+ { mconcat ps }
+HerePart(raw :: Bool) :: Pieces
+HerePart <- &{ raw } St<(!'\n' .)+>
+          / Sc<'\\' [$`\\\n]>
+          / Expansion(False, True)
+          / St<(![$`\\\n] .)+>
+          / St<!'\n' .>

@@ -1,13 +1,242 @@
 %module Golem.Highlight.Grammar.Markdown
 %import Kinds.hpeg
+%tabstop 4
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+-- | CommonMark 4.5: the first word of the info string names the language.
+infoLanguage :: Text -> Text
+infoLanguage = T.toLower . T.takeWhile (`notElem` (" \t\r{," :: String)) . T.strip
 }%
 
+# CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/), with the tables and
+# the task list items of GitHub Flavored Markdown 0.29
+# (https://github.github.com/gfm/).
+#
+# A block starts after the indentation of its containers, and takes the end of
+# its last line. n is the column where the content of the list item around it
+# starts, 0 outside of lists. The rules that look ahead call themselves for the
+# rest of the text instead of repeating, so that each place is read once.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- ts:Block(0)* { mconcat ts }
 
-Tok :: Pieces
-Tok <- Pl<.>
+Block(n :: Int) :: Pieces
+Block <- Pl<BlankLine>
+       / IndentedCode(n)
+       / Break
+       / Heading
+       / Fence(n)
+       / QuotedFence
+       / Quote(n)
+       / Item
+       / HtmlBlock
+       / Definition
+       / Table(n)
+       / Setext(n)
+       / Paragraph(n)
+       / Pl<.>
+
+# 2.1 Characters and lines.
+Eol <- '\n' / !.
+BlankLine <- [ \t\r]* '\n' / [ \t\r]+ !.
+Newline :: Pieces
+Newline <- Pl<'\n'>
+Indent <- ' '? ' '? ' '?
+
+# 4.1 Thematic breaks.
+Break :: Pieces
+Break <- Pl<BreakLine>
+BreakLine <- Indent ('*' [ \t]* '*' [ \t]* Stars / '-' [ \t]* '-' [ \t]* Dashes / '_' [ \t]* '_' [ \t]* Underscores)
+Stars :: ()
+Stars <- '*' [ \t\r]* (Stars / Eol)
+Dashes :: ()
+Dashes <- '-' [ \t\r]* (Dashes / Eol)
+Underscores :: ()
+Underscores <- '_' [ \t\r]* (Underscores / Eol)
+
+# 4.2 ATX headings.
+Heading :: Pieces
+Heading <- h:Fu<HeadingStart (![\n] .)*> e:Newline? { h <> fold e }
+HeadingStart <- Indent '#' '#'? '#'? '#'? '#'? '#'? &([ \t\r\n] / !.)
+
+# 4.3 Setext headings: a paragraph with a line of "=" or "-" after it.
+Setext(n :: Int) :: Pieces
+Setext <- &SetextAhead(n) h:Fu<(!Underline (![\n] .)+ '\n')+ Underline> e:Newline? { h <> fold e }
+SetextAhead(n :: Int) :: ()
+SetextAhead <- (![\n] .)+ '\n' !BlankLine (Underline / !Interrupt(n) SetextAhead(n))
+Underline <- [ \t]* ('='+ / '-'+) [ \t\r]* &Eol
+
+# 4.4 Indented code blocks. A paragraph takes the indented lines after it.
+IndentedCode(n :: Int) :: Pieces
+IndentedCode <- c:In<[ \t]+ &{ _col >= n + 4 } (![\n] .)+> e:Newline? { c <> fold e }
+
+# 4.5 Fenced code blocks. The character and the length of the fence are
+# arguments. The end of the list item ends the block too.
+Fence(n :: Int) :: Pieces
+Fence <- i:Pl<Indent> f:$('```' '`'* / '~~~' '~'*) l:$(![\n`] .)* &Eol e:Newline? b:FenceBody(n, T.head f, T.length f, infoLanguage l) c:FenceEnd(T.head f, T.length f)?
+         { i <> piece (Piece (Just Information) (f <> l)) <> fold e <> b <> fold c }
+       / i:Pl<Indent> f:$('~~~' '~'*) l:$(![\n] .)* e:Newline? b:FenceBody(n, T.head f, T.length f, infoLanguage l) c:FenceEnd(T.head f, T.length f)?
+         { i <> piece (Piece (Just Information) (f <> l)) <> fold e <> b <> fold c }
+FenceBody(n :: Int, c :: Char, k :: Int, language :: Text) :: Pieces
+FenceBody <- t:$(!FenceEnd(c, k) (BlankLine / &(Margin(n)) ((![\n] .)* '\n' / (![\n] .)+)))* { piece (if T.null language then Piece (Just Information) t else Embedded language t) }
+FenceEnd(c :: Char, k :: Int) :: Pieces
+FenceEnd <- i:Pl<[ \t]*> f:$('`'+ / '~'+) &{ T.head f == c && T.length f >= k } s:Pl<[ \t\r]*> &Eol e:Newline? { i <> piece (Piece (Just Information) f) <> s <> fold e }
+Margin(n :: Int) :: ()
+Margin <- [ \t]* &{ _col >= n } { () }
+
+# 5.1 Block quotes: a line of one, and the lines that continue its paragraph.
+# A fenced code block in one is kept as text, so that its marks are not links.
+Quote(n :: Int) :: Pieces
+Quote <- m:At<QuoteMark> xs:Inline(True, -1)+ e:Newline? ls:LazyLine(n)* { m <> mconcat xs <> fold e <> mconcat ls }
+       / m:At<QuoteMark> e:Newline? { m <> fold e }
+QuoteMark <- Indent '>' ([ \t]* '>')* [ \t]*
+LazyLine(n :: Int) :: Pieces
+LazyLine <- !BlankLine !Interrupt(n) xs:Inline(True, -1)+ e:Newline? { mconcat xs <> fold e }
+QuotedFence :: Pieces
+QuotedFence <- m:$QuoteMark f:$('```' '`'* / '~~~' '~'*) l:$(![\n`] .)* &Eol e:Newline? ls:QuotedLine(T.head f, T.length f)* c:QuotedEnd(T.head f, T.length f)?
+               { piece (Piece (Just Attribute) (m <> f <> l)) <> fold e <> mconcat ls <> fold c }
+QuotedLine(c :: Char, k :: Int) :: Pieces
+QuotedLine <- !QuotedEnd(c, k) l:At<[ \t]* '>' (![\n] .)*> e:Newline? { l <> fold e }
+QuotedEnd(c :: Char, k :: Int) :: Pieces
+QuotedEnd <- m:$([ \t]* '>' [ \t>]*) f:$('`'+ / '~'+) &{ T.head f == c && T.length f >= k } s:Pl<[ \t\r]*> &Eol e:Newline? { piece (Piece (Just Attribute) (m <> f)) <> s <> fold e }
+
+# 5.2 List items, 5.3 Lists: the content of an item starts at the column of
+# the text after its marker, and the lines from that column on are in the item.
+# GFM 5.3 Task list items.
+Item :: Pieces
+Item <- m:Ss<Indent Marker [ \t]> s:Pl<Padding &Solid>? t:Task? b:ItemBody(_col) { m <> fold s <> fold t <> b }
+      / m:Ss<Indent Marker &Eol> e:Newline? b:ItemLine(2)* { m <> fold e <> mconcat b }
+# At most three more spaces belong to the marker: with more, the content is
+# indented code.
+Padding <- ' ' ' '? ' '?
+Solid <- ![ \t\n] .
+Marker <- [-+*] / [0-9] [0-9]? [0-9]? [0-9]? [0-9]? [0-9]? [0-9]? [0-9]? [0-9]? [.)]
+Task :: Pieces
+Task <- Va<'[' [ xX] ']' &[ \t]>
+ItemBody(n :: Int) :: Pieces
+ItemBody <- x:Block(n)? xs:ItemLine(n)* { fold x <> mconcat xs }
+ItemLine(n :: Int) :: Pieces
+ItemLine <- b:Pl<BlankLine+>? i:Pl<Column(n)> !BlankLine x:Block(n) { fold b <> i <> x }
+Column(n :: Int) :: ()
+Column <- ([ \t] &{ _col <= n })* (&{ _col >= n } / '\t') { () }
+
+# 4.8 Paragraphs: the lines up to a blank line or to a block that can interrupt
+# a paragraph (4.1, 4.2, 4.5, 4.6, 5.1, 5.2). A marker before the content of the
+# list item starts the next item, whatever its number is.
+Paragraph(n :: Int) :: Pieces
+Paragraph <- xs:Inline(False, n)+ e:Newline? { mconcat xs <> fold e }
+Interrupt(n :: Int) :: ()
+Interrupt <- [ \t]* &{ _col < n + 4 } ('>' / '#' '#'? '#'? '#'? '#'? '#'? ([ \t\r\n] / !.) / '```' (![\n`] .)* Eol / '~~~' / BreakLine / ([-+*] / '1' [.)]) [ \t] ![ \t\r\n] / &{ _col < n } Marker ([ \t\r] / Eol) / HtmlStart) { () }
+Continues(n :: Int) :: ()
+Continues <- &{ n >= 0 } '\n' !BlankLine !Interrupt(n) &. { () }
+
+# 4.6 HTML blocks: the kinds 1 to 5 end at a mark, and 6 and 7 at a blank line.
+# What is not a tag or a comment in one is text.
+HtmlBlock :: Pieces
+HtmlBlock <- i:Pl<Indent> c:Co<'<!--' (!'-->' .)* '-->'? / '<?' (!'?>' .)* '?>'? / '<![CDATA[' (!']]>' .)* ']]>'? / '<!' [a-zA-Z] (![>] .)* '>'?> { i <> c }
+           / i:Pl<Indent &RawStart> xs:RawPiece+ { i <> mconcat xs }
+           / i:Pl<Indent> &(HtmlStart / TagText [ \t\r]* Eol) xs:HtmlLine+ { i <> mconcat xs }
+RawPiece :: Pieces
+RawPiece <- !RawEnd HtmlPiece / Newline
+RawStart <- '<' RawName ([ \t>] / Eol)
+RawEnd <- '</' RawName '>'
+RawName <- [pP] [rR] [eE] / [sS] [cC] [rR] [iI] [pP] [tT] / [sS] [tT] [yY] [lL] [eE] / [tT] [eE] [xX] [tT] [aA] [rR] [eE] [aA]
+HtmlStart <- '<!--' / '<?' / '<![CDATA[' / '<!' [a-zA-Z] / RawStart
+           / '<' '/'? HtmlName ([ \t\r>] / '/>' / Eol)
+HtmlName <- 'address' / 'article' / 'aside' / 'basefont' / 'base' / 'blockquote' / 'body' / 'caption' / 'center' / 'colgroup' / 'col' / 'dd' / 'details' / 'dialog' / 'dir' / 'div'
+          / 'dl' / 'dt' / 'fieldset' / 'figcaption' / 'figure' / 'footer' / 'form' / 'frameset' / 'frame' / 'h' [1-6] / 'header' / 'head' / 'hr' / 'html' / 'iframe' / 'legend'
+          / 'link' / 'li' / 'main' / 'menuitem' / 'menu' / 'nav' / 'noframes' / 'ol' / 'optgroup' / 'option' / 'param' / 'p' / 'search' / 'section' / 'summary' / 'table' / 'tbody'
+          / 'td' / 'tfoot' / 'thead' / 'th' / 'title' / 'track' / 'tr' / 'ul'
+HtmlLine :: Pieces
+HtmlLine <- !BlankLine xs:HtmlPiece* e:Newline { mconcat xs <> e }
+          / !BlankLine xs:HtmlPiece+ { mconcat xs }
+HtmlPiece :: Pieces
+HtmlPiece <- HtmlComment / Tag / Reference / Pl<(![<&\n] .)+> / Pl<![\n] .>
+
+# 4.7 Link reference definitions: the line of one. A footnote of GitHub has the
+# same form, and its text is a paragraph.
+Definition :: Pieces
+Definition <- i:Pl<Indent> d:Ot<'[' '^' (![\]\[\n] .)+ ']:'> { i <> d }
+            / i:Pl<Indent> d:Ot<'[' (![\]\[\\\n] . / '\\' ![\n] .)+ ']:' (![\n] .)*> e:Newline? { i <> d <> fold e }
+
+# GFM 4.10 Tables: a header row, a delimiter row, and rows up to a blank line
+# or to another block.
+Table(n :: Int) :: Pieces
+Table <- &((![|\n] .)* '|' (![\n] .)* '\n' [ \t]* DelimiterRow) h:Row i:Pl<[ \t]*> d:Pp<DelimiterRow> e:Newline? rs:(!BlankLine !Interrupt(n) Row)*
+         { h <> i <> d <> fold e <> mconcat rs }
+DelimiterRow <- &((![|\n] .)* '|') '|'? ([ \t]* ':'? '-'+ ':'? [ \t]* '|'?)+ '\r'? &Eol
+Row :: Pieces
+Row <- xs:(Pp<'|'> / Inline(False, -2))+ e:Newline? { mconcat xs <> fold e }
+
+# 6 Inlines. quoted: the text has the kind of the block quote around it. n is
+# the n of the paragraph, -1 for text of one line, or -2 for a row of a table,
+# where a "|" that is not escaped ends a code span too.
+Inline(quoted :: Bool, n :: Int) :: Pieces
+Inline <- Sc<'\\' [!-/:-@\[-`{-~]>
+        / CodeSpan(n)
+        / HtmlComment
+        / Ot<Autolink>
+        / Tag
+        / Reference
+        / Al<'!' Bracketed(n) (Destination(n) / Bracketed(n))>
+        / Ot<'[' '^' (![\]\[\n \t] .)+ ']'>
+        / &Bracketed(n) o:Co<'['> t:Ot<LinkText(n)> c:Co<']' (Destination(n) / Bracketed(n) / '[]')?> { o <> t <> c }
+        / Text(quoted)
+        / Pl<Continues(n)>
+Text(quoted :: Bool) :: Pieces
+Text <- &{ quoted } t:At<TextRun> { t }
+      / t:Pl<TextRun> { t }
+TextRun <- (![\\`<&!\[|\n] .)+ / ![\n] .
+
+# 6.1 Code spans: a string of backticks of the same length ends one.
+CodeSpan(n :: Int) :: Pieces
+CodeSpan <- o:$'`'+ &CodeEnd(T.length o, n) c:$CodeText(T.length o) { piece (Piece (Just Information) (o <> c)) }
+          / Pl<'`'+>
+CodeEnd(k :: Int, n :: Int) :: ()
+CodeEnd <- t:$'`'+ &{ T.length t == k } { () }
+         / '`'+ CodeEnd(k, n)
+         / ((![`\n|\\] .)+ / '\\' '|'? / &{ n /= -2 } '|') CodeEnd(k, n)
+         / Continues(n) CodeEnd(k, n)
+CodeText(k :: Int) :: ()
+CodeText <- (!CodeMark(k) ('`'+ / (![`] .)+))* CodeMark(k) { () }
+CodeMark(k :: Int) :: ()
+CodeMark <- t:$'`'+ &{ T.length t == k } { () }
+
+# 6.3 Links, 6.4 Images: the text in brackets, which nest, with a destination
+# or a label after it. A shortcut reference (one with nothing after it) counts
+# as a link, although its definition can be missing.
+Bracketed(n :: Int) :: ()
+Bracketed <- '[' LinkText(n) ']' { () }
+LinkText(n :: Int) :: ()
+LinkText <- (![\[\]\\\n] . / '\\' ![\n] . / Bracketed(n) / '[]' / Continues(n))+ { () }
+Destination(n :: Int) :: ()
+Destination <- '(' (![()\\\n] . / '\\' ![\n] . / Destination(n) / Continues(n))* ')' { () }
+
+# 6.5 Autolinks: absolute URIs and email addresses.
+Autolink <- '<' [a-zA-Z] [a-zA-Z0-9+.\-]+ ':' (![ <>\t\r\n] .)* '>'
+          / '<' [a-zA-Z0-9.!#$%&'*+/=?_`{|}~\-]+ '@' [a-zA-Z0-9.\-]+ '>'
+
+# 6.6 Raw HTML.
+HtmlComment :: Pieces
+HtmlComment <- Co<'<!--' CommentEnd>
+CommentEnd :: ()
+CommentEnd <- '-->' / . CommentEnd
+Tag :: Pieces
+Tag <- &TagText o:Dt<'<' '/'?> n:Kw<TagName> as:Attribute* c:Dt<'/'? '>'> { o <> n <> mconcat as <> c }
+TagText <- '<' TagName (White+ AttributeName (White* '=' White* AttributeValue)?)* White* '/'? '>' / '</' TagName White* '>'
+TagName <- [a-zA-Z] [a-zA-Z0-9\-]*
+Attribute :: Pieces
+Attribute <- Pl<White+>
+           / Ot<AttributeName>
+           / o:Op<'='> s:Pl<White+>? v:St<AttributeValue> { o <> fold s <> v }
+AttributeName <- [a-zA-Z_:] [a-zA-Z0-9_.:\-]*
+AttributeValue <- '"' (!["] !(White '\n') .)* '"' / "'" (!['] !(White '\n') .)* "'" / (![ \t\r\n"'=<>`] .)+
+White <- [ \t\r\n]
+
+# 2.5 Entity and numeric character references.
+Reference :: Pieces
+Reference <- Dv<'&' ('#' [xX] [0-9a-fA-F]+ / '#' [0-9]+ / [a-zA-Z] [a-zA-Z0-9]*) ';'>

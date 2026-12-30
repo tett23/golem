@@ -2,12 +2,124 @@
 %import Kinds.hpeg
 
 %{
-import Data.Text (Text)
+import Data.Foldable (fold)
 import Golem.Highlight.Token
 }%
 
+# The specification: YAML Ain't Markup Language, version 1.2.2; the numbers
+# below are its sections. The argument f is True within a flow collection
+# (7.4), where the characters of the collections end a plain scalar.
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<[ \t\r\n]+>
+     / Comment
+     / DocumentLine
+     / &(EntryHead NodeText* [|>]) BlockEntry(_col)
+     / Entry
+     / Flow
+     / Node(False)
+     / Pl<.>
+
+# 6.6 "Comments"
+Comment :: Pieces
+Comment <- Co<'#' (![\r\n] .)*>
+Blank <- [ \t\r\n]
+End <- Blank / !.
+
+# 6.8 "Directives", 9.1.2 "Document Markers"
+DocumentLine :: Pieces
+DocumentLine <- &'%' &{ _col == 0 } Pp<'%' [A-Za-z] (![\r\n] .)*>
+              / &('---' / '...') &{ _col == 0 } m:Pp<('---' / '...') &End> v:Value(-1) { m <> v }
+
+# 8.2 "Block Collection Styles": "- ", "? " and "key: ". An entry whose value is
+# a block scalar takes it too: the argument n is the column where the entry
+# starts. The column is asked for only there, since that reads the whole line.
+Entry :: Pieces
+Entry <- i:Kw<'?'> s:Pl<[ \t]+> k:Fu<PlainFirst PlainKeyChar*> !([ \t]* ':' End) { i <> s <> k }
+       / Kw<[\-?:] &End>
+       / k:Fu<Key> s:Pl<[ \t]+>? c:Kw<':'> { k <> fold s <> c }
+BlockEntry(n :: Int) :: Pieces
+BlockEntry <- e:Entry v:Value(n) { e <> v }
+EntryHead <- [\-?:] &End / Key [ \t]* ':'
+NodeText <- [ \t]+ / PropertyText
+Value(n :: Int) :: Pieces
+Value <- ps:Property* b:BlockScalar(n)? { mconcat ps <> fold b }
+Property :: Pieces
+Property <- Pl<[ \t]+> / NodeProperty
+
+# 7.4.2 "Flow Mappings", 8.2.2 "Block Mappings": an implicit key is on one line
+Key <- (DoubleQuotedKey / SingleQuotedKey) &([ \t]* ':' End)
+     / PlainFirst PlainKeyChar* &([ \t]* ':' End)
+DoubleQuotedKey <- '"' (!["\r\n] ('\\' ![\r\n] . / .))* '"'
+SingleQuotedKey <- '\'' ('\'\'' / !['\r\n] .)* '\''
+PlainKeyChar <- [ \t]+ ![ \t#:\r\n] / [ \t]+ &(':' !End) / PlainChar
+FlowKey <- (DoubleQuotedKey / SingleQuotedKey) &([ \t]* ':')
+         / !FlowIndicator PlainFirst ([ \t]* !FlowIndicator PlainChar)* &([ \t]* ':' (End / FlowIndicator))
+
+# 7.3.3 "Plain Style": a ":" before a space and a "#" after one end it
+Indicator <- [\-?:,\[\]{}#&*!|>'"%@`]
+FlowIndicator <- [,\[\]{}]
+PlainFirst <- !Indicator !Blank . / [\-?:] !End
+PlainChar <- ':' !End / ![: \t\r\n] .
+FlowPlainFirst <- !Indicator !Blank . / [\-?:] !End !FlowIndicator
+FlowPlainChar <- ':' !End !FlowIndicator / ![: \t\r\n] !FlowIndicator .
+PlainEnd(f :: Bool) :: ()
+PlainEnd <- &([ \t]* ([\r\n] / !.) / [ \t]+ '#')
+          / &{ f } &([ \t]* ([,\[\]{}] / ':' End))
+
+# 6.9 "Node Properties", 7.1 "Alias Nodes"
+NodeProperty :: Pieces
+NodeProperty <- Ot<PropertyText>
+PropertyText <- '!<' (![> \t\r\n] .)* '>'? / '!' (!Blank !FlowIndicator .)* / [&*] (!Blank !FlowIndicator .)+
+
+# The nodes with content; a plain scalar that is not a tag of 10.3 is a string
+Node(f :: Bool) :: Pieces
+Node <- NodeProperty
+      / Quoted
+      / Resolved(f)
+      / &{ f } At<FlowPlainFirst (!([ \t]+ '#') [ \t]* FlowPlainChar)*>
+      / !{ f } At<PlainFirst (!([ \t]+ '#') [ \t]* PlainChar)*>
+
+# 7.3.1 "Double-Quoted Style", 5.7 "Escaped Characters", 7.3.2 "Single-Quoted Style"
+Quoted :: Pieces
+Quoted <- o:St<'"'> ps:DoublePart* c:St<'"'>? { o <> mconcat ps <> fold c }
+        / o:St<'\''> ps:SinglePart* c:St<'\''>? { o <> mconcat ps <> fold c }
+DoublePart :: Pieces
+DoublePart <- Sc<'\\' ([0abt\tnvfre "/\\N_LP\n] / 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex)>
+            / St<(!["\\] .)+>
+            / St<!'"' .>
+SinglePart :: Pieces
+SinglePart <- Sc<'\'\''> / St<(!'\'' .)+>
+Hex <- [0-9a-fA-F]
+
+# 10.3.2 "Tag Resolution" of the core schema
+Resolved(f :: Bool) :: Pieces
+Resolved <- Cn<('null' / 'Null' / 'NULL' / '~' / 'true' / 'True' / 'TRUE' / 'false' / 'False' / 'FALSE') PlainEnd(f)>
+          / Bn<('0o' [0-7]+ / '0x' Hex+) PlainEnd(f)>
+          / Dv<[\-+]? [0-9]+ PlainEnd(f)>
+          / Fl<([\-+]? ('.' [0-9]+ / [0-9]+ ('.' [0-9]*)?) ([eE] [\-+]? [0-9]+)? / [\-+]? ('.inf' / '.Inf' / '.INF') / '.nan' / '.NaN' / '.NAN') PlainEnd(f)>
+
+# 7.4 "Flow Collection Styles"
+Flow :: Pieces
+Flow <- o:Kw<[\[{]> ts:FlowTok* c:Kw<[\]}]>? { o <> mconcat ts <> fold c }
+FlowTok :: Pieces
+FlowTok <- Pl<[ \t\r\n]+>
+         / Comment
+         / Flow
+         / Kw<[,:?] &(End / FlowIndicator)>
+         / Kw<','>
+         / k:Fu<FlowKey> s:Pl<[ \t]+>? c:Kw<':'> { k <> fold s <> c }
+         / Node(True)
+         / ![\]}] Pl<.>
+
+# 8.1 "Block Scalar Styles": the header (8.1.1), then the lines that are empty
+# or further in than the entry at column n.
+BlockScalar(n :: Int) :: Pieces
+BlockScalar <- h:Ch<[|>] ([1-9] [\-+]? / [\-+] [1-9]?)? &End> s:Pl<[ \t]+>? c:Comment? ls:BlockLine(n)*
+               { h <> fold s <> fold c <> mconcat ls }
+BlockLine(n :: Int) :: Pieces
+BlockLine <- Pl<'\r'? '\n' ([ \t]* '\r'? &('\n' / !.))>
+           / e:Pl<'\r'? '\n' ' '+> &{ _col > n } t:At<(![\r\n] .)+> { e <> t }
+           / &{ n < 0 } e:Pl<'\r'? '\n'> !(('---' / '...') End) t:At<(![\r\n] .)+> { e <> t }

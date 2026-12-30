@@ -1,13 +1,188 @@
 %module Golem.Highlight.Grammar.Python
 %import Kinds.hpeg
+%language OverloadedStrings
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+wordKinds :: Map Text TokenKind
+wordKinds =
+  Map.fromList $
+    concat
+      -- The Python Language Reference 3.15, 2.3.1 "Keywords".
+      [ kind Keyword "and class def del global in is lambda nonlocal not or"
+      , kind ControlFlow "assert async await break continue elif else except finally for if pass raise return try while with yield"
+      , kind Import "as from import"
+      , -- 2.3.1 "Keywords"; The Python Standard Library 3.15, "Built-in Constants".
+        kind Constant "False None True Ellipsis NotImplemented __debug__"
+      ]
+  where
+    kind k ws = [(w, k) | w <- T.words ws]
+
+-- The Python Standard Library 3.15, "Built-in Functions" (the types among
+-- them included) and "Built-in Exceptions".
+builtins :: Map Text ()
+builtins =
+  Map.fromList
+    [ (w, ())
+    | w <-
+        T.words
+          "abs aiter all anext any ascii bin bool breakpoint bytearray bytes callable chr classmethod compile complex delattr \
+          \dict dir divmod enumerate eval exec filter float format frozendict frozenset getattr globals hasattr hash help hex id \
+          \input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print \
+          \property range repr reversed round sentinel set setattr slice sorted staticmethod str sum super tuple type vars zip \
+          \__import__ \
+          \ArithmeticError AssertionError AttributeError BaseException BaseExceptionGroup BlockingIOError BrokenPipeError \
+          \BufferError BytesWarning ChildProcessError ConnectionAbortedError ConnectionError ConnectionRefusedError \
+          \ConnectionResetError DeprecationWarning EOFError EncodingWarning EnvironmentError Exception ExceptionGroup \
+          \FileExistsError FileNotFoundError FloatingPointError FutureWarning GeneratorExit IOError ImportCycleError ImportError \
+          \ImportWarning IndentationError IndexError InterruptedError IsADirectoryError KeyError KeyboardInterrupt LookupError \
+          \MemoryError ModuleNotFoundError NameError NotADirectoryError NotImplementedError OSError OverflowError \
+          \PendingDeprecationWarning PermissionError ProcessLookupError PythonFinalizationError RecursionError ReferenceError \
+          \ResourceWarning RuntimeError RuntimeWarning StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError \
+          \SystemExit TabError TimeoutError TypeError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError \
+          \UnicodeTranslateError UnicodeWarning UserWarning ValueError Warning WindowsError ZeroDivisionError"
+    ]
+
+has :: Char -> Text -> Bool
+has c prefix = c `T.elem` T.toLower prefix
+
+literal :: Bool -> TokenKind
+literal raw = if raw then VerbatimString else String'
+
+formatted :: Bool -> TokenKind
+formatted raw = if raw then VerbatimString else SpecialString
 }%
 
+# The specification: The Python Language Reference 3.15.3; the numbers below
+# are its sections. "Library" is The Python Standard Library 3.15.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- l:Lead* d:ModuleDoc? s:LineStart? ts:Tok* { mconcat l <> fold d <> fold s <> mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- n:Pl<'\r'? '\n' [ \t\r\n]*> s:LineStart? { n <> fold s }
+     / Pl<[ \t\r]+>
+     / Comment
+     / String
+     / Number
+     / Pl<'...'>
+     / Member
+     / Definition
+     / Word
+     / DocumentedBlock
+     / Annotation
+     / Op<':=' / [+\-*/%@&|^~<>=!;]+ / '\\'>
+     / Pl<.>
+
+# 2.1.3 "Comments"
+Comment :: Pieces
+Comment <- Co<'#' (!'\n' .)*>
+
+# 2.3 "Names (identifiers and keywords)"; 6.2.8 "yield expressions"
+IdStart <- [a-zA-Z_\u{80}-\u{10FFFF}]
+IdPart <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+Name <- IdStart IdPart*
+Word :: Pieces
+Word <- Cf<'yield' [ \t]+ 'from' !IdPart>
+      / w:$Name &{ Map.member w wordKinds } { piece (Piece (Map.lookup w wordKinds) w) }
+      / Dunder
+      / w:$Name &{ Map.member w builtins } !([ \t]* '=' !'=') { piece (Piece (Just BuiltIn) w) }
+      / Pl<Name>
+# 2.3.3 "Reserved classes of identifiers": the system-defined names
+Dunder :: Pieces
+Dunder <- Fu<DunderName &([ \t]* '(')> / Va<DunderName>
+DunderName <- '__' (!'__' IdPart)+ '__' !IdPart
+# 7.2.2 "Annotated assignment statements", 6.9 (for A | B): a type before the =
+Annotation :: Pieces
+Annotation <- s:(Pl<':' [ \t]*> / Op<'|' [ \t]*>) w:$Name &{ Map.member w builtins } { s <> piece (Piece (Just BuiltIn) w) }
+# 6.3.1 "Attribute references": the name after a dot is of the object
+Member :: Pieces
+Member <- d:Pl<'.'> n:(Dunder / Pl<Name>) { d <> n }
+# 8.7 "Function definitions", 8.8 "Class definitions"
+Definition :: Pieces
+Definition <- k:Kw<('def' / 'class') !IdPart> s:Pl<[ \t]+> n:(Dunder / Pl<Name>) { k <> s <> n }
+
+# What only the start of a line can have: a decorator (8.7) and the soft
+# keywords (2.3.2; 8.6 "The match statement", 7.13 "The type statement", 7.10
+# "The import statement").
+LineStart :: Pieces
+LineStart <- At<'@' [ \t]* Name ('.' Name)*>
+           / Cf<('match' / 'case') !IdPart &([ \t]* ![=.,:;)\]}] (![:\n] .)+ ':')>
+           / Kw<'type' &([ \t]+ Name [ \t]* [=\[])>
+           / Im<'lazy' &([ \t]+ ('import' / 'from') !IdPart)>
+
+# 8.7, 8.8: a string that is the first statement of a function or a class, on
+# a line after the colon, is its documentation string; 3.2 "The standard type
+# hierarchy" (Modules, __doc__) for that of a module.
+DocumentedBlock :: Pieces
+DocumentedBlock <- c:Pl<':'> &([ \t]* ('#' (!'\n' .)*)? '\r'? '\n') l:Lead+ d:DocString { c <> mconcat l <> d }
+Lead :: Pieces
+Lead <- Pl<[ \t\r\n]+> / Comment
+ModuleDoc :: Pieces
+ModuleDoc <- Do<[rRuU]? LongString EndOfStatement>
+DocString :: Pieces
+DocString <- Do<[rRuU]? (LongString / ShortString) EndOfStatement>
+LongString <- '"""' (!'"""' ('\\' . / .))* '"""'? / '\'\'\'' (!'\'\'\'' ('\\' . / .))* '\'\'\''?
+ShortString <- '"' (!["\n] ('\\' . / .))* '"'? / '\'' (!['\n] ('\\' . / .))* '\''?
+EndOfStatement <- &([ \t]* ([#;\r\n] / !.))
+
+# 2.5 "String and Bytes literals". The argument q is the opening quotes, raw
+# is for the r of the prefix (2.5.6), and bytes for the b (2.5.5).
+String :: Pieces
+String <- p:$Prefix q:$Quotes &{ has 'f' p || has 't' p } ps:FormattedPart(q, has 'r' p)* c:Close(q)?
+          { piece (Piece (Just (formatted (has 'r' p))) (p <> q)) <> mconcat ps <> maybe mempty (piece . Piece (Just (formatted (has 'r' p)))) c }
+        / p:$Prefix q:$Quotes ps:StringPart(q, has 'r' p, has 'b' p)* c:Close(q)?
+          { piece (Piece (Just (literal (has 'r' p))) (p <> q)) <> mconcat ps <> maybe mempty (piece . Piece (Just (literal (has 'r' p)))) c }
+# 2.5.2 "String prefixes"
+Prefix <- [bBfFtT] [rR] / [rR] [bBfFtT] / [rRuUbBfFtT] / ''
+Quotes <- '"""' / '\'\'\'' / '"' / '\''
+Close(q :: Text) :: Text
+Close <- c:$Quotes &{ c == q } { c }
+       / &{ q == "\"" } $'"'
+       / &{ q == "'" } $'\''
+# 2.5.1: a string between three quotes goes on over lines
+EndOfLine(q :: Text) :: ()
+EndOfLine <- &{ T.length q == 1 } '\r'? '\n'
+StringPart(q :: Text, raw :: Bool, bytes :: Bool) :: Pieces
+StringPart <- !Close(q) !EndOfLine(q) !{ raw } Sc<Escape(bytes)>
+            / !Close(q) !EndOfLine(q) t:$('\\' . / (!["'\\\n] .)+ / .) { piece (Piece (Just (literal raw)) t) }
+# 2.5.4 "Escape sequences"; those of Unicode are not for bytes
+Escape(bytes :: Bool) :: ()
+Escape <- '\\' ([\\'"abfnrtv\n] / '\r\n' / [0-7] [0-7]? [0-7]? / 'x' Hex Hex)
+        / !{ bytes } '\\' ('N{' (![}"'\n] .)+ '}' / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex)
+Hex <- [0-9a-fA-F]
+
+# 2.5.7 "f-strings", 2.5.8 "t-strings", 2.5.9 "Formal grammar for f-strings"
+FormattedPart(q :: Text, raw :: Bool) :: Pieces
+FormattedPart <- Sc<'{{' / '}}'>
+               / !Close(q) !EndOfLine(q) !{ raw } Sc<Escape(False)>
+               / Field(q)
+               / !Close(q) !EndOfLine(q) t:$('\\' ![{}] . / (!["'\\\n{}] .)+ / .) { piece (Piece (Just (formatted raw)) t) }
+Field(q :: Text) :: Pieces
+Field <- o:Sc<'{'> ts:FieldTok(q)* v:Conversion? s:FormatSpec(q)? c:Sc<'}'>? { o <> mconcat ts <> fold v <> fold s <> fold c }
+FieldTok(q :: Text) :: Pieces
+FieldTok <- ![}:] !('!' [a-z]) Nested(q)
+Nested(q :: Text) :: Pieces
+Nested <- !EndOfLine(q) o:Pl<[(\[{]> ts:NestedTok(q)* c:Pl<[)\]}]>? { o <> mconcat ts <> fold c }
+        / !EndOfLine(q) Tok
+NestedTok(q :: Text) :: Pieces
+NestedTok <- ![)\]}] Nested(q)
+Conversion :: Pieces
+Conversion <- Sc<'!' [a-z]+>
+FormatSpec(q :: Text) :: Pieces
+FormatSpec <- o:Sc<':'> ps:SpecPart(q)* { o <> mconcat ps }
+SpecPart(q :: Text) :: Pieces
+SpecPart <- Field(q) / Sc<(!Close(q) ![{}\n] .)+>
+
+# 2.6 "Numeric literals"
+Number :: Pieces
+Number <- Bn<'0' ([xX] ('_'? Hex)+ / [oO] ('_'? [0-7])+ / [bB] ('_'? [01])+)>
+        / Fl<(Digits '.' Digits? Exponent? / '.' Digits Exponent? / Digits Exponent) [jJ]? / Digits [jJ]>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+Exponent <- [eE] [+\-]? Digits

@@ -2,12 +2,46 @@
 %import Kinds.hpeg
 
 %{
-import Data.Text (Text)
 import Golem.Highlight.Token
 }%
 
+# POSIX.1-2024, diff, STDOUT, and the manual of GNU diffutils 3 for what POSIX
+# leaves open. A token begins at the start of a line and stays on it. Every
+# alternative of Tok consumes, and the last takes the line, so that no input
+# fails.
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<'\n'+>
+     / Pl<[ \\] Line>
+     / Unified
+     / Context
+     / Dt<Range [acd] Range? &End>
+     / Kw<'---' &End>
+     / Dt<'@@' Line>
+     / Kw<('diff ' / 'Only in ' / 'Common subdirectories: ') Line>
+     / St<'-' Line>
+     / Va<'+' Line>
+     / St<'<' &(' ' / End) Line>
+     / Va<'>' &(' ' / End) Line>
+     / Pl<(!'\n' .)+>
+
+Line <- (!'\n' .)*
+End <- '\r'? ('\n' / !.)
+
+# "Diff -u or -U Output Format": the names of the two files. A line that begins
+# with --- alone is a deleted line.
+Unified :: Pieces
+Unified <- a:Dt<'--- ' Line &'\n+++ '> n:Pl<'\n'> b:Dt<'+++ ' Line> { a <> n <> b }
+
+# "Diff -c or -C Output Format": the names, the ranges and the changed lines.
+Context :: Pieces
+Context <- a:Dt<'*** ' Line &'\n--- '> n:Pl<'\n'> b:Dt<'--- ' Line> { a <> n <> b }
+         / Dt<'***************' Line>
+         / Dt<'*** ' Range ' ****' &End>
+         / Dt<'--- ' Range ' ----' &End>
+         / St<'!' &(' ' / End) Line>
+
+# "Diff Default Output Format": the commands between the lines.
+Range <- [0-9]+ (',' [0-9]+)?

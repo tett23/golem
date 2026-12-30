@@ -1,13 +1,195 @@
 %module Golem.Highlight.Grammar.PowerShell
 %import Kinds.hpeg
+%language OverloadedStrings
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+-- The words in small letters: keywords, operators and names of commands are
+-- the same in any case of letters (PowerShell language specification, 2.3.1).
+known :: Map Text TokenKind -> Text -> Maybe TokenKind
+known table word = Map.lookup (T.toLower word) table
+
+-- PowerShell 7.5, about_Language_Keywords and about_Reserved_Words (without
+-- those reserved for later); "default" is of about_Switch, and "in" has a rule
+-- of its own (about_Foreach).
+keywords :: Map Text TokenKind
+keywords =
+  Map.fromList $
+    [(w, ControlFlow) | w <- T.words "break catch continue default do else elseif exit finally for foreach if return switch throw trap try until while"]
+      <> [ (w, Keyword)
+         | w <-
+             T.words
+               "begin class clean configuration data define dynamicparam end enum filter from function hidden inlinescript parallel param \
+               \process sequence static using var workflow"
+         ]
+
+-- PowerShell 7.5 documentation, "Using aliases", "Compatibility aliases in Windows".
+aliases :: Map Text TokenKind
+aliases =
+  Map.fromList
+    [ (w, Function)
+    | w <-
+        T.words
+          "cat cd chdir clear cls copy cp cpi del dir echo erase gc gci gl kill ls md mi move mount mv ni popd ps pushd pwd rd ren ri \
+          \rm rmdir rni set sl sls spps start tee type write"
+    ]
+
+-- The specification, 2.3.6 "Operators and punctuators"; about_Type_Operators
+-- and about_Arithmetic_Operators of PowerShell 7.5. "-f" has a rule of its own.
+operators :: Map Text TokenKind
+operators =
+  Map.fromList
+    [ (w, Operator)
+    | w <-
+        T.words "and band bnot bor bxor not or xor as is isnot join shl shr"
+          <> [ p <> w
+             | w <- T.words "contains eq ge gt in le like lt match ne notcontains notin notlike notmatch replace split"
+             , p <- ["", "c", "i"]
+             ]
+    ]
+
+-- about_Comment_Based_Help.
+helpKeywords :: Map Text TokenKind
+helpKeywords =
+  Map.fromList
+    [ (w, Annotation)
+    | w <-
+        T.words
+          "synopsis description parameter example inputs outputs notes link component role functionality forwardhelptargetname \
+          \forwardhelpcategory remotehelprunspace externalhelp"
+    ]
 }%
 
+# The specification: the Windows PowerShell Language Specification 3.0 as
+# Microsoft keeps it in the documentation of PowerShell, whose sections are the
+# numbers below, and the about_ topics of PowerShell 7.5.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- b:Pl<[ \t\r\n]+>? h:Head? ts:Tok* { fold b <> fold h <> mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- b:Pl<[ \t\r]* '\n' [ \t\r\n]*> h:Head? { b <> fold h }
+     / Pl<[ \t\r]+>
+     / Comment
+     / Value
+     / Attribute
+     / Number
+     / Redirection
+     / Dashed
+     / Command
+     / o:Op<'&&' / '||' / '??=' / [+\-*/%]? '=' / [|&{}!]> b:Pl<[ \t\r\n]+>? h:Head? { o <> fold b <> fold h }
+     / o:Op<';'> b:Pl<[ \t\r\n]+>? h:Head? { o <> fold b <> fold h }
+     / Pl<WordStart WordChar*>
+     / Sc<'`' ('\r\n' / .)?>
+     / Op<[+\-*/%<>,.:?\[\])@]+>
+     / Pl<.>
+
+# 2.2.3 "Comments", about_Comment_Based_Help
+Comment :: Pieces
+Comment <- o:Co<'<#' [ \t]*> h:HelpKeyword? ps:CommentPart* c:Co<'#>'>? { o <> fold h <> mconcat ps <> fold c }
+         / Co<'#' (!'\n' .)*>
+CommentPart :: Pieces
+CommentPart <- n:Co<'\n' [ \t]*> h:HelpKeyword? { n <> fold h }
+             / Co<(!'#>' !'\n' .)+>
+HelpKeyword :: Pieces
+HelpKeyword <- '.' w:$[a-zA-Z]+ &{ Map.member (T.toLower w) helpKeywords } { piece (Piece (Just Annotation) ("." <> w)) }
+
+# 2.3.1 "Keywords", 2.3.3 "Commands": what stands where a statement starts
+Letter <- [a-zA-Z_\u{80}-\u{10FFFF}]
+NameChar <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+Name <- Letter NameChar*
+Head :: Pieces
+Head <- k:Kw<[uU] [sS] [iI] [nN] [gG] !WordChar> s:Pl<[ \t]+> w:Kw<('namespace' / 'module' / 'assembly') !WordChar> r:Pl<(![\n;#] .)*> { k <> s <> w <> r }
+      / w:$Name !Rest &{ T.toLower w `elem` ["else", "hidden", "static"] } s:Pl<[ \t]+>? h:Head? { piece (Piece (known keywords w) w) <> fold s <> fold h }
+      / w:$Name !Rest &{ T.toLower w == "param" } s:Pl<[ \t\r\n]*> p:Parenthesized b:Pl<[ \t\r\n]+>? h:Head? { piece (Piece (Just Keyword) w) <> s <> p <> fold b <> fold h }
+      / w:$Name !Rest &{ T.toLower w `elem` ["class", "enum", "configuration", "workflow", "function", "filter"] } s:Pl<[ \t]+> n:(Command / Pl<(![ \t\r\n({] .)+>) { piece (Piece (known keywords w) w) <> s <> n }
+      / w:$Name !Rest &{ Map.member (T.toLower w) keywords } { piece (Piece (known keywords w) w) }
+      / w:$Name !Rest &{ Map.member (T.toLower w) aliases } { piece (Piece (known aliases w) w) }
+      / Fu<[%?] &[ \t{(]>
+      / Fu<[a-zA-Z]+ '-' [a-zA-Z] NameChar* !Rest>
+# A name goes on, or it is a key of a hash table (7.1.9)
+Rest <- WordChar / [ \t]* '=' !'='
+WordStart <- Letter / [~\\] / [./] &([a-zA-Z_/\\] / '.' [/\\])
+WordChar <- ![ \t\r\n{}(),;|&$`"'<>=+!\[\]@] .
+# The name of a cmdlet, Verb-Noun, as an argument
+Command :: Pieces
+Command <- Fu<[A-Z] [a-zA-Z]* '-' [A-Z] NameChar* !WordChar>
+
+# 2.3.2 "Variables", with 4 "Types", 2.3.5 "Literals" and what follows them:
+# 7.1.2 "Member access", 7.1.4 "Element access", and "in" of about_Foreach after a variable
+Value :: Pieces
+Value <- v:Variable s:Pl<[ \t]+> k:Kw<[iI] [nN] !WordChar> { v <> s <> k }
+       / v:Variable ms:Member* { v <> mconcat ms }
+       / v:(String / Parenthesized / Type) ms:Member* f:Format? { v <> mconcat ms <> fold f }
+       / v:Op<']'> ms:Member* { v <> mconcat ms }
+Variable :: Pieces
+Variable <- Va<'${' (![}\n] .)* '}'? / '$' [$?^] / [$@] (Name ':' !':')? Name / '$' [0-9]+>
+Member :: Pieces
+Member <- o:Op<'?'? '.' / '::'> n:Fu<Name> { o <> n }
+        / Op<'['>
+# 7.5 "Format operator"
+Format :: Pieces
+Format <- s:Pl<[ \t]*> o:Op<'-' [fF] !NameChar> { s <> o }
+# 7.1.1 "Grouping parentheses", 7.1.6 "$(...) operator", 7.1.7 "@(...) operator"
+Parenthesized :: Pieces
+Parenthesized <- o:Op<[$@]? '('> b:Pl<[ \t\r\n]+>? h:Head? ts:(!')' Tok)* c:Op<')'>? { o <> fold b <> fold h <> mconcat ts <> fold c }
+
+# 4 "Types", 7.2.9 "Cast operator": [name], [name[]], [name[name, name]]
+Type :: Pieces
+Type <- o:Op<'['> t:TypeSpec c:Op<']'> { o <> t <> c }
+TypeSpec :: Pieces
+TypeSpec <- n:Dt<TypeName> as:TypeArguments* { n <> mconcat as }
+TypeArguments :: Pieces
+TypeArguments <- o:Op<'['> ts:TypeArgument* c:Op<']'> { o <> mconcat ts <> c }
+TypeArgument :: Pieces
+TypeArgument <- Op<','> / Pl<[ \t]+> / Type / TypeSpec
+TypeName <- Name ([.+] Name)*
+# 12 "Attributes"
+Attribute :: Pieces
+Attribute <- o:Op<'['> n:At<TypeName &'('> p:Parenthesized c:Op<[ \t]* ']'>? { o <> n <> p <> fold c }
+
+# 2.3.5.1 "Numeric literals", about_Numeric_Literals
+Number :: Pieces
+Number <- Bn<'0' ([xX] [0-9a-fA-F]+ / [bB] [01]+) Suffix !NameChar>
+        / Fl<([0-9]* '.' [0-9]+ Exponent? / [0-9]+ Exponent) Suffix !NameChar>
+        / Dv<[0-9]+ Suffix !NameChar !([>])>
+Exponent <- [eE] [+\-]? [0-9]+
+Suffix <- ([uU] ([yY] / [sS] / [lL])? / [yYsSlLnNdD])? ([kKmMgGtTpP] [bB])?
+
+# 2.3.6: the operators of redirection
+Redirection :: Pieces
+Redirection <- Op<[1-6*]? '>&' [12] / [1-6*]? '>>' / [1-6*] '>'>
+
+# 2.3.6 (operators), 2.3.4 "Parameters"; --name is of the programs of others
+Dashed :: Pieces
+Dashed <- '-' w:$[a-zA-Z]+ !NameChar &{ Map.member (T.toLower w) operators } { piece (Piece (Just Operator) ("-" <> w)) }
+        / At<'-' '-'? (Letter / '?') (![{}();,|&.\[: \t\r\n=$"'`] .)* ':'?>
+
+# 2.3.5.2 "String literals", 2.3.7 "Escaped characters"
+String :: Pieces
+String <- o:St<'@"' [ \t]*> &'\r'? &([\r\n]) ps:HerePart* c:HereEnd? { o <> mconcat ps <> fold c }
+        / Vs<'@\'' [ \t]* '\r'? &'\n' (!'\n\'@' .)* '\n\'@'?>
+        / o:St<'"'> ps:DoublePart* c:St<'"'>? { o <> mconcat ps <> fold c }
+        / o:St<'\''> ps:SinglePart* c:St<'\''>? { o <> mconcat ps <> fold c }
+SinglePart :: Pieces
+SinglePart <- Sc<'\'\''> / St<(!'\'' .)+>
+DoublePart :: Pieces
+DoublePart <- Sc<'""'>
+            / Expanded
+            / St<(![`$"] .)+>
+            / St<!'"' .>
+Expanded :: Pieces
+Expanded <- Sc<'`' ('u{' [0-9a-fA-F]* '}' / .)?>
+          / o:Op<'$('> b:Pl<[ \t\r\n]+>? h:Head? ts:(!')' Tok)* c:Op<')'>? { o <> fold b <> fold h <> mconcat ts <> fold c }
+          / ![@] Variable
+HereEnd :: Pieces
+HereEnd <- n:Pl<'\n'> c:St<'"@'> { n <> c }
+HerePart :: Pieces
+HerePart <- Expanded
+          / St<(![`$\n] .)+>
+          / !'\n"@' St<.>

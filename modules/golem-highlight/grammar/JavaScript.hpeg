@@ -1,13 +1,16 @@
 %module Golem.Highlight.Grammar.JavaScript
-%import Kinds.hpeg
+%import Script.hpeg
 
 %{
-import Data.Text (Text)
+import Data.Foldable (fold)
 import Golem.Highlight.Token
 }%
 
+# ECMA-262, the draft of https://tc39.es/ecma262/, clause 12 "ECMAScript
+# Language: Lexical Grammar", and JSX. The rules are in Script.hpeg.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+Toks <- h:Is<Hashbang>(Comment)? ts:ScriptTok<EcmaWord, EcmaValue, Key>* { fold h <> mconcat ts }
 
-Tok :: Pieces
-Tok <- Pl<.>
+# 13.2.5 Object Initializer: PropertyName ":".
+Key :: Pieces
+Key <- Is<Name &([ \t]* ':')>(DataType)

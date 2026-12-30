@@ -1,12 +1,12 @@
 module Main (main) where
 
-import Golem.Highlight
 import CSharpSpec qualified
 import CSpec qualified
 import CppSpec qualified
 import CssSpec qualified
 import DiffSpec qualified
 import GoSpec qualified
+import Golem.Highlight
 import HaskellSpec qualified
 import HtmlSpec qualified
 import InvariantsSpec qualified
@@ -23,12 +23,12 @@ import RubySpec qualified
 import RustSpec qualified
 import ShellSpec qualified
 import SqlSpec qualified
+import Test.Tasty (defaultMain, testGroup)
 import TexSpec qualified
 import TomlSpec qualified
 import TypeScriptSpec qualified
 import XmlSpec qualified
 import YamlSpec qualified
-import Test.Tasty (defaultMain, testGroup)
 
 main :: IO ()
 main =

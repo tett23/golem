@@ -2,12 +2,79 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import Golem.Highlight.Token
 }%
 
+# The TeXbook, chapters 7 and 8: the tokens under the category codes of plain
+# TeX. The names of commands and environments: LaTeX2e unofficial reference
+# manual (latexref.xyz). Every alternative of Tok consumes, and the last takes
+# any character, so that no input fails.
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<(![\\%$] .)+>
+     / Co<Comment>
+     / Math<'$$', '$$'>
+     / Math<'$', '$'>
+     / Math<'\\(', '\\)'>
+     / Math<'\\[', '\\]'>
+     / MathEnvironment
+     / Verbatim
+     / Verb
+     / Named
+     / Fu<Control>
+     / Pl<.>
+
+# TeXbook 7: category 14.
+Comment <- '%' (!'\n' .)*
+
+# TeXbook 8: a control word is made of letters, a control symbol of one other
+# character. LaTeX 12.3: @ is a letter in packages.
+Control <- '\\' (Letter+ / !'\n' .)?
+Letter <- [A-Za-z@]
+
+# TeXbook 16 and LaTeX 16. TeXbook 14: an empty line may not be in math.
+Math<open, close> :: Pieces
+Math<open, close> <- o:Ss<open> xs:MathPart<close>* c:Ss<close>? { o <> mconcat xs <> fold c }
+MathPart<close> :: Pieces
+MathPart<close> <- !close !Paragraph MathTok
+MathTok :: Pieces
+MathTok <- Co<Comment> / Sc<Control> / Ss<(![\\%$\n] .)+> / Ss<.>
+Paragraph <- '\n' [ \t\r]* '\n'
+
+# LaTeX 8.5, 8.8, 8.9 and 8.17: the environments of math, and align of amsmath,
+# which 8.8 recommends.
+MathEnvironment :: Pieces
+MathEnvironment <- k:Kw<'\\begin'> o:Pl<Sp '{'> n:Ex<MathName> c:Pl<'}'> xs:MathPart<('\\end' Sp '{' MathName '}')>*
+                   { k <> o <> n <> c <> mconcat xs }
+MathName <- ('displaymath' / 'eqnarray' / 'equation' / 'align' / 'math') '*'?
+Sp <- [ \t]*
+
+# LaTeX 8.27.
+Verbatim :: Pieces
+Verbatim <- k:Kw<'\\begin'> o:Pl<Sp '{'> n:Ex<'verbatim' '*'?> c:Pl<'}'> b:Vs<(!('\\end' Sp '{verbatim' '*'? '}') .)+>?
+            { k <> o <> n <> c <> fold b }
+
+# LaTeX 8.27.1: the character after \verb closes the text, on the same line.
+Verb :: Pieces
+Verb <- f:Fu<'\\verb' !Letter '*'?> t:Delimited { f <> t }
+Delimited :: Pieces
+Delimited <- d:$(![A-Za-z \t\r\n*] .) t:$VerbRest(d) { piece (Piece (Just VerbatimString) (d <> t)) }
+VerbRest(d :: Text) :: ()
+VerbRest <- (!VerbEnd(d) !'\n' .)* VerbEnd(d)?
+VerbEnd(d :: Text) :: ()
+VerbEnd <- c:$. &{ c == d } { () }
+
+# LaTeX 3 (classes, packages), 6 (sections), 7 and 8.24 (references), 8
+# (environments), with the name in the braces.
+Named :: Pieces
+Named <- k:NamedCommand n:Argument? { k <> fold n }
+       / Kw<'\\' ('part' / 'chapter' / 'section' / 'subsection' / 'subsubsection' / 'paragraph' / 'subparagraph') !Letter '*'?>
+NamedCommand :: Pieces
+NamedCommand <- Kw<'\\' ('begin' / 'end' / 'label' / 'ref' / 'pageref' / 'cite') !Letter>
+              / Bu<'\\' ('documentclass' / 'usepackage') !Letter>
+Argument :: Pieces
+Argument <- o:Pl<Sp ('[' (![\]\n] .)* ']' Sp)? '{'> n:Ex<(![{}\\%\n] .)+> { o <> n }

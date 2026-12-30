@@ -2,12 +2,116 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+word :: Text -> Pieces
+word w = piece (Piece (Just (Map.findWithDefault Variable w names)) w)
+
+names :: Map Text TokenKind
+names = Map.fromList [(w, k) | (k, ws) <- kinds, w <- T.words ws]
+
+kinds :: [(TokenKind, Text)]
+kinds =
+  -- 3.1, reserved words; those of the control structures of 3.3.4 and 3.3.5.
+  [ (ControlFlow, "break do else elseif end for goto if repeat return then until while"),
+    (Keyword, "and function in local not or"),
+    (Constant, "false nil true"),
+    -- 6.1, basic functions, and require of 6.3.
+    ( Function,
+      "assert collectgarbage dofile error getmetatable ipairs load loadfile next pairs pcall print rawequal rawget rawlen rawset require select setmetatable \
+      \tonumber tostring type warn xpcall"
+    )
+  ]
+
+-- 6.2 to 6.10: the functions of the standard libraries, not their variables.
+library :: Set Text
+library =
+  Set.fromList
+    [ m <> "." <> f
+    | (m, fs) <-
+        [ ("coroutine", "close create isyieldable resume running status wrap yield"),
+          ("package", "loadlib searchpath"),
+          ("string", "byte char dump find format gmatch gsub len lower match pack packsize rep reverse sub unpack upper"),
+          ("utf8", "char codes codepoint len offset"),
+          ("table", "concat create insert move pack remove sort unpack"),
+          ("math", "abs acos asin atan ceil cos deg exp floor fmod frexp ldexp log max min modf rad random randomseed sin sqrt tan tointeger type ult"),
+          ("io", "close flush input lines open output popen read tmpfile type write"),
+          ("os", "clock date difftime execute exit getenv remove rename setlocale time tmpname"),
+          ( "debug",
+            "debug gethook getinfo getlocal getmetatable getregistry getupvalue getuservalue sethook setlocal setmetatable setupvalue setuservalue traceback \
+            \upvalueid upvaluejoin"
+          )
+        ],
+      f <- T.words fs
+    ]
 }%
 
+# Lua 5.4 Reference Manual, 3.1 "Lexical Conventions", with the additions of
+# 5.5. Every alternative of Tok consumes, and the last takes any character, so
+# that no input fails.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+# 7, "Lua Standalone": the first line may be for the shell.
+Toks <- s:Co<'#!' Line>? ts:Tok* { fold s <> mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<[ \t\r\n]+>
+     / Co<'--' (Long / Line)>
+     / Vs<Long>
+     / String
+     / Number
+     / At<'<' Sp ('const' / 'close') Sp '>'>
+     / Kw<'global' &([ \t]+ [A-Za-z_*<])>
+     / Library
+     / Word
+     / Field
+     / Op<'...' / '..' / [-+*/%^#&~|<>=:.]>
+     / Pl<.>
+
+Line <- (!'\n' .)*
+Sp <- [ \t]*
+
+# Long brackets: the level is an argument of the rule.
+Long <- '[' e:$'='* '[' LongBody(T.length e)
+LongBody(n :: Int) :: ()
+LongBody <- (!LongEnd(n) .)* LongEnd(n)?
+LongEnd(n :: Int) :: ()
+LongEnd <- ']' Equals(n) ']'
+Equals(n :: Int) :: ()
+Equals <- &{ n <= 0 } / &{ n > 0 } '=' Equals(n - 1)
+
+# Short literal strings and their escapes; \z skips the white space after it.
+String :: Pieces
+String <- o:St<'"'> xs:DoublePart* c:St<'"'>? { o <> mconcat xs <> fold c }
+        / o:St<"'"> xs:SinglePart* c:St<"'">? { o <> mconcat xs <> fold c }
+DoublePart :: Pieces
+DoublePart <- St<(!["\\\n] .)+> / Sc<Escape> / St<'\\'>
+SinglePart :: Pieces
+SinglePart <- St<(!['\\\n] .)+> / Sc<Escape> / St<'\\'>
+Escape <- '\\' ([abfnrtv\\"'] / 'z' [ \t\r\n]* / 'x' Hex Hex / 'u{' Hex+ '}' / D (D D?)? / '\r'? '\n')
+
+# Numerals: a point or an exponent makes a float. ".." is not a point.
+Number :: Pieces
+Number <- Fl<'0' [xX] (Hex+ '.' !'.' Hex* / '.' Hex+) BinaryExponent? / '0' [xX] Hex+ BinaryExponent>
+        / Bn<'0' [xX] Hex+>
+        / Fl<(D+ '.' !'.' D* / '.' D+) Exponent? / D+ Exponent>
+        / Dv<D+>
+D <- [0-9]
+Hex <- [0-9A-Fa-f]
+Exponent <- [eE] [-+]? D+
+BinaryExponent <- [pP] [-+]? D+
+
+Library :: Pieces
+Library <- w:$(Name '.' Name) &{ Set.member w library } { piece (Piece (Just Function) w) }
+Word :: Pieces
+Word <- w:$Name { word w }
+# 3.2 and 3.4.10: the name of a field or a method is any name.
+Field :: Pieces
+Field <- p:Op<'.' !'.' / ':' !':'> n:Va<Name> { p <> n }
+Name <- [A-Za-z_] [A-Za-z0-9_]*

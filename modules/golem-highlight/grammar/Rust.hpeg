@@ -2,12 +2,123 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Highlight.Token
+
+word :: Text -> Pieces
+word w = piece (Piece (Map.lookup w names) w)
+
+names :: Map Text TokenKind
+names = Map.fromList [(w, k) | (k, ws) <- kinds, w <- T.words ws]
+
+kinds :: [(TokenKind, Text)]
+kinds =
+  -- "Keywords", strict keywords that choose what runs next, by their expressions.
+  [ (ControlFlow, "break continue else for if loop match return while"),
+    -- "Keywords", the other strict keywords, but for _, true and false.
+    (Keyword, "as async await const crate dyn enum extern fn impl in let mod move mut pub ref Self self static struct super trait type unsafe use where"),
+    -- "Keywords", reserved keywords.
+    (Keyword, "abstract become box do final gen macro override priv try typeof unsized virtual yield"),
+    -- "Types": the primitive types.
+    (DataType, "bool char str i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64"),
+    -- std::prelude::v1 (Rust 1.101.0): types, variants, traits and derive macros.
+    (DataType, "Box Option Result String Vec"),
+    (Constant, "true false Some None Ok Err"),
+    ( BuiltIn,
+      "Send Sized Sync Unpin Drop Fn FnMut FnOnce AsyncFn AsyncFnMut AsyncFnOnce AsMut AsRef From Into DoubleEndedIterator ExactSizeIterator Extend \
+      \IntoIterator Iterator Clone Copy Debug Default Eq Hash Ord PartialEq PartialOrd ToOwned ToString FromIterator TryFrom TryInto"
+    )
+  ]
 }%
 
+# The Rust Reference (Rust 1.101.0), "Lexical structure". Every alternative of
+# Tok consumes, and the last takes any character, so that no input fails.
 Toks :: Pieces
-Toks <- ts:Tok* { mconcat ts }
+# "Input format": a shebang is the first line.
+Toks <- s:Co<'#!' !([ \t\r\n]* '[') Line>? ts:Tok* { fold s <> mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Pl<[ \t\r\n]+>
+     / Comment
+     / String
+     / Char
+     / Number
+     / Weak
+     / Pp<Ident '!' !'='>
+     / Pl<'r#' Ident>
+     / Word
+     / Attribute
+     / TupleIndex
+     / Op<Punctuation>
+     / Pl<.>
+
+Line <- (!'\n' .)*
+
+# "Comments": //// and /*** are not documentation; block comments nest.
+Comment :: Pieces
+Comment <- Do<('///' !'/' / '//!') Line / ('/**' ![*/] / '/*!') Block>
+         / Co<'//' Line / '/*' Block>
+Block <- ('/*' Block / !'*/' .)* '*/'?
+
+# "Tokens", string literals, byte strings, C strings and the raw ones.
+String :: Pieces
+String <- Vs<('r' / 'br' / 'cr') RawTail>
+        / o:St<[bc]? '"'> xs:StringPart* c:St<'"'>? { o <> mconcat xs <> fold c }
+StringPart :: Pieces
+StringPart <- St<(!["\\] .)+> / Sc<Escape / '\\' '\r'? '\n' [ \t\r\n]*> / St<'\\'>
+Escape <- '\\' ([nrt\\0'"] / 'x' HexDigit HexDigit / 'u{' [0-9A-Fa-f_]* '}')
+# The number of # is an argument of the rule.
+RawTail <- h:$'#'* '"' RawBody(T.length h)
+RawBody(n :: Int) :: ()
+RawBody <- (!RawEnd(n) .)* RawEnd(n)?
+RawEnd(n :: Int) :: ()
+RawEnd <- '"' Hashes(n)
+Hashes(n :: Int) :: ()
+Hashes <- &{ n <= 0 } / &{ n > 0 } '#' Hashes(n - 1)
+
+# "Tokens", character and byte literals; lifetimes and loop labels.
+Char :: Pieces
+Char <- Ch<'b'? "'" !['\\\n\r\t] . "'">
+      / o:Ch<'b'? "'"> e:Sc<Escape> c:Ch<"'"> { o <> e <> c }
+      / Ot<"'" 'r#'? Ident>
+
+# "Tokens", number literals. A suffix is any name.
+Number :: Pieces
+Number <- Bn<'0' ('x' '_'* HexDigit [0-9A-Fa-f_]* / 'o' '_'* [0-7] [0-7_]* / 'b' '_'* [01] [01_]*) IdPart*>
+        / Fl<Digits ('.' Digits Exponent? / Exponent) IdPart* / Digits '.' !('.' / IdStart)>
+        / Dv<Digits IdPart*>
+Digits <- [0-9] [0-9_]*
+HexDigit <- [0-9A-Fa-f]
+Exponent <- [eE] [-+]? '_'* Digits
+# x.0.1 has two tuple indices and no float.
+TupleIndex :: Pieces
+TupleIndex <- p:Op<'.'> n:Dv<[0-9]+ !IdPart> { p <> n }
+
+# "Keywords", weak keywords: names in other places.
+Weak :: Pieces
+Weak <- Kw<'union' &(Sp IdStart)> / Kw<'safe' &(Sp ('fn' / 'static') !IdPart)> / Kw<'raw' &(Sp ('const' / 'mut') !IdPart)>
+Sp <- [ \t]+
+
+# "Identifiers", and the names of macros before a "!" ("Macros").
+Word :: Pieces
+Word <- w:$Ident { word w }
+Ident <- IdStart IdPart*
+IdStart <- [A-Za-z_\u{AA}\u{B5}\u{BA}\u{C0}-\u{1FFF}\u{3005}-\u{3007}\u{3021}-\u{3029}\u{3031}-\u{3035}\u{3041}-\u{3096}\u{309D}-\u{309F}\u{30A1}-\u{30FA}\u{30FC}-\u{FAFF}\u{10000}-\u{1EFFF}\u{20000}-\u{3FFFF}]
+IdPart <- IdStart / [0-9]
+
+# "Attributes": the strings of an attribute keep their kinds.
+Attribute :: Pieces
+Attribute <- o:At<'#' '!'? '['> xs:AttributePart* c:At<']'>? { o <> mconcat xs <> fold c }
+AttributePart :: Pieces
+AttributePart <- !']' AttributeTok
+AttributeTok :: Pieces
+AttributeTok <- Comment / String / At<Ident> / AttributeGroup / At<(!["/\[\]A-Za-z_] .)+> / At<.>
+AttributeGroup :: Pieces
+AttributeGroup <- o:At<'['> xs:AttributePart* c:At<']'>? { o <> mconcat xs <> fold c }
+
+# "Tokens", punctuation, but for the delimiters, the comma and the semicolon.
+Punctuation <- '..' [.=]? / [-+*/%!&|=<>@.:#$?~^]

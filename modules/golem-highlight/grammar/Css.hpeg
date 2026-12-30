@@ -2,12 +2,120 @@
 %import Kinds.hpeg
 
 %{
-import Data.Text (Text)
+import Data.Foldable (fold)
 import Golem.Highlight.Token
 }%
 
+# CSS Syntax Module Level 3 (https://www.w3.org/TR/css-syntax-3/), with
+# Selectors Level 4, CSS Values and Units Level 4 and CSS Nesting.
 Toks :: Pieces
 Toks <- ts:Tok* { mconcat ts }
 
 Tok :: Pieces
-Tok <- Pl<.>
+Tok <- Space / AtRule / Declaration / Selector / Op<';'> / Pl<.>
+
+# 4.3.2 Consume comments.
+Space :: Pieces
+Space <- Pl<White+> / Co<Comment>
+Comment <- '/*' (!'*/' .)* '*/'?
+White <- [ \t\n\r\u{C}]
+Skip <- White / Comment
+
+# 5.5.2 Consume an at-rule: its prelude ends at ";" or at a block.
+AtRule :: Pieces
+AtRule <- n:Im<'@' Ident> xs:Prelude* { n <> mconcat xs }
+Prelude :: Pieces
+Prelude <- Space
+         / Kw<('and' / 'not' / 'only' / 'or') !IdentPart>
+         / Url
+         / Call
+         / Condition
+         / Quoted
+         / Number
+         / Fu<'.' Ident>
+         / Pl<Ident>
+         / Op<[,>+~*&=<]>
+         / Pl<![;{}] .>
+
+# Media Queries Level 4, 2.4 Media Features: the name of a feature is written
+# like that of a property.
+Condition :: Pieces
+Condition <- o:Fu<'('> xs:Feature* c:Fu<')'>? { o <> mconcat xs <> fold c }
+Feature :: Pieces
+Feature <- n:Kw<Ident> s:Space* c:Ch<':'> vs:InBrackets* { n <> mconcat s <> c <> mconcat vs }
+         / Kw<Ident !'('>
+         / !')' p:Prelude { p }
+
+# 5.5.5 Consume a block's contents, 5.5.6 Consume a declaration: "a:b" is a
+# declaration unless a block follows it, and a custom property always is one
+# (CSS Custom Properties 2).
+Declaration :: Pieces
+Declaration <- &(Ident Skip* ':') !(!'--' BlockAhead) n:Property s:Space* c:Ch<':'> vs:Value* { n <> mconcat s <> c <> mconcat vs }
+Property :: Pieces
+Property <- Va<'--' IdentPart*> / Kw<Ident>
+BlockAhead :: ()
+BlockAhead <- '{' / Comment BlockAhead / StringText BlockAhead / ![;{}"'] !'/*' . BlockAhead
+
+# The component values of a declaration (5.5.8). CSS Values 4: 4 Textual Data
+# Types (the keywords), 10 Mathematical Expressions (the operators). CSS Color
+# 4, 5.2: the hexadecimal notations. 4.3.14 Consume a unicode-range token.
+Value :: Pieces
+Value <- Space
+       / At<'!' Skip* 'important' !IdentPart>
+       / Url
+       / Dv<[uU] '+' [0-9a-fA-F?]+ ('-' [0-9a-fA-F]+)?>
+       / Call
+       / o:Fu<'('> xs:InBrackets* c:Fu<')'>? { o <> mconcat xs <> fold c }
+       / Cn<'#' IdentPart+>
+       / Number
+       / Va<'--' IdentPart*>
+       / Cn<Ident>
+       / Quoted
+       / Op<[-+*/,<>=]>
+       / Pl<![;{}] .>
+InBrackets :: Pieces
+InBrackets <- !')' v:Value { v }
+
+# 4.3.4 Consume an ident-like token, 4.3.6 Consume a url token.
+Call :: Pieces
+Call <- o:Fu<Ident '('> xs:InBrackets* c:Fu<')'>? { o <> mconcat xs <> fold c }
+Url :: Pieces
+Url <- o:Fu<[uU] [rR] [lL] '(' !(White* ["'])> s:Pl<White+>? u:St<(![)\n] .)+>? c:Fu<')'>? { o <> fold s <> fold u <> fold c }
+
+# Selectors 4: 5 Elemental Selectors, 6 Attribute Selectors, 6.6 Class
+# Selectors, 6.7 ID Selectors, 3.5 Pseudo-classes, 3.6 Pseudo-elements, 14
+# Combinators, and "&" (CSS Nesting 1, 4 Nesting Selector).
+Selector :: Pieces
+Selector <- o:In<':' ':'? Ident '('> xs:InPseudo* c:In<')'>? { o <> mconcat xs <> fold c }
+          / In<':' ':'? Ident>
+          / Pp<'#' IdentPart+>
+          / Number
+          / Fu<'.' Ident>
+          / o:Ex<'['> s:Space* n:At<([*]? '|')? Ident>? xs:InAttribute* c:Ex<']'>? { o <> mconcat s <> fold n <> mconcat xs <> fold c }
+          / Pl<Ident>
+          / Quoted
+          / Op<[>+~*|,&]>
+InPseudo :: Pieces
+InPseudo <- Space / Selector / Pl<![;{})] .>
+InAttribute :: Pieces
+InAttribute <- Space / Op<[~|^$*]? '='> / Quoted / St<Ident> / Pl<![\]{}] .>
+
+# 4.3.3 Consume a numeric token, 4.3.13 Consume a number: a number with "." or
+# an exponent is not an integer. The unit of a dimension follows it.
+Number :: Pieces
+Number <- n:(Fl<[-+]? ([0-9]* '.' [0-9]+ Exponent? / [0-9]+ Exponent)> / Dv<[-+]? [0-9]+>) u:Dt<'%' / Ident>? { n <> fold u }
+Exponent <- [eE] [-+]? [0-9]+
+
+# 4.3.5 Consume a string token: it ends at the end of the line if it is not
+# closed. 4.3.7 Consume an escaped code point.
+Quoted :: Pieces
+Quoted <- o:St<'"'> xs:(St<(![\\"\n] .)+> / Sc<Escape / '\\' '\n'?>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+        / o:St<"'"> xs:(St<(![\\'\n] .)+> / Sc<Escape / '\\' '\n'?>)* c:St<"'">? { o <> mconcat xs <> fold c }
+StringText <- '"' (![\\"\n] . / '\\' .)* '"'? / "'" (![\\'\n] . / '\\' .)* "'"?
+Escape <- '\\' (Hex Hex? Hex? Hex? Hex? Hex? White? / ![\n] .)
+Hex <- [0-9a-fA-F]
+
+# 4.3.8, 4.3.9 and 4.3.12: escapes, ident sequences and names.
+Ident <- '--' IdentPart* / '-'? IdentStart IdentPart*
+IdentStart <- [a-zA-Z_\u{80}-\u{10FFFF}] / Escape
+IdentPart <- IdentStart / [0-9\-]
