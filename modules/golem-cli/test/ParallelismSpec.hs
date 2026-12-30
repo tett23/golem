@@ -3,7 +3,7 @@ parallelism of a stage and of the values it went through (root ADR 0831).
 -}
 module ParallelismSpec (parallelismTests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, replicateM)
 import Data.Aeson qualified as J
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Lazy.Char8 qualified as BLC
@@ -54,11 +54,14 @@ parallelismTests =
       testCase "root ADR 0831 I2: a time that is not told or goes back is null" $ do
         let gc e c = Just (RtsStatsSnapshot 0 0 0 c e)
         told <- trRoot <$> oneSpan (0, 10) (0, 10) (Just 3, Just 9) (gc 2 5, gc 6 25)
-        (tsRunnableNs told, tsGc told) @?= (Just 6, Just (GcTime 4 20))
+        (tsRunnableNs told, tsGc told) @?= (Just 6, GcTime (Just 4) (Just 20))
         back <- trRoot <$> oneSpan (0, 10) (0, 10) (Just 9, Just 3) (gc 6 25, gc 2 5)
-        (tsRunnableNs back, tsGc back) @?= (Nothing, Nothing)
+        (tsRunnableNs back, tsGc back) @?= (Nothing, GcTime Nothing Nothing)
+        -- the one that goes back leaves the other
+        cpuBack <- trRoot <$> oneSpan (0, 10) (0, 10) (Just 3, Just 9) (gc 2 25, gc 6 5)
+        (tsRunnableNs cpuBack, tsGc cpuBack) @?= (Just 6, GcTime (Just 4) Nothing)
         silent <- trRoot <$> oneSpan (0, 10) (0, 10) (Nothing, Nothing) (Nothing, Nothing)
-        (tsRunnableNs silent, tsGc silent) @?= (Nothing, Nothing),
+        (tsRunnableNs silent, tsGc silent) @?= (Nothing, GcTime Nothing Nothing),
       testCase "root ADR 0831 I3: nothing is read or counted without the detail" $
         withProjectOf (`writeProject` twoRoundBody) $ \root -> do
           -- the clock of the phases alone fails when the threads are read or a count is evaluated
@@ -113,9 +116,11 @@ parallelismTests =
           check json,
       testCase "root ADR 0831 A1: the report of the command tells the garbage collector and the threads" $
         withProjectOf (`writeProject` plainBody) $ \root -> do
-          json <- detailedReport root ["--target", "pdf"] ExitSuccess
-          forM_ ["gcElapsedNs", "gcCpuNs"] $ \key -> assertBool (show key) (isNumber (field key json))
-          assertEqual "runnableNs" (os `elem` ["darwin", "linux"]) (isNumber (field "runnableNs" json))
+          -- a time that goes back is null (I2), so one of a few builds has to tell each
+          reports <- replicateM 3 (detailedReport root ["--target", "pdf"] ExitSuccess)
+          let tells key = any (isNumber . field key) reports
+          forM_ ["gcElapsedNs", "gcCpuNs"] $ \key -> assertBool (show key) (tells key)
+          assertEqual "runnableNs" (os `elem` ["darwin", "linux"]) (tells "runnableNs")
     ]
   where
     isNumber = \case

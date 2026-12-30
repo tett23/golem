@@ -129,8 +129,8 @@ data CpuTime = CpuTime
 of a process whose RTS keeps its statistics (root ADR 0831).
 -}
 data GcTime = GcTime
-  { gtElapsedNs :: !Word64,
-    gtCpuNs :: !Word64
+  { gtElapsedNs :: !(Maybe Word64),
+    gtCpuNs :: !(Maybe Word64)
   }
   deriving stock (Eq, Show)
 
@@ -145,7 +145,7 @@ data TimingsSpan = TimingsSpan
     and those waiting for one, added up; Nothing where the system does not
     tell it (root ADR 0831)
     -} tsRunnableNs :: !(Maybe Word64),
-    tsGc :: !(Maybe GcTime),
+    tsGc :: !GcTime,
     -- | the values the stage was given and made (root ADR 0831)
     tsIr :: ![IrCount],
     tsChildren :: ![TimingsSpan]
@@ -213,7 +213,7 @@ data ActiveFrame = ActiveFrame
     afStartNs :: !Word64,
     afStartCpuNs :: !(Maybe Word64),
     afStartRunnableNs :: !(Maybe Word64),
-    afStartGc :: !(Maybe GcTime),
+    afStartGc :: !GcTime,
     afChildren :: !(IORef [(Int, TimingsSpan)])
   }
 
@@ -376,6 +376,7 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
           let children = map snd childrenPairs
               childSum = sum (map tsElapsedNs children)
               childCpuSum = sum [ctNs c | Just c <- map tsCpu children]
+              gcSince time = join (since <$> time (afStartGc me) <*> time gc1)
               place sp = case parent of
                 Just p -> do
                   dup <- atomicModifyIORef' (afChildren p) $ \xs ->
@@ -400,10 +401,8 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
                       tsSelfNs = elapsed - childSum,
                       tsCpu = (\c -> CpuTime {ctNs = c, ctSelfNs = c - childCpuSum}) <$> cpu,
                       tsRunnableNs = join (since <$> afStartRunnableNs me <*> runnable1),
-                      tsGc = do
-                        before <- afStartGc me
-                        after <- gc1
-                        GcTime <$> since (gtElapsedNs before) (gtElapsedNs after) <*> since (gtCpuNs before) (gtCpuNs after),
+                      -- each on its own: the RTS may take back the one and not the other
+                      tsGc = GcTime {gtElapsedNs = gcSince gtElapsedNs, gtCpuNs = gcSince gtCpuNs},
                       tsIr = [],
                       tsChildren = children
                     }
@@ -416,8 +415,9 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
       PhasesOnly -> pure Nothing
       WithStages -> tcRunnableNs (tsClock session)
     readGc = case tsDetail session of
-      PhasesOnly -> pure Nothing
-      WithStages -> fmap (\s -> GcTime (fromIntegral (max 0 (rssGcElapsedNs s))) (fromIntegral (max 0 (rssGcCpuNs s)))) <$> tcRts (tsClock session)
+      PhasesOnly -> pure (GcTime Nothing Nothing)
+      WithStages -> (\rts -> GcTime (told . rssGcElapsedNs <$> rts) (told . rssGcCpuNs <$> rts)) <$> tcRts (tsClock session)
+    told = fromIntegral . max 0
     -- the system and the RTS may take back a little of what they told: such a span has no value
     since before after = if after >= before then Just (after - before) else Nothing
 
@@ -538,8 +538,8 @@ encodeTimingsReport r =
       [ ("cpuNs", B.word64Dec (ctNs c)),
         ("selfCpuNs", B.word64Dec (ctSelfNs c)),
         ("runnableNs", orNull B.word64Dec (tsRunnableNs sp)),
-        ("gcElapsedNs", orNull (B.word64Dec . gtElapsedNs) (tsGc sp)),
-        ("gcCpuNs", orNull (B.word64Dec . gtCpuNs) (tsGc sp)),
+        ("gcElapsedNs", orNull B.word64Dec (gtElapsedNs (tsGc sp))),
+        ("gcCpuNs", orNull B.word64Dec (gtCpuNs (tsGc sp))),
         ("parallelism", perElapsed (Just (ctNs c))),
         ("runnableParallelism", perElapsed (tsRunnableNs sp)),
         ("ir", jsonArr (map encodeCount (tsIr sp)))
