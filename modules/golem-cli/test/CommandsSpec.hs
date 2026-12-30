@@ -573,7 +573,10 @@ namedPlanTests =
           forM_ [["pdf:bunko"], ["html", "pdf", "pdf:bunko"]] $ \chosen ->
             assertNoPlan project chosen "G08132",
       testCase "root_adr0775_i3_broken_setting: a named PDF that cannot be made stops the others before the plan" $
-        namedFixture $ \project _ ->
+        namedFixture $ \project _ -> do
+          -- PDF/A needs the output intent, which the template for print has (root ADR 0829)
+          style <- readUtf8 (project </> "style.toml")
+          writeUtf8 (project </> "style.toml") (unlines (filter (not . ("intent =" `isPrefixOf`)) (lines style)))
           forM_ [["pdf:bunko", "pdf:broken"], ["pdf", "pdf:broken"]] $ \chosen ->
             assertNoPlan project chosen "G03113",
       posixCase "root_adr0775_i5_every_item: ktav is asked about every item of the plan" $
