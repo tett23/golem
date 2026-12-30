@@ -5,6 +5,12 @@
 #
 #   licenses.sh PLAN_JSON OUT TAG
 #   licenses.sh --wasm PLAN_JSON OUT TAG
+#   licenses.sh [--wasm] --terms PLAN_JSON
+#
+# The license field of every package that exe:golem links has to be a term
+# of ALLOWED below, or such terms joined by AND (root ADR 0856): another
+# one, or none, is an error that names the package. --terms checks that
+# alone, for CI, and needs jq and the package databases only.
 #
 # --wasm writes them for the archive of golem.wasm (docs/adr/0199,
 # docs/adr/0202): the packages that exe:golem-wasm of golem-wasm depends on
@@ -13,10 +19,8 @@
 # wasi-libc, libc++, libc++abi, compiler-rt and libffi-wasm of the
 # toolchain of scripts/fetch-ghc-wasm.sh, whose wasi-sdk must be the one
 # of licenses/wasi-sdk/VERSION). A package of a source-repository-package
-# (cborg) gets a file SOURCE with its repository, commit and subdirectory;
-# a package patched by scripts/fetch-wasm-packages.sh (skylighting,
-# skylighting-core) gets its patch and a file SOURCE with the archive of
-# Hackage. No link map, no Alpine package, no wasmtime: LINK_MAP is not
+# (cborg) gets a file SOURCE with its repository, commit and subdirectory.
+# No link map, no Alpine package, no wasmtime: LINK_MAP is not
 # read, and GHC_DOCDIR and GMP_VERSION are required. system-cxx-std-lib,
 # the virtual package of GHC without code, gets no haskell/ directory: its
 # license is that of libc++ and libc++abi in wasi-sdk/llvm/
@@ -59,6 +63,9 @@
 #   EMET_ROOT         the prepared directory of emet for this target, made with
 #                     GOLEM_EMET_LICENSES=1 (default: fetch-emet.sh --path)
 #   LINK_MAP          the link map of golem (required)
+#   PACKAGE_DBS       the directories of the .conf files of the installed
+#                     packages, separated by colons (default: that of GHC, and
+#                     those of the store of cabal)
 #   CABAL_PACKAGES    the Hackage package cache (default: from cabal path)
 #   GHC_VERSION       default 9.10.3 (with --wasm, the version of the wasm GHC)
 #   SOURCE_REPOS      where cabal checked out the source-repository-packages
@@ -94,8 +101,14 @@ if [ "${1-}" = --wasm ]; then
   WASM=true
   shift
 fi
+TERMS=false
+if [ "${1-}" = --terms ]; then
+  TERMS=true
+  shift
+  set -- "$@" '' ''
+fi
 [ $# -eq 3 ] || {
-  echo "usage: licenses.sh [--wasm] PLAN_JSON OUT TAG" >&2
+  echo "usage: licenses.sh [--wasm] PLAN_JSON OUT TAG, licenses.sh [--wasm] --terms PLAN_JSON" >&2
   exit 2
 }
 PLAN=$1
@@ -104,12 +117,12 @@ TAG=$3
 [ -f "$PLAN" ] || fail "no such file: $PLAN"
 command -v jq >/dev/null 2>&1 || fail "jq is needed"
 if [ "$WASM" = true ]; then
-  [ -n "${GHC_DOCDIR:-}" ] || fail "GHC_DOCDIR (share/doc of the wasm GHC) is needed with --wasm"
-  [ -n "${GMP_VERSION:-}" ] || fail "GMP_VERSION (the GMP of the wasm GHC) is needed with --wasm"
+  [ -n "${GHC_DOCDIR:-}" ] || [ "$TERMS" = true ] || fail "GHC_DOCDIR (share/doc of the wasm GHC) is needed with --wasm"
+  [ -n "${GMP_VERSION:-}" ] || [ "$TERMS" = true ] || fail "GMP_VERSION (the GMP of the wasm GHC) is needed with --wasm"
   ROOT_PKG=golem-wasm ROOT_COMP=exe:golem-wasm WHAT=golem.wasm LINKS=golem.wasm
 else
-  [ -n "${LINK_MAP:-}" ] || fail "LINK_MAP (the link map of golem) is needed"
-  [ -f "$LINK_MAP" ] || fail "no such file: $LINK_MAP"
+  [ -n "${LINK_MAP:-}" ] || [ "$TERMS" = true ] || fail "LINK_MAP (the link map of golem) is needed"
+  [ -f "${LINK_MAP:-}" ] || [ "$TERMS" = true ] || fail "no such file: $LINK_MAP"
   ROOT_PKG=golem-cli ROOT_COMP=exe:golem WHAT="The golem executable" LINKS="This executable"
 fi
 SOURCE_REPOS=${SOURCE_REPOS:-$ROOT/dist-newstyle/src}
@@ -125,48 +138,38 @@ if [ -z "${CABAL_PACKAGES:-}" ]; then
     CABAL_PACKAGES=${XDG_CACHE_HOME:-$HOME/.cache}/cabal/packages/hackage.haskell.org
   fi
 fi
-if [ "$WASM" = false ] && { [ -z "${GHC_DOCDIR:-}" ] || [ -z "${GHC_LIBDIR:-}" ]; }; then
+if [ "$WASM" = false ] && { [ -z "${GHC_DOCDIR:-}" ] || [ -z "${GHC_LIBDIR:-}" ]; } && { [ "$TERMS" = false ] || [ -z "${PACKAGE_DBS:-}" ]; }; then
   if command -v "ghc-$GHC_VERSION" >/dev/null 2>&1; then GHC=ghc-$GHC_VERSION; else GHC=ghc; fi
   GHC_LIBDIR=${GHC_LIBDIR:-$("$GHC" --print-libdir)}
 fi
 export GHC_LIBDIR=${GHC_LIBDIR:-}
-if [ -z "${GHC_DOCDIR:-}" ]; then
-  LIBDIR=$GHC_LIBDIR
-  for d in "$LIBDIR"/../../../share/doc/*-ghc-"$GHC_VERSION" "$LIBDIR"/../../share/doc/*-ghc-"$GHC_VERSION" "$LIBDIR"/../share/doc/*-ghc-"$GHC_VERSION"; do
-    if [ -d "$d" ]; then
-      GHC_DOCDIR=$d
-      break
-    fi
-  done
-  [ -n "${GHC_DOCDIR:-}" ] || fail "share/doc of GHC $GHC_VERSION is not found from $LIBDIR (set GHC_DOCDIR)"
+if [ "$TERMS" = false ]; then
+  if [ -z "${GHC_DOCDIR:-}" ]; then
+    LIBDIR=$GHC_LIBDIR
+    for d in "$LIBDIR"/../../../share/doc/*-ghc-"$GHC_VERSION" "$LIBDIR"/../../share/doc/*-ghc-"$GHC_VERSION" "$LIBDIR"/../share/doc/*-ghc-"$GHC_VERSION"; do
+      if [ -d "$d" ]; then
+        GHC_DOCDIR=$d
+        break
+      fi
+    done
+    [ -n "${GHC_DOCDIR:-}" ] || fail "share/doc of GHC $GHC_VERSION is not found from $LIBDIR (set GHC_DOCDIR)"
+  fi
+  [ -n "${GMP_SOURCE:-}" ] && [ -f "$GMP_SOURCE" ] || fail "GMP_SOURCE (the GMP source archive) is needed"
+  GMP_VERSION=${GMP_VERSION:-$(GHC_VERSION=$GHC_VERSION sh "$HERE/gmp-version.sh")}
 fi
-[ -n "${GMP_SOURCE:-}" ] && [ -f "$GMP_SOURCE" ] || fail "GMP_SOURCE (the GMP source archive) is needed"
-GMP_VERSION=${GMP_VERSION:-$(GHC_VERSION=$GHC_VERSION sh "$HERE/gmp-version.sh")}
 
 # the license files at the top of a directory or an archive listing
 # (case-insensitive)
 LICENSE_RE='^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE)([._-][^/]*)?$'
 
-rm -rf "${OUT:?}"
-mkdir -p "$OUT"
 TMP=$(mktemp -d)
 trap 'rm -rf "${TMP:?}"' EXIT
 MISSING=
 
-# the components of the link map (docs/adr/0007); golem.wasm has no link
-# map, and its components are fixed (docs/adr/0199)
-if [ "$WASM" = true ]; then
-  printf 'haskell\nghc\n' >"$TMP/components"
-  : >"$TMP/apk"
-else
-  sh "$HERE/link-components.sh" "$LINK_MAP" >"$TMP/components" || fail "cannot map $LINK_MAP to the components"
-  sh "$HERE/link-components.sh" "$LINK_MAP" --apk >"$TMP/apk" || fail "cannot map $LINK_MAP to the Alpine packages"
-fi
-has() { cut -f1 "$TMP/components" | grep -qxF "$1"; }
-
 # One line per package that exe:golem (exe:golem-wasm) depends on, directly
 # or not: type<TAB>source type<TAB>name<TAB>version<TAB>repository<TAB>
-# commit<TAB>subdirectory of a source-repository-package. The closure follows the
+# commit<TAB>subdirectory of a source-repository-package<TAB>its id in the
+# plan. The closure follows the
 # libraries (depends, and the depends of the lib components), not the
 # build tools (exe-depends) nor Setup.hs (setup).
 jq -r --arg pkg "$ROOT_PKG" --arg comp "$ROOT_COMP" '
@@ -179,11 +182,86 @@ jq -r --arg pkg "$ROOT_PKG" --arg comp "$ROOT_COMP" '
   | fix(. + [.[] | $by[.] // empty | deps[]] | unique)
   | [.[] | $by[.] // empty | select((."pkg-name" | startswith("golem-")) | not)
      | [.type, (."pkg-src".type // "-"), ."pkg-name", ."pkg-version",
-        (."pkg-src"."source-repo".location // "-"), (."pkg-src"."source-repo".tag // "-"), (."pkg-src"."source-repo".subdir // "-")] | @tsv]
+        (."pkg-src"."source-repo".location // "-"), (."pkg-src"."source-repo".tag // "-"), (."pkg-src"."source-repo".subdir // "-"), .id] | @tsv]
   | unique[]' "$PLAN" >"$TMP/packages" || fail "cannot read the dependencies of $ROOT_COMP from $PLAN"
+
+# The terms of the licenses of the packages that golem may link (root ADR
+# 0856): those that ask for no more than their text, and MPL-2.0, which
+# asks where the source is (the file SOURCE below).
+ALLOWED='MIT BSD-2-Clause BSD-3-Clause ISC Zlib Apache-2.0 MPL-2.0'
+
+# where the installed packages say their licenses
+if [ -z "${PACKAGE_DBS:-}" ]; then
+  if [ "$WASM" = true ]; then PACKAGE_DBS=${GHC_DOCDIR:-}/../../package.conf.d; else PACKAGE_DBS=$GHC_LIBDIR/package.conf.d; fi
+  STORE=$(cabal path --store-dir 2>/dev/null || true)
+  for d in "${STORE:-$HOME/.cabal/store}/ghc-$GHC_VERSION"*/package.db; do
+    [ ! -d "$d" ] || PACKAGE_DBS=$PACKAGE_DBS:$d
+  done
+fi
+
+# license_field: the value of the field license of a .conf or .cabal file, on its line or the next
+license_field() {
+  awk 'found { sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, ""); print; exit }
+    tolower($0) ~ /^[ \t]*license[ \t]*:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); if ($0 != "") { print; exit } found = 1 }'
+}
+
+# license_of TYPE SOURCE NAME VERSION ID: as the package is installed, else in the .cabal file of its source
+license_of() {
+  term=$(printf '%s\n' "$PACKAGE_DBS" | tr ':' '\n' | while read -r db; do
+    if [ -f "$db/$5.conf" ]; then
+      license_field <"$db/$5.conf"
+      break
+    fi
+  done)
+  if [ -z "$term" ] && [ "$1/$2" = configured/repo-tar ] && [ -f "$CABAL_PACKAGES/$3/$4/$3-$4.tar.gz" ]; then
+    term=$(tar -xzOf "$CABAL_PACKAGES/$3/$4/$3-$4.tar.gz" "$3-$4/$3.cabal" | license_field)
+  fi
+  if [ -z "$term" ] && [ "$1/$2" = configured/source-repo ]; then
+    for c in "$SOURCE_REPOS"/*/packages/"$3/$3.cabal" "$SOURCE_REPOS"/*/"$3.cabal" "$SOURCE_REPOS"/*/"$3/$3.cabal"; do
+      if [ -f "$c" ]; then
+        term=$(license_field <"$c")
+        break
+      fi
+    done
+  fi
+  printf '%s\n' "$term"
+}
+
+# allowed LICENSE: whether each of its terms, joined by AND, is one of ALLOWED
+allowed() {
+  [ -n "$1" ] || return 1
+  printf '%s\n' "$1" | awk -v allowed="$ALLOWED" '
+    BEGIN { n = split(allowed, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1; ok["BSD2"] = 1; ok["BSD3"] = 1 }
+    { m = split($0, t, /[ \t]+AND[ \t]+/); for (i = 1; i <= m; i++) if (!(t[i] in ok)) exit 1 }'
+}
+
+REFUSED=
+while IFS='	' read -r type src name version location commit subdir id; do
+  term=$(license_of "$type" "$src" "$name" "$version" "$id")
+  printf '%s-%s\t%s\n' "$name" "$version" "$term" >>"$TMP/terms"
+  allowed "$term" || REFUSED="$REFUSED
+  $name-$version: ${term:-no license field is found}"
+done <"$TMP/packages"
+[ -z "$REFUSED" ] || fail "$ROOT_COMP links packages whose licenses are not allowed (root ADR 0856):$REFUSED"
+[ "$TERMS" = false ] || exit 0
+
+rm -rf "${OUT:?}"
+mkdir -p "$OUT"
+
+# the components of the link map (docs/adr/0007); golem.wasm has no link
+# map, and its components are fixed (docs/adr/0199)
+if [ "$WASM" = true ]; then
+  printf 'haskell\nghc\n' >"$TMP/components"
+  : >"$TMP/apk"
+else
+  sh "$HERE/link-components.sh" "$LINK_MAP" >"$TMP/components" || fail "cannot map $LINK_MAP to the components"
+  sh "$HERE/link-components.sh" "$LINK_MAP" --apk >"$TMP/apk" || fail "cannot map $LINK_MAP to the Alpine packages"
+fi
+has() { cut -f1 "$TMP/components" | grep -qxF "$1"; }
+
 if has haskell; then mkdir -p "$OUT/haskell"; else : >"$TMP/packages"; fi
 
-while IFS='	' read -r type src name version location commit subdir; do
+while IFS='	' read -r type src name version location commit subdir id; do
   dest=$OUT/haskell/$name-$version
   case "$type/$src" in
     pre-existing/*)
@@ -231,6 +309,10 @@ while IFS='	' read -r type src name version location commit subdir; do
         tar -xzf "$archive" -C "$TMP/x" "$name-$version/$f"
         cp "$TMP/x/$name-$version/$f" "$dest/"
       done
+      # MPL-2.0 asks to say where the source is (root ADR 0856)
+      if awk -F '\t' -v p="$name-$version" '$1 == p && $2 ~ /MPL-2\.0/ { found = 1 } END { exit !found }' "$TMP/terms"; then
+        printf 'https://hackage.haskell.org/package/%s/%s.tar.gz\n' "$name-$version" "$name-$version" >"$dest/SOURCE"
+      fi
       ;;
     configured/source-repo)
       found=
@@ -251,31 +333,6 @@ while IFS='	' read -r type src name version location commit subdir; do
       if [ -n "$found" ] && [ "$WASM" = true ]; then
         printf 'the source-repository-package of cabal.project.wasm:\n  repository: %s\n  commit: %s\n  subdirectory: %s\n' "$location" "$commit" "$subdir" >"$dest/SOURCE"
       fi
-      ;;
-    configured/local)
-      # the packages of Hackage that scripts/fetch-wasm-packages.sh patched
-      # (docs/adr/0202): their license, the patch and where the archive is
-      pdir=$ROOT/third_party/wasm-packages/$name-$version
-      patch=$ROOT/scripts/wasm/patches/$name-$version.patch
-      if [ "$WASM" = false ] || [ ! -d "$pdir" ] || [ ! -f "$patch" ]; then
-        MISSING="$MISSING $name-$version"
-        continue
-      fi
-      found=
-      for f in "$pdir"/*; do
-        [ -f "$f" ] || continue
-        if basename "$f" | grep -Eiq "$LICENSE_RE"; then
-          mkdir -p "$dest"
-          cp "$f" "$dest/"
-          found=1
-        fi
-      done
-      if [ -z "$found" ]; then
-        MISSING="$MISSING $name-$version"
-        continue
-      fi
-      cp "$patch" "$dest/"
-      printf 'https://hackage.haskell.org/package/%s/%s.tar.gz of Hackage, with %s applied\n(scripts/fetch-wasm-packages.sh of %s)\n' "$name-$version" "$name-$version" "$name-$version.patch" "$REPO_URL" >"$dest/SOURCE"
       ;;
     *)
       MISSING="$MISSING $name-$version"
@@ -500,8 +557,8 @@ done
     line wasi-sdk/libffi-wasm/ 'libffi-wasm, which the wasm GHC links'
   fi
   if ls "$OUT"/haskell/*/SOURCE >/dev/null 2>&1; then
-    line 'haskell/<package>/SOURCE' 'where a package that is not a release of Hackage'
-    line '' 'comes from, with the patch applied to it'
+    line 'haskell/<package>/SOURCE' 'where the source of a package is, for a license that'
+    line '' 'asks for it and for a package of no release of Hackage'
   fi
   line gmp/ 'GNU MP (GMP)'
   if ls -d "$OUT"/haskell/zlib-clib-* >/dev/null 2>&1; then line 'haskell/zlib-clib-*/' 'zlib, through the zlib-clib package'; fi

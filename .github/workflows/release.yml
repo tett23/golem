@@ -302,13 +302,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/ghc-wasm
-          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze', 'scripts/fetch-wasm-packages.sh', 'scripts/wasm/patches/*') }}
+          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}
           restore-keys: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-
       - name: The wasm toolchain (docs/adr/0199)
         run: timeout -k 10 900 sh scripts/fetch-ghc-wasm.sh
-      - name: skylighting 0.15 patched (docs/adr/0202)
-        timeout-minutes: 10
-        run: sh scripts/fetch-wasm-packages.sh
       - name: The versions of Hackage are those of cabal.project.freeze (docs/adr/0199)
         run: sh scripts/ci/wasm-freeze.sh
       - if: steps.ghcwasm.outputs.cache-hit != 'true'

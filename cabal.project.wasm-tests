@@ -21,10 +21,3 @@ packages:
   modules/golem-doc-gen
 
 tests: True
-
--- the suites of the golem packages only (docs/adr/0293 A1)
-package skylighting-core
-  tests: False
-
-package skylighting
-  tests: False

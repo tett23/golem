@@ -2767,7 +2767,7 @@ if [ -n "$DL_AT" ] && [ -n "$WT_AT" ] && [ "$DL_AT" -lt "$WT_AT" ]; then ok; els
 if printf '%s\n' "$BJ" | grep -qF 'uses: actions/cache/save@'; then ng "ci.yml: no runner of build saves a cache (root ADR 0416)"; else ok; fi
 # the steps that fetch have a timeout-minutes, and no timeout of 300
 # seconds around them
-for f in scripts/fetch-wasmtime.sh scripts/ci/fetch-hlint.sh scripts/visual/fetch-shem.sh tools/editors/fetch-nvim.sh tools/editors/helix/test.sh scripts/fetch-wasm-packages.sh; do
+for f in scripts/fetch-wasmtime.sh scripts/ci/fetch-hlint.sh scripts/visual/fetch-shem.sh tools/editors/fetch-nvim.sh tools/editors/helix/test.sh; do
   STEP=$(awk -v s="$f" '/^      - /{ if (found) exit; s0 = "" } { s0 = s0 $0 "\n" } index($0, s) && /run: / { found = 1 } END { if (found) printf "%s", s0 }' "$CI_YML")
   if printf '%s\n' "$STEP" | grep -Eq '^        timeout-minutes: [0-9]+$' && ! printf '%s\n' "$STEP" | grep -q 'timeout -k 10 300'; then ok; else
     ng "ci.yml: the step that runs $f has a timeout-minutes, and no timeout -k 10 300 (docs/adr/0243)"
@@ -2776,7 +2776,7 @@ done
 # so do the steps of browser.yml and release.yml; the fetch that runs in
 # the background, epubcheck, is wrapped in 600 seconds, more than the worst
 # time of the retries of fetch-url.sh (docs/adr/0259, decision 4)
-for wf_f in "browser.yml scripts/browser/fetch-chromium.sh" "browser.yml scripts/wasm/fetch-deno.sh" "browser.yml scripts/fetch-wasmtime.sh" "release.yml scripts/fetch-wasm-packages.sh"; do
+for wf_f in "browser.yml scripts/browser/fetch-chromium.sh" "browser.yml scripts/wasm/fetch-deno.sh" "browser.yml scripts/fetch-wasmtime.sh"; do
   set -- $wf_f
   STEP=$(awk -v s="$2" '/^      - /{ if (found) exit; s0 = "" } { s0 = s0 $0 "\n" } index($0, s) && /(run: |^ +timeout |^ +sh )/ { found = 1 } END { if (found) printf "%s", s0 }' "$WORKFLOWS/$1")
   if printf '%s\n' "$STEP" | grep -Eq '^        timeout-minutes: [0-9]+$' && ! printf '%s\n' "$STEP" | grep -q 'timeout -k 10 300' &&
@@ -4423,7 +4423,7 @@ fi
 # (docs/adr/0293 A1, root ADR 0415 I1): wasm is every suite of the golem
 # packages that the packages: of cabal.project.wasm, next to MODULES,
 # lists, and golem-test-support-test, and no other
-printf 'packages:\n  modules/golem-pdf\n  modules/other-dir\n  third_party/wasm-packages/skylighting-0.15\n\ntests: False\n\npackage golem-driver\n  flags: -plugins\n' >"$WORK/cabal.project.wasm"
+printf 'packages:\n  modules/golem-pdf\n  modules/other-dir\n  third_party/other-package\n\ntests: False\n\npackage golem-driver\n  flags: -plugins\n' >"$WORK/cabal.project.wasm"
 run test_suites wasm "$TS"
 expect "root ADR 0415 I1: test-suites: wasm has the suites of the golem packages of cabal.project.wasm and golem-test-support-test" 0 "golem-pdf:test:golem-pdf-test
 golem-renamed:test:renamed-test
@@ -4799,6 +4799,43 @@ docdeps "not JSON" 2 "$WORK/bad.json"
 run doc_deps
 expect "doc-deps: no argument" 2
 
+# ---------------------------------------------------------------- negated-classes.sh
+# (root ADR 0856 I10): peg-hs reads [^x] as the character ^ or x
+
+NC=$WORK/negated.hpeg
+: >"$WORK/in"
+printf '%s\n' "%%library Kinds" "# no [^x] here" "A <- '[^' / \"[^\" / [a^] / [\\^] / (![x] .) / \\[^" "Fl<p> <- t:\$p { Float' t }" >"$NC"
+run sh "$HERE/negated-classes.sh" "$NC"
+expect "root ADR 0856 I10: a literal, a comment, an escape and a class with ^ after its start pass" 0 ""
+for c in 'A <- [^"]' "A <- '\"' [^x]* '\"'" "Ch' <- Float' [^x]" 'A <- [a] [^\]]'; do
+  printf '%s\n' "$c" >"$NC"
+  run sh "$HERE/negated-classes.sh" "$NC"
+  if [ "$CODE" = 1 ] && grep -qF "$NC:1: $c" "$WORK/err"; then ok; else ng "root ADR 0856 I10: $c fails, with its place (exit code $CODE)"; fi
+done
+run sh "$HERE/negated-classes.sh" "$HERE"/../../modules/golem-highlight/grammar/*.hpeg
+expect "root ADR 0856 I10: no grammar of golem-highlight has a negated class" 0 ""
+# gen-parser.sh stops before peg-hs runs
+GP=$WORK/gen-parser
+mkdir -p "$GP/scripts/ci" "$GP/modules/golem-highlight/grammar"
+cp "$HERE/../gen-parser.sh" "$GP/scripts/"
+cp "$HERE/negated-classes.sh" "$GP/scripts/ci/"
+printf 'A <- [^x]\n' >"$GP/modules/golem-highlight/grammar/Bad.hpeg"
+run env CABAL=false sh "$GP/scripts/gen-parser.sh"
+if [ "$CODE" = 1 ] && grep -q 'Bad.hpeg:1' "$WORK/err"; then ok; else ng "root ADR 0856 I10: gen-parser.sh writes no parser of a grammar with a negated class"; fi
+
+# ---------------------------------------------------------------- highlight-size.sh
+# (root ADR 0856 A7)
+
+HS=$WORK/highlight-size
+mkdir -p "$HS/build/x/golem-highlight-0.1.0/build" "$HS/empty/build"
+: >"$HS/build/x/golem-highlight-0.1.0/build/libHSgolem-highlight-0.1.0-inplace.a"
+printf '#!/bin/sh\nprintf "   text\\t   data\\t    bss\\t    dec\\t    hex\\tfilename\\n1000000\\t200000\\t34567\\t1234567\\t12d687\\ta.o\\n1\\t1\\t1\\t2000000\\t3\\tb.o\\n"\n' >"$HS/size"
+chmod +x "$HS/size"
+run env SIZE="$HS/size" sh "$HERE/highlight-size.sh" "$HS"
+expect "root ADR 0856 A7: the sum of dec over the objects, in MB" 0 3.23
+run sh "$HERE/highlight-size.sh" "$HS/empty"
+expect "root ADR 0856 A7: no library fails" 1 ""
+
 # ---------------------------------------------------------------- color-deps.sh
 # The plan must contain exactly one local golem-color library, with base alone
 # as its direct dependency (root ADR 0474 I6).
@@ -4829,7 +4866,7 @@ expect "root ADR 0474 I6: duplicate library fails" 1 ""
 WF_DATA=$HERE/testdata/wasm-freeze
 : >"$WORK/in"
 run sh "$HERE/wasm-freeze.sh" "$WF_DATA/native.freeze" "$WF_DATA/wasm.freeze"
-expect "wasm-freeze: the packages of both files have the same versions; cborg, skylighting, skylighting-core and the boot packages are not compared" 0
+expect "wasm-freeze: the packages of both files have the same versions; cborg and the boot packages are not compared" 0
 run sh "$HERE/wasm-freeze.sh" "$WF_DATA/native.freeze" "$WF_DATA/wasm-other-zlib-clib.freeze"
 expect "wasm-freeze: another version of a package of both files fails" 1
 if grep -qF "zlib-clib: 1.3.2 (native), 1.3.1 (wasm)" "$WORK/err"; then ok; else ng "wasm-freeze: names the package and both versions"; fi
@@ -4949,87 +4986,6 @@ omit) ;;
 esac
 run sh "$HERE/../wasm/lacks-profile.sh" a.wasm
 expect "root ADR 0829 A5: lacks-profile: one argument is a usage error" 2
-
-# ---------------------------------------------------------------- fetch-wasm-packages.sh
-# (docs/adr/0202 section 2)
-
-# A fake root with the script, fake archives of the two packages, their
-# patches, and a fake curl that writes the archive of the URL to the file
-# of -o. The SHA-256 of the script are those of the fake archives.
-FW=$WORK/fetch-wasm
-mkdir -p "$FW/root/scripts/wasm/patches" "$FW/root/scripts/ci" "$FW/src/skylighting-core-0.15.0.1" "$FW/src/skylighting-0.15.0.1" "$FW/archives" "$FW/bin"
-cp "$HERE/fetch-url.sh" "$FW/root/scripts/ci/"
-printf 'module A\nimport Skylighting.Parser\n' >"$FW/src/skylighting-core-0.15.0.1/A.hs"
-printf 'module B\nimport Skylighting.Loader\n' >"$FW/src/skylighting-0.15.0.1/B.hs"
-for p in skylighting-core-0.15.0.1 skylighting-0.15.0.1; do (cd "$FW/src" && tar -czf "$FW/archives/$p.tar.gz" "$p"); done
-cat >"$FW/root/scripts/wasm/patches/skylighting-core-0.15.0.1.patch" <<'EOF'
---- a/A.hs
-+++ b/A.hs
-@@ -1,2 +1 @@
- module A
--import Skylighting.Parser
-EOF
-cat >"$FW/root/scripts/wasm/patches/skylighting-0.15.0.1.patch" <<'EOF'
---- a/B.hs
-+++ b/B.hs
-@@ -1,2 +1 @@
- module B
--import Skylighting.Loader
-EOF
-fw_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
-sed -e "s/^CORE_SHA=.*/CORE_SHA=$(fw_sha "$FW/archives/skylighting-core-0.15.0.1.tar.gz")/" \
-  -e "s/^SKY_SHA=.*/SKY_SHA=$(fw_sha "$FW/archives/skylighting-0.15.0.1.tar.gz")/" \
-  "$HERE/../fetch-wasm-packages.sh" >"$FW/root/scripts/fetch-wasm-packages.sh"
-cat >"$FW/bin/curl" <<'FAKE'
-#!/bin/sh
-printf '%s\n' "$*" >>"$CURL_LOG"
-out= url=
-while [ $# -gt 0 ]; do
-  case "$1" in -o) out=$2; shift ;; http*) url=$1 ;; esac
-  shift
-done
-cp "$FW_ARCHIVES/${url##*/}" "$out" || exit 22
-FAKE
-chmod +x "$FW/bin/curl"
-# fetch_wasm: runs the copy of the script with the fake curl
-fetch_wasm() { env PATH="$FW/bin:$PATH" CURL_LOG="$FW/curl.log" FW_ARCHIVES="$FW/archives" sh "$FW/root/scripts/fetch-wasm-packages.sh"; }
-# tree: every file under third_party/wasm-packages with its content
-fw_tree() { (cd "$FW/root/third_party/wasm-packages" && find . -type f | LC_ALL=C sort | while read -r f; do printf '%s\n' "$f"; cat "$f"; done); }
-: >"$FW/curl.log"
-run fetch_wasm
-expect "fetch-wasm-packages: the archives of the SHA-256 are unpacked and patched" 0
-if grep -qF "https://hackage.haskell.org/package/skylighting-core-0.15.0.1/skylighting-core-0.15.0.1.tar.gz" "$FW/curl.log" &&
-  grep -qF "https://hackage.haskell.org/package/skylighting-0.15.0.1/skylighting-0.15.0.1.tar.gz" "$FW/curl.log"; then ok; else ng "fetch-wasm-packages: the archives come from Hackage"; fi
-if [ "$(cat "$FW/root/third_party/wasm-packages/skylighting-core-0.15.0.1/A.hs")" = "module A" ] &&
-  [ "$(cat "$FW/root/third_party/wasm-packages/skylighting-0.15.0.1/B.hs")" = "module B" ]; then ok; else ng "fetch-wasm-packages: the patches are applied"; fi
-fw_tree >"$FW/tree1"
-# the archives are kept in third_party/downloads, and not fetched again
-# (docs/adr/0243)
-if cmp -s "$FW/archives/skylighting-core-0.15.0.1.tar.gz" "$FW/root/third_party/downloads/skylighting-core-0.15.0.1.tar.gz" &&
-  cmp -s "$FW/archives/skylighting-0.15.0.1.tar.gz" "$FW/root/third_party/downloads/skylighting-0.15.0.1.tar.gz"; then ok; else ng "fetch-wasm-packages: the archives are kept in third_party/downloads (docs/adr/0243)"; fi
-: >"$FW/curl.log"
-run fetch_wasm
-expect "fetch-wasm-packages: a second run passes" 0
-fw_tree >"$FW/tree2"
-if cmp -s "$FW/tree1" "$FW/tree2"; then ok; else ng "fetch-wasm-packages: two runs make the same tree"; fi
-if [ ! -s "$FW/curl.log" ]; then ok; else ng "fetch-wasm-packages: the archives in third_party/downloads are not fetched again (docs/adr/0243)"; fi
-printf 'other\n' >"$FW/root/third_party/downloads/skylighting-0.15.0.1.tar.gz"
-run fetch_wasm
-if [ "$CODE" = 0 ] && [ "$(grep -c . "$FW/curl.log")" = 1 ] && cmp -s "$FW/archives/skylighting-0.15.0.1.tar.gz" "$FW/root/third_party/downloads/skylighting-0.15.0.1.tar.gz"; then ok; else ng "fetch-wasm-packages: an archive of another SHA-256 in third_party/downloads is fetched again (docs/adr/0243)"; fi
-# one character of the SHA-256 changed: nothing is unpacked
-rm -rf "$FW/root/third_party"
-sed 's/^\(CORE_SHA=.\{63\}\)./\1x/' "$FW/root/scripts/fetch-wasm-packages.sh" >"$FW/bad-sha.sh"
-cp "$FW/root/scripts/fetch-wasm-packages.sh" "$FW/good.sh"
-cp "$FW/bad-sha.sh" "$FW/root/scripts/fetch-wasm-packages.sh"
-rm -rf "$FW/root/third_party"
-run fetch_wasm
-expect "fetch-wasm-packages: an archive of another SHA-256 fails" 1
-if [ ! -e "$FW/root/third_party/wasm-packages/skylighting-core-0.15.0.1" ]; then ok; else ng "fetch-wasm-packages: an archive of another SHA-256 is not unpacked"; fi
-cp "$FW/good.sh" "$FW/root/scripts/fetch-wasm-packages.sh"
-# a patch that does not apply fails
-printf -- '--- a/A.hs\n+++ b/A.hs\n@@ -1,2 +1 @@\n module X\n-import Y\n' >"$FW/root/scripts/wasm/patches/skylighting-core-0.15.0.1.patch"
-run fetch_wasm
-expect "fetch-wasm-packages: a patch that does not apply fails" 1
 
 # ---------------------------------------------------------------- wasm-cache.sh
 # (docs/adr/0219, docs/adr/0427): why the toolchain cache of the wasm job missed, from
@@ -6694,6 +6650,8 @@ CC=$HERE/testdata/ci-checks
     sed 's|modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs|& modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
     sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
+    # Root ADR 0856 adds the parsers of the colours of code.
+    sed 's|modules/golem-markdown/src/Golem/Markdown/TikZ/Generated\.hs|& modules/golem-highlight/src/Golem/Highlight/Grammar|' |
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
     sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof
@@ -6723,7 +6681,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0795 adds the check of the shape of the grammar model and its Node.
 # Root ADR 0829 adds the check of a new project for print.
 # Root ADR 0832 adds the reference: its build and its artifact.
-grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# Root ADR 0856 adds the check of the licenses and golem-highlight-test.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e '(root ADR 0856)' -e 'golem-highlight:test:golem-highlight-test' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \
