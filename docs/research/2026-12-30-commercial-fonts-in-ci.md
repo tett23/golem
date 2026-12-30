@@ -29,8 +29,8 @@ GitHub の用意する runner に商用フォントを置く方法は、調べ�
 
 Golem の側では、二つの問題が見つかった。
 
-- 代わりのフォントで組んだ PDF が、入稿用と同じ名前で書きだされ、プリフライトも通る。
-- `style.toml` に書いたフォントの SHA-256 が違っていても、PDF のビルドが止まらなかった。[root ADR 0718](https://github.com/tett23/golem/blob/main/docs/adr/0718-carry-the-requested-font-in-missing-font-diagnostics.md) に反する不具合で、[修正の PR](https://github.com/tett23/golem/pull/1903) を出した。
+- 代わりのフォントで組んだ PDF が、入稿用と同じ名前で書きだされ、プリフライトも通る。この PDF を分ける機能の案は、メンテナーが破棄した。取り違えは、使う人が防ぐ必要がある。
+- `style.toml` に書いたフォントの SHA-256 が違っていても、PDF のビルドが止まらなかった。[root ADR 0718](https://github.com/tett23/golem/blob/main/docs/adr/0718-carry-the-requested-font-in-missing-font-diagnostics.md) に反する不具合で、[PR 1903](https://github.com/tett23/golem/pull/1903) で直した。
 
 この文書は規約を読んだ結果のまとめであり、法的助言ではない。
 
@@ -385,7 +385,6 @@ ktav は、`pdf-subset` や `epub-bundle` などの用途ごとにフォント�
 
 | 機能 | 理由 | 確信度 | 外れる条件 |
 | --- | --- | --- | --- |
-| 代わりのフォントで組んだ PDF に印を付け、入稿用のプリフライトで止める | 今は入稿用の PDF と見分けられない | 高い | フォントを差し替えて組むことが無いなら要らない |
 | `kept.json` とリポジトリの照合をコマンドにする | 方法 1 で古い PDF を見つける処理を、本ごとに書かずに済む | 高い | 手元で組んですぐ入稿し、CI を使わないなら要らない |
 | 完成した PDF に `golem preflight` をかける | 今は原稿とフォントが要り、CI で使えない | 中くらい | 手元のプリフライトと、ほかの道具の検査で足りるなら要らない |
 | 許す書体の一覧をプリフライトで確かめる | 書体の取り違えを配布物だけで見つける | 中くらい | `kept.json` のフォントの照合で足りるなら要らない |
