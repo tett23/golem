@@ -14,6 +14,8 @@ module Golem.Pdf.Image
     unfilterPng,
     inflateUpTo,
     flate,
+    flatePage,
+    flateFont,
   )
 where
 
@@ -28,6 +30,8 @@ import Data.Int (Int64)
 import Data.List (sortOn)
 import Data.Word (Word8)
 import GHC.Generics (Generic)
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 
 data ColorSpace
   = CsGray
@@ -302,7 +306,19 @@ allowedDepths = \case
 every compressed stream of the output, so there is one place for it.
 -}
 flate :: ByteString -> ByteString
-flate = BL.toStrict . Z.compressWith Z.defaultCompressParams {Z.compressLevel = Z.compressionLevel 9} . BL.fromStrict
+flate = flateAt 9
+
+flateAt :: Int -> ByteString -> ByteString
+flateAt level = BL.toStrict . Z.compressWith Z.defaultCompressParams {Z.compressLevel = Z.compressionLevel level} . BL.fromStrict
+
+-- | PoC: the contents of the pages and the fonts at the levels of GOLEM_POC_FLATE_PAGE and GOLEM_POC_FLATE_FONT.
+flatePage, flateFont :: ByteString -> ByteString
+flatePage = flateAt (pocLevel "GOLEM_POC_FLATE_PAGE")
+flateFont = flateAt (pocLevel "GOLEM_POC_FLATE_FONT")
+
+pocLevel :: String -> Int
+pocLevel name = maybe 9 read (unsafePerformIO (lookupEnv name))
+{-# NOINLINE pocLevel #-}
 
 {- | At most @limit@ bytes of a zlib stream, inflating no further; Left when
 the stream is broken before that. A stream that ends early gives what it
