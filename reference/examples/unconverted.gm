@@ -1,0 +1,6 @@
+@unconverted source="main.tex:20:1"
+```tex
+\begin{algorithm}
+  \State $x \gets 0$
+\end{algorithm}
+```
