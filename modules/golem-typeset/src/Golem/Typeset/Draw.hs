@@ -81,6 +81,7 @@ import Golem.Numerals.Format (Unwritable (..))
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
 import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice)
+import Golem.Preflight.PageRuns (PageRuns, moveRuns, packRuns)
 import Golem.Preflight.View qualified as V
 import Golem.Project
 import Golem.Project.Feature
@@ -856,7 +857,7 @@ data GlyphProducts = GlyphProducts
     gpColourIssues :: Set.Set (SrcSpan, ColourIssue),
     gpPresentation :: [Diagnostic],
     gpFeatures :: MissingFeatures,
-    gpRuns :: [V.SourceRun],
+    gpRuns :: !PageRuns,
     gpViews :: [V.GlyphView]
   }
 
@@ -864,7 +865,7 @@ forceGlyphProducts :: GlyphProducts -> ()
 forceGlyphProducts (GlyphProducts font roles colours swatches private outlines issues presentation features runs views) =
   rnf (font, roles, colours, swatches, private)
     `seq` rnf (outlines, issues, presentation, features)
-    `seq` foldr (\r z -> rnf (V.srSources r, V.srFirst r) `seq` z) () runs
+    `seq` runs
     `seq` foldr (\v z -> maybe () (\(name, c) -> name `seq` c `seq` ()) (V.gvColor v) `seq` z) () views
 
 -- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
@@ -1059,7 +1060,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       pageProducts = P.parPages (zipWith summarize [1 ..] drawnRaw)
       drawn = if compactGlyphs then map fst pageProducts else drawnRaw
       manuscripts = Map.keysSet (projectSources (piProject inp))
-      runs = if compactGlyphs then [gpRuns products | (_, products) <- pageProducts] else map (lineRuns manuscripts . summaryLines) drawnRaw
+      runs = if compactGlyphs then [gpRuns products | (_, products) <- pageProducts] else map (packRuns . lineRuns manuscripts . summaryLines) drawnRaw
       views = if compactGlyphs then [gpViews products | (_, products) <- pageProducts] else map glyphViews drawnRaw
       summarize i pd =
         let us = pdUses pd
@@ -1075,7 +1076,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 (Set.fromList [(guSpan u, issue) | u <- special, ColourFallback issue _ <- [guOutlineStatus u]])
                 (presentationNoticesOf special)
                 missing
-                (lineRuns manuscripts (summaryLines pd))
+                (packRuns (lineRuns manuscripts (summaryLines pd)))
                 (map (uncurry glyphView) (checkedGlyphs (viewedGlyphs pd)))
             page = pd {pdUses = [], pdLines = [(rec, []) | (rec, _) <- pdLines pd], pdFigureUses = []}
          in forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)
@@ -1374,11 +1375,11 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                     vm = Map.fromList (P.fontVerticalMetrics pf)
               ]
             frames =
-              [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) pageRuns) (framedFolds n)
+              [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (moveRuns origin pageRuns) (framedFolds n)
               | (n, pg, ps, pageRuns) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) runs
               ]
                 -- the pages of redlines of the galley: the columns of the geometry, with no run of the body (root ADR 0662)
-                <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) [] (framedFolds n) | (n, pg) <- drop (if compactGlyphs then length drawn else length flattened) (zip [1 ..] pdfPages)]
+                <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) (packRuns []) (framedFolds n) | (n, pg) <- drop (if compactGlyphs then length drawn else length flattened) (zip [1 ..] pdfPages)]
             -- in the default user space, as the boxes are; only when the style writes panels or folds (root ADR 0797)
             framedFolds n = case stPage style of
               Just page | writesFolds page, P.Folds xs ys <- foldsOf page n -> Just (P.Folds (map (+ origin) xs) (map (+ origin) ys))
