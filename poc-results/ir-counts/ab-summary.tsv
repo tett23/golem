@@ -20,7 +20,7 @@ logic	counts	n=1	exit=0	instr=49.3	d_off=+3.0	alloc=10.45	copied=1.22	cpu=8.47	r
 logic	seed	n=1	exit=0	instr=45.8	d_off=-0.5	alloc=9.49	copied=1.24	cpu=8.90	rss=693	load=219	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
 logic	base	n=3	exit=0	instr=50.7	d_off=+4.4	alloc=9.62	copied=1.56	cpu=11.07	rss=711	load=216/400/347	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
 logic	off	n=3	exit=0	instr=46.3	d_off=+0.0	alloc=9.49	copied=1.28	cpu=8.60	rss=693	load=225/440/337	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
-manual	base	n=1	exit=0	instr=280.7	d_off=+14.9	alloc=52.43	copied=12.31	cpu=50.22	rss=3449	load=240	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
+manual	base	n=2	exit=0	instr=296.9	d_off=+31.1	alloc=52.39	copied=14.31	cpu=53.18	rss=3364	load=240/356	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
 logic	skip	n=3	exit=0	instr=44.0	d_off=-2.3	alloc=8.99	copied=1.27	cpu=7.30	rss=688	load=249/421/326	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
 logic	assumed	n=3	exit=0	instr=45.3	d_off=-1.0	alloc=8.99	copied=1.45	cpu=8.12	rss=702	load=254/409/327	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
 logic	merge	n=3	exit=0	instr=46.7	d_off=+0.4	alloc=9.37	copied=1.22	cpu=8.04	rss=691	load=260/424/359	pdf=1283c0b6665f	map=362ca1c3b9e8	pdfbytes=3896912
@@ -31,3 +31,6 @@ manual	off	n=1	exit=0	instr=265.8	d_off=+0.0	alloc=49.42	copied=10.73	cpu=46.65	
 manual	skip	n=1	exit=0	instr=273.3	d_off=+7.5	alloc=49.42	copied=12.04	cpu=50.85	rss=3549	load=407	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
 manual	assumed	n=1	exit=0	instr=250.5	d_off=-15.3	alloc=43.59	copied=10.89	cpu=42.66	rss=4029	load=330	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
 manual	merge	n=1	exit=0	instr=268.4	d_off=+2.6	alloc=48.63	copied=10.91	cpu=54.05	rss=3491	load=440	pdf=24ae23a29de5	map=b421ad31b2f7	pdfbytes=8779707
+manual	tj	n=1	exit=0	instr=253.5	d_off=-12.3	alloc=47.95	copied=9.68	cpu=44.09	rss=3860	load=355	pdf=31ce59effdbf	map=ba9473a52953	pdfbytes=6802038
+manual	noviews	n=1	exit=0	instr=273.7	d_off=+7.9	alloc=49.36	copied=11.53	cpu=51.95	rss=3357	load=379	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
+manual	all	n=1	exit=0	instr=240.0	d_off=-25.8	alloc=42.11	copied=10.63	cpu=42.13	rss=3521	load=341	pdf=31ce59effdbf	map=ba9473a52953	pdfbytes=6802038

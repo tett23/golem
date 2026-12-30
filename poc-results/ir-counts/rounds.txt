@@ -1,0 +1,143 @@
+tm-manual-1.json total cpu 54.53
+   evaluate.load 3.88
+   measure.walk 0.01
+   evaluate.extensions 6.44
+   measure.walk 0.0
+   evaluate.assets 0.01
+   measure.walk 0.0
+   evaluate.static 0.04
+   measure.walk 0.0
+   evaluate.s0 0.25
+   measure.walk 0.01
+   evaluate.s1 0.11
+   measure.walk 0.01
+   pdf.prepare 34.32
+   pdf.fonts 0.01
+   pdf.intent 0.0
+   pdf.layout 17.81
+  round 1 11.79 {'compose': 9.27, '.walk': 0.0, 'flow': 1.38, 'paginate': 0.91}
+   measure.walk 0.0
+  round 2 3.76 {'compose': 1.01, '.walk': 0.0, 'flow': 1.65, 'paginate': 0.92}
+   measure.walk 0.0
+  round 3 2.13 {'compose': 0.99, '.walk': 0.0, 'flow': 0.93, 'paginate': 0.01}
+   measure.walk 0.0
+   pdf.halftone 0.0
+   pdf.draw 14.85
+   measure.walk 0.03
+   pdf.embed 0.7
+   pdf.write 8.66
+   pdf.serialize 4.29
+   pdf.sourceMap 4.36
+   pdf.keep 0.07
+tm-logic-1.json total cpu 7.37
+   evaluate.load 0.51
+   measure.walk 0.0
+   evaluate.extensions 0.0
+   measure.walk 0.0
+   evaluate.assets 0.0
+   measure.walk 0.0
+   evaluate.static 0.01
+   measure.walk 0.0
+   evaluate.s0 0.09
+   measure.walk 0.0
+   evaluate.s1 0.02
+   measure.walk 0.0
+   pdf.prepare 5.29
+   pdf.fonts 0.0
+   pdf.intent 0.0
+   pdf.layout 2.92
+  round 1 2.15 {'compose': 1.3, '.walk': 0.0, 'flow': 0.76, 'paginate': 0.06}
+   measure.walk 0.0
+  round 2 0.73 {'compose': 0.08, '.walk': 0.0, 'flow': 0.62, 'paginate': 0.0}
+   measure.walk 0.0
+   pdf.halftone 0.0
+   pdf.draw 1.9
+   measure.walk 0.01
+   pdf.embed 0.23
+   pdf.write 1.18
+   pdf.serialize 0.66
+   pdf.sourceMap 0.52
+   pdf.keep 0.12
+tm-logic-2.json total cpu 7.35
+   evaluate.load 0.4
+   measure.walk 0.0
+   evaluate.extensions 0.0
+   measure.walk 0.0
+   evaluate.assets 0.0
+   measure.walk 0.0
+   evaluate.static 0.01
+   measure.walk 0.0
+   evaluate.s0 0.1
+   measure.walk 0.0
+   evaluate.s1 0.02
+   measure.walk 0.0
+   pdf.prepare 5.12
+   pdf.fonts 0.0
+   pdf.intent 0.0
+   pdf.layout 2.76
+  round 1 1.98 {'compose': 1.21, '.walk': 0.0, 'flow': 0.66, 'paginate': 0.07}
+   measure.walk 0.0
+  round 2 0.75 {'compose': 0.09, '.walk': 0.0, 'flow': 0.63, 'paginate': 0.0}
+   measure.walk 0.0
+   pdf.halftone 0.0
+   pdf.draw 1.87
+   measure.walk 0.01
+   pdf.embed 0.24
+   pdf.write 1.57
+   pdf.serialize 0.69
+   pdf.sourceMap 0.88
+   pdf.keep 0.01
+tm-kanikosen-1.json total cpu 6.26
+   evaluate.load 0.19
+   measure.walk 0.0
+   evaluate.extensions 0.0
+   measure.walk 0.0
+   evaluate.assets 0.0
+   measure.walk 0.0
+   evaluate.static 0.0
+   measure.walk 0.0
+   evaluate.s0 0.03
+   measure.walk 0.0
+   evaluate.s1 0.01
+   measure.walk 0.0
+   pdf.prepare 4.26
+   pdf.fonts 0.0
+   pdf.intent 0.0
+   pdf.layout 1.61
+  round 1 1.61 {'compose': 1.35, '.walk': 0.0, 'flow': 0.06, 'paginate': 0.17}
+   measure.walk 0.0
+   pdf.halftone 0.0
+   pdf.draw 1.77
+   measure.walk 0.01
+   pdf.embed 0.8
+   pdf.write 1.48
+   pdf.serialize 0.65
+   pdf.sourceMap 0.83
+   pdf.keep 0.14
+tm-kanikosen-2.json total cpu 6.51
+   evaluate.load 0.22
+   measure.walk 0.0
+   evaluate.extensions 0.0
+   measure.walk 0.0
+   evaluate.assets 0.0
+   measure.walk 0.0
+   evaluate.static 0.0
+   measure.walk 0.0
+   evaluate.s0 0.03
+   measure.walk 0.0
+   evaluate.s1 0.01
+   measure.walk 0.0
+   pdf.prepare 4.72
+   pdf.fonts 0.0
+   pdf.intent 0.0
+   pdf.layout 1.9
+  round 1 1.9 {'compose': 1.61, '.walk': 0.0, 'flow': 0.07, 'paginate': 0.19}
+   measure.walk 0.0
+   pdf.halftone 0.0
+   pdf.draw 1.92
+   measure.walk 0.01
+   pdf.embed 0.82
+   pdf.write 1.37
+   pdf.serialize 0.59
+   pdf.sourceMap 0.78
+   pdf.keep 0.01

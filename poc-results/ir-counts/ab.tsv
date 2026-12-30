@@ -63,3 +63,7 @@ tj	logic	0	instr=47.6	alloc=9.27	copied=1.48	mut=5.680	gc=1.749	rss=660	load=352
 noviews	logic	0	instr=52.5	alloc=9.49	copied=1.89	mut=9.591	gc=3.339	rss=667	load=419	pdf=f79932d8a2d2	map=0433aae5226e	pdfbytes=3912870
 all	logic	0	instr=45.3	alloc=8.77	copied=1.43	mut=7.020	gc=2.009	rss=685	load=453	pdf=c4c19d4e45df	map=87c27851bb42	pdfbytes=3661658
 merge	manual	0	instr=268.4	alloc=48.63	copied=10.91	mut=39.027	gc=15.027	rss=3491	load=440	pdf=24ae23a29de5	map=b421ad31b2f7	pdfbytes=8779707
+tj	manual	0	instr=253.5	alloc=47.95	copied=9.68	mut=31.930	gc=12.160	rss=3860	load=355	pdf=31ce59effdbf	map=ba9473a52953	pdfbytes=6802038
+noviews	manual	0	instr=273.7	alloc=49.36	copied=11.53	mut=36.889	gc=15.060	rss=3357	load=379	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
+all	manual	0	instr=240.0	alloc=42.11	copied=10.63	mut=28.911	gc=13.220	rss=3521	load=341	pdf=31ce59effdbf	map=ba9473a52953	pdfbytes=6802038
+base	manual	0	instr=313.0	alloc=52.36	copied=16.31	mut=35.461	gc=20.685	rss=3279	load=356	pdf=df66d050f02b	map=5a019e94b184	pdfbytes=8938890
