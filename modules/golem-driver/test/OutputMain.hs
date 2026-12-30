@@ -29,6 +29,7 @@ import ManualEmetSpec (manualEmetTests)
 import MarkdownTargetSpec (markdownTargetTests)
 import OutputFormatsSpec (outputFormatsTests)
 import OutputGoldenSpec
+import ReferenceTablesSpec (referenceTablesTests)
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
 import StyleTablesSpec
@@ -72,6 +73,7 @@ tests skips =
         bundledGoldenTests,
         bundledTests,
         manualEmetTests,
+        referenceTablesTests,
         markdownTargetTests,
         testGroup "the separator after a number (golem-html ADR 0002)" numberSeparatorTests,
         testGroup "the default bullet by the output (golem-driver ADR 0044)" bulletTests,

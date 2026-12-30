@@ -1,0 +1,28 @@
+@import generated/commands.gm * as sig
+
+# 引用と参考文献
+
+文献を引用し、参考文献の一覧を作る命令です。
+
+@label inline-cite
+## [code: \[cite\]] 文献の引用
+
+書き方：[code: [= sig.inline_cite]]
+
+書誌データのキーで文献を引用し、その位置に引用の印を出します。
+キーを二つ以上並べると、一つの印で複数の文献を引用します。
+
+@label inline-cites
+## [code: \[cites\]] 引用のまとめ
+
+書き方：[code: [= sig.inline_cites]]
+
+頁などの指定が違う文献の引用を、一つの印にまとめます。
+それぞれの本文に、[code: \[cite\]] を一つずつ書きます。
+
+@label block-bibliography
+## [code: @bibliography] 参考文献の一覧
+
+書き方：[code: [= sig.block_bibliography]]
+
+引用した文献の一覧を、その位置に組みます。

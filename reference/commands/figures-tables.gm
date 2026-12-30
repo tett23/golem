@@ -1,0 +1,65 @@
+@import generated/commands.gm * as sig
+
+# 図版、表、コード
+
+図版、表、コードブロックを置く命令と、それらに付ける指定です。
+
+@label block-figure
+## [code: @figure] 図版
+
+書き方：[code: [= sig.block_figure]]
+
+画像を図版として置きます。
+本体の段落がキャプションになります。
+画像の内容を文章で説明する [code: alt] は省けません。
+
+@label block-table
+## [code: @table] ファイルから作る表
+
+書き方：[code: [= sig.block_table]]
+
+CSV か TSV のファイルを読み、表にします。
+ファイルの一行目が見出しの行になります。
+
+@label block-listing
+## [code: @listing] ファイルから取り込むコード
+
+書き方：[code: [= sig.block_listing]]
+
+ファイルの中身を、コードブロックとして載せます。
+[code: lines] で、載せる行を選べます。
+
+@label block-caption
+## [code: @caption] キャプション
+
+書き方：[code: [= sig.block_caption]]
+
+直後のコードブロックか表に、キャプションを付けます。
+
+@label block-column-widths
+## [code: @column-widths] 列の幅
+
+書き方：[code: [= sig.block_column_widths]]
+
+直後の表の列の幅を、左の列から順に決めます。
+
+@label inline-br
+## [code: \[br\]] セルの中の改行
+
+書き方：[code: [= sig.inline_br]]
+
+表のセルの中で、行を改めます。
+
+@label inline-join-left
+## [code: \[join-left\]] 左のセルとの結合
+
+書き方：[code: [= sig.inline_join_left]]
+
+セルの中身をこの命令だけにすると、そのセルを左のセルとつなげます。
+
+@label inline-join-up
+## [code: \[join-up\]] 上のセルとの結合
+
+書き方：[code: [= sig.inline_join_up]]
+
+セルの中身をこの命令だけにすると、そのセルを上のセルとつなげます。

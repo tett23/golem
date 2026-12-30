@@ -1,0 +1,44 @@
+@import generated/commands.gm * as sig
+
+# 相互参照とリンク
+
+本の中のほかの箇所や、ウェブのページを指す命令です。
+
+@label block-label
+## [code: @label] ラベル
+
+書き方：[code: [= sig.block_label]]
+
+直後の見出し、図版、段落などに名前を付けます。
+相互参照の命令は、この名前で箇所を指します。
+
+@label inline-ref-number
+## [code: \[ref-number\]] 番号の参照
+
+書き方：[code: [= sig.inline_ref_number]]
+
+ラベルを付けた章、節、図、表、注などの番号を出します。
+
+@label inline-ref-title
+## [code: \[ref-title\]] 題の参照
+
+書き方：[code: [= sig.inline_ref_title]]
+
+ラベルを付けた見出しなどの題を出します。
+
+@label inline-ref-page
+## [code: \[ref-page\]] ページの参照
+
+書き方：[code: [= sig.inline_ref_page]]
+
+PDF で、ラベルを付けた箇所のページ番号を出します。
+HTML と EPUB では、ページ番号の代わりに、その箇所の題をリンクにして出します。
+注を指すときは、題でなく注の番号を出します。
+
+@label inline-link
+## [code: \[link\]] 外部へのリンク
+
+書き方：[code: [= sig.inline_link]]
+
+ウェブのページへのリンクを書きます。
+本文を省くと、URL がそのままリンクの文字になります。

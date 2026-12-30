@@ -1,0 +1,42 @@
+@import generated/commands.gm * as sig
+
+# 字形とフォント
+
+フォントの中の字形や機能を、文章の一部だけで選ぶ命令です。
+
+@label inline-ivs
+## [code: \[ivs\]] 異体字セレクタ
+
+書き方：[code: [= sig.inline_ivs]]
+
+一字に Unicode の異体字セレクタを付けて、異体字を選びます。
+
+@label inline-cid
+## [code: \[cid\]] CID による字形の指定
+
+書き方：[code: [= sig.inline_cid]]
+
+PDF で使う字形を、フォントの中の番号（CID）で選びます。
+HTML、EPUB、プレーンテキストには、[code: :] の後の文字が出ます。
+[code: font] と [code: collection] は省けません。
+
+@label inline-ot-features
+## [code: \[ot-features\]] OpenType の機能
+
+書き方：[code: [= sig.inline_ot_features]]
+
+スモールキャップや代替字形など、OpenType の機能を有効にしたり、止めたりします。
+
+@label inline-font-axes
+## [code: \[font-axes\]] 可変フォントの軸
+
+書き方：[code: [= sig.inline_font_axes]]
+
+可変フォントの太さや幅などの値を、文章の一部だけで変えます。
+
+@label inline-font-fallback
+## [code: \[font-fallback\]] 代わりのフォント
+
+書き方：[code: [= sig.inline_font_fallback]]
+
+フォントのファイルを出力に埋め込めないときに、代わりに使うフォントの役割を、出力の種類ごとに決めます。

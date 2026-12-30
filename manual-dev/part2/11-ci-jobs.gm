@@ -95,10 +95,11 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 
 ## scripts-linux
 
-[code: scripts-linux] は、[code: ubuntu-24.04] で [code: scripts/] の下の五本のテストを実行する。
+[code: scripts-linux] は、[code: ubuntu-24.04] で [code: scripts/] の下の六本のテストを実行する。
 
 - [code: scripts/ci/test.sh]：CI のスクリプトのテスト。
 - [code: scripts/manual/test.sh]：マニュアルのスクリプトのテスト。
+- [code: scripts/reference/test.sh]：リファレンス（[code: reference/]）を組むスクリプトのテスト。ここでは偽の [code: golem] を使う検査だけを走らせ、本物の [code: golem] を使う検査は、リファレンスを組むランナーで走らせる。
 - [code: scripts/env-determinism/test.sh]：実行の環境を変える検査（第[ref-number determinism]章）のテスト。偽の [code: golem] で、検査が各変化を実際に当てていることを確かめる。
 - [code: scripts/test.sh]：手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/copy-fonts.sh]、[code: scripts/fixtures/fetch-public-domain.sh]）のテスト。各スクリプトは置かれたリポジトリに書き込むので、一時ディレクトリに作った偽の根に写して動かす。[code: curl] などは [code: PATH] の先頭に置いた偽物で差し替え、ネットワークを使わない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
 - [code: scripts/visual/test.sh]：ビジュアルリグレッションテストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
@@ -142,7 +143,7 @@ aarch64 の [code: outputs] は、決定性の検査の出力を作る。
 + 出力を受け持つランナーでは、[code: scripts/determinism.sh] の出力をファイルにし、成果物として上げる。このスクリプトは [code: scripts/manual/build.sh] で二つのマニュアルも組むので、diagnostic が一つでも出ればここで失敗する。
 + [code: env] では、[code: locale-gen] で日本語のロケール（UTF-8 と EUC-JP）を作り、golem-font-test でロケールを変えたシェイピングを検査する。[code: GOLEM_REQUIRE_LOCALES=1] を付け、対象のロケールが足りなければ検査を失敗させる。続いて [code: scripts/manual/fetch-fonts.sh] で二つのマニュアルのフォントを取る（キャッシュにあれば取らない）。出力を受け持つランナーでは [code: scripts/manual/build.sh] がフォントを取るが、[code: env] はマニュアルを組まないからである。続けて[code: GOLEM_REQUIRE_LOCALES=1] と [code: GOLEM_REQUIRE_FONTS=1] を付けて [code: scripts/env-determinism/check.sh] を実行する。実行の環境を変えても出力が変わらないことを確かめる（第[ref-number determinism]章）。
 プルリクエストでは [code: --quick] を付けて小さな入力だけを検査し、[code: main] への push とリリースではすべての入力を検査する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0038-env-determinism-quick-on-pull-requests.md]（docs/adr の ADR 0038「プルリクエストでは環境を変える検査を小さな入力に絞る」）]
-+ x86-64 の [code: outputs-checks] では、組んだマニュアルの PDF と HTML を、成果物 [code: manual] と [code: manual-dev] として上げる。
++ x86-64 の [code: outputs-checks] では、組んだマニュアルの PDF と HTML を、成果物 [code: manual] と [code: manual-dev] として上げる。続けて [code: scripts/reference/build.sh] でリファレンスを組み、[code: scripts/reference/test.sh] で検査して、HTML を成果物 [code: reference] として上げる。組みこみ命令を足してリファレンスに項目を書かなければ、ここで失敗する。
 
 キャッシュのキーは、[code: cabal.project] と [code: cabal.project.freeze] のハッシュ、ランナーの OS とアーキテクチャ、GHC のバージョンから作る。
 [code: dist-newstyle] のキャッシュは、[code: main] への push と、プルリクエストで GHC がモジュールをコンパイルしたときに保存する。
@@ -348,7 +349,7 @@ API キーは渡さない。
 [code: claude --help] は認証なしで動く。
 バージョンを上げるプルリクエストは、ここで一致を確かめられる（第[ref-number release]章）。
 
-[code: scripts-macos] は、macOS 15 のランナーで [code: scripts/] の下の六本のテスト（[code: scripts/ci/test.sh]、[code: scripts/manual/test.sh]、[code: scripts/env-determinism/test.sh]、[code: scripts/release/test.sh]、[code: scripts/test.sh]、[code: scripts/visual/test.sh]）を実行する。
+[code: scripts-macos] は、macOS 15 のランナーで [code: scripts/] の下の七本のテスト（[code: scripts/ci/test.sh]、[code: scripts/manual/test.sh]、[code: scripts/reference/test.sh]、[code: scripts/env-determinism/test.sh]、[code: scripts/release/test.sh]、[code: scripts/test.sh]、[code: scripts/visual/test.sh]）を実行する。
 macOS のランナーは少なく、順番待ちが長いので、スクリプトに関わるファイルを変えないプルリクエストでは省く。
 テストはほかのファイルも読むが、その中身の誤りは、Linux で走る同じテストが見つける。
 [code: main] への push では省かない。
@@ -357,7 +358,7 @@ macOS のランナーは少なく、順番待ちが長いので、スクリプ�
 [code: jq] は macOS 15 の [code: /usr/bin] にある。
 [code: timeout] のようにない道具を使う検査は飛ばし、飛ばした数をテストの要約に書く。
 [code: claude --help] の検査は [code: release-scripts] が受け持つので、ここでは飛ばす。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0079-shell-tests-on-macos.md]（docs/adr の ADR 0079「スクリプトのテストを macOS の BSD の道具でも走らせる」）]
-六本は [code: scripts/ci/run-all.sh] でランナーのコアの上に同時に走らせ、すべてが終わってから、引数の順に一本ずつ、終了コードと秒数の行の後に出力を書く。
+七本は [code: scripts/ci/run-all.sh] でランナーのコアの上に同時に走らせ、すべてが終わってから、引数の順に一本ずつ、終了コードと秒数の行の後に出力を書く。
 600 秒の期限を過ぎても終わらないテストは止め、そこまでに書いた出力を「timed out」の行の後に書いて、手順を失敗にする。
 ジョブの 15 分の時間切れより前に止めるので、どのテストのどこまでが動いたかがログに残る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0154-scripts-macos-tests-at-once-with-deadline.md]（docs/adr の ADR 0154「scripts-macos の六本のテストを同時に走らせ、期限を過ぎたテストを止めて出力を残す」）]
 

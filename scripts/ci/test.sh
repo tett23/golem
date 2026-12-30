@@ -2545,6 +2545,10 @@ if step_if "name: The typefaces of the manuals are their fonts" "$MANUAL_IF" && 
 # the code of the developer manual written \| shows | in its PDF, by
 # pdftotext (docs/adr/0233)
 if step_if "name: The bars of the code of the developer manual" "$MANUAL_IF" && step_has "name: The bars of the code of the developer manual" "sh scripts/ci/pdf-text.sh \"\$pdf\"" && step_has "name: The bars of the code of the developer manual" "--lacks '\\|'"; then ok; else ng "ci.yml: the x86-64 runner of the outputs checks the bars of the developer manual with pdftotext"; fi
+# the reference builds after the manuals, its HTML is tested with the golem
+# that wrote it, and then uploaded (root ADR 0832)
+if step_if "name: The reference builds without diagnostics" "$MANUAL_IF" && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/build.sh reference' && step_has "name: The reference builds without diagnostics" 'sh scripts/reference/test.sh' &&
+  step_if "name: The reference (root ADR 0832)" "$MANUAL_IF" && step_has "name: The reference (root ADR 0832)" 'path: reference/build/html'; then ok; else ng "ci.yml: the x86-64 runner of the outputs builds, tests and uploads the reference"; fi
 # release-scripts installs the pinned Claude Code with mise before test.sh
 # and requires it (docs/adr/0058)
 RS=$WORK/release-scripts.yml
@@ -2555,7 +2559,7 @@ if [ -n "$MISE_AT" ] && [ -n "$TEST_AT" ] && [ "$MISE_AT" -lt "$TEST_AT" ]; then
 if grep -qF 'MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}' "$RS" && grep -qF 'cache: false' "$RS"; then ok; else ng "ci.yml: release-scripts runs mise as the notes job does"; fi
 if grep -qF 'GOLEM_REQUIRE_CLAUDE: "1"' "$RS"; then ok; else ng "ci.yml: release-scripts runs test.sh with GOLEM_REQUIRE_CLAUDE"; fi
 if grep -q 'ANTHROPIC_API_KEY' "$RS"; then ng "ci.yml: release-scripts has no API key"; else ok; fi
-# scripts-macos runs the six tests of the scripts on macOS with the BSD
+# scripts-macos runs the seven tests of the scripts on macOS with the BSD
 # tools of the system only, when the change needs the build and the tests of
 # the scripts (root ADR 0817); ci needs it (docs/adr/0079). The tests of the visual regression test run in changes
 # too (docs/adr/0093, docs/adr/0095)
@@ -2564,10 +2568,10 @@ job_lines scripts-macos >"$SM"
 if grep -qx '    runs-on: macos-15' "$SM"; then ok; else ng "ci.yml: scripts-macos runs on macos-15"; fi
 if grep -qx '    needs: changes' "$SM" && grep -qxF "    if: needs.changes.outputs.build == 'true' && needs.changes.outputs.scripts == 'true'" "$SM"; then ok; else ng "ci.yml: scripts-macos is skipped as build is, and when no script changed (root ADR 0817)"; fi
 if grep -qx '      PATH: /usr/bin:/bin:/usr/sbin:/sbin' "$SM" && ! grep -Eq 'brew|gnubin|coreutils|gawk|gnu-sed|findutils' "$SM"; then ok; else ng "ci.yml: scripts-macos has the tools of the system only on PATH"; fi
-# the six run at the same time on the cores of the runner, by run-all.sh,
+# the seven run at the same time on the cores of the runner, by run-all.sh,
 # in one step
-SM_RUN='        run: sh scripts/ci/run-all.sh -t 600 scripts/ci/test.sh scripts/manual/test.sh scripts/env-determinism/test.sh scripts/release/test.sh scripts/test.sh scripts/visual/test.sh'
-if grep -qxF "$SM_RUN" "$SM" && [ "$(grep -c 'run: ' "$SM")" = 1 ]; then ok; else ng "ci.yml: scripts-macos runs the six tests with run-all.sh -t 600"; fi
+SM_RUN='        run: sh scripts/ci/run-all.sh -t 600 scripts/ci/test.sh scripts/manual/test.sh scripts/reference/test.sh scripts/env-determinism/test.sh scripts/release/test.sh scripts/test.sh scripts/visual/test.sh'
+if grep -qxF "$SM_RUN" "$SM" && [ "$(grep -c 'run: ' "$SM")" = 1 ]; then ok; else ng "ci.yml: scripts-macos runs the seven tests with run-all.sh -t 600"; fi
 # the deadline comes before the timeout of the job, so that the outputs are
 # written (docs/adr/0154)
 SM_MIN=$(sed -n 's/^    timeout-minutes: \([0-9]*\)$/\1/p' "$SM")
@@ -2577,7 +2581,7 @@ if [ -n "$SM_MIN" ] && [ 600 -lt $((SM_MIN * 60)) ]; then ok; else ng "ci.yml: t
 SL=$WORK/scripts-linux.yml
 job_lines scripts-linux >"$SL"
 if grep -qx '    runs-on: ubuntu-24.04' "$SL" && grep -qx '    needs: changes' "$SL" && ! grep -q '^    if:' "$SL"; then ok; else ng "root_adr0681_i1_docs: scripts-linux runs on ubuntu-24.04 after changes without a job condition"; fi
-for t in scripts/ci/test.sh scripts/manual/test.sh scripts/env-determinism/test.sh scripts/test.sh scripts/visual/test.sh; do
+for t in scripts/ci/test.sh scripts/manual/test.sh scripts/reference/test.sh scripts/env-determinism/test.sh scripts/test.sh scripts/visual/test.sh; do
   if grep -qx "        run: sh $t" "$SL"; then ok; else ng "ci.yml: scripts-linux runs $t"; fi
   if job_lines changes | grep -qx "        run: sh $t"; then ng "ci.yml: changes does not run $t"; else ok; fi
 done
@@ -3244,7 +3248,7 @@ else
 fi
 if [ "$(job_of "$CI_YML" editors | sed -n 's/^    if: //p')" = "needs.changes.outputs.build != 'false'" ] &&
   [ "$(job_of "$CI_YML" editors | sed -n 's/^    needs: //p')" = changes ] &&
-  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 7 ] &&
+  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 8 ] &&
   ! job_of "$CI_YML" scripts-linux | grep -q '^    if:'; then
   ok
 else
@@ -6718,7 +6722,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0702 adds the math parser suite.
 # Root ADR 0795 adds the check of the shape of the grammar model and its Node.
 # Root ADR 0829 adds the check of a new project for print.
-grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# Root ADR 0832 adds the reference: its build and its artifact.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \

@@ -1,0 +1,22 @@
+@import generated/commands.gm * as sig
+
+# 索引
+
+索引の項目に印を付け、索引を組む命令です。
+
+@label inline-index
+## [code: \[index\]] 索引の項目
+
+書き方：[code: [= sig.inline_index]]
+
+その位置を、索引の項目に載せます。
+索引には、PDF ではページ番号が、HTML と EPUB ではその位置へのリンクが出ます。
+項目の読みを書く [code: reading] は省けません。
+印を付けた位置には、何も出ません。
+
+@label block-index
+## [code: @index] 索引の一覧
+
+書き方：[code: [= sig.block_index]]
+
+印を付けた項目の索引を、その位置に組みます。

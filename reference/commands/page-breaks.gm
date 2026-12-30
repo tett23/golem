@@ -1,0 +1,58 @@
+@import generated/commands.gm * as sig
+
+# 改ページと行アキ
+
+ページや段を改める位置と、ブロックのあいだの空きを決める命令です。
+
+@label block-page-break
+## [code: @page-break] 改ページ
+
+書き方：[code: [= sig.block_page_break]]
+
+次のページから続けます。
+次の奇数ページか偶数ページから続けることもできます。
+
+@label block-column-break
+## [code: @column-break] 改段
+
+書き方：[code: [= sig.block_column_break]]
+
+段組みで、次の段から続けます。
+一段組みでは、次のページから続けます。
+
+@label block-no-page-break
+## [code: @no-page-break] 改ページの禁止
+
+書き方：[code: [= sig.block_no_page_break]]
+
+PDF で、前のブロックと次のブロックのあいだを、ページや段の境で分けません。
+
+@label block-need-lines
+## [code: @need-lines] 残りの行数の確保
+
+書き方：[code: [= sig.block_need_lines]]
+
+PDF で、段の残りが指定した行数に足りなければ、次の段から続けます。
+
+@label block-page-lines
+## [code: @page-lines] 行数の増減
+
+書き方：[code: [= sig.block_page_lines]]
+
+PDF で、その位置の段の行数を、その段だけ増やすか減らします。
+
+@label block-blank-line
+## [code: @blank-line] 行アキ
+
+書き方：[code: [= sig.block_blank_line]]
+
+前後のブロックのあいだに、指定した行数の空きを入れます。
+行数を省くと、一行の空きになります。
+
+@label block-separator
+## [code: @separator] 区切り
+
+書き方：[code: [= sig.block_separator]]
+
+場面の変わり目などに、名前を付けた区切りを置きます。
+区切りの見た目は、[code: style.toml] の [code: \[separators\]] で決めます。

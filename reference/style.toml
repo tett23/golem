@@ -1,0 +1,24 @@
+# リファレンスの体裁。出力は HTML だけである。
+
+[page]
+size = "A5"
+writing-mode = "horizontal"
+
+# 引くための文書で、章の順に意味がないので、見出しに番号を付けない。
+[headings.1]
+number = ""
+
+[headings.2]
+number = ""
+
+# コードブロックの字句の色
+[color.swatches]
+code-keyword = { cmyk = [90, 70, 0, 20] }
+code-string = { cmyk = [80, 20, 100, 40] }
+code-comment = { cmyk = [0, 0, 0, 65] }
+
+[code.colors]
+keyword = "code-keyword"
+data-type = "code-keyword"
+string = "code-string"
+comment = "code-comment"

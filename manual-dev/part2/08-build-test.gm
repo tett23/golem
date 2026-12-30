@@ -215,6 +215,7 @@ Golem の方針として、小さな道具を組み合わせ、Python のスク�
 | --- | --- |
 | [code: scripts/ci/test.sh] | [code: scripts/ci/] のスクリプト（変更のパス、ビルドの要否、判定のジョブ） |
 | [code: scripts/manual/test.sh] | [code: scripts/manual/] のスクリプト（組み方、奥付の版の情報、更新の検査、フォントの取得） |
+| [code: scripts/reference/test.sh] | [code: scripts/reference/] のスクリプト（リファレンスの組み方）と、組んだリファレンスの HTML |
 | [code: scripts/release/test.sh] | [code: scripts/release/] のスクリプト（バージョンの検査、リリースノート、ライセンス、アーカイブの作成と検査、GMP の版と取得、macOS のビルドの順序） |
 | [code: scripts/test.sh] | 手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/] の二本、[code: scripts/plugin-licenses.sh]）と、アドバイザリの照合（[code: scripts/wasmtime-advisories.sh]） |
 | [code: scripts/visual/test.sh] | [code: scripts/visual/] のスクリプト（ビジュアルリグレッションテストの、ラスタライザ shem の取得、入力の組み方、参照との比較） |

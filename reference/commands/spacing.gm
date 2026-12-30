@@ -1,0 +1,52 @@
+@import generated/commands.gm * as sig
+
+# 行の中の空きと語の分け方
+
+字と字のあいだの空きや、欧文の語を分ける位置を決める命令です。
+
+@label inline-aki
+## [code: \[aki\]] 固定のアキ
+
+書き方：[code: [= sig.inline_aki]]
+
+その位置に、決まった幅の空きを入れます。
+空きの前後では行を分けません。
+
+@label inline-kern
+## [code: \[kern\]] 字間の調整
+
+書き方：[code: [= sig.inline_kern]]
+
+PDF で、隣り合う二字のカーニングを、指定した量に置き換えます。
+
+@label inline-fill
+## [code: \[fill\]] 伸びるアキ
+
+書き方：[code: [= sig.inline_fill]]
+
+PDF で、行の余りの分だけ伸びる空きを入れます。
+署名を行末に寄せるときなどに使います。
+HTML と EPUB では、空白一つになります。
+
+@label inline-distribute
+## [code: \[distribute\]] 均等割り付け
+
+書き方：[code: [= sig.inline_distribute]]
+
+語句を、指定した幅の中に均等に割り付けます。
+
+@label inline-shy
+## [code: \[shy\]] ソフトハイフン
+
+書き方：[code: [= sig.inline_shy]]
+
+欧文の語の中で、行を分けてよい位置を示します。
+PDF では、その位置で行を分けたときだけ、行末にハイフンを描きます。
+
+@label block-hyphenation-exceptions
+## [code: @hyphenation-exceptions] 分綴の例外
+
+書き方：[code: [= sig.block_hyphenation_exceptions]]
+
+欧文の語を分ける位置を、そのファイルの中だけで決めます。
+言語ごとに一行を、ファイルの初めに書きます。
