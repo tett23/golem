@@ -16,7 +16,6 @@ module Golem.Typeset.Flow.Build
 where
 
 import Control.Applicative ((<|>))
-import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
@@ -87,6 +86,7 @@ import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+import Golem.Typeset.Workers (mapWorkers)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -2154,7 +2154,7 @@ composeUnits cacheDir globalKey fe images prev = do
         UTable {} -> True
         _ -> False
       mapper :: (a -> IO b) -> [a] -> IO [b]
-      mapper = if piParallel inp then mapConcurrently else mapM
+      mapper = if piParallel inp then mapWorkers else mapM
       -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
       figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
