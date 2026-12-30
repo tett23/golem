@@ -20,22 +20,23 @@ import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace, toLower)
 import Data.List (partition)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Markdown.LaTeX.Macro (readGroup)
 import Golem.Markdown.LaTeX.Syntax
+import Golem.Markdown.Math (mathCommand)
 import Golem.Syntax.Text (tshow)
 import Peg.Runtime (Span)
 
 {- | The nodes with their labels and environments in place. The first argument
-is whether the source of a range has a newline, the second the environments
-that @\\newtheorem@ declares.
+is the text of a range, the second the environments that @\\newtheorem@
+declares.
 -}
-arrange :: (Span -> Bool) -> Set Text -> [TexNode] -> [TexNode]
-arrange breaks theorems = nodes
+arrange :: (Span -> Text) -> Set Text -> [TexNode] -> [TexNode]
+arrange textOf theorems = nodes
   where
     nodes = withLabels . map node
 
@@ -58,6 +59,7 @@ arrange breaks theorems = nodes
       TexTabular sp pos spec parts -> TexTabular sp pos spec [case part of TexCellNode n -> TexCellNode (node n); _ -> part | part <- parts]
       TexCaption sp xs -> TexCaption sp (nodes xs)
       TexDisplayMath sp "equation" Nothing body | Just (l, others) <- equationLabel body -> TexDisplayMath sp "equation" (Just l) others
+      TexInlineMath sp body | T.all isSpace (T.drop 6 (T.dropEnd 1 (mathCommand body))) -> TexRaw sp "式が空です"
       TexCite sp keys | any T.null (citeKeys keys) -> TexRaw sp "文献のキーとして読めません"
       TexRuby sp base reading
         | not (all plain base) || T.any (`elem` ("\\{}$" :: String)) reading || T.null (T.strip reading) || all blankNode base -> TexRaw sp "親文字と読みの、文字だけのルビではありません"
@@ -80,19 +82,23 @@ arrange breaks theorems = nodes
       where
         (contents, afterContents) = partition isContent (filter (not . blankNode) inner)
         (dropped, afterDropped) = partition (\case TexDropped {} -> True; _ -> False) afterContents
-        captions = [xs | TexCaption _ xs <- afterDropped]
+        captions = mapMaybe captionOf afterDropped
         labels = [l | TexLabel _ l <- afterDropped]
-        others = [() | n <- afterDropped, not (isCaptionOrLabel n)]
+        others = [() | n <- afterDropped, not (isLabel n), isNothing (captionOf n)]
         isContent = \case
           TexIncludeGraphics {} -> name == "figure"
           TexTabular {} -> name == "table"
           _ -> False
-        isCaptionOrLabel = \case
-          TexCaption {} -> True
+        isLabel = \case
           TexLabel {} -> True
           _ -> False
+        -- a caption with a short form is a mark in the place of the caption
+        captionOf = \case
+          TexCaption _ xs -> Just xs
+          n@(TexRaw sp _) | "\\caption[" `T.isPrefixOf` textOf sp -> Just [n]
+          _ -> Nothing
         -- the caption of a table is on one line, and a mark has its source as it is
-        oneLined xs = name == "figure" || and [not (breaks sp) | TexRaw sp _ <- concatMap texSubnodes xs]
+        oneLined xs = name == "figure" || and [not (T.any (`elem` ("\r\n" :: String)) (textOf sp)) | TexRaw sp _ <- concatMap texSubnodes xs]
 
     plain = \case
       TexText _ _ -> True

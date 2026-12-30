@@ -4,6 +4,22 @@
 %module Golem.Markdown.LaTeX.Generated
 %language OverloadedStrings
 
+# Rules that read one character, or fail at their first, and
+# the runs of characters: a table of the results
+# at every place would be most of the memory of the parser (root ADR 0835).
+%nomemo Comment
+%nomemo BlankLine
+%nomemo PlainChar
+%nomemo InlinePlainChar
+%nomemo BracketPlainChar
+%nomemo NameChar
+%nomemo HSpace
+%nomemo UnreadableChar
+%nomemo-repeat PlainText 1
+%nomemo-repeat InlinePlainText 1
+%nomemo-repeat BracketPlainText 1
+%nomemo-repeat CellPlainText 1
+
 %{
 import qualified Data.Text as T
 import qualified Peg.Runtime
@@ -12,18 +28,13 @@ import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.TikZ.Syntax (TikzItem (..))
 }%
 
+# What stands before the document environment is taken out before the grammar
+# (root ADR 0835).
 Document :: TexDocument
-Document <- pre:BeforeDocSpan "\\begin{document}" body:DocBody post:AfterDoc
-            { let preSpan = if Peg.Runtime.posOffset (Peg.Runtime.spanStart pre) == Peg.Runtime.posOffset (Peg.Runtime.spanEnd pre)
-                              then Nothing
-                              else Just pre
-              in TexWithDocument preSpan body post
-            }
+Document <- "\\begin{document}" body:DocBody post:AfterDoc
+            { TexWithDocument body post }
           / nodes:BodyNodes !.
             { TexBodyOnly nodes }
-
-BeforeDocSpan :: Peg.Runtime.Span
-BeforeDocSpan <- (!"\\begin{document}" .)* { _span }
 
 DocBody :: [TexNode]
 DocBody <- DocBodyNode*
