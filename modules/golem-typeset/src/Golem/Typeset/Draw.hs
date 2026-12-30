@@ -1080,8 +1080,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
         | otherwise = (concealed, [])
       -- the line numbers and the redlines of the galley over the pages (root ADR 0662)
       (drawnRaw, galleyStops) = maybe (flattened, []) (galleyPages env flattened) galley
-      -- The print source map consumes these runs anyway (root ADR 0823).
-      compactGlyphs = sourceMap == SourceMapReleasing && printed && not screen && null hideSites && not flatten && isNothing galley
+      -- PoC: with a source map or without, so that the bytes of the PDF do not depend on it
+      compactGlyphs = printed && not screen && null hideSites && not flatten && isNothing galley
       pageProducts = P.parPages (zipWith summarize [1 ..] drawnRaw)
       drawn = if compactGlyphs then map fst pageProducts else drawnRaw
       manuscripts = Map.keysSet (projectSources (piProject inp))
@@ -1101,7 +1101,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 (Set.fromList [(guSpan u, issue) | u <- special, ColourFallback issue _ <- [guOutlineStatus u]])
                 (presentationNoticesOf special)
                 missing
-                (packRuns (lineRuns manuscripts (summaryLines pd)))
+                (packRuns (if sourceMap == NoSourceMap then [] else lineRuns manuscripts (summaryLines pd)))
                 (map (uncurry glyphView) (checkedGlyphs (viewedGlyphs pd)))
             page = pd {pdUses = [], pdLines = [(rec, []) | (rec, _) <- pdLines pd], pdFigureUses = []}
          in forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)
