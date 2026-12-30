@@ -184,12 +184,14 @@ fn tcy_of(value: &Value) -> R<TcyContent> {
     }
 }
 
-/// `ref-kind = 0..2`
+/// `ref-kind = 0..4`; the last two are `[ref-number]` with `form=full` and `form=bare` (root ADR 0851)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefKind {
     Number,
     Title,
     Page,
+    NumberFull,
+    NumberBare,
 }
 
 /// A value of a key of `StyleRef`: a word (`0`) or a string (`1`) (root ADR 0467).
@@ -724,6 +726,8 @@ pub fn inline_value(x: &Inline) -> Value {
                     RefKind::Number => 0u8,
                     RefKind::Title => 1,
                     RefKind::Page => 2,
+                    RefKind::NumberFull => 3,
+                    RefKind::NumberBare => 4,
                 }),
                 text(label),
             ],
@@ -1289,6 +1293,8 @@ pub fn inline_of(v: &Value) -> R<Inline> {
                 0 => RefKind::Number,
                 1 => RefKind::Title,
                 2 => RefKind::Page,
+                3 => RefKind::NumberFull,
+                4 => RefKind::NumberBare,
                 _ => return Err(bad()),
             },
             label: text_of(l)?,
@@ -1602,6 +1608,17 @@ mod tests {
 
     fn sp(a: u64, b: u64) -> Span {
         Span { file: 1, start: a, end: b }
+    }
+
+    #[test]
+    fn root_adr_0851_kinds_of_references_roundtrip() {
+        for (n, kind) in [(0u8, RefKind::Number), (1, RefKind::Title), (2, RefKind::Page), (3, RefKind::NumberFull), (4, RefKind::NumberBare)] {
+            let wire = Value::Array(vec![int(10u8), span_value(sp(0, 1)), int(n), text("a")]);
+            let read = inline_of(&wire).expect("a kind of the schema");
+            assert_eq!(read, Inline::Ref { span: sp(0, 1), kind, label: "a".into() });
+            assert_eq!(inline_value(&read), wire);
+        }
+        assert!(inline_of(&Value::Array(vec![int(10u8), span_value(sp(0, 1)), int(5u8), text("a")])).is_err());
     }
 
     #[test]
