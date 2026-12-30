@@ -35,6 +35,7 @@ import HorizontalScalingSpec qualified
 import ImageSpec qualified
 import ImportSpec qualified
 import Numeric (readHex)
+import PaintAreaSpec qualified
 import PaintSpec qualified
 import RegistrationReader (PtRect (..), checkRegistration, pdfRegistration)
 import ReplaceSpec qualified
@@ -65,7 +66,7 @@ main = do
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 contentStream :: Map.Map FontRef Int -> Map.Map ImageRef Int -> [Mark] -> ByteString
-contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markWithCarrier fontNames imageNames Map.empty Map.empty Map.empty)
+contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markWithCarrier Written fontNames imageNames Map.empty Map.empty Map.empty)
 
 page :: [Mark] -> Page
 page m = Page a4 a4 a4 [Tagged (LeafId [0]) m] []
@@ -556,7 +557,7 @@ marksTests tinyJpeg =
         testCase "root ADR 0828 I2: a PDFKit carrier has empty ActualText and a text glyph" $ do
           let rect = Rect (50 * 65536) (150 * 65536) (100 * 65536) (12 * 65536)
               carrier = Map.fromList [("Alpha Beta", (1, 1))]
-              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty carrier (PdfKitCarrier OutlineHorizontal rect "Alpha Beta")))
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Written Map.empty Map.empty Map.empty Map.empty carrier (PdfKitCarrier OutlineHorizontal rect "Alpha Beta")))
           assertBool (show cs) ("/Span << /ActualText () >> BDC\n" `BS.isInfixOf` cs)
           assertBool (show cs) ("/Outline1 12 Tf" `BS.isInfixOf` cs)
           assertBool (show cs) (" 3 Tr\n" `BS.isInfixOf` cs),
@@ -564,13 +565,13 @@ marksTests tinyJpeg =
           let rect = Rect 0 0 (100 * 65536) (12 * 65536)
               carrier = Map.fromList [("x", (1, 1))]
               visible = GlyphRun (FontRef 7) (10 * 65536) [(3, 0, 0)]
-              cs = BL.toStrict (B.toLazyByteString (markWithCarrier (Map.singleton (FontRef 7) 1) Map.empty Map.empty Map.empty carrier (PdfKitFormula OutlineHorizontal rect "x" [visible])))
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Written (Map.singleton (FontRef 7) 1) Map.empty Map.empty Map.empty carrier (PdfKitFormula OutlineHorizontal rect "x" [visible])))
           assertBool (show cs) (" 3 Tr\n" `BS.isInfixOf` cs)
           assertBool (show cs) ("ET\nQ\nBT /F1 10 Tf" `BS.isInfixOf` cs),
         testCase "root ADR 0828 I4: a short existing OutlineCluster keeps its stream" $ do
           let rect = Rect 0 0 (6 * 65536) (12 * 65536)
               visible = Rule (Rect 0 0 65536 65536)
-              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty (Map.singleton "x" (1, 1)) (OutlineCluster OutlineHorizontal rect "x" [visible])))
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Written Map.empty Map.empty Map.empty Map.empty (Map.singleton "x" (1, 1)) (OutlineCluster OutlineHorizontal rect "x" [visible])))
           cs @?= "q\n/Span << /ActualText (x) >> BDC\nBT /Outline1 12 Tf 100 Tz 3 Tr\n1 0 0 1 0 0 Tm <0001> Tj\nET\n0 0 1 1 re f\nEMC\nQ\n",
         testCase "root ADR 0828 I2: long carrier text uses short ToUnicode entries" $ do
           let rect = Rect 0 0 (100 * 65536) (12 * 65536)
@@ -993,7 +994,7 @@ conformanceTests tinyJpeg =
       assertBool "xref" (xrefConsistent (writePdfWithImageDigests Map.empty (sample tinyJpeg) {docPdfUa = Just PdfUa1})),
     testCase "root ADR 0727 I2: tagged content is /<type> << /MCID n >> BDC ... EMC, from 0 on each page in the order of the stream; artifacts carry their type" $ do
       let glyph = GlyphRun (FontRef 7) 65536 [(1, 0, 0)]
-          (stream, leaves) = pageStreamWithCarrier (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
+          (stream, leaves) = pageStreamWithCarrier Written (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
       leaves @?= [LeafId [1], LeafId [2]]
       stream
         @?= BS.concat
@@ -1290,6 +1291,7 @@ tests tinyJpeg =
       DrawingSpec.tests,
       FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,
+      PaintAreaSpec.tests,
       PaintSpec.tests,
       ReplaceSpec.tests,
       testGroup "exact widths and vertical metrics (golem-pdf ADR 0019)" (metricTests tinyJpeg),

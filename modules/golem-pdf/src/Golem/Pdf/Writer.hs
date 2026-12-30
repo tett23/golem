@@ -51,6 +51,8 @@ module Golem.Pdf.Writer
     PdfObjects (..),
     documentObjects,
     documentObjectsWith,
+    exactObjects,
+    fontResourceNames,
     imageResourceNames,
     writePdfWith,
     writePdfWithImageDigests,
@@ -58,6 +60,7 @@ module Golem.Pdf.Writer
     writePdfFileWithVersion,
     writePdfWithVersion,
     parPages,
+    Digits (..),
     pageStreamWithCarrier,
     markWithCarrier,
     sliceMarks,
@@ -582,13 +585,30 @@ pdfDate (y, m, d) = BC.pack (printf "D:%04d%02d%02d000000Z" y m d)
 
 -- ------------------------------------------------------------------ content
 
-num :: Sp -> B.Builder
-num = spToPtBuilder
+{- | The digits of the lengths and the matrices of a page: the four decimals
+of the PDF written, or enough for each sp to be itself, to measure what the
+page paints (root ADR 0838). 1/65536 has 16 decimals.
+-}
+data Digits = Written | Exact
+  deriving stock (Eq)
 
-{- | A rectangle filled by its edges each rounded to pt as 'num' rounds
+lengthIn :: Digits -> Sp -> B.Builder
+lengthIn = \case
+  Written -> spToPtBuilder
+  Exact -> exactly . fromSp Pt
+
+ratioIn :: Digits -> Rational -> B.Builder
+ratioIn = \case
+  Written -> showRational4Builder
+  Exact -> exactly
+
+exactly :: Rational -> B.Builder
+exactly = B.byteString . TE.encodeUtf8 . showRationalDigits 16
+
+{- | A rectangle filled by its edges each rounded to pt as 'lengthIn' rounds
 them, the width and height the differences of the rounded edges: the
-edges written are those of 'num', so a rule that only touches a box
-whose edges are written by 'num' does not enter it (ADR 0007).
+edges written are those of 'lengthIn', so a rule that only touches a box
+whose edges are written by it does not enter it (ADR 0007).
 -}
 edgeRule :: Rect -> B.Builder
 edgeRule (Rect x y w h) =
@@ -607,9 +627,6 @@ edgeRule (Rect x y w h) =
             EQ -> if even q then q else q + 1
        in n % 10000
 
-ratio :: Rational -> B.Builder
-ratio = showRational4Builder
-
 {- | The content stream of a page of tagged content and artifacts (docs/adr
 ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
@@ -617,12 +634,13 @@ marks writes nothing. The tag of each leaf is the type of its element. The
 carrier gives the text of each outlined cluster its carrier font and code;
 a cluster it lacks is drawn without a text layer.
 -}
-pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
-pageStreamWithCarrier fontNames imageNames forms tagOf shadingNames carrier contents =
+pageStreamWithCarrier :: Digits -> Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
+pageStreamWithCarrier digits fontNames imageNames forms tagOf shadingNames carrier contents =
   let (_, leaves, b) = go 0 [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markWithCarrier fontNames imageNames forms shadingNames carrier) . outlineSpans
+    num = lengthIn digits
+    marks = mconcat . map (markWithCarrier digits fontNames imageNames forms shadingNames carrier) . outlineSpans
     nl = B.char7 '\n'
     go !mcid acc = foldl' (\(n, ls, b) c -> let (n', ls', b') = one n ls c in (n', ls', b <> b')) (mcid, acc, mempty)
     one !n ls = \case
@@ -675,9 +693,11 @@ carrierChunks = go 0 [] [] . T.unpack
     charUnits c = if fromEnum c > 0xffff then 2 else 1
 
 -- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
-markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
-markWithCarrier fontNames imageNames forms shadingNames carrier = mark
+markWithCarrier :: Digits -> Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
+markWithCarrier digits fontNames imageNames forms shadingNames carrier = mark
   where
+    num = lengthIn digits
+    ratio = ratioIn digits
     sp = B.char7 ' '
     nl = B.char7 '\n'
     fontName' f = "/F" <> B.intDec (Map.findWithDefault 0 f fontNames)
@@ -868,7 +888,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
           | isolate && not (T.null replacement) = mark (ActualText replacement ms)
           | otherwise = mconcat (map mark (outlineSpans ms))
     factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
-    exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
+    exactPosition = lengthIn Exact
     point (x, y) = num x <> sp <> num y
     curve (a, b, c) = point a <> sp <> point b <> sp <> point c <> " c" <> nl
     segment = \case
@@ -1117,10 +1137,50 @@ documentObjectsWithImages strategy imageDigests doc =
   documentObjectsForVersion (if docScreen doc then Pdf17 else Pdf16) ([], []) strategy imageDigests doc
 
 documentObjectsForVersion :: PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsForVersion version people strategy imageDigests input =
+documentObjectsForVersion = documentObjectsIn Written
+
+{- | The objects of a document with every length of its pages exact, not
+rounded to the four decimals of the PDF written: for measuring what the
+pages paint in sp (root ADR 0838), never written.
+-}
+exactObjects :: Document -> PdfObjects
+exactObjects doc = documentObjectsIn Exact (if docScreen doc then Pdf17 else Pdf16) ([], []) parPages Map.empty doc
+
+{- | The font behind each name of the font resources of the pages, as
+'documentObjects' and 'exactObjects' write them.
+-}
+fontResourceNames :: Document -> Map Text FontRef
+fontResourceNames input = Map.fromList [("F" <> tshow n, f) | (n, f) <- zip [1 :: Int ..] (fontsInOrder (snd (writtenPages input)))]
+
+fontsInOrder :: [Page] -> [FontRef]
+fontsInOrder pages = nub [f | p <- pages, m <- concatMap contentMarks (pageContent p), f <- fontsOf m]
+
+-- | The fonts a mark draws with, in order.
+fontsOf :: Mark -> [FontRef]
+fontsOf = \case
+  GlyphSlice buf from to _ -> [FontRef (fromIntegral (gbRunFont buf U.! r)) | (r, _, _) <- runsIn buf from to]
+  GlyphRun f _ _ -> [f]
+  ScaledGlyphRun f _ _ _ -> [f]
+  RotatedGlyphRun f _ _ -> [f]
+  StyledGlyphRun _ f _ _ -> [f]
+  TransformedGlyphRun f _ _ _ -> [f]
+  Saved ms -> concatMap fontsOf ms
+  Clipped _ ms -> concatMap fontsOf ms
+  ClippedPath _ ms -> concatMap fontsOf ms
+  ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
+  ColourGlyphBox _ _ ms -> concatMap fontsOf ms
+  ActualText _ ms -> concatMap fontsOf ms
+  OutlineCluster _ _ _ ms -> concatMap fontsOf ms
+  PdfKitFormula _ _ _ ms -> concatMap fontsOf ms
+  Translated _ _ ms -> concatMap fontsOf ms
+  Turned _ _ ms -> concatMap fontsOf ms
+  _ -> []
+
+documentObjectsIn :: Digits -> PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsIn digits version people strategy imageDigests input =
   let isPdf20 = version == Pdf20
       (doc, pages) = writtenPagesFor (not isPdf20) input
-      fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
+      fontOrder = fontsInOrder pages
       (imageOrder, imageNames, imageNamesByRef) = imageNumbering imageDigests pages
       fontNames = Map.fromList (zip fontOrder [1 ..])
       formPlacements = concatMap formsOf marks
@@ -1200,7 +1260,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p)), opacityStates (concatMap markOpacities (pageMarks p))) | p <- pages]
-      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
+      streams = [pageStreamWithCarrier digits fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -1315,24 +1375,6 @@ documentObjectsForVersion version people strategy imageDigests input =
       ColourGlyphBox _ _ ms -> markOutlineTexts ms
       Translated _ _ ms -> markOutlineTexts ms
       Turned _ _ ms -> markOutlineTexts ms
-      _ -> []
-    fontsOf = \case
-      GlyphSlice buf from to _ -> [FontRef (fromIntegral (gbRunFont buf U.! r)) | (r, _, _) <- runsIn buf from to]
-      GlyphRun f _ _ -> [f]
-      ScaledGlyphRun f _ _ _ -> [f]
-      RotatedGlyphRun f _ _ -> [f]
-      StyledGlyphRun _ f _ _ -> [f]
-      TransformedGlyphRun f _ _ _ -> [f]
-      Saved ms -> concatMap fontsOf ms
-      Clipped _ ms -> concatMap fontsOf ms
-      ClippedPath _ ms -> concatMap fontsOf ms
-      ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
-      ColourGlyphBox _ _ ms -> concatMap fontsOf ms
-      ActualText _ ms -> concatMap fontsOf ms
-      OutlineCluster _ _ _ ms -> concatMap fontsOf ms
-      PdfKitFormula _ _ _ ms -> concatMap fontsOf ms
-      Translated _ _ ms -> concatMap fontsOf ms
-      Turned _ _ ms -> concatMap fontsOf ms
       _ -> []
     formsOf = \case
       Form f r -> [(f, r)]

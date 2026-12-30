@@ -359,7 +359,7 @@ tests =
                   content items = drawingContent (Drawing (20, 20) items [1, 0, 0, 1, 0, 0])
                   segs = [SegMove (0, 0), SegLine (5, 0), SegLine (5, 5), SegClose]
                   onPage = GradientPath NonZero (Path [SubPath (0, 0) [LineTo (65536, 0), LineTo (0, 65536)] True]) gradient
-                  page marks = BL.toStrict (B.toLazyByteString (foldMap (markWithCarrier Map.empty Map.empty Map.empty (gradientNames [gradient]) Map.empty) marks))
+                  page marks = BL.toStrict (B.toLazyByteString (foldMap (markWithCarrier Written Map.empty Map.empty Map.empty (gradientNames [gradient]) Map.empty) marks))
               assertEqual (show (before, stops)) [over] (shadedWith (content [DrawProcessPath (Just before) Nothing segs, DrawProcessGradient (Axial (0, 0) (9, 0)) colors segs]))
               assertEqual (show (before, stops)) [over, over] (shadedWith (content [DrawPdfOps [PdfFillProcessColor before, PdfRect 0 0 5 5, PdfFill, PdfProcessShading (Axial (0, 0) (9, 0)) colors, PdfRect 0 0 5 5, PdfFill, PdfProcessShading (Axial (0, 0) (9, 0)) colors]]))
               assertEqual (show (before, stops)) [over] (shadedWith (page [Saved [SetColor before], onPage]))

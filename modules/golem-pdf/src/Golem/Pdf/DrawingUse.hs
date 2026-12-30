@@ -25,8 +25,8 @@ data DrawingUse = DrawingUse
     duSpaces :: [ColorUse],
     -- | the swatches painted with, each time
     duPaints :: [Swatch],
-    -- | the width of each line and the matrix of its groups
-    duLines :: [(Linear, Rational)]
+    -- | the width of each line, the matrix of its groups and the plates it is on (root ADR 0838)
+    duLines :: [(Linear, Rational, [Text])]
   }
   deriving stock (Eq, Show)
 
@@ -62,14 +62,15 @@ drawingUse :: Drawing -> DrawingUse
 drawingUse = foldMap (item (Linear 1 0 0 1)) . drItems
   where
     item matrix = \case
-      DrawPath paint _ -> foldMap (const rgb) (ppFill paint) <> foldMap (\s -> rgb <> line matrix (psWidth s)) (ppStroke paint)
+      DrawPath paint _ -> foldMap (const rgb) (ppFill paint) <> foldMap (\s -> rgb <> line [] matrix (psWidth s)) (ppStroke paint)
       DrawGradient {} -> rgb
-      DrawProcessPath fill stroke _ -> foldMap swatchUse fill <> foldMap (\(sw, w) -> swatchUse sw <> line matrix w) stroke
+      DrawProcessPath fill stroke _ -> foldMap swatchUse fill <> foldMap (\(sw, w) -> swatchUse sw <> line (platesOf [sw]) matrix w) stroke
       DrawProcessGradient _ colors _ -> gradientUse colors
       DrawGroup inner _ items -> foldMap (item (within inner matrix)) items
       -- a form starts in GolemSRGB ('drawingContent') and with lines of width 1 (ISO 32000-1 8.4.1)
       DrawPdfOps ops -> program (Pen rgb rgb 1 matrix, []) ops
-    line matrix width = mempty {duLines = [(matrix, width)]}
+    line plates matrix width = mempty {duLines = [(matrix, width, plates)]}
+    platesOf swatches = [name | sw <- swatches, (SpotInk name _, tint) <- swatchInks sw, tint /= 0]
     program _ [] = mempty
     program state@(pen, _) (op : rest) = painted pen op <> program (after state op) rest
     painted pen = \case
@@ -81,7 +82,7 @@ drawingUse = foldMap (item (Linear 1 0 0 1)) . drItems
       PdfProcessShading _ colors -> gradientUse colors
       PdfRgbShading {} -> rgb
       _ -> mempty
-    stroked pen = peStroke pen <> line (peMatrix pen) (peWidth pen)
+    stroked pen = peStroke pen <> line (platesOf (duPaints (peStroke pen))) (peMatrix pen) (peWidth pen)
     after (pen, stack) = \case
       PdfSaveState -> (pen, pen : stack)
       PdfRestoreState | saved : outer <- stack -> (saved, outer)
@@ -120,15 +121,16 @@ gradientUse colors = case colors of
   where
     stops spaces = mempty {duSpaces = spaces, duPaints = gradientSwatches colors}
 
-{- | The thinnest line of a drawing on the paper, placed at a scale along its
-width and its height in sp a unit; nothing without a line.
+{- | The thinnest line of a drawing on the paper, of the lines whose plates are
+asked for (root ADR 0838; a line of a process colour has none), placed at a
+scale along its width and its height in sp a unit; nothing without a line.
 -}
-thinnestLine :: (Rational, Rational) -> DrawingUse -> Maybe Sp
-thinnestLine (sx, sy) use
+thinnestLine :: ([Text] -> Bool) -> (Rational, Rational) -> DrawingUse -> Maybe Sp
+thinnestLine wanted (sx, sy) use
   | Map.null widths = Nothing
   | otherwise = Just (minimum [lineWeight (times matrix (Linear sx 0 0 sy)) width | (matrix, width) <- Map.toList widths])
   where
-    widths = Map.fromListWith min (duLines use)
+    widths = Map.fromListWith min [(matrix, width) | (matrix, width, plates) <- duLines use, wanted plates]
 
 -- | A width on the paper, by the part a b c d of the matrix it is in and the scale of 'thinnestLine': the size of the type of a label (root ADR 0808).
 weightOnPaper :: (Rational, Rational, Rational, Rational) -> (Rational, Rational) -> Rational -> Sp

@@ -1972,6 +1972,23 @@ TikZ の図の塗り、線、文字も、スウォッチに指定した版に出
 宣言した版をどのページも塗らないと、その版は白紙で刷り上がります。
 [code: golem build] はこれを警告（G08162）で、[code: golem preflight] はエラー（G09117）で知らせます。
 
+箔やニスなどの加工版では、[code: golem preflight] が、オーバープリントの指定と描く順も確かめます。
+[code: overprint-fill] か [code: overprint-stroke] を [code: false] にした加工版は、下の印刷を白く抜くのでエラー（G09118）になります。
+加工版の上に文字や図版を描いたときも、箔などの下に隠れるのでエラー（G09120）になります。
+線の最小の太さや、断ち切りと折りからの距離は、印刷所によって違います。
+印刷所に確かめた値を、[code: preflight.toml] に用途ごとに書いてください。
+
+```toml
+[finishing-limits]
+severity = "warning"
+roles = [
+  { role = "foil", min-line = "0.5mm", edge-clearance = "3mm", fold-clearance = "5mm" },
+]
+```
+
+値より細い線と、近すぎる加工版は、警告（G09121）になります。
+値を書いていない用途は、お知らせ（G09122）が足りない項目を示します。
+
 @label composition
 ## 行分割と和文組版
 

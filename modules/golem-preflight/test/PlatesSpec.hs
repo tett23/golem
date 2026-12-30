@@ -44,6 +44,8 @@ viewWith paints fonts spots =
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
       vwPaintedPlates = Set.empty,
+      vwSwatchPlates = Map.empty,
+      vwPaintAreas = [],
       vwFrames = [],
       vwFontExpectations = []
     }

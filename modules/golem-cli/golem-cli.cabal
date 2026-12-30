@@ -156,6 +156,7 @@ test-suite golem-cli-test
                     ParallelismSpec
                     PathAnchorSpec
                     ConflictSpec
+                    FinishingPlatesSpec
                     ForcePrintSpec
                     KeptPdfSpec
                     PdfReplaceSpec

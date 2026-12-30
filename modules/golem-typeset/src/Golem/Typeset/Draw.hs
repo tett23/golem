@@ -93,7 +93,7 @@ import Golem.Project.Feature
 import Golem.Project.Style.Folds (foldsOf, writesFolds)
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, foldMarksOf, gradientStops)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPaint (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, foldMarksOf, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
@@ -841,8 +841,8 @@ data PageDrawn = PageDrawn
     pdUses :: [DrawnUse],
     pdLines :: [(LineRec, [DrawnUse])],
     pdImages :: [DrawnFigure],
-    -- | each with what it is to the gutter (root ADR 0492)
-    pdRules :: [(Text, Rect, Sp, V.RuleGutter)],
+    -- | each with what it is to the gutter (root ADR 0492) and its swatch
+    pdRules :: [(Text, Rect, Sp, V.RuleGutter, Maybe P.Swatch)],
     pdBlank :: Bool,
     pdNumber :: Int,
     pdBackgrounds :: [P.Swatch],
@@ -859,7 +859,7 @@ data PageDrawn = PageDrawn
 instance NFData PageDrawn where
   rnf (PageDrawn content uses ls images rules blank number backgrounds links frameImages columns figureUses) =
     rnf (content, uses, ls, images)
-      `seq` rnf [(name, box `seq` (), thin, gutter) | (name, box, thin, gutter) <- rules]
+      `seq` rnf [(name, box `seq` (), thin, gutter, swatch) | (name, box, thin, gutter, swatch) <- rules]
       `seq` rnf (blank, number, backgrounds, frameImages)
       `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
       `seq` rnf (columns, figureUses)
@@ -1325,11 +1325,19 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   -- of a picture of TikZ, only the characters without a glyph (docs/adr/0081): the sizes of its text are those of its drawing; of a drawing of Emet, all of its labels (root ADR 0808)
                   V.pvGlyphs = glyphs,
-                  V.pvRules = [V.RuleView k t r g | (k, r, t, g) <- pdRules pd],
+                  V.pvRules = [V.RuleView k t r g (maybe [] platesIn sw) | (k, r, t, g, sw) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
                   V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
                 }
+            platesIn sw = [name | (P.SpotInk name _, tint) <- P.swatchInks sw, tint /= 0]
+            -- the ink of a glyph by its font resource and its code (root ADR 0838)
+            glyphBox name code = do
+              fontRef@(P.FontRef k) <- Map.lookup name fontsByName
+              gid <- Map.lookup code =<< Map.lookup fontRef glyphOfCode
+              lfInkBox fonts (k `div` 2) gid
+            fontsByName = P.fontResourceNames doc
+            glyphOfCode = Map.fromListWith Map.union [(fontRef, Map.singleton (lfCode fonts (k `div` 2) gid) gid) | (fontRef@(P.FontRef k), gid) <- Map.keys firstUses]
             swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
             used' = nubOrd (glyphColours <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
             {- the first swatch of each colour of the drawings of Emet that no
@@ -1365,6 +1373,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.vwTransparencies = P.transparenciesOf objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
                   V.vwPaintedPlates = P.paintedPlates objects,
+                  V.vwSwatchPlates = Map.mapMaybe (\paint -> if Map.null (paintTints paint) then Nothing else Just (paintTints paint)) (stPrintPaints style),
+                  V.vwPaintAreas = P.paintAreas glyphBox (P.exactObjects doc),
                   V.vwFrames = frames,
                   V.vwFontExpectations = fontExpectations
                 }
@@ -2994,7 +3004,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [DrawnUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]), Maybe [P.Content])
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [DrawnUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp, Maybe P.Swatch)]), ([P.Content], [P.Swatch]), Maybe [P.Content])
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -3238,7 +3248,7 @@ drawColumn env p =
    in ( lineParts <> noteParts <> concat [cs | (_, _, cs, _) <- turnedOut] <> concat [cs | (_, _, cs, _) <- pageOut],
         (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _, _) <- pageOut], [DrawnFigure r r pf | (_, _, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _, _) <- pageOut], figUses),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
-        ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
+        ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t, sw) | (k, r, t, _, sw) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules]),
         if not hasLabelledFigure
           then Nothing
@@ -3429,7 +3439,7 @@ drawPage env clip ps named bodyFrame = case ps of
             pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [("パス", sdBounds d, sdThinnest d, V.RuleInPage) | (_, _, Just d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
+            pdRules = [(k, r, t, V.RuleInPage, sw) | (k, r, t, sw) <- rules] <> [(k, r, t, lrGutter rec, sw) | (rec, _) <- allParts, (k, r, t, sw) <- lrDecorations rec] <> [("パス", sdBounds d, sdThinnest d, V.RuleInPage, shapeSwatch sh) | (sh, _, Just d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b, bdSwatch b) | b <- borders],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,

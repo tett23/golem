@@ -29,6 +29,7 @@ library
     , bytestring        >=0.11 && <0.13
     , containers        >=0.6  && <0.8
     , golem-color
+    , golem-geometry
     , golem-length
     , golem-pdf
     , golem-project
@@ -46,6 +47,7 @@ test-suite golem-preflight-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    DrawnFigureSpec
+                    FinishingSpec
                     FontMetricsSpec
                     FontSubsetSpec
                     FontTablesSpec
@@ -60,6 +62,7 @@ test-suite golem-preflight-test
     , containers
     , directory
     , filepath
+    , golem-geometry
     , golem-length
     , golem-pdf
     , golem-preflight

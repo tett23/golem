@@ -39,6 +39,12 @@ based-on = "print"
 #
 # [unused-plates]
 # severity = "error"
+#
+# [finishing-plates]
+# severity = "error"
+#
+# [finishing-limits]
+# severity = "warning"
 
 # If your printer wants the pages in multiples of a signature, take the # off the lines below (off in print).
 # [page-count]

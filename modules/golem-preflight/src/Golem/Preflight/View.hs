@@ -36,7 +36,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Length (Sp)
-import Golem.Pdf (FigureContent, Folds, PageImage, Paint, Swatch, Transparency, X4Problem)
+import Golem.Pdf (FigureContent, Folds, PageImage, Paint, PaintArea, Swatch, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.PageRuns (PageRuns, RunRole (..), SourceRun (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
@@ -84,6 +84,12 @@ data View = View
     vwSpotRoles :: Map Text Text,
     -- | the plates the pages paint with an amount that is not 0 (Golem.Pdf.paintedPlates, root ADR 0837)
     vwPaintedPlates :: Set Text,
+    -- | the plates of each swatch written with @plates@ and their amounts (root ADR 0838)
+    vwSwatchPlates :: Map Text (Map Text Int),
+    {- | every paint of the pages and the figures with where it is, in the
+    order painted (Golem.Pdf.paintAreas, root ADR 0838); lazy, read only
+    when a plate of finishing is painted
+    -} vwPaintAreas :: [PaintArea],
     {- | the boxes, the writing mode and the column rectangles of each page,
     in the order of the pages (root ADR 0663); lazy, read only for the
     source map
@@ -226,7 +232,9 @@ data RuleView = RuleView
     rvWeight :: !Sp,
     rvRect :: !Rect,
     -- | whether the rule decorates a line of a text frame that crosses the gutter (root ADR 0492)
-    rvGutter :: !RuleGutter
+    rvGutter :: !RuleGutter,
+    -- | the plates of its swatch with an amount that is not 0 (root ADR 0838)
+    rvPlates :: ![Text]
   }
   deriving stock (Eq, Show)
 

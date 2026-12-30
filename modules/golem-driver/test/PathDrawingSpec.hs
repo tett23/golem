@@ -352,7 +352,8 @@ pathDrawingTests =
         -- the text has the colour already, by its other name
         checked "本文の[code: x]。\n\n" (drawingOf [solid "alike"]) >>= (@?= [tooMuch "rich" "400"])
         checked "" (drawingOf [sq "Just (gradientFill :deep)" "Nothing"]) >>= (@?= [tooMuch "heavy" "351"])
-        checked "" (drawingOf [solid "dense"]) >>= (@?= [tooMuch "dense" "400"])
+        -- the alternate of a plate is no ink (root ADR 0838)
+        checked "" (drawingOf [solid "dense"]) >>= (@?= [])
         checked "" (drawingOf [sq "Nothing" "Just (stroke :mag 0.1417)"]) >>= (@?= thin)
         checked "" (programOf ["strokeColor \"mag\"", "lineWidth 0.1417", "rect 0 0 30 30", "PdfStroke"]) >>= (@?= thin)
         checked "" (programOf ["FillColorSpace \"DeviceRGB\"", "rect 0 0 30 30", "PdfFill"])
