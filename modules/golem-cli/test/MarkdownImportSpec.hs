@@ -115,6 +115,10 @@ markdownImportTests =
           assertBool (T.unpack zGm) ("注意: 注意本文" `T.isInfixOf` zGm)
           let (_, _, zDs) = parseAst (FileId 0) zGm
           filter (\(Diagnostic {diagCode = DiagnosticCode c}) -> "G01" `T.isPrefixOf` c) zDs @?= []
+          BS.writeFile (root </> "figure.md") "![before](img.png)\n"
+          (cg, gGm, errg) <- golemAt root ["import", "markdown", "figure.md", "--output", "-", "--figure-alt", "alt.json"] ""
+          assertEqual errg ExitSuccess cg
+          assertBool gGm ("@figure img.png alt=\"図の説明\"" `isInfixOf` gGm)
           BS.writeFile (root </> "paper.tex") (TE.encodeUtf8 "\\section{概要}\n本文\\includegraphics{img.png}\n")
           (cl, _, errl) <- golemAt root ["import", "latex", "paper.tex", "--output", "paper.gm", "--figure-alt", "alt.json"] ""
           assertEqual errl ExitSuccess cl
