@@ -88,7 +88,7 @@
 @set types_TcyContent = "data TcyContent = TcyLiteral String | TcyNumber Rat"
 @set types_NumberStyle = "data NumberStyle = Kanji | KanjiDigits | TateChuYoko"
 @set types_KentenShape = "data KentenShape = Sesame | OpenSesame | Dot | OpenDot | Circle | OpenCircle | DoubleCircle | OpenDoubleCircle | Triangle | OpenTriangle"
-@set types_RefKind = "data RefKind = RefNumber | RefTitle | RefPage"
+@set types_RefKind = "data RefKind = RefNumber | RefTitle | RefPage | RefNumberFull | RefNumberBare"
 @set types_AkiAmount = "data AkiAmount = Zw Rat | Sp Nat"
 @set types_FontAxis = "data FontAxis = FontAxis String Rat"
 @set types_Deferred = "data Deferred = Opaque Nat"

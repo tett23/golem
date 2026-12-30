@@ -447,6 +447,8 @@ role job name = [Text job, Aki (Zw 2), Distribute (Zw 5) (inline::text name)]
 | [code: RefNumber] | 見出しや図版の番号です |
 | [code: RefTitle] | 見出しの題です |
 | [code: RefPage] | ページ番号です |
+| [code: RefNumberFull] | 見出しやキャプションに出る形のままの番号です（「第一章」など） |
+| [code: RefNumberBare] | その番号から前後の字を除いたものです（「一」など） |
 
 [code: Ref] の一つめに渡します。
 二つめには、[code: @label] で付けた名前を書きます。
