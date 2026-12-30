@@ -30,6 +30,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Html (renderHtml)
+import LatexImportSpec (Fuzzing, fuzzingFromEnvironment, latexImportTests)
 import SpecExamples
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -41,7 +42,8 @@ main = do
   checkDestinations
   commonMark <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/spec.txt"
   gfm <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/gfm-extensions.txt"
-  defaultMain (tests commonMark gfm)
+  fuzzing <- fuzzingFromEnvironment
+  defaultMain (tests fuzzing commonMark gfm)
 
 -- | The converted source, or the diagnostics as a source no test expects.
 latex, zenn :: Text -> Text
@@ -127,7 +129,7 @@ unconvertedInputs =
     ("前\\foo{甲\r\n乙}後\r\n", 1),
     ("\\begin{document}\n文。\n\\end{document}\n\n  \n", 0),
     ("\\begin{document}\n文。\n\\end{document}\nあとがき\n", 1),
-    ("\\documentclass{article}\n\\usepackage{a,b}\n\\begin{document}\n文。\n\\end{document}\n", 1),
+    ("\\documentclass{article}\n\\usepackage{a,b}\n\\begin{document}\n文。\n\\end{document}\n", 0),
     ("\\begin{theorem}\\label{a}甲\\end{theorem}\n\n定理\\ref{a}。\n", 2),
     ("\\fig{a.pdf}{fig:a}\n\n図\\ref{fig:a}。\n", 2),
     ("文。\n\n\\begin{lemma}\n甲\n\n乙 \\bar\n", 1),
@@ -139,7 +141,7 @@ unconvertedInputs =
     ("\\研究室{甲}です\n", 1),
     ("\\begin{定理}甲\\end{定理}\n", 1),
     ("\\", 1),
-    ("\\verb|\\foo{| と \\\\[2pt] と \\\"{o}\n", 3),
+    ("\\verb|\\foo{| と \\\\[2pt] と \\\"{o}\n", 2),
     ("\\begin{itemize}\\setlength{\\itemsep}{0pt}\\item 甲\\end{itemize}\n\n次。\n", 1),
     ("\\emph{\\includegraphics{a.pdf}}\n", 1)
   ]
@@ -483,11 +485,12 @@ tightened = map block
       P.BlockQuote o bs -> P.BlockQuote o (tightened bs)
       b -> b
 
-tests :: [Example] -> [Example] -> TestTree
-tests commonMark gfm =
+tests :: Fuzzing -> [Example] -> [Example] -> TestTree
+tests fuzzing commonMark gfm =
   testGroup
     "golem-markdown"
-    [ testCase "root ADR 0850 I4: a table of contents set by hand is the list of a @toc without a body of its depth" $
+    [ latexImportTests fuzzing,
+      testCase "root ADR 0850 I4: a table of contents set by hand is the list of a @toc without a body of its depth" $
         forM_ [1 .. 3] $ \depth -> do
           let at = mkSpan (FileId 0) 0 1
               entry l t = TocEntry l Nothing [Text at t] t (FileId 0) at
@@ -710,7 +713,7 @@ tests commonMark gfm =
                   let (readBack, reported) = readMarks d inp
                   readBack @?= reported
                   -- each warning says where its mark is
-                  mapM_ (\w -> assertBool (show w) ("unconverted " `BS.isInfixOf` slice out (cwOutput w))) ws
+                  mapM_ (\w -> assertBool (show w) ("unconverted " `BS.isInfixOf` slice out (cwOutput w))) [w | w <- ws, cwCode w `elem` ["G10100", "G10102"]]
           )
           cases,
       testCase "root_adr0666_i2_dialect: same input switches behavior between GFM and Zenn" $ do
@@ -836,7 +839,7 @@ tests commonMark gfm =
             uncurry (@?=) (readMarks (Markdown Zenn) (decodeUtf8 zennIn))
             assertBool "astral char precedes raw" ("𝄞" `T.isInfixOf` decodeUtf8 out),
       testCase "root_adr0679_i3_preamble: preamble only classified in LaTeX while preserving bytes in all 4 dialects" $ do
-        let preBytes = encodeUtf8 "\\documentclass{article}\n\\begin{document}\nhi\n\\end{document}\n"
+        let preBytes = encodeUtf8 "\\documentclass{article}\n\\setcounter{page}{3}\n\\begin{document}\nhi\n\\end{document}\n"
         mapM_
           ( \d -> do
               let (mOut, ws, _) = importManuscript d [] "main.tex" (FileId 0) preBytes
@@ -847,7 +850,7 @@ tests commonMark gfm =
                     Latex -> assertBool "expected G10102 in LaTeX" (any (\w -> cwCode w == "G10102") ws)
                     _ -> assertBool ("unexpected G10102 in " <> show d) (all (\w -> cwCode w /= "G10102") ws)
                   uncurry (@?=) (readMarks d (decodeUtf8 preBytes))
-                  assertBool ("preserved in " <> show d) ("\\documentclass{article}" `T.isInfixOf` decodeUtf8 out)
+                  assertBool ("preserved in " <> show d) ("\\setcounter{page}{3}" `T.isInfixOf` decodeUtf8 out)
           )
           [Markdown Gfm, Markdown Zenn, Latex, Tikz],
       testCase "root_adr0679_a1_proofs: 4-dialect conversion outputs match raw/preamble spans" $ do
@@ -886,13 +889,15 @@ tests commonMark gfm =
         latex "\\foo{a}\n\n文。\n" @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n\\foo{a}\n```\n\n文。\n",
       testCase "root ADR 0834: a warning names what is left out of a converted item" $ do
         let dropped src = let (_, ws, _) = importManuscript Latex ["図"] "main.tex" (FileId 0) (encodeUtf8 src) in [cwReason w | w <- ws, cwCode w == "G10103"]
-        dropped "\\section*{甲}\n" @?= ["`\\section*` の星印を落としました"]
+        -- a star is the commands of the heading (root ADR 0835)
+        dropped "\\section*{甲}\n" @?= []
+        latex "\\section*{甲}\n" @?= "@nonumber\n@notoc\n# 甲\n"
         dropped "\\includegraphics[width=8cm, angle=90]{a.pdf}\n" @?= ["`\\includegraphics` の指定 `width=8cm`、`angle=90` を落としました"]
         dropped "\\begin{tabular}{|l|p{3cm}|}甲 & 乙\\\\[2pt]\\end{tabular}\n" @?= ["`tabular` の縦罫 `|l|p{3cm}|`、列の幅 `p{3cm}`、行の間隔 `[2pt]` を落としました"]
         dropped "\\section{甲}\\includegraphics{a.pdf}\\begin{tabular}{lr}甲 & 乙\\end{tabular}\n" @?= []
         latex "\\begin{tabular}{|l|p{3cm}|}甲 & $|x|$\\\\\\hline 丙 & \\emph{丁}\\end{tabular}\n" @?= "| 甲 | [math: |x|] |\n|:---|---|\n| 丙 | [italic: 丁] |\n",
       testCase "root ADR 0834: the summary counts the marks, the kinds of their commands and the items that lost a part" $ do
-        let (_, ws, _) = importManuscript Latex [] "main.tex" (FileId 0) (encodeUtf8 "\\section*{甲}\n\\foo{a}と\\foo{b}と\\bar。\n")
+        let (_, ws, _) = importManuscript Latex [] "main.tex" (FileId 0) (encodeUtf8 "\\begin{tabular}{|l|}甲\\end{tabular}\n\n\\foo{a}と\\foo{b}と\\bar。\n")
         conversionSummary ws @?= "変換できなかった箇所: 3 件（命令などの種類: 2）、一部を落とした項目: 1 件"
     ]
 

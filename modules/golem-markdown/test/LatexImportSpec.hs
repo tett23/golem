@@ -1,0 +1,423 @@
+{- | golem import latex on the commands of theses (root ADR 0835): the
+inputs of the table of the ADR, the 19 examples of the research note, and
+the fuzzing. The fuzzing of a pull request draws 500 inputs of each kind from
+a fixed seed; LATEX_FUZZ_SEED and LATEX_FUZZ_TESTS change both, and
+LATEX_FUZZ_INPUT names a file that has each input before it is converted, for
+an input that ends the process (scripts/ci/latex-fuzz.sh).
+-}
+module LatexImportSpec (Fuzzing, fuzzingFromEnvironment, latexImportTests) where
+
+import Control.DeepSeq (force)
+import Control.Exception (SomeException, evaluate, try)
+import Control.Monad (forM_, when)
+import Data.Bits (xor)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
+import Data.Functor.Identity (runIdentity)
+import Data.List (sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding (decodeUtf8, decodeUtf8Lenient, encodeUtf8)
+import Data.Word (Word64)
+import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), LatexFile (..), LatexImport (..), Treatment (..), importLatex)
+import Golem.Parser (parseAst)
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (..))
+import Golem.Syntax.Span (FileId (..))
+import Hedgehog
+import Hedgehog.Gen qualified as Gen
+import Hedgehog.Internal.Property (Skip (SkipNothing))
+import Hedgehog.Internal.Seed qualified as Seed
+import Hedgehog.Range qualified as Range
+import System.Environment (lookupEnv)
+import System.Timeout (timeout)
+import Test.Tasty
+import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (HedgehogReplay (..), testProperty)
+
+-- | The seed, the number of inputs of each kind, and the file of the input.
+data Fuzzing = Fuzzing Word64 Int (Maybe FilePath)
+
+fuzzingFromEnvironment :: IO Fuzzing
+fuzzingFromEnvironment = do
+  seed <- lookupEnv "LATEX_FUZZ_SEED"
+  tests <- lookupEnv "LATEX_FUZZ_TESTS"
+  Fuzzing (maybe 835 read seed) (maybe 500 read tests) <$> lookupEnv "LATEX_FUZZ_INPUT"
+
+-- | The import of a file with the files beside it; a path that leaves the folder is an error of the test.
+importWith :: Map FilePath LatexFile -> ByteString -> LatexImport
+importWith files = runIdentity . importLatex (pure . answer) [] "main.tex" (FileId 0)
+  where
+    answer path
+      | "/" `T.isPrefixOf` T.pack path || ".." `elem` T.splitOn "/" (T.pack path) = error ("asked for " <> path)
+      | otherwise = fromMaybe LatexFileMissing (Map.lookup path files)
+
+texFiles :: [(FilePath, Text)] -> Map FilePath LatexFile
+texFiles = Map.fromList . map (fmap (LatexFile . encodeUtf8))
+
+importText :: Text -> LatexImport
+importText = importWith Map.empty . encodeUtf8
+
+-- | The source of an import, or its diagnostics as a source no test expects.
+gmOf :: LatexImport -> Text
+gmOf r = maybe (T.pack (show (liDiagnostics r))) decodeUtf8 (liSource r)
+
+gm :: Text -> Text
+gm = gmOf . importText
+
+codes :: LatexImport -> [Text]
+codes r = [c | Diagnostic {diagCode = DiagnosticCode c} <- liDiagnostics r]
+
+-- | The reasons of the warnings of a code.
+reasons :: Text -> LatexImport -> [Text]
+reasons code r = [cwReason w | w <- liWarnings r, cwCode w == code]
+
+-- | The import stops with the one error of the limits, which names the limit, and writes nothing.
+stopsAt :: Text -> LatexImport -> Assertion
+stopsAt limit r = do
+  liSource r @?= Nothing
+  assertBool (show (liDiagnostics r)) $ case liDiagnostics r of
+    [d] -> diagCode d == DiagnosticCode "G10108" && diagSeverity d == Error && limit `T.isInfixOf` diagMessage d
+    _ -> False
+
+-- | Every byte of the input has one treatment (root ADR 0835 I1).
+partitioned :: ByteString -> LatexImport -> Bool
+partitioned bytes r = go 0 (liTreatments r)
+  where
+    go at = \case
+      [] -> at == BS.length bytes
+      (ByteSpan s e, _) : rest -> s == at && e > s && go e rest
+
+-- | The treatment of the first place of a text in an input.
+treatmentOf :: Text -> Text -> [Treatment]
+treatmentOf needle src = [t | (ByteSpan s e, t) <- liTreatments (importText src), s <= at, at < e]
+  where
+    at = BS.length (encodeUtf8 (fst (T.breakOn needle src)))
+
+-- | A chain of definitions, each calling the next as many times as given.
+chain :: Int -> Int -> Text
+chain times n = T.concat ["\\newcommand{\\" <> name k <> "}{" <> (if k == n then "字" else T.replicate times ("\\" <> name (k + 1))) <> "}\n" | k <- [1 .. n]] <> "\\" <> name 1 <> "\n"
+  where
+    name k = "x" <> T.map (\d -> toEnum (fromEnum 'a' + fromEnum d - fromEnum '0')) (T.pack (show k))
+
+inDocument :: Text -> Text -> Text
+inDocument preamble body = "\\documentclass{jsreport}\n" <> preamble <> "\n\\begin{document}\n" <> body <> "\n\\end{document}\n"
+
+{- | The 19 examples of the research note: the definitions, the text, what the
+source has, and the number of its marks.
+-}
+examples :: [(String, Text, Text, [Text], Int)]
+examples =
+  [ ( "a title page of its own",
+      "\\makeatletter\n\\def\\studentnumber#1{\\gdef\\@studentnumber{#1}}\n\\renewcommand{\\maketitle}{\\begin{titlepage}{\\LARGE \\@title}\\end{titlepage}}\n\\makeatother\n\\title{題名}\\author{山田太郎}\\studentnumber{A123}",
+      "\\maketitle\n本文です。",
+      ["本文です。", "\\\\maketitle"],
+      2
+    ),
+    ( "headings by startsection",
+      "\\makeatletter\n\\renewcommand{\\section}{\\@startsection{section}{1}{\\z@}{1.5\\baselineskip}{.5\\baselineskip}{\\normalfont}}\n\\makeatother",
+      "\\section{方法}\n本文です。",
+      ["# 方法\n\n本文です。"],
+      1
+    ),
+    ("chapter heads", "\\makeatletter\n\\def\\@makechapterhead#1{\\vspace*{2cm}{\\Huge 第\\thechapter 章 #1\\par}}\n\\makeatother", "\\chapter{序論}\n本文です。", ["# 序論\n\n本文です。"], 1),
+    ("the form of a number", "\\renewcommand{\\thefigure}{\\thesection.\\arabic{figure}}", "\\begin{figure}[tb]\n\\centering\n\\caption{装置の図}\\label{fig:a}\n\\end{figure}\n図\\ref{fig:a}を見る。", ["装置の図"], 2),
+    ("a theorem with a title", "\\newtheorem{theorem}{定理}[section]\n\\newtheorem{lemma}[theorem]{補題}", "\\begin{lemma}[小さい補題]\\label{lem:a}\n主張です。\n\\end{lemma}\n補題\\ref{lem:a}より従う。", ["小さい補題"], 2),
+    ("a table", "\\makeatletter\n\\long\\def\\@makecaption#1#2{\\vskip 5pt \\setbox0=\\hbox{#1：#2}}\n\\makeatother", "\\begin{table}\n\\caption{測定の結果}\n\\begin{tabular}{lr}\n甲 & 1\\\\\n乙 & 2\n\\end{tabular}\n\\end{table}", ["@caption 測定の結果\n| 甲 | 1 |\n|:---|---:|\n| 乙 | 2 |"], 1),
+    ("a figure and a table side by side", "\\makeatletter\n\\newcommand{\\figcaption}[1]{\\def\\@captype{figure}\\caption{#1}}\n\\makeatother", "\\begin{figure}\n\\begin{minipage}{.5\\linewidth}\n左の中身\\figcaption{左の図}\n\\end{minipage}\n\\end{figure}", ["左の中身"], 2),
+    ("a command of a figure", "\\newcommand{\\fig}[4]{\\begin{figure}[tb]\\centering\\includegraphics[width=#2]{#1}\\caption{#3}\\label{#4}\\end{figure}}", "前の文です。\n\n\\fig{a.pdf}{8cm}{装置の図}{fig:a}\n\n図\\ref{fig:a}を見る。", ["@label fig-a\n@figure a.pdf alt=\"\"\n  装置の図\n", "図[ref-number fig-a]を見る。"], 0),
+    ("ifnextchar", "\\makeatletter\n\\def\\memo{\\@ifnextchar[{\\@memo}{\\@memo[注]}}\n\\def\\@memo[#1]#2{【#1】#2}\n\\makeatother", "前の文。\\memo{確認する。}\\memo[重要]{直す。}後の文。", ["前の文。[unconverted ", "]後の文。"], 3),
+    ("delimited arguments", "\\def\\ymd#1/#2/#3;{#1年#2月#3日}", "提出は\\ymd 2027/1/31;です。", ["提出は[unconverted \"\\\\ymd\" "], 2),
+    ("a loop", "\\makeatletter\n\\newcommand{\\members}[1]{\\@for\\m:=#1\\do{\\m さん、}}\n\\makeatother", "参加者は\\members{山田,田中,鈴木}以上です。", ["参加者は[unconverted "], 2),
+    ("csname", "\\newcommand{\\defterm}[2]{\\expandafter\\def\\csname term@#1\\endcsname{#2}}\n\\newcommand{\\term}[1]{\\csname term@#1\\endcsname}\n\\defterm{ml}{機械学習}", "これは\\term{ml}の論文です。", ["これは[unconverted "], 2),
+    ("names of Japanese", "\\newcommand{\\図}[1]{図\\ref{#1}}\n\\def\\研究室#1{\\gdef\\labname{#1}}", "\\研究室{佐藤研究室}\\図{fig:a}を見る。", ["図[ref-number fig-a]を見る。"], 0),
+    ("ruby", "\\newcommand{\\ruby}[2]{\\leavevmode\\vbox{\\halign{\\hfil##\\hfil\\cr\\tiny #2\\cr #1\\cr}}}", "これは\\ruby{漢字}{かんじ}です。", ["これは[ruby かんじ: 漢字]です。"], 1),
+    ("a box of tcolorbox", "\\usepackage{tcolorbox}\n\\newtcolorbox{point}[1]{colback=white,title=#1}", "\\begin{point}{要点}\n大事なことです。\n\\end{point}", ["大事なことです。"], 2),
+    ("a default argument", "\\newcommand{\\unit}[2][kg]{#2(#1)}", "重さは\\unit{10}で、長さは\\unit[m]{3}です。", ["重さは10(kg)で、長さは3(m)です。"], 0),
+    ("an environment", "\\newenvironment{condition}{\\begin{quote}\\textbf{条件}\\ }{\\end{quote}}", "\\begin{condition}\n温度は20度です。\n\\end{condition}", ["\\begin{condition}\n温度は20度です。\n\\end{condition}"], 1),
+    ("boxes", "\\newcommand{\\kintou}[2]{\\hbox to #1{\\kanjiskip=0pt plus 1fil #2}}", "氏名：\\kintou{5zw}{山田}です。", ["氏名：[unconverted "], 2),
+    ("ifx", "\\makeatletter\n\\def\\@subtitle{}\n\\newcommand{\\subtitle}[1]{\\def\\@subtitle{#1}}\n\\newcommand{\\showsubtitle}{\\ifx\\@subtitle\\empty 副題なし\\else 副題：\\@subtitle\\fi}\n\\makeatother", "\\subtitle{実験の報告}\\showsubtitle 。", ["[unconverted \"\\\\showsubtitle\" "], 2)
+  ]
+
+latexImportTests :: Fuzzing -> TestTree
+latexImportTests fuzzing =
+  testGroup
+    "import latex"
+    [ testCase "root ADR 0835 I1: an empty file is an empty source" $ do
+        let r = importText ""
+        (liSource r, liWarnings r, liTreatments r) @?= (Just "", [], []),
+      testCase "root ADR 0835 I1: a call with and without its optional argument is expanded" $ do
+        let define = "\\newcommand{\\unit}[2][kg]{#2(#1)}\n"
+        gm (define <> "\\unit{10}と\\unit[m]{3}。\n") @?= "10(kg)と3(m)。\n"
+        treatmentOf "\\unit{10}" (define <> "\\unit{10}と\\unit[m]{3}。\n") @?= [Expanded]
+        treatmentOf "\\newcommand" (define <> "\\unit{10}\n") @?= [ReadAsDefinition],
+      testCase "root ADR 0835 I1: a command with two definitions that differ is a mark" $ do
+        let src = "\\newcommand{\\x}{甲}\n\\renewcommand{\\x}{乙}\n\n前\\x 後\n"
+        assertBool (T.unpack (gm src)) ("前[unconverted \"\\\\x\" " `T.isInfixOf` gm src)
+        assertBool (show (reasons "G10100" (importText src))) (any ("中身の違う定義" `T.isInfixOf`) (reasons "G10100" (importText src)))
+        gm "\\newcommand{\\x}{甲}\n\\renewcommand{\\x}{甲}\n前\\x 後\n" @?= "前甲後\n",
+      testCase "root ADR 0835 I1: a definition with an internal command is not expanded" $ do
+        let src = inDocument "\\makeatletter\\newcommand{\\x}{\\@foo}\\makeatother" "前\\x 後"
+        assertBool (T.unpack (gm src)) ("前[unconverted \"\\\\x\" " `T.isInfixOf` gm src)
+        assertBool (show (reasons "G10100" (importText src))) (any ("`\\@foo`" `T.isInfixOf`) (reasons "G10100" (importText src)))
+        treatmentOf "\\x 後" src @?= [Marked],
+      testCase "root ADR 0835 I1: a definition in a group or after a condition is not expanded" $
+        forM_ ["{\\newcommand{\\x}{甲}}", "\\ifdraft\\newcommand{\\x}{甲}\\fi", "\\AtBeginDocument{\\newcommand{\\x}{甲}}"] $ \define -> do
+          let src = inDocument define "前\\x 後"
+          assertBool (T.unpack (gm src)) ("前[unconverted \"\\\\x\" " `T.isInfixOf` gm src)
+          assertBool (show (reasons "G10100" (importText src))) (any ("グループか条件分岐の中" `T.isInfixOf`) (reasons "G10100" (importText src))),
+      testCase "root ADR 0835 I1: a call whose expansion has a command outside the range is one mark" $ do
+        let src = "\\newcommand{\\x}[1]{甲\\foo{#1}}\n前\\x{乙}後\n"
+        gm src @?= "前[unconverted \"\\\\x{乙}\" source=\"main.tex:2:2\"]後\n"
+        assertBool (show (reasons "G10100" (importText src))) (any ("`\\foo`" `T.isInfixOf`) (reasons "G10100" (importText src))),
+      testCase "root ADR 0835 I1: a command that stores a value is not in the text, and the warning has its name and value" $ do
+        let src = inDocument "\\makeatletter\\def\\supervisor#1{\\gdef\\@supervisor{#1}}\\def\\pair#1#2{\\gdef\\@a{#1}\\gdef\\@b{#2}}\\makeatother" "\\supervisor{山田}\\pair{甲}{乙}\n本文。"
+            r = importText src
+        gmOf r @?= "本文。\n"
+        forM_ [["`\\supervisor`", "山田"], ["`\\pair`", "甲", "乙"]] $ \parts -> assertBool (show (reasons "G10104" r)) (any (\w -> all (`T.isInfixOf` w) parts) (reasons "G10104" r))
+        treatmentOf "\\supervisor{山田}" src @?= [TakenAsValue],
+      testCase "root ADR 0835 I1: title, author and date are values" $ do
+        let r = importText (inDocument "\\title{題}\n\\author{甲\\\\乙}\n\\date{}" "本文。")
+        gmOf r @?= "本文。\n"
+        length (reasons "G10104" r) @?= 3,
+      testCase "root ADR 0835 I1: the preamble keeps in one mark what is not read, and none without it" $ do
+        let r = importText (inDocument "\\usepackage[dvipdfmx]{graphicx}\n\\setlength{\\parindent}{1zw}\n\\newcommand{\\x}{甲}\n\\pagecolor{red}" "\\x。")
+        gmOf r @?= "@unconverted source=\"main.tex:3:1\"\n```tex\n\\setlength{\\parindent}{1zw}\n\\pagecolor{red}\n```\n\n甲。\n"
+        assertBool (show (reasons "G10105" r)) (any ("`jsreport`" `T.isInfixOf`) (reasons "G10105" r))
+        assertBool (show (reasons "G10105" r)) (any (\w -> "`graphicx`" `T.isInfixOf` w && "dvipdfmx" `T.isInfixOf` w) (reasons "G10105" r))
+        gm (inDocument "\\usepackage{a,b}\n% 注釈" "甲。") @?= "甲。\n",
+      testGroup
+        "root ADR 0835 I1: the 19 examples of the research note"
+        [ testCase ("root ADR 0835 I1: " <> name) $ do
+            let src = inDocument preamble body
+                r = importText src
+            forM_ parts $ \part -> assertBool (T.unpack (gmOf r)) (part `T.isInfixOf` gmOf r)
+            assertEqual (T.unpack (gmOf r)) marks (length [() | w <- liWarnings r, cwCode w `elem` ["G10100", "G10102"]])
+            assertBool (show (liTreatments r)) (partitioned (encodeUtf8 src) r)
+        | (name, preamble, body, parts, marks) <- examples
+        ],
+      testCase "root ADR 0835 I2: a definition that calls itself stops at the limit of the depth" $
+        stopsAt "深さ" (importText "\\newcommand{\\a}{\\a}\n\\a\n"),
+      testCase "root ADR 0835 I2: 100 expansions in one another pass and 101 stop" $ do
+        gm (chain 1 100) @?= "字\n"
+        stopsAt "深さ" (importText (chain 1 101)),
+      testCase "root ADR 0835 I2: 30 definitions that call the next twice stop at the limit of the number" $
+        stopsAt "回数" (importText (chain 2 30)),
+      testCase "root ADR 0835 I2: a file that reads itself stops at the limit of the files" $
+        stopsAt "ファイルの数" (importWith (texFiles [("a.tex", "甲\\input{a}\n")]) "\\input{a}\n"),
+      testCase "root ADR 0835 I2: an expansion that grows stops at the limit of the text" $
+        stopsAt "合計" (importText ("\\newcommand{\\x}{" <> T.replicate 100000 "字" <> "}\n" <> T.replicate 60 "\\x\n")),
+      testCase "root ADR 0835 I2: a file over 4 MiB stops" $ do
+        stopsAt "大きさ" (importWith (Map.fromList [("a.tex", LatexFileTooLarge)]) "\\input{a}\n")
+        stopsAt "大きさ" (importText (T.replicate (4 * 1024 * 1024 + 1) "a")),
+      testCase "root ADR 0835 I3: a path out of the folder is not opened, and is a mark" $
+        forM_ ["../x", "/etc/passwd", "a/../../x", "~/x", "C:/x"] $ \path -> do
+          let r = importText ("前\\input{" <> path <> "}後\n")
+          gmOf r @?= "前[unconverted \"\\\\input{" <> path <> "}\" source=\"main.tex:1:2\"]後\n"
+          assertBool (show (reasons "G10100" r)) (any ("フォルダーの外" `T.isInfixOf`) (reasons "G10100" r)),
+      testCase "root ADR 0835 I3: a file the reader finds outside is a mark" $
+        gmOf (importWith (Map.fromList [("x.tex", LatexFileOutside)]) "\\input{x}\n") @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n\\input{x}\n```\n",
+      testCase "root ADR 0835: input reads the file in its place, and the places have its name" $ do
+        let files = texFiles [("ch/one.tex", "\\section{甲}\n乙\\foo{丙}\n"), ("two.tex", "丁\n")]
+            r = importWith files "\\input{ch/one}\n\\include{two}\n戊\n"
+        gmOf r @?= "# 甲\n\n乙[unconverted \"\\\\foo{丙}\" source=\"ch/one.tex:2:2\"] 丁 戊\n"
+        map fst (liFiles r) @?= ["main.tex", "ch/one.tex", "two.tex"]
+        [cwFile w | w <- liWarnings r, cwCode w == "G10100"] @?= [1],
+      testCase "root ADR 0835: an environment that does not end in the file of an input leaves the input a mark" $
+        gmOf (importWith (texFiles [("a.tex", "\\begin{lemma}甲\n")]) "前\n\n\\input{a}\n\n後\n") @?= "前\n\n@unconverted source=\"main.tex:3:1\"\n```tex\n\\input{a}\n```\n\n後\n",
+      testCase "root ADR 0835: the definitions of a class and a package beside the input are read" $ do
+        let files = texFiles [("lab.cls", "\\LoadClass{jsreport}\n\\RequirePackage{lab}\n\\def\\supervisor#1{\\gdef\\@supervisor{#1}}\n\\hoge{\\@foo}\n"), ("lab.sty", "\\newcommand{\\reffig}[1]{図\\ref{#1}}\n")]
+            r = importWith files (encodeUtf8 (T.replace "jsreport" "lab" (inDocument "\\supervisor{山田}" "\\reffig{fig:a}")))
+        gmOf r @?= "図[ref-number fig-a]\n"
+        assertBool (show (reasons "G10104" r)) (any ("山田" `T.isInfixOf`) (reasons "G10104" r))
+        assertBool (show (reasons "G10105" r)) (any ("`\\hoge`" `T.isInfixOf`) (reasons "G10105" r))
+        assertBool (show (reasons "G10105" r)) (any ("`jsreport`" `T.isInfixOf`) (reasons "G10105" r)),
+      testCase "root ADR 0835: an input file that is not UTF-8 is G10001 in that file" $ do
+        let r = importWith (Map.fromList [("a.tex", LatexFile (BS.pack [0x61, 0xff]))]) "\\input{a}\n"
+        (liSource r, codes r) @?= (Nothing, ["G10001"])
+        map fst (liFiles r) @?= ["main.tex", "a.tex"],
+      testCase "root ADR 0835: a command of the table is written by the table when a file defines it too" $ do
+        let r = importText (inDocument "\\renewcommand{\\section}[1]{甲#1}" "\\section{乙}")
+        gmOf r @?= "# 乙\n"
+        assertBool (show (reasons "G10105" r)) (any (\w -> "`\\section`" `T.isInfixOf` w && "定義し直" `T.isInfixOf` w) (reasons "G10105" r)),
+      testCase "root ADR 0835: headings, with chapters and without" $ do
+        gm "\\section{甲}\n\\subsection{乙}\n" @?= "# 甲\n\n## 乙\n"
+        gm "\\chapter{甲}\n\\section{乙}\n\\subsection{丙}\n\\subsubsection{丁}\n" @?= "# 甲\n\n## 乙\n\n### 丙\n\n#### 丁\n"
+        gm "\\section*{謝辞}\n甲\n" @?= "@nonumber\n@notoc\n# 謝辞\n\n甲\n"
+        gm "\\section{甲}\n\\label{sec:a}\n乙\\ref{sec:a}\n" @?= "@label sec-a\n# 甲\n\n乙[ref-number sec-a]\n"
+        gm "\\section{甲\\label{a}}\n" @?= "@label a\n# 甲\n",
+      testCase "root ADR 0835: figures and tables" $ do
+        gm "\\begin{figure}[tb]\n\\centering\n\\includegraphics[width=.8\\linewidth]{a.pdf}\n\\caption{図の\\emph{題}}\n\\label{fig:a}\n\\end{figure}\n" @?= "@label fig-a\n@figure a.pdf alt=\"\"\n  図の[italic: 題]\n"
+        reasons "G10103" (importText "\\begin{figure}[tb]\\centering\\includegraphics[width=.8\\linewidth]{a.pdf}\\end{figure}\n") @?= ["`figure` の置き場所 `[tb]` を落としました", "`\\centering` を落としました", "`\\includegraphics` の指定 `width=.8\\linewidth` を落としました"]
+        gm "\\begin{table}\n\\caption{表}\\label{tbl:a}\n\\begin{tabular}{lr}\\hline 甲 & 1\\\\ 乙 & 2\\\\\\hline\\end{tabular}\n\\end{table}\n" @?= "@label tbl-a\n@caption 表\n| 甲 | 1 |\n|:---|---:|\n| 乙 | 2 |\n"
+        reasons "G10103" (importText "\\begin{tabular}{l}\\hline 甲\\\\\\hline\\end{tabular}\n") @?= ["`tabular` の横罫 `\\hline` を落としました"]
+        length (reasons "G10100" (importText "\\begin{figure}\\includegraphics{a.pdf}\\includegraphics{b.pdf}\\end{figure}\n")) @?= 1,
+      testCase "root ADR 0835: citations and the bibliography" $ do
+        gm "甲\\cite{knuth84, lamport:94}。\n\n\\bibliographystyle{junsrt}\n\\bibliography{refs}\n" @?= "甲[cite knuth84 \"lamport:94\"]。\n\n@bibliography\n"
+        gm "甲\\cite[p.~5]{a}乙\n" @?= "甲[unconverted \"\\\\cite[p.~5\\]{a}\" source=\"main.tex:1:2\"]乙\n",
+      testCase "root ADR 0835: characters" $ do
+        gm "\\verb|a]b|と\\LaTeX{}と\\LaTeX です。\n" @?= "[code: a\\]b]とLaTeXとLaTeXです。\n"
+        gm "甲\\\\乙\\\\\n\n丙\n" @?= "甲\\\n乙\n\n丙\n"
+        gm "\\ruby{漢字}{かんじ}\n" @?= "[ruby かんじ: 漢字]\n",
+      testCase "root ADR 0835: the contents, the page breaks and the commands that are left out" $ do
+        gm "\\tableofcontents\n\\clearpage\n\\newpage\n\\thispagestyle{empty}\n\\noindent 甲\n" @?= "@toc\n\n@page-break\n\n甲\n"
+        length (reasons "G10103" (importText "\\pagestyle{plain}\\thispagestyle{empty}\\pagenumbering{roman}\\noindent\\centering 甲\n")) @?= 5,
+      testCase "root ADR 0835: center and flushright" $ do
+        gm "\\begin{center}\n甲\n\\end{center}\n" @?= "@style body align=\"center\"\n  甲\n"
+        gm "\\begin{flushright}甲\\\\乙\\end{flushright}\n" @?= "@style body align=\"right\"\n  甲\\\n  乙\n",
+      testCase "root ADR 0835: an equation with a label" $
+        gm "\\begin{equation}\\label{eq:a}\nx=1\n\\end{equation}\n式\\ref{eq:a}\n" @?= "@label eq-a\n@math\n```tex\nx=1\n```\n\n式[ref-number eq-a]\n",
+      testCase "root ADR 0835: the commands that have nothing to be written as are marks" $
+        forM_ ["\\maketitle", "\\listoffigures", "\\listoftables", "\\setcounter{page}{1}", "\\vspace{1cm}", "\\addcontentsline{toc}{chapter}{甲}", "\\appendix", "\\frontmatter", "\\mainmatter"] $ \command -> do
+          gm (command <> "\n") @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n" <> command <> "\n```\n"
+          treatmentOf command command @?= [Marked],
+      testCase "root ADR 0835: an environment of newtheorem is a paragraph of its style" $ do
+        let src = "\\newtheorem{lemma}{補題}\n\n\\begin{lemma}\\label{lem:a}\n甲。\n\n乙。\n\\end{lemma}\n補題\\ref{lem:a}。\n"
+        gm src @?= "@label lem-a\n@style lemma\n  甲。\n\n  乙。\n\n補題[ref-number lem-a]。\n"
+        assertBool (show (reasons "G10107" (importText src))) (any (\w -> "`lemma`" `T.isInfixOf` w && "補題" `T.isInfixOf` w) (reasons "G10107" (importText src))),
+      testCase "root ADR 0835 I4: labels that differ have names that differ" $ do
+        let src = T.concat ["\\section{甲}\\label{" <> l <> "}\n" | l <- ["fig:a", "fig-a", "Fig:A"]] <> "\\ref{fig:a}、\\ref{fig-a}、\\ref{Fig:A}\n"
+        [l | l <- T.lines (gm src), "@label" `T.isPrefixOf` l] @?= ["@label fig-a", "@label fig-a-2", "@label fig-a-3"]
+        assertBool (T.unpack (gm src)) ("[ref-number fig-a]、[ref-number fig-a-2]、[ref-number fig-a-3]" `T.isInfixOf` gm src)
+        length (reasons "G10106" (importText src)) @?= 3
+        gm "\\section{甲}\\label{図}\n" @?= "@label -\n# 甲\n",
+      testProperty "root ADR 0835 I4: made labels have names of the characters of Golem, each its own" . withTests 500 . property $ do
+        labels <- forAll (dedupe <$> Gen.list (Range.linear 1 8) (T.pack <$> Gen.list (Range.linear 1 5) (Gen.element ("aA1:-_.2図" :: String))))
+        let out = gm (T.concat ["\\section{甲}\\label{" <> l <> "}\n" | l <- labels])
+            names = [T.dropAround (== '"') n | l <- T.lines out, Just n <- [T.stripPrefix "@label " l]]
+        annotate (T.unpack out)
+        length (dedupe names) === length labels
+        Hedgehog.assert (all (\n -> not (T.null n) && T.all (\c -> isAsciiLower c || isDigit c || c `elem` ("-_" :: String)) n) names),
+      fuzz fuzzing 1 "manuscripts of the range" (encodeUtf8 <$> genManuscript),
+      fuzz fuzzing 2 "broken manuscripts" genBroken,
+      fuzz fuzzing 3 "definitions that call themselves and one another" (encodeUtf8 <$> genCalls),
+      fuzz fuzzing 4 "bytes" (Gen.choice [Gen.bytes (Range.linear 0 2000), BS.concat <$> Gen.list (Range.linear 0 400) (Gen.choice [encodeUtf8 <$> Gen.element pieces, Gen.bytes (Range.linear 0 3)])])
+    ]
+
+dedupe :: (Ord a) => [a] -> [a]
+dedupe = Map.keys . Map.fromList . map (,())
+
+-- ------------------------------------------------------------ the fuzzing
+
+{- | One property for each kind of input: the import neither throws nor takes
+10 seconds, gives the same twice (I5), reads back without an error of the
+syntax, gives each byte one treatment (I1), and has each marker of the input
+in the source or in a warning, whatever the import says of itself.
+-}
+fuzz :: Fuzzing -> Word64 -> String -> Gen ByteString -> TestTree
+fuzz (Fuzzing seed tests file) kind name gen =
+  localOption (HedgehogReplay (Just (SkipNothing, Seed.from (seed `xor` (kind * 0x9E3779B97F4A7C15))))) $
+    testProperty ("root ADR 0835 I1, I2, I5: fuzzing, " <> name) . withTests (fromIntegral tests) . property $ do
+      drawn <- forAll (BS.take 18000 <$> gen)
+      places <- forAll (Gen.list (Range.linear 0 12) (Gen.double (Range.constant 0 1)))
+      let (bytes, markers) = withMarkers places drawn
+      annotateShow bytes
+      evalIO (forM_ file (`BS.writeFile` bytes))
+      result <- evalIO (try (timeout 10000000 (evaluate (force (summary bytes)))))
+      case result of
+        Left e -> annotate (show (e :: SomeException)) >> failure
+        Right Nothing -> annotate "over 10 seconds" >> failure
+        Right (Just (source, said, whole)) -> do
+          when (not (null said) || source /= "") $ annotate (T.unpack (T.unlines (source : said)))
+          let r = importWith fuzzFiles bytes
+          (liSource r, liDiagnostics r) === (liSource (importWith fuzzFiles bytes), liDiagnostics (importWith fuzzFiles bytes))
+          case liSource r of
+            Nothing -> Hedgehog.assert (codes r `elem` [["G10001"], ["G10108"]])
+            Just _ -> do
+              Hedgehog.assert whole
+              let (_, _, ds) = parseAst (FileId 0) source
+              map diagMessage ds === []
+              [m | m <- markers, not (any (m `T.isInfixOf`) (source : said))] === []
+  where
+    summary bytes =
+      let r = importWith fuzzFiles bytes
+       in (maybe "" decodeUtf8 (liSource r), map cwReason (liWarnings r), partitioned bytes r)
+
+-- | The files that the made manuscripts read.
+fuzzFiles :: Map FilePath LatexFile
+fuzzFiles = texFiles [("a.tex", "甲\\x{乙}\n"), ("b.tex", "\\begin{itemize}\\item 甲\n"), ("lab.sty", "\\newcommand{\\lab}[1]{\\emph{#1}}\\def\\boss#1{\\gdef\\@boss{#1}}\n"), ("self.tex", "\\input{self}")]
+
+{- | The input with a marker, a text that is nowhere else, at each of the
+places, and the markers that are not in a comment of TeX. A marker has no
+character of the name of a command, and is not put where TeX reads the next
+character by itself.
+-}
+withMarkers :: [Double] -> ByteString -> (ByteString, [Text])
+withMarkers places bytes
+  | T.any (== '\xFFFD') text = (bytes, [])
+  | otherwise = (encodeUtf8 (T.concat (concat [[before, m] | (before, m) <- pieces'] <> [end])), [m | ((_, m), at) <- zip pieces' ats, not (commented (T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.take at text)))])
+  where
+    text = decodeUtf8Lenient bytes
+    ats = Map.keys (Map.fromList [(k, ()) | p <- places, let k = min (T.length text) (floor (p * fromIntegral (T.length text + 1))), free (T.take k text)])
+    marker k = "＜" <> T.map (\d -> toEnum (fromEnum d + 0xFEE0)) (T.pack (show k)) <> "＞"
+    pieces' = [(T.take (at - from) (T.drop from text), marker k) | (k, from, at) <- zip3 [1 :: Int ..] (0 : ats) ats]
+    end = T.drop (if null ats then 0 else last ats) text
+    free before = even (T.length (T.takeWhileEnd (== '\\') before)) && not (any (`T.isSuffixOf` before) ["\\verb", "\\verb*", "\r"])
+    commented line = case T.breakOnEnd "%" line of
+      ("", _) -> False
+      (upTo, _) -> even (T.length (T.takeWhileEnd (== '\\') (T.dropEnd 1 upTo))) || commented (T.dropEnd 1 upTo)
+
+-- | A manuscript whose groups and environments end.
+genManuscript :: Gen Text
+genManuscript = do
+  definitions <- Gen.subsequence ["\\newcommand{\\x}[1]{甲#1乙}", "\\newcommand{\\y}[2][既定]{\\emph{#1}#2}", "\\newenvironment{z}{\\begin{center}}{\\end{center}}", "\\newtheorem{lemma}{補題}", "\\makeatletter\\def\\who#1{\\gdef\\@who{#1}}\\makeatother", "\\usepackage{lab}", "\\newcommand{\\bad}[1]{\\hbox{#1}}", "\\title{題}", "\\setlength{\\parindent}{1zw}"]
+  blocks <- Gen.list (Range.linear 0 8) (block (3 :: Int))
+  let body = T.intercalate "\n" blocks <> "\n"
+  Gen.element [T.unlines definitions <> body, "\\documentclass{lab}\n" <> T.unlines definitions <> "\\begin{document}\n" <> body <> "\\end{document}\n"]
+  where
+    block depth =
+      Gen.choice $
+        [ (<> "\n") <$> line depth,
+          (\c t -> "\\" <> c <> "{" <> t <> "}") <$> Gen.element ["chapter", "section", "subsection*", "subsubsection"] <*> line 0,
+          Gen.element ["\\newpage", "\\clearpage", "\\tableofcontents", "\\maketitle", "\\bibliography{refs}", "\\pagestyle{plain}", "\\input{a}", "\\input{missing}", "\\input{../out}", "\\appendix", "", "% 注釈", "\\[ x = [0,1) \\]", "\\begin{equation}\\label{eq:a}x\\end{equation}"],
+          (\t -> "\\begin{figure}[tb]\\centering\\includegraphics[width=5cm]{a.pdf}\\caption{" <> t <> "}\\label{fig:a}\\end{figure}") <$> line 1,
+          (\t u -> "\\begin{table}\\caption{" <> t <> "}\\begin{tabular}{|l|r|}\\hline " <> u <> " & 1\\\\\\hline\\end{tabular}\\end{table}") <$> line 0 <*> line 1
+        ]
+          <> [environment depth | depth > 0]
+    environment depth = do
+      name <- Gen.element ["itemize", "enumerate", "center", "flushright", "lemma", "z", "quote", "description"]
+      inner <- Gen.list (Range.linear 1 3) (block (depth - 1))
+      let item = if name `elem` ["itemize", "enumerate", "description"] then "\\item " else ""
+      pure ("\\begin{" <> name <> "}\n" <> T.intercalate "\n" (map (item <>) inner) <> "\n\\end{" <> name <> "}")
+    line depth =
+      T.concat
+        <$> Gen.list
+          (Range.linear 1 6)
+          ( Gen.choice $
+              [ Gen.element ["甲乙。", "a b", " ", "\\LaTeX", "\\LaTeX{} ", "\\ref{fig:a}", "\\cite{a,b}", "\\cite[1]{a}", "$x_1$", "\\verb|a]b|", "\\%", "\\\\", "\\url{https://example.com/}", "\\foo", "\\ruby{漢字}{かんじ}", "\\who{山田}", "\\label{a}", "\"", "[", "]", "#", "|", "\\vspace{1cm}", "\\noindent "]
+              ]
+                <> [(\c t -> "\\" <> c <> "{" <> t <> "}") <$> Gen.element ["emph", "textbf", "footnote", "x", "y", "y[省]", "lab", "bad", "foo"] <*> line (depth - 1) | depth > (0 :: Int)]
+          )
+
+-- | A manuscript or an example with bytes left out, doubled, exchanged, or cut off.
+genBroken :: Gen ByteString
+genBroken = do
+  start <- Gen.choice [encodeUtf8 <$> genManuscript, Gen.element [encodeUtf8 (inDocument preamble body) | (_, preamble, body, _, _) <- examples]]
+  changes <- Gen.list (Range.linear 1 6) ((,,) <$> Gen.int (Range.constant 0 3) <*> Gen.int (Range.constant 0 (BS.length start)) <*> Gen.int (Range.linear 1 20))
+  pure (foldl change start changes)
+  where
+    change bytes (kind, at, n) =
+      let (before, after) = BS.splitAt at bytes
+          (piece, rest) = BS.splitAt n after
+       in case kind of
+            0 -> before <> rest
+            1 -> before <> piece <> piece <> rest
+            2 -> let (next, end) = BS.splitAt n rest in before <> next <> piece <> end
+            _ -> before
+
+genCalls :: Gen Text
+genCalls = do
+  n <- Gen.int (Range.linear 1 40)
+  bodies <- Gen.list (Range.singleton n) (T.concat <$> Gen.list (Range.linear 0 4) (Gen.choice [Gen.element ["字", "#1", "\\emph{#1}", "\\input{self}", "{", "\\begin{itemize}\\item "], (\k -> "\\" <> name k <> "{#1}") <$> Gen.int (Range.constant 1 n)]))
+  calls <- Gen.list (Range.linear 1 5) ((\k -> "\\" <> name k <> "{甲}") <$> Gen.int (Range.constant 1 n))
+  pure (T.concat ["\\newcommand{\\" <> name k <> "}[1]{" <> body <> "}\n" | (k, body) <- zip [1 ..] bodies] <> T.intercalate "乙" calls <> "\n")
+  where
+    name :: Int -> Text
+    name k = "m" <> T.filter (\c -> isAscii c && not (isAsciiUpper c)) (T.map (\d -> toEnum (fromEnum 'a' + fromEnum d - fromEnum '0')) (T.pack (show k)))
+
+-- | What opens, closes and breaks the constructs of LaTeX.
+pieces :: [Text]
+pieces = sortOn T.length ["\\", "{", "}", "[", "]", "%", "\n", "\r\n", "$", "$$", "&", "#1", "~", "甲", "a", " ", "\\begin{", "\\end{", "\\begin{document}", "\\end{document}", "\\begin{figure}", "\\end{figure}", "\\item", "\\\\", "\\verb|", "\\newcommand", "\\def\\x", "\\x", "\\section{", "\\label{", "\\ref{", "\\input{", "\\makeatletter", "\\usepackage{", "\\newtheorem{", "\\title{", "\\caption{", "\\if", "\\fi"]
