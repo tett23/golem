@@ -378,7 +378,7 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 41
+        length builtinInlineCommands @?= 42
         assertBool "root ADR 0631: q is a command completion" ("q" `elem` builtinInlineCommands)
         assertBool "root ADR 0587: font-fallback is a command completion" ("font-fallback" `elem` builtinInlineCommands)
         assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)
