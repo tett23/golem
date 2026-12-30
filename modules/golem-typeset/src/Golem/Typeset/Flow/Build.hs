@@ -202,7 +202,8 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
     Right (built, pages)
       | isNothing (piScope inp),
-        ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) -> Left (sortDiagnostics ds <> bCaptionWarnings built)
+        ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) ->
+          Left (sortDiagnostics ds <> bCaptionWarnings built)
     Right (built, pages) -> Right (Settled inp geom built {bFrameImages = Map.mapWithKey (\(source, _) c -> (c, naturalSize (Map.lookup source resolutions) c)) figures, bFigureDigests = digests, bTikz = tikzMap} pages)
 
 {- | The second stage of 'layoutPdf', on the settled pages: the notes

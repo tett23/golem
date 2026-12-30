@@ -288,10 +288,14 @@ textAt ks v = case at ks v of
 tree :: FilePath -> IO (Map.Map FilePath BS.ByteString)
 tree dir = do
   entries <- listDirectory dir
-  Map.unions <$> forM entries (\e -> do
-    let p = dir </> e
-    isDir <- doesDirectoryExist p
-    if isDir then tree p else Map.singleton p <$> BS.readFile p)
+  Map.unions
+    <$> forM
+      entries
+      ( \e -> do
+          let p = dir </> e
+          isDir <- doesDirectoryExist p
+          if isDir then tree p else Map.singleton p <$> BS.readFile p
+      )
 
 -- | A client of golem lsp: its two pipes, the number of requests sent and the answers read before they were asked for.
 data Client = Client Handle Handle (IORef Int) (IORef (Map.Map Int J.Value))
