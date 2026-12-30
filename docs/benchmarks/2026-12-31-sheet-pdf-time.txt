@@ -1,0 +1,46 @@
+start 2026年 12月31日 木曜日 05時48分33秒 JST idle 73
+== math/logic 05-relations.gm 05:48:33 { 4.30 10.80 14.74 }
+first font-approval 5 files 0 1.1s
+round 1: provisional/current golem 0.77s cpu 0.88s first4 0.03s all 0.03s pngs 12 load 4
+round 2: provisional/current golem 0.75s cpu 0.87s first4 0.02s all 0.03s pngs 12 load 4
+round 3: provisional/current golem 0.75s cpu 0.92s first4 0.02s all 0.03s pngs 12 load 4
+round 4: provisional/current golem 0.74s cpu 0.88s first4 0.02s all 0.03s pngs 12 load 4
+round 5: provisional/current golem 0.75s cpu 0.88s first4 0.02s all 0.03s pngs 12 load 5
+median golem 0.75 first4 0.02 all 0.03 | end of typing to first pages 1.07s
+machine: user 32% sys 8% idle 60% (1 samples)
+== lp chapters/07.gm 05:48:39 { 4.92 10.82 14.72 }
+first font-approval 5 files 0 1.0s
+round 1: provisional/current golem 1.08s cpu 1.27s first4 0.03s all 0.04s pngs 25 load 5
+round 2: provisional/current golem 1.06s cpu 1.28s first4 0.03s all 0.04s pngs 25 load 5
+round 3: provisional/current golem 1.07s cpu 1.29s first4 0.03s all 0.04s pngs 25 load 5
+round 4: provisional/current golem 1.08s cpu 1.31s first4 0.03s all 0.04s pngs 25 load 5
+round 5: provisional/current golem 1.07s cpu 1.29s first4 0.03s all 0.04s pngs 25 load 5
+median golem 1.07 first4 0.03 all 0.04 | end of typing to first pages 1.40s
+machine: user 29% sys 10% idle 61% (1 samples)
+== rx chapters/03-automata.gm 05:48:47 { 5.16 10.77 14.68 }
+first font-approval 6 files 0 1.5s
+round 1: provisional/current golem 0.84s cpu 1.02s first4 0.05s all 0.06s pngs 14 load 5
+round 2: provisional/current golem 0.82s cpu 0.97s first4 0.06s all 0.05s pngs 14 load 5
+round 3: provisional/current golem 0.91s cpu 1.06s first4 0.06s all 0.06s pngs 14 load 5
+round 4: provisional/current golem 0.88s cpu 1.04s first4 0.06s all 0.06s pngs 14 load 5
+round 5: provisional/current golem 0.89s cpu 1.07s first4 0.06s all 0.05s pngs 14 load 5
+median golem 0.88 first4 0.06 all 0.06 | end of typing to first pages 1.24s
+machine: user 26% sys 18% idle 56% (1 samples)
+== man chapters/02-basics.gm 05:48:55 { 5.29 10.61 14.58 }
+first font-approval 6 files 0 3.0s
+round 1: provisional/current golem 0.84s cpu 1.03s first4 0.02s all 0.03s pngs 11 load 6
+round 2: provisional/current golem 0.73s cpu 0.84s first4 0.03s all 0.03s pngs 11 load 6
+round 3: provisional/current golem 0.83s cpu 1.02s first4 0.02s all 0.03s pngs 11 load 6
+round 4: provisional/current golem 0.75s cpu 0.86s first4 0.03s all 0.03s pngs 11 load 6
+round 5: provisional/current golem 0.83s cpu 1.01s first4 0.02s all 0.02s pngs 11 load 6
+median golem 0.83 first4 0.02 all 0.03 | end of typing to first pages 1.15s
+machine: user 31% sys 11% idle 57% (1 samples)
+== chem chapters/05.gm 05:49:03 { 5.51 10.57 14.54 }
+first font-approval 5 files 0 29.9s
+round 1: none/provisional golem 1.14s cpu 1.22s first4 0.02s all 0.02s pngs 8 load 8
+round 2: none/provisional golem 1.20s cpu 1.33s first4 0.07s all 0.03s pngs 8 load 8
+round 3: none/provisional golem 1.16s cpu 1.25s first4 0.02s all 0.03s pngs 8 load 8
+round 4: none/provisional golem 1.17s cpu 1.29s first4 0.03s all 0.03s pngs 8 load 8
+round 5: none/provisional golem 1.13s cpu 1.21s first4 0.02s all 0.02s pngs 8 load 8
+median golem 1.16 first4 0.02 all 0.03 | end of typing to first pages 1.48s
+machine: user 48% sys 11% idle 42% (7 samples)
