@@ -9,6 +9,7 @@ module Golem.Layout.PageLabel
   ( PageLabel (..),
     Section (..),
     plainLabel,
+    unknownPage,
     pageLabelsOf,
     sectionFirstPages,
     pageLabelInlines,
@@ -53,6 +54,13 @@ data Section = Section
 plainLabel :: Int -> PageLabel
 plainLabel p = PageLabel p (toInteger p) Nothing 1
 
+{- | The label of a page that is not known (root ADR 0830): a page of a
+sheet that is not laid out and has never been. It is written as @?@; a page
+of a layout is never at place 0.
+-}
+unknownPage :: PageLabel
+unknownPage = PageLabel 0 0 Nothing 0
+
 {- | The sections that start on each page, by page: the page the break
 before each section opened, the sections in the order of the manifest.
 -}
@@ -81,15 +89,19 @@ pageLabelsOf sections firsts n = Map.fromList (zip [1 .. n] (go 1 0 Nothing 1))
 notation is the 'Number' of its number, set in the notation of [numbers]
 in vertical text and in Arabic numerals in horizontal text; a label of a
 notation is the text its notation writes. A number its notation cannot
-write (G07110 stops the PDF) is written in Arabic numerals.
+write (G07110 stops the PDF) is written in Arabic numerals; the label of a
+page that is not known is the text @?@.
 -}
 pageLabelInlines :: SrcSpan -> PageLabel -> [Inline]
 pageLabelInlines sp l = case plNotation l of
-  Nothing -> [Number sp (fromInteger (plNumber l)) Nothing]
-  Just _ -> [Text sp (pageLabelText l)]
+  Nothing | l /= unknownPage -> [Number sp (fromInteger (plNumber l)) Nothing]
+  _ -> [Text sp (pageLabelText l)]
 
 {- | The text of a label: its number in its notation, Arabic numerals
-without one, or for a number the notation cannot write.
+without one, or for a number the notation cannot write; @?@ for a page
+that is not known.
 -}
 pageLabelText :: PageLabel -> Text
-pageLabelText l = fromMaybe (T.pack (show (plNumber l))) (plNotation l >>= (`writeNumber` plNumber l))
+pageLabelText l
+  | l == unknownPage = "?"
+  | otherwise = fromMaybe (T.pack (show (plNumber l))) (plNotation l >>= (`writeNumber` plNumber l))

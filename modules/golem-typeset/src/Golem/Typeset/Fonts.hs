@@ -110,6 +110,7 @@ import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousPa
 import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
 import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
+import Golem.Typeset.SheetScope (SheetScope)
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (isDualCharacter, isLatinClass, spanIsJapanese)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
@@ -414,7 +415,9 @@ data PdfInput = PdfInput
     {- | the table of the shapes of the manuscript of each file (root ADR
     0525): the coordinates of each path block by its number, which the
     PDF adds to the layout IR it makes from style.toml
-    -} piPaths :: !(Map FileId (Map Int PathDef))
+    -} piPaths :: !(Map FileId (Map Int PathDef)),
+    -- | the sheet laid out alone, with the pages of the rest of the book; Nothing for the whole book (root ADR 0830)
+    piScope :: !(Maybe SheetScope)
   }
 
 -- | The language of the book, [metadata] language (golem-html ADR 0002).

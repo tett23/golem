@@ -23,6 +23,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Typeset
+                    Golem.Typeset.BookPages
                     Golem.Typeset.Box
                     Golem.Typeset.Ccitt
                     Golem.Typeset.ColourGlyph
@@ -54,6 +55,7 @@ library
                     Golem.Typeset.PdfDct
                     Golem.Typeset.Positioned
                     Golem.Typeset.RuleShape
+                    Golem.Typeset.SheetScope
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextArt

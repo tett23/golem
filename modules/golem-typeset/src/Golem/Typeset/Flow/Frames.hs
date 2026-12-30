@@ -3,6 +3,7 @@ module Golem.Typeset.Flow.Frames
   ( layoutFrames,
     continuationPages,
     layoutPaths,
+    placedPage,
     aroundCuts,
     hasAroundFrames,
     assumedMasters,
