@@ -19,7 +19,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
-import Control.Monad (forM, forM_, join)
+import Control.Monad (forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
@@ -79,7 +79,8 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
+import Golem.Typeset.GalleyCompact (loadChapterFlowCompact, saveChapterFlowCompact)
+import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -2097,13 +2098,13 @@ composeUnits cacheDir globalKey fe images prev = do
   (diskMisses, diskSingles, diskBesides, diskTables) <- case cacheDir of
     Nothing -> pure (Map.empty, Map.empty, Map.empty, Map.empty)
     Just dir -> do
-      loaded <- forM docGroups $ \(docIdx, docUnits) ->
+      loaded <- (if piParallel inp then mapConcurrently else mapM) `flip` docGroups $ \(docIdx, docUnits) ->
         -- nothing to read when the round before gives every unit that the cache could
         if all (\(i, u) -> Set.member i unchanged || refersToPage u) docUnits
           then pure Nothing
           else do
             let key = docKeyFor docUnits
-            mCached <- loadChapterFlowCache dir key
+            mCached <- loadChapterFlowCompact dir key
             pure $ case mCached of
               Nothing -> Just (Left (docIdx, key, docUnits))
               Just c ->
@@ -2194,7 +2195,7 @@ composeUnits cacheDir globalKey fe images prev = do
             cSingles = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId singles]]
             cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
             cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
-         in saveChapterFlowCache dir key (ChapterFlowCache cSingles cBesides cTables)
+         in saveChapterFlowCompact dir key (ChapterFlowCache cSingles cBesides cTables)
   pure (units, widths, map fst jobs, composed)
 
 numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built

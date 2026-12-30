@@ -1,0 +1,6 @@
+load=216.55 golem-p4 0 cpu=39.76 real=61.62 Ginstr=244.5 RSS=4879 a00f3e9447
+load=236.18 golem-p5 0 cpu=45.48 real=65.58 Ginstr=252.1 RSS=5029 a00f3e9447
+load=258.61 golem-p6 0 cpu=37.71 real=53.91 Ginstr=254.6 RSS=5119 a00f3e9447
+load=245.81 golem-p4 0 cpu=37.52 real=51.32 Ginstr=248.3 RSS=5234 a00f3e9447
+load=243.44 golem-p5 0 cpu=44.34 real=113.80 Ginstr=261.2 RSS=5148 a00f3e9447
+load=254.65 golem-p6 0 cpu=42.38 real=113.90 Ginstr=255.1 RSS=5712 a00f3e9447
