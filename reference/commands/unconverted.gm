@@ -2,9 +2,9 @@
 
 # 未変換の印
 
-[code: golem import] が、変換できなかった箇所に書く命令です。
+LaTeX などで書いた原稿を取り込んだときに、変換できなかった箇所に入る命令です。
 新しく書くための命令ではありません。
-印が残っている原稿は、入稿用の [code: --profile prod] では組めません。
+印が残っている原稿からは、入稿用の PDF を作れません。
 
 @label inline-unconverted
 ## [code: \[unconverted\]] 文の中の印
