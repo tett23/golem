@@ -13,9 +13,9 @@ import Data.Text (Text)
 import Golem.Markdown.TikZ.Syntax (TikzItem)
 import Peg.Runtime (Span)
 
--- | A parsed LaTeX document, either with @document@ environment or body-only.
+-- | A parsed LaTeX document: its document environment and what follows it, or its body only.
 data TexDocument
-  = TexWithDocument !(Maybe Span) ![TexNode] !(Maybe Span)
+  = TexWithDocument ![TexNode] !(Maybe Span)
   | TexBodyOnly ![TexNode]
   deriving stock (Eq, Show)
 

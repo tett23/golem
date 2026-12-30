@@ -99,7 +99,7 @@ treatmentOf needle src = [t | (ByteSpan s e, t) <- liTreatments (importText src)
 
 -- | A chain of definitions, each calling the next as many times as given.
 chain :: Int -> Int -> Text
-chain times n = T.concat ["\\newcommand{\\" <> name k <> "}{" <> (if k == n then "字" else T.replicate times ("\\" <> name (k + 1))) <> "}\n" | k <- [1 .. n]] <> "\\" <> name 1 <> "\n"
+chain times n = T.concat ["\\newcommand{\\" <> name k <> "}{" <> (if k == n then "字" else T.replicate times ("\\" <> name (k + 1))) <> "}\n" | k <- [1 .. n]] <> "\\" <> name (1 :: Int) <> "\n"
   where
     name k = "x" <> T.map (\d -> toEnum (fromEnum 'a' + fromEnum d - fromEnum '0')) (T.pack (show k))
 
@@ -123,7 +123,7 @@ examples =
       ["# 方法\n\n本文です。"],
       1
     ),
-    ("chapter heads", "\\makeatletter\n\\def\\@makechapterhead#1{\\vspace*{2cm}{\\Huge 第\\thechapter 章 #1\\par}}\n\\makeatother", "\\chapter{序論}\n本文です。", ["# 序論\n\n本文です。"], 1),
+    ("chapter heads", "\\makeatletter\n\\def\\@makechapterhead#1{\\vspace*{2cm}{\\Huge 第\\thechapter 章 #1\\par}}\n\\makeatother", "\\chapter{序論}\n本文です。", ["# 序論\n\n本文です。"], 0),
     ("the form of a number", "\\renewcommand{\\thefigure}{\\thesection.\\arabic{figure}}", "\\begin{figure}[tb]\n\\centering\n\\caption{装置の図}\\label{fig:a}\n\\end{figure}\n図\\ref{fig:a}を見る。", ["装置の図"], 2),
     ("a theorem with a title", "\\newtheorem{theorem}{定理}[section]\n\\newtheorem{lemma}[theorem]{補題}", "\\begin{lemma}[小さい補題]\\label{lem:a}\n主張です。\n\\end{lemma}\n補題\\ref{lem:a}より従う。", ["小さい補題"], 2),
     ("a table", "\\makeatletter\n\\long\\def\\@makecaption#1#2{\\vskip 5pt \\setbox0=\\hbox{#1：#2}}\n\\makeatother", "\\begin{table}\n\\caption{測定の結果}\n\\begin{tabular}{lr}\n甲 & 1\\\\\n乙 & 2\n\\end{tabular}\n\\end{table}", ["@caption 測定の結果\n| 甲 | 1 |\n|:---|---:|\n| 乙 | 2 |"], 1),
@@ -222,12 +222,12 @@ latexImportTests fuzzing =
         gmOf (importWith (Map.fromList [("x.tex", LatexFileOutside)]) "\\input{x}\n") @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n\\input{x}\n```\n",
       testCase "root ADR 0835: input reads the file in its place, and the places have its name" $ do
         let files = texFiles [("ch/one.tex", "\\section{甲}\n乙\\foo{丙}\n"), ("two.tex", "丁\n")]
-            r = importWith files "\\input{ch/one}\n\\include{two}\n戊\n"
+            r = importWith files (encodeUtf8 "\\input{ch/one}\n\\include{two}\n戊\n")
         gmOf r @?= "# 甲\n\n乙[unconverted \"\\\\foo{丙}\" source=\"ch/one.tex:2:2\"] 丁 戊\n"
         map fst (liFiles r) @?= ["main.tex", "ch/one.tex", "two.tex"]
         [cwFile w | w <- liWarnings r, cwCode w == "G10100"] @?= [1],
       testCase "root ADR 0835: an environment that does not end in the file of an input leaves the input a mark" $
-        gmOf (importWith (texFiles [("a.tex", "\\begin{lemma}甲\n")]) "前\n\n\\input{a}\n\n後\n") @?= "前\n\n@unconverted source=\"main.tex:3:1\"\n```tex\n\\input{a}\n```\n\n後\n",
+        gmOf (importWith (texFiles [("a.tex", "\\begin{lemma}甲\n")]) (encodeUtf8 "前\n\n\\input{a}\n\n後\n")) @?= "前\n\n@unconverted source=\"main.tex:3:1\"\n```tex\n\\input{a}\n```\n\n後\n",
       testCase "root ADR 0835: the definitions of a class and a package beside the input are read" $ do
         let files = texFiles [("lab.cls", "\\LoadClass{jsreport}\n\\RequirePackage{lab}\n\\def\\supervisor#1{\\gdef\\@supervisor{#1}}\n\\hoge{\\@foo}\n"), ("lab.sty", "\\newcommand{\\reffig}[1]{図\\ref{#1}}\n")]
             r = importWith files (encodeUtf8 (T.replace "jsreport" "lab" (inDocument "\\supervisor{山田}" "\\reffig{fig:a}")))
@@ -254,6 +254,8 @@ latexImportTests fuzzing =
         reasons "G10103" (importText "\\begin{figure}[tb]\\centering\\includegraphics[width=.8\\linewidth]{a.pdf}\\end{figure}\n") @?= ["`figure` の置き場所 `[tb]` を落としました", "`\\centering` を落としました", "`\\includegraphics` の指定 `width=.8\\linewidth` を落としました"]
         gm "\\begin{table}\n\\caption{表}\\label{tbl:a}\n\\begin{tabular}{lr}\\hline 甲 & 1\\\\ 乙 & 2\\\\\\hline\\end{tabular}\n\\end{table}\n" @?= "@label tbl-a\n@caption 表\n| 甲 | 1 |\n|:---|---:|\n| 乙 | 2 |\n"
         reasons "G10103" (importText "\\begin{tabular}{l}\\hline 甲\\\\\\hline\\end{tabular}\n") @?= ["`tabular` の横罫 `\\hline` を落としました"]
+        -- a short caption has nothing to be written as, and the figure stays
+        gm "\\begin{figure}\\includegraphics{a.pdf}\\caption[短]{長}\\end{figure}\n" @?= "@figure a.pdf alt=\"\"\n  [unconverted \"\\\\caption[短\\]{長}\" source=\"main.tex:1:38\"]\n"
         length (reasons "G10100" (importText "\\begin{figure}\\includegraphics{a.pdf}\\includegraphics{b.pdf}\\end{figure}\n")) @?= 1,
       testCase "root ADR 0835: citations and the bibliography" $ do
         gm "甲\\cite{knuth84, lamport:94}。\n\n\\bibliographystyle{junsrt}\n\\bibliography{refs}\n" @?= "甲[cite knuth84 \"lamport:94\"]。\n\n@bibliography\n"
@@ -283,7 +285,7 @@ latexImportTests fuzzing =
         [l | l <- T.lines (gm src), "@label" `T.isPrefixOf` l] @?= ["@label fig-a", "@label fig-a-2", "@label fig-a-3"]
         assertBool (T.unpack (gm src)) ("[ref-number fig-a]、[ref-number fig-a-2]、[ref-number fig-a-3]" `T.isInfixOf` gm src)
         length (reasons "G10106" (importText src)) @?= 3
-        gm "\\section{甲}\\label{図}\n" @?= "@label -\n# 甲\n",
+        gm "\\section{甲}\\label{図}\n" @?= "@label \"-\"\n# 甲\n",
       testProperty "root ADR 0835 I4: made labels have names of the characters of Golem, each its own" . withTests 500 . property $ do
         labels <- forAll (dedupe <$> Gen.list (Range.linear 1 8) (T.pack <$> Gen.list (Range.linear 1 5) (Gen.element ("aA1:-_.2図" :: String))))
         let out = gm (T.concat ["\\section{甲}\\label{" <> l <> "}\n" | l <- labels])
@@ -400,8 +402,8 @@ genBroken = do
   pure (foldl change start changes)
   where
     change bytes (kind, at, n) =
-      let (before, after) = BS.splitAt at bytes
-          (piece, rest) = BS.splitAt n after
+      let (before, following) = BS.splitAt at bytes
+          (piece, rest) = BS.splitAt n following
        in case kind of
             0 -> before <> rest
             1 -> before <> piece <> piece <> rest

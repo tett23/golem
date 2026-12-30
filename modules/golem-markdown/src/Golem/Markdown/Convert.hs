@@ -251,8 +251,8 @@ importLatex reader figureAlts name fid bytes
           unused = concat [if all inMark (useCalls u) then [useNotice u] else [n | all inMark (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
           styles = [theoremNotice t | t <- Map.elems (manuscriptTheorems (exManuscript expansion)), theoremInStyle t, theoremName t `Set.member` lcTheorems conversion]
           -- what stands in a mark is in its source
-          said = [ConversionWarning (noticeCode n) (noticeFile n) (uncurry ByteSpan (noticeRange n)) (ByteSpan 0 0) (noticeText n) Nothing | n <- exNotices expansion <> unused <> styles <> lcNotices conversion, not (any (within n) markOrigins)]
-          within n (Origin file (from, to)) = noticeFile n == file && from <= fst (noticeRange n) && snd (noticeRange n) <= to && not (isOutside (Origin file (from, to)))
+          said = [ConversionWarning (remarkCode n) (remarkFile n) (uncurry ByteSpan (remarkRange n)) (ByteSpan 0 0) (remarkText n) Nothing | n <- exNotices expansion <> unused <> styles <> lcNotices conversion, not (any (within n) markOrigins)]
+          within n (Origin file (from, to)) = remarkFile n == file && from <= fst (remarkRange n) && snd (remarkRange n) <= to && not (isOutside (Origin file (from, to)))
           isOutside origin = Just origin == (outsideOrigin <$> exOutside expansion)
           warnings = said <> ws
        in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) (manuscriptFiles (exManuscript expansion)) (treatments expansion conversion)
@@ -669,7 +669,7 @@ data LatexConversion = LatexConversion
     lcUnwritten :: !(Map Int Unwritten),
     -- | the ranges of the marks in the text, and why
     lcMarks :: ![(ByteSpan, Text)],
-    lcNotices :: ![Notice],
+    lcNotices :: ![Remark],
     lcTheorems :: !(Set Text),
     -- | the ranges of the text, in order, and what became of each but for the marks
     lcRead :: ![(ByteSpan, Treatment)]
@@ -682,7 +682,7 @@ data TexEnv = TexEnv
     -- | what the texts refer to, by their numbers (root ADR 0834)
     teUnwritten :: !(Map Int Unwritten),
     teMarks :: ![(ByteSpan, Text)],
-    teNotices :: ![Notice],
+    teNotices :: ![Remark],
     -- | whether the table of contents is written: a book has one
     teHasContents :: !Bool
   }
@@ -746,14 +746,14 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         blankByte = (`elem` [9, 10, 13, 32])
 
     parsedNodes = \case
-      TexWithDocument _ body _ -> body
+      TexWithDocument body _ -> body
       TexBodyOnly body -> body
 
     outer = \case
-      TexWithDocument _ _ mPost -> toByteSpan <$> mPost
+      TexWithDocument _ mPost -> toByteSpan <$> mPost
       TexBodyOnly _ -> Nothing
 
-    arranged = arrange (\sp -> T.any (`elem` ("\r\n" :: String)) (textAt (toByteSpan sp))) (Map.keysSet (manuscriptTheorems (exManuscript expansion))) . parsedNodes
+    arranged = arrange (textAt . toByteSpan) (Map.keysSet (manuscriptTheorems (exManuscript expansion))) . parsedNodes
 
     everyNode = concatMap texSubnodes . arranged
 
@@ -774,11 +774,11 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
     -- the names of the labels, those that name something first (root ADR 0835)
     labels doc = placedLabels (arranged doc) <> [(l, sp) | TexRef sp l <- everyNode doc]
 
-    renamed doc = [noticeAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l]
+    renamed doc = [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l]
       where
         names = labelNames (map fst (labels doc))
 
-    noticeAt code sp = let (file, ByteSpan from to) = sourceRange sources sp in Notice code file (from, to)
+    remarkAt code sp = let (file, ByteSpan from to) = sourceRange sources sp in Remark code file (from, to)
 
     documentBlocks doc = do
       bodyBlocks <- texNodesToBlocks InBody (arranged doc)
@@ -860,7 +860,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
           parts -> pure <$> refer (LeftOut (toByteSpan sp) (leftOutText item parts))
 
         notice :: Span -> Text -> State TexEnv ()
-        notice sp text = modify $ \st -> st {teNotices = noticeAt "G10103" (toByteSpan sp) text : teNotices st}
+        notice sp text = modify $ \st -> st {teNotices = remarkAt "G10103" (toByteSpan sp) text : teNotices st}
 
         -- a command that is left out whole (root ADR 0835)
         dropCommand :: TexNode -> State TexEnv ()
@@ -1038,7 +1038,13 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         texSlot open nodes = (\parts -> [Markup open] <> parts <> [Markup "]"]) <$> texInlines InSlot nodes
 
         texInlines :: TexTextPlace -> [TexNode] -> State TexEnv [ProsePart]
-        texInlines at nodes = concat <$> mapM (renderTexInline at) nodes
+        texInlines at nodes = concat <$> mapM (renderTexInline at) (joinedText nodes)
+
+        -- two characters that TeX reads apart can be one notation of Golem, such as %%
+        joinedText = \case
+          TexText sp a : rest | (between, TexText _ b : after) <- span (\case TexComment _ -> True; _ -> False) rest -> joinedText (TexText sp (a <> b) : between <> after)
+          n : rest -> n : joinedText rest
+          [] -> []
 
         renderTexInline :: TexTextPlace -> TexNode -> State TexEnv [ProsePart]
         renderTexInline at = \case
@@ -1137,10 +1143,6 @@ tabularRows parts = (filter (not . blankRow) (map cells rows), ["行の間隔 " 
     cells row = [[n | TexCellNode n <- cell] | cell <- splitWhere (== TexCellEnd) row]
     blankRow = \case
       [cell] -> all blankNode cell
-      _ -> False
-    blankNode = \case
-      TexText _ t -> T.all isSpace t
-      TexComment _ -> True
       _ -> False
     splitWhere p xs = case break p xs of
       (before, _ : after) -> before : splitWhere p after

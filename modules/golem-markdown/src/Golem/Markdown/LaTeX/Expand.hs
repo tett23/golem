@@ -24,7 +24,7 @@ module Golem.Markdown.LaTeX.Expand
     -- * Expanding
     Place,
     Treatment (..),
-    Notice (..),
+    Remark (..),
     Outside (..),
     Expansion (..),
     DefinitionUse (..),
@@ -88,11 +88,11 @@ data Treatment = Converted | Expanded | TakenAsValue | LeftOutWithWarning | Mark
   deriving stock (Eq, Ord, Show)
 
 -- | A warning that no output has a place for: its code, its file, its range and its text.
-data Notice = Notice
-  { noticeCode :: !Text,
-    noticeFile :: !Int,
-    noticeRange :: !(Int, Int),
-    noticeText :: !Text
+data Remark = Remark
+  { remarkCode :: !Text,
+    remarkFile :: !Int,
+    remarkRange :: !(Int, Int),
+    remarkText :: !Text
   }
   deriving stock (Eq, Show)
 
@@ -132,7 +132,7 @@ data Manuscript = Manuscript
     msFound :: ![Found],
     msTheorems :: ![Theorem],
     msStyles :: !(Set Int),
-    msNotices :: ![Notice],
+    msNotices :: ![Remark],
     msHasDocument :: !Bool
   }
 
@@ -144,8 +144,8 @@ manuscriptTheorems :: Manuscript -> Map Text Theorem
 manuscriptTheorems m = Map.fromListWith (\_ old -> old) [(theoremName t, t) | t <- reverse (msTheorems m), not (theoremName t `Set.member` mappedEnvironments)]
 
 -- | The styles to add for a theorem.
-theoremNotice :: Theorem -> Notice
-theoremNotice t = Notice "G10107" (fst (theoremAt t)) (snd (theoremAt t), theoremEnd t) ("定理の環境 `" <> theoremName t <> "` を段落スタイルにします。style.toml に、段落スタイル `" <> theoremName t <> "` と `[theorems." <> theoremName t <> "]` を足してください（宣言: " <> oneLine (theoremSource t) <> "）")
+theoremNotice :: Theorem -> Remark
+theoremNotice t = Remark "G10107" (fst (theoremAt t)) (snd (theoremAt t), theoremEnd t) ("定理の環境 `" <> theoremName t <> "` を段落スタイルにします。style.toml に、段落スタイル `" <> theoremName t <> "` と `[theorems." <> theoremName t <> "]` を足してください（宣言: " <> oneLine (theoremSource t) <> "）")
 
 type Reader m = FilePath -> m LatexFile
 
@@ -184,7 +184,7 @@ collect :: (Monad m) => Collecting m -> Int -> Text -> M Manuscript m ()
 collect env file text = do
   unread <- go False (Open 0 0 0) [] text
   when (collectInStyle env && not (null unread)) $
-    notice (Notice "G10105" file (0, lengthWord8 text) ("このファイルの中の、読まなかった命令: " <> T.intercalate "、" ["`\\" <> c <> "`" | c <- nub (reverse unread)]))
+    notice (Remark "G10105" file (0, lengthWord8 text) ("このファイルの中の、読まなかった命令: " <> T.intercalate "、" ["`\\" <> c <> "`" | c <- nub (reverse unread)]))
   where
     own = Holds id const
     offset rest = lengthWord8 text - lengthWord8 rest
@@ -238,9 +238,9 @@ collect env file text = do
       let others = [(n, why) | (n, Just why) <- results]
           beside = [n | (n, Nothing) <- results]
           shown ns = "`\\" <> word <> "` の " <> T.intercalate "、" ["`" <> n <> "`" | n <- ns]
-      unless (null others) . notice . Notice "G10105" file range $
+      unless (null others) . notice . Remark "G10105" file range $
         shown (map fst others) <> (if T.null options then "" else "（指定 `" <> oneLine options <> "`）") <> " は読みませんでした（" <> T.intercalate "、" (nub (map snd others)) <> "）"
-      unless (null beside || T.null options) . notice . Notice "G10105" file range $
+      unless (null beside || T.null options) . notice . Remark "G10105" file range $
         shown beside <> " からは定義だけを読みました。指定 `" <> oneLine options <> "` は使いません"
       where
         -- why a class or a package is not read
@@ -406,7 +406,7 @@ data Expansion = Expansion
     exOutside :: !(Maybe Outside),
     -- | the ranges of the files that are not in the text as they are
     exTaken :: ![(Origin, Treatment)],
-    exNotices :: ![Notice],
+    exNotices :: ![Remark],
     -- | why a call stays as it is, by the place it starts at
     exReasons :: !(Map Place Text),
     exDefinitions :: ![DefinitionUse]
@@ -414,12 +414,13 @@ data Expansion = Expansion
 
 -- | A mark of ranges of the manuscript that do not follow one another.
 data Outside = Outside {outsideOrigin :: !Origin, outsideSource :: !Text}
+  deriving stock (Eq, Show)
 
 {- | A definition that is taken out of the manuscript: the places in the text
 of its calls, and of those that took its default, and what to say when no
 output has any.
 -}
-data DefinitionUse = DefinitionUse {useCalls :: ![Int], useDefaults :: ![Int], useNotice :: !Notice, useDefaultNotice :: !(Maybe Notice)}
+data DefinitionUse = DefinitionUse {useCalls :: ![Int], useDefaults :: ![Int], useNotice :: !Remark, useDefaultNotice :: !(Maybe Remark)}
 
 -- | A part of the text: its length, its frame, and its offset in the file of the frame.
 data Segment = Segment !Int !Int !Int
@@ -454,7 +455,7 @@ data Expanding = Expanding
     -- | what is kept of the text before the document environment, the last first, and whether it is blank
     eKept :: ![(Place, Text, Bool)],
     eTaken :: ![(Origin, Treatment)],
-    eNotices :: ![Notice],
+    eNotices :: ![Remark],
     eReasons :: !(Map Place Text),
     eUses :: ![((Bool, Text), Int, Bool)]
   }
@@ -573,7 +574,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
         again = [f | f <- reverse (msFound manuscript), mapped (nameOf f)]
         ownSource f = isTaken f && not (foundInStyle f)
 
-    definitionNotice f = Notice "G10105" (fst (foundAt f)) (snd (foundAt f), foundEnd f)
+    definitionNotice f = Remark "G10105" (fst (foundAt f)) (snd (foundAt f), foundEnd f)
     definitionSource f = maybe "" (oneLine . TE.decodeUtf8Lenient . BS.take (foundEnd f - snd (foundAt f)) . BS.drop (snd (foundAt f)) . fileBytes) (IntMap.lookup (fst (foundAt f)) (msFiles manuscript))
 
     definitionUses uses =
@@ -634,7 +635,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
 
         value values end = do
           Origin file range <- gets (position ctx t end)
-          say (Notice "G10104" file range ("`\\" <> word <> "` の値は " <> T.intercalate "、" ["「" <> oneLine v <> "」" | v <- values] <> " です"))
+          say (Remark "G10104" file range ("`\\" <> word <> "` の値は " <> T.intercalate "、" ["「" <> oneLine v <> "」" | v <- values] <> " です"))
           consume end TakenAsValue
 
         call d c = do
@@ -651,7 +652,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           let unused = [(k, v) | (k, v) <- zip [1 :: Int ..] (callArguments c), k `notElem` argumentNumbers (defBody d), not (T.null (T.strip v)), k > 1 || not (callTookDefault c)]
           unless (null unused) $ do
             Origin file range <- gets (position ctx from end)
-            say (Notice "G10103" file range (shownName (defEnvironment d, defName d) <> " の展開で使わない" <> T.intercalate "、" ["引数 " <> tshow k <> " の `" <> oneLine v <> "`" | (k, v) <- unused] <> " を落としました"))
+            say (Remark "G10103" file range (shownName (defEnvironment d, defName d) <> " の展開で使わない" <> T.intercalate "、" ["引数 " <> tshow k <> " の `" <> oneLine v <> "`" | (k, v) <- unused] <> " を落としました"))
 
         include path end = do
           Origin file range <- gets (position ctx t end)
@@ -736,7 +737,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
             Nothing -> next
 
     newFrame frame = do
-      n <- gets (IntMap.size . eFrames)
+      n <- gets (maybe 0 ((+ 1) . fst) . IntMap.lookupMax . eFrames)
       n <$ modify' (\s -> s {eFrames = IntMap.insert n frame (eFrames s)})
 
     newBody = modify' (\s -> s {eBodies = eBodies s + 1}) >> gets eBodies
