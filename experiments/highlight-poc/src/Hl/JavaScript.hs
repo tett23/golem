@@ -9,16 +9,17 @@ import qualified Peg.Runtime.Internal as PegRt
 import Prelude
 
 {-# LINE 5 "grammar/JavaScript.hpeg" #-}
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
-{-# LINE 16 "src/Hl/JavaScript.hs" #-}
+{-# LINE 17 "src/Hl/JavaScript.hs" #-}
 
 -- | Parse the whole input with the rule @Toks@.
 parse :: PegRt.Text -> PegPrelude.Either PegRt.ParseError (
-{-# LINE 12 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 22 "src/Hl/JavaScript.hs" #-}
+{-# LINE 13 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 23 "src/Hl/JavaScript.hs" #-}
     )
 parse peg'input =
   Prelude.fst (PegRt.runParser peg'config (peg'newStore) peg'rule'Toks peg'input)
@@ -28,56 +29,56 @@ peg'config = PegRt.defaultConfig
 
 data Peg'Store peg's = Peg'Store
   { peg'memo'Toks :: PegRt.Table peg's (
-{-# LINE 12 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 34 "src/Hl/JavaScript.hs" #-}
+{-# LINE 13 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 35 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Toks'1 :: PegRt.RepTable peg's
   , peg'memo'Tok :: PegRt.Table peg's (
-{-# LINE 15 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 8 #-}[Token]
-{-# LINE 40 "src/Hl/JavaScript.hs" #-}
+{-# LINE 16 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 8 #-}Tokens
+{-# LINE 41 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Tok'1 :: PegRt.RepTable peg's
   , peg'memo'Sp :: PegRt.Table peg's (
-{-# LINE 24 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 7 #-}[Token]
-{-# LINE 46 "src/Hl/JavaScript.hs" #-}
+{-# LINE 25 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 7 #-}Tokens
+{-# LINE 47 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Operand :: PegRt.Table peg's (
-{-# LINE 27 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 51 "src/Hl/JavaScript.hs" #-}
+{-# LINE 28 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 52 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Quoted :: PegRt.Table peg's (
-{-# LINE 38 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 56 "src/Hl/JavaScript.hs" #-}
+{-# LINE 39 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 57 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Quoted'1 :: PegRt.RepTable peg's
   , peg'rep'Quoted'2 :: PegRt.RepTable peg's
   , peg'memo'Template :: PegRt.Table peg's (
-{-# LINE 41 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 63 "src/Hl/JavaScript.hs" #-}
+{-# LINE 42 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 64 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Template'1 :: PegRt.RepTable peg's
   , peg'memo'Hole :: PegRt.Table peg's (
-{-# LINE 43 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 69 "src/Hl/JavaScript.hs" #-}
+{-# LINE 44 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 70 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Hole'1 :: PegRt.RepTable peg's
   , peg'memo'Braces :: PegRt.Table peg's (
-{-# LINE 45 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 75 "src/Hl/JavaScript.hs" #-}
+{-# LINE 46 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 76 "src/Hl/JavaScript.hs" #-}
     )
   , peg'rep'Braces'1 :: PegRt.RepTable peg's
   , peg'memo'InBrace :: PegRt.Table peg's (
-{-# LINE 47 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 81 "src/Hl/JavaScript.hs" #-}
+{-# LINE 48 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 82 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Esc :: PegRt.Table peg's (())
   , peg'rep'Esc'1 :: PegRt.RepTable peg's
@@ -86,48 +87,48 @@ data Peg'Store peg's = Peg'Store
   , peg'memo'Exp :: PegRt.Table peg's (())
   , peg'memo'Cf'1 :: PegRt.Table peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 91 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 92 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Kw'2 :: PegRt.Table peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 96 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 97 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Cn'8 :: PegRt.Table peg's (
 {-# LINE 58 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 101 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 102 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Kw'9 :: PegRt.Table peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 106 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 107 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Fu'10 :: PegRt.Table peg's (
 {-# LINE 43 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 111 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 112 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Pl'11 :: PegRt.Table peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 116 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 117 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Fl'13 :: PegRt.Table peg's (
 {-# LINE 22 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 121 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 122 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Dv'14 :: PegRt.Table peg's (
 {-# LINE 16 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 126 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 127 "src/Hl/JavaScript.hs" #-}
     )
   , peg'memo'Sc'18 :: PegRt.Table peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 131 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 132 "src/Hl/JavaScript.hs" #-}
     )
   }
 
@@ -136,9 +137,9 @@ peg'newStore =
   Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable
 
 peg'rule'Toks :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 12 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 142 "src/Hl/JavaScript.hs" #-}
+{-# LINE 13 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 143 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Toks =
   PegRt.memo peg'memo'Toks "Toks"
@@ -147,17 +148,17 @@ peg'rule'Toks =
           ; ts <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Toks'1) "Toks*1" (peg'rule'Tok)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 13 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 18 #-} concat ts 
-{-# LINE 153 "src/Hl/JavaScript.hs" #-}
+{-# LINE 14 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 18 #-} mconcat ts 
+{-# LINE 154 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Tok :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 15 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 8 #-}[Token]
-{-# LINE 161 "src/Hl/JavaScript.hs" #-}
+{-# LINE 16 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 8 #-}Tokens
+{-# LINE 162 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Tok =
   PegRt.memo peg'memo'Tok "Tok"
@@ -171,9 +172,9 @@ peg'rule'Tok =
           ; d <- PegRt.optional (peg'rule'Op'0)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 17 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 47 #-} x ++ concat s ++ maybe [] id d 
-{-# LINE 177 "src/Hl/JavaScript.hs" #-}
+{-# LINE 18 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 47 #-} x <> mconcat s <> fold d 
+{-# LINE 178 "src/Hl/JavaScript.hs" #-}
     )
           }
       , do { peg'v1 <- peg'rule'Cf'1
@@ -194,9 +195,9 @@ peg'rule'Tok =
       ])
 
 peg'rule'Sp :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 24 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 7 #-}[Token]
-{-# LINE 200 "src/Hl/JavaScript.hs" #-}
+{-# LINE 25 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 7 #-}Tokens
+{-# LINE 201 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Sp =
   PegRt.memo peg'memo'Sp "Sp"
@@ -213,9 +214,9 @@ peg'rule'Sp =
       ])
 
 peg'rule'Operand :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 27 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 219 "src/Hl/JavaScript.hs" #-}
+{-# LINE 28 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 220 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Operand =
   PegRt.memo peg'memo'Operand "Operand"
@@ -242,9 +243,9 @@ peg'rule'Operand =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 30 "grammar/JavaScript.hpeg" #-}
+{-# LINE 31 "grammar/JavaScript.hpeg" #-}
  {-# COLUMN 71 #-} i 
-{-# LINE 248 "src/Hl/JavaScript.hs" #-}
+{-# LINE 249 "src/Hl/JavaScript.hs" #-}
     )
           }
       , do { peg'v4 <- peg'rule'Bn'12
@@ -268,9 +269,9 @@ peg'rule'Operand =
       ])
 
 peg'rule'Quoted :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 38 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 274 "src/Hl/JavaScript.hs" #-}
+{-# LINE 39 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 275 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Quoted =
   PegRt.memo peg'memo'Quoted "Quoted"
@@ -285,9 +286,9 @@ peg'rule'Quoted =
           ; c <- PegRt.optional (peg'rule'St'16)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 39 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 67 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 291 "src/Hl/JavaScript.hs" #-}
+{-# LINE 40 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 67 #-} o <> mconcat xs <> fold c 
+{-# LINE 292 "src/Hl/JavaScript.hs" #-}
     )
           })
       , do { peg'start <- PegRt.getOffset
@@ -300,17 +301,17 @@ peg'rule'Quoted =
           ; c <- PegRt.optional (peg'rule'St'19)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 40 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 67 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 306 "src/Hl/JavaScript.hs" #-}
+{-# LINE 41 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 67 #-} o <> mconcat xs <> fold c 
+{-# LINE 307 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Template :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 41 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 314 "src/Hl/JavaScript.hs" #-}
+{-# LINE 42 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 315 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Template =
   PegRt.memo peg'memo'Template "Template"
@@ -327,17 +328,17 @@ peg'rule'Template =
           ; c <- PegRt.optional (peg'rule'Vs'21)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 42 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 88 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 333 "src/Hl/JavaScript.hs" #-}
+{-# LINE 43 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 88 #-} o <> mconcat xs <> fold c 
+{-# LINE 334 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Hole :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 43 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 341 "src/Hl/JavaScript.hs" #-}
+{-# LINE 44 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 342 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Hole =
   PegRt.memo peg'memo'Hole "Hole"
@@ -348,17 +349,17 @@ peg'rule'Hole =
           ; c <- PegRt.optional (peg'rule'Sc'24)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 44 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 44 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 354 "src/Hl/JavaScript.hs" #-}
+{-# LINE 45 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 44 #-} o <> mconcat xs <> fold c 
+{-# LINE 355 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Braces :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 45 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 362 "src/Hl/JavaScript.hs" #-}
+{-# LINE 46 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 363 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Braces =
   PegRt.memo peg'memo'Braces "Braces"
@@ -369,17 +370,17 @@ peg'rule'Braces =
           ; c <- PegRt.optional (peg'rule'Pl'26)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 46 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 45 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 375 "src/Hl/JavaScript.hs" #-}
+{-# LINE 47 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 45 #-} o <> mconcat xs <> fold c 
+{-# LINE 376 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'InBrace :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 47 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 383 "src/Hl/JavaScript.hs" #-}
+{-# LINE 48 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 384 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'InBrace =
   PegRt.memo peg'memo'InBrace "InBrace"
@@ -389,9 +390,9 @@ peg'rule'InBrace =
           ; t <- peg'rule'Braces
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 48 "grammar/JavaScript.hpeg" #-}
+{-# LINE 49 "grammar/JavaScript.hpeg" #-}
  {-# COLUMN 27 #-} t 
-{-# LINE 395 "src/Hl/JavaScript.hs" #-}
+{-# LINE 396 "src/Hl/JavaScript.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -399,9 +400,9 @@ peg'rule'InBrace =
           ; t <- peg'rule'Tok
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 48 "grammar/JavaScript.hpeg" #-}
+{-# LINE 49 "grammar/JavaScript.hpeg" #-}
  {-# COLUMN 46 #-} t 
-{-# LINE 405 "src/Hl/JavaScript.hs" #-}
+{-# LINE 406 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
@@ -442,9 +443,9 @@ peg'rule'Hex =
       ])
 
 peg'rule'Ss :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 52 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 7 #-}[Token]
-{-# LINE 448 "src/Hl/JavaScript.hs" #-}
+{-# LINE 53 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 7 #-}Tokens
+{-# LINE 449 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Ss =
   PegRt.nomemo "Ss"
@@ -485,9 +486,9 @@ peg'rule'Ss =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 53 "grammar/JavaScript.hpeg" #-}
- {-# COLUMN 113 #-} [Token VerbatimString t] 
-{-# LINE 491 "src/Hl/JavaScript.hs" #-}
+{-# LINE 54 "grammar/JavaScript.hpeg" #-}
+ {-# COLUMN 113 #-} one (Token VerbatimString t) 
+{-# LINE 492 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
@@ -673,8 +674,8 @@ peg'rule'KwWord =
 
 peg'rule'Op'0 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 678 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 679 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Op'0 =
   PegRt.nomemo "Op'0"
@@ -688,16 +689,16 @@ peg'rule'Op'0 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 693 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 694 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Cf'1 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 701 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 702 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Cf'1 =
   PegRt.memo peg'memo'Cf'1 "Cf'1"
@@ -710,16 +711,16 @@ peg'rule'Cf'1 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 11 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token ControlFlow t] 
-{-# LINE 715 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token ControlFlow t) 
+{-# LINE 716 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Kw'2 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 723 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 724 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Kw'2 =
   PegRt.memo peg'memo'Kw'2 "Kw'2"
@@ -732,16 +733,16 @@ peg'rule'Kw'2 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 8 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Keyword t] 
-{-# LINE 737 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Keyword t) 
+{-# LINE 738 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'3 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 745 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 746 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Op'3 =
   PegRt.nomemo "Op'3"
@@ -756,16 +757,16 @@ peg'rule'Op'3 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 761 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 762 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'4 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 769 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 770 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'4 =
   PegRt.nomemo "Pl'4"
@@ -775,16 +776,16 @@ peg'rule'Pl'4 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 780 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 781 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'5 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 788 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 789 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'5 =
   PegRt.nomemo "Pl'5"
@@ -794,16 +795,16 @@ peg'rule'Pl'5 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 799 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 800 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Co'6 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 37 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 807 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 808 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Co'6 =
   PegRt.nomemo "Co'6"
@@ -819,16 +820,16 @@ peg'rule'Co'6 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 38 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Comment t] 
-{-# LINE 824 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Comment t) 
+{-# LINE 825 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Co'7 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 37 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 832 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 833 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Co'7 =
   PegRt.nomemo "Co'7"
@@ -845,16 +846,16 @@ peg'rule'Co'7 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 38 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Comment t] 
-{-# LINE 850 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Comment t) 
+{-# LINE 851 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Cn'8 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 58 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 858 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 859 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Cn'8 =
   PegRt.memo peg'memo'Cn'8 "Cn'8"
@@ -879,16 +880,16 @@ peg'rule'Cn'8 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 59 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Constant t] 
-{-# LINE 884 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Constant t) 
+{-# LINE 885 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Kw'9 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 892 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 893 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Kw'9 =
   PegRt.memo peg'memo'Kw'9 "Kw'9"
@@ -905,16 +906,16 @@ peg'rule'Kw'9 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 8 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Keyword t] 
-{-# LINE 910 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Keyword t) 
+{-# LINE 911 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Fu'10 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 43 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 918 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 919 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Fu'10 =
   PegRt.memo peg'memo'Fu'10 "Fu'10"
@@ -927,16 +928,16 @@ peg'rule'Fu'10 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 44 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Function t] 
-{-# LINE 932 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Function t) 
+{-# LINE 933 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'11 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 940 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 941 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'11 =
   PegRt.memo peg'memo'Pl'11 "Pl'11"
@@ -946,16 +947,16 @@ peg'rule'Pl'11 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 951 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 952 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Bn'12 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 19 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 959 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 960 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Bn'12 =
   PegRt.nomemo "Bn'12"
@@ -970,16 +971,16 @@ peg'rule'Bn'12 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 20 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token BaseN t] 
-{-# LINE 975 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token BaseN t) 
+{-# LINE 976 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Fl'13 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 22 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 983 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 984 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Fl'13 =
   PegRt.memo peg'memo'Fl'13 "Fl'13"
@@ -1001,16 +1002,16 @@ peg'rule'Fl'13 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 23 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Float t] 
-{-# LINE 1006 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Float t) 
+{-# LINE 1007 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Dv'14 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 16 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1014 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1015 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Dv'14 =
   PegRt.memo peg'memo'Dv'14 "Dv'14"
@@ -1023,16 +1024,16 @@ peg'rule'Dv'14 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 17 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token DecVal t] 
-{-# LINE 1028 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token DecVal t) 
+{-# LINE 1029 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'15 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1036 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1037 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'15 =
   PegRt.nomemo "Pl'15"
@@ -1042,16 +1043,16 @@ peg'rule'Pl'15 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1047 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1048 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'St'16 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1055 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1056 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'St'16 =
   PegRt.nomemo "St'16"
@@ -1061,16 +1062,16 @@ peg'rule'St'16 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1066 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1067 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'St'17 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1074 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1075 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'St'17 =
   PegRt.nomemo "St'17"
@@ -1083,16 +1084,16 @@ peg'rule'St'17 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1088 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1089 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Sc'18 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1096 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1097 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Sc'18 =
   PegRt.memo peg'memo'Sc'18 "Sc'18"
@@ -1102,16 +1103,16 @@ peg'rule'Sc'18 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 35 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token SpecialChar t] 
-{-# LINE 1107 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token SpecialChar t) 
+{-# LINE 1108 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'St'19 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1115 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1116 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'St'19 =
   PegRt.nomemo "St'19"
@@ -1121,16 +1122,16 @@ peg'rule'St'19 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1126 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1127 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'St'20 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1134 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1135 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'St'20 =
   PegRt.nomemo "St'20"
@@ -1143,16 +1144,16 @@ peg'rule'St'20 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1148 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1149 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Vs'21 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 31 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1156 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1157 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Vs'21 =
   PegRt.nomemo "Vs'21"
@@ -1162,16 +1163,16 @@ peg'rule'Vs'21 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 32 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token VerbatimString t] 
-{-# LINE 1167 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token VerbatimString t) 
+{-# LINE 1168 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Vs'22 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 31 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1175 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1176 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Vs'22 =
   PegRt.nomemo "Vs'22"
@@ -1189,16 +1190,16 @@ peg'rule'Vs'22 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 32 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token VerbatimString t] 
-{-# LINE 1194 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token VerbatimString t) 
+{-# LINE 1195 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Sc'23 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1202 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1203 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Sc'23 =
   PegRt.nomemo "Sc'23"
@@ -1208,16 +1209,16 @@ peg'rule'Sc'23 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 35 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token SpecialChar t] 
-{-# LINE 1213 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token SpecialChar t) 
+{-# LINE 1214 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Sc'24 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1221 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1222 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Sc'24 =
   PegRt.nomemo "Sc'24"
@@ -1227,16 +1228,16 @@ peg'rule'Sc'24 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 35 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token SpecialChar t] 
-{-# LINE 1232 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token SpecialChar t) 
+{-# LINE 1233 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'25 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1240 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1241 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'25 =
   PegRt.nomemo "Pl'25"
@@ -1246,16 +1247,16 @@ peg'rule'Pl'25 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1251 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1252 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'26 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1259 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1260 "src/Hl/JavaScript.hs" #-}
     )
 peg'rule'Pl'26 =
   PegRt.nomemo "Pl'26"
@@ -1265,8 +1266,8 @@ peg'rule'Pl'26 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1270 "src/Hl/JavaScript.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1271 "src/Hl/JavaScript.hs" #-}
     )
           }
       ])

@@ -2,6 +2,7 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
@@ -10,11 +11,11 @@ import Hl.Token
 # POSIX.1-2024, Shell Command Language, 2 "Shell Command Language" (2.2
 # quoting, 2.3 token recognition, 2.4 reserved words, 2.7.4 here-documents),
 # and the Bash Reference Manual for $'...', [[ and <<<.
-Toks :: [Token]
-Toks <- ts:Command* { concat ts }
+Toks :: Tokens
+Toks <- ts:Command* { mconcat ts }
 
 # At the start of a command, a reserved word is one and a word is the name.
-Command :: [Token]
+Command :: Tokens
 Command <- Pl<[ \t\r\n]+>
          / Co<'#' (![\n] .)*>
          / Fors
@@ -23,57 +24,57 @@ Command <- Pl<[ \t\r\n]+>
          / Kw<('function' / 'export' / 'local' / 'readonly' / 'declare') !WordPart>
          / Assign
          / HereLine
-         / f:Fu<Name> p:Op<[ \t]* '()'> { f ++ p }
-         / b:Bu<Builtin !WordPart> a:Arg* { b ++ concat a }
-         / w:Word a:Arg* { w ++ concat a }
+         / f:Fu<Name> p:Op<[ \t]* '()'> { f <> p }
+         / b:Bu<Builtin !WordPart> a:Arg* { b <> mconcat a }
+         / w:Word a:Arg* { w <> mconcat a }
          / Op<[|&;()<>]+>
          / Pl<.>
 
-Fors :: [Token]
+Fors :: Tokens
 Fors <- f:Cf<('for' / 'case' / 'select') !WordPart> s:Pl<[ \t]+> w:Word t:Pl<[ \t\n]*> i:Cf<'in' !WordPart>? a:Arg*
-        { f ++ s ++ w ++ t ++ maybe [] id i ++ concat a }
+        { f <> s <> w <> t <> fold i <> mconcat a }
 Reserved <- 'if' / 'then' / 'elif' / 'else' / 'fi' / 'do' !'ne' / 'done' / 'case' / 'esac' / 'while' / 'until' / 'for' / 'in' / 'select'
 Builtin <- 'cd' / 'echo' / 'eval' / 'exec' / 'exit' / 'printf' / 'pwd' / 'read' / 'return' / 'set' / 'shift' / 'test' / 'trap' / 'true' / 'false' / 'umask' / 'unset' / 'wait' / '[' / ':' / '.' / 'break' / 'continue'
 
-Assign :: [Token]
-Assign <- v:Va<Name ('[' (![\]\n] .)* ']')?> o:Op<'+'? '='> w:Word? { v ++ o ++ maybe [] id w }
+Assign :: Tokens
+Assign <- v:Va<Name ('[' (![\]\n] .)* ']')?> o:Op<'+'? '='> w:Word? { v <> o <> fold w }
 
-Arg :: [Token]
+Arg :: Tokens
 Arg <- Pl<[ \t]+ / '\\\n'>
      / HereLine
      / Op<[0-9]* ('<<<' / [<>] [<>&|]? '-'?) / '&>' '>'?>
      / Word
 
 # "<<EOF rest of the line", then the bodies in order. A line can start two.
-HereLine :: [Token]
+HereLine :: Tokens
 HereLine <- HereRest([])
-HereRest(open :: [(Bool, Text)]) :: [Token]
-HereRest <- o:Op<HereOp> s:Pl<[ \t]*> h:HereWord r:HereArg* t:HereNext(open ++ [(T.isSuffixOf (T.pack "-") (textOf o), delimiter (textOf h))]) { o ++ s ++ h ++ concat r ++ t }
-HereNext(open :: [(Bool, Text)]) :: [Token]
+HereRest(open :: [(Bool, Text)]) :: Tokens
+HereRest <- o:Op<HereOp> s:Pl<[ \t]*> h:HereWord r:HereArg* t:HereNext(open ++ [(T.isSuffixOf (T.pack "-") (textOf o), delimiter (textOf h))]) { o <> s <> h <> mconcat r <> t }
+HereNext(open :: [(Bool, Text)]) :: Tokens
 HereNext <- HereRest(open)
-          / n:Pl<'\n'> b:Bodies(open) { n ++ b }
-          / { [] }
-Bodies(open :: [(Bool, Text)]) :: [Token]
-Bodies <- &{ not (null open) } b:Body(fst (head open), snd (head open)) r:Bodies(tail open) { b ++ r }
-        / { [] }
-HereArg :: [Token]
+          / n:Pl<'\n'> b:Bodies(open) { n <> b }
+          / { mempty }
+Bodies(open :: [(Bool, Text)]) :: Tokens
+Bodies <- &{ not (null open) } b:Body(fst (head open), snd (head open)) r:Bodies(tail open) { b <> r }
+        / { mempty }
+HereArg :: Tokens
 HereArg <- !HereOp t:HereItem { t }
-HereItem :: [Token]
+HereItem :: Tokens
 HereItem <- Pl<[ \t]+ / '\\\n'> / Op<'<<<' / [|&;()<>]> / Word / Pl<(![\n] .)>
 HereOp <- [0-9]* '<<' !'<' '-'?
-HereWord :: [Token]
+HereWord :: Tokens
 HereWord <- St<"'" (!['\n] .)* "'" / '"' (!["\n] .)* '"' / '\\'? (![ \t\n|&;()<>'"] .)+>
-Body(dash :: Bool, end :: Text) :: [Token]
-Body <- ls:BodyLine(dash, end)+ e:BodyEnd(dash, end)? { concat ls ++ maybe [] id e }
+Body(dash :: Bool, end :: Text) :: Tokens
+Body <- ls:BodyLine(dash, end)+ e:BodyEnd(dash, end)? { mconcat ls <> fold e }
       / BodyEnd(dash, end)
-BodyLine(dash :: Bool, end :: Text) :: [Token]
+BodyLine(dash :: Bool, end :: Text) :: Tokens
 BodyLine <- !BodyEnd(dash, end) t:St<(![\n] .)* '\n' / (![\n] .)+> { t }
-BodyEnd(dash :: Bool, end :: Text) :: [Token]
-BodyEnd <- t:Pl<'\t'*> l:Kw<(![\n] .)+> &{ textOf l == end && (dash || T.null (textOf t)) } { t ++ l }
+BodyEnd(dash :: Bool, end :: Text) :: Tokens
+BodyEnd <- t:Pl<'\t'*> l:Kw<(![\n] .)+> &{ textOf l == end && (dash || T.null (textOf t)) } { t <> l }
 
-Word :: [Token]
-Word <- ps:Part+ { concat ps }
-Part :: [Token]
+Word :: Tokens
+Word <- ps:Part+ { mconcat ps }
+Part :: Tokens
 Part <- St<"'" (!['] .)* "'"?>
       / St<"$'" ((!['\\] .) / '\\' .)* "'"?>
       / Quoted
@@ -83,21 +84,19 @@ Part <- St<"'" (!['] .)* "'"?>
       / Op<'`'>
       / Pl<'$'>
 WordPart <- (![ \t\r\n|&;()<>] .)
-Quoted :: [Token]
-Quoted <- o:St<'$'? '"'> xs:(Expand / Sc<'\\' [$`"\\\n]> / St<(!["$\\] .)+> / St<[$\\]>)* c:St<'"'>? { o ++ concat xs ++ maybe [] id c }
-Expand :: [Token]
+Quoted :: Tokens
+Quoted <- o:St<'$'? '"'> xs:(Expand / Sc<'\\' [$`"\\\n]> / St<(!["$\\] .)+> / St<[$\\]>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+Expand :: Tokens
 Expand <- Op<'$((' (!'))' (![\n] .))* '))'>
-        / o:Op<'$('> xs:InParen* e:Op<')'>? { o ++ concat xs ++ maybe [] id e }
+        / o:Op<'$('> xs:InParen* e:Op<')'>? { o <> mconcat xs <> fold e }
         / Va<'${' Brace* '}'?>
         / Va<'$' (Name / [0-9@*#?$!-])>
-InParen :: [Token]
+InParen :: Tokens
 InParen <- !')' c:Command { c }
 Brace <- '${' Brace* '}'? / (![}$] .) / '$'
 Name <- [A-Za-z_] [A-Za-z0-9_]*
 
 %{
-textOf :: [Token] -> Text
-textOf ts = T.concat [t | Token _ t <- ts]
 
 delimiter :: Text -> Text
 delimiter = T.filter (`notElem` "'\"\\")

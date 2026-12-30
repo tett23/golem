@@ -2,32 +2,33 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
 }%
 
 # WHATWG HTML, 13.1 "Writing HTML documents".
-Toks :: [Token]
-Toks <- ts:Tok* { concat ts }
+Toks :: Tokens
+Toks <- ts:Tok* { mconcat ts }
 
-Tok :: [Token]
+Tok :: Tokens
 Tok <- Co<'<!--' (!'-->' .)* '-->'?>
      / Dt<'<!' (![>] .)* '>'?>
-     / o:Kw<'<' [sS] [cC] [rR] [iI] [pP] [tT] !NamePart> a:Attr* c:Kw<'/'? '>'> b:Script { o ++ concat a ++ c ++ b }
-     / o:Kw<'<' [sS] [tT] [yY] [lL] [eE] !NamePart> a:Attr* c:Kw<'/'? '>'> b:Style { o ++ concat a ++ c ++ b }
-     / o:Kw<'<' '/'? [a-zA-Z] NamePart*> a:Attr* c:Kw<'/'? '>'>? { o ++ concat a ++ maybe [] id c }
+     / o:Kw<'<' [sS] [cC] [rR] [iI] [pP] [tT] !NamePart> a:Attr* c:Kw<'/'? '>'> b:Script { o <> mconcat a <> c <> b }
+     / o:Kw<'<' [sS] [tT] [yY] [lL] [eE] !NamePart> a:Attr* c:Kw<'/'? '>'> b:Style { o <> mconcat a <> c <> b }
+     / o:Kw<'<' '/'? [a-zA-Z] NamePart*> a:Attr* c:Kw<'/'? '>'>? { o <> mconcat a <> fold c }
      / Dv<'&' ('#' [xX]? [0-9a-fA-F]+ / [a-zA-Z0-9]+) ';'>
      / Pl<(![<&] .)+>
      / Pl<.>
 NamePart <- [a-zA-Z0-9:_.-]
-Attr :: [Token]
+Attr :: Tokens
 Attr <- Pl<[ \t\r\n]+>
-      / n:Ot<(![ \t\r\n"'<>/=] .)+> v:Val? { n ++ maybe [] id v }
+      / n:Ot<(![ \t\r\n"'<>/=] .)+> v:Val? { n <> fold v }
       / Pl<'/' !'>' / ["'=]>
-Val :: [Token]
-Val <- s:Op<[ \t\r\n]* '=' [ \t\r\n]*> q:St<'"' (!["] .)* '"'? / "'" (!['] .)* "'"? / (![ \t\r\n"'<>=`] .)+> { s ++ q }
-Script :: [Token]
-Script <- t:$(!('</' [sS] [cC] [rR] [iI] [pP] [tT]) .)* { [Embed (T.pack "javascript") t | not (T.null t)] }
-Style :: [Token]
-Style <- t:$(!('</' [sS] [tT] [yY] [lL] [eE]) .)* { [Embed (T.pack "css") t | not (T.null t)] }
+Val :: Tokens
+Val <- s:Op<[ \t\r\n]* '=' [ \t\r\n]*> q:St<'"' (!["] .)* '"'? / "'" (!['] .)* "'"? / (![ \t\r\n"'<>=`] .)+> { s <> q }
+Script :: Tokens
+Script <- t:$(!('</' [sS] [cC] [rR] [iI] [pP] [tT]) .)* { one (Embed (T.pack "javascript") t) }
+Style :: Tokens
+Style <- t:$(!('</' [sS] [tT] [yY] [lL] [eE]) .)* { one (Embed (T.pack "css") t) }

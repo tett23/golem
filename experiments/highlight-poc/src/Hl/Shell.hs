@@ -9,24 +9,23 @@ import qualified Peg.Runtime.Internal as PegRt
 import Prelude
 
 {-# LINE 5 "grammar/Shell.hpeg" #-}
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
-{-# LINE 16 "src/Hl/Shell.hs" #-}
+{-# LINE 17 "src/Hl/Shell.hs" #-}
 
-{-# LINE 99 "grammar/Shell.hpeg" #-}
-textOf :: [Token] -> Text
-textOf ts = T.concat [t | Token _ t <- ts]
+{-# LINE 100 "grammar/Shell.hpeg" #-}
 
 delimiter :: Text -> Text
 delimiter = T.filter (`notElem` "'\"\\")
-{-# LINE 24 "src/Hl/Shell.hs" #-}
+{-# LINE 23 "src/Hl/Shell.hs" #-}
 
 -- | Parse the whole input with the rule @Toks@.
 parse :: PegRt.Text -> PegPrelude.Either PegRt.ParseError (
-{-# LINE 13 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 30 "src/Hl/Shell.hs" #-}
+{-# LINE 14 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 29 "src/Hl/Shell.hs" #-}
     )
 parse peg'input =
   Prelude.fst (PegRt.runParser peg'config (peg'newStore) peg'rule'Toks peg'input)
@@ -36,220 +35,220 @@ peg'config = PegRt.defaultConfig
 
 data Peg'Store peg's = Peg'Store
   { peg'memo'Toks :: PegRt.Table peg's (
-{-# LINE 13 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 42 "src/Hl/Shell.hs" #-}
+{-# LINE 14 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 41 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Toks'1 :: PegRt.RepTable peg's
   , peg'memo'Command :: PegRt.Table peg's (
-{-# LINE 17 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 48 "src/Hl/Shell.hs" #-}
+{-# LINE 18 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 47 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Command'1 :: PegRt.RepTable peg's
   , peg'rep'Command'2 :: PegRt.RepTable peg's
   , peg'memo'Fors :: PegRt.Table peg's (
-{-# LINE 32 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 55 "src/Hl/Shell.hs" #-}
+{-# LINE 33 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 54 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Fors'1 :: PegRt.RepTable peg's
   , peg'memo'Assign :: PegRt.Table peg's (
-{-# LINE 38 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 61 "src/Hl/Shell.hs" #-}
+{-# LINE 39 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 60 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Arg :: PegRt.Table peg's (
-{-# LINE 41 "grammar/Shell.hpeg" #-}
- {-# COLUMN 8 #-}[Token]
-{-# LINE 66 "src/Hl/Shell.hs" #-}
+{-# LINE 42 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 8 #-}Tokens
+{-# LINE 65 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereLine :: PegRt.Table peg's (
-{-# LINE 48 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 71 "src/Hl/Shell.hs" #-}
+{-# LINE 49 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 70 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereRest :: PegRt.ArgTable peg's (
-{-# LINE 50 "grammar/Shell.hpeg" #-}
+{-# LINE 51 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}[(Bool, Text)]
-{-# LINE 76 "src/Hl/Shell.hs" #-}
+{-# LINE 75 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 50 "grammar/Shell.hpeg" #-}
- {-# COLUMN 37 #-}[Token]
-{-# LINE 80 "src/Hl/Shell.hs" #-}
+{-# LINE 51 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 37 #-}Tokens
+{-# LINE 79 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'HereRest'1 :: PegRt.RepArgTable peg's (
-{-# LINE 50 "grammar/Shell.hpeg" #-}
+{-# LINE 51 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}[(Bool, Text)]
-{-# LINE 85 "src/Hl/Shell.hs" #-}
+{-# LINE 84 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereNext :: PegRt.ArgTable peg's (
-{-# LINE 52 "grammar/Shell.hpeg" #-}
+{-# LINE 53 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}[(Bool, Text)]
-{-# LINE 90 "src/Hl/Shell.hs" #-}
+{-# LINE 89 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 52 "grammar/Shell.hpeg" #-}
- {-# COLUMN 37 #-}[Token]
-{-# LINE 94 "src/Hl/Shell.hs" #-}
+{-# LINE 53 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 37 #-}Tokens
+{-# LINE 93 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Bodies :: PegRt.ArgTable peg's (
-{-# LINE 56 "grammar/Shell.hpeg" #-}
+{-# LINE 57 "grammar/Shell.hpeg" #-}
  {-# COLUMN 16 #-}[(Bool, Text)]
-{-# LINE 99 "src/Hl/Shell.hs" #-}
+{-# LINE 98 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 56 "grammar/Shell.hpeg" #-}
- {-# COLUMN 35 #-}[Token]
-{-# LINE 103 "src/Hl/Shell.hs" #-}
+{-# LINE 57 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 35 #-}Tokens
+{-# LINE 102 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereArg :: PegRt.Table peg's (
-{-# LINE 59 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 108 "src/Hl/Shell.hs" #-}
+{-# LINE 60 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 107 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereItem :: PegRt.Table peg's (
-{-# LINE 61 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 113 "src/Hl/Shell.hs" #-}
+{-# LINE 62 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 112 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'HereWord :: PegRt.Table peg's (
-{-# LINE 64 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 118 "src/Hl/Shell.hs" #-}
+{-# LINE 65 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 117 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Body :: PegRt.ArgTable peg's ((
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 14 #-}Bool
-{-# LINE 123 "src/Hl/Shell.hs" #-}
+{-# LINE 122 "src/Hl/Shell.hs" #-}
     ), (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 27 #-}Text
-{-# LINE 127 "src/Hl/Shell.hs" #-}
+{-# LINE 126 "src/Hl/Shell.hs" #-}
     )) (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
- {-# COLUMN 36 #-}[Token]
-{-# LINE 131 "src/Hl/Shell.hs" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 36 #-}Tokens
+{-# LINE 130 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Body'1 :: PegRt.RepArgTable peg's ((
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 14 #-}Bool
-{-# LINE 136 "src/Hl/Shell.hs" #-}
+{-# LINE 135 "src/Hl/Shell.hs" #-}
     ), (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 27 #-}Text
-{-# LINE 140 "src/Hl/Shell.hs" #-}
+{-# LINE 139 "src/Hl/Shell.hs" #-}
     ))
   , peg'memo'BodyLine :: PegRt.ArgTable peg's ((
-{-# LINE 69 "grammar/Shell.hpeg" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}Bool
-{-# LINE 145 "src/Hl/Shell.hs" #-}
+{-# LINE 144 "src/Hl/Shell.hs" #-}
     ), (
-{-# LINE 69 "grammar/Shell.hpeg" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
  {-# COLUMN 31 #-}Text
-{-# LINE 149 "src/Hl/Shell.hs" #-}
+{-# LINE 148 "src/Hl/Shell.hs" #-}
     )) (
-{-# LINE 69 "grammar/Shell.hpeg" #-}
- {-# COLUMN 40 #-}[Token]
-{-# LINE 153 "src/Hl/Shell.hs" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 40 #-}Tokens
+{-# LINE 152 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'BodyEnd :: PegRt.ArgTable peg's ((
-{-# LINE 71 "grammar/Shell.hpeg" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
  {-# COLUMN 17 #-}Bool
-{-# LINE 158 "src/Hl/Shell.hs" #-}
+{-# LINE 157 "src/Hl/Shell.hs" #-}
     ), (
-{-# LINE 71 "grammar/Shell.hpeg" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
  {-# COLUMN 30 #-}Text
-{-# LINE 162 "src/Hl/Shell.hs" #-}
+{-# LINE 161 "src/Hl/Shell.hs" #-}
     )) (
-{-# LINE 71 "grammar/Shell.hpeg" #-}
- {-# COLUMN 39 #-}[Token]
-{-# LINE 166 "src/Hl/Shell.hs" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 39 #-}Tokens
+{-# LINE 165 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Word :: PegRt.Table peg's (
-{-# LINE 74 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 171 "src/Hl/Shell.hs" #-}
+{-# LINE 75 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 170 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Word'1 :: PegRt.RepTable peg's
   , peg'memo'Part :: PegRt.Table peg's (
-{-# LINE 76 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 177 "src/Hl/Shell.hs" #-}
+{-# LINE 77 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 176 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Quoted :: PegRt.Table peg's (
-{-# LINE 86 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 182 "src/Hl/Shell.hs" #-}
+{-# LINE 87 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 181 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Quoted'1 :: PegRt.RepTable peg's
   , peg'memo'Expand :: PegRt.Table peg's (
-{-# LINE 88 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 188 "src/Hl/Shell.hs" #-}
+{-# LINE 89 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 187 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Expand'1 :: PegRt.RepTable peg's
   , peg'memo'InParen :: PegRt.Table peg's (
-{-# LINE 93 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 194 "src/Hl/Shell.hs" #-}
+{-# LINE 94 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 193 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Brace :: PegRt.Table peg's (())
   , peg'rep'Brace'1 :: PegRt.RepTable peg's
   , peg'memo'Cf'2 :: PegRt.Table peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 201 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 200 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Kw'3 :: PegRt.Table peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 206 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 205 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Kw'4 :: PegRt.Table peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 211 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 210 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Fu'5 :: PegRt.Table peg's (
 {-# LINE 43 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 216 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 215 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Bu'7 :: PegRt.Table peg's (
 {-# LINE 61 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 221 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 220 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Cf'10 :: PegRt.Table peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 226 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 225 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Cf'13 :: PegRt.Table peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 231 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 230 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Va'14 :: PegRt.Table peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 236 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 235 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Va'14'1 :: PegRt.RepTable peg's
   , peg'memo'Op'18 :: PegRt.Table peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 242 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 241 "src/Hl/Shell.hs" #-}
     )
   , peg'memo'Va'41 :: PegRt.Table peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 247 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 246 "src/Hl/Shell.hs" #-}
     )
   , peg'rep'Va'41'1 :: PegRt.RepTable peg's
   , peg'memo'Va'42 :: PegRt.Table peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 253 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 252 "src/Hl/Shell.hs" #-}
     )
   }
 
@@ -258,9 +257,9 @@ peg'newStore =
   Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable
 
 peg'rule'Toks :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 13 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 264 "src/Hl/Shell.hs" #-}
+{-# LINE 14 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 263 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Toks =
   PegRt.memo peg'memo'Toks "Toks"
@@ -269,17 +268,17 @@ peg'rule'Toks =
           ; ts <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Toks'1) "Toks*1" (peg'rule'Command)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 14 "grammar/Shell.hpeg" #-}
- {-# COLUMN 22 #-} concat ts 
-{-# LINE 275 "src/Hl/Shell.hs" #-}
+{-# LINE 15 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 22 #-} mconcat ts 
+{-# LINE 274 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Command :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 17 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 283 "src/Hl/Shell.hs" #-}
+{-# LINE 18 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 282 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Command =
   PegRt.memo peg'memo'Command "Command"
@@ -313,9 +312,9 @@ peg'rule'Command =
           ; p <- peg'rule'Op'6
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 26 "grammar/Shell.hpeg" #-}
- {-# COLUMN 42 #-} f ++ p 
-{-# LINE 319 "src/Hl/Shell.hs" #-}
+{-# LINE 27 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 42 #-} f <> p 
+{-# LINE 318 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -323,9 +322,9 @@ peg'rule'Command =
           ; a <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Command'1) "Command*1" (peg'rule'Arg)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 27 "grammar/Shell.hpeg" #-}
- {-# COLUMN 44 #-} b ++ concat a 
-{-# LINE 329 "src/Hl/Shell.hs" #-}
+{-# LINE 28 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 44 #-} b <> mconcat a 
+{-# LINE 328 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -333,9 +332,9 @@ peg'rule'Command =
           ; a <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Command'2) "Command*2" (peg'rule'Arg)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 28 "grammar/Shell.hpeg" #-}
- {-# COLUMN 27 #-} w ++ concat a 
-{-# LINE 339 "src/Hl/Shell.hs" #-}
+{-# LINE 29 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 27 #-} w <> mconcat a 
+{-# LINE 338 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'v8 <- peg'rule'Op'8
@@ -347,9 +346,9 @@ peg'rule'Command =
       ])
 
 peg'rule'Fors :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 32 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 353 "src/Hl/Shell.hs" #-}
+{-# LINE 33 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 352 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Fors =
   PegRt.memo peg'memo'Fors "Fors"
@@ -363,9 +362,9 @@ peg'rule'Fors =
           ; a <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'Fors'1) "Fors*1" (peg'rule'Arg)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 34 "grammar/Shell.hpeg" #-}
- {-# COLUMN 10 #-} f ++ s ++ w ++ t ++ maybe [] id i ++ concat a 
-{-# LINE 369 "src/Hl/Shell.hs" #-}
+{-# LINE 35 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 10 #-} f <> s <> w <> t <> fold i <> mconcat a 
+{-# LINE 368 "src/Hl/Shell.hs" #-}
     )
           }
       ])
@@ -495,9 +494,9 @@ peg'rule'Builtin =
       ])
 
 peg'rule'Assign :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 38 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 501 "src/Hl/Shell.hs" #-}
+{-# LINE 39 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 500 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Assign =
   PegRt.memo peg'memo'Assign "Assign"
@@ -508,17 +507,17 @@ peg'rule'Assign =
           ; w <- PegRt.optional (peg'rule'Word)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 39 "grammar/Shell.hpeg" #-}
- {-# COLUMN 70 #-} v ++ o ++ maybe [] id w 
-{-# LINE 514 "src/Hl/Shell.hs" #-}
+{-# LINE 40 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 70 #-} v <> o <> fold w 
+{-# LINE 513 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Arg :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 41 "grammar/Shell.hpeg" #-}
- {-# COLUMN 8 #-}[Token]
-{-# LINE 522 "src/Hl/Shell.hs" #-}
+{-# LINE 42 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 8 #-}Tokens
+{-# LINE 521 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Arg =
   PegRt.memo peg'memo'Arg "Arg"
@@ -538,30 +537,30 @@ peg'rule'Arg =
       ])
 
 peg'rule'HereLine :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 48 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 544 "src/Hl/Shell.hs" #-}
+{-# LINE 49 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 543 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereLine =
   PegRt.memo peg'memo'HereLine "HereLine"
     (PegRt.choice
       [ do { peg'v0 <- PegRt.withCol (\_col -> peg'rule'HereRest (
-{-# LINE 49 "grammar/Shell.hpeg" #-}
+{-# LINE 50 "grammar/Shell.hpeg" #-}
  {-# COLUMN 22 #-}[]
-{-# LINE 552 "src/Hl/Shell.hs" #-}
+{-# LINE 551 "src/Hl/Shell.hs" #-}
     ))
           ; PegPrelude.pure peg'v0
           }
       ])
 
 peg'rule'HereRest :: (
-{-# LINE 50 "grammar/Shell.hpeg" #-}
+{-# LINE 51 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}[(Bool, Text)]
-{-# LINE 561 "src/Hl/Shell.hs" #-}
+{-# LINE 560 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 50 "grammar/Shell.hpeg" #-}
- {-# COLUMN 37 #-}[Token]
-{-# LINE 565 "src/Hl/Shell.hs" #-}
+{-# LINE 51 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 37 #-}Tokens
+{-# LINE 564 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereRest open =
   let peg'key = open in
@@ -573,115 +572,115 @@ peg'rule'HereRest open =
           ; h <- peg'rule'HereWord
           ; r <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'HereRest'1) "HereRest*1" (peg'rule'HereArg)
           ; t <- PegRt.withCol (\_col -> peg'rule'HereNext (
-{-# LINE 51 "grammar/Shell.hpeg" #-}
+{-# LINE 52 "grammar/Shell.hpeg" #-}
  {-# COLUMN 72 #-}open ++ [(T.isSuffixOf (T.pack "-") (textOf o), delimiter (textOf h))]
-{-# LINE 579 "src/Hl/Shell.hs" #-}
+{-# LINE 578 "src/Hl/Shell.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 51 "grammar/Shell.hpeg" #-}
- {-# COLUMN 145 #-} o ++ s ++ h ++ concat r ++ t 
-{-# LINE 585 "src/Hl/Shell.hs" #-}
+{-# LINE 52 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 145 #-} o <> s <> h <> mconcat r <> t 
+{-# LINE 584 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'HereNext :: (
-{-# LINE 52 "grammar/Shell.hpeg" #-}
+{-# LINE 53 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}[(Bool, Text)]
-{-# LINE 593 "src/Hl/Shell.hs" #-}
+{-# LINE 592 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 52 "grammar/Shell.hpeg" #-}
- {-# COLUMN 37 #-}[Token]
-{-# LINE 597 "src/Hl/Shell.hs" #-}
+{-# LINE 53 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 37 #-}Tokens
+{-# LINE 596 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereNext open =
   PegRt.memoArg peg'memo'HereNext "HereNext" open
     (PegRt.choice
       [ do { peg'v0 <- PegRt.withCol (\_col -> peg'rule'HereRest (
-{-# LINE 53 "grammar/Shell.hpeg" #-}
+{-# LINE 54 "grammar/Shell.hpeg" #-}
  {-# COLUMN 22 #-}open
-{-# LINE 605 "src/Hl/Shell.hs" #-}
+{-# LINE 604 "src/Hl/Shell.hs" #-}
     ))
           ; PegPrelude.pure peg'v0
           }
       , do { peg'start <- PegRt.getOffset
           ; n <- peg'rule'Pl'20
           ; b <- PegRt.withCol (\_col -> peg'rule'Bodies (
-{-# LINE 54 "grammar/Shell.hpeg" #-}
+{-# LINE 55 "grammar/Shell.hpeg" #-}
  {-# COLUMN 33 #-}open
-{-# LINE 614 "src/Hl/Shell.hs" #-}
+{-# LINE 613 "src/Hl/Shell.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 54 "grammar/Shell.hpeg" #-}
- {-# COLUMN 40 #-} n ++ b 
-{-# LINE 620 "src/Hl/Shell.hs" #-}
+{-# LINE 55 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 40 #-} n <> b 
+{-# LINE 619 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 55 "grammar/Shell.hpeg" #-}
- {-# COLUMN 14 #-} [] 
-{-# LINE 628 "src/Hl/Shell.hs" #-}
+{-# LINE 56 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 14 #-} mempty 
+{-# LINE 627 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Bodies :: (
-{-# LINE 56 "grammar/Shell.hpeg" #-}
+{-# LINE 57 "grammar/Shell.hpeg" #-}
  {-# COLUMN 16 #-}[(Bool, Text)]
-{-# LINE 636 "src/Hl/Shell.hs" #-}
+{-# LINE 635 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 56 "grammar/Shell.hpeg" #-}
- {-# COLUMN 35 #-}[Token]
-{-# LINE 640 "src/Hl/Shell.hs" #-}
+{-# LINE 57 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 35 #-}Tokens
+{-# LINE 639 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Bodies open =
   PegRt.memoArg peg'memo'Bodies "Bodies" open
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.predicate (\_col -> 
-{-# LINE 57 "grammar/Shell.hpeg" #-}
+{-# LINE 58 "grammar/Shell.hpeg" #-}
  {-# COLUMN 13 #-} not (null open) 
-{-# LINE 649 "src/Hl/Shell.hs" #-}
+{-# LINE 648 "src/Hl/Shell.hs" #-}
     )
           ; b <- PegRt.withCol (\_col -> peg'rule'Body (
-{-# LINE 57 "grammar/Shell.hpeg" #-}
+{-# LINE 58 "grammar/Shell.hpeg" #-}
  {-# COLUMN 39 #-}fst (head open)
-{-# LINE 654 "src/Hl/Shell.hs" #-}
+{-# LINE 653 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 57 "grammar/Shell.hpeg" #-}
+{-# LINE 58 "grammar/Shell.hpeg" #-}
  {-# COLUMN 56 #-}snd (head open)
-{-# LINE 658 "src/Hl/Shell.hs" #-}
+{-# LINE 657 "src/Hl/Shell.hs" #-}
     ))
           ; r <- PegRt.withCol (\_col -> peg'rule'Bodies (
-{-# LINE 57 "grammar/Shell.hpeg" #-}
+{-# LINE 58 "grammar/Shell.hpeg" #-}
  {-# COLUMN 82 #-}tail open
-{-# LINE 663 "src/Hl/Shell.hs" #-}
+{-# LINE 662 "src/Hl/Shell.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 57 "grammar/Shell.hpeg" #-}
- {-# COLUMN 94 #-} b ++ r 
-{-# LINE 669 "src/Hl/Shell.hs" #-}
+{-# LINE 58 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 94 #-} b <> r 
+{-# LINE 668 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 58 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-} [] 
-{-# LINE 677 "src/Hl/Shell.hs" #-}
+{-# LINE 59 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-} mempty 
+{-# LINE 676 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'HereArg :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 59 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 685 "src/Hl/Shell.hs" #-}
+{-# LINE 60 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 684 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereArg =
   PegRt.memo peg'memo'HereArg "HereArg"
@@ -691,17 +690,17 @@ peg'rule'HereArg =
           ; t <- peg'rule'HereItem
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 60 "grammar/Shell.hpeg" #-}
+{-# LINE 61 "grammar/Shell.hpeg" #-}
  {-# COLUMN 32 #-} t 
-{-# LINE 697 "src/Hl/Shell.hs" #-}
+{-# LINE 696 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'HereItem :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 61 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 705 "src/Hl/Shell.hs" #-}
+{-# LINE 62 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 704 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereItem =
   PegRt.memo peg'memo'HereItem "HereItem"
@@ -733,9 +732,9 @@ peg'rule'HereOp =
       ])
 
 peg'rule'HereWord :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 64 "grammar/Shell.hpeg" #-}
- {-# COLUMN 13 #-}[Token]
-{-# LINE 739 "src/Hl/Shell.hs" #-}
+{-# LINE 65 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 13 #-}Tokens
+{-# LINE 738 "src/Hl/Shell.hs" #-}
     )
 peg'rule'HereWord =
   PegRt.memo peg'memo'HereWord "HereWord"
@@ -746,17 +745,17 @@ peg'rule'HereWord =
       ])
 
 peg'rule'Body :: (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 14 #-}Bool
-{-# LINE 752 "src/Hl/Shell.hs" #-}
+{-# LINE 751 "src/Hl/Shell.hs" #-}
     ) -> (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
  {-# COLUMN 27 #-}Text
-{-# LINE 756 "src/Hl/Shell.hs" #-}
+{-# LINE 755 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 66 "grammar/Shell.hpeg" #-}
- {-# COLUMN 36 #-}[Token]
-{-# LINE 760 "src/Hl/Shell.hs" #-}
+{-# LINE 67 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 36 #-}Tokens
+{-# LINE 759 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Body dash end =
   let peg'key = (dash, end) in
@@ -764,91 +763,91 @@ peg'rule'Body dash end =
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; ls <- PegRt.many1Memo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Body'1) "Body*1" (PegRt.withCol (\_col -> peg'rule'BodyLine (
-{-# LINE 67 "grammar/Shell.hpeg" #-}
+{-# LINE 68 "grammar/Shell.hpeg" #-}
  {-# COLUMN 21 #-}dash
-{-# LINE 770 "src/Hl/Shell.hs" #-}
+{-# LINE 769 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 67 "grammar/Shell.hpeg" #-}
+{-# LINE 68 "grammar/Shell.hpeg" #-}
  {-# COLUMN 27 #-}end
-{-# LINE 774 "src/Hl/Shell.hs" #-}
+{-# LINE 773 "src/Hl/Shell.hs" #-}
     )))
           ; e <- PegRt.optional (PegRt.withCol (\_col -> peg'rule'BodyEnd (
-{-# LINE 67 "grammar/Shell.hpeg" #-}
+{-# LINE 68 "grammar/Shell.hpeg" #-}
  {-# COLUMN 43 #-}dash
-{-# LINE 779 "src/Hl/Shell.hs" #-}
+{-# LINE 778 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 67 "grammar/Shell.hpeg" #-}
+{-# LINE 68 "grammar/Shell.hpeg" #-}
  {-# COLUMN 49 #-}end
-{-# LINE 783 "src/Hl/Shell.hs" #-}
+{-# LINE 782 "src/Hl/Shell.hs" #-}
     )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 67 "grammar/Shell.hpeg" #-}
- {-# COLUMN 56 #-} concat ls ++ maybe [] id e 
-{-# LINE 789 "src/Hl/Shell.hs" #-}
+{-# LINE 68 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 56 #-} mconcat ls <> fold e 
+{-# LINE 788 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'v0 <- PegRt.withCol (\_col -> peg'rule'BodyEnd (
-{-# LINE 68 "grammar/Shell.hpeg" #-}
+{-# LINE 69 "grammar/Shell.hpeg" #-}
  {-# COLUMN 17 #-}dash
-{-# LINE 795 "src/Hl/Shell.hs" #-}
+{-# LINE 794 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 68 "grammar/Shell.hpeg" #-}
+{-# LINE 69 "grammar/Shell.hpeg" #-}
  {-# COLUMN 23 #-}end
-{-# LINE 799 "src/Hl/Shell.hs" #-}
+{-# LINE 798 "src/Hl/Shell.hs" #-}
     ))
           ; PegPrelude.pure peg'v0
           }
       ])
 
 peg'rule'BodyLine :: (
-{-# LINE 69 "grammar/Shell.hpeg" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
  {-# COLUMN 18 #-}Bool
-{-# LINE 808 "src/Hl/Shell.hs" #-}
+{-# LINE 807 "src/Hl/Shell.hs" #-}
     ) -> (
-{-# LINE 69 "grammar/Shell.hpeg" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
  {-# COLUMN 31 #-}Text
-{-# LINE 812 "src/Hl/Shell.hs" #-}
+{-# LINE 811 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 69 "grammar/Shell.hpeg" #-}
- {-# COLUMN 40 #-}[Token]
-{-# LINE 816 "src/Hl/Shell.hs" #-}
+{-# LINE 70 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 40 #-}Tokens
+{-# LINE 815 "src/Hl/Shell.hs" #-}
     )
 peg'rule'BodyLine dash end =
   PegRt.memoArg peg'memo'BodyLine "BodyLine" (dash, end)
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.notP (PegRt.withCol (\_col -> peg'rule'BodyEnd (
-{-# LINE 70 "grammar/Shell.hpeg" #-}
+{-# LINE 71 "grammar/Shell.hpeg" #-}
  {-# COLUMN 22 #-}dash
-{-# LINE 825 "src/Hl/Shell.hs" #-}
+{-# LINE 824 "src/Hl/Shell.hs" #-}
     ) (
-{-# LINE 70 "grammar/Shell.hpeg" #-}
+{-# LINE 71 "grammar/Shell.hpeg" #-}
  {-# COLUMN 28 #-}end
-{-# LINE 829 "src/Hl/Shell.hs" #-}
+{-# LINE 828 "src/Hl/Shell.hs" #-}
     )))
           ; t <- peg'rule'St'24
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 70 "grammar/Shell.hpeg" #-}
+{-# LINE 71 "grammar/Shell.hpeg" #-}
  {-# COLUMN 69 #-} t 
-{-# LINE 836 "src/Hl/Shell.hs" #-}
+{-# LINE 835 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'BodyEnd :: (
-{-# LINE 71 "grammar/Shell.hpeg" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
  {-# COLUMN 17 #-}Bool
-{-# LINE 844 "src/Hl/Shell.hs" #-}
+{-# LINE 843 "src/Hl/Shell.hs" #-}
     ) -> (
-{-# LINE 71 "grammar/Shell.hpeg" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
  {-# COLUMN 30 #-}Text
-{-# LINE 848 "src/Hl/Shell.hs" #-}
+{-# LINE 847 "src/Hl/Shell.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 71 "grammar/Shell.hpeg" #-}
- {-# COLUMN 39 #-}[Token]
-{-# LINE 852 "src/Hl/Shell.hs" #-}
+{-# LINE 72 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 39 #-}Tokens
+{-# LINE 851 "src/Hl/Shell.hs" #-}
     )
 peg'rule'BodyEnd dash end =
   PegRt.memoArg peg'memo'BodyEnd "BodyEnd" (dash, end)
@@ -857,23 +856,23 @@ peg'rule'BodyEnd dash end =
           ; t <- peg'rule'Pl'25
           ; l <- peg'rule'Kw'26
           ; PegRt.predicate (\_col -> 
-{-# LINE 72 "grammar/Shell.hpeg" #-}
+{-# LINE 73 "grammar/Shell.hpeg" #-}
  {-# COLUMN 43 #-} textOf l == end && (dash || T.null (textOf t)) 
-{-# LINE 863 "src/Hl/Shell.hs" #-}
+{-# LINE 862 "src/Hl/Shell.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 72 "grammar/Shell.hpeg" #-}
- {-# COLUMN 94 #-} t ++ l 
-{-# LINE 869 "src/Hl/Shell.hs" #-}
+{-# LINE 73 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 94 #-} t <> l 
+{-# LINE 868 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Word :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 74 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 877 "src/Hl/Shell.hs" #-}
+{-# LINE 75 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 876 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Word =
   PegRt.memo peg'memo'Word "Word"
@@ -882,17 +881,17 @@ peg'rule'Word =
           ; ps <- PegRt.many1Memo (PegRt.repSlot PegPrelude.. peg'rep'Word'1) "Word*1" (peg'rule'Part)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 75 "grammar/Shell.hpeg" #-}
- {-# COLUMN 19 #-} concat ps 
-{-# LINE 888 "src/Hl/Shell.hs" #-}
+{-# LINE 76 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 19 #-} mconcat ps 
+{-# LINE 887 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Part :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 76 "grammar/Shell.hpeg" #-}
- {-# COLUMN 9 #-}[Token]
-{-# LINE 896 "src/Hl/Shell.hs" #-}
+{-# LINE 77 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 9 #-}Tokens
+{-# LINE 895 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Part =
   PegRt.memo peg'memo'Part "Part"
@@ -936,9 +935,9 @@ peg'rule'WordPart =
       ])
 
 peg'rule'Quoted :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 86 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 942 "src/Hl/Shell.hs" #-}
+{-# LINE 87 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 941 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Quoted =
   PegRt.memo peg'memo'Quoted "Quoted"
@@ -957,17 +956,17 @@ peg'rule'Quoted =
           ; c <- PegRt.optional (peg'rule'St'37)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 87 "grammar/Shell.hpeg" #-}
- {-# COLUMN 103 #-} o ++ concat xs ++ maybe [] id c 
-{-# LINE 963 "src/Hl/Shell.hs" #-}
+{-# LINE 88 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 103 #-} o <> mconcat xs <> fold c 
+{-# LINE 962 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Expand :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 88 "grammar/Shell.hpeg" #-}
- {-# COLUMN 11 #-}[Token]
-{-# LINE 971 "src/Hl/Shell.hs" #-}
+{-# LINE 89 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 11 #-}Tokens
+{-# LINE 970 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Expand =
   PegRt.memo peg'memo'Expand "Expand"
@@ -981,9 +980,9 @@ peg'rule'Expand =
           ; e <- PegRt.optional (peg'rule'Op'40)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 90 "grammar/Shell.hpeg" #-}
- {-# COLUMN 46 #-} o ++ concat xs ++ maybe [] id e 
-{-# LINE 987 "src/Hl/Shell.hs" #-}
+{-# LINE 91 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 46 #-} o <> mconcat xs <> fold e 
+{-# LINE 986 "src/Hl/Shell.hs" #-}
     )
           }
       , do { peg'v1 <- peg'rule'Va'41
@@ -995,9 +994,9 @@ peg'rule'Expand =
       ])
 
 peg'rule'InParen :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 93 "grammar/Shell.hpeg" #-}
- {-# COLUMN 12 #-}[Token]
-{-# LINE 1001 "src/Hl/Shell.hs" #-}
+{-# LINE 94 "grammar/Shell.hpeg" #-}
+ {-# COLUMN 12 #-}Tokens
+{-# LINE 1000 "src/Hl/Shell.hs" #-}
     )
 peg'rule'InParen =
   PegRt.memo peg'memo'InParen "InParen"
@@ -1007,9 +1006,9 @@ peg'rule'InParen =
           ; c <- peg'rule'Command
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 94 "grammar/Shell.hpeg" #-}
+{-# LINE 95 "grammar/Shell.hpeg" #-}
  {-# COLUMN 28 #-} c 
-{-# LINE 1013 "src/Hl/Shell.hs" #-}
+{-# LINE 1012 "src/Hl/Shell.hs" #-}
     )
           }
       ])
@@ -1046,8 +1045,8 @@ peg'rule'Name =
 
 peg'rule'Pl'0 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1051 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1050 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'0 =
   PegRt.nomemo "Pl'0"
@@ -1057,16 +1056,16 @@ peg'rule'Pl'0 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1062 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1061 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Co'1 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 37 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1070 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1069 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Co'1 =
   PegRt.nomemo "Co'1"
@@ -1082,16 +1081,16 @@ peg'rule'Co'1 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 38 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Comment t] 
-{-# LINE 1087 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Comment t) 
+{-# LINE 1086 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Cf'2 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1095 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1094 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Cf'2 =
   PegRt.memo peg'memo'Cf'2 "Cf'2"
@@ -1104,16 +1103,16 @@ peg'rule'Cf'2 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 11 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token ControlFlow t] 
-{-# LINE 1109 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token ControlFlow t) 
+{-# LINE 1108 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Kw'3 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1117 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1116 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Kw'3 =
   PegRt.memo peg'memo'Kw'3 "Kw'3"
@@ -1136,16 +1135,16 @@ peg'rule'Kw'3 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 8 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Keyword t] 
-{-# LINE 1141 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Keyword t) 
+{-# LINE 1140 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Kw'4 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1149 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1148 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Kw'4 =
   PegRt.memo peg'memo'Kw'4 "Kw'4"
@@ -1168,16 +1167,16 @@ peg'rule'Kw'4 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 8 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Keyword t] 
-{-# LINE 1173 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Keyword t) 
+{-# LINE 1172 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Fu'5 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 43 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1181 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1180 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Fu'5 =
   PegRt.memo peg'memo'Fu'5 "Fu'5"
@@ -1187,16 +1186,16 @@ peg'rule'Fu'5 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 44 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Function t] 
-{-# LINE 1192 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Function t) 
+{-# LINE 1191 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'6 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1200 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1199 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'6 =
   PegRt.nomemo "Op'6"
@@ -1209,16 +1208,16 @@ peg'rule'Op'6 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1214 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1213 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Bu'7 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 61 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1222 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1221 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Bu'7 =
   PegRt.memo peg'memo'Bu'7 "Bu'7"
@@ -1231,16 +1230,16 @@ peg'rule'Bu'7 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 62 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token BuiltIn t] 
-{-# LINE 1236 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token BuiltIn t) 
+{-# LINE 1235 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'8 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1244 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1243 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'8 =
   PegRt.nomemo "Op'8"
@@ -1250,16 +1249,16 @@ peg'rule'Op'8 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1255 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1254 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'9 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1263 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1262 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'9 =
   PegRt.nomemo "Pl'9"
@@ -1269,16 +1268,16 @@ peg'rule'Pl'9 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1274 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1273 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Cf'10 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1282 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1281 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Cf'10 =
   PegRt.memo peg'memo'Cf'10 "Cf'10"
@@ -1297,16 +1296,16 @@ peg'rule'Cf'10 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 11 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token ControlFlow t] 
-{-# LINE 1302 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token ControlFlow t) 
+{-# LINE 1301 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'11 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1310 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1309 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'11 =
   PegRt.nomemo "Pl'11"
@@ -1316,16 +1315,16 @@ peg'rule'Pl'11 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1321 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1320 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'12 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1329 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1328 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'12 =
   PegRt.nomemo "Pl'12"
@@ -1335,16 +1334,16 @@ peg'rule'Pl'12 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1340 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1339 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Cf'13 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 10 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1348 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1347 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Cf'13 =
   PegRt.memo peg'memo'Cf'13 "Cf'13"
@@ -1357,16 +1356,16 @@ peg'rule'Cf'13 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 11 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token ControlFlow t] 
-{-# LINE 1362 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token ControlFlow t) 
+{-# LINE 1361 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Va'14 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1370 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1369 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Va'14 =
   PegRt.memo peg'memo'Va'14 "Va'14"
@@ -1386,16 +1385,16 @@ peg'rule'Va'14 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 47 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Variable t] 
-{-# LINE 1391 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Variable t) 
+{-# LINE 1390 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'15 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1399 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1398 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'15 =
   PegRt.nomemo "Op'15"
@@ -1408,16 +1407,16 @@ peg'rule'Op'15 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1413 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1412 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'16 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1421 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1420 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'16 =
   PegRt.nomemo "Pl'16"
@@ -1431,16 +1430,16 @@ peg'rule'Pl'16 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1436 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1435 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'17 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1444 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1443 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'17 =
   PegRt.nomemo "Op'17"
@@ -1462,16 +1461,16 @@ peg'rule'Op'17 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1467 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1466 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'18 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1475 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1474 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'18 =
   PegRt.memo peg'memo'Op'18 "Op'18"
@@ -1481,16 +1480,16 @@ peg'rule'Op'18 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1486 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1485 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'19 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1494 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1493 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'19 =
   PegRt.nomemo "Pl'19"
@@ -1500,16 +1499,16 @@ peg'rule'Pl'19 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1505 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1504 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'20 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1513 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1512 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'20 =
   PegRt.nomemo "Pl'20"
@@ -1519,16 +1518,16 @@ peg'rule'Pl'20 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1524 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1523 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'21 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1532 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1531 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'21 =
   PegRt.nomemo "Op'21"
@@ -1542,16 +1541,16 @@ peg'rule'Op'21 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1547 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1546 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'22 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1555 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1554 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'22 =
   PegRt.nomemo "Pl'22"
@@ -1564,16 +1563,16 @@ peg'rule'Pl'22 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1569 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1568 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'23 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1577 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1576 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'23 =
   PegRt.nomemo "St'23"
@@ -1603,16 +1602,16 @@ peg'rule'St'23 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1608 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1607 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'24 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1616 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1615 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'24 =
   PegRt.nomemo "St'24"
@@ -1633,16 +1632,16 @@ peg'rule'St'24 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1638 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1637 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'25 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1646 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1645 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'25 =
   PegRt.nomemo "Pl'25"
@@ -1652,16 +1651,16 @@ peg'rule'Pl'25 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1657 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1656 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Kw'26 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 7 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1665 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1664 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Kw'26 =
   PegRt.nomemo "Kw'26"
@@ -1674,16 +1673,16 @@ peg'rule'Kw'26 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 8 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Keyword t] 
-{-# LINE 1679 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Keyword t) 
+{-# LINE 1678 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'27 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1687 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1686 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'27 =
   PegRt.nomemo "St'27"
@@ -1700,16 +1699,16 @@ peg'rule'St'27 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1705 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1704 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'28 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1713 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1712 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'28 =
   PegRt.nomemo "St'28"
@@ -1731,16 +1730,16 @@ peg'rule'St'28 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1736 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1735 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Sc'29 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1744 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1743 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Sc'29 =
   PegRt.nomemo "Sc'29"
@@ -1753,16 +1752,16 @@ peg'rule'Sc'29 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 35 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token SpecialChar t] 
-{-# LINE 1758 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token SpecialChar t) 
+{-# LINE 1757 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'30 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1766 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1765 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'30 =
   PegRt.nomemo "Pl'30"
@@ -1775,16 +1774,16 @@ peg'rule'Pl'30 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1780 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1779 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'31 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1788 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1787 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'31 =
   PegRt.nomemo "Op'31"
@@ -1794,16 +1793,16 @@ peg'rule'Op'31 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1799 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1798 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Pl'32 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 4 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1807 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1806 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Pl'32 =
   PegRt.nomemo "Pl'32"
@@ -1813,16 +1812,16 @@ peg'rule'Pl'32 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 5 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Plain t] 
-{-# LINE 1818 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Plain t) 
+{-# LINE 1817 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'33 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1826 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1825 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'33 =
   PegRt.nomemo "St'33"
@@ -1835,16 +1834,16 @@ peg'rule'St'33 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1840 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1839 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Sc'34 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1848 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1847 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Sc'34 =
   PegRt.nomemo "Sc'34"
@@ -1857,16 +1856,16 @@ peg'rule'Sc'34 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 35 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token SpecialChar t] 
-{-# LINE 1862 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token SpecialChar t) 
+{-# LINE 1861 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'35 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1870 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1869 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'35 =
   PegRt.nomemo "St'35"
@@ -1879,16 +1878,16 @@ peg'rule'St'35 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1884 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1883 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'36 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1892 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1891 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'36 =
   PegRt.nomemo "St'36"
@@ -1898,16 +1897,16 @@ peg'rule'St'36 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1903 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1902 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'St'37 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1911 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1910 "src/Hl/Shell.hs" #-}
     )
 peg'rule'St'37 =
   PegRt.nomemo "St'37"
@@ -1917,16 +1916,16 @@ peg'rule'St'37 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 29 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token String' t] 
-{-# LINE 1922 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token String' t) 
+{-# LINE 1921 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'38 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1930 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1929 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'38 =
   PegRt.nomemo "Op'38"
@@ -1946,16 +1945,16 @@ peg'rule'Op'38 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1951 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1950 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'39 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1959 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1958 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'39 =
   PegRt.nomemo "Op'39"
@@ -1965,16 +1964,16 @@ peg'rule'Op'39 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1970 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1969 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Op'40 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 49 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1978 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1977 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Op'40 =
   PegRt.nomemo "Op'40"
@@ -1984,16 +1983,16 @@ peg'rule'Op'40 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Operator t] 
-{-# LINE 1989 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Operator t) 
+{-# LINE 1988 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Va'41 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 1997 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 1996 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Va'41 =
   PegRt.memo peg'memo'Va'41 "Va'41"
@@ -2007,16 +2006,16 @@ peg'rule'Va'41 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 47 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Variable t] 
-{-# LINE 2012 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Variable t) 
+{-# LINE 2011 "src/Hl/Shell.hs" #-}
     )
           }
       ])
 
 peg'rule'Va'42 :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 46 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 10 #-}[Token]
-{-# LINE 2020 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 10 #-}Tokens
+{-# LINE 2019 "src/Hl/Shell.hs" #-}
     )
 peg'rule'Va'42 =
   PegRt.memo peg'memo'Va'42 "Va'42"
@@ -2033,8 +2032,8 @@ peg'rule'Va'42 =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 47 "grammar/Kinds.hpeg" #-}
- {-# COLUMN 16 #-} [Token Variable t] 
-{-# LINE 2038 "src/Hl/Shell.hs" #-}
+ {-# COLUMN 16 #-} one (Token Variable t) 
+{-# LINE 2037 "src/Hl/Shell.hs" #-}
     )
           }
       ])

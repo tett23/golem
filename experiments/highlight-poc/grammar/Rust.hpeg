@@ -2,6 +2,7 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
@@ -9,10 +10,10 @@ import Hl.Token
 
 # The Rust Reference, "Lexical structure". Every alternative of Tok consumes,
 # and the last one takes any character, so that no input fails.
-Toks :: [Token]
-Toks <- ts:Tok* { concat ts }
+Toks :: Tokens
+Toks <- ts:Tok* { mconcat ts }
 
-Tok :: [Token]
+Tok :: Tokens
 Tok <- Pl<[ \t\r\n]+>
      / Do<('///' !'/' / '//!') Line / ('/**' ![*/] / '/*!') BlockRest>
      / Co<'//' Line / '/*' BlockRest>
@@ -21,7 +22,7 @@ Tok <- Pl<[ \t\r\n]+>
      / Ch<'b'? "'" ('\\' ('u{' (![}\n] .)* '}'? / 'x' Hex Hex / .) / (!['\\\n] .)) "'">
      / Ot<"'" IdStart IdPart*>
      / Pp<IdStart IdPart* '!' &([ \t]* [(\[{])>
-     / k:Kw<'fn'> !IdPart s:Pl<[ \t]+> f:Fu<IdStart IdPart*> { k ++ s ++ f }
+     / k:Kw<'fn'> !IdPart s:Pl<[ \t]+> f:Fu<IdStart IdPart*> { k <> s <> f }
      / Cf<CfWord !IdPart>
      / Kw<KwWord !IdPart>
      / Dt<Prim !IdPart>
@@ -40,8 +41,8 @@ BlockRest <- (BlockComment / !'*/' .)* '*/'?
 BlockComment <- '/*' BlockRest
 
 # The string gives the escapes a kind of their own.
-Escaped :: [Token]
-Escaped <- o:St<[bc]? '"'> xs:(St<(!["\\] .)+> / Sc<Esc> / St<'\\'>)* c:St<'"'>? { o ++ concat xs ++ maybe [] id c }
+Escaped :: Tokens
+Escaped <- o:St<[bc]? '"'> xs:(St<(!["\\] .)+> / Sc<Esc> / St<'\\'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
 Esc <- '\\' ('u{' [0-9a-fA-F_]* '}' / 'x' Hex Hex / .)
 Hex <- [0-9a-fA-F]
 

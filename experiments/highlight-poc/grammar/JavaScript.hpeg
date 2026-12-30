@@ -2,6 +2,7 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
@@ -9,22 +10,22 @@ import Hl.Token
 
 # ECMA-262, 12 "Lexical grammar". After an operand "/" is a division, and
 # elsewhere it starts a regular expression.
-Toks :: [Token]
-Toks <- ts:Tok* { concat ts }
+Toks :: Tokens
+Toks <- ts:Tok* { mconcat ts }
 
-Tok :: [Token]
+Tok :: Tokens
 Tok <- Sp
-     / x:Operand s:Sp* d:Op<'/' '='? ![/*]>? { x ++ concat s ++ maybe [] id d }
+     / x:Operand s:Sp* d:Op<'/' '='? ![/*]>? { x <> mconcat s <> fold d }
      / Cf<CfWord !IdPart>
      / Kw<KwWord !IdPart>
      / Ss
      / Op<[-+*%&|^!=<>?:~]+ / '/' '='?>
      / Pl<.>
 
-Sp :: [Token]
+Sp :: Tokens
 Sp <- Pl<[ \t\r\n]+> / Co<'//' (![\n] .)*> / Co<'/*' (!'*/' .)* '*/'?>
 
-Operand :: [Token]
+Operand :: Tokens
 Operand <- Cn<('true' / 'false' / 'null' / 'undefined' / 'NaN' / 'Infinity') !IdPart>
          / Kw<('this' / 'super') !IdPart>
          / !((CfWord / KwWord) !IdPart) i:(Fu<Name &'('> / Pl<Name>) { i }
@@ -35,22 +36,22 @@ Operand <- Cn<('true' / 'false' / 'null' / 'undefined' / 'NaN' / 'Infinity') !Id
          / Template
          / Pl<[)\]]>
 
-Quoted :: [Token]
-Quoted <- o:St<'"'> xs:(St<(!["\\\n] .)+> / Sc<Esc>)* c:St<'"'>? { o ++ concat xs ++ maybe [] id c }
-        / o:St<"'"> xs:(St<(!['\\\n] .)+> / Sc<Esc>)* c:St<"'">? { o ++ concat xs ++ maybe [] id c }
-Template :: [Token]
-Template <- o:Vs<'`'> xs:(Vs<((![`\\$] .) / '$' !'{')+> / Sc<Esc> / Hole)* c:Vs<'`'>? { o ++ concat xs ++ maybe [] id c }
-Hole :: [Token]
-Hole <- o:Sc<'${'> xs:InBrace* c:Sc<'}'>? { o ++ concat xs ++ maybe [] id c }
-Braces :: [Token]
-Braces <- o:Pl<'{'> xs:InBrace* c:Pl<'}'>? { o ++ concat xs ++ maybe [] id c }
-InBrace :: [Token]
+Quoted :: Tokens
+Quoted <- o:St<'"'> xs:(St<(!["\\\n] .)+> / Sc<Esc>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+        / o:St<"'"> xs:(St<(!['\\\n] .)+> / Sc<Esc>)* c:St<"'">? { o <> mconcat xs <> fold c }
+Template :: Tokens
+Template <- o:Vs<'`'> xs:(Vs<((![`\\$] .) / '$' !'{')+> / Sc<Esc> / Hole)* c:Vs<'`'>? { o <> mconcat xs <> fold c }
+Hole :: Tokens
+Hole <- o:Sc<'${'> xs:InBrace* c:Sc<'}'>? { o <> mconcat xs <> fold c }
+Braces :: Tokens
+Braces <- o:Pl<'{'> xs:InBrace* c:Pl<'}'>? { o <> mconcat xs <> fold c }
+InBrace :: Tokens
 InBrace <- !'}' t:Braces { t } / !'}' t:Tok { t }
 Esc <- '\\' ('u{' [0-9a-fA-F]* '}' / 'u' Hex Hex Hex Hex / 'x' Hex Hex / .)
 Hex <- [0-9a-fA-F]
 
-Ss :: [Token]
-Ss <- t:$('/' ![*/] ((![/\\\[\n] .) / '\\' (![\n] .) / '[' ((![\]\\\n] .) / '\\' (![\n] .))* ']')+ '/' [a-z]*) { [Token VerbatimString t] }
+Ss :: Tokens
+Ss <- t:$('/' ![*/] ((![/\\\[\n] .) / '\\' (![\n] .) / '[' ((![\]\\\n] .) / '\\' (![\n] .))* ']')+ '/' [a-z]*) { one (Token VerbatimString t) }
 
 Name <- '#'? IdStart IdPart*
 IdStart <- [A-Za-z_$\u{80}-\u{10FFFF}]

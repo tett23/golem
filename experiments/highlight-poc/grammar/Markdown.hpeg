@@ -2,6 +2,7 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
@@ -9,66 +10,62 @@ import Hl.Token
 
 # CommonMark 0.31.2: 4.5 fenced code blocks, 4.2 ATX headings, 5 container
 # blocks, 6 inlines, and the tables of GFM.
-Toks :: [Token]
-Toks <- ts:Block* { concat ts }
+Toks :: Tokens
+Toks <- ts:Block* { mconcat ts }
 
-Block :: [Token]
+Block :: Tokens
 Block <- Fence / List / Indented / Line
 
 # The number of the fence and its character are arguments of the rules.
-Fence :: [Token]
+Fence :: Tokens
 Fence <- i:Pl<Prefix> f:Vs<'```' '`'* / '~~~' '~'*> l:At<(![\n`] .)*> n:Pl<'\n'>? b:FenceBody(T.head (textOf f), T.length (textOf f), if T.any (== '>') (textOf i) then T.empty else T.toLower (T.takeWhile (`notElem` " {,") (T.strip (textOf l)))) e:FenceEnd(T.head (textOf f), T.length (textOf f))?
-         { i ++ f ++ l ++ maybe [] id n ++ b ++ maybe [] id e }
-FenceBody(c :: Char, n :: Int, lang :: Text) :: [Token]
-FenceBody <- t:$(!FenceEnd(c, n) ((![\n] .)* '\n' / (![\n] .)+))* { [Embed lang t | not (T.null t)] }
-FenceEnd(c :: Char, n :: Int) :: [Token]
-FenceEnd <- i:Pl<Prefix> f:Vs<'`'+ / '~'+> &{ T.head (textOf f) == c && T.length (textOf f) >= n } &([ \t]* ('\n' / !.)) { i ++ f }
+         { i <> f <> l <> fold n <> b <> fold e }
+FenceBody(c :: Char, n :: Int, lang :: Text) :: Tokens
+FenceBody <- t:$(!FenceEnd(c, n) ((![\n] .)* '\n' / (![\n] .)+))* { one (Embed lang t) }
+FenceEnd(c :: Char, n :: Int) :: Tokens
+FenceEnd <- i:Pl<Prefix> f:Vs<'`'+ / '~'+> &{ T.head (textOf f) == c && T.length (textOf f) >= n } &([ \t]* ('\n' / !.)) { i <> f }
 Prefix <- ([ \t]* '>')* [ \t]*
 
-Indented :: [Token]
-Indented <- &{ _col == 0 } b:Pl<[ \t]* '\n'> c:Vs<(('    ' / '\t') (![\n] .)+ '\n'?)+> { b ++ c }
+Indented :: Tokens
+Indented <- &{ _col == 0 } b:Pl<[ \t]* '\n'> c:Vs<(('    ' / '\t') (![\n] .)+ '\n'?)+> { b <> c }
 
-Line :: [Token]
-Line <- q:At<([ ]? [ ]? [ ]? '>' ' '?)+>? h:Fu<[ ]? [ ]? [ ]? '#' '#'? '#'? '#'? '#'? '#'? &[ \t\n] (![\n] .)*> { maybe [] id q ++ h }
+Line :: Tokens
+Line <- q:At<([ ]? [ ]? [ ]? '>' ' '?)+>? h:Fu<[ ]? [ ]? [ ]? '#' '#'? '#'? '#'? '#'? '#'? &[ \t\n] (![\n] .)*> { fold q <> h }
       / Fu<(![\n|>\-=] .)+ '\n' ('=' '='+ / '--' '-'+) [ \t]*>
       / Op<Rule>
-      / q:Quote? s:Pl<[ \t]*> m:Marker? xs:Inline+ n:Pl<'\n'>? { maybe [] id q ++ s ++ maybe [] id m ++ concat xs ++ maybe [] id n }
-      / q:Quote n:Pl<'\n'>? { q ++ maybe [] id n }
-      / s:Pl<[ \t]*> n:Pl<'\n'> { s ++ n }
+      / q:Quote? s:Pl<[ \t]*> m:Marker? xs:Inline+ n:Pl<'\n'>? { fold q <> s <> fold m <> mconcat xs <> fold n }
+      / q:Quote n:Pl<'\n'>? { q <> fold n }
+      / s:Pl<[ \t]*> n:Pl<'\n'> { s <> n }
       / Pl<.>
-Quote :: [Token]
+Quote :: Tokens
 Quote <- At<([ ]? [ ]? [ ]? '>' ' '?)+>
-Marker :: [Token]
+Marker :: Tokens
 Marker <- Kw<([-+*] / [0-9]+ [.)]) &[ \t\n]>
 
 # A list holds its indented lines, which are not code there.
-List :: [Token]
-List <- &([ \t]* ([-+*] / [0-9]+ [.)]) [ \t]) !Rule x:Line xs:InList* { x ++ concat xs }
-InList :: [Token]
+List :: Tokens
+List <- &([ \t]* ([-+*] / [0-9]+ [.)]) [ \t]) !Rule x:Line xs:InList* { x <> mconcat xs }
+InList :: Tokens
 InList <- Fence
-        / b:Pl<([ \t]* '\n')+> &('  ' / '\t') x:Line { b ++ x }
+        / b:Pl<([ \t]* '\n')+> &('  ' / '\t') x:Line { b <> x }
         / !([ \t]* '\n') x:Line { x }
 Rule <- [ ]? [ ]? [ ]? ('*' ([ \t]* '*') ([ \t]* '*')+ / '-' ([ \t]* '-') ([ \t]* '-')+ / '_' ([ \t]* '_') ([ \t]* '_')+) [ \t]* ('\n' / !.)
 
-Inline :: [Token]
+Inline :: Tokens
 Inline <- Sc<'\\' [!-/:-@\[-`{-~]>
         / CodeSpan
         / Co<'<!--' (!'-->' .)* '-->'?>
         / Ot<'<' [a-zA-Z] [a-zA-Z0-9+.-]* ':' (![ <>\n] .)* '>'>
         / Kw<'<' '/'? [a-zA-Z] (![<>\n] .)* '>'>
         / Bn<'&' ('#' [xX]? [0-9a-fA-F]+ / [a-zA-Z0-9]+) ';'>
-        / b:Pl<'!'? '[' LinkText ']'> u:Ot<'(' (![()\n] .)* ('(' (![()\n] .)* ')' (![()\n] .)*)* ')' / '[' (![\]\n] .)* ']'> { b ++ u }
+        / b:Pl<'!'? '[' LinkText ']'> u:Ot<'(' (![()\n] .)* ('(' (![()\n] .)* ')' (![()\n] .)*)* ')' / '[' (![\]\n] .)* ']'> { b <> u }
         / Pl<[A-Za-z0-9 \t\u{80}-\u{10FFFF}]+>
         / Pl<(![\n] .)>
 LinkText <- ((![\[\]\n] .) / '[' LinkText ']')*
-CodeSpan :: [Token]
-CodeSpan <- o:$'`'+ b:CodeBody(T.length o) { [Token VerbatimString o] ++ b }
-CodeBody(n :: Int) :: [Token]
+CodeSpan :: Tokens
+CodeSpan <- o:$'`'+ b:CodeBody(T.length o) { one (Token VerbatimString o) <> b }
+CodeBody(n :: Int) :: Tokens
 CodeBody <- Vs<(!CodeEnd(n) ('`'+ / (![`] .)))+ CodeEnd(n)>
 CodeEnd(n :: Int) :: ()
 CodeEnd <- t:$'`'+ &{ T.length t == n } { () }
 
-%{
-textOf :: [Token] -> Text
-textOf ts = T.concat [t | Token _ t <- ts]
-}%

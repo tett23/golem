@@ -2,26 +2,27 @@
 %import Kinds.hpeg
 
 %{
+import Data.Foldable (fold)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Hl.Token
 }%
 
 # The Python Language Reference, 2 "Lexical analysis".
-Toks :: [Token]
-Toks <- ts:Tok* { concat ts }
+Toks :: Tokens
+Toks <- ts:Tok* { mconcat ts }
 
-Tok :: [Token]
-Tok <- n:Pl<'\n' [ \t]*> d:Do<Pre? ('"""' (!'"""' ('\\' . / .))* '"""'? / "'''" (!"'''" ('\\' . / .))* "'''"?)> { n ++ d }
+Tok :: Tokens
+Tok <- n:Pl<'\n' [ \t]*> d:Do<Pre? ('"""' (!'"""' ('\\' . / .))* '"""'? / "'''" (!"'''" ('\\' . / .))* "'''"?)> { n <> d }
      / Pl<[ \t\r\n\\]+>
      / Co<'#' (![\n] .)*>
      / Str
-     / k:Kw<('def' / 'class') !IdPart> s:Pl<[ \t]+> f:Fu<Name> { k ++ s ++ f }
+     / k:Kw<('def' / 'class') !IdPart> s:Pl<[ \t]+> f:Fu<Name> { k <> s <> f }
      / Im<('import' / 'from') !IdPart>
      / Cf<CfWord !IdPart>
      / Kw<KwWord !IdPart>
      / Cn<('True' / 'False' / 'None' / 'NotImplemented' / 'Ellipsis') !IdPart>
-     / d:Pl<'.'> n:Pl<Name> { d ++ n }
+     / d:Pl<'.'> n:Pl<Name> { d <> n }
      / Bu<Builtin !IdPart>
      / Va<('self' / 'cls') !IdPart>
      / Pl<Name>
@@ -34,15 +35,15 @@ Tok <- n:Pl<'\n' [ \t]*> d:Do<Pre? ('"""' (!'"""' ('\\' . / .))* '"""'? / "'''" 
 
 # A string that is not closed takes the rest of the line, or of the code
 # when it has three quotes. A raw string has no escapes.
-Str :: [Token]
-Str <- p:St<RawPre '"""'> b:St<(!'"""' ('\\' . / .))*> e:St<'"""'>? { p ++ b ++ maybe [] id e }
-     / p:St<RawPre "'''"> b:St<(!"'''" ('\\' . / .))*> e:St<"'''">? { p ++ b ++ maybe [] id e }
+Str :: Tokens
+Str <- p:St<RawPre '"""'> b:St<(!'"""' ('\\' . / .))*> e:St<'"""'>? { p <> b <> fold e }
+     / p:St<RawPre "'''"> b:St<(!"'''" ('\\' . / .))*> e:St<"'''">? { p <> b <> fold e }
      / p:Vs<RawPre '"' ((!["\\\n] .) / '\\' .)* '"'?> { p }
      / p:Vs<RawPre "'" ((!['\\\n] .) / '\\' .)* "'"?> { p }
-     / p:St<Pre? '"""'> b:(St<(!'"""' (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<'"""'>? { p ++ concat b ++ maybe [] id e }
-     / p:St<Pre? "'''"> b:(St<(!"'''" (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<"'''">? { p ++ concat b ++ maybe [] id e }
-     / p:St<Pre? '"'> b:(St<(!["\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<'"'>? { p ++ concat b ++ maybe [] id e }
-     / p:St<Pre? "'"> b:(St<(!['\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<"'">? { p ++ concat b ++ maybe [] id e }
+     / p:St<Pre? '"""'> b:(St<(!'"""' (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<'"""'>? { p <> mconcat b <> fold e }
+     / p:St<Pre? "'''"> b:(St<(!"'''" (![\\] .))+> / Sc<Esc> / St<'\\'>)* e:St<"'''">? { p <> mconcat b <> fold e }
+     / p:St<Pre? '"'> b:(St<(!["\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<'"'>? { p <> mconcat b <> fold e }
+     / p:St<Pre? "'"> b:(St<(!['\\\n] .)+> / Sc<Esc> / St<'\\'>)* e:St<"'">? { p <> mconcat b <> fold e }
 RawPre <- [bBfFtT]? [rR] / [rR] [bBfFtT]
 Pre <- [bBuUfFtT]
 Esc <- '\\' ('N{' (![}\n] .)* '}' / 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex / [0-7] [0-7]? [0-7]? / .)

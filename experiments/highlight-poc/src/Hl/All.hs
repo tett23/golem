@@ -22,7 +22,7 @@ highlight l s = case parser of
   where
     go (Token k t) = [(k, t)]
     go (Embed l' t) = highlight l' t
-    ok p = Just (either (const Nothing) Just . p)
+    ok p = Just (either (const Nothing) (Just . toTokens) . p)
     parser
       | l `elem` ["rust", "rs"] = ok Hl.Rust.parse
       | l `elem` ["python", "py"] = ok Hl.Python.parse
