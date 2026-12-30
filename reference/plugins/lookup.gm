@@ -6,8 +6,13 @@
 ファイルに書いた表から、言葉を引いて本文に出すプラグインです。
 何度も使う名前や連絡先を、一か所で直せます。
 
-[code: lookup.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: lookup.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 
 ```toml
 [plugins.lookup]
@@ -33,8 +38,8 @@ data = { table = "data/words.tsv" }
 [code: #] で始まる行は読み飛ばします。
 
 表に無い名前を書くと、エラーになります。
-同じ名前を二度書くと、先に書いた行を使い、知らせません。
-タブの無い行も、知らせずに読み飛ばします。
+同じ名前を二度書くと、先に書いた行を使い、組んだときに知らせません。
+タブの無い行は読み飛ばし、これも組んだときに知らせません。
 
 例：「青葉書房の電話は03-0000-0000です。」と組みます。
 

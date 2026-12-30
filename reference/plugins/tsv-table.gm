@@ -6,8 +6,13 @@
 [code: manifest.toml] で名前を付けた TSV のファイルを、表にするプラグインです。
 ファイルの場所を原稿に書くなら、組みこみの [code: @table] で足ります。
 
-[code: tsv-table.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: tsv-table.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 
 ```toml
 [plugins.tsv-table]
@@ -16,8 +21,13 @@ data = { sales = "data/sales.tsv" }
 ```
 
 [code: data] には、表にするファイルを、名前を付けて並べます。
-名前は自分で決められます。
-英字の小文字で始め、英字の小文字、数字、[code: -] だけを使います。
+
+| [code: data] の名前 | 渡すファイル |
+|---|---|
+| [code: [= ext.tsv_table_data_any]] | 表にするファイル |
+
+[code: *] は、名前を自分で決められることを示します。
+名前は、英字の小文字で始め、英字の小文字、数字、[code: -] だけを使います。
 
 @label plugin-block-tsv-table-tsv-table
 ## [code: @tsv-table] 名前で呼ぶ TSV の表
@@ -26,7 +36,7 @@ data = { sales = "data/sales.tsv" }
 
 | 引数 | 値 | 省いたとき | はたらき |
 |---|---|---|---|
-| [code: 名前] | [code: data] に書いた名前。どの名前でも使えます（[code: [= ext.tsv_table_data_any]]） | 省けません | 表にするファイルです |
+| [code: 名前] | [code: data] に書いた名前 | 省けません | 表にするファイルです |
 | [code: align=] | [code: left]、[code: center]、[code: right]、[code: default] を [code: ,] で区切ったもの | すべて [code: default] | 列のそろえ方です。一つだけ書くと、すべての列に当たります |
 
 TSV のファイルを読み、表にします。
@@ -41,7 +51,12 @@ TSV のファイルを読み、表にします。
 すぐ次の行に文章を書くと、エラーになります。
 本文を続けるときは、空行を挟みます。
 
-ファイルの大きさは 8 MiB まで、行は見出しを含めて 10,000 行まで、一行のセルは 256 個まで、セルは合わせて 50,000 個までです。
+ファイルの大きさには、次の上限があります。
+
+- ファイルの全体は 8 MiB まで。
+- 行は、見出しを含めて 10,000 行まで。
+- 一行のセルは 256 個まで。
+- セルは、合わせて 50,000 個まで。
 
 例：売上の表に、キャプションを付けます。
 

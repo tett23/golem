@@ -6,8 +6,13 @@
 絵文字の短縮名と、絵文字の対応の表です。
 [code: emoji.emet] と [code: emoji-sugar.emet] が、この表を使います。
 
-[code: emoji-names.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-本のフォルダの [code: functions] に、[code: emoji.emet] と一緒に置きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/emoji-names.emet": [code: emoji-names.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+[code: emoji-names.emet] には、[link "https://github.com/tett23/golem/blob/main/extensions/gemoji-LICENSE": gemoji-LICENSE] も添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に、[code: emoji.emet] と一緒に置きます。
 原稿に取り込む命令は書きません。
 
 @label plugin-function-emoji-names-emoji-names
@@ -30,6 +35,8 @@
 | [code: :warning:] | ⚠️ |
 
 名前を足すときは、このファイルに一行を足します。
+ファイルの初めにある「手で直さない」は、Golem を作る人への注意です。
+ファイルを新しいものに入れ替えると、足した行は消えます。
 同じ名前が二つあると、先に書いたほうを使います。
 
 例：[code: :ok-stamp:] を足します。

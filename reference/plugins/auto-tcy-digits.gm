@@ -6,8 +6,12 @@
 縦組みの本で、二桁の数字を自動で縦中横にするプラグインです。
 記号や三桁の数字も縦中横にするときは、[code: auto-tcy.wasm] を使います。
 
-[code: auto-tcy-digits.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/auto-tcy-digits.emet": [code: auto-tcy-digits.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
 [code: files] には、縦中横にする原稿を並べます。
 
 ```toml
@@ -20,7 +24,7 @@ files = ["chapters/01.gm"]
 @label plugin-filter-auto-tcy-digits-auto-tcy-digits
 ## [code: auto-tcy-digits] 二桁の数字を縦中横にするフィルタ
 
-書き方：[code: filter = "auto-tcy-digits"]
+[code: manifest.toml] での書き方：[code: filter = "auto-tcy-digits"]
 
 型：[code: [= ext.auto_tcy_digits_autoTcyDigits]]
 
@@ -34,8 +38,10 @@ files = ["chapters/01.gm"]
 
 - 強調やルビなどの命令が、一つでも入っている段落。
 - 見出し、箇条書き、表、注。
+- [code: >] で始まる引用。
 
-[code: files] に書いたファイルの名前が違っているときも、知らせません。
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
+縦中横にならないときは、まず [code: files] を確かめます。
 
 例：縦組みの本で、「12」と「30」を縦中横にします。
 

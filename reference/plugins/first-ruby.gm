@@ -5,8 +5,13 @@
 
 決めた語が初めて出たところにだけ、ルビを振るプラグインです。
 
-[code: first-ruby.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: first-ruby.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 [code: files] には、ルビを振る原稿を並べます。
 
 ```toml
@@ -23,7 +28,7 @@ files = ["chapters/01.gm"]
 @label plugin-filter-first-ruby-first-ruby
 ## [code: first-ruby] 初めて出た語にルビを振るフィルタ
 
-書き方：[code: filter = "[= ext.first_ruby_filter_first_ruby]"]
+[code: manifest.toml] での書き方：[code: filter = "[= ext.first_ruby_filter_first_ruby]"]
 
 ファイルに書いた語が原稿に初めて出たところに、ルビを振ります。
 二度めからは振りません。
@@ -33,6 +38,9 @@ files = ["chapters/01.gm"]
 このファイルが無いと、エラーになります。
 一行に一語を書き、語と読みをタブで区切ります。
 ファイルは UTF-8 で保存します。
+空の行と、[code: #] で始まる行は読み飛ばします。
+同じ語を二度書くと、エラーになります。
+語と読みで [code: /] の数が違うときも、エラーになります。
 
 | 語 | 読み | 振り方 |
 |---|---|---|
@@ -45,14 +53,27 @@ files = ["chapters/01.gm"]
 「五月雨」と「五月」があれば、「五月雨」の中の「五月」には振りません。
 読みを空にした語は、ほかの短い語が当たるのを止めるために使います。
 
-見出し、コード、圏点、縦中横、図版のキャプションには振りません。
+次の場所には振らず、組んだときに知らせません。
+
+- 見出し、図版のキャプション。
+- [code: >] で始まる引用。
+- コード、圏点、縦中横、割注、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]] の中。
+
 原稿に自分で書いたルビは、そのまま残り、その語が出たものと数えます。
 
-次のときは、ルビが付かず、組んだときに知らせません。
+語の途中に命令があるときと、[code: \[\[filters\]\]] を書き忘れたときも、ルビが付かず、組んだときに知らせません。
 
-- 語の途中に命令があるとき。
-- [code: \[\[filters\]\]] を書き忘れたとき。
-- [code: files] に書いたファイルの名前が違うとき。
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
+ルビが付かないときは、まず [code: files] を確かめます。
+
+今の Golem には、[code: files] に書いた原稿に次の命令が一つでもあると、エラーで止まる不具合があります。
+そのときは、その命令を使う原稿を [code: files] から外します。
+
+- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
+- [code: \[join-left\]]、[code: \[join-up\]]
+- [code: \[ivs\]]、[code: \[font-fallback\]]
+- [code: \[outline\]]、[code: \[hide\]]
+- [code: \[kaomoji\]]
 
 例：一つめの「五月雨」にだけ、ルビを振ります。
 

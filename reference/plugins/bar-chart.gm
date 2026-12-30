@@ -5,8 +5,13 @@
 
 TSV のファイルの数から、棒グラフを描く命令を足すプラグインです。
 
-[code: bar-chart.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: bar-chart.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 
 ```toml
 [plugins.bar-chart]
@@ -15,8 +20,13 @@ data = { sales = "data/sales.tsv" }
 ```
 
 [code: data] には、グラフにするファイルを、名前を付けて並べます。
-名前は自分で決められます。
-英字の小文字で始め、英字の小文字、数字、[code: -] だけを使います。
+
+| [code: data] の名前 | 渡すファイル |
+|---|---|
+| [code: [= ext.bar_chart_data_any]] | グラフにするファイル |
+
+[code: *] は、名前を自分で決められることを示します。
+名前は、英字の小文字で始め、英字の小文字、数字、[code: -] だけを使います。
 
 @label plugin-block-bar-chart-bar-chart
 ## [code: @bar-chart] 棒グラフ
@@ -25,7 +35,7 @@ data = { sales = "data/sales.tsv" }
 
 | 引数 | 値 | 省いたとき | はたらき |
 |---|---|---|---|
-| [code: 名前] | [code: data] に書いた名前。どの名前でも使えます（[code: [= ext.bar_chart_data_any]]） | 省けません | グラフにするファイルです |
+| [code: 名前] | [code: data] に書いた名前 | 省けません | グラフにするファイルです |
 | [code: column=] | 1 から数えた列の番号 | [code: 2] | グラフにする列です |
 | [code: alt=] | [code: "月ごとの売上"] のような文字列 | 省けません | グラフの内容の説明です |
 | （本体） | 段落 | キャプションを付けない | キャプションです |
@@ -45,6 +55,14 @@ data = { sales = "data/sales.tsv" }
 
 命令のすぐ次の行に文章を書くと、キャプションになります。
 本文を続けるときは、空行を挟みます。
+
+今の Golem には、キャプションに次の命令があると、エラーで止まる不具合があります。
+
+- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
+- [code: \[join-left\]]、[code: \[join-up\]]
+- [code: \[ivs\]]、[code: \[font-fallback\]]
+- [code: \[outline\]]、[code: \[hide\]]
+- [code: \[kaomoji\]]
 
 例：月ごとの売上のグラフを置き、本文から指します。
 

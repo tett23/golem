@@ -5,13 +5,20 @@
 
 西暦の年や日付を、和暦などの書き方に変えるプラグインです。
 
-[code: dates.emet] と [code: numbers.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-二つとも本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/dates.emet": [code: dates.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/numbers.emet": [code: numbers.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、二つとも、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
 [code: numbers.emet] が無いと、エラーになります。
 
 ```golem
 @import functions/dates.emet * as dates
 ```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
 
 @label plugin-inline-dates-wareki
 ## [code: \[dates.wareki\]] 和暦
@@ -169,6 +176,7 @@ founded year = warekiString kanji year 0 0
 ```
 
 原稿で使うと、「令和八年」と組みます。
+[code: @import] の行の後には、空行を入れます。
 
 ```golem
 @import functions/founded.emet { founded }
@@ -206,6 +214,7 @@ monthOf date = case isoParts date of {
 ```
 
 原稿で使うと、「11月」と組みます。
+[code: @import] の行の後には、空行を入れます。
 
 ```golem
 @import functions/month.emet { monthOf }

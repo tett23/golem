@@ -5,13 +5,21 @@
 
 [code: :tada:] のような短縮名で、絵文字を書けるようにするプラグインです。
 
-[code: emoji.emet] と [code: emoji-names.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-二つとも本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/emoji.emet": [code: emoji.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/emoji-names.emet": [code: emoji-names.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+[code: emoji-names.emet] には、[link "https://github.com/tett23/golem/blob/main/extensions/gemoji-LICENSE": gemoji-LICENSE] も添えます。
+
+ダウンロードしたファイルは、二つとも、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
 [code: emoji-names.emet] が無いと、エラーになります。
 
 ```golem
 @import functions/emoji.emet { emoji }
 ```
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
 
 PDF を作るときは、絵文字の字形を持つフォントも要ります。
 [code: style.toml] に、次のように書きます。
@@ -20,6 +28,10 @@ PDF を作るときは、絵文字の字形を持つフォントも要ります�
 [fonts.body]
 unicode-fonts = [{ match = ["emoji"], font = "fonts/NotoEmoji.ttf" }]
 ```
+
+フォントは、このプラグインに付いていません。
+Noto Emoji は、[link "https://github.com/google/fonts/tree/main/ofl/notoemoji": Google Fonts の置き場所]にあります。
+[code: font] には、本のフォルダに置いたフォントのファイルを書きます。
 
 [code: \[fonts.body\]] がもうあるときは、その中に [code: unicode-fonts] の行だけを足します。
 
@@ -42,7 +54,11 @@ unicode-fonts = [{ match = ["emoji"], font = "fonts/NotoEmoji.ttf" }]
 HTML と EPUB の絵文字は、読む人の環境のフォントで表示します。
 
 強調、色、圏点、リンク、コードの中の短縮名も置き換えます。
-ルビと縦中横の中は置き換えません。
+
+次の場所は置き換えず、組んだときに知らせません。
+
+- ルビ、縦中横、注、割注（[code: \[warichu\]]）の中。
+- [code: \[outline\]]と [code: \[ot-features\]] の中。
 
 例：「完成しました 👍」と組みます。
 
@@ -83,6 +99,7 @@ mark name = case emojiOf name of {
 ```
 
 原稿では、作った関数を使います。
+[code: @import] の行の後には、空行を入れます。
 この原稿は、「👍完成」と組みます。
 
 ```golem

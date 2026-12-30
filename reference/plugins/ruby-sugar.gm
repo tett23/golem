@@ -5,8 +5,12 @@
 
 ルビを、[code: 東京((とうきょう))] と短く書けるようにするプラグインです。
 
-[code: ruby-sugar.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/ruby-sugar.emet": [code: ruby-sugar.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
 [code: files] には、この書き方を使う原稿を並べます。
 
 ```toml
@@ -19,7 +23,7 @@ files = ["chapters/01.gm"]
 @label plugin-filter-ruby-sugar-ruby-sugar
 ## [code: ruby-sugar] ルビの短い書き方のフィルタ
 
-書き方：[code: filter = "ruby-sugar"]
+[code: manifest.toml] での書き方：[code: filter = "ruby-sugar"]
 
 型：[code: [= ext.ruby_sugar_rubySugar]]
 
@@ -30,12 +34,20 @@ files = ["chapters/01.gm"]
 漢字の一部だけに振るときは、[code: \[ruby\]] を使います。
 
 すぐ前に漢字が無いときと、読みが空のときは、書いたとおりに残し、警告を出します。
-閉じる [code: ))] を忘れたときは、書いたとおりに残し、知らせません。
+閉じる [code: ))] を忘れたときは、書いたとおりに残し、組んだときに知らせません。
 
-コードと縦中横の中は書き換えません。
-途中に命令があると、書き換えません。
+今の Golem には、[code: ))] を忘れると、同じ段落の後のほうにある別の [code: ))] までを、すべて読みにする不具合があります。
+このときも、組んだときに知らせません。
 
-[code: files] に書いたファイルの名前が違っていても、組んだときに知らせません。
+次の場所は書き換えず、組んだときに知らせません。
+
+- コード、ルビ、縦中横の中。
+- [code: \[outline\]]、割注（[code: \[warichu\]]）、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]]、[code: \[distribute\]] の中。
+- 図版のキャプション。
+- [code: >] で始まる引用。
+- 途中に命令がある [code: 漢字((読み))]。
+
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
 ルビにならないときは、まず [code: files] を確かめます。
 
 例：「東京」に「とうきょう」と振ります。

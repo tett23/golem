@@ -5,8 +5,13 @@
 
 縦組みの本で、短い数字と [code: !?] のような記号を、自動で縦中横にするプラグインです。
 
-[code: auto-tcy.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: auto-tcy.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 [code: files] には、縦中横にする原稿を並べます。
 
 ```toml
@@ -19,25 +24,42 @@ filter = "auto-tcy"
 files = ["chapters/01.gm"]
 ```
 
-このプラグインは、本の設定から書字方向（[code: [= ext.auto_tcy_context_writing_mode]]）を受け取ります。
+縦組みか横組みかは、[code: style.toml] の [code: [= ext.auto_tcy_context_writing_mode]] で決まります。
 
 @label plugin-filter-auto-tcy-auto-tcy
 ## [code: auto-tcy] 数字と記号を縦中横にするフィルタ
 
-書き方：[code: filter = "[= ext.auto_tcy_filter_auto_tcy]"]
+[code: manifest.toml] での書き方：[code: filter = "[= ext.auto_tcy_filter_auto_tcy]"]
 
 [code: files] に書いた原稿で、二桁の半角の数字と、[code: !!]、[code: !?]、[code: ?!]、[code: ??] を縦中横にします。
 横組みの本では、何も変えません。
 
 見出し、箇条書き、表、注の中と、強調や色の中も変えます。
-コード、ルビの親文字、圏点、図版のキャプションの中は変えません。
+
+次の場所は変えず、組んだときに知らせません。
+
+- コード、ルビの親文字、圏点、割注、[code: \[upright\]] の中。
+- 図版のキャプション。
+- [code: >] で始まる引用。
 
 前後に半角の英字、数字、記号が続くものは変えません。
 [code: 3.14]、[code: x86]、[code: !!!] は、そのまま残ります。
 全角の数字と記号も変えません。
 [code: \[strong: 1\]2] のように、数字の途中に命令があるときは、変えずに警告を出します。
 
-[code: \[\[filters\]\]] を書き忘れたときと、[code: files] に書いたファイルの名前が違うときは、何も変わらず、知らせもしません。
+[code: \[\[filters\]\]] を書き忘れると、何も変わらず、組んだときに知らせません。
+
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
+縦中横にならないときは、まず [code: files] を確かめます。
+
+今の Golem には、[code: files] に書いた原稿に次の命令が一つでもあると、エラーで止まる不具合があります。
+そのときは、その命令を使う原稿を [code: files] から外します。
+
+- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
+- [code: \[join-left\]]、[code: \[join-up\]]
+- [code: \[ivs\]]、[code: \[font-fallback\]]
+- [code: \[outline\]]、[code: \[hide\]]
+- [code: \[kaomoji\]]
 
 当てる桁数と記号は、ファイルに書いて変えられます。
 ファイルは、[code: data] に [code: [= ext.auto_tcy_data_config]] という名前で渡します。

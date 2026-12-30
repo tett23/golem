@@ -5,8 +5,13 @@
 
 縦組みの本で、小数と分数も漢数字で組めるようにするプラグインです。
 
-[code: kansuji.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]にあります。
-本のフォルダの [code: plugins] に置き、[code: manifest.toml] に次のように書きます。
+[code: kansuji.wasm] は、[link "https://github.com/tett23/golem/releases": Golem の配布ページ]からダウンロードします。
+使っている Golem と同じバージョンのところから選びます。
+バージョンが違うと、エラーになることがあります。
+ファイルを人に渡すときは、同じページの [code: golem-plugins-licenses-] で始まるファイルの中身を添えます。
+
+ダウンロードしたファイルは、本のフォルダの [code: plugins] に置きます。
+[code: manifest.toml] には、次のように書きます。
 [code: overrides] の行が無いと、エラーになります。
 
 ```toml
@@ -15,7 +20,12 @@ path = "plugins/kansuji.wasm"
 overrides = ["number-text"]
 ```
 
-このプラグインは、本の設定から、書字方向（[code: [= ext.kansuji_context_writing_mode]]）と、縦組みの数の表記（[code: [= ext.kansuji_context_vertical_numbers]]）を受け取ります。
+組み方は、[code: style.toml] の二つの設定で決まります。
+
+| 設定 | 書く場所 |
+|---|---|
+| 縦組みか横組みか（[code: [= ext.kansuji_context_writing_mode]]） | [code: \[page\]] の [code: writing-mode] |
+| 縦組みの数の表記（[code: [= ext.kansuji_context_vertical_numbers]]） | [code: \[numbers\]] の [code: vertical] |
 
 @label plugin-inline-kansuji-number-text
 ## [code: \[number-text\]] 小数と分数も組める数の表記

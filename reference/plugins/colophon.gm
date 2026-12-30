@@ -5,12 +5,21 @@
 
 ISBN、定価、発行日など、奥付とカバーに載せる項目を組むプラグインです。
 
-[code: colophon.emet]、[code: dates.emet]、[code: numbers.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-三つとも本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/colophon.emet": [code: colophon.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/dates.emet": [code: dates.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/numbers.emet": [code: numbers.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+
+ダウンロードしたファイルは、三つとも、本のフォルダの [code: functions] に置き、使う原稿の初めに次のように書きます。
 
 ```golem
 @import functions/colophon.emet * as colophon
 ```
+
+[code: dates.emet] か [code: numbers.emet] が無いと、エラーになります。
+
+[code: @import] の行の後には、空行を入れます。
+すぐ次の行に見出しや文章を書くと、エラーになります。
 
 @label plugin-inline-colophon-isbn
 ## [code: \[colophon.isbn\]] ISBN
@@ -138,7 +147,7 @@ ISBN、定価、発行日など、奥付とカバーに載せる項目を組む�
 刷ごとの発行日を、一行ずつ並べます。
 刷り直すたびに、日付を一つ足します。
 
-日付を一つも書かないと、何も出ず、知らせもしません。
+日付を一つも書かないと、何も出ず、組んだときに知らせません。
 暦に無い日付と、形の違う日付は、書いたとおりに出ます。
 
 例：初版第1刷から第3刷までを、三行で組みます。

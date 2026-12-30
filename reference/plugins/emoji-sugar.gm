@@ -5,8 +5,13 @@
 
 命令で囲まずに、文章の中の [code: :tada:] をそのまま絵文字にするプラグインです。
 
-[code: emoji-sugar.emet]、[code: emoji.emet]、[code: emoji-names.emet] は、[link "https://github.com/tett23/golem/tree/main/extensions": Golem の付属ファイルの置き場所]にあります。
-三つとも本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
+[link "https://github.com/tett23/golem/blob/main/extensions/emoji-sugar.emet": [code: emoji-sugar.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/emoji.emet": [code: emoji.emet]]、[link "https://github.com/tett23/golem/blob/main/extensions/emoji-names.emet": [code: emoji-names.emet]] のページを開き、ファイルをダウンロードします。
+古い Golem では使えないことがあります。
+そのときは、Golem を新しくします。
+ファイルを人に渡すときは、Golem の [link "https://github.com/tett23/golem/blob/main/LICENSE": LICENSE] を添えます。
+[code: emoji-names.emet] には、[link "https://github.com/tett23/golem/blob/main/extensions/gemoji-LICENSE": gemoji-LICENSE] も添えます。
+
+ダウンロードしたファイルは、三つとも、本のフォルダの [code: functions] に置き、[code: manifest.toml] に次のように書きます。
 [code: files] には、絵文字を使う原稿を並べます。
 
 ```toml
@@ -24,24 +29,34 @@ PDF を作るときは、絵文字の字形を持つフォントも要ります�
 unicode-fonts = [{ match = ["emoji"], font = "fonts/NotoEmoji.ttf" }]
 ```
 
+フォントは、このプラグインに付いていません。
+Noto Emoji は、[link "https://github.com/google/fonts/tree/main/ofl/notoemoji": Google Fonts の置き場所]にあります。
+[code: font] には、本のフォルダに置いたフォントのファイルを書きます。
+
 [code: \[fonts.body\]] がもうあるときは、その中に [code: unicode-fonts] の行だけを足します。
 
 @label plugin-filter-emoji-sugar-emoji-sugar
 ## [code: emoji-sugar] 短縮名を絵文字にするフィルタ
 
-書き方：[code: filter = "emoji-sugar"]
+[code: manifest.toml] での書き方：[code: filter = "emoji-sugar"]
 
 型：[code: [= ext.emoji_sugar_emojiSugar]]
 
 [code: files] に書いた原稿の [code: :名前:] を、絵文字に置き換えます。
 使える名前と、短縮名と見なす決まりは、[code: \[emoji\]] と同じです。
-[code: \[emoji\]] と違い、コードの中は置き換えません。
+[code: \[emoji\]] と違い、コードの中は置き換えず、注の中は置き換えます。
 
 表に無い名前は、書いたとおりに残し、警告を出します。
-ルビと縦中横の中も置き換えません。
-短縮名の途中に命令があると、置き換えません。
 
-[code: files] に書いたファイルの名前が違っていても、組んだときに知らせません。
+次の場所は置き換えず、組んだときに知らせません。
+
+- コード、ルビ、縦中横の中。
+- [code: \[outline\]]、割注（[code: \[warichu\]]）、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]]、[code: \[distribute\]] の中。
+- 図版のキャプション。
+- [code: >] で始まる引用。
+- 途中に命令がある短縮名。
+
+今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
 絵文字にならないときは、まず [code: files] を確かめます。
 
 例：「完成しました 👍」と組みます。
