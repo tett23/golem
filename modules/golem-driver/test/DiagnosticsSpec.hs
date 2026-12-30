@@ -545,8 +545,9 @@ noticeTests =
         -- a new notice or info must be added to the projects; G03134 is a
         -- notice of golem new (docs/adr/0273), which builds nothing; G05101 is
         -- a notice of golem lint and golem check (root ADR 0647); G09122 is a
-        -- notice of golem preflight (root ADR 0838)
-        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G05101", "G09122"]) noticeCodes)
+        -- notice of golem preflight (root ADR 0838); G03440 and G03441 are
+        -- those of an edition (root ADR 0848, EditionsSpec of golem-cli)
+        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G03440", "G03441", "G05101", "G09122"]) noticeCodes)
         -- G05100 belongs to golem lint, while these projects exercise golem build.
         sort (nub (concatMap (\(_, i, _) -> i) raised)) @?= sort (filter (/= DiagnosticCode "G05100") infoCodes)
         let written = concatMap (\(_, _, w) -> w) raised

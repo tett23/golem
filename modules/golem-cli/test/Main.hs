@@ -30,6 +30,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import DetailedTimingsSpec (detailedTimingsTests)
 import DisplayMathSpec (displayMathTests)
+import EditionsSpec (editionsTests)
 import EmetCompileSpec (emetCompileTests)
 import FinishingPlatesSpec (finishingPlatesTests)
 import FmtRubySpec (fmtRubyTests)
@@ -300,6 +301,7 @@ tests =
       conflictTests,
       keptPdfTests,
       unconvertedTests,
+      editionsTests,
       pdfReplaceTests,
       missingFontTests,
       marksTests,

@@ -37,8 +37,12 @@ import Data.Text qualified as T
 import Data.Vector qualified as V
 import Golem.Assemble (Book (..))
 import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..), ListItem (..), figureFileSource)
+import Golem.Driver.Edition
+  ( buildDirOf,
+  )
 import Golem.Length (Unit (..), toSp)
 import Golem.Project.Galley (Galley (..), GalleyArea (..))
+import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Types (Dim (..), Grid (..), GridAlignment (..), GridPosition (..), Page (..), PageLayout (..), PageSize (..), Style (..))
 import Golem.Syntax (FileId)
 import Golem.Syntax.Sha256 (sha256)
@@ -55,8 +59,8 @@ data GalleyRequest = GalleyRequest
   deriving stock (Eq, Show)
 
 -- | Where the galley is written, from the root of the project.
-galleyDir :: FilePath
-galleyDir = "build/galley"
+galleyDir :: Maybe EditionName -> FilePath
+galleyDir edition = buildDirOf edition <> "/galley"
 
 {- | The style of the galley: that of the book, with the page of the
 format: its paper and writing mode, one page after another, its type and

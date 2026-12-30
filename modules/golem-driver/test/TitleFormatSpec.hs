@@ -331,7 +331,7 @@ lintTests =
             BS.writeFile (tmp </> "manifest.toml") bothManifest
             BS.writeFile (tmp </> "style.toml") style
             writeTexts tmp files
-            (_, ds) <- lintProject Dev False False tmp
+            (_, ds) <- lintProject (diskFiles tmp) Dev False False tmp
             pure [c | d <- ds, let DiagnosticCode c = diagCode d, c == "G05002"]
           source = "@set part = \"上\"\n\n# 序論\n"
       lintCodes (headingFormat "{set.part}{title}") [("a.gm", source)] >>= (@?= [])

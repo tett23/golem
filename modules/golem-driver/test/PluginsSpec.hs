@@ -593,7 +593,7 @@ blockOverrideTests =
     testCase "root ADR 0453: golem lint counts a call of an overridden name as a use of the listed name (G05003)" $
       withBlockProject [] "@import f.emet { toc, bibliography }\n\n@toc\n" $ \tmp -> do
         BS.writeFile (tmp </> "f.emet") "@block\npub toc :: Blocks\ntoc = block::paragraph (inline::text \"T\")\n\n@block\npub bibliography :: Blocks\nbibliography = block::paragraph (inline::text \"B\")\n"
-        (_, ds) <- lintProject Dev False True tmp
+        (_, ds) <- lintProject (diskFiles tmp) Dev False True tmp
         [(diagCode d, diagMessage d) | d <- ds, diagCode d `elem` [DiagnosticCode "G05003", DiagnosticCode "G02270"]] @?= [(DiagnosticCode "G05003", "使われていない import の名前です: bibliography")]
   ]
 

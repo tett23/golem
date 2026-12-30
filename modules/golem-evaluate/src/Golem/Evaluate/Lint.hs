@@ -25,16 +25,17 @@ import Golem.Evaluate.TitleFormats (titleFormatVariables)
 import Golem.Lint
 import Golem.Parser (commentBoundaryInfos)
 import Golem.Project
+import Golem.Project.Files (Files)
 import Golem.Syntax
 
 {- | The diagnostics of golem lint; with @noNotices@ (--no-notices) no
 notice, and otherwise none of the codes of silence-notices (golem-syntax
-ADR 0002); with @verbose@ (--verbose) the infos but those of silence-info,
+ADR 0002); @files@ reads the files of the project (root ADR 0848); with @verbose@ (--verbose) the infos but those of silence-info,
 and otherwise no info (docs/adr 0104).
 -}
-lintProject :: Profile -> Bool -> Bool -> FilePath -> IO (Map FileId SourceInfo, [Diagnostic])
-lintProject profile noNotices verbose root = do
-  ev <- evaluateProject profile root
+lintProject :: Files -> Profile -> Bool -> Bool -> FilePath -> IO (Map FileId SourceInfo, [Diagnostic])
+lintProject files profile noNotices verbose root = do
+  ev <- evaluateProjectWith files Map.empty profile root
   case ev of
     Left f -> pure (pfSources f, finish Set.empty Set.empty (pfDiagnostics f))
     Right e -> do

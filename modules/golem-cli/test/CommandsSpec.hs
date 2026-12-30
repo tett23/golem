@@ -22,10 +22,10 @@ import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LabelTarget (..))
-import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
+import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..))
-import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), evaluateProject)
+import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), build, evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Svg (readSvg)
@@ -1395,7 +1395,7 @@ headingLimitTests =
         withSystemTempDirectory "golem-heading" $ \dir -> do
           let manifest = T.replace "chapters = [\"a.gm\"]" ("chapters = " <> chapters) (manifestToml testManifest)
           writeFiles dir (("manifest.toml", T.unpack manifest) : [(file, T.unpack text) | (file, text) <- files])
-          (exit, err) <- jsonResult <$> runBuild dir mode Dev NoMarks False False
+          (exit, err) <- jsonResult <$> build (buildOptions dir mode Dev NoMarks False False)
           assertEqual (T.unpack err) (ExitFailure 1) exit
           let decoded = J.eitherDecodeStrict (TE.encodeUtf8 err) :: Either String [J.Value]
               spans = decoded >>= parseEither (mapM headingSpan)

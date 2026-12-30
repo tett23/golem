@@ -48,6 +48,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Driver
+                    Golem.Driver.Edition
                     Golem.Driver.Galley
                     Golem.Driver.Html
                     Golem.Driver.KeptPdf
