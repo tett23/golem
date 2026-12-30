@@ -1,3 +1,5 @@
+{-# LANGUAGE MagicHash #-}
+
 {- | The JLReq character classes the composition uses (golem-layout ADR 0002),
 moved from golem-layout (docs/adr/0411).
 -}
@@ -22,11 +24,15 @@ module Golem.Unicode.CharClass
   )
 where
 
-import Data.Char (GeneralCategory (..), generalCategory, isAscii, isDigit, isSpace, ord)
+import Data.Array.Byte (ByteArray (..))
+import Data.Char (GeneralCategory (..), chr, generalCategory, isAscii, isDigit, isSpace, ord)
 import Data.IntSet qualified as IntSet
 import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
+import GHC.Exts (Int (..), fromListN, indexWord8Array#, word2Int#, word8ToWord#)
 
 -- | JLReq character classes used by the rules (cl-01 … cl-27).
 data CharClass
@@ -73,6 +79,23 @@ smallKana = charSet "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャ�
 
 charClass :: Char -> CharClass
 charClass c
+  | trial7, i < 0x10000, ByteArray table <- classTable, I# at <- i = toEnum (I# (word2Int# (word8ToWord# (indexWord8Array# table at))))
+  | otherwise = classFromSets c
+  where
+    i = ord c
+
+-- | PoC: the table is used when GOLEM_POC_IR names trial 7.
+trial7 :: Bool
+trial7 = unsafePerformIO (maybe False (("7" `elem`) . words . map (\c -> if c == ',' then ' ' else c)) <$> lookupEnv "GOLEM_POC_IR")
+{-# NOINLINE trial7 #-}
+
+-- | The class of each character below U+10000, a byte each, made once.
+classTable :: ByteArray
+classTable = fromListN 0x10000 [fromIntegral (fromEnum (classFromSets (chr i))) | i <- [0 .. 0xFFFF]]
+{-# NOINLINE classTable #-}
+
+classFromSets :: Char -> CharClass
+classFromSets c
   | inSet openings c = Opening
   | inSet closings c = Closing
   | inSet hyphens c = Hyphen

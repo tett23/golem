@@ -49,6 +49,7 @@ module Golem.Layout.KnuthPlass
 where
 
 import Control.DeepSeq (NFData)
+import Data.ByteString.Char8 qualified as BC
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL, maximumBy, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
@@ -63,7 +64,7 @@ import Golem.Doc.IR (MathExpr)
 import Golem.Layout.Look (BoxSource, Look (..))
 import Golem.Length (Sp (..))
 import System.Environment (lookupEnv)
-import System.IO (hPutStrLn, stderr)
+import System.IO (stderr)
 import System.IO.Unsafe (unsafePerformIO)
 
 {- | Whether a trial of the item IR is on (PoC, 2026-12-30): its number is in
@@ -583,7 +584,7 @@ itemsAfterBreak items i = dropWhile (not . startsLine) (drop (i + 1) items)
 -}
 breakParagraph :: Params -> (Int -> Sp) -> [Item] -> Breaks
 breakParagraph ps lineWidth items
-  | counting = unsafePerformIO (r <$ hPutStrLn stderr ("IRCOUNT " <> show (brPass r) <> " " <> show (length (brLines r)) <> " " <> map itemLetter items))
+  | counting = unsafePerformIO (r <$ BC.hPutStr stderr (BC.pack ("IRCOUNT " <> show (brPass r) <> " " <> show (length (brLines r)) <> " " <> map itemLetter items <> "\n")))
   | otherwise = r
   where
     r
