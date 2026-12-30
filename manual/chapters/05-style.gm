@@ -1959,11 +1959,18 @@ overprint-mode = 1
 Emet で描く図版（第[ref-number emet-intro]章）の塗りと線も、スウォッチに指定した版に出ます。
 グラデーションも、停止点のスウォッチに指定した版に出ます。
 停止点のスウォッチの [code: overprint-fill] と [code: overprint-mode] は、同じ値にそろえてください（違うと G03435 になります）。
+TikZ の図の塗り、線、文字も、スウォッチに指定した版に出ます。
+[code: gold!50] は、[code: gold] の版の濃度を半分にした色です。
+版を持つ色は、[code: opacity] で薄くしたり、[code: black] のようなプロセスカラーと混ぜたりできません（G08160 になります）。
+[code: \[figures\]] の [code: color] に版を持つスウォッチを書くと、白黒か一色の図版もその版に出ます。
+多色の図版は元の色のまま置き、G08161 で知らせます。
 
 [code: golem build --target pdf --profile prod] は、印刷用 PDF の隣に [code: plates.json] を書き出します。
 分版するときは、この二つのファイルを Shem に渡します。
 入稿前の検査では、案件で合意した版名と用途の組を [code: preflight.toml] の [code: \[spot-colors\]] の [code: allowed] に指定します。
 指定がない版には G09020 が出ます。
+宣言した版をどのページも塗らないと、その版は白紙で刷り上がります。
+[code: golem build] はこれを警告（G08162）で、[code: golem preflight] はエラー（G09117）で知らせます。
 
 @label composition
 ## 行分割と和文組版
