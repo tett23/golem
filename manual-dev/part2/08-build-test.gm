@@ -163,7 +163,20 @@ CI の [code: build] ジョブは、[code: scripts/gen-parser.sh] を実行し�
 
 ### コードの色分けの文法
 
-コードの色分けのパーサーも、言語ごとの文法 [code: modules/golem-highlight/grammar/] から同じスクリプトで生成する。
+コードの色分けの文法には、二つの形がある。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0873-read-colouring-grammars-at-run-time.md]（root ADR 0873「色分けの文法を実行時に読み、使う人の少ない言語はプロジェクトに足せるようにする」）]
+生成する文法は [code: modules/golem-highlight/grammar/] に置き、同じスクリプトがパーサーを生成する。
+データの文法は [code: modules/golem-highlight/grammar/data/] に置き、同じスクリプトがテキストを Haskell のモジュールに写す。
+[code: golem] は、その言語を初めて使うときに、データの文法を peg-hs のインタプリタで読む。
+
+新しい言語は、データの文法で書く。
+生成する文法は一言語で平均 0.36 MB を占めるが、データの文法は数 KB で済むからである。
+終わりの印を書き手が決めるヒアドキュメントのような構文と、中のコードをほかの言語に渡す構文は、データの文法では書けないので、生成する文法で書く。
+
+データの文法では、字句の種類を [code: Kw<…>] のような [code: data/Kinds.hpeg] の雛形で付け、アクションを書かない。
+書けないものと雛形の一覧は、仕様書の「足した言語の色分け」にある。
+最初の規則は、どの入力も最後まで読むように書く。
+文法を足したら、[code: Golem.Highlight] の言語の一覧と、テストの一覧にその言語を加える。
+
 peg-hs は [code: \[^x\]] を「[code: ^] か [code: x] の一字」と読むので、文法には [code: \[^] で始まる文字クラスを書かない。
 書くと、スクリプトは生成の前に失敗する。
 文法は、言語の公式の仕様だけから書く。

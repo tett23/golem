@@ -347,7 +347,7 @@ golem-parser のテストは、二つの文法が同じ入力を受理するこ�
 文法にラベルを足すときは、ラベルを外しても受理する言語が変わらないことを確かめ、理由のコメントを添えて `%safe` を書く。
 `scripts/gen-parser.sh` は peg-hs の警告を誤りとして扱うので、`%safe` のないラベルがあると生成が失敗する（[golem-parser ADR 0007](./docs/golem-parser/adr/0007-grammar-label-safety.md)）。
 
-コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg`）は、言語の公式の仕様だけから書く（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
+コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg` と `modules/golem-highlight/grammar/data/*.hpeg`）は、言語の公式の仕様だけから書く（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
 skylighting、KDE、TextMate、tree-sitter など、ほかの道具の定義は、ライセンスによらず、見ることも写すこともしない。
 PR の説明には、見た仕様の一覧と、ほかの道具の定義を見ていないことを書く。
 
