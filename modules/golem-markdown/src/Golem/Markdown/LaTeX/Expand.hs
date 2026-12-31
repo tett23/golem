@@ -33,6 +33,7 @@ module Golem.Markdown.LaTeX.Expand
     Origin (..),
     originOf,
     nearestOrigin,
+    markWhy,
   )
 where
 
@@ -47,7 +48,7 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.List (dropWhileEnd, nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -133,6 +134,8 @@ data Manuscript = Manuscript
     msTheorems :: ![Theorem],
     msStyles :: !(Set Int),
     msNotices :: ![Remark],
+    -- | the classes and the packages that are not read, the last first, and whether they are only not there
+    msUnread :: ![(Text, Bool)],
     msHasDocument :: !Bool
   }
 
@@ -160,7 +163,7 @@ the input is how the files beside it are named too.
 readManuscript :: (Monad m) => Reader m -> Text -> ByteString -> Text -> m (Either (Manuscript, Stop) Manuscript)
 readManuscript reader name bytes text = runExceptT (execStateT (collect (Collecting reader False False) 0 text) start)
   where
-    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Set.empty [] False
+    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Set.empty [] [] False
 
 data Collecting m = Collecting
   { collectReader :: Reader m,
@@ -254,15 +257,17 @@ collect env file text = do
         -- why a class or a package is not read
         style path =
           fetch (collectReader env) own file range (pure <$> pathWithin path) >>= \case
-            Left why -> pure (Just why)
+            Left why -> unreadFile path why
             Right child -> do
               content <- gets (fileText <=< IntMap.lookup child . msFiles)
               seen <- gets (Set.member child . msStyles)
               modify' $ \m -> m {msStyles = Set.insert child (msStyles m)}
               case content of
-                Nothing -> pure (Just "UTF-8 として読めません")
+                Nothing -> unreadFile path "UTF-8 として読めません"
                 Just _ | seen -> pure Nothing
                 Just inner -> Nothing <$ collect env {collectInStyle = True, collectLocal = False} child inner
+
+        unreadFile path why = Just why <$ modify' (\m -> m {msUnread = (path, why == missingFile) : msUnread m})
 
 -- | The text of a file; a file of the manuscript that is not UTF-8 stops the import.
 readable :: (Monad m) => Holds s -> Int -> M s m Text
@@ -277,21 +282,19 @@ fetch :: (Monad m) => Reader m -> Holds s -> Int -> (Int, Int) -> Either Text [F
 fetch reader own file range = either (pure . Left) go
   where
     go = \case
-      [] -> pure (Left missing)
+      [] -> pure (Left missingFile)
       path : others -> do
         known <- gets (Map.lookup path . msPaths . held own)
         answer <- maybe (ask path) pure known
         case answer of
           Right child -> Right child <$ count child
           Left reason
-            | reason == missing -> go others
+            | reason == missingFile -> go others
             | otherwise -> pure (Left reason)
-
-    missing = "ファイルが見つかりません"
 
     ask path =
       lift (lift (reader path)) >>= \case
-        LatexFileMissing -> remember path (Left missing)
+        LatexFileMissing -> remember path (Left missingFile)
         LatexFileOutside -> remember path (Left outsideFolder)
         LatexFileTooLarge -> tooLarge
         LatexFile bytes
@@ -322,6 +325,9 @@ fetch reader own file range = either (pure . Left) go
 
 textLimit :: Text
 textLimit = "展開した後の文字列の合計の上限 16 MiB"
+
+missingFile :: Text
+missingFile = "ファイルが見つかりません"
 
 outsideFolder :: Text
 outsideFolder = "入力のフォルダの外のファイルは読みません"
@@ -417,7 +423,10 @@ data Expansion = Expansion
     exNotices :: ![Remark],
     -- | why a call stays as it is, by the place it starts at
     exReasons :: !(Map Place Text),
-    exDefinitions :: ![DefinitionUse]
+    exDefinitions :: ![DefinitionUse],
+    -- | the macros that only insert their arguments, and why one is never expanded
+    exMacros :: !(Map (Bool, Text) (Maybe Text)),
+    exDefined :: !(Set (Bool, Text))
   }
 
 -- | A mark of ranges of the manuscript that do not follow one another.
@@ -545,12 +554,21 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           exTaken = [(Origin file (at, at + lengthWord8 t), if blank then CommentOrBlank else Marked) | ((file, at), t, blank) <- kept] <> eTaken s,
           exNotices = reverse (msNotices manuscript) <> redefined <> reverse (eNotices s),
           exReasons = eReasons s,
-          exDefinitions = definitionUses (eUses s)
+          exDefinitions = definitionUses (eUses s),
+          exMacros = macros,
+          exDefined = defined
         }
       where
         kept = reverse (eKept s)
 
     known = meanings manuscript
+    defined = Set.fromList (map nameOf (msFound manuscript))
+    macros = Map.mapMaybeWithKey insertable known
+    insertable name = \case
+      Insert _ -> Just Nothing
+      Refuse why | name `Set.notMember` beyond -> Just (Just why)
+      _ -> Nothing
+    beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
     theorems = Map.fromList [(theoremAt t, t) | t <- msTheorems manuscript]
 
     -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
@@ -889,3 +907,42 @@ nearestOrigin ex range@(from, to) = case originOf ex range of
       Just file -> Origin file (o + min n (from - at), o + min n (to - at))
       Nothing -> callOrigin (exFrames ex) frame
     Nothing -> Origin 0 (0, 0)
+
+-- ------------------------------------------------------------ marks
+
+{- | Why a source is a mark, with what the definitions say of it (root ADR 0835
+A2): the files that were not read, where a command that nothing defines may
+have its definition, and the macros in the source, which are not expanded.
+-}
+markWhy :: Expansion -> Text -> Text -> Text
+markWhy ex raw why = T.intercalate "。" (own : outsideMark <> refusedMacros)
+  where
+    (heads, inner) = splitAt 1 (commandsIn raw)
+    own
+      | why == "対応していません", [Just name] <- heads, not (null unread), not (mapped (starless name)), name `Set.notMember` exDefined ex = "定義が見つかりません（読まなかったファイル: " <> T.intercalate "、" ["`" <> f <> "`" | f <- take 3 unread] <> (if length unread > 3 then "、ほか " <> tshow (length unread - 3) <> " 個" else "") <> "）"
+      | otherwise = why
+    starless = fmap (T.dropWhileEnd (== '*'))
+    -- those that the manuscript has elsewhere come before those that TeX may have; G10105 names them all
+    unread = let files = reverse (msUnread (exManuscript ex)) in nub ([f | (f, False) <- files] <> [f | (f, True) <- files])
+
+    macros = [(name, reason) | name <- nub (catMaybes inner), Just reason <- [Map.lookup name (exMacros ex)]]
+    outsideMark = ["中のマクロ " <> T.intercalate "、" (map shownName names) <> " は、外側ごと印にしたので展開していません" | names@(_ : _) <- [[n | (n, Nothing) <- macros]]]
+    refusedMacros = ["中のマクロ " <> shownName n <> " は展開していません（" <> reason <> "）" | (n, Just reason) <- macros]
+
+{- | The calls in a source, commands and environments, in order; the first is
+nothing where the source does not start with one.
+-}
+commandsIn :: Text -> [Maybe (Bool, Text)]
+commandsIn raw = case nextLexeme False raw of
+  Just (Command _, _, _) -> go raw
+  _ -> Nothing : go raw
+  where
+    go t = case nextLexeme False t of
+      Nothing -> []
+      Just (Command word, _, rest)
+        | word == "verb", Just end <- readVerb rest -> go end
+        | word == "begin", Just (name, after) <- readEnvironmentName rest -> Just (True, name) : go (if name `elem` verbatims then afterVerbatim name after else after)
+        | word == "end", Just (_, after) <- readEnvironmentName rest -> go after
+        | Just (_, end) <- readDefinition False word rest -> Just (False, word) : go end
+        | otherwise -> Just (False, word) : go rest
+      Just (_, _, rest) -> go rest

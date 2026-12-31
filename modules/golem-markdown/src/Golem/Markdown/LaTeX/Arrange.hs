@@ -20,16 +20,19 @@ import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace, toLower)
 import Data.List (partition)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Markdown.LaTeX.Macro (readGroup)
+import Golem.Markdown.LaTeX.Macro (Lexeme (..), nextLexeme, readGroup, skipArgumentSpace, textUpTo)
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Math (mathCommand)
+import Golem.Math.Syntax (Display (..), DisplayRow (..), MathDiag, mathDiagnostic, parseDisplayWithDiags, parseMathWithDiags)
+import Golem.Syntax.Diagnostic (Diagnostic (..))
+import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.Syntax.Text (tshow)
-import Peg.Runtime (Span)
+import Peg.Runtime (Pos (..), Span (..))
 
 {- | The nodes with their labels and environments in place. The first argument
 is the text of a range, the second the environments that @\\newtheorem@
@@ -53,13 +56,18 @@ arrange textOf theorems = nodes
       TexStrong sp xs -> TexStrong sp (nodes xs)
       TexFootnote sp xs -> TexFootnote sp (nodes xs)
       TexHref sp url xs -> TexHref sp url (nodes xs)
-      TexItemize sp items -> TexItemize sp [TexItem (nodes xs) | TexItem xs <- items]
-      TexEnumerate sp items -> TexEnumerate sp [TexItem (nodes xs) | TexItem xs <- items]
+      TexItemize sp before items -> TexItemize sp before [TexItem (nodes xs) | TexItem xs <- items]
+      TexEnumerate sp before items -> TexEnumerate sp before [TexItem (nodes xs) | TexItem xs <- items]
       TexDescription sp items -> TexDescription sp [TexDescItem (nodes <$> l) (nodes xs) | TexDescItem l xs <- items]
       TexTabular sp pos spec parts -> TexTabular sp pos spec [case part of TexCellNode n -> TexCellNode (node n); _ -> part | part <- parts]
       TexCaption sp xs -> TexCaption sp (nodes xs)
-      TexDisplayMath sp "equation" Nothing body | Just (l, others) <- equationLabel body -> TexDisplayMath sp "equation" (Just l) others
-      TexInlineMath sp body | T.all isSpace (T.drop 6 (T.dropEnd 1 (mathCommand body))) -> TexRaw sp "式が空です"
+      TexDisplayMath sp env _ _ body -> displayed sp env body
+      TexInlineMath sp body
+        | T.all isSpace written -> TexRaw sp "式が空です"
+        | not (null (fst (formulaLabels body))) -> TexRaw sp "行の中の式にはラベルを付けられません"
+        | Just why <- unreadable (snd (parseMathWithDiags Map.empty written)) written -> TexRaw sp why
+        where
+          written = T.drop 6 (T.dropEnd 1 (mathCommand body))
       TexCite sp keys | any T.null (citeKeys keys) -> TexRaw sp "文献のキーとして読めません"
       TexRuby sp base reading
         | not (all plain base) || T.any (`elem` ("\\{}$" :: String)) reading || T.null (T.strip reading) || all blankNode base -> TexRaw sp "親文字と読みの、文字だけのルビではありません"
@@ -76,10 +84,15 @@ arrange textOf theorems = nodes
             | otherwise -> let (label, others) = takeLabel inner in TexTheorem sp name label (nodes others)
       | otherwise = TexRaw sp "対応していません"
 
-    float name placement inner
+    float name placement inEnvironment
       | [content] <- contents, null others, length captions <= 1, length labels <= 1, all oneLined captions = Right (TexFloat placement dropped content (listToMaybe captions) (listToMaybe labels))
       | otherwise = Left ("`" <> name <> "` に写せるのは、" <> (if name == "figure" then "画像一つ" else "`tabular` 一つ") <> "とキャプションとラベルだけです")
       where
+        inner = concatMap centred inEnvironment
+        -- center in a figure or a table is as centering is
+        centred = \case
+          TexAligned (Span from _) "center" xs -> let begin = "\\begin{center}" in TexDropped (Span from from {posOffset = posOffset from + T.length begin}) begin : concatMap centred xs
+          n -> [n]
         (contents, afterContents) = partition isContent (filter (not . blankNode) inner)
         (dropped, afterDropped) = partition (\case TexDropped {} -> True; _ -> False) afterContents
         captions = mapMaybe captionOf afterDropped
@@ -118,11 +131,49 @@ takeLabel xs = case break (\case TexLabel {} -> True; _ -> False) xs of
   (before, TexLabel _ l : after) -> (Just l, before <> after)
   _ -> (Nothing, xs)
 
--- | The one label of a formula, and the formula without it.
-equationLabel :: Text -> Maybe (Text, Text)
-equationLabel body = case T.breakOnAll "\\label{" body of
-  [(before, rest)] | Just (label, after) <- readGroup (T.drop 6 rest) -> Just (label, before <> after)
-  _ -> Nothing
+{- | A formula of its own lines as Golem writes it, or a mark where Golem cannot
+read it. An environment of more than one line stays in the formula, since
+Golem reads its rows as TeX does. The label of the row that has the only
+number of the formula is before it; others have nothing to name.
+-}
+displayed :: Span -> Text -> Text -> TexNode
+displayed sp env body
+  | any ("```" `T.isPrefixOf`) (T.split (`elem` ("\r\n" :: String)) written) = TexRaw sp "式に ``` で始まる行があります"
+  | Just why <- unreadable (snd (parseDisplayWithDiags Map.empty written)) written = TexRaw sp why
+  | [l] <- labels, numbered = TexDisplayMath sp env (Just l) [] written
+  | otherwise = TexDisplayMath sp env Nothing labels written
+  where
+    (labels, others) = formulaLabels body
+    written = if env `elem` ["", "equation", "equation*"] then others else within others
+    within t = "\\begin{" <> env <> "}" <> t <> "\\end{" <> env <> "}"
+    -- the rows as TeX numbers them
+    Display rows = fst (parseDisplayWithDiags Map.empty (if T.null env then body else within body))
+    numbered = case [r | r <- rows, isJust (drTag r) || (drNumbered r && not (T.null env))] of
+      [r] -> isJust (drLabel r) || length rows == 1
+      _ -> False
+
+{- | Why Golem cannot read a formula (root ADR 0835), from what its parser says
+of it. A formula that defines commands is not read: its macros could grow
+without a limit.
+-}
+unreadable :: [MathDiag] -> Text -> Maybe Text
+unreadable diagnostics formula
+  | any (`elem` ["newcommand", "renewcommand", "DeclareMathOperator"]) (commands formula) = Just "式の中に命令の定義があります"
+  | otherwise = (\d -> "Golem の数式では組めません: " <> diagMessage (mathDiagnostic (mkSpan (FileId 0) 0 0) d)) <$> listToMaybe diagnostics
+  where
+    commands t = case nextLexeme False t of
+      Nothing -> []
+      Just (Command name, _, rest) -> name : commands rest
+      Just (_, _, rest) -> commands rest
+
+-- | The labels of a formula, and the formula without them.
+formulaLabels :: Text -> ([Text], Text)
+formulaLabels = fmap T.concat . go
+  where
+    go t = case nextLexeme False t of
+      Nothing -> ([], [])
+      Just (Command "label", _, rest) | Just (label, after) <- readGroup (skipArgumentSpace rest) -> let (labels, pieces) = go after in (label : labels, pieces)
+      Just (_, _, rest) -> (textUpTo t rest :) <$> go rest
 
 -- | The keys of a citation.
 citeKeys :: Text -> [Text]
@@ -138,7 +189,7 @@ placedLabels = concatMap $ \n ->
   catMaybes
     [ (,texNodeSpan n) <$> case n of
         TexSection _ _ _ l _ -> l
-        TexDisplayMath _ _ l _ -> l
+        TexDisplayMath _ _ l _ _ -> l
         TexFigure _ f -> floatLabel f
         TexTable _ f -> floatLabel f
         TexTheorem _ _ l _ -> l
@@ -178,8 +229,8 @@ children = \case
   TexStrong _ xs -> xs
   TexFootnote _ xs -> xs
   TexHref _ _ xs -> xs
-  TexItemize _ items -> concat [xs | TexItem xs <- items]
-  TexEnumerate _ items -> concat [xs | TexItem xs <- items]
+  TexItemize _ before items -> before <> concat [xs | TexItem xs <- items]
+  TexEnumerate _ before items -> before <> concat [xs | TexItem xs <- items]
   TexDescription _ items -> concat [fromMaybe [] l <> xs | TexDescItem l xs <- items]
   TexTabular _ _ _ parts -> [x | TexCellNode x <- parts]
   TexCaption _ xs -> xs
@@ -205,9 +256,9 @@ texNodeSpan = \case
   TexHref sp _ _ -> sp
   TexUrl sp _ -> sp
   TexInlineMath sp _ -> sp
-  TexDisplayMath sp _ _ _ -> sp
-  TexItemize sp _ -> sp
-  TexEnumerate sp _ -> sp
+  TexDisplayMath sp _ _ _ _ -> sp
+  TexItemize sp _ _ -> sp
+  TexEnumerate sp _ _ -> sp
   TexDescription sp _ -> sp
   TexVerbatim sp _ -> sp
   TexTabular sp _ _ _ -> sp

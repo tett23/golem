@@ -6,6 +6,7 @@ module Golem.Markdown.LaTeX.Syntax
     TexDescItem (..),
     TexCellPart (..),
     TexFloat (..),
+    beforeItems,
   )
 where
 
@@ -35,10 +36,11 @@ data TexNode
   | TexHref !Span !Text ![TexNode]
   | TexUrl !Span !Text
   | TexInlineMath !Span !Text
-  | -- | its environment, its label, and its formula
-    TexDisplayMath !Span !Text !(Maybe Text) !Text
-  | TexItemize !Span ![TexItem]
-  | TexEnumerate !Span ![TexItem]
+  | -- | its environment, its label, the labels that it cannot have, and its formula
+    TexDisplayMath !Span !Text !(Maybe Text) ![Text] !Text
+  | -- | the commands before the first item, and the items
+    TexItemize !Span ![TexNode] ![TexItem]
+  | TexEnumerate !Span ![TexNode] ![TexItem]
   | TexDescription !Span ![TexDescItem]
   | TexVerbatim !Span !Text
   | -- | its position, its columns, and its cells
@@ -70,6 +72,15 @@ data TexNode
     TexRaw !Span !Text
   | TexComment !Span
   deriving stock (Eq, Show)
+
+{- | Whether a node that starts with a backslash can stand before the first item
+of a list: a command that is a mark or that is left out.
+-}
+beforeItems :: TexNode -> Bool
+beforeItems = \case
+  TexRaw _ _ -> True
+  TexDropped _ _ -> True
+  _ -> False
 
 -- | An item inside @itemize@ or @enumerate@.
 newtype TexItem = TexItem [TexNode]

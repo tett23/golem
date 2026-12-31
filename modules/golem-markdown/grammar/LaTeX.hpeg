@@ -104,12 +104,12 @@ BraceGroupRaw :: TexNode
 BraceGroupRaw <- "{" BraceInner* "}" { TexRaw _span "対応していません" }
 
 MathBlock :: TexNode
-MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "" Nothing body }
+MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "" Nothing [] body }
            / "$$" .* { TexRaw _span "閉じていません" }
-           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "" Nothing body }
+           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "" Nothing [] body }
            / "\\[" .* { TexRaw _span "閉じていません" }
            / "\\begin{" env:MathEnvName "}" body:$(EnvBody(env)) "\\end{" env2:MathEnvName &{ env == env2 } "}"
-             { TexDisplayMath _span env Nothing body }
+             { TexDisplayMath _span env Nothing [] body }
            / "\\begin{" MathEnvName "}" .*
              { TexRaw _span "閉じていません" }
 
@@ -158,13 +158,20 @@ SupportedEnv :: TexNode
 SupportedEnv <- ItemizeEnv / EnumerateEnv / DescriptionEnv / VerbatimEnv / TabularEnv
 
 ItemizeEnv :: TexNode
-ItemizeEnv <- "\\begin{itemize}" items:ListItemList("itemize") "\\end{itemize}" { TexItemize _span items }
+ItemizeEnv <- "\\begin{itemize}" before:BeforeItems items:ListItem("itemize")* "\\end{itemize}" &{ null before || not (null items) }
+              { TexItemize _span before items }
 
 EnumerateEnv :: TexNode
-EnumerateEnv <- "\\begin{enumerate}" items:ListItemList("enumerate") "\\end{enumerate}" { TexEnumerate _span items }
+EnumerateEnv <- "\\begin{enumerate}" before:BeforeItems items:ListItem("enumerate")* "\\end{enumerate}" &{ null before || not (null items) }
+                { TexEnumerate _span before items }
 
-ListItemList(env :: T.Text) :: [TexItem]
-ListItemList <- ListItemLeading items:ListItem(env)* { items }
+# The commands before the first item, such as one that sets its number; other
+# text there makes the environment one mark.
+BeforeItems :: [TexNode]
+BeforeItems <- ListItemLeading nodes:BeforeItem* { nodes }
+
+BeforeItem :: TexNode
+BeforeItem <- !ItemCmd !"\\begin{" !"\\end{" &"\\" n:BodyNode &{ beforeItems n } ListItemLeading { n }
 
 # Note: let's parse items inside itemize/enumerate cleanly
 ListItem(env :: T.Text) :: TexItem

@@ -774,9 +774,15 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
     -- the names of the labels, those that name something first (root ADR 0835)
     labels doc = placedLabels (arranged doc) <> [(l, sp) | TexRef sp l <- everyNode doc]
 
-    renamed doc = [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l]
+    renamed doc =
+      [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l, l `Set.notMember` dropped]
+        <> [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` を落としました（番号の付く行が一つの式の、その行のラベルのほかは付けられません）") | (l, sp) <- unnamed doc]
       where
+        dropped = Set.fromList (map fst (unnamed doc)) `Set.difference` Set.fromList (map fst (placedLabels (arranged doc)))
         names = labelNames (map fst (labels doc))
+
+    -- the labels of the formulas that cannot have them
+    unnamed doc = [(l, sp) | TexDisplayMath sp _ _ ls _ <- everyNode doc, l <- ls]
 
     remarkAt code sp = let (file, ByteSpan from to) = sourceRange sources sp in Remark code file (from, to)
 
@@ -795,7 +801,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
             defines t = not (all ("ref" `T.isSuffixOf`) (drop 1 (reverse (T.splitOn ("{" <> lbl <> "}") t))))
 
         placed = Set.fromList (map fst (placedLabels (arranged doc)))
-        unplaced = Set.fromList [l | TexLabel _ l <- everyNode doc]
+        unplaced = Set.fromList ([l | TexLabel _ l <- everyNode doc] <> map fst (unnamed doc))
 
         marked :: [Text]
         marked = map rawAt ([toByteSpan sp | TexRaw sp _ <- everyNode doc] <> catMaybes [outer doc]) <> map outsideSource (catMaybes [exOutside expansion])
@@ -830,6 +836,8 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         -- why a range is a mark: what the expansion says of the call there, or the reason given
         whyAt sp why = fromMaybe why (either (const Nothing) (\(Origin file (from, _)) -> Map.lookup (file, from) (exReasons expansion)) (originOf expansion (spanPair sp)))
 
+        reasonAt sp why = let raw = rawAt sp in markReason raw (markWhy expansion raw (whyAt sp why))
+
         -- the number of what a text or a block refers to
         refer :: Unwritten -> State TexEnv Int
         refer u = do
@@ -841,14 +849,14 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         mark :: ByteSpan -> Text -> State TexEnv [ProsePart]
         mark sp why = do
           recordMark sp why
-          k <- refer (UnwrittenMark sp (markReason (rawAt sp) (whyAt sp why)))
+          k <- refer (UnwrittenMark sp (reasonAt sp why))
           pure [Markup ("\r" <> tshow k <> "\r")]
 
         rawBlock :: Span -> Text -> State TexEnv IRBlockValue
         rawBlock sp why = do
           let range = toByteSpan sp
           recordMark range why
-          pure (IRRaw range (markReason (rawAt range) (whyAt range why)))
+          pure (IRRaw range (reasonAt range why))
 
         leftOutText item parts = "`" <> item <> "` の" <> T.intercalate "、" parts <> (if "`" `T.isSuffixOf` last' parts then " " else "") <> "を落としました"
           where
@@ -877,12 +885,15 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               TexSection sp level star label content -> do
                 heading <- renderTexInlines content
                 block acc ns sp (attributed (labelLine label <> (if star then ["@nonumber", "@notoc"] else [])) (IRHeading (level + firstLevel) heading))
-              TexDisplayMath sp _env label body -> block acc ns sp (attributed (labelLine label) (IRMath body))
+              TexDisplayMath sp _env label _ body -> block acc ns sp (attributed (labelLine label) (IRMath body))
               TexVerbatim sp body -> block acc ns sp (IRCode Nothing Nothing body)
-              TexItemize sp items -> do
+              -- what stands before the items goes before the list
+              TexItemize sp before@(_ : _) items -> go acc (TexParagraphBreak sp : before <> (TexParagraphBreak sp : TexItemize sp [] items : ns))
+              TexEnumerate sp before@(_ : _) items -> go acc (TexParagraphBreak sp : before <> (TexParagraphBreak sp : TexEnumerate sp [] items : ns))
+              TexItemize sp [] items -> do
                 irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
                 block acc ns sp (IRItems (Bullet '-') irItems)
-              TexEnumerate sp items -> do
+              TexEnumerate sp [] items -> do
                 irItems <- mapM (\(TexItem xs) -> texNodesToBlocks itemPlace xs) items
                 block acc ns sp (IRItems (Ordered 1 '.') irItems)
               TexDescription sp items -> do
