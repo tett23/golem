@@ -1,0 +1,102 @@
+# Not for main: whether a count of golem-markdown-test is an address on arm64
+name: poc arm length
+on:
+  push:
+    branches: [poc/arm-length]
+permissions:
+  contents: read
+env:
+  GHC_VERSION: 9.10.3
+  CABAL_VERSION: 3.18.2.0
+jobs:
+  suite:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # ci: from the dist-newstyle of main, as cache-dist builds; the others build from nothing
+        variant: [ci, clean, lint, no-pragma, no-cse-only, no-full-laziness-only]
+    name: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          printf -- '-- written by ci.yml (docs/adr/0037)\ntest-wrapper: %s/scripts/ci/suite-timeout.sh\n' "$PWD" >> cabal.project.local
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+          echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim-cabal-${{ env.CABAL_VERSION }}
+          fail-on-cache-miss: true
+      - run: |
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+          export PATH="$GHC_DIR/bin:$PATH"
+          [ -f "$CABAL_DIR/config" ] || cabal user-config init
+          ghc --version; cabal --version; ghc --info | grep -i -E 'llvm|RTS ways|native code|Tables'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-no-gz-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CABAL_DIR }}/store
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          fail-on-cache-miss: true
+      - if: matrix.variant == 'ci'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
+      - name: The variant
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
+          F=modules/golem-markdown/test/LatexImportSpec.hs
+          case $VARIANT in
+            no-pragma) sed -i 's/^{-# OPTIONS_GHC -fno-cse -fno-full-laziness #-}$//' "$F" ;;
+            no-cse-only) sed -i 's/-fno-cse -fno-full-laziness/-fno-cse/' "$F" ;;
+            no-full-laziness-only) sed -i 's/-fno-cse -fno-full-laziness/-fno-full-laziness/' "$F" ;;
+            lint) sed -i '1i {-# OPTIONS_GHC -dcore-lint -dstg-lint -dcmm-lint -dasm-lint #-}' "$F" ;;
+          esac
+          # the dumps change no code
+          sed -i '1i {-# OPTIONS_GHC -ddump-to-file -dumpdir /tmp/dumps/ -ddump-simpl -ddump-stg-final -ddump-cmm -ddump-asm -dsuppress-coercions -dsuppress-type-applications -dsuppress-module-prefixes #-}' "$F"
+          mkdir -p /tmp/dumps /tmp/out
+          head -5 "$F"
+      - shell: bash
+        run: cabal build golem-markdown:test:golem-markdown-test 2>&1 | tee /tmp/out/build.log
+      - name: Run
+        run: |
+          B=$(cabal list-bin -v0 golem-markdown:test:golem-markdown-test)
+          cp "$B" /tmp/out/golem-markdown-test
+          cp "$(find dist-newstyle -name LatexImportSpec.o | head -1)" /tmp/out/
+          cp modules/golem-markdown/test/LatexImportSpec.hs /tmp/out/
+          sha256sum "$B" /tmp/out/LatexImportSpec.o
+          cd modules/golem-markdown
+          P='/a declaration of a file that the text and a class read/||/outside applies from the load outside/'
+          try() { # NAME TIMES ARGS
+            n=$1; t=$2; shift 2; bad=0
+            for i in $(seq "$t"); do "$B" "$@" > "/tmp/out/$n-$i.log" 2>&1 || bad=$((bad+1)); done
+            echo "RESULT $n: $bad of $t processes failed; $(grep -h -c FAIL "/tmp/out/$n-1.log" || :) FAIL lines in the first"
+            tail -n 3 "/tmp/out/$n-1.log"
+            grep -h -A4 -E 'LatexImportSpec.hs:[0-9]+:' "/tmp/out/$n-"*.log | grep -E 'hs:|expected|but got' | sort | uniq -c | sort -rn | head -12 || :
+          }
+          try two 50 -p "$P"
+          try two-j1 20 -j1 -p "$P"
+          try two-no-gc 20 -p "$P" +RTS -A512m
+          try two-many-gc 20 -p "$P" +RTS -A256k
+          try all 3
+      - if: always()
+        run: tar -C /tmp -cf - dumps out | zstd -q -T0 -10 -o "$RUNNER_TEMP/o.tzst"; ls -l "$RUNNER_TEMP/o.tzst"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.variant }}
+          path: ${{ runner.temp }}/o.tzst
+          retention-days: 5
