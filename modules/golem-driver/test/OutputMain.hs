@@ -11,6 +11,7 @@ import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
 import ColumnSetsSpec (columnSetsTests)
 import ComplexFixtureSpec (complexFixtureTests)
+import EdgesSpec (edgesTests)
 import EmetSamplesSpec (emetSamplesTests)
 import ExtendedJapaneseOutputsSpec (extendedJapaneseOutputTests)
 import FigurePlatesSpec (figurePlatesTests)
@@ -89,7 +90,19 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, figurePlatesTests, separatePlatesTests, productionTests, insertsTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
+        <> [ outputGoldenTests,
+             figurePlatesTests,
+             separatePlatesTests,
+             productionTests,
+             edgesTests,
+             insertsTests,
+             outputFormatsTests,
+             targetCatalogTests,
+             complexFixtureTests,
+             insideLinksTests,
+             bookLanguageTests,
+             rubyAdjacentTests
+           ]
         <> [ allTargetsTests,
              unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,

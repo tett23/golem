@@ -166,7 +166,12 @@ data PageView = PageView
     -- | The gutter is on the left, or absent on a single page (root ADR 0400).
     pvGutterLeft :: !(Maybe Bool),
     -- | The page has the other page of its spread (root ADR 0492).
-    pvSpreadPartner :: !Bool
+    pvSpreadPartner :: !Bool,
+    {- | the rectangle round each fill of the page: the backgrounds of boxes, of
+    code and of headings, and the shapes with a fill, as far as they are
+    drawn, into the bleed too (root ADR 0845); lazy, read only by the
+    checks of the edges of the page
+    -} pvFills :: [Rect]
   }
   deriving stock (Eq, Show)
 
@@ -182,7 +187,10 @@ data ImageView = ImageView
     -- | the rectangle of the whole figure, not cut by its page or its column (root ADR 0794); lazy
     ivPlaced :: Rect,
     -- | the swatches of the labels of a drawing of Emet, which the page draws (root ADR 0808); lazy
-    ivLabelPaints :: [Swatch]
+    ivLabelPaints :: [Swatch],
+    {- | the rectangle of the part drawn: 'ivRect' cut by the outline of its
+    frame (root ADR 0845); lazy
+    -} ivDrawn :: Rect
   }
   deriving stock (Eq, Show)
 

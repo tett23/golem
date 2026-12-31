@@ -4,6 +4,7 @@
 module Golem.Cli.Cover (CoverOutput (..), coverCommand) where
 
 import Control.Exception qualified as Exception
+import Control.Monad (forM_)
 import Data.Aeson qualified as J
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
@@ -12,7 +13,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Cli.Cover.Config (CoverPlan (..), parseCoverPlan, planJson, productionFile)
 import Golem.Cli.Cover.Render (renderCover, sha256Hex)
 import Golem.Project.Paths (pathErrorMessage, resolveInRoot)
-import Golem.Project.Production (Instructions (..), readInstructions)
+import Golem.Project.Production (Instructions (..), edgesPhrase, readInstructions)
 import System.Directory qualified as Directory
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
@@ -35,8 +36,15 @@ coverCommand config output = do
       loadPlan (takeDirectory config) raw >>= \case
         Left err -> pure (Left err)
         Right plan -> case output of
-          CoverPlanOnly -> writePlan plan >> pure (Right ())
-          CoverFiles dir -> publishCover (takeDirectory config) dir plan
+          CoverPlanOnly -> writePlan plan >> tellEdges plan >> pure (Right ())
+          CoverFiles dir ->
+            publishCover (takeDirectory config) dir plan >>= \case
+              Left err -> pure (Left err)
+              Right () -> Right <$> tellEdges plan
+    -- whether a printer takes the two together is not in the files (root ADR 0845)
+    tellEdges plan =
+      forM_ (planProduction plan >>= inEdges) $ \edges ->
+        TIO.hPutStrLn stderr (T.pack config <> ": 小口の加工は「" <> edgesPhrase edges <> "」、表紙の finish は " <> planFinish plan <> " です。一緒に注文できるかを、印刷所の条件と照らします")
 
 writePlan :: CoverPlan -> IO ()
 writePlan plan = BL.putStr (J.encode (planJson plan) <> "\n")

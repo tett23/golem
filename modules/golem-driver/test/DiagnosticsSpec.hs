@@ -221,6 +221,13 @@ everyNoticeProjects =
         ("style.toml", withBodyFont (horizontalStyle <> "\n[color.swatches]\ngray = { cmyk = [0, 0, 0, 10] }\n\n[headings.2]\nbackground = \"gray\"\npadding = \"20pt\"\n")),
         ("a.gm", TE.encodeUtf8 "## 節\n\n本文。\n")
       ]
+        <> fakeFontFiles,
+    -- root ADR 0845: a shape over the trim line of an edge that is dyed (G08168)
+    \extra ->
+      [ ("manifest.toml", noticeManifest ("\n[production.edges]\nfinish = \"dye\"\nsides = [\"head\"]\ncolor = \"red\"\n" <> extra)),
+        ("style.toml", withBodyFont (replaceIn "size = \"A5\"" "size = \"A5\"\nbleed = \"3mm\"" horizontalStyle <> "\n[color.swatches]\nk = { cmyk = [0, 0, 0, 100] }\n\n[gradients.g]\nkind = \"linear\"\nfrom = [\"0mm\", \"0mm\"]\nto = [\"100mm\", \"0mm\"]\nstops = [{ at = 0, color = \"k\" }, { at = 1, color = \"k\" }]\n")),
+        ("a.gm", "x\n\n@path d=\"M 0 -3 L 50 -3 L 50 10 L 0 10 Z\" fill=\"gradient:g\"\n")
+      ]
         <> fakeFontFiles
   ]
   where
@@ -311,13 +318,22 @@ buildMathNotice extra configure = withSystemTempDirectory "golem-math-notice" $ 
   outs <- forM (sort (brWritten r)) $ \p -> (drop (length (tmp </> "build/")) p,) <$> BS.readFile p
   pure (Notified (brDiagnostics r) outs)
 
--- | The PDF without its instance ID, which is computed from the text of manifest.toml.
+{- | The PDF without its instance ID, which is computed from the text of
+manifest.toml, and the production instructions without the digest of the PDF.
+-}
 withoutInstanceId :: (FilePath, BS.ByteString) -> (FilePath, BS.ByteString)
 withoutInstanceId (p, b)
   | ".pdf" `isSuffixOf` p =
       let (before, rest) = BS.breakSubstring "/ID [" b
        in (p, before <> BS.drop 1 (BC.dropWhile (/= ']') rest))
+  | "production.json" `isSuffixOf` p = (p, withoutDigest "\"pdfSha256\":\"" b)
+  | "production.txt" `isSuffixOf` p = (p, withoutDigest "SHA-256: " b)
   | otherwise = (p, b)
+  where
+    -- the 64 digits after the first key
+    withoutDigest key bytes =
+      let (before, rest) = BS.breakSubstring key bytes
+       in before <> BS.drop (BS.length key + 64) rest
 
 noticeTests :: TestTree
 noticeTests =

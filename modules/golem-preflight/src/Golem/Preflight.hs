@@ -15,7 +15,9 @@ module Golem.Preflight
     OverfullLine (..),
     overfullLine,
     pagesPhrase,
+    pagesFact,
     splitFaults,
+    colouredEdges,
   )
 where
 
@@ -41,6 +43,7 @@ import Golem.Preflight.FontMetrics (fontMetrics)
 import Golem.Preflight.FontSubset (fontSubset)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
+import Golem.Project.Production (EdgeSide (..))
 import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
 import Golem.Syntax
 import Golem.Syntax.Text (tshow)
@@ -453,6 +456,27 @@ edges p (Rect x y w h) =
           let (gutter, outer) = if gutterLeft then (left, right) else (right, left)
            in [("小口", outer), (gutterEdge, gutter)]
    in [("天", (ty + th) - (y + h)), ("地", y - ty)] <> horizontal
+
+{- | The pages with a figure or a fill that goes on over the trim line of each
+of the sides, by their numbers in the PDF (root ADR 0845).
+-}
+colouredEdges :: [EdgeSide] -> View -> [(EdgeSide, [Int])]
+colouredEdges sides v = [(side, ps) | side <- sides, let ps = [pvIndex p | p <- vwPages v, any (goesOver p side) (pvFills p <> map ivDrawn (pvImages p))], not (null ps)]
+  where
+    goesOver p side (Rect x y w h) =
+      let Rect tx ty tw th = pvTrim p
+          level = y < ty + th && y + h > ty
+          upright = x < tx + tw && x + w > tx
+          left = level && x < tx && x + w > tx
+          right = level && x < tx + tw && x + w > tx + tw
+       in case side of
+            Head -> upright && y < ty + th && y + h > ty + th
+            Tail -> upright && y < ty && y + h > ty
+            Fore -> case pvGutterLeft p of
+              Just True -> right
+              Just False -> left
+              -- a single page may be bound on either side
+              Nothing -> left || right
 
 -- | G09011: an edge of an image near the trim line that does not reach the bleed line.
 trimHazard :: Rules -> View -> [Diagnostic]

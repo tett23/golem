@@ -9,6 +9,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Foldable (toList)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
@@ -238,6 +239,43 @@ coverTests =
             (code, err) <- run
             assertEqual (show wrong) (ExitFailure 1) code
             assertBool err ("inserts" `isInfixOf` err)
+            doesDirectoryExist (root </> "out") >>= (@?= False),
+      testCase "root ADR 0845 I5, A3: the edges and the finish of the cover are told side by side, and the files are as without them" $ do
+        let edge finish color side =
+              Object (KeyMap.fromList ([("side", String side), ("finish", String finish), ("color", String color), ("template", Bool False)] <> [(key, Null) | key <- ["pdf", "pdfSha256", "widthMm", "heightMm", "bleedMm"]]))
+            source finish = swap "\"finish\": \"pp-matte\"" ("\"finish\": \"" <> finish <> "\"") (produced "cover" "left" "" [])
+            made order finish = do
+              kept <- newIORef Nothing
+              withOrder order (source finish) $ \root run -> do
+                (code, err) <- run
+                assertEqual err ExitSuccess code
+                files <- mapM (BS.readFile . (root </>)) ["out/cover.pdf", "out/finishing.json"]
+                (planned, _, planErr) <- readProcessWithExitCode "golem" ["cover", root </> "cover.json", "--plan"] ""
+                (planned, planErr) @?= (ExitSuccess, err)
+                writeIORef kept (Just (files, err))
+              readIORef kept >>= maybe (assertFailure "not run") pure
+        forM_ ["none", "pp-gloss", "pp-matte"] $ \finish -> do
+          (plain, silent) <- made (instructions []) finish
+          silent @?= ""
+          forM_ [("dye", "染め"), ("foil", "箔")] $ \(edgeFinish, name) -> do
+            (files, err) <- made (instructions [("edges", toJSON [edge edgeFinish "赤 No.3" side | side <- ["fore", "tail"]])]) finish
+            files @?= plain
+            length (lines err) @?= 1
+            forM_ [name, "赤 No.3", "小口", "地", BC.unpack finish] $ \word -> assertBool err (word `isInfixOf` err)
+            assertBool err (not ("天" `isInfixOf` err))
+        let gilt = edge "foil" "金"
+            change changed = \case
+              Object fields -> Object (foldr (uncurry KeyMap.insert) fields changed)
+              other -> other
+        forM_
+          ( [[gilt "head", gilt "fore"], [gilt "head", gilt "head"], [gilt "head", edge "dye" "金" "tail"], [gilt "head", edge "foil" "銀" "tail"], [gilt "spine"], [edge "gauffer" "金" "head"], [edge "foil" "" "head"]]
+              <> [[change [(key, value)] (gilt "head")] | (key, value) <- [("color", Null), ("pdf", String "edge.pdf"), ("widthMm", Number 5), ("template", Bool True), ("added", Null)]]
+              <> [[Object (KeyMap.delete key fields)] | Object fields <- [gilt "head"], key <- KeyMap.keys fields]
+          )
+          $ \wrong -> withOrder (instructions [("edges", toJSON wrong)]) (produced "cover" "left" "" []) $ \root run -> do
+            (code, err) <- run
+            assertEqual (show wrong) (ExitFailure 1) code
+            assertBool err ("edges" `isInfixOf` err)
             doesDirectoryExist (root </> "out") >>= (@?= False),
       testCase "root ADR 0842 A2, root ADR 0847 A3: a book made again with two pages more, or with flyleaves, has a spine thicker by them" $
         withSystemTempDirectory "golem-cover-book" $ \root -> do

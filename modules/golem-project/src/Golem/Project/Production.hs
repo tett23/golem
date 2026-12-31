@@ -12,6 +12,12 @@ module Golem.Project.Production
     Insert (..),
     BoundInsert (..),
     boundOrder,
+    EdgeSide (..),
+    edgeSideWords,
+    EdgeFinish (..),
+    edgeFinishWords,
+    Edges (..),
+    edgesPhrase,
     Binding (..),
     Instructions (..),
     instructionsOf,
@@ -23,9 +29,11 @@ module Golem.Project.Production
 where
 
 import Control.DeepSeq (NFData)
+import Control.Monad (forM_)
 import Data.Aeson (Object, Value (..), eitherDecodeStrict', toEncoding, withArray, withObject, withText, (.:), (.=))
 import Data.Aeson.Encoding qualified as Json
 import Data.Aeson.Key (Key)
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.Types (Parser, parseEither, (<?>))
 import Data.Aeson.Types qualified as Aeson
 import Data.Bifunctor (first)
@@ -33,7 +41,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.Foldable (toList)
-import Data.List (mapAccumL, sortOn)
+import Data.List (mapAccumL, sort, sortOn)
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
 import Data.Maybe (isJust)
 import Data.Ratio ((%))
 import Data.Text (Text)
@@ -59,7 +68,37 @@ data Production = Production
   { prodMethod :: !(Maybe Method),
     prodBodyPaper :: !(Maybe Paper),
     -- | as they are written, not as they are bound (root ADR 0847)
-    prodInserts :: ![Insert]
+    prodInserts :: ![Insert],
+    prodEdges :: !(Maybe Edges)
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+{- | A side of the block that is cut, in the order production.json lists them
+(root ADR 0845): the fore edge, the head and the tail.
+-}
+data EdgeSide = Fore | Head | Tail
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The words of the sides in manifest.toml and in production.json.
+edgeSideWords :: [(Text, EdgeSide)]
+edgeSideWords = [("fore", Fore), ("head", Head), ("tail", Tail)]
+
+-- | Dyed or gilded, with the name of the colour a printer gives it.
+data EdgeFinish = Dye !Text | Foil !Text
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The words of the finishes in manifest.toml and in production.json.
+edgeFinishWords :: [(Text, Text -> EdgeFinish)]
+edgeFinishWords = [("dye", Dye), ("foil", Foil)]
+
+-- | The cut edges that are finished, all alike (root ADR 0845).
+data Edges = Edges
+  { edgeFinish :: !EdgeFinish,
+    -- | each once, in the order written
+    edgeSides :: !(NonEmpty EdgeSide)
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
@@ -132,7 +171,8 @@ data Instructions = Instructions
     inBodyPaper :: !(Maybe Paper),
     inBlockThicknessMm :: !(Maybe Rational),
     -- | in the order they are bound
-    inInserts :: ![BoundInsert]
+    inInserts :: ![BoundInsert],
+    inEdges :: !(Maybe Edges)
   }
   deriving stock (Eq, Show)
 
@@ -152,7 +192,8 @@ instructionsOf production inserts binding pdf digest pageCount (left, bottom, ri
       inMethod = prodMethod production,
       inBodyPaper = prodBodyPaper production,
       inBlockThicknessMm = (+) . (fromInteger (leavesOf pageCount) *) <$> (prodBodyPaper production >>= paperThicknessMm) <*> insertsThicknessMm inserts,
-      inInserts = inserts
+      inInserts = inserts,
+      inEdges = prodEdges production
     }
 
 -- | How thick all the inserts are, when the thickness of every paper is known.
@@ -190,12 +231,33 @@ instructionsJson i =
           <> Json.pair "bodyPaper" (maybe Json.null_ (toEncoding . paperJson) (inBodyPaper i))
           <> "blockThicknessMm" .= (decimalJson <$> inBlockThicknessMm i)
           <> "die" .= Null
-          <> "edges" .= ([] :: [Value])
+          <> Json.pair "edges" (Json.list id (maybe [] edgesJson (inEdges i)))
           <> Json.pair "inserts" (Json.list insertJson (inInserts i))
     )
     <> "\n"
   where
     (width, height) = inTrimMm i
+
+{- | An object for each side, in the order of the sides. What is null is for a
+finish printed from a PDF, which a dye and a foil are not (root ADR 0845).
+-}
+edgesJson :: Edges -> [Json.Encoding]
+edgesJson (Edges finish sides) =
+  [ Json.pairs $
+      "side" .= wordOf edgeSideWords side
+        <> "finish" .= word'
+        <> "color" .= color
+        <> mconcat [key .= Null | key <- edgeNullKeys]
+        <> "template" .= False
+  | side <- sort (toList sides)
+  ]
+  where
+    (word', color) = case finish of
+      Dye name -> ("dye" :: Text, name)
+      Foil name -> ("foil", name)
+
+edgeNullKeys :: [Key]
+edgeNullKeys = ["pdf", "pdfSha256", "widthMm", "heightMm", "bleedMm"]
 
 insertJson :: BoundInsert -> Json.Encoding
 insertJson (BoundInsert insert pdf) =
@@ -235,6 +297,7 @@ instructionsText i =
       "本文用紙: " <> maybe "未指定" paper (inBodyPaper i),
       "束幅: " <> maybe "未指定" block (inBlockThicknessMm i)
     ]
+      <> maybe [] edgeLines (inEdges i)
       <> (if null (inInserts i) then [] else "綴じる順:" : ["  " <> T.show n <> ". " <> part | (n, part) <- zip [1 :: Int ..] (bound 1 (inInserts i))] <> ["本文のページ数に、別紙は含まない。"])
       -- whether a printer counts a printed flyleaf in the pages is not in their guides
       <> ["印刷する別紙があるので、総ページ数に数えるかを印刷所に確かめる。" | any (isJust . biPdf) (inInserts i)]
@@ -249,8 +312,10 @@ instructionsText i =
       Perfect -> "無線綴じ"
       Saddle -> "中綴じ"
       Case -> "上製"
-    -- a name on lines of its own would break the one line of the paper
-    oneLine = T.unwords . T.words
+    edgeLines edges =
+      ["小口の加工: " <> edgesPhrase edges]
+        <> ["断面を整えるために、仕上がりが 1〜2 mm 小さくなる例がある。仕上がりの寸法を印刷所に確かめる。" | Foil _ <- [edgeFinish edges]]
+        <> ["表紙の PP と一緒に注文できるかは、加工と印刷所によって違う。印刷所の条件と照らす。"]
     paper p = oneLine (paperName p) <> "、" <> weight (paperWeight p) <> "、" <> maybe "紙厚は未指定" (\t -> "紙厚 " <> number t <> " mm") (paperThicknessMm p)
     weight = \case
       GrammageGsm gsm -> number gsm <> " g/m2"
@@ -277,6 +342,22 @@ instructionsText i =
       Flyleaf -> "遊び紙"
       Endpaper -> "見返し"
       TitleSheet -> "別紙の扉"
+
+-- | The finish, the sides in their order and the colour: @箔、小口と天、金@ (root ADR 0845).
+edgesPhrase :: Edges -> Text
+edgesPhrase (Edges finish sides) = name <> "、" <> T.intercalate "と" (map side (sort (toList sides))) <> "、" <> oneLine color
+  where
+    (name, color) = case finish of
+      Dye c -> ("染め", c)
+      Foil c -> ("箔", c)
+    side = \case
+      Fore -> "小口"
+      Head -> "天"
+      Tail -> "地"
+
+-- | A name on lines of its own would break the one line it is on.
+oneLine :: Text -> Text
+oneLine = T.unwords . T.words
 
 {- | production.json as golem cover reads it: version 1, with every key of
 the table and no other. The error names the key.
@@ -305,9 +386,9 @@ instructions fields = do
   paper <- nullable fields "bodyPaper" (withObject "bodyPaper" parsePaper)
   block <- nullable fields "blockThicknessMm" (const (positiveNumber fields "blockThicknessMm"))
   _ <- nullable fields "die" (withObject "die" pure)
-  _ <- fields .: "edges" >>= withArray "edges" pure
+  edges <- within "edges" (withArray "edges" (fmap concat . traverse (withObject "edges" edgeFrom) . toList)) >>= edgesFrom
   inserts <- within "inserts" (withArray "inserts" (traverse (withObject "inserts" insertFrom) . toList))
-  pure (Instructions pdf digest pageCount trim trimBox binding method paper block inserts)
+  pure (Instructions pdf digest pageCount trim trimBox binding method paper block inserts edges)
   where
     -- a part of the file, named in the errors
     within key part = fields .: key >>= (<?> Aeson.Key key) . part
@@ -322,6 +403,30 @@ sha256Hex :: Text -> Parser Text
 sha256Hex digest = do
   require (T.length digest == 64 && T.all (\c -> isDigit c || c >= 'a' && c <= 'f') digest) "pdfSha256 は小文字の十六進 64 桁でなければなりません"
   pure digest
+
+-- | A side of edges with its finish, with every key of the table of root ADR 0845 and no other.
+edgeFrom :: Object -> Parser [(EdgeSide, EdgeFinish)]
+edgeFrom fields = do
+  knownKeys (["side", "finish", "color", "template"] <> edgeNullKeys) fields
+  side <- fields .: "side" >>= word "side" edgeSideWords
+  finish <- fields .: "finish" >>= word "finish" edgeFinishWords
+  color <- fields .: "color"
+  require (not (T.null (T.strip color))) "color は空にできません"
+  forM_ edgeNullKeys $ \key -> do
+    value <- fields .: key
+    require (value == Null) (show (Key.toText key) <> " は、染めと箔では null でなければなりません")
+  template <- fields .: "template"
+  require (template == Bool False) "template は、染めと箔では false でなければなりません"
+  pure [(side, finish color)]
+
+-- | The sides of edges, in their order and all of one finish.
+edgesFrom :: [(EdgeSide, EdgeFinish)] -> Parser (Maybe Edges)
+edgesFrom found = case nonEmpty found of
+  Nothing -> pure Nothing
+  Just sides@((_, finish) :| _) -> do
+    require (and (zipWith (<) (map fst found) (drop 1 (map fst found)))) "edges は、fore、head、tail の順に一つずつでなければなりません"
+    require (all ((== finish) . snd) found) "edges の finish と color は、どの辺でも同じでなければなりません"
+    pure (Just (Edges finish (fst <$> sides)))
 
 -- | An object of inserts, with every key of the table of root ADR 0847 and no other.
 insertFrom :: Object -> Parser BoundInsert
