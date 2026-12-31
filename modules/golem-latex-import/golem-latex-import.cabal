@@ -1,0 +1,36 @@
+cabal-version:      3.0
+name:               golem-latex-import
+version:            0.1.0
+synopsis:           The conversion of golem import latex as a wasm reactor module that reads no file
+license:            MIT
+author:             tett23
+maintainer:         tett23@gmail.com
+category:           Text
+build-type:         Simple
+
+common warnings
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+
+-- the module that golem has in its executable (root ADR 0883), built for
+-- wasm32 only, by cabal.project.latex-import through
+-- scripts/latex-import-wasm.sh. The exports are those of cbits/entry.c,
+-- which starts the RTS too: a module without a main of GHC takes no
+-- -with-rtsopts. The stack is that of golem-wasm
+executable golem-latex-import
+  import:           warnings
+  hs-source-dirs:   app
+  main-is:          Main.hs
+  c-sources:        cbits/entry.c
+  ghc-options:
+    -no-hs-main -optl-mexec-model=reactor
+    "-optl-Wl,--allow-multiple-definition,-z,stack-size=8388608,--export=import_init,--export=import_alloc,--export=import_start,--export=import_give,--export=import_result"
+  build-depends:
+    , base           >=4.20 && <4.21
+    , bytestring     >=0.11 && <0.13
+    , golem-markdown
+    , golem-syntax
+    , text           >=2.0  && <2.2
+  default-language: GHC2021
+  if !arch(wasm32)
+    buildable: False

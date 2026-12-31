@@ -24,6 +24,7 @@ packages:
   modules/golem-geometry
   modules/golem-highlight
   modules/golem-html
+  modules/golem-latex-import
   modules/golem-layout
   modules/golem-layout-spec
   modules/golem-length

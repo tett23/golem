@@ -13,6 +13,9 @@ module Golem.Markdown.LaTeX.Expand
   ( -- * Files
     LatexFile (..),
     largestFile,
+    mostFiles,
+    largestText,
+    besideInput,
 
     -- * Reading
     Manuscript,
@@ -72,6 +75,9 @@ data LatexFile
     LatexFileOutside
   | -- | the file is over 'largestFile'
     LatexFileTooLarge
+  | -- | the size of a file that golem does not hand over, since the files would be over 'mostFiles' or 'largestText' with it (root ADR 0883)
+    LatexFileWithheld !Int
+  deriving stock (Eq, Show)
 
 -- | The limits of root ADR 0835, for what is not trusted; that of the expansions is of root ADR 0879.
 largestFile, mostFiles, deepest, mostExpansions, largestText :: Int
@@ -409,20 +415,21 @@ fetch reader own file range = either (pure . Left) go
         LatexFileMissing -> remember path (Left missingFile)
         LatexFileOutside -> remember path (Left outsideFolder)
         LatexFileTooLarge -> tooLarge
+        -- what golem has handed over, this side has counted too, so one of the limits stops it
+        LatexFileWithheld size -> counted size >> stop textLimit
         LatexFile bytes
           | BS.length bytes > largestFile -> tooLarge
           | otherwise -> do
               child <- gets (IntMap.size . msFiles . held own)
-              update $ \m -> m {msFiles = IntMap.insert child (SourceFile (beside m <> T.pack path) bytes (either (const Nothing) Just (TE.decodeUtf8' bytes))) (msFiles m)}
+              update $ \m -> m {msFiles = IntMap.insert child (SourceFile (besideInput (maybe "" fileName (IntMap.lookup 0 (msFiles m))) path) bytes (either (const Nothing) Just (TE.decodeUtf8' bytes))) (msFiles m)}
               remember path (Right child)
-
-    -- the files are named as the input is
-    beside m = maybe "" (T.dropWhileEnd (`notElem` ("/\\" :: String)) . fileName) (IntMap.lookup 0 (msFiles m))
 
     remember path answer = answer <$ update (\m -> m {msPaths = Map.insert path answer (msPaths m)})
 
-    count child = do
-      update $ \m -> m {msReads = msReads m + 1, msSize = msSize m + maybe 0 (BS.length . fileBytes) (IntMap.lookup child (msFiles m))}
+    count child = counted . maybe 0 (BS.length . fileBytes) . IntMap.lookup child =<< gets (msFiles . held own)
+
+    counted size = do
+      update $ \m -> m {msReads = msReads m + 1, msSize = msSize m + size}
       m <- gets (held own)
       when (msReads m > mostFiles) (stop ("読むファイルの数の上限 " <> tshow mostFiles))
       when (msSize m > largestText) (stop textLimit)
@@ -434,6 +441,10 @@ fetch reader own file range = either (pure . Left) go
       throwError (m, StopAtLimit why file range)
 
     update f = modify' (\s -> hold own (f (held own s)) s)
+
+-- | The name of a file beside the input, for the input as it is named.
+besideInput :: Text -> FilePath -> Text
+besideInput input path = T.dropWhileEnd (`notElem` ("/\\" :: String)) input <> T.pack path
 
 textLimit :: Text
 textLimit = "展開した後の文字列の合計の上限 16 MiB"
