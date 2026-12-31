@@ -1,6 +1,6 @@
 # ADR 0855: LaTeX の取り込みで、足りない定理のスタイルを style.toml に足す
 
-Status: accepted-pending {"depends":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}
+Status: accepted
 
 ## 文脈
 
