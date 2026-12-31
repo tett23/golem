@@ -510,6 +510,10 @@ latexImportTests fuzzing =
         forM_ [("\\newtheorem{a}[b]{甲}[乙]", "乙"), ("\\newtheorem*{a}{甲}[乙]", "乙"), ("\\newtheorem*{a}[乙]{甲}", "newtheorem")] $ \(declared, left) -> do
           let out = gm (declared <> "\n\n\\begin{a}丙\\end{a}\n")
           assertBool (T.unpack out) (left `T.isInfixOf` out),
+      testCase "root ADR 0835: a backslash that ends an input and a verb that does, are not of the command after the input" $
+        forM_ ["甲\\", "甲\\verb", "甲\\verb*"] $ \content -> do
+          let out = gmOf (importWith (texFiles [("a.tex", content)]) "\\input{a}\\emph{b}\\emph{c}\n")
+          assertBool (T.unpack out) ("[italic: b][italic: c]" `T.isInfixOf` out),
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"

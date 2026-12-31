@@ -837,7 +837,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
               when (lengthWord8 shown < lengthWord8 content) $
                 modify' (\s -> s {eTaken = (Origin child (lengthWord8 shown, lengthWord8 content), CommentOrBlank) : eTaken s})
               inComment <- gets eInComment
-              when (inComment && not endsLine) (glue "\n")
+              -- a backslash and a verb that end the file are before the end of its line, not before what follows
+              let endsOpen = odd (T.length (T.takeWhileEnd (== '\\') shown)) || any (`T.isSuffixOf` shown) ["\\verb", "\\verb*"]
+              when ((inComment || endsOpen) && not endsLine) (glue "\n")
               passed
               walk ctx at end
 
