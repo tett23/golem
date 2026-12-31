@@ -132,7 +132,7 @@ tests =
               ],
       testCase "root ADR 0838 I4: finishing limits by role" $ do
         let limits = printRules {ruFinishingRoles = [FinishingLimit "foil" (Just 50) (Just 300) (Just 500)]}
-            run v = check (onlyRules limits) {ruFinishingPlates = LevelOff} v
+            run = check (onlyRules limits) {ruFinishingPlates = LevelOff}
             near x y w h = run (painting [foil (rect x y w h)])
         -- the edges of the trimmed page are at 1000 and 101000
         sequence_

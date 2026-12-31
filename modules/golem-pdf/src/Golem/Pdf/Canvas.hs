@@ -24,6 +24,7 @@ import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Char (isDigit)
 import Data.List (mapAccumL)
 import Data.Maybe (catMaybes, fromMaybe, isNothing, mapMaybe)
 import Data.Ratio ((%))
@@ -91,12 +92,11 @@ numeral raw = case BC.uncons raw of
     plain t
       | BS.length t > 60 = Nothing
       | otherwise =
-          let (whole, rest) = BC.span digit t
+          let (whole, rest) = BC.span isDigit t
               fraction = BS.drop 1 rest
-           in if BC.all digit fraction && (BS.null rest || BC.head rest == '.') && not (BS.null whole && BS.null fraction)
+           in if BC.all isDigit fraction && (BS.null rest || BC.head rest == '.') && not (BS.null whole && BS.null fraction)
                 then Just (value (whole <> fraction) % 10 ^ BS.length fraction)
                 else Nothing
-    digit c = c >= '0' && c <= '9'
     value = maybe 0 fst . BC.readInteger
 
 -- | A matrix [a b c d e f] put inside that of the canvas; other numbers change nothing.

@@ -620,7 +620,7 @@ strokeWeight r v
                ]
         )
   where
-    limited = any (\plate -> maybe False (\limit -> ruFinishingLimits r /= LevelOff && isJust (flMinLine limit)) (limitOf r v plate))
+    limited = any (maybe False (\limit -> ruFinishingLimits r /= LevelOff && isJust (flMinLine limit)) . limitOf r v)
     thin sp what w ps = at (ruStrokeWeight r) "G09018" sp ("線が細すぎます: " <> what <> "（" <> mmText w <> "、" <> mmText (ruStrokeMin r) <> " 未満、" <> pagesPhrase ps <> "）") [pagesFact ps]
 
 -- | The thinnest line of a drawing of Emet, of those whose plates are asked for, as it is on the paper (root ADR 0794).

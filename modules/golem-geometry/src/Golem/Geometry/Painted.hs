@@ -184,7 +184,7 @@ strokeLine disc pen (Line closed raw)
   where
     h = penWidth pen / 2
     total = sum (penDash pen)
-    dashes = total > 0 && all (>= 0) (penDash pen) && sum (map (uncurry distance) (zip raw (drop 1 raw))) < total * 100000
+    dashes = total > 0 && all (>= 0) (penDash pen) && sum (zipWith distance raw (drop 1 raw)) < total * 100000
     distinct = \case
       p : q : rest | p == q -> distinct (p : rest)
       p : rest -> p : distinct rest
