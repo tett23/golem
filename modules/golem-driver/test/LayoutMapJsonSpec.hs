@@ -4,6 +4,7 @@ small book does not reach, many runs on a page.
 -}
 module LayoutMapJsonSpec (layoutMapJsonTests) where
 
+import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -29,7 +30,17 @@ layoutMapJsonTests =
         @?= "{\"inputs\":[],\"mode\":\"final\",\"pages\":[],\"pdfSha256\":\"" <> emptySha <> "\",\"runs\":[],\"version\":1}",
     testCase "root ADR 0821 I2: the runs of a page with many keep their order, and the ids go on over a blank page" $
       runsOf (layoutMapJsonWith "final" "" [] Map.empty [page (map numberedRun [0 .. many - 1]), page [], page (map numberedRun [0 .. 2])])
-        @?= BS.intercalate "," ([numberedJson i i 1 (i `div` 10) | i <- [0 .. many - 1]] <> [numberedJson (many + i) i 3 (many `div` 10) | i <- [0 .. 2]])
+        @?= BS.intercalate "," ([numberedJson i i 1 (i `div` 10) | i <- [0 .. many - 1]] <> [numberedJson (many + i) i 3 (many `div` 10) | i <- [0 .. 2]]),
+    testCase "root ADR 0880 I1, I2: the runs and the pages of books around the size of a part, with a part of blank pages" $
+      forM_ [1, 7, 8, 9, 16, 17, 25] $ \n -> do
+        -- the second eight pages are blank: a part without a run
+        let count i = if i < 8 || i >= 16 then 2 else 0 :: Int
+            pages = [0 .. n - 1] :: [Int]
+            json = layoutMapJsonWith "final" "" [] Map.empty [page (map numberedRun [0 .. count i - 1]) | i <- pages]
+            firsts = scanl (+) 0 (map count pages)
+            lineIds = scanl (+) 0 (map (min 1 . count) pages)
+        runsOf json @?= BS.intercalate "," [numberedJson (first + i) i (p + 1) l | (p, first, l) <- zip3 pages firsts lineIds, i <- [0 .. count p - 1]]
+        fst (BS.breakSubstring ",\"pdfSha256\"" json) @?= "{\"inputs\":[],\"mode\":\"final\",\"pages\":[" <> BS.intercalate "," (map (const blankJson) pages) <> "]"
   ]
   where
     many = 20000 :: Int
