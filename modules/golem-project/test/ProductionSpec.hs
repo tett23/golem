@@ -1,6 +1,7 @@
 -- | [production] of manifest.toml (root ADR 0842): what is refused. What a build writes is tested in golem-driver.
 module ProductionSpec (tests) where
 
+import Control.Monad ((<=<))
 import Data.ByteString qualified as BS
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
@@ -144,7 +145,7 @@ tests =
         saddle [a front, thick back] @?= ["G03345"]
         codesOf (a "\"front\"") @?= [],
       testCase "root ADR 0845 I2, I3: the sides are read in the order written, and the colour as it is" $ do
-        let read' body = either (const Nothing) (Just . (>>= prodEdges) . manifestProduction) (parseManifest (FileId 0) (manifest <> body))
+        let read' body = either (const Nothing) (Just . (prodEdges <=< manifestProduction)) (parseManifest (FileId 0) (manifest <> body))
         read' "[production]\n" @?= Just Nothing
         read' (edges "\"foil\"" "[\"head\"]" "\"金\"") @?= Just (Just (Edges (Foil "金") (Head :| [])))
         read' (edges "\"dye\"" "[\"tail\", \"fore\", \"head\"]" "\" No.3 ＃＆ \"") @?= Just (Just (Edges (Dye " No.3 ＃＆ ") (Tail :| [Fore, Head])))
