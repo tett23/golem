@@ -33,7 +33,9 @@ library
     Golem.Project.Manifest
     Golem.Project.PathData
     Golem.Project.Publication
+    Golem.Project.Paper
     Golem.Project.Paths
+    Golem.Project.Production
     Golem.Project.SuiteLock
     Golem.Project.Style.Checks
     Golem.Project.Style.Folds
@@ -55,6 +57,7 @@ library
                  Golem.Project.Bibliography.Builtin.UnifiedLinguistics
                  Golem.Project.Style.PathAnchors
   build-depends:
+    , aeson         >=2.2  && <2.3
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
     , containers    >=0.6  && <0.8
@@ -70,6 +73,7 @@ library
     , golem-regex
     , golem-syntax
     , golem-unicode
+    , scientific    >=0.3.7 && <0.4
     , text          >=2.0  && <2.2
     , time          >=1.12 && <1.15
     , toml-parser   >=2.0  && <2.1
@@ -101,6 +105,7 @@ test-suite golem-project-test
                     FontLicensesSpec
                     GenericFontsSpec
                     PositionSpec
+                    ProductionSpec
                     UnderlineSpec
                     FilesSpec
                     FunctionsSpec

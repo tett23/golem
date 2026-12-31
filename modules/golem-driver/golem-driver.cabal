@@ -358,6 +358,7 @@ test-suite golem-driver-output-test
     OnlyWithPlugins
     OutputGoldenSpec
     OutputFormatsSpec
+    ProductionSpec
     ReferenceTablesSpec
     ReferencesSpec
     SeparatePlatesSpec

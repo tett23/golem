@@ -1,28 +1,36 @@
 module CoverSpec (coverTests) where
 
-import Data.Aeson (Value (..), eitherDecodeStrict', object, toJSON, (.=))
+import Control.Monad (forM_)
+import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, toJSON, (.=))
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.ByteString.Lazy qualified as BL
 import Data.Foldable (toList)
+import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Scientific (toRealFloat)
+import Data.Set qualified as Set
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Data.Text.IO qualified as TIO
 import Golem.Cli.Cover.Config
 import Golem.Length qualified as Length
 import Golem.Pdf qualified as Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.TestSupport.ExternalTool (needsTool)
+import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Numeric (showHex)
-import System.Directory (createDirectory, findExecutable, listDirectory)
+import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, findExecutable, listDirectory, removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
-import System.Process (readProcessWithExitCode)
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode, readProcessWithExitCode)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (assertBool, assertFailure, testCase, (@?=))
+import Test.Tasty.HUnit (assertBool, assertEqual, assertFailure, testCase, (@?=))
 
 coverTests :: TestTree
 coverTests =
@@ -125,6 +133,95 @@ coverTests =
               assertBool "media width is 270mm" (abs (wPt - 270 * 72 / 25.4) < 1 % 1000)
               assertBool "media height is 165mm" (abs (hPt - 165 * 72 / 25.4) < 1 % 1000)
           assertBool "MediaBox present" ("/MediaBox [0 0 765.3543 467.7165]" `BS.isInfixOf` pdf),
+      testCase "root ADR 0842 I8: a cover whose spine is stated or reckoned keeps the bytes of version 1" $
+        withSystemTempDirectory "golem-cover-bytes" $ \root ->
+          -- the digests are of the files Golem wrote before spine could be read from production.json (v0.1.0-rc4)
+          forM_
+            [ (config "cover" "left" "" "{\"widthMm\": 4.125}" [], "159f4e72278d794d1d9cefa41ed9b7e21f4a0c78e19a293e88bd235977df92e0"),
+              (config "cover" "right" thickness (automatic "97" ", \"adjustmentMm\": 0.3") [], "28b5130336bf196ecf0110f7ccfc2fc505ba36cf551d91e0fe1f8172748d3fb9"),
+              (config "jacket" "right" thickness explicit jacket, "82015b0a44894817e85de8f910efdd88d8f7aafe1b4b0fff73badda9213999a2")
+            ]
+            $ \(source, digest) -> do
+              let input = root </> "cover.json"
+                  out = root </> T.unpack digest
+              BS.writeFile input source
+              writeBundle input out
+              BS.readFile (out </> "finishing.json") >>= (@?= digest) . hexOf,
+      testCase "root ADR 0842 I6: the spine is the block thickness and the correction, in finishing.json version 2" $
+        forM_ [("", 49 % 10, Number 0), (", \"adjustmentMm\": 0.3", 52 % 10, Number 0.3), (", \"adjustmentMm\": -0.1", 48 % 10, Number (-0.1))] $ \(adjustment, expected, recorded) ->
+          forM_ [("cover", "left", []), ("jacket", "right", ["\"frontFlapMm\": 20", "\"backFlapMm\": 30"])] $ \(kind, binding, extras) ->
+            withOrder (instructions [("binding", String (TE.decodeUtf8 binding))]) (produced kind binding adjustment extras) $ \root run -> do
+              (code, err) <- run
+              (code, err) @?= (ExitSuccess, "")
+              fields <- objectOf =<< BS.readFile (root </> "out/finishing.json")
+              KeyMap.lookup "version" fields @?= Just (Number 2)
+              KeyMap.lookup "binding" fields @?= Just (String (TE.decodeUtf8 binding))
+              KeyMap.lookup "die" fields @?= Just Null
+              Set.fromList (KeyMap.keys fields) @?= Set.fromList ["version", "pdfSha256", "page", "kind", "trimBox", "bleedBox", "panels", "paper", "spine", "finish", "template", "binding", "die"]
+              KeyMap.lookup "spine" fields
+                @?= Just (object ["mode" .= ("production" :: T.Text), "widthMm" .= Number (fromRational expected), "productionPdfSha256" .= hexOf bodyPdf, "blockThicknessMm" .= Number 4.9, "adjustmentMm" .= recorded])
+              case KeyMap.lookup "paper" fields of
+                Just (Object papers) -> KeyMap.lookup "body" papers @?= Just bodyPaper
+                other -> assertFailure (show other),
+      testCase "root ADR 0842 I7: a book of single pages has no side of binding to compare" $
+        withOrder (instructions [("binding", Null)]) (produced "cover" "right" "" []) $
+          \_ run -> run >>= (@?= (ExitSuccess, "")),
+      testCase "root ADR 0842 I7: production.json that is not of the cover, of the PDF or of version 1 is refused, and nothing is written"
+        $ forM_
+          ( [("one key each: " <> show (KeyMap.keys (KeyMap.fromList [(key, value)])), instructions [(key, value)], area) | (key, value, area) <- wrongValues]
+              <> [("without " <> show key, KeyMap.delete key (instructions []), Key.toText key) | key <- KeyMap.keys (instructions [])]
+          )
+        $ \(name, order, area) -> withOrder order (produced "cover" "left" "" []) $ \root run -> do
+          (code, err) <- run
+          assertEqual name (ExitFailure 1) code
+          assertBool (name <> ": " <> err) (T.unpack area `isInfixOf` err)
+          listDirectory root >>= (@?= ["body.pdf", "cover.json", "production.json"]) . sort,
+      testCase "root ADR 0842 I7: a cover of another size, side or paper, a spine with no width and a body made again are refused" $ do
+        let right = instructions []
+            refused area order source prepare = withOrder order source $ \root run -> do
+              () <- prepare root
+              (code, err) <- run
+              code @?= ExitFailure 1
+              assertBool err (area `isInfixOf` err)
+              doesDirectoryExist (root </> "out") >>= (@?= False)
+            keep _ = pure ()
+            cover = produced "cover" "left" "" []
+        refused "trim" right (swap "\"widthMm\": 100," "\"widthMm\": 100.001," cover) keep
+        refused "trim" right (swap "\"heightMm\": 150," "\"heightMm\": 149.999," cover) keep
+        refused "binding" right (produced "cover" "right" "" []) keep
+        refused "bodyPaper" right (swap "\"outputPaper\"" "\"bodyPaper\": {\"name\": \"body\", \"weight\": {\"grammageGsm\": 80}},\"outputPaper\"" cover) keep
+        refused "spine" right (produced "cover" "left" ", \"adjustmentMm\": -4.9" []) keep
+        refused "SHA-256" right cover (\root -> BS.writeFile (root </> "body.pdf") "made again")
+        refused "body.pdf" right cover (\root -> removeFile (root </> "body.pdf"))
+        refused "production.json" right cover (\root -> removeFile (root </> "production.json"))
+        refused "file" right (swap "\"production.json\"" "\"../production.json\"" cover) keep
+        refused "mode" right (swap "\"mode\": \"production\"" "\"mode\": \"automatic\"" cover) keep
+        refused "bodyPages" right (swap "\"file\"" "\"bodyPages\": 97, \"file\"" cover) keep,
+      testCase "root ADR 0842 A2: a book made again with two pages more has a spine thicker by a leaf" $
+        withSystemTempDirectory "golem-cover-book" $ \root -> do
+          latin <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+          ja <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
+          createDirectoryIfMissing True (root </> "fonts")
+          BS.writeFile (root </> "fonts/latin.otf") latin
+          BS.writeFile (root </> "fonts/ja.otf") ja
+          BS.writeFile (root </> "manifest.toml") . TE.encodeUtf8 $
+            manifestToml testManifest {tmTargets = ["pdf"]} <> "\n[production]\nmethod = \"perfect\"\n\n[production.body-paper]\nname = \"上質紙\"\ngrammage-gsm = 81.4\nthickness-mm = 0.1\n"
+          BS.writeFile
+            (root </> "style.toml")
+            "[page]\nsize = \"B6\"\nbinding = \"right\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 12\nlines = 20\nline-pitch = \"15pt\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\nja = \"fonts/ja.otf\"\n"
+          BS.writeFile (root </> "cover.json")
+            $ swap "\"widthMm\": 100," "\"widthMm\": 128," . swap "\"heightMm\": 150," "\"heightMm\": 182," . swap "\"production.json\"" "\"build/pdf/production.json\""
+            $ produced "cover" "right" ", \"adjustmentMm\": 0.3" []
+          let spineOf (n, out) = do
+                TIO.writeFile (root </> "a.gm") (T.intercalate "\n\n@page-break\n\n" (replicate n "本文") <> "\n")
+                (built, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just root} ""
+                assertEqual err ExitSuccess built
+                writeBundle (root </> "cover.json") (root </> out)
+                fields <- objectOf =<< BS.readFile (root </> out </> "finishing.json")
+                case KeyMap.lookup "spine" fields of
+                  Just (Object spine) -> pure (KeyMap.lookup "widthMm" spine)
+                  other -> assertFailure (show other)
+          mapM spineOf [(160, "first"), (162, "second")] >>= (@?= [Just (Number 8.3), Just (Number 8.4)]),
       needsTool "qpdf" (findExecutable "qpdf") $ \locateQpdf ->
         testCase "root ADR 0697 A2: qpdf --check and --json verify cover PDF boxes" $
           withSystemTempDirectory "golem-cover-qpdf-test" $ \root -> do
@@ -144,6 +241,98 @@ coverTests =
     ]
   where
     width input = planSpineMm <$> checked (config "cover" "left" thickness input [])
+
+-- | A cover whose spine is read from production.json, without the paper of the body.
+produced :: ByteString -> ByteString -> ByteString -> [ByteString] -> ByteString
+produced kind binding adjustment = swap bodyLine "" . config kind binding "" ("{\"mode\": \"production\", \"file\": \"production.json\"" <> adjustment <> "}")
+  where
+    bodyLine = "\"bodyPaper\": {\"name\": \"body\", \"weight\": {\"grammageGsm\": 80}},"
+
+swap :: ByteString -> ByteString -> ByteString -> ByteString
+swap from to source = case BS.breakSubstring from source of
+  (before, rest) | from `BS.isPrefixOf` rest -> before <> to <> BS.drop (BS.length from) rest
+  _ -> error ("not in the configuration: " <> show from)
+
+-- | What stands for the PDF of the body: golem cover reads nothing but its digest.
+bodyPdf :: ByteString
+bodyPdf = "%PDF-1.6 the body"
+
+bodyPaper :: Value
+bodyPaper = object ["name" .= ("上質紙" :: T.Text), "weight" .= object ["grammageGsm" .= Number 81.4], "thicknessMm" .= Number 0.1]
+
+-- | production.json of a book of 97 pages, with other values for some keys.
+instructions :: [(Key.Key, Value)] -> KeyMap.KeyMap Value
+instructions =
+  foldr (uncurry KeyMap.insert) known
+  where
+    known =
+      KeyMap.fromList
+        [ ("version", Number 1),
+          ("pdf", String "body.pdf"),
+          ("pdfSha256", String (hexOf bodyPdf)),
+          ("pageCount", Number 97),
+          ("leaves", Number 49),
+          ("trim", object ["widthMm" .= Number 100, "heightMm" .= Number 150]),
+          ("trimBox", toJSON [0, 0, 283.4646 :: Double, 425.1969]),
+          ("binding", String "left"),
+          ("method", String "perfect"),
+          ("signature", Null),
+          ("thread", Null),
+          ("bodyPaper", bodyPaper),
+          ("blockThicknessMm", Number 4.9),
+          ("die", Null),
+          ("edges", toJSON ([] :: [Int])),
+          ("inserts", toJSON ([] :: [Int]))
+        ]
+
+-- | A value the table of root ADR 0842 or the cover does not have, with the word that names it.
+wrongValues :: [(Key.Key, Value, T.Text)]
+wrongValues =
+  [ ("version", Number 2, "version"),
+    ("version", String "1", "version"),
+    ("pdf", String "../body.pdf", "pdf"),
+    ("pdf", String "other.pdf", "other.pdf"),
+    ("pdfSha256", String (T.toUpper (hexOf bodyPdf)), "pdfSha256"),
+    ("pdfSha256", String (hexOf "another"), "SHA-256"),
+    ("pageCount", Number 0, "pageCount"),
+    ("pageCount", Number 1.5, "pageCount"),
+    ("leaves", Number 48, "leaves"),
+    ("trim", object ["widthMm" .= Number 100], "trim"),
+    ("trim", object ["widthMm" .= Number 100, "heightMm" .= Number 151], "trim"),
+    ("trimBox", toJSON [0 :: Int, 0, 1], "trimBox"),
+    ("binding", String "top", "binding"),
+    ("binding", String "right", "binding"),
+    ("method", String "saddle", "saddle"),
+    ("method", String "glue", "method"),
+    ("signature", String "16", "signature"),
+    ("thread", Number 1, "thread"),
+    ("bodyPaper", object ["name" .= ("上質紙" :: T.Text)], "bodyPaper"),
+    ("bodyPaper", Null, "bodyPaper"),
+    ("blockThicknessMm", Null, "blockThicknessMm"),
+    ("blockThicknessMm", Number (-1), "blockThicknessMm"),
+    ("die", String "round", "die"),
+    ("edges", Null, "edges"),
+    ("inserts", Object KeyMap.empty, "inserts"),
+    ("added", Null, "added")
+  ]
+
+-- | A folder with production.json, the PDF of the body and the configuration, and golem cover run on it.
+withOrder :: KeyMap.KeyMap Value -> ByteString -> (FilePath -> IO (ExitCode, String) -> IO ()) -> IO ()
+withOrder order source act = withSystemTempDirectory "golem-cover-order" $ \root -> do
+  BS.writeFile (root </> "body.pdf") bodyPdf
+  BL.writeFile (root </> "production.json") (encode (Object order))
+  BS.writeFile (root </> "cover.json") source
+  act root $ do
+    (code, _, err) <- readProcessWithExitCode "golem" ["cover", root </> "cover.json", "--output", root </> "out"] ""
+    pure (code, err)
+
+objectOf :: ByteString -> IO (KeyMap.KeyMap Value)
+objectOf bytes = case eitherDecodeStrict' bytes of
+  Right (Object fields) -> pure fields
+  other -> assertFailure (show other)
+
+hexOf :: ByteString -> T.Text
+hexOf = T.pack . concatMap (\b -> (if b < 16 then "0" else "") <> showHex b "") . BS.unpack . Pdf.sha256
 
 writeBundle :: FilePath -> FilePath -> IO ()
 writeBundle input output = do
@@ -168,10 +357,10 @@ checkFinishing finish pdf root = do
       assertBool (BC.unpack serialized) (serialized `BS.isInfixOf` pdf)
 
 checked :: ByteString -> IO CoverPlan
-checked = either (assertFailure . T.unpack) pure . parseCoverPlan
+checked = either (assertFailure . T.unpack) pure . parseCoverPlan Nothing
 
 rejects :: T.Text -> ByteString -> IO ()
-rejects area src = case parseCoverPlan src of
+rejects area src = case parseCoverPlan Nothing src of
   Left detail -> assertBool "configuration error names the relevant field" (area `T.isInfixOf` detail)
   Right _ -> assertFailure ("accepted invalid " <> T.unpack area)
 

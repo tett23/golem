@@ -67,6 +67,7 @@ import ParagraphPitchSpec qualified
 import PathDataSpec qualified
 import PathsSpec qualified
 import PositionSpec qualified
+import ProductionSpec qualified
 import PublicationSpec qualified
 import QuotesSpec qualified
 import SharedValuesSpec qualified
@@ -1202,6 +1203,7 @@ tests =
       StyleSchemaSpec.tests,
       HyphenationExceptionsSpec.tests,
       NamedPdfSpec.tests,
+      ProductionSpec.tests,
       KinsokuSetsSpec.tests,
       FrameLinksSpec.tests,
       ColumnSetsSpec.tests,

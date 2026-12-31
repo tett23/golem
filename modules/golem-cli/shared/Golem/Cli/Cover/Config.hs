@@ -5,6 +5,7 @@ module Golem.Cli.Cover.Config
     PaperWeight (..),
     Spine (..),
     CoverPlan (..),
+    productionFile,
     parseCoverPlan,
     planJson,
     paperJson,
@@ -12,19 +13,21 @@ module Golem.Cli.Cover.Config
   )
 where
 
-import Control.Monad (unless)
-import Data.Aeson (Object, Value (Number), eitherDecodeStrict', object, withObject, withScientific, (.:), (.:?), (.=))
+import Control.Monad (when)
+import Data.Aeson (Object, Value (..), eitherDecodeStrict', object, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Key (Key)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser, parseEither)
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.List (mapAccumL)
 import Data.Maybe (fromMaybe, isNothing)
-import Data.Ratio (denominator, numerator)
-import Data.Scientific qualified as Scientific
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Length (Unit (..), toSp)
+import Golem.Project.Paper
+import Golem.Project.Production (Binding (..), Instructions (..), Method (..), trimMm)
 import System.FilePath.Posix qualified as Posix
 import System.FilePath.Windows qualified as Windows
 
@@ -33,19 +36,8 @@ data MmRect = MmRect
   }
   deriving stock (Eq, Show)
 
-data Paper = Paper
-  { paperName :: !Text,
-    paperWeight :: !PaperWeight,
-    paperThicknessMm :: !(Maybe Rational)
-  }
-  deriving stock (Eq, Show)
-
-data PaperWeight
-  = GrammageGsm !Rational
-  | Ream !Rational !Rational !Rational !Integer
-  deriving stock (Eq, Show)
-
-data Spine = Explicit !Rational | Automatic !Integer !Rational
+-- | The width as it is given, reckoned from the pages of the body, or read from its production.json with a correction (root ADR 0842).
+data Spine = Explicit !Rational | Automatic !Integer !Rational | FromProduction !FilePath !Rational
   deriving stock (Eq, Show)
 
 data CoverPlan = CoverPlan
@@ -56,34 +48,54 @@ data CoverPlan = CoverPlan
     planSpineMm :: !Rational,
     planBodyPaper, planOutputPaper :: !Paper,
     planSpineSource :: !Spine,
+    -- | the instructions of the body of a cover whose spine is read from them
+    planProduction :: !(Maybe Instructions),
     planArt :: !(Maybe FilePath),
     planFinish :: !Text
   }
   deriving stock (Eq, Show)
 
-parseCoverPlan :: ByteString -> Either Text CoverPlan
-parseCoverPlan bytes = case eitherDecodeStrict' bytes >>= parseEither (withObject "cover" parseConfig) of
-  Left reason -> Left (T.pack reason)
-  Right plan -> Right plan
+-- | The production.json the spine of a configuration is read from, if it is.
+productionFile :: ByteString -> Either Text (Maybe FilePath)
+productionFile bytes = decoded bytes $ \fields ->
+  fields .:? "spine" >>= \case
+    Just (Object spine) | KeyMap.member "mode" spine -> spineFile <$> parseSpine spine
+    _ -> pure Nothing
+  where
+    spineFile = \case
+      FromProduction file _ -> Just file
+      _ -> Nothing
 
-parseConfig :: Object -> Parser CoverPlan
-parseConfig fields = do
+-- | A configuration, with the instructions of its 'productionFile'.
+parseCoverPlan :: Maybe Instructions -> ByteString -> Either Text CoverPlan
+parseCoverPlan production bytes = decoded bytes (parseConfig production)
+
+decoded :: ByteString -> (Object -> Parser a) -> Either Text a
+decoded bytes parser = first T.pack (eitherDecodeStrict' bytes >>= parseEither (withObject "cover" parser))
+
+parseConfig :: Maybe Instructions -> Object -> Parser CoverPlan
+parseConfig production fields = do
   knownKeys ["kind", "binding", "widthMm", "heightMm", "bodyPaper", "outputPaper", "spine", "frontFlapMm", "backFlapMm", "bleedMm", "media", "trim", "artwork", "finish"] fields
   kind <- choice fields "kind" ["cover", "jacket"]
   binding <- choice fields "binding" ["left", "right"]
   width <- positiveNumber fields "widthMm"
   height <- positiveNumber fields "heightMm"
-  body <- fields .: "bodyPaper" >>= withObject "bodyPaper" parsePaper
   output <- fields .: "outputPaper" >>= withObject "outputPaper" parsePaper
   spine <- fields .: "spine" >>= withObject "spine" parseSpine
-  spineWidth <- resolveSpine body spine
+  (body, spineWidth) <- case spine of
+    FromProduction _ adjustment -> do
+      when (KeyMap.member "bodyPaper" fields) (fail "bodyPaper は production.json から取るので、spine の mode が production のときは書けません")
+      maybe (fail "spine の production.json がありません") (producedSpine binding width height adjustment) production
+    _ -> do
+      paper <- fields .: "bodyPaper" >>= withObject "bodyPaper" parsePaper
+      (paper,) <$> resolveSpine paper spine
   frontFlap <- flapWidth kind fields "frontFlapMm"
   backFlap <- flapWidth kind fields "backFlapMm"
   bleed <- boundedNumber fields "bleedMm"
   require (bleed >= 0) "bleedMm は 0 以上で指定してください"
   statedTrim <- fields .:? "trim" >>= traverse (withObject "trim" parseRect)
   statedMedia <- fields .:? "media" >>= traverse (withObject "media" parseSize)
-  artwork <- fields .:? "artwork" >>= traverse relativeArt
+  artwork <- fields .:? "artwork" >>= traverse (relativePath "artwork")
   finish <- choice fields "finish" ["none", "pp-gloss", "pp-matte"]
   let trimWidth = 2 * width + spineWidth + frontFlap + backFlap
       trim = fromMaybe (MmRect bleed bleed trimWidth height) statedTrim
@@ -97,7 +109,7 @@ parseConfig fields = do
           <> [("back-flap", backFlap) | backFlap > 0]
       ordered = if binding == "right" then rightPanels else reverse rightPanels
       panels = snd (mapAccumL (nextPanel trim) (leftMm trim) ordered)
-  pure (CoverPlan kind binding media trim bleedBox panels spineWidth body output spine artwork finish)
+  pure (CoverPlan kind binding media trim bleedBox panels spineWidth body output spine production artwork finish)
 
 nextPanel :: MmRect -> Rational -> (Text, Rational) -> (Rational, (Text, MmRect))
 nextPanel trim left (name, width) = (left + width, (name, MmRect left (topMm trim) width (heightMm trim)))
@@ -119,27 +131,12 @@ flapWidth kind fields key = do
     else require (width == 0) (field <> " は本体表紙に指定できません")
   pure width
 
-parsePaper :: Object -> Parser Paper
-parsePaper fields = do
-  knownKeys ["name", "weight", "thicknessMm"] fields
-  name <- fields .: "name"
-  require (not (T.null (T.strip name))) "name には用紙の名前を指定してください"
-  weight <- fields .: "weight" >>= withObject "weight" parseWeight
-  thickness <- optionalNumber fields "thicknessMm"
-  require (maybe True (> 0) thickness) "thicknessMm は正の値を指定してください"
-  pure (Paper name weight thickness)
-
-parseWeight :: Object -> Parser PaperWeight
-parseWeight fields
-  | KeyMap.member "grammageGsm" fields = do
-      knownKeys ["grammageGsm"] fields
-      GrammageGsm <$> positiveNumber fields "grammageGsm"
-  | otherwise = do
-      knownKeys ["kg", "widthMm", "heightMm", "sheets"] fields
-      Ream <$> positiveNumber fields "kg" <*> positiveNumber fields "widthMm" <*> positiveNumber fields "heightMm" <*> positiveCount fields "sheets"
-
 parseSpine :: Object -> Parser Spine
 parseSpine fields
+  | KeyMap.member "mode" fields = do
+      _ <- choice fields "mode" ["production"]
+      knownKeys ["mode", "file", "adjustmentMm"] fields
+      FromProduction <$> (fields .: "file" >>= relativePath "file") <*> (fromMaybe 0 <$> optionalNumber fields "adjustmentMm")
   | KeyMap.member "widthMm" fields = do
       require (not (KeyMap.member "bodyPages" fields || KeyMap.member "adjustmentMm" fields)) "spine の widthMm と自動計算の指定は併記できません"
       knownKeys ["widthMm"] fields
@@ -149,12 +146,36 @@ parseSpine fields
       Automatic <$> positiveCount fields "bodyPages" <*> (fromMaybe 0 <$> optionalNumber fields "adjustmentMm")
 
 resolveSpine :: Paper -> Spine -> Parser Rational
-resolveSpine _ (Explicit width) = pure width
-resolveSpine paper (Automatic pages adjustment) = do
-  thickness <- maybe (fail "自動計算には bodyPaper.thicknessMm が必要です") pure (paperThicknessMm paper)
-  let width = fromInteger ((pages + 1) `div` 2) * thickness + adjustment
+resolveSpine paper = \case
+  Automatic pages adjustment -> do
+    thickness <- maybe (fail "自動計算には bodyPaper.thicknessMm が必要です") pure (paperThicknessMm paper)
+    spineWithin (fromInteger ((pages + 1) `div` 2) * thickness + adjustment)
+  Explicit width -> pure width
+  FromProduction {} -> fail "spine の production.json がありません"
+
+spineWithin :: Rational -> Parser Rational
+spineWithin width = do
   require (width > 0 && width <= maxMeasure) "spine の計算結果は指定可能な正の幅でなければなりません"
   pure width
+
+{- | The paper of the body and the width of the spine from production.json,
+when it is of a book of the size and the side of the cover that has a
+spine (root ADR 0842).
+-}
+producedSpine :: Text -> Rational -> Rational -> Rational -> Instructions -> Parser (Paper, Rational)
+producedSpine binding width height adjustment production = do
+  require (inTrimMm production == (inMm width, inMm height)) "production.json の trim が、カバーの widthMm と heightMm と合いません"
+  require (maybe True ((== binding) . side) (inBinding production)) "production.json の binding が、カバーの binding と合いません"
+  when (inMethod production == Just Saddle) (fail "production.json の method が saddle の本には、背の面がありません")
+  block <- maybe (fail "production.json の blockThicknessMm がありません。本文用紙の紙厚を書いて組み直します") pure (inBlockThicknessMm production)
+  paper <- maybe (fail "production.json の bodyPaper がありません") pure (inBodyPaper production)
+  (paper,) <$> spineWithin (block + adjustment)
+  where
+    -- as the sizes of production.json are
+    inMm = trimMm . toSp Mm
+    side = \case
+      BoundLeft -> "left"
+      BoundRight -> "right"
 
 parseRect :: Object -> Parser MmRect
 parseRect fields = do
@@ -166,65 +187,13 @@ parseSize fields = do
   knownKeys ["widthMm", "heightMm"] fields
   MmRect 0 0 <$> positiveNumber fields "widthMm" <*> positiveNumber fields "heightMm"
 
-relativeArt :: FilePath -> Parser FilePath
-relativeArt path = do
+relativePath :: String -> FilePath -> Parser FilePath
+relativePath key path = do
   let upward = ".." `elem` (Posix.splitDirectories path <> Windows.splitDirectories path)
   require
     (not (T.null (T.strip (T.pack path))) && '\0' `notElem` path && Posix.isRelative path && Windows.isRelative path && not (Windows.hasDrive path || upward))
-    "artwork は設定ファイルのディレクトリ内の相対パスで指定してください"
+    (key <> " は設定ファイルのディレクトリ内の相対パスで指定してください")
   pure path
-
-choice :: Object -> Key -> [Text] -> Parser Text
-choice fields key choices = do
-  value <- fields .: key
-  require (value `elem` choices) (Key.toString key <> " は " <> T.unpack (T.intercalate "、" choices) <> " のいずれかを指定してください")
-  pure value
-
-knownKeys :: [Key] -> Object -> Parser ()
-knownKeys keys fields = case filter (`notElem` keys) (KeyMap.keys fields) of
-  [] -> pure ()
-  unknown : _ -> fail ("未知のキーです: " <> Key.toString unknown)
-
-require :: Bool -> String -> Parser ()
-require valid message = unless valid (fail message)
-
-positiveCount :: Object -> Key -> Parser Integer
-positiveCount fields key = do
-  number <- positiveNumber fields key
-  require (denominator number == 1) (Key.toString key <> " は整数を指定してください")
-  pure (numerator number)
-
-positiveNumber :: Object -> Key -> Parser Rational
-positiveNumber fields key = do
-  number <- boundedNumber fields key
-  require (number > 0) (Key.toString key <> " は正の値を指定してください")
-  pure number
-
-optionalNumber :: Object -> Key -> Parser (Maybe Rational)
-optionalNumber fields key = fields .:? key >>= traverse (decimal key)
-
-boundedNumber :: Object -> Key -> Parser Rational
-boundedNumber fields key = fields .: key >>= decimal key
-
--- Keep input arithmetic exact, bounding the exponent before conversion.
-decimal :: Key -> Value -> Parser Rational
-decimal key = withScientific (Key.toString key) $ \given -> do
-  let number = Scientific.normalize given
-      power = Scientific.base10Exponent number
-      invalid = Key.toString key <> " は絶対値が 10^12 以下、小数点以下が 12 桁以内の数を指定してください"
-  require (power >= negate decimalPlaces && power <= decimalPlaces) invalid
-  let exact = toRational number
-  require (abs exact <= maxMeasure) invalid
-  pure exact
-
-decimalPlaces :: Int
-decimalPlaces = 12
-
-maxMeasure :: Rational
-maxMeasure = 10 ^ decimalPlaces
-
-decimalJson :: Rational -> Value
-decimalJson number = Number (Scientific.normalize (Scientific.scientific (round (number * maxMeasure)) (negate decimalPlaces)))
 
 planJson :: CoverPlan -> Value
 planJson plan =
@@ -252,18 +221,6 @@ rectJson rect =
       "heightMm" .= decimalJson (heightMm rect)
     ]
 
-paperJson :: Paper -> Value
-paperJson paper =
-  object
-    ( ["name" .= paperName paper, "weight" .= weightJson (paperWeight paper)]
-        <> ["thicknessMm" .= decimalJson t | Just t <- [paperThicknessMm paper]]
-    )
-
-weightJson :: PaperWeight -> Value
-weightJson (GrammageGsm gsm) = object ["grammageGsm" .= decimalJson gsm]
-weightJson (Ream kg width height sheets) =
-  object ["kg" .= decimalJson kg, "widthMm" .= decimalJson width, "heightMm" .= decimalJson height, "sheets" .= sheets]
-
 spineJson :: CoverPlan -> Value
 spineJson plan = object ("widthMm" .= decimalJson (planSpineMm plan) : source)
   where
@@ -271,3 +228,6 @@ spineJson plan = object ("widthMm" .= decimalJson (planSpineMm plan) : source)
       Explicit _ -> ["mode" .= ("explicit" :: Text)]
       Automatic pages adjustment ->
         ["mode" .= ("automatic" :: Text), "bodyPages" .= pages, "adjustmentMm" .= decimalJson adjustment]
+      FromProduction _ adjustment ->
+        ["mode" .= ("production" :: Text), "adjustmentMm" .= decimalJson adjustment]
+          <> concat [["productionPdfSha256" .= inPdfSha256 p, "blockThicknessMm" .= fmap decimalJson (inBlockThicknessMm p)] | Just p <- [planProduction plan]]

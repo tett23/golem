@@ -345,6 +345,76 @@ Windows で権限の拒否か共有の違反が出たときは、最大 4 回ま
 書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
 `golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
 
+### 製本の指示
+
+`manifest.toml` の `[production]` は、製本の方式と本文用紙を書く任意の表である（[root ADR 0842](adr/0842-write-production-instructions.md)）。
+この表がある本だけが、印刷用 PDF の隣に、プログラムが読む `production.json` と、人が読む `production.txt` を書く。
+
+```toml
+[production]
+method = "perfect"
+
+[production.body-paper]
+name = "上質紙"
+grammage-gsm = 81.4
+thickness-mm = 0.1
+```
+
+| キー | 値 | 省いたとき |
+| --- | --- | --- |
+| `method` | `"perfect"`（無線綴じ）、`"saddle"`（中綴じ）、`"case"`（上製） | 未指定 |
+| `body-paper` | 本文用紙の表 | 未指定 |
+
+`body-paper` には、`name` と重さが必須で、`thickness-mm` は任意である。
+重さは、`grammage-gsm` か、`ream = { kg = 70.5, width-mm = 788, height-mm = 1091, sheets = 1000 }` のどちらか一方で書く。
+数は、浮動小数点数に丸めず、書いた十進の数のとおりの有理数として読む。
+使えない用紙は G03345 とする。
+書いていない条件は補わず、坪量から紙厚を求めることもしない。
+
+二つのファイルは、名前付きの PDF のうち印刷用のものと、`build/pdf-forced` の PDF にも、それぞれの隣に書く。
+画面用 PDF、ゲラ、シートのプレビューには書かず、エラーで PDF を書かないときも書かない。
+`[production]` は PDF のインスタンス ID の入力に含めないので、この表を足しても変えても、印刷用 PDF のバイト列は同じである。
+ID の入力からは、表の中のコメントと、表の直前の空行も除く。
+
+#### production.json
+
+`production.json` は、次のキーをこの順にすべて持つ一行の JSON で、改行で終わる。
+
+| キー | 値 |
+| --- | --- |
+| `version` | `1` |
+| `pdf` | 隣の PDF のファイル名 |
+| `pdfSha256` | その PDF の SHA-256（小文字の十六進数） |
+| `pageCount` | PDF のページ数 |
+| `leaves` | 葉数。ページ数を 2 で割って切り上げる |
+| `trim` | 仕上がり寸法の `widthMm` と `heightMm` |
+| `trimBox` | 最初のページの TrimBox の左、下、右、上（pt） |
+| `binding` | 綴じの側の `"left"` か `"right"`。単ページの本では `null` |
+| `method` | `[production]` の `method`。未指定なら `null` |
+| `signature`、`thread` | `null` |
+| `bodyPaper` | 本文用紙。形は `finishing.json` の用紙と同じで、紙厚が無ければ `thicknessMm` を省く。未指定なら `null` |
+| `blockThicknessMm` | 束幅。葉数と紙厚の積で、表紙と補正を含まない。紙厚が無ければ `null` |
+| `die` | `null` |
+| `edges`、`inserts` | 空の配列 |
+
+`trim` は小数点以下 4 桁の mm に、`trimBox` は PDF のページボックスと同じ小数点以下 4 桁の pt に丸める。
+`signature`、`thread`、`die`、`edges`、`inserts` は、まだ書き方の無い条件である。
+
+#### production.txt
+
+`production.txt` は、同じ内容を日本語で一行に一つずつ書く。
+書いていない条件は「未指定」とし、まだ書き方の無い条件は載せない。
+
+```text
+本文の PDF: my-book.pdf
+SHA-256: 0123…
+仕上がり: 幅 128 mm、高さ 182 mm
+ページ数: 160（80 葉）
+製本: 右綴じ、無線綴じ
+本文用紙: 上質紙、81.4 g/m2、紙厚 0.1 mm
+束幅: 8 mm（80 葉 × 0.1 mm。表紙と補正を含まない）
+```
+
 ### 画面で読む PDF
 
 `pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
@@ -16803,7 +16873,7 @@ G07107 と G07120 には、ルビの親文字の中に注を書いた本では�
 
 PDF は `build/pdf-forced/` に、`build/pdf/` に書くときと同じファイル名で書く。
 通すエラーが無かったときは、PDF のバイト列も `build/pdf/` に書くものと等しい。
-`pages.json` と、`[[plate]]` のある本の `plates.json`、加工版を分けた本の加工版の PDF と `finishing-plates.json`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
+`pages.json` と、`[[plate]]` のある本の `plates.json`、加工版を分けた本の加工版の PDF と `finishing-plates.json`、`[production]` のある本の `production.json` と `production.txt`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
 `build/pdf/` は、成功でも失敗でも変えない。
 `build/pdf-forced/` はビルドの始めに片付けるので、失敗した後に前の強制出力は残らない。
 
@@ -17922,6 +17992,7 @@ JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left
 `bodyPaper` と `outputPaper` には名前と重さを指定する。
 重さは `grammageGsm` で坪量を表すか、`kg`、`widthMm`、`heightMm`、`sheets` で斤量と基準となる寸法、枚数を表す。
 背を `widthMm` で指定するか、`bodyPages` を二で割って切り上げた枚数に本文用紙の `thicknessMm` を掛けて、`adjustmentMm` を足す。
+本文の `production.json` から背幅を求めることもできる（[本文の指示から求める背幅](#本文の指示から求める背幅)）。
 
 `trim` は出力用紙の左上からの断裁位置と仕上がり寸法を表す。
 `bleedMm` の塗り足しを加えた範囲は出力用紙に収まる必要がある。
@@ -17929,6 +18000,33 @@ JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left
 `--output` は新しいディレクトリに `cover.pdf` または `jacket.pdf` と `finishing.json` を書く。
 PDF のページボックスには用紙、断裁、塗り足しを記録する。
 外面のグロス PP またはマット PP は加工指示に記録する。
+
+#### 本文の指示から求める背幅
+
+`spine` に `mode` を書くと、本文の [`production.json`](#productionjson) から背幅を求める（[root ADR 0842](adr/0842-write-production-instructions.md)）。
+
+```json
+{"mode": "production", "file": "build/pdf/production.json", "adjustmentMm": 0.3}
+```
+
+背幅は、`blockThicknessMm` に `adjustmentMm`（省くと 0）を足した値である。
+`file` は、`artwork` と同じく、設定ファイルのディレクトリの中の相対パスで書く。
+本文用紙は `production.json` から取るので、`bodyPaper` を書くとエラーになる。
+
+次のどれかに当たれば、指示が古いか、カバーと合わないか、背の面を作れない本なので、エラーにして何も書かない。
+
+- `production.json` の版が 1 でないか、形が表と合わない。
+- `pdf` のファイルが隣に無いか、その SHA-256 が `pdfSha256` と違う。
+- `trim` がカバーの `widthMm` と `heightMm` と違う。
+- `binding` が `null` でなく、カバーの `binding` と違う。
+- `bodyPaper` か `blockThicknessMm` が `null` である。
+- `method` が `"saddle"` である。
+
+`--plan` も同じ検査をしてから寸法を出す。
+
+このカバーの `finishing.json` は版 2 で、版 1 のキーに `binding` と `die`（`null`）を加える。
+`spine` は、`widthMm`、`mode`（`"production"`）、`productionPdfSha256`、`blockThicknessMm`、`adjustmentMm` を持つ。
+背幅を `widthMm` か `bodyPages` で指定したカバーは、版 1 のまま書く。
 
 ### golem pdf replace
 
