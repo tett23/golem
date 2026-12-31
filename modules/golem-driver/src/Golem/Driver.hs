@@ -93,7 +93,7 @@ import Control.Exception qualified as Exception
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, zipWithM, (<=<))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap, first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL

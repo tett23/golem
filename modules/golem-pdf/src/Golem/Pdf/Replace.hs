@@ -19,7 +19,7 @@ module Golem.Pdf.Replace
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (unless, when)
+import Control.Monad (unless, when, (<=<))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -290,7 +290,7 @@ page is shown: turned by Rotate, and with UserUnit (root ADR 0847).
 pageTrimSizes :: ByteString -> Either Text [(Rational, Rational)]
 pageTrimSizes bytes = do
   doc <- readDoc bytes
-  traverse (maybe (Left "ページのボックスを読めません") Right . (>>= shown) . pageBoxes doc) (docPages doc)
+  traverse (maybe (Left "ページのボックスを読めません") Right . (shown <=< pageBoxes doc)) (docPages doc)
   where
     shown (PageBoxes boxes rotate _) = (\(_, _, w, h) -> if rotate `elem` [90, 270] then (h, w) else (w, h)) <$> lookup "TrimBox" boxes
 

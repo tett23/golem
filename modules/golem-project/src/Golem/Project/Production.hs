@@ -235,7 +235,7 @@ instructionsText i =
       "本文用紙: " <> maybe "未指定" paper (inBodyPaper i),
       "束幅: " <> maybe "未指定" block (inBlockThicknessMm i)
     ]
-      <> (if null (inInserts i) then [] else "綴じる順:" : [("  " <> T.show n <> ". " <> part) | (n, part) <- zip [1 :: Int ..] (bound 1 (inInserts i))] <> ["本文のページ数に、別紙は含まない。"])
+      <> (if null (inInserts i) then [] else "綴じる順:" : ["  " <> T.show n <> ". " <> part | (n, part) <- zip [1 :: Int ..] (bound 1 (inInserts i))] <> ["本文のページ数に、別紙は含まない。"])
       -- whether a printer counts a printed flyleaf in the pages is not in their guides
       <> ["印刷する別紙があるので、総ページ数に数えるかを印刷所に確かめる。" | any (isJust . biPdf) (inInserts i)]
   where
