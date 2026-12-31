@@ -47,6 +47,7 @@ library
                     Golem.Evaluate.Cache
                     Golem.Evaluate.CodeLanguages
                     Golem.Evaluate.FrameMarkup
+                    Golem.Evaluate.Grammars
                     Golem.Evaluate.ProjectVars
   build-depends:
     , aeson         >=2.2 && <2.3

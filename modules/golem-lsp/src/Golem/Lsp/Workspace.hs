@@ -280,12 +280,15 @@ ADR 0004) and the settings of the project even if loading failed. The sources
 read manifest variables (root ADR 0185) and PDF checks also depend on the style
 (root ADR 0516), and plugins.lock names the plugins that declare the syntax
 (root ADR 0785). A publication and the files it chose are watched too (root
-ADR 0848).
+ADR 0848). After an error of a grammar of [code.grammars], or without its
+file, the grammars are watched for the correction (root ADR 0873).
 -}
 tablesToWatch :: Workspace -> Set.Set FilePath
 tablesToWatch ws =
-  Set.map (chosenPath ws) (Set.fromList settingsFiles <> maybe Set.empty evTableFiles (wsEvaluated ws))
+  Set.map (chosenPath ws) (Set.fromList settingsFiles <> maybe grammars evTableFiles (wsEvaluated ws))
     <> maybe Set.empty Set.singleton (wsPublication ws)
+  where
+    grammars = Set.fromList [path | path <- map siPath (Map.elems (wsProjectSources ws)), takeExtension path `notElem` [".gm", ".emet", ".toml", ".lock"]]
 
 {- | The glob that watches one table file (docs/adr ADR 0042): each
 metacharacter of the glob of LSP ('*', '?', '[', ']', '{', '}') in the

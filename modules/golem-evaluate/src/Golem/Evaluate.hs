@@ -92,6 +92,7 @@ import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
 import Golem.Evaluate.CodeLanguages (uncolouredLanguages)
 import Golem.Evaluate.FrameMarkup (readFrameMarkups)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
+import Golem.Evaluate.Grammars (LoadedGrammars (..), grammarPaths, loadGrammars)
 import Golem.Evaluate.Plugins (DescribedPlugins (..), FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, describePlugins, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
 import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver, observeStage)
@@ -124,6 +125,8 @@ data Evaluated = Evaluated
     evStyleText :: !Text,
     -- | the text of plugins.lock, when there is one (golem-plugin ADR 0003)
     evLockText :: !(Maybe Text),
+    -- | the texts of the grammars of [code.grammars] by their paths (inputs of the instance ID, root ADR 0873)
+    evGrammars :: !(Map FilePath Text),
     -- | the syntax the plugins declare, or Nothing when they cannot be read: the sources are read without it (root ADR 0785)
     evDeclaredSyntax :: !(Maybe ParserOptions),
     evResults :: !(Map FileId EvalResult),
@@ -302,7 +305,9 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
         pure (Right (project, filterFileDiags, describedPlugins, styleBytes, fromRight Nothing styleRead, first rfDiagnostics styleRead >>= loadStyle (styleFileId project)))
   case lp of
     Left f -> pure (Left f)
-    Right (project, filterFileDiags, describedPlugins, styleBytes, styleText, styled) -> do
+    Right (project, filterFileDiags, describedPlugins, styleBytes, styleText, styleRead) -> do
+      -- the grammars of [code.grammars], used or not, are read with style.toml (root ADR 0873)
+      grammars <- loadGrammars files overlay (grammarsFileBase project) (styleFileId project) (fromMaybe "" styleText) (stCode (fromRight defaultStyle styleRead))
       let -- G03023: the default style, when there is no style.toml (golem-syntax ADR 0002)
           defaultStyleNotice = [notice "G03023" (mkSpan (projectManifestFile project) 0 0) "style.toml がないので、既定の体裁で組みます" | isNothing styleBytes]
           -- G03120: no paragraph-separator in [source], read in the line style (docs/adr/0193)
@@ -311,10 +316,14 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
           styleFid = styleFileId project
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
-          synDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
+          grammarSources = lgSources grammars
+          styled = case lgDiagnostics grammars of
+            ds | hasErrors ds -> Left ds
+            _ -> (\style -> style {stCode = (stCode style) {cdLanguages = lgLanguages grammars}}) <$> styleRead
+          synDiags = lgDiagnostics grammars <> defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
       case styled of
         -- style.toml is where its errors point (golem-project ADR 0006)
-        Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (sourceInfos project))))
+        Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (grammarSources <> sourceInfos project))))
         Right style -> do
           {- the plugins are loaded with or without a syntax error: loading
           reads the manifest, plugins.lock and the cache, not the sources
@@ -335,7 +344,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
             functions <-
               if null emetRoots
                 then pure (LoadedFunctions [] Map.empty Nothing)
-                else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
+                else loadFunctions files overlay (functionsFileBase project style) manifest0 emetRoots
             let functionFilter = functionFilterOf handlers project (lfProgram functions)
                 ofFunctions =
                   ( lfDiagnostics functions,
@@ -417,7 +426,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               (checks, staticBook) <- checkStatically assets citeKeys
               let staticDiags = concatMap fst (Map.elems checks)
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> staticDiags
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText (lgTexts grammars) declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> grammarSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> Set.fromList (grammarPaths (stCode style)) <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -441,7 +450,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                         styleText,
                         lockText,
                         projectSyntax project,
-                        emetBytes,
+                        (emetBytes, lgTexts grammars),
                         Map.toAscList assets,
                         Set.toAscList citeKeys,
                         Map.toAscList records
@@ -450,7 +459,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               let s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                  projectDiags = lgDiagnostics grammars <> defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
                   -- the context of each file, in which the outputs of the book filters are checked (root ADR 0610)
                   contextOf current values fid = do
                     sf <- Map.lookup fid (projectSources current)
@@ -465,7 +474,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                   again current = reeval profile current style assets citeKeys hook table
               assembledBook <- observeStage stages StageS1 rnf (\(made, _) -> [IrCount "document.node" (nodesOf results) (maybe 0 (documentNodeCount . bookDocs) made) 0]) (pure (reassemble project results))
               let (book, s1Diags) = assembledBook
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText (lgTexts grammars) declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> grammarSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> Set.fromList (grammarPaths (stCode style)) <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
   where
     nodesOf = documentNodeCount . map erDocument . Map.elems
     defaultEntries = Map.map (\record -> formatEntry (recordMarkup record) (recordEntry record))
@@ -1013,7 +1022,7 @@ evaluateDrawingManuscript root path style = do
     Left failure -> pure (Left failure {pfSources = Map.union (pfSources failure) (Map.singleton sourceId source)})
     Right project -> do
       let roots = nub [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
-      functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
+      functions <- loadFunctions files Map.empty (functionsFileBase project style) manifest roots
       let table = functionTableOf (drawingHandlers style) project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
           infos = Map.map sourceInfoOf (projectSources project) <> lfSources functions
@@ -1275,7 +1284,7 @@ functionPaths root project = do
   if null roots
     then pure []
     else do
-      lf <- loadFunctions files Map.empty (functionsFileBase project) (projectManifest project) roots
+      lf <- loadFunctions files Map.empty (functionsFileBase project style) (projectManifest project) roots
       pure (sort [siPath si | si <- Map.elems (lfSources lf)])
 
 {- | The table of the functions for golem-eval (docs/adr/0162): the
@@ -1325,11 +1334,17 @@ unknownFilters project = \case
     at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
     hint text = maybe "" (const text)
 
-{- | The first FileId of the .emet (docs/adr/0162): after the files of data
-of the plugins, as many as their declarations name at most.
+{- | The first FileId of the .emet (docs/adr/0162): after the grammars of
+[code.grammars].
 -}
-functionsFileBase :: Project -> FileId
-functionsFileBase project =
+functionsFileBase :: Project -> Style -> FileId
+functionsFileBase project style = let FileId base = grammarsFileBase project in FileId (base + length (grammarPaths (stCode style)))
+
+{- | The first FileId of the files of [code.grammars] (root ADR 0873): after
+the files of data of the plugins, as many as their declarations name at most.
+-}
+grammarsFileBase :: Project -> FileId
+grammarsFileBase project =
   let FileId base = dataFileBase project
    in FileId (base + sum [Map.size (pdData d) | d <- Map.elems (manifestPlugins (projectManifest project))])
 

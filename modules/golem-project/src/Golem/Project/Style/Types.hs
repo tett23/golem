@@ -224,7 +224,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Geometry (Point, forcePath, parsePathDataAndNodes)
-import Golem.Highlight (kindName, languageOf, tokenKinds)
+import Golem.Highlight (Languages, builtIn, kindName, languageOf, tokenKinds)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), Piece (..), Slot (..), defaultMarkFormat, parseFormat, parseMarkFormat, unknownSlot)
@@ -918,13 +918,17 @@ data CodeStyle = CodeStyle
     cdContinued :: !Text,
     cdColors :: !(Map Text Text),
     -- | plain-languages: the names that stay without colours and without a warning (root ADR 0856)
-    cdPlainLanguages :: ![Text]
+    cdPlainLanguages :: ![Text],
+    -- | grammars: the names written and the paths of their files from the root, normalised (root ADR 0873)
+    cdGrammars :: !(Map Text FilePath),
+    -- | the languages that code has colours for: those of golem, and those of the files of grammars once they are read
+    cdLanguages :: !Languages
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
 defaultCodeStyle :: CodeStyle
-defaultCodeStyle = CodeStyle "リスト{chapter}-{n}" False Nothing Nothing Nothing Nothing "" "" Map.empty []
+defaultCodeStyle = CodeStyle "リスト{chapter}-{n}" False Nothing Nothing Nothing Nothing "" "" Map.empty [] Map.empty builtIn
 
 -- | The token kinds of [code.colors] (golem-driver ADR 0023, root ADR 0856).
 codeTokenKinds :: [Text]
@@ -4128,14 +4132,29 @@ instance FromValue CodeSec where
         case filter (`notElem` codeTokenKinds) (Map.keys cs) of
           (k : _) -> inKey k (failAtCode (keyPosition v k) "G03136" (T.unpack ("[code.colors] に書けない字句の種類です: " <> k <> "。" <> T.intercalate "、" codeTokenKinds <> " を書けます")))
           [] -> pure cs
-    -- G03439: a name golem has colours for would lose them without a word (root ADR 0856 I9)
+    grammars <- fmap (fromMaybe Map.empty) (optKeyOf "grammars" grammarFiles)
+    -- G03439: a name with colours would lose them without a word (root ADR 0856 I9, root ADR 0873)
     plain <-
       fmap (fromMaybe []) . optKeyOf "plain-languages" $ \v -> do
         names <- fromValue v
-        case filter (isJust . languageOf) names of
+        case filter (\n -> isJust (languageOf builtIn n) || T.toLower n `Set.member` Set.map T.toLower (Map.keysSet grammars)) names of
           (n : _) -> failAtCode (valueAnn v) "G03439" (T.unpack ("[code] の plain-languages に、色分けのある言語は書けません: " <> n))
           [] -> pure names
-    pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors plain))
+    pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors plain grammars builtIn))
+    where
+      {- [code.grammars] (root ADR 0873): the names in any case of letters.
+      G03445 is at the key, and G03003 at the value; the files are read later -}
+      grammarFiles v = do
+        paths <- fromValue v
+        let repeated = [(k, o) | (o, k) <- pairs (Map.keys paths), T.toLower o == T.toLower k]
+            pairs ks = [(o, k) | (o : after) <- List.tails ks, k <- after]
+        case (filter ((`elem` plainLanguageNames) . T.toLower) (Map.keys paths), repeated) of
+          (k : _, _) -> inKey k (failAtCode (keyAnn v k) "G03445" (T.unpack ("[code.grammars] に、色なしで組む言語は書けません: " <> k)))
+          (_, (k, o) : _) -> inKey k (failAtCode (keyAnn v k) "G03445" (T.unpack ("[code.grammars] に、同じ言語が二つあります: " <> o <> " と " <> k)))
+          ([], []) -> Map.traverseWithKey (grammarPath v) paths
+      grammarPath v k path = case normalizeRelative (T.unpack path) of
+        Left e -> inKey k (failAtCode (keyPosition v k) "G03003" (pathErrorMessage e <> ": " <> T.unpack path))
+        Right rel -> pure rel
 
 -- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style, title-style, align, space-before and space-after (root ADR 0509, root ADR 0641).
 data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe ParagraphSpacing) (Maybe ParagraphSpacing)

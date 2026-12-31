@@ -2422,7 +2422,8 @@ htmlConfig dev embed e book missing bib resolver =
                 hcoHighlight = cdHighlight (stCode style),
                 hcoAdded = cdAdded (stCode style),
                 hcoRemoved = cdRemoved (stCode style),
-                hcoColors = cdColors (stCode style)
+                hcoColors = cdColors (stCode style),
+                hcoLanguages = cdLanguages (stCode style)
               },
       hcLists =
         if stLists style == defaultListStyle
@@ -2811,6 +2812,7 @@ productionFiles e name bytes view =
 {- | layout-map.json of a PDF for print when --source-map is given (root
 ADR 0663), with the inputs of the build: the manuscripts and the settings
 by their paths in the project, plugins.lock when there is one, the
+grammars of [code.grammars] by their paths (root ADR 0873), the
 extensions of the project by their names, the fonts embedded, and the
 version of Golem; and the places in the manuscripts of the clusters
 drawn. With the pages of the book, page-values.json of the same inputs too
@@ -2859,8 +2861,9 @@ layoutInputs opts e fontPaths = do
   settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
   fonts <- traverse fontInput fontPaths
   lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
+  grammars <- traverse (\path -> named ("grammar:" <> slashedPath path) <$> orNothing (filesRead (optFiles opts) path)) (Map.keys (evGrammars e))
   extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
-  pure (catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)])
+  pure (catMaybes (manuscripts <> settings <> lock <> grammars <> extensions <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)])
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final
@@ -3243,7 +3246,7 @@ pdfSidenoteIndents opts e diagFid = sidenoteIndentDiagnostics diagFid (isJust (m
 pdfInputOf :: BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> PdfInput
 pdfInputOf opts e diagFid book bib =
   let project = evProject e
-      -- the manifest, style.toml, the sources and the options that change the output (golem-pdf ADR 0004)
+      -- the manifest, style.toml, the grammars of colours (root ADR 0873), the sources and the options that change the output (golem-pdf ADR 0004)
       sources = projectSources project
       concealCoordinates = not (null (pageHides book))
       -- Document IDs must not depend on the private content or its length.
@@ -3258,7 +3261,7 @@ pdfInputOf opts e diagFid book bib =
       manifestText = (if isJust (manifestProduction (projectManifest project)) then manifestWithoutProduction else id) (projectManifestText project)
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
-      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
+      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : Map.elems (evGrammars e) <> publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e) Nothing
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.

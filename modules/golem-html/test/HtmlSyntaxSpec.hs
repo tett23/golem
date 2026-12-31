@@ -17,6 +17,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Assemble (AssembleConfig (..), Book (..), LabelTarget (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
+import Golem.Highlight (builtIn)
 import Golem.Html
 import Golem.Html.Markup (AttrValue (..), Node (..), writeDocument)
 import Golem.Numerals.Notation (arabic)
@@ -82,7 +83,7 @@ cfg0 =
       hcBreakKinds = Set.empty,
       hcNoBreak = False,
       hcLists = Nothing,
-      hcCode = HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty,
+      hcCode = HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty builtIn,
       hcHeadingRules = Map.empty,
       hcHeadingBoxes = Map.empty,
       hcHeadingStyles = Map.empty,

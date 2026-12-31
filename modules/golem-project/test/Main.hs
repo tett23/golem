@@ -2659,7 +2659,7 @@ codeStyleTests =
       testCase "[code] and [code.colors]: every key is read" $ do
         s <- styleOf (swatches <> "\n[code]\nnumber = \"リスト{n}\"\nline-numbers = true\nline-number-color = \"gray\"\nhighlight = \"hl\"\nadded = \"add\"\nremoved = \"del\"\nwrap-mark = \"↩\"\ncontinued = \"（次ページに続く）\"\nplain-languages = [\"golem\", \"text\"]\n\n[code.colors]\nkeyword = \"kw\"\ncomment = \"gray\"\ndata-type = \"kw\"\n")
         stCode s
-          @?= CodeStyle
+          @?= defaultCodeStyle
             { cdNumber = "リスト{n}",
               cdLineNumbers = True,
               cdLineNumberColor = Just "gray",
@@ -2690,6 +2690,19 @@ codeStyleTests =
         of' ["golem", "rust"] @?= ["G03439"]
         mapM_ (\ns -> of' ns @?= []) [[], ["golem"], ["text"], ["plain", "Text"], ["golem", "cddl"]]
         codes (parseStyle (FileId 0) "[code]\nplain-languages = \"golem\"\n") @?= ["G03142"],
+      testCase "root ADR 0873 I4: [code.grammars] is read, and its names and paths are checked" $ do
+        s <- styleOf "[code.grammars]\nnim = \"g/./nim.hpeg\"\n\"c--\" = \"g/nim.hpeg\"\n"
+        cdGrammars (stCode s) @?= Map.fromList [("nim", "g/nim.hpeg"), ("c--", "g/nim.hpeg")]
+        cdGrammars defaultCodeStyle @?= Map.empty
+        let of' body = codes (parseStyle (FileId 0) ("[code.grammars]\n" <> body))
+        of' "nim = \"../nim.hpeg\"\n" @?= ["G03003"]
+        of' "nim = \"/nim.hpeg\"\n" @?= ["G03003"]
+        of' "nim = \"https://example.com/nim.hpeg\"\n" @?= ["G03003"]
+        of' "nim = \"g/nim.hpeg\"\nNim = \"g/nim.hpeg\"\n" @?= ["G03445"]
+        of' "text = \"g/nim.hpeg\"\n" @?= ["G03445"]
+        of' "nim = 1\n" @?= ["G03142"],
+      testCase "root ADR 0873: a name in plain-languages and in [code.grammars] is G03439, in any case of letters" $
+        codes (parseStyle (FileId 0) "[code]\nplain-languages = [\"cddl\", \"NIM\"]\n\n[code.grammars]\nnim = \"g/nim.hpeg\"\n") @?= ["G03439"],
       testCase "[code]: a wrong line-numbers is G03142, an unknown key and an unknown token kind G03136 (root ADR 0547), a number without a placeholder G03006" $ do
         codes (parseStyle (FileId 0) "[code]\nline-numbers = \"yes\"\n") @?= ["G03142"]
         codes (parseStyle (FileId 0) "[code]\nnumbers = true\n") @?= ["G03136"]

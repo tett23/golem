@@ -71,7 +71,7 @@ import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Doc.Unconverted (unconvertedSourceStyle, unconvertedStyle)
-import Golem.Highlight (Token (..), TokenKind, kindName, languageOf, tokenKinds, tokenize)
+import Golem.Highlight (Languages, Token (..), TokenKind, kindName, languageOf, tokenKinds, tokenize)
 import Golem.Highlight qualified as H
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
@@ -284,7 +284,9 @@ data HtmlCode = HtmlCode
     hcoAdded :: !(Maybe Text),
     hcoRemoved :: !(Maybe Text),
     -- | [code.colors]: token kind to swatch
-    hcoColors :: !(Map Text Text)
+    hcoColors :: !(Map Text Text),
+    -- | the languages with colours, with those of [code.grammars] (root ADR 0873)
+    hcoLanguages :: !Languages
   }
   deriving stock (Eq)
 
@@ -1054,7 +1056,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         numbered = fromMaybe (hcoLineNumbers co) (codeNumbers code)
         -- a block with line numbers, highlights, a diff or callouts: a span per line
         perLine = numbered || codeDiff code || any (\l -> clHighlight l || not (null (clCallouts l))) ls
-        texts = highlightedLines lang (codeText code)
+        texts = highlightedLines (hcoLanguages co) lang (codeText code)
         line l h =
           let classes = T.unwords (["line"] <> ["hl" | clHighlight l] <> ["add" | clDiff l == Just DiffAdded] <> ["del" | clDiff l == Just DiffRemoved])
               ln = [el "span" [("class", "ln"), ("aria-hidden", "true")] [textOf (maybe "" tshow (clNumber l))] | numbered]
@@ -2108,13 +2110,13 @@ noteList c channel cls title kind idPrefix backPrefix mark ns =
   ]
 
 {- | Code with the classes of its tokens (golem-html ADR 0001, root ADR
-0856), a node list per line. Code in a language golem has no colours for
-stays plain.
+0856), a node list per line. Code in a language there are no colours for,
+and code that its grammar does not read to the end, stays plain (root ADR 0873).
 -}
-highlightedLines :: Maybe Text -> Text -> [[Node]]
-highlightedLines lang code = case lang >>= languageOf of
-  Nothing -> map (pure . textOf) (T.splitOn "\n" code)
-  Just language -> map (map node) (tokenize language code)
+highlightedLines :: Languages -> Maybe Text -> Text -> [[Node]]
+highlightedLines languages lang code = case lang >>= languageOf languages of
+  Just language | Right tokens <- tokenize languages language code -> map (map node) tokens
+  _ -> map (pure . textOf) (T.splitOn "\n" code)
   where
     node (Token kind t) = case kind of
       Nothing -> textOf t
