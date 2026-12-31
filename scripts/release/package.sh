@@ -3,8 +3,10 @@
 # (docs/adr/0004-binary-distribution-and-release.md): strips the
 # executable (and signs it again ad hoc on macOS), writes LICENSE,
 # THIRD_PARTY_LICENSES/ and BUILDINFO, copies the editor grammars of .gm and
-# .emet to share/golem/editors/ (docs/adr/0170-emet-editor-support.md), and
-# records the SHA-256.
+# .emet to share/golem/editors/ (docs/adr/0170-emet-editor-support.md) and the
+# grammars of colours that a project copies to share/golem/grammars/
+# (docs/adr/0887-share-colouring-grammars-in-extensions.md), and records the
+# SHA-256.
 #
 #   package.sh TAG PLATFORM BINARY OUTDIR
 #
@@ -60,6 +62,10 @@ for g in tree-sitter-golem tree-sitter-emet; do
   cp "$ROOT/tools/editors/$g/grammar.js" "$ROOT/tools/editors/$g/tree-sitter.json" "$EDITORS/$g/"
   cp -R "$ROOT/tools/editors/$g/src" "$ROOT/tools/editors/$g/queries" "$EDITORS/$g/"
 done
+# the grammars of colours of extensions/grammars/ (not their tests), with the
+# license to copy along with them (root ADR 0887)
+mkdir -p "$STAGE/share/golem/grammars"
+cp "$ROOT"/extensions/grammars/*.hpeg "$ROOT/LICENSE" "$STAGE/share/golem/grammars/"
 # golem does not link golem-test-support, which only the test suites use
 # (docs/adr/0028-shared-test-support-package.md)
 sh "$ROOT/scripts/ci/test-only-deps.sh" "$ROOT/dist-newstyle/cache/plan.json"

@@ -1,0 +1,264 @@
+documentation	## A small stock of books.
+
+comment	#[ A comment #[ that nests ]# here ]#
+
+documentation	##[ And one that ##[ documents ]##
+
+documentation	]##
+
+keyword	import
+-	 std
+operator	/
+-	[strutils, tables] 
+comment	# two modules
+
+keyword	from
+-	 os 
+keyword	import
+-	 
+constant	nil
+
+
+keyword	type
+
+-	  Book
+operator	*
+-	 
+attribute	{.
+-	inheritable
+attribute	.}
+-	 
+operator	=
+-	 
+keyword	ref
+-	 
+keyword	object
+-	 
+keyword	of
+-	 RootObj
+
+-	    title
+operator	*
+-	: 
+data-type	string
+
+-	    count: 
+data-type	int32
+-	 
+operator	=
+-	 
+dec-val	0
+
+-	  Kind 
+operator	=
+-	 
+keyword	enum
+-	 kA, kB
+
+-	  Big 
+operator	=
+-	 
+keyword	distinct
+-	 
+data-type	string
+
+
+keyword	const
+
+-	  Limit 
+operator	=
+-	 
+dec-val	1_000'u16
+
+-	  Numbers 
+operator	=
+-	 (
+dec-val	42
+-	, 
+base-n	0xFF
+-	, 
+base-n	0o17
+-	, 
+base-n	0b1010
+-	, 
+float	1.5e-3
+-	, 
+float	1e10
+-	, 
+float	3'f32
+-	, 
+float	2.5d
+-	, 
+float	0xFF'f32
+-	, 
+dec-val	7i8
+-	)
+
+
+keyword	proc
+-	 `'big`(n: 
+data-type	string
+-	): Big 
+operator	=
+-	 Big(n)
+
+keyword	let
+-	 huge 
+operator	=
+-	 
+dec-val	123'big
+
+
+keyword	func
+-	 
+function	isLow
+operator	*
+-	(b: Book; limit 
+operator	=
+-	 Limit.
+data-type	int
+-	): 
+data-type	bool
+-	 
+attribute	{.
+-	noSideEffect
+attribute	.}
+-	 
+operator	=
+
+-	  
+control-flow	if
+-	 b.isNil 
+operator	or
+-	 b.count 
+operator	notin
+-	 
+dec-val	0
+operator	..
+dec-val	9
+-	: 
+control-flow	return
+-	 
+constant	false
+
+-	  result 
+operator	=
+-	 b.count 
+operator	<
+-	 limit 
+operator	and
+-	 
+operator	not
+-	 (b.count 
+operator	==
+-	 
+operator	-
+dec-val	1
+-	)
+
+
+keyword	iterator
+-	 `$$`[T](xs: openArray[T]): T 
+operator	=
+
+-	  
+control-flow	for
+-	 i 
+operator	in
+-	 xs.low 
+operator	..<
+-	 xs.high: 
+control-flow	yield
+-	 xs[i]
+
+
+keyword	var
+-	 text 
+operator	=
+-	 
+string	"tab
+special-char	\t\"
+string	q
+special-char	\"
+string	 
+special-char	\u{3A9}
+string	 
+special-char	\x41
+string	 
+special-char	\065\n
+string	"
+
+keyword	let
+-	 raw 
+operator	=
+-	 
+verbatim-string	r"C:\new ""x"""
+-	 
+operator	&
+-	 re
+verbatim-string	"\d+"
+-	 
+operator	&
+-	 
+verbatim-string	"""long "x"
+
+verbatim-string	\n lines""""
+
+keyword	let
+-	 c 
+operator	=
+-	 [
+char	'a'
+-	, 
+char	'\''
+-	, 
+char	'\n'
+-	, 
+char	'\x41'
+-	]
+
+control-flow	when
+-	 defined(windows) 
+operator	and
+-	 
+operator	notIn
+-	(
+dec-val	3
+-	, {
+dec-val	1
+operator	..
+dec-val	2
+-	}): 
+keyword	discard
+
+control-flow	elif
+-	 x 
+operator	⊕
+-	 y 
+operator	!=
+-	 
+dec-val	0
+-	 
+operator	xor
+-	 z 
+operator	shl
+-	 
+dec-val	2
+-	: echo text, `type`, sql
+verbatim-string	"""a "b" c"""
+
+keyword	var
+-	 v
+operator	*
+-	: 
+data-type	int
+-	 
+operator	=
+-	 
+keyword	cast
+-	[
+data-type	int
+-	](p) 
+comment	# the star is apart
+
+

@@ -20,6 +20,7 @@ aarch64	azure	golem-fmt-test	10
 aarch64	azure	golem-font-race-test	10
 aarch64	azure	golem-font-test	12
 aarch64	azure	golem-geometry-test	12
+aarch64	azure	golem-highlight-extensions-test	10
 aarch64	azure	golem-highlight-second-test	74
 aarch64	azure	golem-highlight-test	72
 aarch64	azure	golem-html-test	10
@@ -68,6 +69,7 @@ x86_64	aws	golem-fmt-test	10
 x86_64	aws	golem-font-race-test	10
 x86_64	aws	golem-font-test	10
 x86_64	aws	golem-geometry-test	10
+x86_64	aws	golem-highlight-extensions-test	10
 x86_64	aws	golem-highlight-second-test	120
 x86_64	aws	golem-highlight-test	116
 x86_64	aws	golem-html-test	10
@@ -116,6 +118,7 @@ x86_64	azure	golem-fmt-test	10
 x86_64	azure	golem-font-race-test	10
 x86_64	azure	golem-font-test	11
 x86_64	azure	golem-geometry-test	12
+x86_64	azure	golem-highlight-extensions-test	10
 x86_64	azure	golem-highlight-second-test	120
 x86_64	azure	golem-highlight-test	116
 x86_64	azure	golem-html-test	10

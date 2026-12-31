@@ -61,7 +61,7 @@ trap 'rm -rf "${WORK:?}"' EXIT
 tar -xzf "$ARCHIVE" -C "$WORK"
 NAME=$(basename "$ARCHIVE" .tar.gz)
 DIR=$WORK/$NAME
-for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README; do
+for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README share/golem/grammars/nim.hpeg; do
   [ -e "$DIR/$f" ] || fail "$NAME has no $f"
 done
 GOLEM=$DIR/golem
@@ -139,6 +139,37 @@ build_clean sample --target html --target epub --target text
 for t in html epub text; do
   [ -n "$(ls -A "sample/build/$t" 2>/dev/null)" ] || fail "no $t output in the sample"
 done
+
+# a grammar of the archive, copied into a project, colours its language
+# (root ADR 0887 A1); a language without colours is a warning, G04109
+step "golem build with a grammar of share/golem/grammars/ (root ADR 0887)"
+mkdir -p colours/grammars
+cp "$DIR/share/golem/grammars/nim.hpeg" colours/grammars/
+cat >colours/manifest.toml <<'EOF'
+chapters = ["a.gm"]
+
+[metadata]
+id = "urn:uuid:11111111-2222-4333-8444-555555555555"
+title = "Nim"
+language = "ja"
+date = 2027-01-01
+
+[source]
+paragraph-separator = "line"
+
+[targets.html]
+EOF
+cat >colours/style.toml <<'EOF'
+[color]
+swatches = { blue = { cmyk = [100, 50, 0, 0] } }
+[code.grammars]
+nim = "grammars/nim.hpeg"
+[code.colors]
+keyword = "blue"
+EOF
+printf '```nim\nproc f(x: int): int = x\n```\n' >colours/a.gm
+build_clean colours --target html
+grep -rqF '<span class="kw">proc</span>' colours/build/html || fail "the code of Nim has no colours"
 
 # 5. projects with fonts: HTTPS, name resolution and the certificate store
 with_fonts() {

@@ -155,6 +155,8 @@ paths "a directory that starts with tools/textlint" true tools/textlintx/a.js
 
 paths "root_adr0681_i1_docs: README, CONTRIBUTING, research and budgets" false README CONTRIBUTING docs/research/report.md docs/budgets.md
 paths "root_adr0681_i2_inputs: the Emet recipe catalog" true extensions/recipes.toml
+paths "root ADR 0887: a grammar of extensions/grammars/" true extensions/grammars/nim.hpeg
+paths "root ADR 0887: a sample of a grammar" true extensions/grammars/test/nim.txt
 paths "root_adr0681_i2_inputs: an input referenced by the recipe catalog" true extensions/recipes/number/input.gm
 paths "root_adr0681_i2_inputs: an unclassified path" true docs/unclassified.md
 paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/research/suite.toml
@@ -2286,12 +2288,12 @@ job_lines() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [a-z]/ { on =
 EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics/"
 if step_if "$EMBEDDED_STEP" "if: matrix.tests && matrix.suites == 'rest-a'" &&
   step_has "$EMBEDDED_STEP" "sh scripts/gen-embedded.sh" &&
-  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
+  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
   [ "$(awk '/^      - name: / { print }' "$CI_YML" | grep -A1 -F "name: Generated parser matches the grammar" | sed -n 2p)" = "      - $EMBEDDED_STEP" ]; then ok; else
   ng "ci.yml: the step after the generated parser runs gen-embedded.sh and checks that the generated modules of golem-driver have no diff (docs/adr/0203)"
 fi
 # the format job leaves the generated modules to the script, like the parser
-for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs; do
+for f in modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs; do
   if job_lines format | grep -qF -- "!$f" && job_lines format | grep -qF -- "--ignore-glob=\"$f\""; then ok; else
     ng "ci.yml: fourmolu and hlint skip $f (docs/adr/0203)"
   fi
@@ -4825,6 +4827,26 @@ printf 'A <- [^x]\n' >"$GP/modules/golem-highlight/grammar/Bad.hpeg"
 run env CABAL=false sh "$GP/scripts/gen-parser.sh"
 if [ "$CODE" = 1 ] && grep -q 'Bad.hpeg:1' "$WORK/err"; then ok; else ng "root ADR 0856 I10: gen-parser.sh writes no parser of a grammar with a negated class"; fi
 
+# ---------------------------------------------------------------- grammar-headers.sh
+GH=$WORK/grammar.hpeg
+gh_header() { printf '# SPDX-License-Identifier: MIT\n# Copyright (c) 2027 Somebody\n# Source: A Manual, version 1.0, https://example.com/manual\n%%module A\n'; }
+gh_header >"$GH"
+run sh "$HERE/grammar-headers.sh" "$GH"
+expect "root ADR 0887 I3: a grammar with the three lines" 0 ""
+for n in 1 2 3; do
+  gh_header | sed "${n}d" >"$GH"
+  run sh "$HERE/grammar-headers.sh" "$GH"
+  expect "root ADR 0887 I3: a grammar without line $n of the three" 1
+done
+gh_header | sed 's|, https:.*||' >"$GH"
+run sh "$HERE/grammar-headers.sh" "$GH"
+expect "root ADR 0887 I3: a source without its URL" 1
+{ gh_header; printf 'A <- [^x]\n'; } >"$GH"
+run sh "$HERE/grammar-headers.sh" "$GH"
+expect "root ADR 0887: a grammar with a negated class" 1
+run sh "$HERE/grammar-headers.sh" "$HERE"/../../extensions/grammars/*.hpeg
+expect "root ADR 0887 I3: every grammar of extensions/grammars/ has the three lines" 0 ""
+
 # ---------------------------------------------------------------- highlight-size.sh
 # (root ADR 0856 A7)
 
@@ -6655,6 +6677,8 @@ CC=$HERE/testdata/ci-checks
     sed 's|modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate\.hs|& modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs|' |
     # Root ADR 0829 adds the license document of the output profile.
     sed 's|modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs|& modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs|' |
+    # Root ADR 0887 moves the generated module of VERSION to golem-evaluate.
+    sed 's|modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs|modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
     sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
     # Root ADR 0856 adds the parsers of the colours of code.
@@ -6690,8 +6714,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0829 adds the check of a new project for print.
 # Root ADR 0832 adds the reference: its build and its artifact.
 # Root ADR 0856 adds the check of the licenses and golem-highlight-test,
-# root ADR 0873 golem-highlight-second-test.
-grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e '(root ADR 0856)' -e 'golem-highlight:test:golem-highlight-test' -e 'golem-highlight:test:golem-highlight-second-test' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# root ADR 0873 golem-highlight-second-test, and root ADR 0887
+# golem-highlight-extensions-test.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e '(root ADR 0856)' -e 'golem-highlight:test:golem-highlight-test' -e 'golem-highlight:test:golem-highlight-second-test' -e 'golem-highlight:test:golem-highlight-extensions-test' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \

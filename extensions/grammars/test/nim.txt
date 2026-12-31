@@ -1,0 +1,35 @@
+## A small stock of books.
+#[ A comment #[ that nests ]# here ]#
+##[ And one that ##[ documents ]##
+]##
+import std/[strutils, tables] # two modules
+from os import nil
+
+type
+  Book* {.inheritable.} = ref object of RootObj
+    title*: string
+    count: int32 = 0
+  Kind = enum kA, kB
+  Big = distinct string
+
+const
+  Limit = 1_000'u16
+  Numbers = (42, 0xFF, 0o17, 0b1010, 1.5e-3, 1e10, 3'f32, 2.5d, 0xFF'f32, 7i8)
+
+proc `'big`(n: string): Big = Big(n)
+let huge = 123'big
+
+func isLow*(b: Book; limit = Limit.int): bool {.noSideEffect.} =
+  if b.isNil or b.count notin 0..9: return false
+  result = b.count < limit and not (b.count == -1)
+
+iterator `$$`[T](xs: openArray[T]): T =
+  for i in xs.low ..< xs.high: yield xs[i]
+
+var text = "tab\t\"q\" \u{3A9} \x41 \065\n"
+let raw = r"C:\new ""x""" & re"\d+" & """long "x"
+\n lines""""
+let c = ['a', '\'', '\n', '\x41']
+when defined(windows) and notIn(3, {1..2}): discard
+elif x ⊕ y != 0 xor z shl 2: echo text, `type`, sql"""a "b" c"""
+var v*: int = cast[int](p) # the star is apart

@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2027 tett23
+# Source: Nim Manual, version 2.4.4, "Lexical Analysis", https://nim-lang.org/docs/manual.html
+%module Nim
+%import Kinds.hpeg
+
+# The names in quotes below are the sections of the manual.
+Toks <- Tok*
+Tok <- Pl<[ \t\r\n]+> / Comment / String / Word / Number / Character / Quoted / Bracket / Sign / Pl<.>
+
+# "Comments" and "Multiline comments": those of brackets nest, a kind in its own kind.
+Comment <- Do<Documented> / Co<Remark> / Do<'##' Line> / Co<'#' Line>
+Documented <- '##[' (Documented / !']##' .)* ']##'?
+Remark <- '#[' (Remark / !']#' .)* ']#'?
+Line <- (!'\n' .)*
+
+# "String literals", "Triple quoted string literals" and "Raw string literals".
+# The three quotes that end a string are the last three of a row of quotes.
+String <- Vs<[rR]? Triple / [rR] Raw> / St<'"'> (Sc<Escape> / St<(!["\\\n] .)+> / St<'\\' (!'\n' .)?>)* St<'"'>?
+Triple <- '"""' (!('"""' !'"') .)* '"""'?
+Raw <- '"' ('""' / !["\n] .)* '"'?
+Escape <- '\\' ([prcnlftv\\"'abe] / [0-9]+ / 'x' Hex Hex / 'u' (Hex Hex Hex Hex / '{' Hex+ '}'))
+Hex <- [0-9a-fA-F]
+
+# "Character literals". An apostrophe that starts none is the one of a name such as '`'big`'.
+Character <- Ch<'\'' ('\\' ([rcnlftv\\"'abe] / [0-9]+ / 'x' Hex Hex) / !['\\\n] .) '\''>
+
+# "Identifiers & Keywords". The characters outside ASCII are letters, but for
+# those of "Unicode operators". "Identifier equality": the case of the first
+# letter counts, and that of the others does not. Underscores do not count
+# either; a keyword written with one is read here as a name.
+Name <- Letter Part*
+Letter <- [a-zA-Z] / !UnicodeOperator [\u{80}-\u{10FFFF}]
+Part <- [0-9_] / Letter
+
+# A name right before a quote starts a string of "Generalized raw string literals".
+Word <- Kw<Routine !Part> (Pl<[ \t]+> (Fu<Name> / Quoted))?
+      / Cf<Control !Part> / Op<WordOperator !Part> / Cn<Value !Part> / Kw<Keyword !Part>
+      / Dt<Type !Part> / Pl<Name> Vs<Triple / Raw>?
+Routine <- 'c' [oO][nN][vV][eE][rR][tT][eE][rR]
+        / 'f' [uU][nN][cC]
+        / 'i' [tT][eE][rR][aA][tT][oO][rR]
+        / 'm' ([eE][tT][hH][oO][dD] / [aA][cC][rR][oO])
+        / 'p' [rR][oO][cC]
+        / 't' [eE][mM][pP][lL][aA][tT][eE]
+Control <- 'b' [rR][eE][aA][kK]
+        / 'c' ([oO][nN][tT][iI][nN][uU][eE] / [aA][sS][eE])
+        / 'e' ([xX][cC][eE][pP][tT] / [lL][iI][fF] / [lL][sS][eE])
+        / 'f' ([iI][nN][aA][lL][lL][yY] / [oO][rR])
+        / 'i' [fF]
+        / 'r' ([eE][tT][uU][rR][nN] / [aA][iI][sS][eE])
+        / 't' [rR][yY]
+        / 'w' ([hH][iI][lL][eE] / [hH][eE][nN])
+        / 'y' [iI][eE][lL][dD]
+
+# "Operators": the keywords that are operators. "as", "from" and "of" are keywords here, as they also belong to statements.
+WordOperator <- 'a' [nN][dD]
+             / 'd' [iI][vV]
+             / 'i' ([sS][nN][oO][tT] / [nN] / [sS])
+             / 'm' [oO][dD]
+             / 'n' ([oO][tT][iI][nN] / [oO][tT])
+             / 'o' [rR]
+             / 's' ([hH][lL] / [hH][rR])
+             / 'x' [oO][rR]
+
+Keyword <- 'a' ([dD][dD][rR] / [sS][mM] / [sS])
+        / 'b' ([lL][oO][cC][kK] / [iI][nN][dD])
+        / 'c' ([oO][nN][cC][eE][pP][tT] / [oO][nN][sS][tT] / [aA][sS][tT])
+        / 'd' ([iI][sS][tT][iI][nN][cC][tT] / [iI][sS][cC][aA][rR][dD] / [eE][fF][eE][rR] / [oO])
+        / 'e' ([xX][pP][oO][rR][tT] / [nN][uU][mM] / [nN][dD])
+        / 'f' [rR][oO][mM]
+        / 'i' ([nN][tT][eE][rR][fF][aA][cC][eE] / [nN][cC][lL][uU][dD][eE] / [mM][pP][oO][rR][tT])
+        / 'l' [eE][tT]
+        / 'm' [iI][xX][iI][nN]
+        / 'o' ([bB][jJ][eE][cC][tT] / [uU][tT] / [fF])
+        / 'p' [tT][rR]
+        / 'r' [eE][fF]
+        / 's' [tT][aA][tT][iI][cC]
+        / 't' ([uU][pP][lL][eE] / [yY][pP][eE])
+        / 'u' [sS][iI][nN][gG]
+        / 'v' [aA][rR]
+
+# "Types": the names that are defined before any module. The manual defines true and false as values of bool.
+Value <- 'true' / 'false' / 'nil'
+Type <- 'u'? 'int' ('8' / '16' / '32' / '64')? / 'float' ('32' / '64')? / 'bool' / 'char' / 'string' / 'cstring'
+
+# "Keywords as identifiers", and operators and literals of one's own as names.
+Quoted <- Pl<'`' (![`\n] .)* '`'>
+
+# "Numeric literals". The minus is the operator before it. After digits of
+# base 16 a suffix of a float needs its apostrophe; a point needs a digit after it, as 0..9 is a range.
+Number <- &[0-9] (Fl<(Digits ('.' Digits Power? / Power) (FloatSuffix / '\'' Name)? / HexNumber &'\'' FloatSuffix / (OctalNumber / BinaryNumber / Digits) FloatSuffix) !Part>
+        / Bn<(HexNumber / OctalNumber / BinaryNumber) Suffix? !Part>
+        / Dv<Digits Suffix? !Part>
+        / Pl<Part+>)
+Digits <- [0-9] ('_'? [0-9])*
+HexNumber <- '0' [xX] Hex ('_'? Hex)*
+OctalNumber <- '0o' [0-7] ('_'? [0-7])*
+BinaryNumber <- '0' [bB] [01] ('_'? [01])*
+Power <- [eE] [-+]? Digits
+FloatSuffix <- '\''? ([fF] ('32' / '64')? / [dD]) !Part
+Suffix <- '\''? ([iI] ('8' / '16' / '32' / '64') / [uU] ('8' / '16' / '32' / '64')?) !Part / '\'' Name
+
+# "Other tokens": the brackets of pragmas; {..} is a brace, the operator .. and a brace.
+Bracket <- At<'{.' !'.' / '.}'>
+
+# "Operators" and "Unicode operators". A colon and a point alone are no operators, and *: is two tokens.
+Sign <- Pl<[.:] !OperatorSign> / Op<'*' &(':' !OperatorSign)> / Op<'..' / (!'.}' OperatorSign)+>
+OperatorSign <- [-=+*/<>@$~&%|!?^.:\\] / UnicodeOperator
+UnicodeOperator <- [∙∘×★☆⊗⊘⊙⊛⊠⊡∩∧⊓⟑⟇⩓⩔■□±⊕⊖⊞⊟∪∨⊔]

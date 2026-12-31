@@ -744,11 +744,17 @@ nim = "grammars/nim.hpeg"
 別名を付けるときは、同じファイルを指す行をもう一つ書きます。
 golem に色分けのある言語の名前を書くと、警告（G03446）を出し、golem の色分けを使います。
 
+Nim の文法は、golem をダウンロードして展開したフォルダの [code: share/golem/grammars/] に入っています。
+[code: nim.hpeg] をプロジェクトの [code: grammars/] に写し、上の行を [code: style.toml] に書くと、Nim のコードに色が付きます。
+写した文法は、golem を新しい版に替えたときに読めなくなることがあります。
+そのときは、エラー（G03447）が出るので、新しい版に入っている文法を写しなおしてください。
+
+ほかの言語の文法は、自分で書いて足せます。
 文法は、peg-hs の記法で書きます。
 次の文法は、[code: if] と [code: else] を予約語に、[code: #] から行末までを注釈にし、ほかの文字に色を付けません。
 
 ```
-%module Nim
+%module Small
 %import Kinds.hpeg
 
 Toks <- (Comment / Keyword / Word / Pl<.>)*

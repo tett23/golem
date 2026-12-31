@@ -1419,7 +1419,7 @@ golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ
 golem-evaluate は golem-emet に依存し、関数の要求を処理するハンドラを持ち、`.gm` が使う関数の表を golem-emet から作る（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 関数の表の型は golem-eval が持ち、golem-eval は golem-emet に依存しない。
 
-golem-driver は、リポジトリの根の `VERSION` を、golem-evaluate は `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Driver.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
+golem-evaluate は、リポジトリの根の `VERSION` と `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Evaluate.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 golem-layout は、分綴のパターンと例外のファイル（`data/hyphenation/` の `.pat.txt` と `.hyp.txt`）を、同じスクリプトが生成してコミットした言語ごとのモジュール（`Golem.Layout.Hyphenation.<言語>.Embedded`）で埋め込む（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 生成したモジュールが元のファイルとバイト単位で一致することは、golem-driver と golem-layout のテストと、CI の `build` ジョブが確かめる。
 golem のどのパッケージも、Template Haskell を使わない（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
@@ -5989,9 +5989,22 @@ nim = "grammars/nim.hpeg"
 | 文法に誤りがあるか、使えない機能を使った | G03447 | エラー | 文法のファイルの行と桁 |
 | 文法がコードを最後まで読めない | G04110 | 警告 | コードブロックの言語の名前 |
 
+G03447 のメッセージの終わりには、読めなかった golem の版と、golem と一緒に配られた文法なら同じ版のものに替えることを書く（[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
+
 G04110 は、G04109 と同じく `[code.colors]` に色を書いた本で、コードブロックごとに一つ出す。
 そのコードブロックは、全体を色なしで組む。
 Markdown の中のコードが読めないときは、その部分だけを色なしとし、警告は出さない。
+
+golem に同梱しない言語の文法は、リポジトリの `extensions/grammars/<名前>.hpeg` に置き、リリースのアーカイブの `share/golem/grammars/` で配る（[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)、「配布物」の節）。
+使う人は、ファイルをプロジェクトに写し、`[code.grammars]` に一行を書く。
+golem は、プロジェクトの外にある文法を読まない。
+今ある文法は `nim` の一つである。
+
+配る文法には版の番号を付けず、golem のタグを版とする。
+同じタグの golem と文法は、必ず組み合わせて使える。
+CI は、どの文法も同じコミットの golem で読み、`extensions/grammars/test/` の見本のコードの字句を確かめる。
+文法の初めには、ライセンス（MIT）、書いた人、もとにした公式の文書を、一行ずつコメントで書く。
+書き方と寄せ方は、`extensions/README.md` にある。
 
 文法のファイルは本の入力である。
 PDF のインスタンス ID の入力と `layout-map.json` の `inputs` に含め、LSP は、まだ無いものと誤りのあるものも監視して、変われば評価し直す。
@@ -15852,16 +15865,17 @@ HTML と EPUB を組むときも、絵を SVG にするためにフォントを�
 
 ### extensions の構成
 
-リポジトリの `extensions/` は、利用者が選んでプロジェクトに足す見本の Emet の関数とフィルタ、Rust で書いた見本のプラグインを、一か所にまとめて置く（[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+リポジトリの `extensions/` は、利用者が選んでプロジェクトに足す見本の Emet の関数とフィルタ、Rust で書いた見本のプラグイン、コードの色分けの文法を、一か所にまとめて置く（[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 見本は Golem に組み込まれていない。
 
 - 直下に、すべての Emet の見本（`.emet`）と、作った `.wasm`（`<名前>.wasm`）を置く。
+- 色分けの文法は `extensions/grammars/` に、そのテストの見本は `extensions/grammars/test/` に置く（「足した言語の色分け」の節、[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
 - Rust のプラグインのクレート、共有のクレート `ruby-common`、SDK の `golem-plugin-sdk` は、`extensions/<名前>/` のディレクトリに置く。Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh` と、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
 - ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。プラグインに入るクレートのライセンスの文書は `licenses/plugins/` にある（下の「見本のプラグイン」）。
 
 直下の Emet の見本は、下の三つの節の三つの関数と四つのフィルタ、くの字点の `kunoji.emet`、数、日付、奥付、文字の加工の関数（`numbers.emet`、`dates.emet`、`colophon.emet`、`text.emet`）である。
 後の四つのファイルの関数の例は、各ファイルの関数の前のコメントの `-- >>> ` の行にあり、golem-driver のテストが、例を組んだプレーンテキストを確かめる。
-見本の一覧、使い方、自分で関数やプラグインを作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
+見本の一覧、使い方、自分で関数、プラグイン、色分けの文法を作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
 
 ### extensions の関数
 
@@ -19666,7 +19680,7 @@ Golem のバージョンは、`X.Y.Z` か、プレリリースの識別子を付
 1.0.0 の後のバージョンの付け方と、1.0.0 から互換を守る範囲は、互換性の文書 [docs/compatibility.md](compatibility.md) にある（[docs/adr/0174](adr/0174-compatibility-promises-for-1-0.md)）。
 
 バージョンの正本は、リポジトリの根の `VERSION` である。
-golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれを埋め込む。
+golem-evaluate の `Golem.Evaluate.Version` が、コンパイルの時点にこれを埋め込む。
 全パッケージの cabal ファイルの `version` は、`VERSION` から識別子を除いた `X.Y.Z` と同じにする。
 `scripts/release/check-version.sh` が、この一致と、タグと `VERSION` の一致を検査する。
 
@@ -19680,8 +19694,10 @@ golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれ�
 - 静的にリンクしたものと同梱したデータのライセンスの文書 `THIRD_PARTY_LICENSES/`
 - ビルドの情報 `BUILDINFO`
 - エディタ向けの構文の定義 `share/golem/editors/`
+- golem に同梱しない言語の色分けの文法 `share/golem/grammars/`
 
 `share/golem/editors/` には、`tools/editors/` の `README.md`、`textmate/` の二つの文法、二つの tree-sitter の文法の `grammar.js`、`tree-sitter.json`、`src/`、`queries/` を写す（「エディタ向けの構文の定義」の節、[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+`share/golem/grammars/` には、`extensions/grammars/` のすべての `.hpeg` と、golem の `LICENSE` を写す（「足した言語の色分け」の節、[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
 
 リリースには、三つのアーカイブのほかに、次のファイルを添える。
 

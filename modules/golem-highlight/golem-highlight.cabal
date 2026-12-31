@@ -204,3 +204,21 @@ test-suite golem-highlight-second-test
   import:           warnings, tests
   type:             exitcode-stdio-1.0
   main-is:          SecondMain.hs
+
+-- The grammars of extensions/grammars/ (root ADR 0887). A suite of its own:
+-- the two above are near the limit of a suite.
+test-suite golem-highlight-extensions-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          ExtensionsMain.hs
+  build-depends:
+    , base
+    , bytestring       >=0.11 && <0.13
+    , directory        >=1.3  && <1.4
+    , filepath         >=1.4  && <1.6
+    , golem-highlight
+    , tasty            >=1.4  && <1.6
+    , tasty-hunit      >=0.10 && <0.11
+    , text
+  default-language: GHC2021
