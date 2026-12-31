@@ -97,6 +97,28 @@ withFunctionsOf chapterText act = withSystemTempDirectory "golem-lsp-functions" 
   ws <- openWorkspace tmp
   act tmp ws
 
+twoFilesChapter :: Text
+twoFilesChapter = "@import fn/use.emet * as use\n@import fn/dep.emet * as dep\n\n@use.rule\n\n[= dep.base() + use.cost()]\n"
+
+-- | A project whose two .emet are both used by the chapter, one importing the other, with their texts.
+withTwoFiles :: (Workspace -> Text -> Text -> IO a) -> IO a
+withTwoFiles act = withSystemTempDirectory "golem-lsp-two-files" $ \tmp0 -> do
+  tmp <- canonicalizePath tmp0
+  let use = "import \"dep.emet\"\nimport \"third.emet\"\n\n@block\npub rule :: Blocks\nrule = block::paragraph (inline::text \"-\")\n\npub cost :: Nat\ncost = base\n\npub local :: Nat -> Nat\nlocal cost = cost + third\n"
+      dep = "pub base :: Nat\nbase = 1\n\npub spare :: Nat\nspare = 2\n"
+      files =
+        [ ("manifest.toml", manifestToml testManifest {tmChapters = ["a.gm"]}),
+          ("a.gm", twoFilesChapter),
+          ("fn/use.emet", use),
+          ("fn/dep.emet", dep),
+          ("fn/third.emet", "pub third :: Nat\nthird = 3\n")
+        ]
+  forM_ files $ \(p, text) -> createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 text)
+  ws <- openWorkspace tmp
+  codesOf ws "fn/use.emet" @?= []
+  codesOf ws "a.gm" @?= []
+  act ws use dep
+
 -- | The offset of a needle in a text, and a number of bytes further.
 offsetIn :: Text -> Text -> Int -> Int
 offsetIn text needle k = BS.length (TE.encodeUtf8 (fst (T.breakOn needle text))) + k
@@ -163,6 +185,15 @@ functionsLspTests =
           -- each call in a.gm of the .emet that could not be loaded is G02279 (root ADR 0461)
           codesOf ws'' "a.gm" @?= ["G02279", "G02279", "G02279"]
           assertBool "an error in the .emet" (not (null (codesOf ws'' "fn/book.emet"))),
+      testCase "root ADR 0754, ADR 0733 I3: an error in a .emet of the project gives that error once, and none in the lines without it" $
+        withTwoFiles $ \ws use dep -> do
+          let broken = use <> "\nbad :: Nat\nbad = \"x\"\n"
+              places w path = [(c, spanStart (diagSpan d)) | d <- fromMaybe [] (Map.lookup path (diagnosticsFor w)), diagSeverity d == Error, let DiagnosticCode c = diagCode d]
+          ws1 <- updateFile ws "fn/use.emet" broken
+          places ws1 "fn/use.emet" @?= [("emet/E02101", offsetIn broken "bad = \"x\"" 6)]
+          -- the file that two others of the project reach
+          ws2 <- updateFile ws "fn/dep.emet" (dep <> "\nbad :: Nat\nbad = \"x\"\n")
+          map fst (places ws2 "fn/dep.emet") @?= ["emet/E02101"],
       testCase "formatting of a .emet" $
         withFunctions $ \_ ws -> do
           ws' <- updateFile ws "fn/lib.emet" (libEmet <> "\n\n\n")
