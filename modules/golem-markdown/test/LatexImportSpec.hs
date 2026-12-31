@@ -1,5 +1,6 @@
 -- the fuzzing imports each input twice, which these would make one import
-{-# OPTIONS_GHC -fno-cse -fno-full-laziness #-}
+-- and without the last flag GHC 9.10 makes wrong code of a length (GHC issue 27886)
+{-# OPTIONS_GHC -fno-cse -fno-full-laziness -fno-float-in #-}
 
 {- | golem import latex on the commands of theses (root ADR 0835): the
 inputs of the table of the ADR, the 19 examples of the research note, and
