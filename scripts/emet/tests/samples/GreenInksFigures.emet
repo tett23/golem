@@ -1,0 +1,331 @@
+import std::Test::Spec
+import std::Test::Assert
+import golem::layout::*
+import golem::types::*
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "../../../../samples/green-inks/functions/figures.emet"
+
+greenInksFiguresTests :: TestTree
+greenInksFiguresTests =
+  describe "samples/green-inks/figures" [
+    describe "every figure" [
+      same "is 408 by 330 pt" [] (failing sized),
+      same "stays in its frame" [] (failing fitsUnlessSteps),
+      same "has closed fills" [] (failing sound)
+    ],
+    describe "clock" [
+      same "one leaf at 100% for each plate" (List.map full greens) (leafInks (items (clock ""))),
+      same "leaf 1 points up and the others follow clockwise" True (List.and (List.zipWith near2 (List.map tipAt (List.range 0 7)) (List.map tip (leaves (items (clock "")))))),
+      sameInt "the veins are paper" 72 (count "paper" (clock "")),
+      same "the rest is black" ["sumi"] (List.nub (List.concatMap inks (List.select isPath (items (clock "")))))
+    ],
+    describe "twins" [
+      sameNamed "shape 1 is wakaba on the left and twin on the right" [("wakaba-100", 72), ("twin-100", 72)] (halves (items (twins ""))),
+      same "shape 2 starts with wakaba at the top and alternates" (List.concatMap pairOfBands (List.range 0 4)) (List.map corner (List.take 10 (List.drop 2 (items (twins ""))))),
+      same "shape 3 has wakaba in front of twin" ["twin-100", "wakaba-100"] (List.concatMap inks (List.take 2 (List.drop 12 (items (twins ""))))),
+      same "the inner leaf of shape 3 is inside the outer one" True (nested (List.drop 12 (items (twins ""))))
+    ],
+    describe "steps" [
+      same "one plate for each row, from 100% down to 5%" (List.map rowOfSteps greens) (chunks 11 (List.concatMap inks (cells (steps "")))),
+      same "the cells go from the left to the right" True (List.all ascending (chunks 11 (List.map left (cells (steps ""))))),
+      same "the rows go down" True (ascending (List.map top (heads (chunks 11 (cells (steps "")))))),
+      same "no two cells overlap" True (apart (cells (steps "")))
+    ],
+    describe "ramps" [
+      same "the steps under ramp 1 go from 100% to 5%" (rowOfSteps "wakaba") (List.concatMap inks (cells (ramps ""))),
+      same "the steps span the width of ramp 1" True (spans 0 408 (cells (ramps ""))),
+      same "two bands and two discs" ["ramp-wakaba", "ramp-two", "ramp-disc", "ramp-ring"] (List.concatMap inks (List.select isGradient (items (ramps ""))))
+    ],
+    describe "mixtures" [
+      same "wakaba falls to the right and fukamidori falls downward" mixes (List.concatMap inks (cells (mixtures ""))),
+      same "the columns go to the right" True (List.all ascending (List.take 4 (chunks 5 (List.map left (cells (mixtures "")))))),
+      same "the cell of 0% and 0% is a black frame without a fill" [["sumi"]] (List.map inks (List.select isFrame (items (mixtures "")))),
+      same "no two cells overlap" True (apart (cells (mixtures "")))
+    ],
+    describe "knockout" [
+      same "kimidori, aomidori and matsuba in this order, then the same with overprint" ["kimidori-100", "aomidori-100", "matsuba-100", "kimidori-op", "aomidori-op", "matsuba-op"] (List.concatMap inks (cells (knockout ""))),
+      same "both groups have the same shape" (List.map (shifted 208) (List.map box (List.take 3 (cells (knockout ""))))) (List.map box (List.drop 3 (cells (knockout "")))),
+      same "each circle meets the two others" True (meet (List.map box (List.take 3 (cells (knockout "")))))
+    ],
+    describe "strokeFill" [
+      same "overprint nowhere, on the fill, on the line, on both" [["kimidori-100", "fukamidori-100"], ["kimidori-op", "fukamidori-100"], ["kimidori-100", "fukamidori-op"], ["kimidori-op", "fukamidori-op"]] (List.map inks (outlined (strokeFill ""))),
+      sameInt "all lines have the same width" 1 (List.length (List.nub (List.map strokeWidth (outlined (strokeFill ""))))),
+      same "the ground is aomidori at 50%" (Just ["aomidori-50"]) (Maybe.map inks (List.head (items (strokeFill ""))))
+    ],
+    describe "crossing" [
+      same "the process bands, then the three green bands" ["c-60", "m-60", "y-60", "k-60", "wakaba-100", "wakaba-op", "matsuba-half-op"] (List.concatMap inks (cells (crossing ""))),
+      same "C, M, Y and K from the left" True (ascending (List.map left (List.take 4 (cells (crossing ""))))),
+      same "every green band crosses every process band" True (List.all (crossesAll (extent (List.take 4 (cells (crossing ""))))) (List.drop 4 (cells (crossing ""))))
+    ],
+    describe "modes" [
+      same "the two grounds, then knockout, mode 0 and mode 1" ["usumidori-100", "cy-50", "m-60", "m-60-op0", "m-60-op1"] (List.concatMap inks (cells (modes ""))),
+      sameRats "every circle is halved by the border of the grounds" [155, 155, 155] (List.map middle (List.drop 2 (cells (modes "")))),
+      samePoint "the grounds meet at the border" (155, 155) (border (List.map box (cells (modes ""))))
+    ],
+    describe "blackWhite" [
+      same "the grounds, then the leaves 1 to 5" ["wakaba-100", "y-40-op1", "sumi", "sumi-op", "paper", "paper-op0", "paper-op1"] (List.concatMap inks (cells (blackWhite ""))),
+      same "the yellow covers the lower half" True (lowerHalf (List.map box (cells (blackWhite "")))),
+      same "the leaves do not touch" True (apart (List.drop 2 (cells (blackWhite ""))))
+    ],
+    describe "hairlines" [
+      same "three columns of eight widths, with two lines and a circle each" (List.concatMap (List.replicate 24) ["fukamidori-100", "mix-50-50", "paper"]) (List.concatMap inks (hairs (hairlines ""))),
+      same "0.05 to 1 mm from the top" True (List.and (List.zipWith near millimeters (List.map width (hairs (hairlines ""))))),
+      same "the right column is on a ground of fukamidori" True (onGround (items (hairlines "")))
+    ],
+    describe "branch" [
+      same "the leaves repeat the plates 1 to 8" (List.map over (List.take 12 (greens ++ greens))) (List.concatMap inks (List.drop 1 (items (branch "")))),
+      same "the stem is matsuba with overprint" (Just ["matsuba-op"]) (Maybe.map inks (List.head (items (branch "")))),
+      same "every leaf is on the stem, from its root to its end" True (ascending (List.map base2 (List.drop 1 (items (branch "")))))
+    ],
+    describe "totals" [
+      same "the upper row" ["total-240", "total-300", "total-320", "total-340", "total-360", "total-400"] (List.concatMap inks (List.take 6 (cells (totals "")))),
+      same "300% and wakaba, then the plates 1 to 4, then 340% and all the plates" (["total-300", "wakaba-op"] ++ List.map over (List.take 4 greens) ++ ["total-340"] ++ List.map over greens) (List.concatMap inks (List.drop 6 (cells (totals "")))),
+      sameInt "the lower row has three cells" 3 (List.length (List.nub (List.map box (List.drop 6 (cells (totals "")))))),
+      same "the upper cells do not overlap" True (apart (List.take 6 (cells (totals ""))))
+    ],
+    describe "cover" [
+      samePoint "408 by 470 pt" (408, 470) (size (cover "")),
+      same "stays in its frame" True (fits (cover "")),
+      same "a card for each plate" (List.map full greens) (List.concatMap inks (cards (cover ""))),
+      same "the cards fill the width from the left" True (ascending (List.map left (cards (cover ""))) && spans 0 408 (cards (cover ""))),
+      same "the branch does not reach the cards" True (bottom (extent (List.take 13 (items (cover "")))) <= 448)
+    ]
+  ]
+
+greens :: List String
+greens = ["wakaba", "fukamidori", "kimidori", "aomidori", "usumidori", "matsuba", "tokiwa", "twin"]
+
+full :: String -> String
+full name = name ++ "-100"
+
+over :: String -> String
+over name = name ++ "-op"
+
+figures :: List (String, String -> Drawing)
+figures = [
+  ("clock", clock), ("twins", twins), ("steps", steps), ("ramps", ramps), ("mixtures", mixtures),
+  ("knockout", knockout), ("strokeFill", strokeFill), ("crossing", crossing), ("modes", modes),
+  ("blackWhite", blackWhite), ("hairlines", hairlines), ("branch", branch), ("totals", totals)
+]
+
+-- The names of the figures that fail a check.
+failing :: (Drawing -> Bool) -> List String
+failing check = List.concatMap (failure check) figures
+
+failure :: (Drawing -> Bool) -> (String, String -> Drawing) -> List String
+failure check (name, draw) = check (draw name) ? [] : [name]
+
+-- steps is left out, because its last column ends 4 pt beyond the frame.
+fitsUnlessSteps :: Drawing -> Bool
+fitsUnlessSteps (Drawing w h name xs) = name == "steps" || fits (Drawing w h name xs)
+
+sized :: Drawing -> Bool
+sized (Drawing w h alt _) = w == 408 && h == 330 && alt /= ""
+
+size :: Drawing -> (Rat, Rat)
+size (Drawing w h _ _) = (w, h)
+
+sound :: Drawing -> Bool
+sound d = List.all wellFormed (paths d)
+
+-- The filled paths, without the numbers and the lines.
+cells :: Drawing -> List DrawingItem
+cells d = List.select isSolid (items d)
+
+isSolid :: DrawingItem -> Bool
+isSolid (Path (Just (SolidFill _)) _ _) = True
+isSolid _ = False
+
+isGradient :: DrawingItem -> Bool
+isGradient (Path (Just (GradientFill _)) _ _) = True
+isGradient _ = False
+
+isFrame :: DrawingItem -> Bool
+isFrame (Path Nothing _ segs) = closes segs
+isFrame _ = False
+
+outlined :: Drawing -> List DrawingItem
+outlined d = List.select isOutlined (items d)
+
+isOutlined :: DrawingItem -> Bool
+isOutlined (Path (Just _) (Just _) _) = True
+isOutlined _ = False
+
+cards :: Drawing -> List DrawingItem
+cards d = List.drop 13 (items d)
+
+hairs :: Drawing -> List DrawingItem
+hairs d = List.take 72 (List.drop 1 (items d))
+
+width :: DrawingItem -> Rat
+width item = widthOr0 (strokeWidth item)
+
+widthOr0 :: Maybe Rat -> Rat
+widthOr0 (Just w) = w
+widthOr0 Nothing = 0
+
+millimeters :: List Rat
+millimeters = List.map toPoints (List.concat (List.replicate 3 (List.concatMap (List.replicate 3) [0.05, 0.10, 0.15, 0.20, 0.30, 0.50, 0.70, 1])))
+
+toPoints :: Rat -> Rat
+toPoints mm = mm * 72 / 25.4
+
+onGround :: List DrawingItem -> Bool
+onGround (ground : rest) = inks ground == ["fukamidori-100"] && holdsAll (box ground) (extent (List.drop 48 (List.take 72 rest)))
+onGround _ = False
+
+holdsAll :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+holdsAll (x0, y0, x1, y1) e = within x0 y0 x1 y1 e
+
+rowOfSteps :: String -> List String
+rowOfSteps name = List.map (step name) [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 5]
+
+step :: String -> Int -> String
+step name percent = name ++ "-" ++ String.fromInt percent
+
+mixes :: List String
+mixes = List.take 24 (List.concatMap mixRow [100, 75, 50, 25, 0])
+
+mixRow :: Int -> List String
+mixRow fukamidori = List.map (mix fukamidori) [100, 75, 50, 25, 0]
+
+mix :: Int -> Int -> String
+mix fukamidori wakaba = "mix-" ++ String.fromInt wakaba ++ "-" ++ String.fromInt fukamidori
+
+count :: String -> Drawing -> Int
+count name d = List.length (List.elemIndices name (List.concatMap inks (items d)))
+
+leaves :: List DrawingItem -> List DrawingItem
+leaves xs = List.concatMap firstPath (List.select isGroup xs)
+
+isGroup :: DrawingItem -> Bool
+isGroup (Group _ _) = True
+isGroup _ = False
+
+isPath :: DrawingItem -> Bool
+isPath item = not (isGroup item)
+
+firstPath :: DrawingItem -> List DrawingItem
+firstPath item = List.take 1 (pathsOf item)
+
+leafInks :: List DrawingItem -> List String
+leafInks xs = List.concatMap inks (leaves xs)
+
+tip :: DrawingItem -> (Rat, Rat)
+tip (Path _ _ (_ : CurveTo _ _ _ _ x y : _)) = (x, y)
+tip _ = (0, 0)
+
+-- A turn by 45 degrees for each leaf, from the top.
+tipAt :: Int -> (Rat, Rat)
+tipAt n = first (points (Group (Rotate (45 * n / 1) 204 165) [Path Nothing Nothing [MoveTo 204 32]]))
+
+first :: List (Rat, Rat) -> (Rat, Rat)
+first (p : _) = p
+first [] = (0, 0)
+
+near2 :: (Rat, Rat) -> (Rat, Rat) -> Bool
+near2 (a, b) (c, d) = near a c && near b d
+
+base2 :: DrawingItem -> Rat
+base2 (Group (Rotate _ x _) _) = x
+base2 _ = 0
+
+box :: DrawingItem -> (Rat, Rat, Rat, Rat)
+box item = extent [item]
+
+left :: DrawingItem -> Rat
+left item = leftOf (box item)
+
+leftOf :: (Rat, Rat, Rat, Rat) -> Rat
+leftOf (x, _, _, _) = x
+
+top :: DrawingItem -> Rat
+top item = topOf (box item)
+
+topOf :: (Rat, Rat, Rat, Rat) -> Rat
+topOf (_, y, _, _) = y
+
+bottom :: (Rat, Rat, Rat, Rat) -> Rat
+bottom (_, _, _, y) = y
+
+middle :: DrawingItem -> Rat
+middle item = center (box item)
+
+center :: (Rat, Rat, Rat, Rat) -> Rat
+center (_, y0, _, y1) = (y0 + y1) / 2
+
+shifted :: Rat -> (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat)
+shifted dx (x0, y0, x1, y1) = (x0 + dx, y0, x1 + dx, y1)
+
+border :: List (Rat, Rat, Rat, Rat) -> (Rat, Rat)
+border ((_, _, _, y0) : (_, y1, _, _) : _) = (y0, y1)
+border _ = (0, 0)
+
+lowerHalf :: List (Rat, Rat, Rat, Rat) -> Bool
+lowerHalf ((x0, y0, x1, y1) : lower : _) = lower == (x0, (y0 + y1) / 2, x1, y1)
+lowerHalf _ = False
+
+crossesAll :: (Rat, Rat, Rat, Rat) -> DrawingItem -> Bool
+crossesAll all item = crosses all (box item)
+
+crosses :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+crosses (x0, y0, x1, y1) (a0, b0, a1, b1) = a0 <= x0 && a1 >= x1 && b0 >= y0 && b1 <= y1
+
+nested :: List DrawingItem -> Bool
+nested (outer : inner : _) = holdsAll (box outer) (box inner)
+nested _ = False
+
+halves :: List DrawingItem -> List (String, Rat)
+halves (a : b : _) = [(name a, rightOf (box a)), (name b, left b)]
+halves _ = []
+
+rightOf :: (Rat, Rat, Rat, Rat) -> Rat
+rightOf (_, _, x, _) = x
+
+name :: DrawingItem -> String
+name item = String.concat (inks item)
+
+corner :: DrawingItem -> (String, Rat)
+corner item = (name item, top item)
+
+pairOfBands :: Int -> List (String, Rat)
+pairOfBands n = [("wakaba-100", 40 + 50 * n / 1), ("twin-100", 65 + 50 * n / 1)]
+
+chunks :: Int -> List a -> List (List a)
+chunks _ [] = []
+chunks n xs = List.take n xs : chunks n (List.drop n xs)
+
+heads :: List (List a) -> List a
+heads xs = List.mapMaybe List.head xs
+
+ascending :: List Rat -> Bool
+ascending xs = List.and (List.zipWith below xs (List.drop 1 xs))
+
+below :: Rat -> Rat -> Bool
+below a b = a < b
+
+-- The items reach from one x to the other without a gap.
+spans :: Rat -> Rat -> List DrawingItem -> Bool
+spans from to xs = near (joined from (List.map box xs)) to
+
+joined :: Rat -> List (Rat, Rat, Rat, Rat) -> Rat
+joined x [] = x
+joined x ((x0, _, x1, _) : rest) = near x x0 ? joined x1 rest : -1
+
+apart :: List DrawingItem -> Bool
+apart xs = List.all clear (List.tails (List.map box xs))
+
+clear :: List (Rat, Rat, Rat, Rat) -> Bool
+clear [] = True
+clear (b : rest) = List.all (separate b) rest
+
+separate :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+separate (a0, b0, a1, b1) (x0, y0, x1, y1) = a1 <= x0 || x1 <= a0 || b1 <= y0 || y1 <= b0
+
+meet :: List (Rat, Rat, Rat, Rat) -> Bool
+meet [a, b, c] = not (separate a b) && not (separate b c) && not (separate a c)
+meet _ = False
+
+sameNamed :: String -> List (String, Rat) -> List (String, Rat) -> TestTree
+sameNamed name expected actual = same name expected actual

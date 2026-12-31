@@ -1,0 +1,47 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+
+seriesTests :: TestTree
+seriesTests =
+  describe "samples/emet-generative-art/series" [
+    describe "every plate" (List.concatMap tenPages (List.range 0 7)),
+    describe "the pages 21 to 30" [
+      everyPlate "draw black lines on white" blackOnWhite (List.take 10 seriesPlates),
+      everyPlate "have a placed line of 0.001 pt more for each page" hasItsWidth (List.take 10 seriesPlates)
+    ]
+  ]
+
+-- Ten pages for each test, so that no test runs for long.
+tenPages :: Int -> List TestTree
+tenPages n = checks (String.fromInt (21 + 10 * n)) (List.take 10 (List.drop (10 * n) seriesPlates))
+
+checks :: String -> List Plate -> List TestTree
+checks from plates = [
+  everyPlate ("stays inside the plate, from page " ++ from) (fitsAt 571) plates,
+  everyPlate ("starts every path with a move and closes every fill, from page " ++ from) (wellFormedAt 571) plates,
+  everyPlate ("is 172 mm wide, on a ground that covers it, from page " ++ from) grounded plates,
+  everyPlate ("differs for the next seed, from page " ++ from) (changes 571 572) plates,
+  everyPlate ("differs for the first and the last seed, from page " ++ from) (changes 0 999982) plates
+]
+
+blackOnWhite :: Plate -> Bool
+blackOnWhite plate = ground (drawn 571 plate) == ["ink-ffffff"] && List.nub (List.concatMap inks (figure (drawn 571 plate))) == ["ink-000000"]
+
+hasItsWidth :: Plate -> Bool
+hasItsWidth (page, draw) = widths (draw 571 "") == expectedWidths page
+
+-- Page 22 also has two reference strokes.
+expectedWidths :: Int -> List Rat
+expectedWidths page = page == 22 ? [0.002, 0.2, 1] : [(page - 20) / 1000]
+
+-- The widths of the lines on the page, without the marks at the corners.
+widths :: Drawing -> List Rat
+widths d = List.sort (List.nub (List.select isNoMark (List.mapMaybe strokeWidth (paths d))))
+
+isNoMark :: Rat -> Bool
+isNoMark width = width /= 0.4 * 516 / 635

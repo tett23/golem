@@ -1,0 +1,378 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+import "../../../../samples/emet-generative-art/functions/experiments.emet"
+
+experimentsTests :: TestTree
+experimentsTests =
+  describe "samples/emet-generative-art/experiments" [
+    describe "lines of a finished width" [
+      same "each function has its own width" [0.006, 0.007, 0.008, 0.009, 0.010] (List.map finished [moireFences 571, caustic 571, switchbacks 571, parabolaNet 571, splitShell 571])
+    ],
+    describe "moireFences" [
+      sameInt "the lines start on one edge" 1 (List.length (List.nub (List.map startHeight (moireFences 571)))),
+      same "every second line is upright" True (List.all isVertical (evens (moireFences 571)))
+    ],
+    describe "switchbacks" [
+      noSeed "every turn is a right angle" (some (turnsSlanted) switchbacks) someSeeds
+    ],
+    describe "splitShell" [
+      noSeed "the two halves are mirror images" (some isLopsided splitShell) someSeeds
+    ],
+    describe "tidalWindows" [
+      sameInt "16 panels of five waves" 80 (count (tidalWindows 571)),
+      noSeed "the panels do not touch" panelsTouch someSeeds
+    ],
+    describe "rainShadows" [
+      noSeed "every shadow ends to the right of its drop and below it" (some shadowGoesBack rainShadows) someSeeds
+    ],
+    describe "orbitalCrossfeed" [
+      noSeed "every cable joins two sensors that lie across the plate" cableMisses someSeeds
+    ],
+    describe "eclipseSteps" [
+      sameInt "twelve stages" 12 (count (eclipseSteps 571)),
+      noSeed "in no stage does the moving disc cover the lit one" (some isTotal eclipseSteps) someSeeds
+    ],
+    describe "lunarDial" [
+      noSeed "the ticks and the markers stay inside the dial" dialLeft someSeeds
+    ],
+    describe "brokenOrbit" [
+      sameInts "five families, whose arcs start 72 degrees apart" [0, 72, 144, 216, 288] (offsets (List.concatMap turnsIn (List.take 5 (brokenOrbit 571))))
+    ],
+    describe "paperStair" [
+      same "three faces in three inks for each step" True (List.all hasThreeFaces (paperStair 571)),
+      noSeed "every step is to the right of the one before, and above it" stairFalls someSeeds
+    ],
+    describe "fanHinges" [
+      sameInt "groups of four blades about a hinge" 12 (List.length (List.nub (List.map hinge (fanHinges 571))))
+    ],
+    describe "linkedRibbons" [
+      same "two ribbons share each cell" True (List.all hasTwoRibbons (linkedRibbons 571))
+    ],
+    describe "knotLedger" [
+      same "every curve is closed" True (List.all isClosed (List.concatMap pathsOf (knotLedger 571)))
+    ],
+    describe "spacedPickets" [
+      noSeed "the bars leave gaps" (touchesIn spacedPickets) [571, 0, 999982]
+    ],
+    describe "particleFront" [
+      noSeed "circles before the front and squares behind it, for every seed" lacksOneKind [571, 999982],
+      noSeed "the first point is a circle and the last one a square" frontReversed someSeeds
+    ],
+    describe "seedSpiral" [
+      same "every seed is farther out than the one before" True (ascending (List.map reach (seedSpiral 571)))
+    ],
+    describe "pairedSpores" [
+      noSeed "a segment connects two dots of different inks" (some isLoose pairedSpores) [571, 999982]
+    ],
+    describe "seedRings" [
+      sameInt "eight orbits" 8 (List.length (List.nub (List.map reach (seedRings 571))))
+    ],
+    describe "dominoWalls" [
+      noSeed "every bar is inside its domino" (some barLeaves dominoWalls) someSeeds,
+      noSeed "the dominoes do not overlap" (touchesIn dominoWalls) [571, 0, 999982]
+    ],
+    describe "isometricPavers" [
+      noSeed "the lit plane has a corner in the center of the paver and stays inside it" (some isUnlit isometricPavers) someSeeds
+    ],
+    describe "radialKeystones" [
+      sameInt "four courses of thirteen" 52 (count (radialKeystones 571)),
+      sameInt "each course has its own radius" 4 (List.length (List.nub (List.concatMap courseOf (radialKeystones 571))))
+    ],
+    describe "stacks" [
+      noSeed "every column stands on the lowest row without a gap" hasFloatingBlock someSeeds
+    ],
+    describe "tiledMirror" [
+      same "both directions occur" True (List.length (List.nub (List.map facing (tiledMirror 571))) == 2)
+    ],
+    describe "floatingSepals" [
+      same "every shape is closed" True (List.all isClosed (List.concatMap pathsOf (floatingSepals 571)))
+    ],
+    describe "stemFork" [
+      noSeed "the branches alternate between the left and the right" forksWrong someSeeds
+    ],
+    describe "plume" [
+      noSeed "the barbs go to opposite sides of the spine" barbsWrong someSeeds
+    ],
+    describe "germination" [
+      noSeed "the shoots stay above the seam and the roots below it" crossesSeam someSeeds
+    ],
+    describe "rosetteChain" [
+      noSeed "the rosettes alternate between two heights" chainFlat someSeeds
+    ],
+    describe "leafVeins" [
+      same "every vein starts at two sides of the midrib" True (List.all forksOnce (List.drop 1 (leafVeins 571)))
+    ],
+    describe "hingeCascade" [
+      noSeed "the joints descend with a growing step" cascadeSlows someSeeds
+    ],
+    describe "hingedAperture" [
+      noSeed "the two sides lean in opposite directions" leansAlike someSeeds
+    ]
+  ]
+
+-- Whether some item of a seed has a property.
+some :: (DrawingItem -> Bool) -> (Int -> List DrawingItem) -> Int -> Bool
+some check draw seed = List.any check (draw seed)
+
+finished :: List DrawingItem -> Rat
+finished xs = onlyOne (List.nub (List.mapMaybe strokeWidth (List.concatMap pathsOf xs)))
+
+onlyOne :: List Rat -> Rat
+onlyOne [width] = width * 516 / 635
+onlyOne _ = 0
+
+startHeight :: DrawingItem -> Rat
+startHeight item = second (begin item)
+
+second :: (Rat, Rat) -> Rat
+second (_, y) = y
+
+evens :: List a -> List a
+evens (a : _ : rest) = a : evens rest
+evens _ = []
+
+isVertical :: DrawingItem -> Bool
+isVertical item = sameX (begin item) (finish item)
+
+sameX :: (Rat, Rat) -> (Rat, Rat) -> Bool
+sameX (a, _) (x, _) = a == x
+
+turnsSlanted :: DrawingItem -> Bool
+turnsSlanted item = List.length (points item) /= 6 || List.or (List.zipWith slanted (points item) (List.drop 1 (points item)))
+
+slanted :: (Rat, Rat) -> (Rat, Rat) -> Bool
+slanted (a, b) (x, y) = a /= x && b /= y
+
+isLopsided :: DrawingItem -> Bool
+isLopsided item = List.map mirror (List.take 5 (points item)) /= List.drop 5 (points item)
+
+mirror :: (Rat, Rat) -> (Rat, Rat)
+mirror (x, y) = (600 - x, y)
+
+-- The five waves of a panel are 16 items apart.
+panelsTouch :: Int -> Bool
+panelsTouch seed = anyTouch (List.map (panel (tidalWindows seed)) (List.range 0 15))
+
+panel :: List DrawingItem -> Int -> (Rat, Rat, Rat, Rat)
+panel waves n = extent (List.concatMap (waveOf (List.drop n waves)) (List.range 0 4))
+
+waveOf :: List DrawingItem -> Int -> List DrawingItem
+waveOf waves layer = List.take 1 (List.drop (16 * layer) waves)
+
+anyTouch :: List (Rat, Rat, Rat, Rat) -> Bool
+anyTouch [] = False
+anyTouch (b : rest) = List.any (touching b) rest || anyTouch rest
+
+touching :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+touching (a0, b0, a1, b1) (x0, y0, x1, y1) = a1 > x0 && x1 > a0 && b1 > y0 && y1 > b0
+
+touchesIn :: (Int -> List DrawingItem) -> Int -> Bool
+touchesIn draw seed = anyTouch (List.map box (draw seed))
+
+box :: DrawingItem -> (Rat, Rat, Rat, Rat)
+box item = extent [item]
+
+shadowGoesBack :: DrawingItem -> Bool
+shadowGoesBack item = not (goesDownRight (List.concatMap ends (List.drop 1 (pathsOf item))))
+
+ends :: DrawingItem -> List (Rat, Rat)
+ends item = [begin item, finish item]
+
+goesDownRight :: List (Rat, Rat) -> Bool
+goesDownRight [(x0, y0), (x1, y1)] = x1 > x0 && y1 > y0
+goesDownRight _ = False
+
+cableMisses :: Int -> Bool
+cableMisses seed = not (List.all (joins (sensors (orbitalCrossfeed seed))) (List.concatMap pathsOf (List.take 36 (orbitalCrossfeed seed))))
+
+sensors :: List DrawingItem -> List (Rat, Rat, Rat)
+sensors xs = List.map circleOf (List.drop 36 xs)
+
+joins :: List (Rat, Rat, Rat) -> DrawingItem -> Bool
+joins [upperLeft, upperRight, lowerLeft, lowerRight] cable =
+  inDisc upperLeft (begin cable) && inDisc lowerRight (finish cable) || inDisc upperRight (begin cable) && inDisc lowerLeft (finish cable)
+joins _ _ = False
+
+inDisc :: (Rat, Rat, Rat) -> (Rat, Rat) -> Bool
+inDisc (x, y, radius) p = apart2 (x, y) p <= radius * radius
+
+isTotal :: DrawingItem -> Bool
+isTotal item = sameCenter (List.map centerOf (pathsOf item))
+
+sameCenter :: List (Rat, Rat) -> Bool
+sameCenter [a, b] = a == b
+sameCenter _ = True
+
+dialLeft :: Int -> Bool
+dialLeft seed = not (List.all (inDisc (300, 345, 244)) (List.concatMap points (List.drop 1 (lunarDial seed))))
+
+turnsIn :: DrawingItem -> List Rat
+turnsIn (Group (Rotate angle _ _) _) = [angle]
+turnsIn _ = []
+
+offsets :: List Rat -> List Int
+offsets (a : rest) = List.map (from a) (a : rest)
+offsets [] = []
+
+from :: Rat -> Rat -> Int
+from a b = Ratio.round (b - a)
+
+hasThreeFaces :: DrawingItem -> Bool
+hasThreeFaces item = List.length (pathsOf item) == 3 && List.length (List.nub (inks item)) == 3
+
+hinge :: DrawingItem -> (Rat, Rat)
+hinge (Group (Translate x y) _) = (x, y)
+hinge _ = (0, 0)
+
+stairFalls :: Int -> Bool
+stairFalls seed = List.or (List.zipWith notUp (List.map hinge (paperStair seed)) (List.drop 1 (List.map hinge (paperStair seed))))
+
+notUp :: (Rat, Rat) -> (Rat, Rat) -> Bool
+notUp (x0, y0) (x1, y1) = x1 <= x0 || y1 >= y0
+
+hasTwoRibbons :: DrawingItem -> Bool
+hasTwoRibbons item = List.length (List.select isMove (List.concatMap segments (pathsOf item))) == 2
+
+isMove :: Segment -> Bool
+isMove (MoveTo _ _) = True
+isMove _ = False
+
+isClosed :: DrawingItem -> Bool
+isClosed item = closes (segments item) && begin item == finish item
+
+lacksOneKind :: Int -> Bool
+lacksOneKind seed = List.length (List.nub (List.map isLine (List.concatMap pathsOf (particleFront seed)))) /= 2
+
+frontReversed :: Int -> Bool
+frontReversed seed = List.map isLine (List.concatMap pathsOf (firstAndLast (particleFront seed))) /= [True, False]
+
+firstAndLast :: List DrawingItem -> List DrawingItem
+firstAndLast xs = List.take 1 xs ++ List.take 1 (List.reverse xs)
+
+-- The distance of a turned disc from the center, before the turn.
+reach :: DrawingItem -> Rat
+reach (Group _ [item]) = 345 - second (centerOf item)
+reach _ = 0
+
+ascending :: List Rat -> Bool
+ascending xs = List.and (List.zipWith below xs (List.drop 1 xs))
+
+below :: Rat -> Rat -> Bool
+below a b = a < b
+
+isLoose :: DrawingItem -> Bool
+isLoose item = not (connected (pathsOf item))
+
+connected :: List DrawingItem -> Bool
+connected [segment, a, b] = begin segment == centerOf a && finish segment == centerOf b && inks a /= inks b
+connected _ = False
+
+barLeaves :: DrawingItem -> Bool
+barLeaves item = leavesFirst (List.map box (pathsOf item))
+
+leavesFirst :: List (Rat, Rat, Rat, Rat) -> Bool
+leavesFirst [(x0, y0, x1, y1), inner] = not (within x0 y0 x1 y1 inner)
+leavesFirst _ = True
+
+isUnlit :: DrawingItem -> Bool
+isUnlit item = barLeaves item || not (hasCorner (List.map points (pathsOf item)))
+
+hasCorner :: List (List (Rat, Rat)) -> Bool
+hasCorner [(a, b) : _, lit] = List.elem (a + 25, b) lit
+hasCorner _ = False
+
+courseOf :: DrawingItem -> List Rat
+courseOf (Group _ [Group (Translate _ y) _]) = [y]
+courseOf _ = []
+
+hasFloatingBlock :: Int -> Bool
+hasFloatingBlock seed = List.any (floats (List.map box (stacks seed))) (List.map box (stacks seed))
+
+floats :: List (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+floats blocks (x, y, _, _) = y < 592 && not (List.any (startsAt x (y + 42)) blocks)
+
+startsAt :: Rat -> Rat -> (Rat, Rat, Rat, Rat) -> Bool
+startsAt x y (a, b, _, _) = a == x && b == y
+
+facing :: DrawingItem -> List Segment
+facing (Group _ xs) = List.concatMap segments xs
+facing _ = []
+
+forksWrong :: Int -> Bool
+forksWrong seed = List.any goesRight (evens (stemFork seed)) || not (List.all goesRight (evens (List.drop 1 (stemFork seed))))
+
+barbsWrong :: Int -> Bool
+barbsWrong seed = List.any goesRight (evens (plume seed)) || not (List.all goesRight (evens (List.drop 1 (plume seed))))
+
+goesRight :: DrawingItem -> Bool
+goesRight item = rightOf (begin item) (finish item)
+
+rightOf :: (Rat, Rat) -> (Rat, Rat) -> Bool
+rightOf (a, _) (x, _) = x > a
+
+crossesSeam :: Int -> Bool
+crossesSeam seed = not (List.all (isBelow 377) (List.take 14 (List.drop 2 (germination seed))) && List.all (isAbove 371) (List.drop 16 (germination seed)))
+
+isBelow :: Rat -> DrawingItem -> Bool
+isBelow seam item = startsBelow seam (box item)
+
+startsBelow :: Rat -> (Rat, Rat, Rat, Rat) -> Bool
+startsBelow seam (_, top, _, _) = top > seam
+
+isAbove :: Rat -> DrawingItem -> Bool
+isAbove seam item = endsAbove seam (box item)
+
+endsAbove :: Rat -> (Rat, Rat, Rat, Rat) -> Bool
+endsAbove seam (_, _, _, bottom) = bottom < seam
+
+chainFlat :: Int -> Bool
+chainFlat seed = not (alternating (List.map second (List.nub (List.map hinge (rosetteChain seed)))))
+
+alternating :: List Rat -> Bool
+alternating (a : b : rest) = a < b && (List.null rest || lower b rest && alternating rest)
+alternating rest = List.length rest < 2
+
+lower :: Rat -> List Rat -> Bool
+lower b (a : _) = a < b
+lower _ [] = True
+
+forksOnce :: DrawingItem -> Bool
+forksOnce item = List.length (List.nub (starts (segments item))) == 1 && List.length (starts (segments item)) == 2
+
+starts :: List Segment -> List (Rat, Rat)
+starts segs = List.concatMap startOf segs
+
+startOf :: Segment -> List (Rat, Rat)
+startOf (MoveTo x y) = [(x, y)]
+startOf _ = []
+
+-- The heights grow by more and more. Rounding to whole numbers can take 1 away.
+cascadeSlows :: Int -> Bool
+cascadeSlows seed = slows (List.map second (List.map hinge (hingeCascade seed)))
+
+slows :: List Rat -> Bool
+slows ys = List.or (List.zipWith3 slower ys (List.drop 1 ys) (List.drop 2 ys))
+
+slower :: Rat -> Rat -> Rat -> Bool
+slower a b c = b < a || c - b < b - a - 1
+
+leansAlike :: Int -> Bool
+leansAlike seed = List.length (List.select isPositive (List.concatMap leans (hingedAperture seed))) /= 48 || List.any wrongSide (hingedAperture seed)
+
+leans :: DrawingItem -> List Rat
+leans (Group _ xs) = List.concatMap turnsIn xs
+leans _ = []
+
+isPositive :: Rat -> Bool
+isPositive angle = angle > 0
+
+wrongSide :: DrawingItem -> Bool
+wrongSide item = isLeftSide (hinge item) /= List.all isPositive (leans item)
+
+isLeftSide :: (Rat, Rat) -> Bool
+isLeftSide (x, _) = x < 300

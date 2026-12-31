@@ -1,0 +1,74 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "../../../../samples/emet-generative-art/functions/noise.emet"
+
+noiseTests :: TestTree
+noiseTests =
+  describe "samples/emet-generative-art/noise" [
+    describe "knob" [
+      prop "stays from low to high" request knobInRange,
+      prop "is low when low is high" request knobOfOne,
+      same "reaches both ends" [-1, 0, 1] (List.sort (List.nub (List.map (knobOf (-1) 1) (List.range 0 60)))),
+      prop "two seeds do not share the numbers of a plate" twoSeeds seedsDiffer,
+      same "the first and the last seed" False (sequence 0 == sequence 999982)
+    ],
+    describe "mark" [
+      prop "stays from low to high" request markInRange,
+      same "the items of a plate have numbers of their own" True (List.length (List.nub (List.map (markOf 571) (List.range 0 99))) > 90),
+      prop "two seeds do not share the numbers of the items" twoSeeds marksDiffer
+    ],
+    describe "sense" [
+      same "is 1 or -1, and both occur" [-1, 1] (List.sort (List.nub (List.map (senseOf 31) (List.range 0 60))))
+    ]
+  ]
+
+-- A seed, a plate and channel, and a range.
+request :: Gen ((Int, Int), (Int, Int))
+request = tuple (tuple seeds (int (linear 10 1009))) (tuple (int (linear (-300) 300)) (int (linear 0 600)))
+
+seeds :: Gen Int
+seeds = int (linear 0 999982)
+
+knobInRange :: ((Int, Int), (Int, Int)) -> <Fail, Rand, Trace> Unit
+knobInRange ((seed, place), (low, size)) = inRange low (low + size) (knob seed (div place 10) (place % 10) low (low + size))
+
+knobOfOne :: ((Int, Int), (Int, Int)) -> <Fail, Rand, Trace> Unit
+knobOfOne ((seed, place), (low, _)) = shouldBe (knob seed (div place 10) (place % 10) low low) low
+
+markInRange :: ((Int, Int), (Int, Int)) -> <Fail, Rand, Trace> Unit
+markInRange ((seed, place), (low, size)) = inRange low (low + size) (mark seed (div place 10) (place % 10) size low (low + size))
+
+inRange :: Int -> Int -> Int -> <Fail, Rand, Trace> Unit
+inRange low high n = assertBool (String.fromInt n) (n >= low && n <= high)
+
+knobOf :: Int -> Int -> Int -> Int
+knobOf low high seed = knob seed 12 1 low high
+
+senseOf :: Int -> Int -> Int
+senseOf plateNumber seed = sense seed plateNumber 1
+
+markOf :: Int -> Int -> Int
+markOf seed n = mark seed 26 3 n 0 999982
+
+twoSeeds :: Gen (Int, Int)
+twoSeeds = filterGen different (tuple seeds seeds)
+
+different :: (Int, Int) -> Bool
+different (a, b) = a /= b
+
+sequence :: Int -> List Int
+sequence seed = List.map (channelOf seed) (List.range 1 4)
+
+channelOf :: Int -> Int -> Int
+channelOf seed channel = knob seed 26 channel 0 999982
+
+seedsDiffer :: (Int, Int) -> <Fail, Rand, Trace> Unit
+seedsDiffer (a, b) = shouldNotBe (sequence a) (sequence b)
+
+marksDiffer :: (Int, Int) -> <Fail, Rand, Trace> Unit
+marksDiffer (a, b) = shouldNotBe (List.map (markOf a) (List.range 0 3)) (List.map (markOf b) (List.range 0 3))

@@ -1,0 +1,130 @@
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop
+import golem::layout::*
+import golem::types::*
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "../../../../samples/green-inks/functions/shape.emet"
+
+greenInksShapeTests :: TestTree
+greenInksShapeTests =
+  describe "samples/green-inks/shape" [
+    describe "base" [
+      same "a name for each of the eight plates" ["wakaba", "fukamidori", "kimidori", "aomidori", "usumidori", "matsuba", "tokiwa", "twin"] (List.map base (List.range 1 8))
+    ],
+    describe "tint" [
+      same "the name and the percentage" "wakaba-100" (Symbol.name (tint "wakaba" 100)),
+      same "one digit" "twin-5" (Symbol.name (tint "twin" 5))
+    ],
+    describe "fill and draw" [
+      same "a fill has no line" (Path (Just (SolidFill (ink "sumi"))) Nothing (rect 0 0 1 1)) (fill (ink "sumi") (rect 0 0 1 1)),
+      same "a line has no fill" (Path Nothing (Just (Stroke (ink "sumi") 0.5)) (segment 0 0 1 1)) (draw (ink "sumi") 0.5 (segment 0 0 1 1))
+    ],
+    describe "outlines" [
+      sameBox "rect has its upper left corner at x y" (3, 4, 13, 24) (box (rect 3 4 10 20)),
+      sameBox "circle has its center at x y" (-2, -1, 8, 9) (box (circle 3 4 5)),
+      sameBox "a circle of radius 0 is a point" (3, 4, 3, 4) (box (circle 3 4 0)),
+      prop "every outline is closed" (tuple (int (linear 0 400)) (int (linear 0 400))) outlinesClose
+    ],
+    describe "leaf" [
+      samePoint "grows upward from its base by its length" (290, 40) (upright (box (leaf 72 290 120 250))),
+      same "ends at its tip" True (List.elem (72 / 1, 40 / 1) (outline (leaf 72 290 120 250))),
+      prop "is symmetric about its axis" (tuple (int (linear 0 400)) (int (linear 1 300))) leafIsSymmetric,
+      same "is the left half and the right half together" (List.sort (List.nub (outline (leaf 72 290 120 250)))) (List.sort (List.nub (outline (leftHalf 72 290 120 250) ++ outline (rightHalf 72 290 120 250)))),
+      sameRat "the left half does not pass the axis" 72 (rightmost (box (leftHalf 72 290 120 250))),
+      sameRat "the right half does not pass the axis" 72 (leftmost (box (rightHalf 72 290 120 250)))
+    ],
+    describe "veins" [
+      sameSides "a midrib and four side veins on each side" (1, 4, 4) (sides 50 (veins (ink "paper") 1.2 50 100 60 90)),
+      same "all start on the axis" True (List.all (startsAt 50) (veins (ink "paper") 1.2 50 100 60 90)),
+      same "all stay inside the leaf" True (inside (box (leaf 50 100 60 90)) (extent (veins (ink "paper") 0 50 100 60 90)))
+    ],
+    describe "turn" [
+      same "a positive angle turns clockwise" (True, True) (isAt 15 10 (turned 90))
+    ],
+    describe "number" [
+      sameBox "one digit is 0.6 wide and 1 high" (3, 4, 9, 14) (skeleton (number 10 3 4 8)),
+      sameBox "the advance of two digits is 0.85" (3, 4, 17.5, 14) (skeleton (number 10 3 4 88)),
+      sameBox "three digits" (3, 4, 26, 14) (skeleton (number 10 3 4 888)),
+      sameInts "the bars of the ten digits" [6, 2, 5, 5, 4, 5, 6, 3, 7, 6] (List.map barCount (List.range 0 9)),
+      sameInt "no two digits look the same" 10 (List.length (List.nub (List.map (number 10 0 0) (List.range 0 9)))),
+      same "zeros inside a number are written" (number 10 0 0 1 ++ number 10 8.5 0 0 ++ number 10 17 0 0) (number 10 0 0 100),
+      prop "the digits follow each other" (int (linear 10 99)) twoDigits
+    ],
+    describe "centred" [
+      sameBox "one digit" (47, 4, 53, 14) (skeleton (centred 10 50 4 8)),
+      sameBox "two digits" (42.75, 4, 57.25, 14) (skeleton (centred 10 50 4 88)),
+      sameBox "three digits" (38.5, 4, 61.5, 14) (skeleton (centred 10 50 4 888))
+    ]
+  ]
+
+outline :: List Segment -> List (Rat, Rat)
+outline segs = points (fill (ink "sumi") segs)
+
+box :: List Segment -> (Rat, Rat, Rat, Rat)
+box segs = extent [fill (ink "sumi") segs]
+
+upright :: (Rat, Rat, Rat, Rat) -> (Rat, Rat)
+upright (_, top, _, bottom) = (bottom, top)
+
+leftmost :: (Rat, Rat, Rat, Rat) -> Rat
+leftmost (x, _, _, _) = x
+
+rightmost :: (Rat, Rat, Rat, Rat) -> Rat
+rightmost (_, _, x, _) = x
+
+inside :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+inside (x0, y0, x1, y1) e = within x0 y0 x1 y1 e
+
+outlinesClose :: (Int, Int) -> <Fail, Rand, Trace> Unit
+outlinesClose (w, h) =
+  shouldBe [True, True, True, True, True] (List.map closes [rect 1 2 (r w) (r h), circle 1 2 (r w), leaf 1 2 (r w) (r h), leftHalf 1 2 (r w) (r h), rightHalf 1 2 (r w) (r h)])
+
+leafIsSymmetric :: (Int, Int) -> <Fail, Rand, Trace> Unit
+leafIsSymmetric (w, h) = mirrored (outline (leaf 0 0 (r w) (r h)))
+
+mirrored :: List (Rat, Rat) -> <Fail, Rand, Trace> Unit
+mirrored ps = shouldBe (List.sort (List.map flipped ps)) (List.sort ps)
+
+flipped :: (Rat, Rat) -> (Rat, Rat)
+flipped (x, y) = (0 - x, y)
+
+-- The numbers of lines that end on the axis, on its left and on its right.
+sides :: Rat -> List DrawingItem -> (Int, Int, Int)
+sides axis xs = (List.length (List.select (endsAt axis 0) xs), List.length (List.select (endsAt axis (-1)) xs), List.length (List.select (endsAt axis 1) xs))
+
+endsAt :: Rat -> Int -> DrawingItem -> Bool
+endsAt axis side (Path _ _ [MoveTo _ _, LineTo x _]) = side == (x < axis ? -1 : x > axis ? 1 : 0)
+endsAt _ _ _ = False
+
+startsAt :: Rat -> DrawingItem -> Bool
+startsAt axis (Path _ _ (MoveTo x _ : _)) = x == axis
+startsAt _ _ = False
+
+isAt :: Rat -> Rat -> (Rat, Rat) -> (Bool, Bool)
+isAt a b (x, y) = (near a x, near b y)
+
+-- Where a point 5 above the center goes.
+turned :: Rat -> (Rat, Rat)
+turned angle = first (points (turn angle 10 10 [draw (ink "sumi") 1 (segment 10 5 10 10)]))
+
+first :: List (Rat, Rat) -> (Rat, Rat)
+first (p : _) = p
+first [] = (0, 0)
+
+-- The extent of the digits without the width of their bars.
+skeleton :: List DrawingItem -> (Rat, Rat, Rat, Rat)
+skeleton xs = extent (List.map bare xs)
+
+bare :: DrawingItem -> DrawingItem
+bare item = Path Nothing Nothing (segments item)
+
+barCount :: Int -> Int
+barCount d = List.length (number 10 0 0 d)
+
+twoDigits :: Int -> <Fail, Rand, Trace> Unit
+twoDigits n = shouldBe (number 10 0 0 (div n 10) ++ number 10 8.5 0 (n % 10)) (number 10 0 0 n)
+
+sameSides :: String -> (Int, Int, Int) -> (Int, Int, Int) -> TestTree
+sameSides name expected actual = same name expected actual

@@ -1,0 +1,69 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+import "../../../../samples/emet-generative-art/functions/tide.emet"
+
+tideTests :: TestTree
+tideTests =
+  describe "samples/emet-generative-art/tide" [
+    sameInt "36 contours" 36 (count (contours 571)),
+    same "every contour is closed" True (List.all closesAt someSeeds),
+    noSeed "each contour is smaller than the one before" expands [571, 999982],
+    noSeed "the core drifts east" driftsWest [571, 999982],
+    same "the ground comes first and covers the plate" True (coversPlate (List.take 1 (tidal 571))),
+    noSeed "seeds a multiple of 997 apart" (sameAs 571) (List.map (after 571) (List.range 1 8)),
+    noSeed "seeds next to each other" sameAsNext (List.range 567 574)
+  ]
+
+contours :: Int -> List DrawingItem
+contours seed = List.select isContour (tidal seed)
+
+-- A contour has six curves. The rings of the sun have four.
+isContour :: DrawingItem -> Bool
+isContour (Path Nothing _ segs) = List.length (List.select isCurve segs) == 6
+isContour _ = False
+
+isCurve :: Segment -> Bool
+isCurve (CurveTo _ _ _ _ _ _) = True
+isCurve _ = False
+
+closesAt :: Int -> Bool
+closesAt seed = List.all isClosed (contours seed)
+
+isClosed :: DrawingItem -> Bool
+isClosed item = closes (segments item) && begin item == finish item
+
+expands :: Int -> Bool
+expands seed = List.or (List.zipWith notSmaller (List.map box (contours seed)) (List.drop 1 (List.map box (contours seed))))
+
+box :: DrawingItem -> (Rat, Rat, Rat, Rat)
+box item = extent [item]
+
+notSmaller :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+notSmaller (a0, b0, a1, b1) (x0, y0, x1, y1) = x1 - x0 >= a1 - a0 || y1 - y0 >= b1 - b0
+
+driftsWest :: Int -> Bool
+driftsWest seed = eastOf (List.reverse (contours seed)) <= eastOf (contours seed)
+
+eastOf :: List DrawingItem -> Rat
+eastOf (item : _) = middle (box item)
+eastOf [] = 0
+
+middle :: (Rat, Rat, Rat, Rat) -> Rat
+middle (x0, _, x1, _) = (x0 + x1) / 2
+
+coversPlate :: List DrawingItem -> Bool
+coversPlate xs = extent xs == (0 / 1, 0 / 1, 600 / 1, 690 / 1)
+
+after :: Int -> Int -> Int
+after seed n = seed + 997 * n
+
+sameAs :: Int -> Int -> Bool
+sameAs a b = tidal a == tidal b
+
+sameAsNext :: Int -> Bool
+sameAsNext seed = sameAs seed (seed + 1)
