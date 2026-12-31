@@ -1,6 +1,6 @@
 # ADR 0703: PoC の数式パーサーと評価器を本実装へ移す
 
-Status: superseded [{"part":"有効化、パーサーと評価器の境界のうち数式を識別する方法、不変条件の I1 と I2","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"replace"}]
+Status: superseded [{"part":"有効化、パーサーと評価器の境界のうち数式を識別する方法、不変条件の I1 と I2","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"replace"},{"part":"成功した式の定義を後の式に渡す規則、不変条件の I4","by":["docs/adr/0884-keep-math-definitions-in-their-formula.md"],"kind":"replace"}]
 
 ## 文脈
 
