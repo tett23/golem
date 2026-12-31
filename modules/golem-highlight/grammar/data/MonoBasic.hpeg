@@ -1,0 +1,161 @@
+%module MonoBasic
+%import Kinds.hpeg
+
+# Visual Basic .NET: the Visual Basic Language Specification, version 11, "Lexical grammar",
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/reference/language-specification/lexical-grammar
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- LineStart Tok*
+Tok <- Pl<'\n'> LineStart
+     / Pl<[ \t\r\u{A0}]+>
+     / Word
+     / Number
+     / String
+     / Comment
+     / Date
+     / Member
+     / Operator
+     / Pl<.>
+
+# "Preprocessing directives": a directive has its own line, with blanks allowed around the "#",
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/reference/language-specification/preprocessing-directives
+# The words of the condition or the text after the directive are read as usual.
+LineStart <- (Pl<[ \t]+>? Pp<'#' [ \t]* DirectiveWord !IdPart>)?
+DirectiveWord <- [Ee][Nn][Dd] [ \t]+ EndWord / PlainWord
+EndWord <- [Ee][Xx][Tt][Ee][Rr][Nn][Aa][Ll][Ss][Oo][Uu][Rr][Cc][Ee]
+         / [Ii][Ff]
+         / [Rr][Ee][Gg][Ii][Oo][Nn]
+PlainWord <- [Cc][Oo][Nn][Ss][Tt]
+           / [Ee] ([Ll][Ss][Ee][Ii][Ff] / [Ll][Ss][Ee] / [Nn][Dd]
+                 / [Xx][Tt][Ee][Rr][Nn][Aa][Ll][Cc][Hh][Ee][Cc][Kk][Ss][Uu][Mm]
+                 / [Xx][Tt][Ee][Rr][Nn][Aa][Ll][Ss][Oo][Uu][Rr][Cc][Ee])
+           / [Ii][Ff]
+           / [Rr][Ee][Gg][Ii][Oo][Nn]
+
+# "Identifiers": letters, digits and underscores, also outside ASCII; brackets make a name of a keyword.
+IdStart <- [A-Za-z_\u{AA}-\u{2017}\u{2020}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{AA}-\u{2017}\u{2020}-\u{10FFFF}]
+Name <- IdStart IdPart*
+
+# "Type Characters": the one after a name has no kind; "!" before a name is the separator.
+TypeCharacter <- [%&@#$] !["A-Za-z0-9_] / '!' !IdStart
+Word <- Remark
+      / (Cn<Value !IdPart> / Dt<Type !IdPart> / Kw<Keyword !IdPart> / Kw<Contextual> / Pl<Name>) Pl<TypeCharacter>?
+      / Pl<'[' Name ']'?>
+
+# After a point, a keyword is only the name of a member.
+Member <- Pl<'.' [ \t]* (Name / '[' Name ']'?)>
+
+# "Comments": from a single quote, also a curved one, or from REM, to the end of the line. Three single
+# quotes begin an XML comment, https://learn.microsoft.com/en-us/dotnet/visual-basic/programming-guide/program-structure/documenting-your-code-with-xml
+Comment <- Do<'\'\'\'' !'\'' (!'\n' .)*> / Co<['\u{2018}\u{2019}] (!'\n' .)*>
+Remark <- Co<[Rr][Ee][Mm] !IdPart (!'\n' .)*>
+
+# "Keywords", with those of the newer list of the language reference (NameOf, Out),
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/language-reference/keywords/
+Keyword <- [Aa] ([Dd][Dd][Hh][Aa][Nn][Dd][Ll][Ee][Rr] / [Dd][Dd][Rr][Ee][Ss][Ss][Oo][Ff] / [Ll][Ii][Aa][Ss]
+               / [Nn][Dd][Aa][Ll][Ss][Oo] / [Nn][Dd] / [Ss])
+         / [Bb] ([Yy][Rr][Ee][Ff] / [Yy][Vv][Aa][Ll])
+         / [Cc] ([Aa][Ll][Ll] / [Aa][Ss][Ee] / [Aa][Tt][Cc][Hh] / [Bb][Oo][Oo][Ll] / [Bb][Yy][Tt][Ee]
+               / [Cc][Hh][Aa][Rr] / [Dd][Aa][Tt][Ee] / [Dd][Bb][Ll] / [Dd][Ee][Cc] / [Ii][Nn][Tt] / [Ll][Aa][Ss][Ss]
+               / [Ll][Nn][Gg] / [Oo][Bb][Jj] / [Oo][Nn][Ss][Tt] / [Oo][Nn][Tt][Ii][Nn][Uu][Ee] / [Ss][Bb][Yy][Tt][Ee]
+               / [Ss][Hh][Oo][Rr][Tt] / [Ss][Nn][Gg] / [Ss][Tt][Rr] / [Tt][Yy][Pp][Ee] / [Uu][Ii][Nn][Tt]
+               / [Uu][Ll][Nn][Gg] / [Uu][Ss][Hh][Oo][Rr][Tt])
+         / [Dd] ([Ee][Cc][Ll][Aa][Rr][Ee] / [Ee][Ff][Aa][Uu][Ll][Tt] / [Ee][Ll][Ee][Gg][Aa][Tt][Ee] / [Ii][Mm]
+               / [Ii][Rr][Ee][Cc][Tt][Cc][Aa][Ss][Tt] / [Oo])
+         / [Ee] ([Aa][Cc][Hh] / [Ll][Ss][Ee][Ii][Ff] / [Ll][Ss][Ee] / [Nn][Dd][Ii][Ff] / [Nn][Dd] / [Nn][Uu][Mm]
+               / [Rr][Aa][Ss][Ee] / [Rr][Rr][Oo][Rr] / [Vv][Ee][Nn][Tt] / [Xx][Ii][Tt])
+         / [Ff] ([Ii][Nn][Aa][Ll][Ll][Yy] / [Oo][Rr] / [Rr][Ii][Ee][Nn][Dd] / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+         / [Gg] ([Ee][Tt][Tt][Yy][Pp][Ee] / [Ee][Tt][Xx][Mm][Ll][Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee] / [Ee][Tt]
+               / [Ll][Oo][Bb][Aa][Ll] / [Oo][Ss][Uu][Bb] / [Oo][Tt][Oo])
+         / [Hh][Aa][Nn][Dd][Ll][Ee][Ss]
+         / [Ii] ([Ff] / [Mm][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Ss] / [Mm][Pp][Oo][Rr][Tt][Ss]
+               / [Nn][Hh][Ee][Rr][Ii][Tt][Ss] / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Nn] / [Ss][Nn][Oo][Tt] / [Ss])
+         / [Ll] ([Ee][Tt] / [Ii][Bb] / [Ii][Kk][Ee] / [Oo][Oo][Pp])
+         / [Mm] ([Ee] / [Oo][Dd][Uu][Ll][Ee] / [Oo][Dd] / [Uu][Ss][Tt][Ii][Nn][Hh][Ee][Rr][Ii][Tt]
+               / [Uu][Ss][Tt][Oo][Vv][Ee][Rr][Rr][Ii][Dd][Ee] / [Yy][Bb][Aa][Ss][Ee] / [Yy][Cc][Ll][Aa][Ss][Ss])
+         / [Nn] ([Aa][Mm][Ee][Oo][Ff] / [Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee] / [Aa][Rr][Rr][Oo][Ww][Ii][Nn][Gg]
+               / [Ee][Ww] / [Ee][Xx][Tt] / [Oo][Tt][Ii][Nn][Hh][Ee][Rr][Ii][Tt][Aa][Bb][Ll][Ee]
+               / [Oo][Tt][Oo][Vv][Ee][Rr][Rr][Ii][Dd][Aa][Bb][Ll][Ee] / [Oo][Tt])
+         / [Oo] ([Ff] / [Nn] / [Pp][Ee][Rr][Aa][Tt][Oo][Rr] / [Pp][Tt][Ii][Oo][Nn][Aa][Ll] / [Pp][Tt][Ii][Oo][Nn]
+               / [Rr][Ee][Ll][Ss][Ee] / [Rr] / [Vv][Ee][Rr][Ll][Oo][Aa][Dd][Ss]
+               / [Vv][Ee][Rr][Rr][Ii][Dd][Aa][Bb][Ll][Ee] / [Vv][Ee][Rr][Rr][Ii][Dd][Ee][Ss])
+         / [Pp] ([Aa][Rr][Aa][Mm][Aa][Rr][Rr][Aa][Yy] / [Aa][Rr][Tt][Ii][Aa][Ll] / [Rr][Ii][Vv][Aa][Tt][Ee]
+               / [Rr][Oo][Pp][Ee][Rr][Tt][Yy] / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd] / [Uu][Bb][Ll][Ii][Cc])
+         / [Rr] ([Aa][Ii][Ss][Ee][Ee][Vv][Ee][Nn][Tt] / [Ee][Aa][Dd][Oo][Nn][Ll][Yy] / [Ee][Dd][Ii][Mm]
+               / [Ee][Mm][Oo][Vv][Ee][Hh][Aa][Nn][Dd][Ll][Ee][Rr] / [Ee][Ss][Uu][Mm][Ee] / [Ee][Tt][Uu][Rr][Nn])
+         / [Ss] ([Ee][Ll][Ee][Cc][Tt] / [Ee][Tt] / [Hh][Aa][Dd][Oo][Ww][Ss] / [Hh][Aa][Rr][Ee][Dd]
+               / [Tt][Aa][Tt][Ii][Cc] / [Tt][Ee][Pp] / [Tt][Oo][Pp] / [Tt][Rr][Uu][Cc][Tt][Uu][Rr][Ee] / [Uu][Bb]
+               / [Yy][Nn][Cc][Ll][Oo][Cc][Kk])
+         / [Tt] ([Hh][Ee][Nn] / [Hh][Rr][Oo][Ww] / [Oo] / [Rr][Yy][Cc][Aa][Ss][Tt] / [Rr][Yy] / [Yy][Pp][Ee][Oo][Ff])
+         / [Uu][Ss][Ii][Nn][Gg]
+         / [Ww] ([Ee][Nn][Dd] / [Hh][Ee][Nn] / [Hh][Ii][Ll][Ee] / [Ii][Dd][Ee][Nn][Ii][Nn][Gg]
+               / [Ii][Tt][Hh][Ee][Vv][Ee][Nn][Tt][Ss] / [Ii][Tt][Hh] / [Rr][Ii][Tt][Ee][Oo][Nn][Ll][Yy])
+         / [Xx][Oo][Rr]
+
+# "Keywords": the names of the primitive types; "Boolean Literals" and "Nothing".
+Type <- [Bb] ([Oo][Oo][Ll][Ee][Aa][Nn] / [Yy][Tt][Ee])
+      / [Cc][Hh][Aa][Rr]
+      / [Dd] ([Aa][Tt][Ee] / [Ee][Cc][Ii][Mm][Aa][Ll] / [Oo][Uu][Bb][Ll][Ee])
+      / [Ii][Nn][Tt][Ee][Gg][Ee][Rr]
+      / [Ll][Oo][Nn][Gg]
+      / [Oo][Bb][Jj][Ee][Cc][Tt]
+      / [Ss] ([Bb][Yy][Tt][Ee] / [Hh][Oo][Rr][Tt] / [Ii][Nn][Gg][Ll][Ee] / [Tt][Rr][Ii][Nn][Gg])
+      / [Uu] ([Ii][Nn][Tt][Ee][Gg][Ee][Rr] / [Ll][Oo][Nn][Gg] / [Ss][Hh][Oo][Rr][Tt])
+      / [Vv][Aa][Rr][Ii][Aa][Nn][Tt]
+Value <- [Ff][Aa][Ll][Ss][Ee]
+       / [Nn][Oo][Tt][Hh][Ii][Nn][Gg]
+       / [Tt][Rr][Uu][Ee]
+
+# The unreserved keywords of the language reference are names too, so only the ones that a
+# following word shows are read as keywords.
+Contextual <- (Prefix &([ \t]+ IdStart) / Query &([ \t]+ [A-Za-z_(]) / Pair) !IdPart
+Prefix <- [Aa] ([Gg][Gg][Rr][Ee][Gg][Aa][Tt][Ee] / [Ss][Yy][Nn][Cc] / [Ww][Aa][Ii][Tt])
+        / [Cc][Uu][Ss][Tt][Oo][Mm]
+        / [Ii][Tt][Ee][Rr][Aa][Tt][Oo][Rr]
+        / [Pp][Rr][Ee][Ss][Ee][Rr][Vv][Ee]
+        / [Yy][Ii][Ee][Ll][Dd]
+Query <- [Dd][Ii][Ss][Tt][Ii][Nn][Cc][Tt]
+       / [Ff][Rr][Oo][Mm]
+       / [Ii][Nn][Tt][Oo]
+       / [Jj][Oo][Ii][Nn]
+       / [Kk][Ee][Yy]
+       / [Ss][Kk][Ii][Pp]
+       / [Tt][Aa][Kk][Ee]
+       / [Uu][Nn][Tt][Ii][Ll]
+       / [Ww][Hh][Ee][Rr][Ee]
+Pair <- ([Oo][Rr][Dd][Ee][Rr] / [Gg][Rr][Oo][Uu][Pp]) &([ \t]+ [Bb][Yy] !IdPart) / [Bb][Yy] &([ \t]+ IdStart)
+      / [Gg][Rr][Oo][Uu][Pp] &([ \t]+ [Jj][Oo][Ii][Nn] !IdPart)
+
+# "Integer Literals", "Floating-Point Literals", with their type characters; binary
+# literals and the underscores between digits are in "Integer data type" of the language reference,
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/language-reference/data-types/integer-data-type
+Number <- Bn<'&' ([Hh] [0-9A-Fa-f_]+ / [Oo] [0-7_]+ / [Bb] [01_]+) (IntegerSuffix / !IdPart)>
+        / Fl<[0-9]+ ('.' [0-9]+ Exponent? / Exponent) FloatSuffix? / '.' [0-9]+ Exponent? FloatSuffix?
+             / [0-9]+ ([FfRrDd] !IdPart / [!#@] !IdPart)>
+        / Dv<[0-9] [0-9_]* IntegerSuffix?>
+Exponent <- [Ee] [+\-]? [0-9]+
+IntegerSuffix <- ([Uu]? [SsIiLl] / [%&]) !IdPart
+FloatSuffix <- [FfRrDd] !IdPart / [!#@]
+
+# "String Literals", "Character Literals": two double quotes are one in the string; the curved ones
+# are double quotes too. An open literal stops at the end of the
+# line. "Interpolated Strings": $"...{expression,width:format}...",
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/programming-guide/language-features/strings/interpolated-strings
+String <- St<'$' Quote> InterpolatedPart* St<Quote>?
+        / Ch<Quote (Quote Quote / !Quote !'\n' .) Quote [Cc] !IdPart>
+        / St<Quote (Quote Quote / !Quote !'\n' .)* Quote?>
+Quote <- ["\u{201C}\u{201D}]
+InterpolatedPart <- Sc<'{{' / '}}' / Quote Quote> / Ss<'{'> Hole* Format? Ss<'}'>?
+                  / St<(!["\u{201C}\u{201D}{}\n] .)+ / '}'>
+Hole <- Pl<'('> Nested* Pl<')'>? / ![:}] HoleTok
+Nested <- Pl<'('> Nested* Pl<')'>? / !')' HoleTok
+HoleTok <- ![\n] (Pl<[ \t]+> / Word / Number / String / Member / Operator / Pl<.>)
+Format <- Ss<':' (![}"\n] .)*>
+
+# "Date Literals": between two "#", a date, a time, or both.
+Date <- Fl<'#' [ \t]* [0-9]+ [/\-:0-9 \tAaPpMm]* '#'>
+
+# "Operator Characters", and the assignments of the language reference.
+# "Null-conditional Operators": "?." before a member,
+# https://learn.microsoft.com/en-us/dotnet/visual-basic/language-reference/operators/null-conditional-operators
+Operator <- Op<'<>' / '<=' / '>=' / '<<=' / '>>=' / '<<' / '>>' / ':=' / '?.' / [&*+\-/\\^] '='? / [<=>]>

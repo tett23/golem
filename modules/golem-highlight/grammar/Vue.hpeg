@@ -1,0 +1,124 @@
+%module Golem.Highlight.Grammar.Vue
+%import Kinds.hpeg
+%language OverloadedStrings
+
+%{
+import Data.Foldable (fold)
+import Data.Maybe (isJust)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- "SFC Syntax Specification": the language of the text of a block, by its name
+-- and its attribute lang; the text of others is that of a template. In a
+-- template, lang is the language of people, so a custom block is one whose
+-- lang is a format of data.
+blockLanguage :: Text -> Pieces -> Maybe Text
+blockLanguage name attributes = case T.toLower name of
+  "script" -> Just (if T.null lang then "javascript" else lang)
+  "style" -> Just (if T.null lang then "css" else lang)
+  "template" | lang `notElem` ["", "html"] -> Just lang
+  _ | lang `elem` ["json", "json5", "yaml", "yml", "toml", "graphql", "markdown"] -> Just lang
+  _ -> Nothing
+  where
+    lang = case dropWhile (/= Piece (Just Other) "lang") [p | p@(Piece (Just _) _) <- pieces attributes] of
+      _ : Piece (Just Operator) _ : value -> T.toLower (T.filter (`notElem` ['"', '\'']) (T.concat [t | Piece _ t <- takeWhile isString value]))
+      _ -> ""
+    isString = \case
+      Piece (Just String') _ -> True
+      _ -> False
+
+-- "Using Vue with TypeScript", "TypeScript in Templates": the expressions are
+-- TypeScript when a script is. They have the name "expression" until every
+-- block is read.
+nameExpressions :: Pieces -> Pieces
+nameExpressions ps = foldMap (piece . named) list
+  where
+    list = pieces ps
+    language = if or [n `elem` ["ts", "tsx"] | Embedded n _ <- list] then "typescript" else "javascript"
+    named = \case
+      Embedded "expression" t -> Embedded language t
+      p -> p
+}%
+
+# The specifications: the documentation of Vue 3 (https://vuejs.org/), "SFC
+# Syntax Specification" (api/sfc-spec.html), "Template Syntax"
+# (guide/essentials/template-syntax.html), "Built-in Directives"
+# (api/built-in-directives.html), "List Rendering" (guide/essentials/list.html),
+# "Slots" (guide/components/slots.html) and "Using Vue with TypeScript"
+# (guide/typescript/overview.html), read on 2027-01-01; and for the syntax of
+# HTML the HTML Living Standard
+# (https://html.spec.whatwg.org/multipage/syntax.html), whose sections have numbers.
+Toks :: Pieces
+Toks <- ts:Tok* { nameExpressions (mconcat ts) }
+
+Tok :: Pieces
+Tok <- Comment / Interpolation / Tag / Reference / Pl<(![<&{] .)+> / Pl<.>
+
+# 13.1.6 Comments; other text after "<!" is read up to ">".
+Comment :: Pieces
+Comment <- Co<'<!--' (!'-->' .)* '-->'? / '<!' (![>] .)* '>'?>
+
+# "Template Syntax", "Text Interpolation"
+Interpolation :: Pieces
+Interpolation <- o:Ss<'{{'> e:$(!'}}' .)* c:Ss<'}}'>? { o <> piece (Embedded "expression" e) <> fold c }
+
+# 13.1.2 Elements, and the blocks of a component.
+Tag :: Pieces
+Tag <- o:Dt<'</'> n:Kw<TagName> as:Attribute* c:Dt<'>'>? { o <> n <> mconcat as <> fold c }
+     / o:Dt<'<'> n:$TagName as:Attribute* r:TagEnd(n, blockLanguage n (mconcat as)) { o <> piece (Piece (Just Keyword) n) <> mconcat as <> r }
+TagName <- [a-zA-Z] (![ \t\r\n\u{C}/<>] .)*
+TagEnd(name :: Text, language :: Maybe Text) :: Pieces
+TagEnd <- c:Dt<'>'> &{ isJust language } t:$(!BlockEnd(name) .)* { c <> piece (Embedded (fold language) t) }
+        / Dt<'/'? '>'>
+        / { mempty }
+BlockEnd(name :: Text) :: ()
+BlockEnd <- '</' n:$TagName &{ n == name } { () }
+
+# 13.1.2.3 Attributes; "Template Syntax", "Directives": those of v-, and the
+# shorthands :, @, # and, for the properties, a dot.
+Attribute :: Pieces
+Attribute <- Pl<[ \t\r\n\u{C}]+>
+           / n:Ot<'v-for' &(Sp* '=')> e:Equals v:ForValue { n <> e <> v }
+           / n:Directive ps:DirectivePart* v:DirectiveValue? { n <> mconcat ps <> fold v }
+           / n:Ot<NamePart+> v:Value? { n <> fold v }
+           / Pl<'/' !'>' / ["'=]>
+Sp <- [ \t\r\n]
+NamePart <- ![ \t\r\n\u{C}"'<>/=] .
+Directive :: Pieces
+Directive <- Ot<'v-' / [:@#.]>
+# "Dynamic Arguments"
+DirectivePart :: Pieces
+DirectivePart <- Ot<(!'[' NamePart)+>
+               / o:Ot<'['> e:$(!']' NamePart)* c:Ot<']'>? { o <> piece (Embedded "expression" e) <> fold c }
+Equals :: Pieces
+Equals <- s:Pl<Sp+>? e:Op<'='> t:Pl<Sp+>? { fold s <> e <> fold t }
+DirectiveValue :: Pieces
+DirectiveValue <- e:Equals v:Expression? { e <> fold v }
+Expression :: Pieces
+Expression <- o:St<'"'> e:$(!'"' .)* c:St<'"'>? { o <> piece (Embedded "expression" e) <> fold c }
+            / o:St<'\''> e:$(!'\'' .)* c:St<'\''>? { o <> piece (Embedded "expression" e) <> fold c }
+            / e:$(![ \t\r\n\u{C}"'=<>`] .)+ { piece (Embedded "expression" e) }
+# "v-for": alias in expression, alias of expression
+ForValue :: Pieces
+ForValue <- q:$["'] r:ForText(q) { piece (Piece (Just String') q) <> r }
+          / Expression
+          / { mempty }
+ForText(quote :: Text) :: Pieces
+ForText <- a:$(!ForWord !Quote(quote) .)* w:ForIn? e:$(!Quote(quote) .)* c:St<["']>?
+           { piece (Embedded "expression" a) <> fold w <> piece (Embedded "expression" e) <> fold c }
+ForIn :: Pieces
+ForIn <- s:Pl<Sp+> w:Kw<'in' / 'of'> { s <> w }
+ForWord <- Sp+ ('in' / 'of') Sp
+Quote(quote :: Text) :: ()
+Quote <- q:$["'] &{ q == quote } { () }
+Value :: Pieces
+Value <- e:Equals v:ValueText? { e <> fold v }
+ValueText :: Pieces
+ValueText <- o:St<'"'> xs:(Reference / St<(!["&] .)+ / '&'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+           / o:St<'\''> xs:(Reference / St<(!['&] .)+ / '&'>)* c:St<'\''>? { o <> mconcat xs <> fold c }
+           / xs:(Reference / St<(![ \t\r\n\u{C}"'=<>`&] .)+ / '&'>)+ { mconcat xs }
+
+# 13.1.4 Character references
+Reference :: Pieces
+Reference <- Dv<'&' ('#' [xX] [0-9a-fA-F]+ / '#' [0-9]+ / [a-zA-Z] [a-zA-Z0-9]*) ';'>

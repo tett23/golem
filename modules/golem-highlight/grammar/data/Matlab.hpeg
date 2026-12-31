@@ -1,0 +1,80 @@
+%module Matlab
+%import Kinds.hpeg
+
+# MATLAB, from its documentation (MathWorks Help Center, the current release).
+# It has no formal specification. "Operators": MATLAB Operators and Special
+# Characters,
+# https://www.mathworks.com/help/matlab/matlab_prog/matlab-operators-and-special-characters.html
+# "Comments": Add Comments to Code,
+# https://www.mathworks.com/help/matlab/matlab_prog/comments.html
+# "Keywords": iskeyword, https://www.mathworks.com/help/matlab/ref/iskeyword.html
+# "Classes": classdef, https://www.mathworks.com/help/matlab/ref/classdef.html
+# "Integers": Hexadecimal and Binary Values,
+# https://www.mathworks.com/help/matlab/matlab_prog/specify-hexadecimal-and-binary-numbers.html
+Toks <- Head? Tok*
+Tok <- NewLine / Pl<Blank+> / Comment / Continued / Word / Number / Text / Close / Field / Operator / Pl<.>
+Blank <- [ \t\r]
+Eol <- '\n' / !.
+Rest <- (![\n] .)*
+
+# What only the start of a line can hold.
+NewLine <- Pl<'\n'> Head?
+Head <- Pl<Blank*> (BlockComment / Member / Shell)
+
+# "Comments": the marks of a block stand alone on their lines.
+Comment <- Co<'%' Rest>
+BlockComment <- Co<'%{' Blank* &Eol ('\n' !BlockEnd Rest)* ('\n' BlockEnd)?>
+BlockEnd <- Blank* '%}' Blank* &Eol
+
+# "Operators": an ellipsis continues the line, and the text after it is not
+# read. An exclamation point sends the rest of the line to the system
+# (Run External Commands, Scripts, and Programs, https://www.mathworks.com/help/
+# matlab/matlab_external/run-external-commands-scripts-and-programs.html): this
+# reads it where the examples have it, at the start of a line.
+Continued <- Op<'...'> Co<(![\n] .)+>?
+Shell <- Bn<'!' ![=] Rest>
+
+# "Classes": the names that open a block of a class, and "arguments" of a
+# function, are names elsewhere: they need a line to themselves.
+Member <- Kw<('properties' / 'methods' / 'events' / 'enumeration' / 'arguments') !IdPart>
+          &(Blank* ('(' (![)\n] .)* ')' Blank*)? ([%\n] / !.))
+
+# "Keywords": iskeyword, Query MATLAB Keywords.
+Word <- Function / Kw<Reserved !IdPart> / Cn<Constant !IdPart> Transpose? / Va<Ident> Transpose?
+Reserved <- 'break' / 'case' / 'catch' / 'classdef' / 'continue'
+          / 'elseif' / 'else' / 'end' / 'for' / 'function' / 'global' / 'if'
+          / 'otherwise' / 'parfor' / 'persistent' / 'return' / 'spmd'
+          / 'switch' / 'try' / 'while'
+Ident <- [a-zA-Z] IdPart*
+IdPart <- [a-zA-Z0-9_]
+
+# The functions that name a value, each with its page:
+# https://www.mathworks.com/help/matlab/ref/true.html, false.html, pi.html,
+# inf.html, nan.html and double.eps.html. "e", "i" and "j" are left out: they
+# are mostly variables.
+Constant <- 'true' / 'false' / 'pi' / 'Inf' / 'NaN' / 'eps'
+
+# The name that a function definition gives, after its outputs.
+Function <- Kw<'function' !IdPart> Pl<Blank+>? Outputs? Fu<Ident ('.' Ident)*>?
+Outputs <- &(('[' (![\]\n] .)* ']' / Ident) Blank* '=') (Va<Ident> / Pl<![=\n] .>)* Op<'='> Pl<Blank+>?
+
+# "Integers"; decimal numbers, as the examples of the pages Floating-Point
+# Numbers (1e10,
+# https://www.mathworks.com/help/matlab/matlab_prog/floating-point-numbers.html)
+# and surf (.5, https://www.mathworks.com/help/matlab/ref/surf.html) write them;
+# and the imaginary unit after a number
+# (https://www.mathworks.com/help/matlab/ref/i.html).
+Number <- (Bn<'0' ([xX] [0-9a-fA-F]+ / [bB] [01]+) ([us] ('8' / '16' / '32' / '64'))?>
+          / Fl<([0-9]+ '.' [0-9]+ / '.' [0-9]+) Exponent? Unit?>
+          / Fl<[0-9]+ (Exponent Unit? / Unit)>
+          / Dv<[0-9]+>) Transpose?
+Exponent <- [eE] [+\-]? [0-9]+
+Unit <- [ij] !IdPart
+
+# "Operators": character arrays and strings, in which a doubled quotation mark
+# stands for one. An apostrophe right after an operand is a transpose.
+Text <- St<"'" (![\n'] . / "''")* "'"?> / St<'"' (![\n"] . / '""')* '"'?>
+Transpose <- Op<"'"+>
+Close <- Pl<[)\]}]> Transpose?
+Field <- Pl<'.'> Va<Ident> Transpose?
+Operator <- Op<".'" "'"* / '.' [*/\\^] / [+\-*/\\^=<>~&|!@:;,?]>

@@ -73,7 +73,7 @@ codeGrammarTests =
       testCase "G04109: a name one slip from an added one, and what to do about a name that is near none" $ do
         let messages name = map (\(_, _, _, _, _, m) -> m) <$> found (book ["nim = \"g/nim.hpeg\""] (block name "x") [("g/nim.hpeg", nim)])
         messages "nimm" >>= (@?= ["言語 nimm の色分けはありません。コードを色なしで組みます。nim の書き誤りではありませんか"])
-        messages "dockerfile" >>= (@?= ["言語 dockerfile の色分けはありません。コードを色なしで組みます。文法のファイルを style.toml の [code.grammars] に書くと、色が付きます"]),
+        messages "solidity" >>= (@?= ["言語 solidity の色分けはありません。コードを色なしで組みます。文法のファイルを style.toml の [code.grammars] に書くと、色が付きます"]),
       testCase "the files of the grammars are watched, one that is not there too" $ do
         r <- evaluated (book ["nim = \"g/./nim.hpeg\""] "本文。\n" [("g/nim.hpeg", nim)])
         either (const []) (filter (== "g/nim.hpeg") . foldr (:) [] . evTableFiles) r @?= ["g/nim.hpeg"]

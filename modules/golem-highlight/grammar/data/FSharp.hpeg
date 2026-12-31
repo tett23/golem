@@ -1,0 +1,157 @@
+%module FSharp
+%import Kinds.hpeg
+
+# F#: the language reference of Microsoft Learn
+# (https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/):
+# "Keyword Reference" (keyword-reference), "Literals" (literals), "Strings"
+# (strings), "Interpolated strings" (interpolated-strings), "Compiler
+# Directives" (compiler-directives), "Basic Types" (basic-types) and "Symbol
+# and Operator Reference" (symbol-and-operator-reference/).
+Toks <- Directive? Tok*
+
+Tok <- [ \t\r]+
+     / '\n' Directive?
+     / Comment
+     / Word
+     / Text
+     / Number
+     / Ch<'\'' ('\\' Escaped / !['\\\n] .) '\'' 'B'?>
+     / Attribute
+     / '\'' Plain
+     / Op<[()\[\]{}]>
+     / '``' (!'``' Char)* '``'?
+     / Op<Operator>
+     / '.' Name
+     / .
+
+Char <- !'\n' .
+
+# Any character beyond ASCII counts as a letter. A name may have "'" inside.
+IdStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_'\u{80}-\u{10FFFF}]
+Plain <- IdStart IdPart*
+Name <- Plain / '``' (!'``' Char)* '``'
+
+Word <- &IdStart ( Known / Plain )
+Known <- Kw<(BangWord '!' / KeyWord !IdPart)>
+       / Cn<('true' / 'false' / 'null') !IdPart>
+       / Dt<BasicType !IdPart>
+       / Bu<Builtin !IdPart>
+BangWord <- 'let' / 'use' / 'do' / 'match' / 'return' / 'yield' / 'and'
+
+# "Keyword Reference": the keywords, and those reserved for OCaml and for the future.
+KeyWord <- &'a' ('abstract' / 'and' / 'asr' / 'assert' / 'as')
+  / &'b' ('base' / 'begin' / 'break')
+  / &'c' ('checked' / 'class' / 'component' / 'constraint' / 'const' / 'continue')
+  / &'d' ('default' / 'delegate' / 'done' / 'downcast' / 'downto' / 'do')
+  / &'e' ('elif' / 'else' / 'end' / 'event' / 'exception' / 'external' / 'extern')
+  / &'f' ('finally' / 'fixed' / 'for' / 'function' / 'fun')
+  / 'global'
+  / &'i' ('if' / 'include' / 'inherit' / 'inline' / 'interface' / 'internal' / 'in')
+  / &'l' ('land' / 'lazy' / 'let' / 'lor' / 'lsl' / 'lsr' / 'lxor')
+  / &'m' ('match' / 'member' / 'mixin' / 'module' / 'mod' / 'mutable')
+  / 'namespace' / 'new'
+  / &'o' ('of' / 'open' / 'or' / 'override')
+  / &'p' ('parallel' / 'private' / 'process' / 'protected' / 'public' / 'pure')
+  / 'rec' / 'return'
+  / &'s' ('sealed' / 'select' / 'sig' / 'static' / 'struct')
+  / &'t' ('tailcall' / 'then' / 'to' / 'trait' / 'try' / 'type')
+  / 'upcast' / 'use'
+  / &'v' ('val' / 'virtual' / 'void')
+  / &'w' ('when' / 'while' / 'with')
+  / 'yield'
+
+# "Basic Types", with bigint of its note, obj of "Casting and Conversions" and
+# the types that FSharp.Core lists as basic types, options and collections
+# (https://fsharp.github.io/fsharp-core-docs/reference/, fsharp-core.html and
+# fsharp-collections.html).
+BasicType <- 'array'
+  / &'b' ('bigint' / 'bool' / 'byte')
+  / 'char' / 'decimal' / 'double' / 'exn' / 'float32' / 'float'
+  / &'i' ('int16' / 'int32' / 'int64' / 'int8' / 'int')
+  / 'list' / 'nativeint' / 'obj' / 'option'
+  / &'s' ('sbyte' / 'seq' / 'single' / 'string')
+  / &'u' ('uint16' / 'uint32' / 'uint64' / 'uint8' / 'uint' / 'unativeint' / 'unit')
+  / 'voption'
+
+# FSharp.Core: the functions of Operators and ExtraTopLevelOperators
+# (https://fsharp.github.io/fsharp-core-docs/reference/fsharp-core-operators.html,
+# fsharp-core-extratopleveloperators.html); "Literals": the infinite values.
+Builtin <- &'_' ('__LINE__' / '__SOURCE_DIRECTORY__' / '__SOURCE_FILE__')
+  / &'a' ('abs' / 'acos' / 'array2D' / 'asin' / 'async' / 'atan2' / 'atan')
+  / 'box'
+  / &'c' ('ceil' / 'compare' / 'cosh' / 'cos')
+  / &'d' ('decr' / 'defaultArg' / 'defaultIfNull' / 'defaultValueArg' / 'dict')
+  / &'e' ('enum' / 'eprintfn' / 'eprintf' / 'exit' / 'exp')
+  / &'f' ('failwithf' / 'failwith' / 'floor' / 'fprintfn' / 'fprintf' / 'fst')
+  / 'hash'
+  / &'i' ('id' / 'ignore' / 'incr' / 'infinityf' / 'infinity' / 'invalidArg' / 'invalidOp' /
+        'isNull')
+  / &'l' ('limitedHash' / 'lock' / 'log10' / 'log')
+  / &'m' ('max' / 'methodhandleof' / 'min')
+  / &'n' ('nameof' / 'nonNull' / 'not' / 'nullArgCheck' / 'nullArg')
+  / &'p' ('pown' / 'printfn' / 'printf' / 'printn' / 'print')
+  / 'query'
+  / &'r' ('raise' / 'readOnlyDict' / 'ref' / 'reraise' / 'round')
+  / &'s' ('set' / 'sign' / 'sinh' / 'sin' / 'sizeof' / 'snd' / 'sprintf' / 'sqrt' / 'stderr' /
+        'stdin' / 'stdout')
+  / &'t' ('tanh' / 'tan' / 'truncate' / 'tryUnbox' / 'typedefof' / 'typeof')
+  / 'unbox' / 'using' / 'withNull'
+
+# "Symbol and Operator Reference": comments, and comments of the documentation.
+# (*) is an operator. The comments nest, and hold whole strings: the F# language
+# specification, "Lexical Analysis", Comments
+# (https://fsharp.github.io/fslang-spec/lexical-analysis/).
+Comment <- Do<'///' !'/' Char*>
+         / Co<'//' Char* / Block>
+Block <- '(*' !')' (Block / '"' ('\\' Char / !["\\\n] .)* '"' / !'*)' .)* '*)'?
+
+# "Compiler Directives", and "F# Interactive", directive reference
+# (https://learn.microsoft.com/en-us/dotnet/fsharp/tools/fsharp-interactive/).
+Directive <- [ \t]* ( Pp<'#' ('if' / 'elif') !IdPart (!'//' Char)*>
+                    / Pp<'#' ('else' / 'endif' / 'line' / 'nowarn' / 'warnon' / 'load' / 'help' / 'quit'
+                             / 'time' / 'version' / 'r' / 'i' / 'I') !IdPart>
+                    / Pp<'#' [ \t]+ [0-9]+ / '#:' Char*>
+                    / Co<'#!' Char*> )
+
+# "Attributes" (attributes): the mark with the first name, and the end.
+Attribute <- At<'[<' [ \t\r\n]* (Plain ':' [ \t]*)? (Plain ('.' Plain)*)?> Inside* At<'>]'>?
+Inside <- At<';' [ \t\r\n]* Plain ('.' Plain)*> / !'>]' Tok
+
+# "Symbol and Operator Reference". The operators may be longer: a writer can
+# make them of these signs.
+Operator <- '(*)' / '|||>' / '||>' / ':?>' / ':?' / ':>' / '::' / ':='
+          / '...' / '..'
+          / '<@@' / '<@' / '@@>' / '@>'
+          / (!'//' !'(*' [!%&*+\-/<=>?@^|~$])+
+
+# "Literals": a float has a fraction, an exponent or a suffix of its own.
+Number <- Bn<'0' ([xX] [0-9A-Fa-f_]+ / [oO] [0-7_]+ / [bB] [01_]+) (IntegerSuffix / 'lf' / 'LF')?>
+        / Fl<Digits ('.' !'.' !IdStart Digits? Exponent? / Exponent) [fFmM]? / Digits [fFmM] !IdPart>
+        / Dv<Digits (IntegerSuffix !IdPart)?>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+IntegerSuffix <- 'uy' / 'us' / 'ul' / 'un' / 'UL' / [yslunLI]
+
+# "Strings" and "Interpolated strings". More than one "$" is for the triple
+# quotes; this knows two to six.
+Text <- Triple<'$$$$$$"""', '{{{{{{', '}}}}}}'>
+      / Triple<'$$$$$"""', '{{{{{', '}}}}}'>
+      / Triple<'$$$$"""', '{{{{', '}}}}'>
+      / Triple<'$$$"""', '{{{', '}}}'>
+      / Triple<'$$"""', '{{', '}}'>
+      / Vs<'$"""'> (Sc<'{{' / '}}'> / Hole<'{', '}'> / Vs<(!'"""' ![{}] .)+ / '}'>)* Vs<'"""'>?
+      / Vs<'"""' (!'"""' .)* '"""'?>
+      / Vs<'$@"' / '@$"'> (Sc<'{{' / '}}'> / Hole<'{', '}'> / Vs<'""' / !["{}] . / '}'>)* Vs<'"'>?
+      / Vs<'@"' ('""' / !'"' .)* ('"' 'B'?)?>
+      / St<'$"'> (Sc<'{{' / '}}' / Escape> / Hole<'{', '}'> / St<(!["\\{}] .)+ / '}'>)* St<'"'>?
+      / St<'"'> (Sc<Escape> / St<(!["\\] .)+>)* St<'"' 'B'?>?
+Triple<mark, open, close> :: ()
+Triple<mark, open, close> <- Vs<mark> (Hole<open, close> / Vs<(!'"""' !open .)+>)* Vs<'"""'>?
+Hole<open, close> :: ()
+Hole<open, close> <- Ss<open> HoleTok<close>* Ss<close>?
+HoleTok<close> :: ()
+HoleTok<close> <- !close (Op<'{'> HoleTok<'}'>* Op<'}'>? / Tok)
+Escape <- '\\' Escaped?
+Escaped <- 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex / [0-9] [0-9] [0-9] / .
+Hex <- [0-9A-Fa-f]

@@ -1,0 +1,272 @@
+%module Cobol
+%import Kinds.hpeg
+
+# COBOL: the GnuCOBOL Programmer's Guide, 2.1 (the format of the lines, the comments, the words
+# and the literals), 3 "CDF - Compiler Directing Facility", 6.9 "Data Description Clauses" and
+# 8.1 "Intrinsic Functions", https://gnucobol.sourceforge.io/HTML/gnucobpg.html
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Line ('\n' Line)*
+
+# 2.1.16 "Format of Program Source Lines".
+# In fixed format, columns 1 to 6 hold the sequence number and column 7 the indicator: "*" and "/" make
+# a comment of the line, "D" is a debugging line, "-" continues a literal or a word. In free format a
+# line begins anywhere. A book often leaves the first columns out, so a line that begins with "*" is a
+# comment too. The columns after 72 are not told apart.
+Line <- Numbered / Pl<'      '> Indicated / Co<'*' (!'\n' .)*> / Text
+Numbered <- Co<[0-9] [0-9] [0-9] [0-9] [0-9] [0-9]> (Indicated / &(' ' / '\r'? '\n' / !.) Text)
+Indicated <- Co<[*/] (!'\n' .)*> / Continuing / Pp<[Dd]> &' ' Text
+Text <- Blank? Level? Tok*
+Tok <- Blank
+     / Pic
+     / FunctionCall
+     / Number
+     / Literal
+     / Word
+     / Comment
+     / Directive
+     / Operator
+     / Pl<!'\n' .>
+Blank <- Pl<[ \t\r]+>
+
+# After the hyphen a literal goes on with another quotation mark.
+Continuing <- Op<'-'> Blank? Tok*
+
+# 2.1.18 "Comments": "*>" begins a comment anywhere.
+Comment <- Co<'*>' (!'\n' .)*>
+
+# 3 "CDF - Compiler Directing Facility": ">>" and a word, or "$" and a word; the rest of the line is read as usual.
+Directive <- Pp<('>>' [ \t]* / '$') [A-Za-z] [A-Za-z\-]*>
+
+# 2.1.2 "User-Defined Words": letters, digits, hyphens and underscores. The case does not matter.
+WordPart <- [A-Za-z0-9_\-\u{80}-\u{10FFFF}]
+Name <- [A-Za-z0-9\u{80}-\u{10FFFF}] WordPart*
+
+# 6.9 "Data Description Clauses": the level number, before a name or a clause.
+Level <- Dv<[0-9] [0-9]? &([ \t]+ ([A-Za-z] / '\n' / '\r'))>
+
+# 6.9.33 "PICTURE": the string of symbols goes up to a blank, or a period or comma before one.
+Pic <- Kw<([Pp][Ii][Cc][Tt][Uu][Rr][Ee] / [Pp][Ii][Cc]) !WordPart> (Blank Kw<[Ii][Ss] !WordPart>)?
+       (Blank Dt<PicPart+>)?
+PicPart <- ![ \t\r\n.,;"'] . / [.,] &(![ \t\r\n] .)
+
+# 8.1 "Intrinsic Functions": the word FUNCTION and a name.
+FunctionCall <- Kw<[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] !WordPart>
+                (Blank Bu<!(([Aa][Ll][Ll] / [Ii][Ss]) !WordPart) Name>)?
+
+# GnuCOBOL Manual, appendix B.1 "Common reserved words", without the words of the graphical controls
+# and without those that are not implemented,
+# https://gnucobol.sourceforge.io/doc/gnucobol.html
+Word <- Cn<Figurative !WordPart> / Va<Register !WordPart> / Dt<Usage !WordPart> / Kw<Reserved !WordPart> / Pl<Name>
+Reserved <- [Aa] ([Cc][Cc][Ee][Pp][Tt] / [Cc][Cc][Ee][Ss][Ss] / [Dd][Dd][Rr][Ee][Ss][Ss] / [Dd][Dd]
+                / [Dd][Vv][Aa][Nn][Cc][Ii][Nn][Gg] / [Ff][Tt][Ee][Rr] / [Ll][Ll][Oo][Cc][Aa][Tt][Ee] / [Ll][Ll]
+                / [Ll][Pp][Hh][Aa][Bb][Ee][Tt][Ii][Cc] '-' [Ll][Oo][Ww][Ee][Rr]
+                / [Ll][Pp][Hh][Aa][Bb][Ee][Tt][Ii][Cc] '-' [Uu][Pp][Pp][Ee][Rr]
+                / [Ll][Pp][Hh][Aa][Bb][Ee][Tt][Ii][Cc] / [Ll][Pp][Hh][Aa][Bb][Ee][Tt]
+                / [Ll][Pp][Hh][Aa][Nn][Uu][Mm][Ee][Rr][Ii][Cc] '-' [Ee][Dd][Ii][Tt][Ee][Dd]
+                / [Ll][Pp][Hh][Aa][Nn][Uu][Mm][Ee][Rr][Ii][Cc] / [Ll][Ss][Oo] / [Ll][Tt][Ee][Rr][Nn][Aa][Tt][Ee]
+                / [Ll][Tt][Ee][Rr] / [Nn][Dd] / [Nn][Yy] / [Rr][Ee][Aa][Ss] / [Rr][Ee][Aa] / [Rr][Ee]
+                / [Rr][Gg][Uu][Mm][Ee][Nn][Tt] '-' [Nn][Uu][Mm][Bb][Ee][Rr]
+                / [Rr][Gg][Uu][Mm][Ee][Nn][Tt] '-' [Vv][Aa][Ll][Uu][Ee] / [Ss][Cc][Ee][Nn][Dd][Ii][Nn][Gg]
+                / [Ss][Ss][Ii][Gg][Nn] / [Ss] / [Tt] / [Uu][Tt][Hh][Oo][Rr] / [Uu][Tt][Oo][Mm][Aa][Tt][Ii][Cc]
+                / [Uu][Tt][Oo])
+          / [Bb] ([Aa][Cc][Kk][Gg][Rr][Oo][Uu][Nn][Dd] '-' [Cc][Oo][Ll][Oo][Rr] / [Aa][Ss][Ee][Dd] / [Ee][Ee][Pp]
+                / [Ee][Ff][Oo][Rr][Ee] / [Ee][Ll][Ll] / [Ll][Aa][Nn][Kk] / [Ll][Ii][Nn][Kk] / [Ll][Oo][Cc][Kk]
+                / [Oo][Tt][Tt][Oo][Mm] / [Yy])
+          / [Cc] ([Aa][Ll][Ll] / [Aa][Nn][Cc][Ee][Ll] / [Dd] / [Ff] / [Hh][Aa][Ii][Nn][Ii][Nn][Gg]
+                / [Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr][Ss] / [Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr] / [Hh] / [Ll][Aa][Ss][Ss]
+                / [Ll][Oo][Ss][Ee] / [Oo][Bb][Oo][Ll] / [Oo][Dd][Ee] '-' [Ss][Ee][Tt] / [Oo][Dd][Ee]
+                / [Oo][Ll][Ll][Aa][Tt][Ii][Nn][Gg] / [Oo][Ll][Ss] / [Oo][Ll][Uu][Mm][Nn][Ss] / [Oo][Ll][Uu][Mm][Nn]
+                / [Oo][Ll] / [Oo][Mm][Mm][Aa][Nn][Dd] '-' [Ll][Ii][Nn][Ee] / [Oo][Mm][Mm][Aa] / [Oo][Mm][Mm][Ii][Tt]
+                / [Oo][Mm][Mm][Oo][Nn] / [Oo][Mm][Mm][Uu][Nn][Ii][Cc][Aa][Tt][Ii][Oo][Nn] / [Oo][Mm][Pp][Uu][Tt][Ee]
+                / [Oo][Nn][Ff][Ii][Gg][Uu][Rr][Aa][Tt][Ii][Oo][Nn] / [Oo][Nn][Ss][Tt][Aa][Nn][Tt]
+                / [Oo][Nn][Tt][Aa][Ii][Nn][Ss] / [Oo][Nn][Tt][Ee][Nn][Tt] / [Oo][Nn][Tt][Ii][Nn][Uu][Ee]
+                / [Oo][Nn][Tt][Rr][Oo][Ll][Ss] / [Oo][Nn][Tt][Rr][Oo][Ll] / [Oo][Nn][Vv][Ee][Rr][Tt][Ii][Nn][Gg]
+                / [Oo][Pp][Yy] / [Oo][Rr][Rr][Ee][Ss][Pp][Oo][Nn][Dd][Ii][Nn][Gg] / [Oo][Rr][Rr] / [Oo][Uu][Nn][Tt]
+                / [Rr][Tt] / [Uu][Rr][Rr][Ee][Nn][Cc][Yy] / [Uu][Rr][Ss][Oo][Rr])
+          / [Dd] ([Aa][Tt][Aa] / [Aa][Tt][Ee] '-' [Cc][Oo][Mm][Pp][Ii][Ll][Ee][Dd]
+                / [Aa][Tt][Ee] '-' [Ww][Rr][Ii][Tt][Tt][Ee][Nn] / [Aa][Tt][Ee]
+                / [Aa][Yy] '-' [Oo][Ff] '-' [Ww][Ee][Ee][Kk] / [Aa][Yy] / [Ee][Bb][Uu][Gg][Gg][Ii][Nn][Gg]
+                / [Ee][Cc][Ii][Mm][Aa][Ll] '-' [Pp][Oo][Ii][Nn][Tt] / [Ee][Cc][Ll][Aa][Rr][Aa][Tt][Ii][Vv][Ee][Ss]
+                / [Ee][Ff][Aa][Uu][Ll][Tt] / [Ee][Ll][Ee][Tt][Ee] / [Ee][Ll][Ii][Mm][Ii][Tt][Ee][Dd]
+                / [Ee][Ll][Ii][Mm][Ii][Tt][Ee][Rr] / [Ee][Pp][Ee][Nn][Dd][Ii][Nn][Gg]
+                / [Ee][Ss][Cc][Ee][Nn][Dd][Ii][Nn][Gg] / [Ee][Tt][Aa][Ii][Ll] / [Ee] / [Ii][Ss][Kk]
+                / [Ii][Ss][Pp][Ll][Aa][Yy] / [Ii][Vv][Ii][Dd][Ee] / [Ii][Vv][Ii][Ss][Ii][Oo][Nn] / [Oo][Ww][Nn]
+                / [Uu][Pp][Ll][Ii][Cc][Aa][Tt][Ee][Ss] / [Yy][Nn][Aa][Mm][Ii][Cc])
+          / [Ee] ([Ll][Ss][Ee] / [Nn][Dd] '-' [Aa][Cc][Cc][Ee][Pp][Tt] / [Nn][Dd] '-' [Aa][Dd][Dd]
+                / [Nn][Dd] '-' [Cc][Aa][Ll][Ll] / [Nn][Dd] '-' [Cc][Oo][Mm][Pp][Uu][Tt][Ee]
+                / [Nn][Dd] '-' [Dd][Ee][Ll][Ee][Tt][Ee] / [Nn][Dd] '-' [Dd][Ii][Ss][Pp][Ll][Aa][Yy]
+                / [Nn][Dd] '-' [Dd][Ii][Vv][Ii][Dd][Ee] / [Nn][Dd] '-' [Ee][Vv][Aa][Ll][Uu][Aa][Tt][Ee]
+                / [Nn][Dd] '-' [Ii][Ff] / [Nn][Dd] '-' [Jj][Ss][Oo][Nn]
+                / [Nn][Dd] '-' [Mm][Uu][Ll][Tt][Ii][Pp][Ll][Yy] / [Nn][Dd] '-' [Oo][Ff] '-' [Pp][Aa][Gg][Ee]
+                / [Nn][Dd] '-' [Pp][Ee][Rr][Ff][Oo][Rr][Mm] / [Nn][Dd] '-' [Rr][Ee][Aa][Dd]
+                / [Nn][Dd] '-' [Rr][Ee][Cc][Ee][Ii][Vv][Ee] / [Nn][Dd] '-' [Rr][Ee][Tt][Uu][Rr][Nn]
+                / [Nn][Dd] '-' [Rr][Ee][Ww][Rr][Ii][Tt][Ee] / [Nn][Dd] '-' [Ss][Ee][Aa][Rr][Cc][Hh]
+                / [Nn][Dd] '-' [Ss][Tt][Aa][Rr][Tt] / [Nn][Dd] '-' [Ss][Tt][Rr][Ii][Nn][Gg]
+                / [Nn][Dd] '-' [Ss][Uu][Bb][Tt][Rr][Aa][Cc][Tt] / [Nn][Dd] '-' [Uu][Nn][Ss][Tt][Rr][Ii][Nn][Gg]
+                / [Nn][Dd] '-' [Ww][Rr][Ii][Tt][Ee] / [Nn][Dd] '-' [Xx][Mm][Ll] / [Nn][Dd] / [Nn][Tt][Rr][Yy]
+                / [Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt] '-' [Nn][Aa][Mm][Ee]
+                / [Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt] '-' [Vv][Aa][Ll][Uu][Ee]
+                / [Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt] / [Oo][Ll] / [Oo][Pp] / [Oo][Ss] / [Qq][Uu][Aa][Ll][Ss]
+                / [Qq][Uu][Aa][Ll] / [Rr][Aa][Ss][Ee] / [Rr][Rr][Oo][Rr] / [Ss][Cc][Aa][Pp][Ee]
+                / [Vv][Aa][Ll][Uu][Aa][Tt][Ee] / [Xx][Cc][Ee][Pp][Tt][Ii][Oo][Nn] / [Xx][Cc][Ll][Uu][Ss][Ii][Vv][Ee]
+                / [Xx][Hh][Ii][Bb][Ii][Tt] / [Xx][Ii][Tt] / [Xx][Tt][Ee][Nn][Dd] / [Xx][Tt][Ee][Rr][Nn][Aa][Ll])
+          / [Ff] ([Dd] / [Ii][Ll][Ee] '-' [Cc][Oo][Nn][Tt][Rr][Oo][Ll] / [Ii][Ll][Ee] '-' [Ii][Dd] / [Ii][Ll][Ee]
+                / [Ii][Ll][Ll][Ee][Rr] / [Ii][Nn][Aa][Ll] / [Ii][Rr][Ss][Tt] / [Ii][Xx][Ee][Dd]
+                / [Oo][Oo][Tt][Ii][Nn][Gg] / [Oo][Rr][Ee][Gg][Rr][Oo][Uu][Nn][Dd] '-' [Cc][Oo][Ll][Oo][Rr]
+                / [Oo][Rr][Ee][Vv][Ee][Rr] / [Oo][Rr] / [Rr][Ee][Ee] / [Rr][Oo][Mm] / [Uu][Ll][Ll])
+          / [Gg] ([Ee][Nn][Ee][Rr][Aa][Tt][Ee] / [Ii][Vv][Ii][Nn][Gg] / [Ll][Oo][Bb][Aa][Ll] / [Oo][Bb][Aa][Cc][Kk]
+                / [Oo] / [Rr][Ee][Aa][Tt][Ee][Rr] / [Rr][Oo][Uu][Pp])
+          / [Hh] ([Ee][Aa][Dd][Ii][Nn][Gg] / [Ii][Gg][Hh][Ll][Ii][Gg][Hh][Tt])
+          / [Ii] ('-' [Oo] '-' [Cc][Oo][Nn][Tt][Rr][Oo][Ll] / '-' [Oo]
+                / [Dd][Ee][Nn][Tt][Ii][Ff][Ii][Cc][Aa][Tt][Ii][Oo][Nn] / [Dd] / [Ff] / [Gg][Nn][Oo][Rr][Ee]
+                / [Nn][Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Tt] / [Nn][Dd][Ee][Xx][Ee][Dd] / [Nn][Dd][Ii][Cc][Aa][Tt][Ee]
+                / [Nn][Ii][Tt][Ii][Aa][Ll][Ii][Zz][Ee][Dd] / [Nn][Ii][Tt][Ii][Aa][Ll][Ii][Zz][Ee]
+                / [Nn][Ii][Tt][Ii][Aa][Ll] / [Nn][Ii][Tt][Ii][Aa][Tt][Ee]
+                / [Nn][Pp][Uu][Tt] '-' [Oo][Uu][Tt][Pp][Uu][Tt] / [Nn][Pp][Uu][Tt] / [Nn][Ss][Pp][Ee][Cc][Tt]
+                / [Nn][Ss][Tt][Aa][Ll][Ll][Aa][Tt][Ii][Oo][Nn] / [Nn][Tt][Ee][Rr][Mm][Ee][Dd][Ii][Aa][Tt][Ee]
+                / [Nn][Tt][Oo] / [Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc] / [Nn][Vv][Aa][Ll][Ii][Dd] / [Nn] / [Ss])
+          / [Jj] ([Ss][Oo][Nn] / [Uu][Ss][Tt][Ii][Ff][Ii][Ee][Dd] / [Uu][Ss][Tt])
+          / [Kk][Ee][Yy]
+          / [Ll] ([Aa][Bb][Ee][Ll] / [Aa][Ss][Tt] / [Ee][Aa][Dd][Ii][Nn][Gg] / [Ee][Ff][Tt] / [Ee][Nn][Gg][Tt][Hh]
+                / [Ee][Ss][Ss] / [Ii][Mm][Ii][Tt][Ss] / [Ii][Mm][Ii][Tt]
+                / [Ii][Nn][Aa][Gg][Ee] '-' [Cc][Oo][Uu][Nn][Tt][Ee][Rr] / [Ii][Nn][Aa][Gg][Ee]
+                / [Ii][Nn][Ee] '-' [Cc][Oo][Uu][Nn][Tt][Ee][Rr]
+                / [Ii][Nn][Ee] '-' [Ss][Ee][Qq][Uu][Ee][Nn][Tt][Ii][Aa][Ll] / [Ii][Nn][Ee][Ss] / [Ii][Nn][Ee]
+                / [Ii][Nn][Kk][Aa][Gg][Ee] / [Oo][Cc][Aa][Ll] '-' [Ss][Tt][Oo][Rr][Aa][Gg][Ee] / [Oo][Cc][Aa][Ll][Ee]
+                / [Oo][Cc][Kk] / [Oo][Ww][Ll][Ii][Gg][Hh][Tt])
+          / [Mm] ([Aa][Nn][Uu][Aa][Ll] / [Ee][Mm][Oo][Rr][Yy] / [Ee][Rr][Gg][Ee] / [Ee][Ss][Ss][Aa][Gg][Ee]
+                / [Ii][Nn][Uu][Ss] / [Oo][Dd][Ee] / [Oo][Vv][Ee] / [Uu][Ll][Tt][Ii][Pp][Ll][Ee]
+                / [Uu][Ll][Tt][Ii][Pp][Ll][Yy])
+          / [Nn] ([Aa][Mm][Ee] / [Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-' [Ee][Dd][Ii][Tt][Ee][Dd]
+                / [Aa][Tt][Ii][Oo][Nn][Aa][Ll] / [Aa][Tt][Ii][Vv][Ee] / [Ee][Gg][Aa][Tt][Ii][Vv][Ee]
+                / [Ee][Ss][Tt][Ee][Dd] / [Ee][Xx][Tt] / [Oo][Tt] / [Oo] / [Uu][Mm][Bb][Ee][Rr][Ss]
+                / [Uu][Mm][Bb][Ee][Rr] / [Uu][Mm][Ee][Rr][Ii][Cc] '-' [Ee][Dd][Ii][Tt][Ee][Dd]
+                / [Uu][Mm][Ee][Rr][Ii][Cc])
+          / [Oo] ([Bb][Jj][Ee][Cc][Tt] '-' [Cc][Oo][Mm][Pp][Uu][Tt][Ee][Rr] / [Bb][Jj][Ee][Cc][Tt]
+                / [Cc][Cc][Uu][Rr][Ss] / [Ff][Ff] / [Ff] / [Mm][Ii][Tt][Tt][Ee][Dd] / [Nn][Ll][Yy] / [Nn]
+                / [Pp][Ee][Nn] / [Pp][Tt][Ii][Oo][Nn][Aa][Ll] / [Pp][Tt][Ii][Oo][Nn][Ss] / [Rr][Dd][Ee][Rr]
+                / [Rr][Gg][Aa][Nn][Ii][Ss][Aa][Tt][Ii][Oo][Nn] / [Rr][Gg][Aa][Nn][Ii][Zz][Aa][Tt][Ii][Oo][Nn] / [Rr]
+                / [Tt][Hh][Ee][Rr] / [Uu][Tt][Pp][Uu][Tt] / [Vv][Ee][Rr][Ff][Ll][Oo][Ww]
+                / [Vv][Ee][Rr][Ll][Ii][Nn][Ee])
+          / [Pp] ([Aa][Dd][Dd][Ii][Nn][Gg] / [Aa][Gg][Ee] '-' [Cc][Oo][Uu][Nn][Tt][Ee][Rr] / [Aa][Gg][Ee]
+                / [Aa][Rr][Aa][Gg][Rr][Aa][Pp][Hh] / [Ee][Rr][Ff][Oo][Rr][Mm] / [Ff] / [Hh] / [Ll][Uu][Ss]
+                / [Oo][Ss][Ii][Tt][Ii][Oo][Nn] / [Oo][Ss][Ii][Tt][Ii][Vv][Ee] / [Rr][Ee][Ss][Ee][Nn][Tt]
+                / [Rr][Ee][Vv][Ii][Oo][Uu][Ss] / [Rr][Ii][Nn][Tt][Ee][Rr] / [Rr][Ii][Nn][Tt][Ii][Nn][Gg]
+                / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee][Ss] / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] / [Rr][Oo][Cc][Ee][Ee][Dd]
+                / [Rr][Oo][Cc][Ee][Ss][Ss][Ii][Nn][Gg] / [Rr][Oo][Gg][Rr][Aa][Mm] '-' [Ii][Dd]
+                / [Rr][Oo][Gg][Rr][Aa][Mm] / [Rr][Oo][Mm][Pp][Tt] / [Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee]
+                / [Uu][Rr][Gg][Ee])
+          / [Rr] ([Aa][Ii][Ss][Ee] / [Aa][Ii][Ss][Ii][Nn][Gg] / [Aa][Nn][Dd][Oo][Mm] / [Dd] / [Ee][Aa][Dd]
+                / [Ee][Cc][Ee][Ii][Vv][Ee] / [Ee][Cc][Oo][Rr][Dd][Ii][Nn][Gg] / [Ee][Cc][Oo][Rr][Dd][Ss]
+                / [Ee][Cc][Oo][Rr][Dd] / [Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee] / [Ee][Dd][Ee][Ff][Ii][Nn][Ee][Ss]
+                / [Ee][Ee][Ll] / [Ee][Ff][Ee][Rr][Ee][Nn][Cc][Ee][Ss] / [Ee][Ff][Ee][Rr][Ee][Nn][Cc][Ee]
+                / [Ee][Ll][Aa][Tt][Ii][Vv][Ee] / [Ee][Ll][Ee][Aa][Ss][Ee] / [Ee][Mm][Aa][Ii][Nn][Dd][Ee][Rr]
+                / [Ee][Mm][Aa][Rr][Kk][Ss] / [Ee][Mm][Oo][Vv][Aa][Ll] / [Ee][Nn][Aa][Mm][Ee][Ss]
+                / [Ee][Pp][Ll][Aa][Cc][Ee] / [Ee][Pp][Ll][Aa][Cc][Ii][Nn][Gg] / [Ee][Pp][Oo][Rr][Tt][Ii][Nn][Gg]
+                / [Ee][Pp][Oo][Rr][Tt][Ss] / [Ee][Pp][Oo][Rr][Tt] / [Ee][Pp][Oo][Ss][Ii][Tt][Oo][Rr][Yy]
+                / [Ee][Qq][Uu][Ii][Rr][Ee][Dd] / [Ee][Ss][Ee][Rr][Vv][Ee] / [Ee][Ss][Ee][Tt] / [Ee][Tt][Rr][Yy]
+                / [Ee][Tt][Uu][Rr][Nn][Ii][Nn][Gg] / [Ee][Tt][Uu][Rr][Nn]
+                / [Ee][Vv][Ee][Rr][Ss][Ee] '-' [Vv][Ii][Dd][Ee][Oo] / [Ee][Vv][Ee][Rr][Ss][Ee][Dd]
+                / [Ee][Ww][Ii][Nn][Dd] / [Ee][Ww][Rr][Ii][Tt][Ee] / [Ff] / [Hh] / [Ii][Gg][Hh][Tt]
+                / [Oo][Ll][Ll][Bb][Aa][Cc][Kk] / [Oo][Uu][Nn][Dd][Ee][Dd] / [Oo][Uu][Nn][Dd][Ii][Nn][Gg] / [Uu][Nn])
+          / [Ss] ([Aa][Mm][Ee] / [Cc][Rr][Ee][Ee][Nn] / [Dd] / [Ee][Aa][Rr][Cc][Hh] / [Ee][Cc][Oo][Nn][Dd][Ss]
+                / [Ee][Cc][Tt][Ii][Oo][Nn] / [Ee][Cc][Uu][Rr][Ee] / [Ee][Cc][Uu][Rr][Ii][Tt][Yy]
+                / [Ee][Gg][Mm][Ee][Nn][Tt] '-' [Ll][Ii][Mm][Ii][Tt] / [Ee][Gg][Mm][Ee][Nn][Tt] / [Ee][Ll][Ee][Cc][Tt]
+                / [Ee][Nn][Dd] / [Ee][Nn][Tt][Ee][Nn][Cc][Ee] / [Ee][Pp][Aa][Rr][Aa][Tt][Ee]
+                / [Ee][Qq][Uu][Ee][Nn][Cc][Ee] / [Ee][Qq][Uu][Ee][Nn][Tt][Ii][Aa][Ll] / [Ee][Tt]
+                / [Hh][Aa][Rr][Ii][Nn][Gg] / [Ii][Gg][Nn][Ee][Dd] / [Ii][Gg][Nn] / [Ii][Zz][Ee]
+                / [Oo][Rr][Tt] '-' [Mm][Ee][Rr][Gg][Ee] / [Oo][Rr][Tt]
+                / [Oo][Uu][Rr][Cc][Ee] '-' [Cc][Oo][Mm][Pp][Uu][Tt][Ee][Rr] / [Oo][Uu][Rr][Cc][Ee]
+                / [Pp][Ee][Cc][Ii][Aa][Ll] '-' [Nn][Aa][Mm][Ee][Ss] / [Tt][Aa][Nn][Dd][Aa][Rr][Dd] '-1'
+                / [Tt][Aa][Nn][Dd][Aa][Rr][Dd] '-2' / [Tt][Aa][Nn][Dd][Aa][Rr][Dd] / [Tt][Aa][Rr][Tt]
+                / [Tt][Aa][Tt][Ii][Cc] / [Tt][Aa][Tt][Uu][Ss] / [Tt][Ee][Pp] / [Tt][Oo][Pp] / [Tt][Rr][Ii][Nn][Gg]
+                / [Tt][Rr][Oo][Nn][Gg] / [Uu][Bb][Tt][Rr][Aa][Cc][Tt] / [Uu][Mm] / [Uu][Pp][Pp][Rr][Ee][Ss][Ss]
+                / [Yy][Mm][Bb][Oo][Ll][Ii][Cc] / [Yy][Nn][Cc][Hh][Rr][Oo][Nn][Ii][Ss][Ee][Dd]
+                / [Yy][Nn][Cc][Hh][Rr][Oo][Nn][Ii][Zz][Ee][Dd] / [Yy][Nn][Cc])
+          / [Tt] ([Aa][Bb][Ll][Ee] / [Aa][Ll][Ll][Yy][Ii][Nn][Gg] / [Aa][Pp][Ee]
+                / [Ee][Rr][Mm][Ii][Nn][Aa][Ll] '-' [Ii][Nn][Ff][Oo] / [Ee][Rr][Mm][Ii][Nn][Aa][Tt][Ee] / [Ee][Ss][Tt]
+                / [Ee][Xx][Tt] / [Hh][Aa][Nn] / [Hh][Ee][Nn] / [Hh][Rr][Ee][Aa][Dd] / [Hh][Rr][Oo][Uu][Gg][Hh]
+                / [Hh][Rr][Uu] / [Ii][Mm][Ee][Oo][Uu][Tt] / [Ii][Mm][Ee][Ss] / [Ii][Mm][Ee] / [Oo][Pp] / [Oo]
+                / [Rr][Aa][Ii][Ll][Ii][Nn][Gg] / [Rr][Aa][Nn][Ss][Ff][Oo][Rr][Mm] / [Yy][Pp][Ee][Dd][Ee][Ff]
+                / [Yy][Pp][Ee])
+          / [Uu] ([Nn][Dd][Ee][Rr][Ll][Ii][Nn][Ee] / [Nn][Ii][Tt] / [Nn][Ll][Oo][Cc][Kk]
+                / [Nn][Ss][Ii][Gg][Nn][Ee][Dd] / [Nn][Ss][Tt][Rr][Ii][Nn][Gg] / [Nn][Tt][Ii][Ll]
+                / [Pp][Dd][Aa][Tt][Ee] / [Pp][Oo][Nn] / [Pp] / [Ss][Aa][Gg][Ee] / [Ss][Ee][Rr] / [Ss][Ee]
+                / [Ss][Ii][Nn][Gg])
+          / [Vv] ([Aa][Ll][Ii][Dd][Aa][Tt][Ee] / [Aa][Ll][Uu][Ee][Ss] / [Aa][Ll][Uu][Ee] / [Aa][Rr][Yy][Ii][Nn][Gg])
+          / [Ww] ([Aa][Ii][Tt] / [Hh][Ee][Nn] / [Ii][Tt][Hh] / [Oo][Rr][Dd][Ss]
+                / [Oo][Rr][Kk][Ii][Nn][Gg] '-' [Ss][Tt][Oo][Rr][Aa][Gg][Ee] / [Rr][Ii][Tt][Ee])
+          / [Xx][Mm][Ll]
+          / [Yy] ([Yy][Yy][Yy][Dd][Dd][Dd] / [Yy][Yy][Yy][Mm][Mm][Dd][Dd])
+
+# GnuCOBOL Manual, appendix B.2 "Internal registers".
+Register <- [Cc][Oo][Bb] '-' [Cc][Rr][Tt] '-' [Ss][Tt][Aa][Tt][Uu][Ss]
+          / [Dd][Ee][Bb][Uu][Gg] '-' [Ii][Tt][Ee][Mm]
+          / [Jj] ([Ss][Oo][Nn] '-' [Cc][Oo][Dd][Ee] / [Ss][Oo][Nn] '-' [Ss][Tt][Aa][Tt][Uu][Ss])
+          / [Nn][Uu][Mm][Bb][Ee][Rr] '-' [Oo][Ff] '-' [Cc][Aa][Ll][Ll] '-' [Pp][Aa][Rr][Aa][Mm][Ee][Tt][Ee][Rr][Ss]
+          / [Rr][Ee][Tt][Uu][Rr][Nn] '-' [Cc][Oo][Dd][Ee]
+          / [Ss][Oo][Rr][Tt] '-' [Rr][Ee][Tt][Uu][Rr][Nn]
+          / [Tt][Aa][Ll][Ll][Yy]
+          / [Ww][Hh][Ee][Nn] '-' [Cc][Oo][Mm][Pp][Ii][Ll][Ee][Dd]
+          / [Xx] ([Mm][Ll] '-' [Cc][Oo][Dd][Ee] / [Mm][Ll] '-' [Ee][Vv][Ee][Nn][Tt]
+                / [Mm][Ll] '-' [Ii][Nn][Ff][Oo][Rr][Mm][Aa][Tt][Ii][Oo][Nn]
+                / [Mm][Ll] '-' [Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee] '-' [Pp][Rr][Ee][Ff][Ii][Xx]
+                / [Mm][Ll] '-' [Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee]
+                / [Mm][Ll] '-' [Nn][Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee] '-' [Pp][Rr][Ee][Ff][Ii][Xx]
+                / [Mm][Ll] '-' [Nn][Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee] / [Mm][Ll] '-' [Nn][Tt][Ee][Xx][Tt]
+                / [Mm][Ll] '-' [Tt][Ee][Xx][Tt])
+
+# 2.1.19.3 "Figurative Constants"; true and false are the values of a condition name.
+Figurative <- [Ff][Aa][Ll][Ss][Ee]
+            / [Hh] ([Ii][Gg][Hh] '-' [Vv][Aa][Ll][Uu][Ee][Ss] / [Ii][Gg][Hh] '-' [Vv][Aa][Ll][Uu][Ee])
+            / [Ll] ([Oo][Ww] '-' [Vv][Aa][Ll][Uu][Ee][Ss] / [Oo][Ww] '-' [Vv][Aa][Ll][Uu][Ee])
+            / [Nn] ([Uu][Ll][Ll][Ss] / [Uu][Ll][Ll])
+            / [Qq] ([Uu][Oo][Tt][Ee][Ss] / [Uu][Oo][Tt][Ee])
+            / [Ss] ([Pp][Aa][Cc][Ee][Ss] / [Pp][Aa][Cc][Ee])
+            / [Tt][Rr][Uu][Ee]
+            / [Zz] ([Ee][Rr][Oo][Ee][Ss] / [Ee][Rr][Oo][Ss] / [Ee][Rr][Oo])
+
+# 6.9.49 "USAGE": the forms of the data.
+Usage <- [Bb] ([Ii][Nn][Aa][Rr][Yy] '-' [Cc] '-' [Ll][Oo][Nn][Gg] / [Ii][Nn][Aa][Rr][Yy] '-' [Cc][Hh][Aa][Rr]
+             / [Ii][Nn][Aa][Rr][Yy] '-' [Dd][Oo][Uu][Bb][Ll][Ee] / [Ii][Nn][Aa][Rr][Yy] '-' [Ii][Nn][Tt]
+             / [Ii][Nn][Aa][Rr][Yy] '-' [Ll][Oo][Nn][Gg] '-' [Ll][Oo][Nn][Gg]
+             / [Ii][Nn][Aa][Rr][Yy] '-' [Ll][Oo][Nn][Gg] / [Ii][Nn][Aa][Rr][Yy] '-' [Ss][Hh][Oo][Rr][Tt]
+             / [Ii][Nn][Aa][Rr][Yy])
+       / [Cc] ([Oo][Mm][Pp] '-0' / [Oo][Mm][Pp] '-10' / [Oo][Mm][Pp] '-15' / [Oo][Mm][Pp] '-1' / [Oo][Mm][Pp] '-2'
+             / [Oo][Mm][Pp] '-3' / [Oo][Mm][Pp] '-4' / [Oo][Mm][Pp] '-5' / [Oo][Mm][Pp] '-6' / [Oo][Mm][Pp] '-9'
+             / [Oo][Mm][Pp] '-' [Nn] / [Oo][Mm][Pp] '-' [Xx] / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-0'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-1'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-2'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-3'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-4'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-5'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-6'
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-' [Nn]
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] '-' [Xx]
+             / [Oo][Mm][Pp][Uu][Tt][Aa][Tt][Ii][Oo][Nn][Aa][Ll] / [Oo][Mm][Pp])
+       / [Ff] ([Ll][Oo][Aa][Tt] '-' [Dd][Ee][Cc][Ii][Mm][Aa][Ll] '-16'
+             / [Ll][Oo][Aa][Tt] '-' [Dd][Ee][Cc][Ii][Mm][Aa][Ll] '-34' / [Ll][Oo][Aa][Tt] '-' [Ll][Oo][Nn][Gg]
+             / [Ll][Oo][Aa][Tt] '-' [Ss][Hh][Oo][Rr][Tt])
+       / [Ii][Nn][Dd][Ee][Xx]
+       / [Pp] ([Aa][Cc][Kk][Ee][Dd] '-' [Dd][Ee][Cc][Ii][Mm][Aa][Ll] / [Oo][Ii][Nn][Tt][Ee][Rr]
+             / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] '-' [Pp][Oo][Ii][Nn][Tt][Ee][Rr]
+             / [Rr][Oo][Gg][Rr][Aa][Mm] '-' [Pp][Oo][Ii][Nn][Tt][Ee][Rr])
+       / [Ss] ([Ii][Gg][Nn][Ee][Dd] '-' [Ii][Nn][Tt] / [Ii][Gg][Nn][Ee][Dd] '-' [Ll][Oo][Nn][Gg]
+             / [Ii][Gg][Nn][Ee][Dd] '-' [Ss][Hh][Oo][Rr][Tt])
+       / [Uu] ([Nn][Ss][Ii][Gg][Nn][Ee][Dd] '-' [Ii][Nn][Tt] / [Nn][Ss][Ii][Gg][Nn][Ee][Dd] '-' [Ll][Oo][Nn][Gg]
+             / [Nn][Ss][Ii][Gg][Nn][Ee][Dd] '-' [Ss][Hh][Oo][Rr][Tt])
+
+# 2.1.19.1 "Numeric Literals": a number is no part of a word, and a period after it ends the sentence.
+Number <- Bn<([Bb] / [Oo] / [Hh] / [Xx]) '#' [0-9A-Fa-f]+>
+        / Fl<[0-9]* '.' [0-9]+ ([Ee] [+\-]? [0-9]+)? !WordPart>
+        / Fl<[0-9]+ [Ee] [+\-]? [0-9]+ !WordPart>
+        / Dv<[0-9]+ !WordPart>
+
+# 2.1.19.2 "Alphanumeric Literals" and the ones with a prefix: X, B, BX, NX hold digits, and Z, L, N, NC text. The
+# quotation mark of the literal is doubled inside. An open one ends with the line.
+Literal <- Bn<([Bb][Xx] / [Nn][Xx] / [XxBbHh]) Quoted>
+         / St<([Nn][Cc] / [ZzLlNn])? Quoted>
+Quoted <- '"' ('""' / !["\n] .)* '"'? / '\'' ('\'\'' / !['\n] .)* '\''?
+
+# The operators of arithmetic, of relations, and "&", which joins literals. A sign has a blank before it.
+Operator <- Op<'**' / '>=' / '<=' / '<>' / '==' / [+\-*/=<>&]>

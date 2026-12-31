@@ -1,0 +1,170 @@
+%module Erlang
+%import Kinds.hpeg
+
+# Erlang/OTP 29: the Erlang Reference Manual
+# (https://www.erlang.org/doc/system/reference_manual.html, "Reserved Words"),
+# with its chapters "Data Types" (data_types.html), "Modules" (modules.html),
+# "Expressions" (expressions.html), "Preprocessor" (macros.html) and "Types and
+# Function Specifications" (typespec.html); and the module erlang of ERTS
+# (https://www.erlang.org/doc/apps/erts/erlang.html). That page is long: the names
+# from term_to_binary to whereis were read in the page of OTP 17
+# (https://www.erlang.org/docs/17/man/erlang.html), and term_to_iovec in that of
+# ERTS 10.5.6 (https://erlang.org/~rickard/OTP-15251/erts-10.5.6/doc/html/erlang.html).
+Toks <- Form? Tok*
+
+Tok <- [ \t\r]+
+     / '\n' Form?
+     / Co<'%' Char*>
+     / Lower
+     / Va<[A-Z_\u{C0}-\u{D6}\u{D8}-\u{DE}] IdPart*>
+     / Text
+     / Number
+     / Ch<'$' (Escape / Char)>
+     / Cn<'\'' ('\\' Char / !['\\\n] .)* '\''?>
+     / Sigil
+     / ':' Fu<Name> &'('
+     / Op<Operator>
+     / Pp<'?' '?'? IdPart+>
+     / .
+
+Char <- !'\n' .
+Gap <- [ \t\r\n]+
+Blank <- [ \t]*
+
+# "Data Types", Atom, and "Expressions", Variables: the letters of Latin-1, and
+# "@" inside a name.
+IdStart <- [a-z\u{DF}-\u{F6}\u{F8}-\u{FF}]
+IdPart <- [A-Za-z0-9_@\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{FF}]
+Name <- IdStart IdPart*
+
+# A name before "(" is a function or a type, one before ":" is a module, and
+# another one is an atom. After ":" a function is one of another module.
+Lower <- &IdStart ( Kw<KeyWord !IdPart>
+                  / Op<WordOperator !IdPart>
+                  / Dt<EmptyType &'()' / TypeName &'('>
+                  / Bu<Builtin &'('>
+                  / Fu<Name> &'('
+                  / Name &(':' IdStart)
+                  / Cn<Name> )
+
+# "Reserved Words", without the operators.
+KeyWord <- 'after' / 'begin'
+  / &'c' ('case' / 'catch' / 'cond')
+  / 'else' / 'end' / 'fun' / 'if' / 'let' / 'maybe' / 'of' / 'receive' / 'try' / 'when'
+
+# "Expressions": Arithmetic Expressions, Boolean Expressions, Short-Circuit Expressions.
+WordOperator <- 'andalso' / 'and'
+  / &'b' ('band' / 'bnot' / 'bor' / 'bsl' / 'bsr' / 'bxor')
+  / 'div' / 'not' / 'orelse' / 'or' / 'rem' / 'xor'
+
+# "Types and Function Specifications": the predefined types. Those that are also
+# functions of the module erlang are types only before "()".
+EmptyType <- 'atom' / 'binary' / 'float' / 'integer' / 'list' / 'map' / 'pid' / 'port' / 'tuple'
+
+TypeName <- 'any' / 'arity'
+  / &'b' ('bitstring' / 'boolean' / 'byte')
+  / 'char' / 'dynamic' / 'function'
+  / &'i' ('identifier' / 'iodata' / 'iolist')
+  / 'list'
+  / &'m' ('maybe_improper_list' / 'mfa' / 'module')
+  / &'n' ('neg_integer' / 'nil' / 'no_return' / 'non_neg_integer' / 'nonempty_binary' /
+        'nonempty_bitstring' / 'nonempty_improper_list' / 'nonempty_list' /
+        'nonempty_maybe_improper_list' / 'nonempty_string' / 'none' / 'number')
+  / 'pos_integer' / 'reference' / 'string' / 'term' / 'timeout'
+
+# The functions of the module erlang that are imported automatically.
+Builtin <- &'a' ('abs' / 'alias' / 'apply' / 'atom_to_binary' / 'atom_to_list')
+  / &'b' ('binary_part' / 'binary_to_atom' / 'binary_to_existing_atom' / 'binary_to_float' /
+        'binary_to_integer' / 'binary_to_list' / 'binary_to_term' / 'bit_size' /
+        'bitstring_to_list' / 'byte_size')
+  / &'c' ('ceil' / 'check_old_code' / 'check_process_code')
+  / &'d' ('date' / 'delete_module' / 'demonitor' / 'disconnect_node')
+  / &'e' ('element' / 'erase' / 'error' / 'exit_signal' / 'exit')
+  / &'f' ('float_to_binary' / 'float_to_list' / 'float' / 'floor')
+  / &'g' ('garbage_collect' / 'get_keys' / 'get' / 'group_leader')
+  / 'halt' / 'hd'
+  / &'i' ('integer_to_binary' / 'integer_to_list' / 'iolist_size' / 'iolist_to_binary' /
+        'is_alive' / 'is_atom' / 'is_binary' / 'is_bitstring' / 'is_boolean' / 'is_float' /
+        'is_function' / 'is_integer' / 'is_list' / 'is_map_key' / 'is_map' / 'is_number' /
+        'is_pid' / 'is_port' / 'is_process_alive' / 'is_record' / 'is_reference' / 'is_tuple')
+  / &'l' ('length' / 'link' / 'list_to_atom' / 'list_to_binary' / 'list_to_bitstring' /
+        'list_to_existing_atom' / 'list_to_float' / 'list_to_integer' / 'list_to_pid' /
+        'list_to_port' / 'list_to_ref' / 'list_to_tuple' / 'load_module')
+  / &'m' ('make_ref' / 'map_get' / 'map_size' / 'max' / 'min' / 'module_loaded' / 'monitor_node' /
+        'monitor')
+  / 'nodes' / 'node' / 'open_port'
+  / &'p' ('pid_to_list' / 'port_close' / 'port_command' / 'port_connect' / 'port_control' /
+        'port_to_list' / 'pre_loaded' / 'process_flag' / 'process_info' / 'processes' /
+        'purge_module' / 'put')
+  / &'r' ('ref_to_list' / 'registered' / 'register' / 'round')
+  / &'s' ('self' / 'setelement' / 'size' / 'spawn_link' / 'spawn_monitor' / 'spawn_opt' /
+        'spawn_request_abandon' / 'spawn_request' / 'spawn' / 'split_binary' / 'statistics')
+  / &'t' ('term_to_binary' / 'term_to_iovec' / 'throw' / 'time' / 'tl' / 'trunc' / 'tuple_size' /
+        'tuple_to_list')
+  / 'unlink' / 'unregister' / 'whereis'
+
+# "Expressions": the operators, and the separators made of signs. "Bit Syntax
+# Expressions": the types of a segment.
+Operator <- '=:=' / '=/=' / '=<' / '==' / '=>' / '='
+          / '<:-' / '<:=' / '<<' / '<-' / '<=' / '<'
+          / '>>' / '>=' / '>'
+          / '->' / '--' / '-' / '++' / '+' / '/=' / '/' / '*'
+          / '||' / '|' / '&&' / '?=' / '::' / ':=' / '...' / '..' / '!'
+
+# "Data Types", Number: an integer with a base, a float with a base, a float
+# and an integer.
+Number <- Fl<Digits '#' Alnum+ '.' Alnum+ ('#' [eE] [+\-]? Digits)? / Digits '.' Digits ([eE] [+\-]? Digits)?>
+        / Bn<Digits '#' Alnum ('_'? Alnum)*>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+Alnum <- [0-9A-Za-z]
+
+# "Data Types", String and Escape Sequences.
+Text <- Vs<TripleQuoted>
+      / St<'"'> Part<'"'> St<'"'>?
+Part<close> :: ()
+Part<close> <- (St<(![\\] !close .)+> / Sc<Escape> / St<'\\'>)*
+Escape <- '\\' ('x{' Hex+ '}' / 'x' Hex Hex / '^' [@-_a-z?] / [0-7] [0-7]? [0-7]? / .)
+Hex <- [0-9A-Fa-f]
+
+# "Data Types", Triple-Quoted Strings: the end is on a line of its own. The
+# writer chooses the count of the quotes; this knows 3 to 8.
+TripleQuoted <- Triple<'""""""""'> / Triple<'"""""""'> / Triple<'""""""'>
+              / Triple<'"""""'> / Triple<'""""'> / Triple<'"""'>
+Triple<mark> :: ()
+Triple<mark> <- mark [ \t\r]* &'\n' (!('\n' Blank mark) .)* ('\n' Blank mark)?
+
+# "Data Types", Sigil.
+Sigil <- Vs<'~' [bBsS]? TripleQuoted>
+       / Vs<'~' [BS] Raw>
+       / Quoted<'(', ')'> / Quoted<'[', ']'> / Quoted<'{', '}'> / Quoted<'<', '>'>
+       / Quoted<'/', '/'> / Quoted<'|', '|'> / Quoted<'\'', '\''> / Quoted<'"', '"'>
+       / Quoted<'`', '`'> / Quoted<'#', '#'>
+Quoted<open, close> :: ()
+Quoted<open, close> <- St<'~' [bs]? open> Part<close> St<close>?
+Raw <- Between<'(', ')'> / Between<'[', ']'> / Between<'{', '}'> / Between<'<', '>'>
+     / Between<'/', '/'> / Between<'|', '|'> / Between<'\'', '\''> / Between<'"', '"'>
+     / Between<'`', '`'> / Between<'#', '#'>
+Between<open, close> :: ()
+Between<open, close> <- open (!close .)* close?
+
+# "Modules" and "Preprocessor": the declarations, which start a line.
+Form <- At<'-' ('moduledoc' / 'doc') !IdPart> [ \t(]* Documented?
+      / Pp<'-define' !IdPart> Blank '(' Blank Pp<IdPart+>
+      / Pp<'-' Directive !IdPart>
+      / Kw<'-' ('spec' / 'callback') !IdPart> Gap Fu<Name> &'('
+      / Kw<'-' ('type' / 'opaque' / 'nominal') !IdPart> Gap Dt<Name> &'('
+      / Kw<'-' Declaration !IdPart>
+      / At<'-' Name> &(Blank '(')
+Documented <- Do<TripleQuoted>
+            / Do<'"' ('\\' . / !["\\] .)* '"'?>
+
+Directive <- 'define'
+  / &'e' ('elif' / 'else' / 'endif' / 'error')
+  / 'feature'
+  / &'i' ('ifdef' / 'ifndef' / 'if' / 'include_lib' / 'include')
+  / 'undef' / 'warning'
+
+Declaration <- 'behavior' / 'behaviour' / 'callback' / 'compile' / 'export_type' / 'export' / 'file'
+  / 'import' / 'module' / 'nifs' / 'nominal' / 'on_load' / 'opaque' / 'record' / 'spec' / 'type'
+  / 'vsn'

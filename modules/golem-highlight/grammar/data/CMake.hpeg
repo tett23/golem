@@ -1,0 +1,213 @@
+%module CMake
+%import Kinds.hpeg
+
+# CMake: cmake-language(7), version 3.26, "Source Files",
+# https://cmake.org/cmake/help/v3.26/manual/cmake-language.7.html
+# An excerpt may begin inside the arguments of a command, so an argument is read anywhere.
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Tok*
+Tok <- Invocation / Argument / Pl<.>
+
+# "Command Invocations": an identifier, whose case does not matter, and parentheses. The
+# parentheses of the arguments nest. The open ones go on to the end of the code.
+Invocation <- ConditionCommand Open ConditionArgument* Pl<')'>?
+            / Command Open Argument* Pl<')'>?
+Open <- Pl<[ \t]* '('>
+Follows <- !IdPart &([ \t]* '(')
+ConditionCommand <- Cf<ConditionWord Follows>
+Command <- Cf<ControlWord Follows> / Kw<DefinitionWord Follows> / Bu<BuiltInWord Follows> / Fu<Name Follows>
+Name <- [A-Za-z_] IdPart*
+IdPart <- [A-Za-z0-9_]
+
+# "Control Structures": conditional blocks, loops; the commands that define commands and scopes.
+ConditionWord <- [Ee][Ll][Ss][Ee][Ii][Ff]
+               / [Ii][Ff]
+               / [Ww][Hh][Ii][Ll][Ee]
+ControlWord <- [Bb][Rr][Ee][Aa][Kk]
+             / [Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee]
+             / [Ee] ([Ll][Ss][Ee] / [Nn][Dd][Ff][Oo][Rr][Ee][Aa][Cc][Hh] / [Nn][Dd][Ii][Ff]
+                   / [Nn][Dd][Ww][Hh][Ii][Ll][Ee])
+             / [Ff][Oo][Rr][Ee][Aa][Cc][Hh]
+             / [Rr][Ee][Tt][Uu][Rr][Nn]
+DefinitionWord <- [Bb][Ll][Oo][Cc][Kk]
+                / [Ee] ([Nn][Dd][Bb][Ll][Oo][Cc][Kk] / [Nn][Dd][Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]
+                      / [Nn][Dd][Mm][Aa][Cc][Rr][Oo])
+                / [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]
+                / [Mm][Aa][Cc][Rr][Oo]
+
+# cmake-commands(7), version 3.26: the other commands, with the CTest and the deprecated ones,
+# https://cmake.org/cmake/help/v3.26/manual/cmake-commands.7.html
+BuiltInWord <- [Aa] ([Dd][Dd] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee] '_' [Dd][Ee][Ff][Ii][Nn][Ii][Tt][Ii][Oo][Nn][Ss]
+                   / [Dd][Dd] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee] '_' [Oo][Pp][Tt][Ii][Oo][Nn][Ss]
+                   / [Dd][Dd] '_' [Cc][Uu][Ss][Tt][Oo][Mm] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd]
+                   / [Dd][Dd] '_' [Cc][Uu][Ss][Tt][Oo][Mm] '_' [Tt][Aa][Rr][Gg][Ee][Tt]
+                   / [Dd][Dd] '_' [Dd][Ee][Ff][Ii][Nn][Ii][Tt][Ii][Oo][Nn][Ss]
+                   / [Dd][Dd] '_' [Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Cc][Ii][Ee][Ss]
+                   / [Dd][Dd] '_' [Ee][Xx][Ee][Cc][Uu][Tt][Aa][Bb][Ll][Ee]
+                   / [Dd][Dd] '_' [Ll][Ii][Bb][Rr][Aa][Rr][Yy]
+                   / [Dd][Dd] '_' [Ll][Ii][Nn][Kk] '_' [Oo][Pp][Tt][Ii][Oo][Nn][Ss]
+                   / [Dd][Dd] '_' [Ss][Uu][Bb][Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy] / [Dd][Dd] '_' [Tt][Ee][Ss][Tt]
+                   / [Uu][Xx] '_' [Ss][Oo][Uu][Rr][Cc][Ee] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy])
+             / [Bb] ([Uu][Ii][Ll][Dd] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd] / [Uu][Ii][Ll][Dd] '_' [Nn][Aa][Mm][Ee])
+             / [Cc] ([Mm][Aa][Kk][Ee] '_' [Hh][Oo][Ss][Tt] '_' [Ss][Yy][Ss][Tt][Ee][Mm]
+                       '_' [Ii][Nn][Ff][Oo][Rr][Mm][Aa][Tt][Ii][Oo][Nn]
+                   / [Mm][Aa][Kk][Ee] '_' [Ll][Aa][Nn][Gg][Uu][Aa][Gg][Ee]
+                   / [Mm][Aa][Kk][Ee] '_' [Mm][Ii][Nn][Ii][Mm][Uu][Mm] '_' [Rr][Ee][Qq][Uu][Ii][Rr][Ee][Dd]
+                   / [Mm][Aa][Kk][Ee] '_' [Pp][Aa][Rr][Ss][Ee] '_' [Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt][Ss]
+                   / [Mm][Aa][Kk][Ee] '_' [Pp][Aa][Tt][Hh] / [Mm][Aa][Kk][Ee] '_' [Pp][Oo][Ll][Ii][Cc][Yy]
+                   / [Oo][Nn][Ff][Ii][Gg][Uu][Rr][Ee] '_' [Ff][Ii][Ll][Ee]
+                   / [Rr][Ee][Aa][Tt][Ee] '_' [Tt][Ee][Ss][Tt] '_' [Ss][Oo][Uu][Rr][Cc][Ee][Ll][Ii][Ss][Tt]
+                   / [Tt][Ee][Ss][Tt] '_' [Bb][Uu][Ii][Ll][Dd]
+                   / [Tt][Ee][Ss][Tt] '_' [Cc][Oo][Nn][Ff][Ii][Gg][Uu][Rr][Ee]
+                   / [Tt][Ee][Ss][Tt] '_' [Cc][Oo][Vv][Ee][Rr][Aa][Gg][Ee]
+                   / [Tt][Ee][Ss][Tt] '_' [Ee][Mm][Pp][Tt][Yy] '_' [Bb][Ii][Nn][Aa][Rr][Yy]
+                       '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy]
+                   / [Tt][Ee][Ss][Tt] '_' [Mm][Ee][Mm][Cc][Hh][Ee][Cc][Kk]
+                   / [Tt][Ee][Ss][Tt] '_' [Rr][Ee][Aa][Dd] '_' [Cc][Uu][Ss][Tt][Oo][Mm] '_' [Ff][Ii][Ll][Ee][Ss]
+                   / [Tt][Ee][Ss][Tt] '_' [Rr][Uu][Nn] '_' [Ss][Cc][Rr][Ii][Pp][Tt]
+                   / [Tt][Ee][Ss][Tt] '_' [Ss][Ll][Ee][Ee][Pp] / [Tt][Ee][Ss][Tt] '_' [Ss][Tt][Aa][Rr][Tt]
+                   / [Tt][Ee][Ss][Tt] '_' [Ss][Uu][Bb][Mm][Ii][Tt] / [Tt][Ee][Ss][Tt] '_' [Tt][Ee][Ss][Tt]
+                   / [Tt][Ee][Ss][Tt] '_' [Uu][Pp][Dd][Aa][Tt][Ee] / [Tt][Ee][Ss][Tt] '_' [Uu][Pp][Ll][Oo][Aa][Dd])
+             / [Dd][Ee][Ff][Ii][Nn][Ee] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+             / [Ee] ([Nn][Aa][Bb][Ll][Ee] '_' [Ll][Aa][Nn][Gg][Uu][Aa][Gg][Ee]
+                   / [Nn][Aa][Bb][Ll][Ee] '_' [Tt][Ee][Ss][Tt][Ii][Nn][Gg]
+                   / [Xx][Ee][Cc] '_' [Pp][Rr][Oo][Gg][Rr][Aa][Mm]
+                   / [Xx][Ee][Cc][Uu][Tt][Ee] '_' [Pp][Rr][Oo][Cc][Ee][Ss][Ss]
+                   / [Xx][Pp][Oo][Rr][Tt] '_' [Ll][Ii][Bb][Rr][Aa][Rr][Yy]
+                       '_' [Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Cc][Ii][Ee][Ss]
+                   / [Xx][Pp][Oo][Rr][Tt])
+             / [Ff] ([Ii][Ll][Ee] / [Ii][Nn][Dd] '_' [Ff][Ii][Ll][Ee] / [Ii][Nn][Dd] '_' [Ll][Ii][Bb][Rr][Aa][Rr][Yy]
+                   / [Ii][Nn][Dd] '_' [Pp][Aa][Cc][Kk][Aa][Gg][Ee] / [Ii][Nn][Dd] '_' [Pp][Aa][Tt][Hh]
+                   / [Ii][Nn][Dd] '_' [Pp][Rr][Oo][Gg][Rr][Aa][Mm] / [Ll][Tt][Kk] '_' [Ww][Rr][Aa][Pp] '_' [Uu][Ii])
+             / [Gg] ([Ee][Tt] '_' [Cc][Mm][Aa][Kk][Ee] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Ff][Ii][Ll][Ee][Nn][Aa][Mm][Ee] '_' [Cc][Oo][Mm][Pp][Oo][Nn][Ee][Nn][Tt]
+                   / [Ee][Tt] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Ss][Oo][Uu][Rr][Cc][Ee] '_' [Ff][Ii][Ll][Ee] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Tt][Aa][Rr][Gg][Ee][Tt] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Tt][Ee][Ss][Tt] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy])
+             / [Ii] ([Nn][Cc][Ll][Uu][Dd][Ee] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Ii][Ee][Ss]
+                   / [Nn][Cc][Ll][Uu][Dd][Ee] '_' [Ee][Xx][Tt][Ee][Rr][Nn][Aa][Ll]
+                       '_' [Mm][Ss][Pp][Rr][Oo][Jj][Ee][Cc][Tt]
+                   / [Nn][Cc][Ll][Uu][Dd][Ee] '_' [Gg][Uu][Aa][Rr][Dd]
+                   / [Nn][Cc][Ll][Uu][Dd][Ee] '_' [Rr][Ee][Gg][Uu][Ll][Aa][Rr]
+                       '_' [Ee][Xx][Pp][Rr][Ee][Ss][Ss][Ii][Oo][Nn]
+                   / [Nn][Cc][Ll][Uu][Dd][Ee] / [Nn][Ss][Tt][Aa][Ll][Ll] '_' [Ff][Ii][Ll][Ee][Ss]
+                   / [Nn][Ss][Tt][Aa][Ll][Ll] '_' [Pp][Rr][Oo][Gg][Rr][Aa][Mm][Ss]
+                   / [Nn][Ss][Tt][Aa][Ll][Ll] '_' [Tt][Aa][Rr][Gg][Ee][Tt][Ss] / [Nn][Ss][Tt][Aa][Ll][Ll])
+             / [Ll] ([Ii][Nn][Kk] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Ii][Ee][Ss]
+                   / [Ii][Nn][Kk] '_' [Ll][Ii][Bb][Rr][Aa][Rr][Ii][Ee][Ss] / [Ii][Ss][Tt]
+                   / [Oo][Aa][Dd] '_' [Cc][Aa][Cc][Hh][Ee] / [Oo][Aa][Dd] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd])
+             / [Mm] ([Aa][Kk][Ee] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy]
+                   / [Aa][Rr][Kk] '_' [Aa][Ss] '_' [Aa][Dd][Vv][Aa][Nn][Cc][Ee][Dd] / [Aa][Tt][Hh]
+                   / [Ee][Ss][Ss][Aa][Gg][Ee])
+             / [Oo] ([Pp][Tt][Ii][Oo][Nn]
+                   / [Uu][Tt][Pp][Uu][Tt] '_' [Rr][Ee][Qq][Uu][Ii][Rr][Ee][Dd] '_' [Ff][Ii][Ll][Ee][Ss])
+             / [Pp][Rr][Oo][Jj][Ee][Cc][Tt]
+             / [Qq] ([Tt] '_' [Ww][Rr][Aa][Pp] '_' [Cc][Pp][Pp] / [Tt] '_' [Ww][Rr][Aa][Pp] '_' [Uu][Ii])
+             / [Rr] ([Ee][Mm][Oo][Vv][Ee] '_' [Dd][Ee][Ff][Ii][Nn][Ii][Tt][Ii][Oo][Nn][Ss] / [Ee][Mm][Oo][Vv][Ee])
+             / [Ss] ([Ee][Pp][Aa][Rr][Aa][Tt][Ee] '_' [Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt][Ss]
+                   / [Ee][Tt] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Yy] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Ii][Ee][Ss]
+                   / [Ee][Tt] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+                   / [Ee][Tt] '_' [Ss][Oo][Uu][Rr][Cc][Ee] '_' [Ff][Ii][Ll][Ee][Ss]
+                       '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Ii][Ee][Ss]
+                   / [Ee][Tt] '_' [Tt][Aa][Rr][Gg][Ee][Tt] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Ii][Ee][Ss]
+                   / [Ee][Tt] '_' [Tt][Ee][Ss][Tt][Ss] '_' [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Ii][Ee][Ss] / [Ee][Tt]
+                   / [Ii][Tt][Ee] '_' [Nn][Aa][Mm][Ee] / [Oo][Uu][Rr][Cc][Ee] '_' [Gg][Rr][Oo][Uu][Pp]
+                   / [Tt][Rr][Ii][Nn][Gg] / [Uu][Bb][Dd][Ii][Rr] '_' [Dd][Ee][Pp][Ee][Nn][Dd][Ss]
+                   / [Uu][Bb][Dd][Ii][Rr][Ss])
+             / [Tt] ([Aa][Rr][Gg][Ee][Tt] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee]
+                       '_' [Dd][Ee][Ff][Ii][Nn][Ii][Tt][Ii][Oo][Nn][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee] '_' [Ff][Ee][Aa][Tt][Uu][Rr][Ee][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee] '_' [Oo][Pp][Tt][Ii][Oo][Nn][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Ii][Nn][Cc][Ll][Uu][Dd][Ee]
+                       '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Ii][Ee][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Ll][Ii][Nn][Kk] '_' [Dd][Ii][Rr][Ee][Cc][Tt][Oo][Rr][Ii][Ee][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Ll][Ii][Nn][Kk] '_' [Ll][Ii][Bb][Rr][Aa][Rr][Ii][Ee][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Ll][Ii][Nn][Kk] '_' [Oo][Pp][Tt][Ii][Oo][Nn][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Pp][Rr][Ee][Cc][Oo][Mm][Pp][Ii][Ll][Ee]
+                       '_' [Hh][Ee][Aa][Dd][Ee][Rr][Ss]
+                   / [Aa][Rr][Gg][Ee][Tt] '_' [Ss][Oo][Uu][Rr][Cc][Ee][Ss]
+                   / [Rr][Yy] '_' [Cc][Oo][Mm][Pp][Ii][Ll][Ee] / [Rr][Yy] '_' [Rr][Uu][Nn])
+             / [Uu] ([Nn][Ss][Ee][Tt] / [Ss][Ee] '_' [Mm][Aa][Nn][Gg][Ll][Ee][Dd] '_' [Mm][Ee][Ss][Aa]
+                   / [Tt][Ii][Ll][Ii][Tt][Yy] '_' [Ss][Oo][Uu][Rr][Cc][Ee])
+             / [Vv] ([Aa][Rr][Ii][Aa][Bb][Ll][Ee] '_' [Rr][Ee][Qq][Uu][Ii][Rr][Ee][Ss]
+                   / [Aa][Rr][Ii][Aa][Bb][Ll][Ee] '_' [Ww][Aa][Tt][Cc][Hh])
+             / [Ww][Rr][Ii][Tt][Ee] '_' [Ff][Ii][Ll][Ee]
+
+# "Command Arguments": separated by white space.
+Argument <- Pl<[ \t\r\n;]+>
+          / Pl<'('> Argument* Pl<')'>?
+          / Comment
+          / Bracket
+          / Quoted
+          / Whole
+          / UnquotedPart+
+
+# if(), "Condition Syntax": the tests and the operators, which are in capitals,
+# https://cmake.org/cmake/help/v3.26/command/if.html
+ConditionArgument <- Pl<'('> ConditionArgument* Pl<')'>?
+                   / Kw<Test !Unquoted>
+                   / Argument
+Test <- 'AND'
+      / 'COMMAND'
+      / 'DEFINED'
+      / 'E' ('QUAL' / 'XISTS')
+      / 'G' ('REATER_EQUAL' / 'REATER')
+      / 'I' ('N_LIST' / 'S_ABSOLUTE' / 'S_DIRECTORY' / 'S_NEWER_THAN' / 'S_SYMLINK')
+      / 'L' ('ESS_EQUAL' / 'ESS')
+      / 'MATCHES'
+      / 'NOT'
+      / 'OR'
+      / 'P' ('ATH_EQUAL' / 'OLICY')
+      / 'S' ('TREQUAL' / 'TRGREATER_EQUAL' / 'TRGREATER' / 'TRLESS_EQUAL' / 'TRLESS')
+      / 'T' ('ARGET' / 'EST')
+      / 'V' ('ERSION_EQUAL' / 'ERSION_GREATER_EQUAL' / 'ERSION_GREATER' / 'ERSION_LESS_EQUAL' / 'ERSION_LESS')
+
+# "Unquoted Argument": any text but white space, parentheses, "#", quotation marks and backslashes.
+# The semicolons separate the elements of a list. A whole one can be a number or a version, or one of
+# the constants of if(), "Basic Expressions".
+Whole <- Dv<[0-9]+ ('.' [0-9]+)* !Unquoted> / Cn<Constant !Unquoted>
+Unquoted <- UnquotedChar / '\\'
+UnquotedChar <- ![ \t\r\n;()#"\\] .
+UnquotedPart <- Pl<(!'$' UnquotedChar)+> / Escape / Reference / Generator / Pl<[$\\]>
+Constant <- [Ff][Aa][Ll][Ss][Ee]
+          / [Nn] ([Oo][Tt][Ff][Oo][Uu][Nn][Dd] / [Oo])
+          / [Oo] ([Ff][Ff] / [Nn])
+          / [Tt][Rr][Uu][Ee]
+          / [Yy][Ee][Ss]
+
+# "Quoted Argument": it can go on over lines; the references and the escapes are read.
+Quoted <- St<'"'> QuotedPart* St<'"'>?
+QuotedPart <- Escape / Reference / QuotedGenerator / St<(!["\\$] .)+ / !'"' .>
+
+# "Escape Sequences"; a backslash before the end of the line continues the quoted line.
+Escape <- Sc<'\\' (![A-Za-z0-9] . / [trn])>
+
+# "Variable References": ${name}, $ENV{name} and $CACHE{name}, which nest.
+Reference <- Va<Variable>
+Variable <- '$' ('ENV' / 'CACHE')? '{' (Variable / [A-Za-z0-9/_.+\-@] / '\\' .)* '}'?
+
+# cmake-generator-expressions(7): $<...>, which nest; the name or the condition comes before a colon,
+# https://cmake.org/cmake/help/v3.26/manual/cmake-generator-expressions.7.html
+Generator <- Ss<'$<' GeneratorName?> (UnquotedPiece / Pl<';'>)* Ss<'>'>?
+UnquotedPiece <- !'>' (Escape / Reference / Generator / Pl<UnquotedChar>)
+QuotedGenerator <- Ss<'$<' GeneratorName?> (!'>' QuotedPiece)* Ss<'>'>?
+QuotedPiece <- Escape / Reference / QuotedGenerator / St<!'"' .>
+GeneratorName <- [A-Z] [A-Z0-9_\-]*
+
+# "Bracket Argument" and "Bracket Comment": the brackets hold any number of "=", the same in both.
+# That cannot be written here for every number: this reads from none to eight.
+Bracket <- Vs<BracketText>
+BracketText <- '[[' (!']]' .)* ']]'?
+             / '[=[' (!']=]' .)* ']=]'?
+             / '[==[' (!']==]' .)* ']==]'?
+             / '[===[' (!']===]' .)* ']===]'?
+             / '[====[' (!']====]' .)* ']====]'?
+             / '[=====[' (!']=====]' .)* ']=====]'?
+             / '[======[' (!']======]' .)* ']======]'?
+             / '[=======[' (!']=======]' .)* ']=======]'?
+             / '[========[' (!']========]' .)* ']========]'?
+
+# "Comments": a bracket comment, or one up to the end of the line.
+Comment <- Co<'#' (BracketText / (!'\n' .)*)>

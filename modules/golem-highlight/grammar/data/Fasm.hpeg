@@ -1,0 +1,82 @@
+%module Fasm
+%import Kinds.hpeg
+
+# flat assembler. flat assembler 1.73 Programmer's Manual,
+# https://flatassembler.net/docs.php?article=manual
+# 1.2.1 "Instruction syntax", 1.2.2 "Data definitions", 1.2.3 "Constants and
+# labels", 1.2.4 "Numerical expressions", 2.2 "Control directives",
+# 2.3 "Preprocessor directives", 2.4 "Formatter directives".
+
+# 1.2.1: one line holds one instruction, unless a backslash ends the line; the
+# first word of a line, after its labels, is the instruction.
+Toks <- Line ('\n' Line)*
+Line <- Blank* Label* Start? Item*
+Blank <- [ \t\r]
+Blanks <- Blank+
+
+# 1.2.3: a label ends with a colon, or stands before a data directive or "=".
+Label <- Fu<!Digit Word ':'> !':' Blank*
+Start <- Prefix (Blanks Prefix)* (Blanks Opcode)? / Directive / Data / Size / Name / Opcode
+Prefix <- Bu<('lock' / 'rep' ('n'? [ez])?) !WordPart>
+Known <- &[a-zA-Z] (Named / Operator / Directive / Data / Register / Size)
+Name <- !Digit Word Blanks? &('=' / ((Data / StrucWord) !WordPart))
+StrucWord <- 'equ' / 'fix'
+Opcode <- &[a-zA-Z] (Cf<Jump !WordPart> / Bu<Word>)
+
+Item <- Blanks / Number / Known / Pl<Word> / String / Comment / Continued / Sign / Pl<!'\n' .>
+
+# 1.2.1: what is neither a symbol character nor a blank makes a word.
+WordPart <- ![-+/*=<>()\[\]{}:,|&~#`; \t\r\n\\] .
+Word <- !['"] WordPart+
+Digit <- [0-9]
+
+# 1.2.1: a semicolon starts a comment; a backslash joins the next line.
+Comment <- Co<';' (!'\n' .)*>
+Continued <- Op<'\\'> (Blank* Comment? '\n')?
+Sign <- Op<[-+/*=<>()\[\]{}:,|&~#`]+>
+
+# 1.2.1: a string ends at the same quote; the quote written twice is a quote.
+String <- St<'\'' ('\'\'' / ![\'\n] .)* '\''? / '"' ('""' / !["\n] .)* '"'?>
+
+# 1.2.4: a hexadecimal number ends with h or starts with 0x or $, an octal one
+# ends with o, a binary one with b; a real one has a point, an E, or ends in f.
+# $ alone is the current offset, $$ the base address, % the repeat count.
+Number <- &[0-9$%] (Base / Real / Dv<Digit+ !WordPart> / Here)
+Base <- Bn<('0' [xX] Hex+ / '$' Hex+ / Digit Hex* [hH] / [0-7]+ [oO] / [01]+ [bB]) !WordPart>
+Real <- Fl<Digit+ ('.' Digit+ Exponent? [fF]? / Exponent [fF]? / [fF]) !WordPart>
+Exponent <- [eE] Digit+
+Hex <- [0-9a-fA-F]
+Here <- Op<('$%%' / '$%' / '$$' / '$' / '%t' / '%') !WordPart>
+
+# 2.1.6 "Control transfer instructions", with the conditions of Table 2.1. The
+# manual writes every reserved word in lower case and says of no case but that
+# of the symbols of a program, which counts (1.2.3).
+Jump <- 'j' ('mp' / 'e'? 'cxz' / 'p' [eo] / 'n'? ([abgl] 'e'? / [ceopsz])) / 'call' / 'i' 'ret' [wd]? / 'ret' [nf]? [wd]? / 'into' / 'int' '3'?
+      / 'loop' ('n'? [ez])? [wd]?
+
+# Table 1.3 "Data directives".
+Data <- Dt<('d' [bwdpfqtu] / 'r' [bwdpfqt] / 'file') !WordPart>
+
+# Table 1.1 "Size operators" and the words of 1.2.1, 1.2.2 and 1.2.6.
+Size <- Dt<('byte' / ('dqq' / 'dq' / 'qq' / [dfpqtxyz])? 'word' / 'tbyte' / 'short' / 'near' / 'far' / 'ptr' / 'dup') !WordPart>
+
+# Table 1.2 "Registers", Table 2.4 "New registers in long mode" of 2.1.19 and
+# the registers of 2.1.24.
+Register <- Kw<([abcd] [lh] / ([sb] 'p' / [sd] 'i') 'l' / [er]? ([abcd] 'x' / [sb] 'p' / [sd] 'i') / [cdefgs] 's'
+      / 'r' ('1' [0-5] / [89]) [bwd]? / 'cr' [0234] / 'dr' [0-367] / 'st' [0-7] / 'mm' [0-7]
+      / [xyz] 'mm' ('3' [01] / [12] [0-9] / [0-9]) / 'k' [0-7] / 'bnd' [0-3]) !WordPart>
+
+# 2.2, 2.3 and 2.4: the directives, and the operators written as words.
+Directive <- Cf<(('else' Blanks)? 'if' / 'else' / 'while' / 'repeat' / 'break' / 'end' Blanks ('if' / 'while' / 'repeat')) !WordPart>
+      / Pp<('include' / Preprocess) !WordPart>
+      / Bu<Control !WordPart>
+Preprocess <- 'macro' / 'struc' / 'restruc' / 'purge' / 'equ' / 'define' / 'restore' / 'fix' / 'local' / 'forward'
+      / 'reverse' / 'common' / 'postpone' / 'rept' / 'irps' / 'irpv' / 'irp' / 'match'
+Control <- 'format' / 'entry' / 'section' / 'segment' / 'stack' / 'heap' / 'public' / 'extrn' / 'org' / 'use' ('16' / '32' / '64')
+      / 'label' / 'virtual' / 'end' Blanks ('virtual' / 'data') / 'load' / 'store' / 'align' / 'display' / 'err' / 'assert' / 'times' / 'data'
+Operator <- Op<OpWord !WordPart>
+OpWord <- 'defined' / 'definite' / 'used' / 'eqtype' / 'eq' / 'relativeto' / 'in' / 'mod' / 'shl' / 'shr' / 'and' / 'or' / 'xor' / 'not' / 'bsf' / 'bsr' / 'rva' / 'plt'
+
+# 2.4: the formats and the attributes of sections and segments.
+Named <- At<('MZ' / 'PE64' / 'PE' / 'COFF' / 'MS64' / 'MS' / 'ELF64' / 'ELF' / 'binary' / 'console' / 'GUI' / 'native' / 'DLL'
+      / 'code' / 'data' / 'readable' / 'writeable' / 'executable' / 'shareable' / 'discardable' / 'notpageable' / 'import' / 'export' / 'resource' / 'fixups') !WordPart>

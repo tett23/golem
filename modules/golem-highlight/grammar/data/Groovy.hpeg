@@ -1,0 +1,135 @@
+%module Groovy
+%import Kinds.hpeg
+
+# Apache Groovy: the latest language documentation: "Syntax"
+# (https://groovy-lang.org/syntax.html, sections 1 to 9), "Operators"
+# (https://groovy-lang.org/operators.html) and "Program structure", Default
+# imports (https://groovy-lang.org/structure.html).
+Toks <- Co<'#!' Char*>? Tok*
+
+Tok <- [ \t\r\n]+
+     / DocComment
+     / Co<'//' Char* / '/*' (!'*/' .)* '*/'?>
+     / Text
+     / Word
+     / Number Division?
+     / At<'@' !'interface' Plain ('.' Plain)*>
+     / Kw<'@interface' End>
+     / Member
+     / Op<[)\]}]> Division?
+     / Slashy
+     / Op<[({\[,;.]>
+     / Op<Sign+ / '*/'>
+     / .
+
+Char <- !'\n' .
+Gap <- [ \t\r\n]+
+
+# 3 "Identifiers": the letters are those of ASCII and the ones from U+00C0 to U+FFFE.
+IdStart <- [A-Za-z_$\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{FFFE}]
+IdPart <- [A-Za-z0-9_$\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{FFFE}]
+Plain <- IdStart IdPart*
+End <- !IdPart
+
+Word <- &IdStart ( Cn<('true' / 'false' / 'null') End>
+                 / Cf<ControlWord End>
+                 / Kw<('this' / 'super') End> Division?
+                 / Kw<KeyWord End / ContextWord>
+                 / Dt<PrimitiveType End>
+                 / Bu<ImportedType End>
+                 / Fu<Plain> &'('
+                 / Plain NameDivision? )
+
+# 3.1: a keyword after a dot is a name.
+Member <- Op<'...'>
+        / Op<'?.' / '*.' / '.@' / '.&' / '::' / '.' !'.'> (Fu<Plain> &'(' / Plain NameDivision?)?
+
+# 4.5 "Slashy string": "/" after a value divides, and it opens a string in
+# another place. After a name and a blank, it opens the argument of a command
+# when no blank follows it and the line has its end.
+Division <- [ \t]* Op<!'//' !'/*' '/' '='?>
+NameDivision <- !([ \t]+ '/' ![ \t=/*] (!'/' Char)* '/') Division
+
+# 2 "Keywords": the reserved ones, the contextual ones, and the primitive types.
+# yield is of "Semantics" (https://groovy-lang.org/semantics.html), 1.3.1, switch / case.
+ControlWord <- 'break'
+  / &'c' ('case' / 'catch' / 'continue')
+  / 'default' / 'do' / 'else' / 'finally' / 'for' / 'goto' / 'if' / 'return' / 'switch' / 'throw'
+  / 'try' / 'while'
+
+KeyWord <- &'a' ('abstract' / 'assert' / 'as')
+  / 'class' / 'const' / 'def' / 'enum' / 'extends' / 'final'
+  / &'i' ('implements' / 'import' / 'instanceof' / 'interface' / 'in')
+  / &'n' ('native' / 'new' / 'non-sealed')
+  / &'p' ('package' / 'private' / 'protected' / 'public')
+  / &'s' ('static' / 'strictfp' / 'synchronized')
+  / &'t' ('threadsafe' / 'throws' / 'transient')
+  / 'volatile'
+
+ContextWord <- ('permits' / 'record' / 'sealed' / 'trait' / 'var') End &(Gap IdStart)
+             / ('yield' / 'yields') End &([ \t]+ [A-Za-z0-9_$'"(\[])
+
+PrimitiveType <- 'boolean' / 'byte' / 'char' / 'double' / 'float' / 'int' / 'long' / 'short' /
+        'void'
+
+# "Default imports": BigInteger, BigDecimal, and types of java.lang, java.util,
+# java.io and java.net (package-summary.html of each under
+# https://docs.oracle.com/en/java/javase/25/docs/api/java.base/) and of groovy.lang
+# (https://docs.groovy-lang.org/latest/html/gapi/groovy/lang/package-summary.html).
+ImportedType <- &'A' ('Appendable' / 'ArithmeticException' / 'ArrayList' / 'Arrays' /
+        'AssertionError' / 'AutoCloseable')
+  / &'B' ('BigDecimal' / 'BigInteger' / 'Boolean' / 'Byte')
+  / &'C' ('CharSequence' / 'Character' / 'ClassCastException' / 'ClassNotFoundException' /
+        'Class' / 'Cloneable' / 'Closure' / 'Collections' / 'Collection' / 'Comparable' /
+        'Comparator')
+  / &'D' ('Date' / 'Deprecated' / 'Double')
+  / &'E' ('Enum' / 'Error' / 'Exception')
+  / &'F' ('File' / 'Float' / 'FunctionalInterface')
+  / 'GString' / 'HashMap' / 'HashSet'
+  / &'I' ('IOException' / 'IllegalArgumentException' / 'IllegalStateException' /
+        'IndexOutOfBoundsException' / 'InputStream' / 'Integer' / 'InterruptedException' /
+        'Iterable' / 'Iterator')
+  / &'L' ('LinkedHashMap' / 'LinkedList' / 'List' / 'Long')
+  / 'Map' / 'Math'
+  / &'N' ('NullPointerException' / 'NumberFormatException' / 'Number')
+  / &'O' ('Object' / 'Optional' / 'OutputStream' / 'Override')
+  / 'Process' / 'Queue'
+  / &'R' ('Random' / 'Range' / 'Reader' / 'Record' / 'Runnable' / 'RuntimeException' / 'Runtime')
+  / &'S' ('Scanner' / 'Set' / 'Short' / 'StringBuffer' / 'StringBuilder' / 'String' /
+        'SuppressWarnings' / 'System')
+  / &'T' ('ThreadLocal' / 'Thread' / 'Throwable' / 'TreeMap' / 'TreeSet')
+  / &'U' ('URI' / 'URL' / 'UUID' / 'UnsupportedOperationException')
+  / 'Void' / 'Writer'
+
+# "Operators". "/" is above.
+Sign <- !'*/' [+\-*%=<>!&|^~?:] / '..<' / '..'
+
+# 6 "Numbers".
+Number <- Bn<'0' ([xX] [0-9A-Fa-f_]+ / [bB] [01_]+ / [0-7_]+ ![0-9.eE]) [gGlLiI]?>
+        / Fl<(Digits '.' Digits Exponent? / Digits Exponent) [gGdDfF]? / Digits [dDfF] End>
+        / Dv<Digits [gGlLiI]?>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+
+# 4 "Strings": those with three quotes, those with one, and the dollar slashy ones.
+Text <- (Triple / Single / Double / Dollar) Division?
+Triple <- St<'"""'> (Sc<Escape> / Splice / St<(!'"""' ![\\$] .)+ / '$'>)* St<'"""'>?
+        / St<'\'\'\''> (Sc<Escape> / St<(!'\'\'\'' ![\\] .)+>)* St<'\'\'\''>?
+Single <- St<'\''> (Sc<Escape> / St<(!['\\\n] .)+>)* St<'\''>?
+Double <- St<'"'> (Sc<Escape> / Splice / St<(!["\\$\n] .)+ / '$'>)* St<'"'>?
+Dollar <- St<'$/'> (Sc<'$$' / '$/'> / Splice / !'/$' St<(!'/$' !'$' .)+ / '$'>)* St<'/$'>?
+Slashy <- !'//' !'/*' St<'/'> (Sc<'\\/'> / Splice / St<(![/$\\] .)+ / '\\' / '$'>)* St<'/'>? Division?
+Escape <- '\\' ('u'+ Hex Hex Hex Hex / .)?
+Hex <- [0-9A-Fa-f]
+
+# 4.4.1 "String interpolation": ${expression}, or $ and a path of names.
+Splice <- Ss<'${'> Inner* Ss<'}'>?
+        / Ss<'$' Name ('.' Name)*>
+Name <- [A-Za-z_] [A-Za-z0-9_]*
+Inner <- Op<'{'> Inner* (Op<'}'> Division?)? / !'}' Tok
+
+# 1.3 "Groovydoc comment": a tag begins a line.
+DocComment <- Do<'/**' !'/' DocLead> DocTag? DocPart* Do<'*/'>?
+DocPart <- Do<'\n' DocLead> DocTag / Do<(!'*/' !('\n' DocLead '@' [a-z]) .)+>
+DocLead <- ('*' !'/' / [ \t])*
+DocTag <- An<'@param' End> Do<[ \t]+> Cv<Plain> / An<'@' [a-z]+>

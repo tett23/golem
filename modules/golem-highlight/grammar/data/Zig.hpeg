@@ -1,0 +1,52 @@
+%module Zig
+%import Kinds.hpeg
+
+# Zig. Zig Language Reference, version 0.15.1,
+# https://ziglang.org/documentation/0.15.1/
+# "Comments", "Primitive Types", "Primitive Values", "String Literals and
+# Unicode Code Point Literals", "Identifiers", "Integers", "Floats",
+# "Operators", "Builtin Functions", "Keyword Reference".
+Toks <- Tok*
+Tok <- Pl<[ \t\r\n]+> / Word / Number / Comment / String / Character / AtSign / Sign / Pl<.>
+
+# "Comments": "///" documents what follows it and "//!" its container; a
+# fourth slash makes a normal comment. There are no comments of many lines.
+Comment <- Do<('///' !'/' / '//!') (!'\n' .)*> / Co<'//' (!'\n' .)*>
+
+# "Identifiers".
+Name <- [a-zA-Z_] Part*
+Part <- [a-zA-Z0-9_]
+Word <- &[abcdefilnoprstuvw] (Cf<Control !Part> / Kw<Keyword !Part> / Cn<Value !Part> / Dt<Type !Part>) / Pl<Name>
+
+# "Keyword Reference".
+Control <- 'break' / 'catch' / 'continue' / 'defer' / 'else' / 'errdefer' / 'for' / 'if' / 'resume' / 'return' / 'suspend' / 'switch' / 'try' / 'while'
+Keyword <- 'addrspace' / 'align' / 'allowzero' / 'and' / 'anyframe' / 'anytype' / 'asm' / 'callconv' / 'comptime' / 'const' / 'enum' / 'error' / 'export'
+      / 'extern' / 'fn' / 'inline' / 'linksection' / 'noalias' / 'noinline' / 'nosuspend' / 'opaque' / 'orelse' / 'or' / 'packed' / 'pub' / 'struct'
+      / 'test' / 'threadlocal' / 'union' / 'unreachable' / 'var' / 'volatile'
+
+# "Primitive Values" and "Primitive Types", with the integers of any width.
+Value <- 'true' / 'false' / 'null' / 'undefined'
+Type <- [iu] ([0-9]+ / 'size') / 'f' ('16' / '32' / '64' / '80' / '128') / 'bool' / 'anyopaque' / 'void' / 'noreturn' / 'type' / 'anyerror'
+      / 'comptime_int' / 'comptime_float' / 'c_' ('char' / 'short' / 'ushort' / 'int' / 'uint' / 'longlong' / 'long' ('double')? / 'ulonglong' / 'ulong')
+
+# "Integers" and "Floats": a point needs a digit after it, as 0..9 is a range.
+Number <- &[0-9] (Fl<('0x' HexDigits ('.' HexDigits ([pP] Power)? / [pP] Power) / Digits ('.' Digits ([eE] Power)? / [eE] Power)) !Part>
+        / Bn<'0' ('x' HexDigits / 'o' [0-7_]+ / 'b' [01_]+) !Part>
+        / Dv<Digits !Part>
+        / Pl<Part+>)
+Digits <- [0-9] [0-9_]*
+HexDigits <- [0-9a-fA-F] [0-9a-fA-F_]*
+Power <- [-+]? Digits
+
+# "String Literals and Unicode Code Point Literals", "Escape Sequences" and
+# "Multiline String Literals": a line that starts with two backslashes.
+String <- Text / Vs<'\\\\' (!'\n' .)*>
+Text <- St<'"'> (Sc<Escape> / St<(!["\\\n] .)+> / St<'\\' (!'\n' .)?>)* St<'"'>?
+Escape <- '\\' ([nrt\\'"] / 'x' [0-9a-fA-F] [0-9a-fA-F] / 'u{' [0-9a-fA-F]+ '}')
+Character <- Ch<'\'' ('\\u{' [0-9a-fA-F]* '}'? / '\\' !'\n' . / !['\\\n] .)* '\''?>
+
+# "Builtin Functions" start with "@"; @"..." is an identifier of any text.
+AtSign <- Bu<'@' Name> / St<'@' &'"'> Text
+
+# "Operators".
+Sign <- Op<'.*' !'*' / '.?' / '...' / '..' / (!'//' [-+*/%<>|&^!~=?])+>
