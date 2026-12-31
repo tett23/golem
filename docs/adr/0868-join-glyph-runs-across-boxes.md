@@ -1,6 +1,6 @@
 # ADR 0868: 行の中の字のまとまりを、箱をまたいで一つにして PDF に書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
