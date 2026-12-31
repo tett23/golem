@@ -128,6 +128,8 @@ elif [ ! -f "$OUT/KEY" ] || [ "$(cat "$OUT/KEY")" != "$KEY" ] || [ ! -f "$WASM" 
     cp "$KEPT" "$WASM"
   else
     build
+    # an edit during the build may be in the module or not
+    if [ "$(key)" != "$KEY" ]; then echo "latex-import-wasm: a source changed during the build: run this again" >&2; exit 1; fi
     mkdir -p "$CACHE/latex-import"
     cp "$WASM" "$KEPT.$$" && mv "$KEPT.$$" "$KEPT"
   fi

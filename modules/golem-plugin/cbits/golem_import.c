@@ -75,8 +75,10 @@ static wasm_engine_t *new_engine(const char *target, char **err) {
 #define TARGET ARCH "-apple-darwin"
 #elif defined(_WIN32)
 #define TARGET ARCH "-pc-windows-msvc"
-#else
+#elif defined(__GLIBC__)
 #define TARGET ARCH "-unknown-linux-gnu"
+#else /* musl, of the release */
+#define TARGET ARCH "-unknown-linux-musl"
 #endif
 
 static uint8_t *memory_at(wasmtime_context_t *cx, const wasmtime_extern_t *m, uint32_t at, size_t n) {
