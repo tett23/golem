@@ -172,6 +172,7 @@ noticeCodes =
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
       "G08139", -- a cluster with U+FE0E drawn in colour, its font without the text glyph (root ADR 0638)
       "G08803", -- inline math taller or deeper than the line pitch (root ADR 0640)
+      "G09122", -- a role of the plates of finishing without the values of the printer (root ADR 0838)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]
 
@@ -236,15 +237,16 @@ profileDependentCodes =
 {- | The codes of golem preflight whose severity the preflight rules decide:
 G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), G09107 to
 G09109 (root ADR 0644), G09112, G09113, and G09114 of font integrity (root ADR 0676),
-G09115 and G09116 of the redlines (root ADR 0678), and G09117 of the plates
-that no page paints (root ADR 0837)
+G09115 and G09116 of the redlines (root ADR 0678), G09117 of the plates
+that no page paints (root ADR 0837), and G09118 to G09121 of the plates of
+finishing (root ADR 0838)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
 docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
 preflightCodes =
   [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
-    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116", "G09117"]
+    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116", "G09117", "G09118", "G09119", "G09120", "G09121"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

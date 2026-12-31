@@ -38,7 +38,8 @@ library
                     Golem.Pdf.X4
                     Golem.Pdf.X4.Ledger
                     Golem.Pdf.X4.Validate
-  other-modules:    Golem.Pdf.TextCarrier
+  other-modules:    Golem.Pdf.Canvas
+                    Golem.Pdf.TextCarrier
                     Golem.Pdf.X4.Check
                     Golem.Pdf.X4.Color
                     Golem.Pdf.X4.Draw
@@ -79,6 +80,7 @@ test-suite golem-pdf-test
                     HorizontalScalingSpec
                     ImageSpec
                     ImportSpec
+                    PaintAreaSpec
                     PaintSpec
                     RegistrationReader
                     ReplaceSpec
@@ -101,6 +103,7 @@ test-suite golem-pdf-test
     , directory
     , filepath
     , golem-color
+    , golem-geometry
     , golem-pdf
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

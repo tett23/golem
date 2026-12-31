@@ -21,17 +21,20 @@ where
 import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.Char (isControl, isMark)
-import Data.List (minimumBy, nub, nubBy, sortOn)
+import Data.List (minimumBy, nub, nubBy, sortOn, tails)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Color qualified as Color
-import Golem.Length (Sp)
+import Golem.Geometry.Folds (Folds (..))
+import Golem.Geometry.Painted (Box (..), overlap, regionBounds, regionParts)
+import Golem.Length (Sp (..))
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, swatchUse, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
+import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintArea (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, swatchUse, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.FontMetrics (fontMetrics)
 import Golem.Preflight.FontSubset (fontSubset)
@@ -68,7 +71,9 @@ check r v =
       transparency r v,
       fontSubset r v,
       fontMetrics r v,
-      unusedPlates r v
+      unusedPlates r v,
+      finishingPlates r v,
+      finishingLimits r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -100,7 +105,9 @@ pageChecks r =
         ("transparency", on ruTransparency),
         ("font-subset", on ruFontSubset),
         ("font-metrics", on ruFontMetrics),
-        ("unused-plates", on ruUnusedPlates)
+        ("unused-plates", on ruUnusedPlates),
+        ("finishing-plates", on ruFinishingPlates),
+        ("finishing-limits", on ruFinishingLimits)
       ],
     enabled
   ]
@@ -246,11 +253,16 @@ fontFormats r v =
   where
     nubOnPath = foldr (\f acc -> f : filter ((/= fvPath f) . fvPath) acc) []
 
--- | The number of inks of a colour: the default black is one.
-inks :: Maybe (Text, Cmyk) -> Int
-inks = \case
+{- | The number of inks of a colour: the default black is one, a swatch of
+plates has those with an amount that is not 0, whatever their alternates
+(root ADR 0838).
+-}
+inks :: View -> Maybe (Text, Cmyk) -> Int
+inks v = \case
   Nothing -> 1
-  Just (_, (c, m, y, k)) -> length (filter (/= 0) [c, m, y, k])
+  Just (name, (c, m, y, k)) -> case Map.lookup name (vwSwatchPlates v) of
+    Just plates -> length (filter (/= 0) (Map.elems plates))
+    Nothing -> length (filter (/= 0) [c, m, y, k])
 
 {- | G09004: text smaller than min-size, only in two inks or more with
 multi-ink-only. One per definition that decided the size, part (the text,
@@ -272,7 +284,7 @@ typeSize r v =
       | p <- vwPages v,
         gl <- pvGlyphs p,
         gvSize gl < ruTypeSizeMin r,
-        not (ruTypeSizeMultiInkOnly r) || inks (gvColor gl) >= 2
+        not (ruTypeSizeMultiInkOnly r) || inks v (gvColor gl) >= 2
       ]
     -- the type of each drawing is a definition of its own (root ADR 0808)
     figureOf gl = if gvSizeSource gl == SourceFigure then Just (gvSpan gl) else Nothing
@@ -557,7 +569,7 @@ pdfXLocation p =
         <> [pagesPhrase [n] | Just n <- [x4Page p]]
         <> ["オブジェクト " <> tshow n | Just n <- [x4Object p]]
 
--- | G09015: the total ink of a swatch used, on the pages or in a drawing of Emet (root ADR 0794).
+-- | G09015: the total ink of a swatch used, on the pages or in a drawing of Emet (root ADR 0794); a swatch of plates lays none of its alternates (root ADR 0838).
 inkCoverage :: Rules -> View -> [Diagnostic]
 inkCoverage r v
   | ruInkCoverage r == LevelOff = []
@@ -565,6 +577,7 @@ inkCoverage r v
       concat
         [ at (ruInkCoverage r) "G09015" (vwStyleSpan v) ("色の総インキ量が多すぎます: " <> name <> "（" <> tshow total <> "%、" <> tshow (ruInkMax r) <> "% 超）") [("total", FactInt (toInteger total))]
         | (name, (c, m, y, k)) <- Map.toList (Map.union (vwSwatchesUsed v) (vwFigureSwatches v)),
+          name `Map.notMember` vwSwatchPlates v,
           let total = c + m + y + k,
           toInteger total > toInteger (ruInkMax r)
         ]
@@ -591,7 +604,8 @@ blankPages r v = case [pvIndex p | p <- vwPages v, pvBlank p] of
 again on the other page of a spread (root ADR 0492). Then the drawings of
 Emet with a line thinner than min on the paper, one per figure with its
 thinnest line (root ADR 0794); one command can return more than one, so
-the path tells them apart.
+the path tells them apart. A line of a plate of finishing whose role has a
+min-line is measured by it instead, in G09121 (root ADR 0838).
 -}
 strokeWeight :: Rules -> View -> [Diagnostic]
 strokeWeight r v
@@ -599,25 +613,29 @@ strokeWeight r v
   | otherwise =
       concat
         ( [ thin (vwStyleSpan v) kind w ps
-          | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, rvWeight ru < ruStrokeMin r]
+          | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, rvWeight ru < ruStrokeMin r, not (limited (rvPlates ru))]
           ]
             <> [ thin sp ("図版の線 " <> path) (minimum ws) ps
-               | ((sp, path), ps, ws@(_ : _)) <- groups [((ivSpan iv, ivPath iv), n, w) | (n, iv) <- images v, Just w <- [figureLine iv], w < ruStrokeMin r]
+               | ((sp, path), ps, ws@(_ : _)) <- groups [((ivSpan iv, ivPath iv), n, w) | (n, iv) <- images v, Just w <- [figureLine (not . limited) iv], w < ruStrokeMin r]
                ]
         )
   where
+    limited = any (maybe False (\limit -> ruFinishingLimits r /= LevelOff && isJust (flMinLine limit)) . limitOf r v)
     thin sp what w ps = at (ruStrokeWeight r) "G09018" sp ("線が細すぎます: " <> what <> "（" <> mmText w <> "、" <> mmText (ruStrokeMin r) <> " 未満、" <> pagesPhrase ps <> "）") [pagesFact ps]
 
--- | The thinnest line of a drawing of Emet as it is on the paper, whole and before it is turned (root ADR 0794).
-figureLine :: ImageView -> Maybe Sp
-figureLine iv = case ivContent iv of
-  SvgFigure drawing
-    | not (drawnFromSvg drawing) ->
-        let (width, height) = drSize drawing
-            Rect _ _ rw rh = ivPlaced iv
-            (w, h) = if ivTurned iv then (rh, rw) else (rw, rh)
-         in thinnestLine (fromInteger (L.unSp w) / width, fromInteger (L.unSp h) / height) (drawingUse drawing)
+-- | The thinnest line of a drawing of Emet, of those whose plates are asked for, as it is on the paper (root ADR 0794).
+figureLine :: ([Text] -> Bool) -> ImageView -> Maybe Sp
+figureLine wanted iv = case ivContent iv of
+  SvgFigure drawing | not (drawnFromSvg drawing) -> drawingLine wanted iv drawing
   _ -> Nothing
+
+-- | The thinnest line of the drawing of a figure, whole and before it is turned.
+drawingLine :: ([Text] -> Bool) -> ImageView -> Drawing -> Maybe Sp
+drawingLine wanted iv drawing =
+  let (width, height) = drSize drawing
+      Rect _ _ rw rh = ivPlaced iv
+      (w, h) = if ivTurned iv then (rh, rw) else (rw, rh)
+   in thinnestLine wanted (fromInteger (L.unSp w) / width, fromInteger (L.unSp h) / height) (drawingUse drawing)
 
 -- | Each once, in the order of the first.
 nubOrdered :: (Eq a) => [a] -> [a]
@@ -661,9 +679,136 @@ unusedPlates r v
         | name <- unpaintedPlates v
         ]
 
+-- ------------------------------------------------------------------ the plates of finishing
+
+-- | The role of a plate that paints no ink: neither spot nor white (root ADR 0838).
+finishingRole :: View -> Text -> Maybe Text
+finishingRole v plate = case Map.lookup plate (vwSpotRoles v) of
+  Just role | role `elem` finishingRoles -> Just role
+  _ -> Nothing
+
+-- | What the rules write for the role of a plate of finishing.
+limitOf :: Rules -> View -> Text -> Maybe FinishingLimit
+limitOf r v plate = do
+  role <- finishingRole v plate
+  Map.lookup role (Map.fromList [(flRole l, l) | l <- ruFinishingRoles r])
+
+{- | The paints with their plates of finishing that get an amount that is not
+0; none is read when no page paints such a plate.
+-}
+finishingAreas :: View -> [(PaintArea, [Text])]
+finishingAreas v
+  | null (paintedFinishing v) = []
+  | otherwise = [(a, filter (isJust . finishingRole v) (parInked a)) | a <- vwPaintAreas v]
+
+-- | The plates of finishing the pages paint, in the order of their names, with their roles.
+paintedFinishing :: View -> [(Text, Text)]
+paintedFinishing v = [(plate, role) | plate <- Set.toAscList (vwPaintedPlates v), Just role <- [finishingRole v plate]]
+
+{- | Whether a paint is of the print: all but the marks of the trim, and
+the paints whose colorants are of finishing and whose other ones get
+nothing. One without a colorant of finishing knocks out what is under it
+even at 0.
+-}
+isPrint :: View -> PaintArea -> Bool
+isPrint v a = case parColorants a of
+  Nothing -> True
+  Just colorants
+    | "All" `elem` colorants -> False
+    | any finishing colorants -> any (\c -> not (finishing c) && c /= "None") (parInked a)
+    | otherwise -> any (/= "None") colorants
+  where
+    finishing = isJust . finishingRole v
+
+{- | G09118 to G09120: a plate of finishing painted without overprint, or
+transparently, or with print over it later on its page; one per plate and
+kind, with their pages (root ADR 0838).
+-}
+finishingPlates :: Rules -> View -> [Diagnostic]
+finishingPlates r v
+  -- off reads no content stream (the view is lazy)
+  | ruFinishingPlates r == LevelOff = []
+  | otherwise =
+      report "G09118" "加工版が下の印刷を抜きます" "スウォッチの overprint-fill と overprint-stroke を true にします" (painted' (not . parOverprint))
+        <> report "G09119" "加工版を透明に塗っています" "不透明度を 1 に、描画モードを Normal にし、soft mask を外します" (painted' parTransparent)
+        <> report "G09120" "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" covered
+  where
+    areas = finishingAreas v
+    painted' wrong = [(plate, parPage a) | (a, plates) <- areas, not (null plates), wrong a, plate <- plates]
+    covered =
+      [ (plate, page)
+      | (page, onPage) <- byPage,
+        (plate, _) <- paintedFinishing v,
+        or [overlap (parRegion a) (parRegion b) | (a, plates) : later <- tails onPage, plate `elem` plates, (b, _) <- later, isPrint v b]
+      ]
+    byPage = Map.toAscList (Map.fromListWith (flip (<>)) [(parPage a, [area]) | area@(a, _) <- areas])
+    report code what remedy found =
+      concat
+        [ at (ruFinishingPlates r) code (vwStyleSpan v) (what <> ": " <> plate <> "（" <> pagesPhrase ps <> "）。" <> remedy) [("colorant", FactText plate), pagesFact ps]
+        | (plate, ps, _) <- sortOn (\(plate, _, _) -> plate) (groups [(plate, page, ()) | (plate, page) <- found])
+        ]
+
+{- | G09121: a line of a plate of finishing thinner than the min-line of its
+role, or a paint of it nearer than its clearances to an edge of the
+trimmed page or to a fold; and G09122, a notice for each role painted
+without a value of the printer (root ADR 0838).
+-}
+finishingLimits :: Rules -> View -> [Diagnostic]
+finishingLimits r v
+  | ruFinishingLimits r == LevelOff = []
+  | otherwise = thinRules <> thinDrawings <> near "加工版が仕上がりの線に近すぎます" flEdgeClearance fromEdges <> near "加工版が折りの位置に近すぎます" flFoldClearance fromFolds <> unwritten
+  where
+    painted' = paintedFinishing v
+    frames = Map.fromList (zip [1 ..] (vwFrames v))
+    limits = [(plate, role, limit) | (plate, role) <- painted', Just limit <- [limitOf r v plate]]
+    warn sp what plate role found least ps =
+      at (ruFinishingLimits r) "G09121" sp (what <> ": " <> plate <> "（用途 " <> role <> "、" <> mmText found <> "、" <> mmText least <> " 未満、" <> pagesPhrase ps <> "）") [("colorant", FactText plate), ("role", FactText role), pagesFact ps]
+    thinRules =
+      concat
+        [ warn (vwStyleSpan v) ("加工版の線が細すぎます: " <> kind) plate role (minimum ws) least ps
+        | (plate, role, limit) <- limits,
+          Just least <- [flMinLine limit],
+          (kind, ps, ws@(_ : _)) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, plate `elem` rvPlates ru, rvWeight ru < least]
+        ]
+    thinDrawings =
+      concat
+        [ warn sp ("加工版の線が細すぎます: 図版の線 " <> path) plate role (minimum ws) least ps
+        | (plate, role, limit) <- limits,
+          Just least <- [flMinLine limit],
+          ((sp, path), ps, ws@(_ : _)) <- groups [((ivSpan iv, ivPath iv), n, w) | (n, iv) <- images v, SvgFigure drawing <- [ivContent iv], Just w <- [drawingLine (plate `elem`) iv drawing], w < least]
+        ]
+    -- the paints of a plate nearer than a clearance, the nearest with the pages of them all
+    near what clearance distances =
+      concat
+        [ warn (vwStyleSpan v) what plate role (minimum ds) least ps
+        | (plate, role, limit) <- limits,
+          Just least <- [clearance limit],
+          (_, ps, ds@(_ : _)) <- groups [((), parPage a, Sp (floor d)) | (a, plates) <- finishingAreas v, plate `elem` plates, Just frame <- [Map.lookup (parPage a) frames], Just d <- [distances frame (parRegion a)], d < fromInteger (L.unSp least)]
+        ]
+    fromEdges frame covered = do
+      Box x0 y0 x1 y1 <- regionBounds covered
+      let Rect tx ty tw th = pfTrimBox frame
+      pure (max 0 (minimum [x0 - inSp tx, y0 - inSp ty, inSp (tx + tw) - x1, inSp (ty + th) - y1]))
+    fromFolds frame covered =
+      case [d | Just (Folds xs ys) <- [pfFolds frame], Box x0 y0 x1 y1 <- regionParts covered, d <- [away (inSp x) x0 x1 | x <- xs] <> [away (inSp y) y0 y1 | y <- ys]] of
+        [] -> Nothing
+        ds -> Just (minimum ds)
+    away line low high = maximum [0, low - line, line - high]
+    inSp = fromInteger . L.unSp
+    folded role = or [True | (a, plates) <- finishingAreas v, any ((== Just role) . finishingRole v) plates, Just frame <- [Map.lookup (parPage a) frames], Just (Folds xs ys) <- [pfFolds frame], not (null xs && null ys)]
+    unwritten =
+      [ (notice "G09122" (vwStyleSpan v) ("加工版の用途に印刷所の値がありません: " <> role <> "（" <> T.intercalate "、" keys <> "）。印刷所に確かめて、preflight.toml の [finishing-limits] の roles に書きます")) {diagFacts = [("role", FactText role), ("keys", FactTexts keys)]}
+      | role <- finishingRoles,
+        plate : _ <- [[plate | (plate, role') <- painted', role' == role]],
+        let written field = maybe False (isJust . field) (limitOf r v plate)
+            keys = ["min-line" | not (written flMinLine)] <> ["edge-clearance" | not (written flEdgeClearance)] <> ["fold-clearance" | not (written flFoldClearance), folded role],
+        not (null keys)
+      ]
+
 {- | G09021: a colour of the content of a page on the C, M or Y plate, one
 per colour space and components in the order they first appear, with
-their pages (docs/adr ADR 0232). The colours inside Form XObjects (the PDF
+their pages (docs/adr ADR 0232). The colorants of the plates of finishing are
+not counted (root ADR 0838). The colours inside Form XObjects (the PDF
 and SVG figures) and the images are G09008's.
 -}
 cmyPlates :: Rules -> View -> [Diagnostic]
@@ -673,7 +818,7 @@ cmyPlates r v
   | otherwise =
       concat
         [ at (ruCmyPlates r) "G09021" (vwStyleSpan v) ("C、M、Y の版に出る色があります: " <> swatch sp cs <> color <> "（" <> pagesPhrase ps <> "）") [("color", FactText color), pagesFact ps]
-        | ((sp, cs), ps, _) <- groups [((paSpace p, paComponents p), paPage p, ()) | p <- vwPaints v, paSource p == PageContent, onCmy (paSpace p) (paComponents p)],
+        | ((sp, cs), ps, _) <- groups [((paSpace p, paComponents p), paPage p, ()) | p <- vwPaints v, paSource p == PageContent, onCmy (isJust . finishingRole v) (paSpace p) (paComponents p)],
           let color = T.unwords (spaceName sp : cs)
         ]
   where
@@ -749,12 +894,16 @@ paintSpaceName = \case
   PsLab -> "lab"
   other -> spaceName other
 
--- | Whether a colour is on the C, M or Y plate (docs/adr ADR 0232).
-onCmy :: PaintSpace -> [Text] -> Bool
-onCmy sp cs = case sp of
+{- | Whether a colour is on the C, M or Y plate (docs/adr ADR 0232), by which
+colorants are of finishing: a colour of those alone is not (root ADR 0838).
+-}
+onCmy :: (Text -> Bool) -> PaintSpace -> [Text] -> Bool
+onCmy finishing sp cs = case sp of
   PsDeviceGray -> False
   PsIccBased 1 -> False
   PsSeparation "All" -> False
+  PsSeparation c | finishing c -> False
+  PsDeviceN names | not (null names), all finishing names -> False
   PsDeviceCmyk -> not (all isZero (take 3 cs))
   PsIccBased 4 -> not (all isZero (take 3 cs))
   _ -> True

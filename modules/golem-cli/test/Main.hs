@@ -31,6 +31,7 @@ import Data.Text.IO qualified as TIO
 import DetailedTimingsSpec (detailedTimingsTests)
 import DisplayMathSpec (displayMathTests)
 import EmetCompileSpec (emetCompileTests)
+import FinishingPlatesSpec (finishingPlatesTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import ForcePrintSpec (forcePrintTests)
@@ -292,6 +293,7 @@ tests =
       fmtRubyTests,
       migrateTests,
       coverTests,
+      finishingPlatesTests,
       forcePrintTests,
       conflictTests,
       keptPdfTests,

@@ -210,7 +210,7 @@ lineTests =
             let width = 12344 / 65536
                 expected = Just (Sp (round (12344 * k * min sx sy)))
                 weightIn matrix = weight sx sy (Just matrix) width
-                weightOf items = thinnestLine (65536 * sx, 65536 * sy) (drawingUse (Drawing (100, 100) items []))
+                weightOf items = thinnestLine (const True) (65536 * sx, 65536 * sy) (drawingUse (Drawing (100, 100) items []))
           ],
       testCase "root ADR 0794 I4: a figure turned onto its page, with a rectangle that is not square, is as thin as before" $ do
         let items = [ruled (mm (5 / 100))]
@@ -236,7 +236,7 @@ lineTests =
   where
     -- the weight of a line of a width in a group of a matrix, placed at these scales
     weight sx sy matrix width =
-      thinnestLine (65536 * sx, 65536 * sy) (drawingUse (Drawing (100, 100) [maybe id (\m item -> DrawGroup m Nothing [item]) matrix (ruled width)] []))
+      thinnestLine (const True) (65536 * sx, 65536 * sy) (drawingUse (Drawing (100, 100) [maybe id (\m item -> DrawGroup m Nothing [item]) matrix (ruled width)] []))
 
 unusedTests :: TestTree
 unusedTests =
@@ -267,7 +267,7 @@ otherFigureTests =
         found printRules (onPages [[svg]]) @?= [("G09008", "この設定では使えない色空間の図版です: a.svg（rgb）。Golem は画像の色を変換しないので、CMYK に変換した画像に替えます")],
       testCase "root ADR 0794 I6: the rules of the pages are reported first, as before" $ do
         let v = onPages [[figure [ruled (mm (5 / 100))]]]
-            rule = RuleView "表の罫線" (toSp Mm (6 / 100)) (Rect 0 0 (Sp 1000) (Sp 1000)) RuleInPage
+            rule = RuleView "表の罫線" (toSp Mm (6 / 100)) (Rect 0 0 (Sp 1000) (Sp 1000)) RuleInPage []
             withRule = v {vwPages = [p {pvRules = [rule | pvIndex p == 2]} | p <- vwPages v]}
         [m | ("G09018", m) <- found printRules withRule] @?= ["線が細すぎます: 表の罫線（0.06mm、0.10mm 未満、PDF の 2 ページ目）", thinMessage "0.05mm" "1"]
     ]

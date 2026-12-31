@@ -1,6 +1,6 @@
 # ADR 0838: 加工版を用途に応じて検査する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

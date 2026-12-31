@@ -39,6 +39,12 @@ based-on = "print"
 #
 # [unused-plates]
 # severity = "error"
+#
+# [finishing-plates]
+# severity = "error"
+#
+# [finishing-limits]
+# severity = "warning"
 
 # ページ数を折の単位にそろえる印刷所では、次の行の # を外します（print では off です）。
 # [page-count]

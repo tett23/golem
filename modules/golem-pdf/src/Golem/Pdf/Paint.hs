@@ -6,7 +6,9 @@ reads them for G09019 to G09021, the tests of golem-driver for the plates
 Golem draws on. The images a page paints with their colour spaces, and
 what is transparent in a page and in the Form XObjects it calls, are read
 the same way for G09107 and G09109 (root ADR 0644), and so are the plates
-that get ink, for G08162 and G09117 (root ADR 0837).
+that get ink, for G08162 and G09117 (root ADR 0837), and the region of each
+paint with its overprint and transparency, for the plates of finishing
+(root ADR 0838).
 -}
 module Golem.Pdf.Paint
   ( Paint (..),
@@ -22,20 +24,28 @@ module Golem.Pdf.Paint
     unembeddedFonts,
     spotColorants,
     paintedPlates,
+    PaintArea (..),
+    paintAreas,
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Array (Array, bounds, listArray, (!))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Geometry (FillRule (..))
+import Golem.Geometry.Painted (Region)
+import Golem.Pdf.Canvas
 import Golem.Pdf.Image (inflateUpTo)
-import Golem.Pdf.Import (contentOperations, unescapeName)
+import Golem.Pdf.Import (contentOperations, inlineImageParts, unescapeName)
 import Golem.Pdf.Object
 
 -- | Where a paint is: the content stream of a page, or a Form XObject called from it by @Do@.
@@ -109,8 +119,28 @@ data Transparency = Transparency
   }
   deriving stock (Eq, Show)
 
+{- | A fill, a stroke, a text, a shading or an image with where it paints
+(root ADR 0838). The fields are lazy: the region is worked out only when it
+is compared.
+-}
+data PaintArea = PaintArea
+  { -- | the page of the PDF, from 1
+    parPage :: !Int,
+    -- | the colorants of its Separation or DeviceN; nothing for another colour space
+    parColorants :: Maybe [Text],
+    -- | those with an amount that is not 0
+    parInked :: [Text],
+    -- | the overprint of its operator: @OP@ for a stroke, else @op@
+    parOverprint :: Bool,
+    -- | an opacity below 1, a soft mask or a blend mode other than Normal
+    parTransparent :: Bool,
+    -- | in sp, from the origin of the default user space
+    parRegion :: Region
+  }
+  deriving stock (Eq, Show)
+
 -- | What the reading of the content streams finds, in the order painted.
-data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency | EvPlates ![Text]
+data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency | EvPlates ![Text] | EvArea !PaintArea
 
 -- ------------------------------------------------------------------ objects
 
@@ -224,11 +254,29 @@ spaceOf os res nameObj = case nameObj of
 data Gs = Gs
   { gsFill :: !(PaintSpace, [Text]),
     gsStroke :: !(PaintSpace, [Text]),
-    gsRender :: !Int
+    gsRender :: !Int,
+    -- | where the operators paint, followed only for 'paintAreas'
+    gsPlace :: !(Maybe Place)
   }
 
-initialGs :: Gs
+-- | The canvas and what a graphics state says of the paints on it.
+data Place = Place
+  { plCanvas :: !Canvas,
+    plStrokeOverprint :: !Bool,
+    plFillOverprint :: !Bool,
+    plStrokeAlpha :: !Rational,
+    plFillAlpha :: !Rational,
+    plSoftMask :: !Bool,
+    plBlended :: !Bool,
+    -- | the transparency group around it is painted transparently
+    plInTransparent :: !Bool
+  }
+
+initialGs :: Maybe Place -> Gs
 initialGs = Gs (PsDeviceGray, ["0"]) (PsDeviceGray, ["0"]) 0
+
+-- | What is drawn of a glyph of a page by the name of its font resource and its code: its box in em, or nothing for a glyph without ink.
+type GlyphBoxes = Text -> Int -> Maybe (Rational, Rational, Rational, Rational)
 
 nameOperand :: ByteString -> Maybe Text
 nameOperand b = case BS.uncons b of
@@ -267,18 +315,41 @@ painted.
 paintedPlates :: PdfObjects -> Set Text
 paintedPlates pdf = Set.fromList (concat [names | EvPlates names <- eventsOf pdf])
 
+{- | Every paint of the pages with its place, in the order painted (root ADR
+0838): the fills, the strokes, the texts, the shadings and the images, of
+the pages and the Form XObjects they call, but not of the tiling patterns
+and the Type 3 glyphs, which Golem does not write. A path covers its shape
+in its clips, an image the parallelogram it is placed in, a text the box
+of each glyph. The boxes of the glyphs of the pages are given; those of a
+figure are of the advance and the ascent and descent of its font.
+-}
+paintAreas :: GlyphBoxes -> PdfObjects -> [PaintArea]
+paintAreas glyphBoxes pdf = [a | EvArea a <- eventsIn (Just glyphBoxes) pdf]
+
 eventsOf :: PdfObjects -> [Event]
-eventsOf pdf =
+eventsOf = eventsIn Nothing
+
+eventsIn :: Maybe GlyphBoxes -> PdfObjects -> [Event]
+eventsIn placing pdf =
   concat
-    [ snd (run i PageContent 0 (pageResources os p) initialGs (pageContent os p))
+    [ snd (run i PageContent 0 (pageResources os p) (initialGs (startOn p <$ placing)) (pageContent os p))
     | (i, p) <- zip [1 ..] (pagesOf pdf)
     ]
   where
     os = objsOf pdf
+    startOn p = Place (newCanvas (mediaBoxOf (0 :: Int) p)) False False 1 1 False False False
+    mediaBoxOf d p = case look os "MediaBox" p of
+      Just (OArr xs) -> mapMaybe (number . deref os) xs
+      _ | d < 64, Just parent <- look os "Parent" p -> mediaBoxOf (d + 1) parent
+      _ -> []
+    number = \case
+      OInt v -> Just (fromInteger v)
+      OReal t -> numeral (TE.encodeUtf8 t)
+      _ -> Nothing
     run :: Int -> PaintSource -> Int -> Obj -> Gs -> ByteString -> (Gs, [Event])
     run page src depth res gs0 content = case contentOperations content of
       Nothing -> (gs0, [])
-      Just ops -> let (gs', _, out) = foldl' step (gs0, [], []) ops in (gs', concat (reverse out))
+      Just ops -> let (gs', _, out) = foldl' placed (gs0, [], []) ops in (gs', concat (reverse out))
       where
         paint op (sp, cs) = EvPaint (Paint page op src sp cs)
         fillAndStroke op gs = [paint op (gsFill gs), paint op (gsStroke gs)]
@@ -296,7 +367,7 @@ eventsOf pdf =
           _
             | depth < maxFormDepth,
               Just content' <- streamData os pattern' ->
-                let (_, inner) = run page src (depth + 1) (fromMaybe res (look os "Resources" pattern')) gs {gsFill = (PsDeviceGray, ["0"]), gsStroke = (PsDeviceGray, ["0"])} content'
+                let (_, inner) = run page src (depth + 1) (fromMaybe res (look os "Resources" pattern')) gs {gsFill = (PsDeviceGray, ["0"]), gsStroke = (PsDeviceGray, ["0"]), gsPlace = Nothing} content'
                  in concat [names | EvPlates names <- inner]
             | otherwise -> []
         shadingPlates shading = case look os "ColorSpace" shading of
@@ -328,17 +399,108 @@ eventsOf pdf =
           OName b -> [b]
           OArr bs -> [b | OName b <- map (deref os) bs]
           _ -> []
-        number = \case
-          OInt v -> Just (fromInteger v)
-          OReal t -> case reads (T.unpack (if "." `T.isPrefixOf` t then "0" <> t else if "-." `T.isPrefixOf` t then "-0" <> T.drop 1 t else t)) of
-            [(v, "")] -> Just (toRational (v :: Double))
-            _ -> Nothing
-          _ -> Nothing
         imageSpace x = case look os "ColorSpace" x of
           Just o -> case deref os o of
             OArr (f : base : _) | deref os f == OName "Indexed" -> fst (spaceOf os res (deref os base))
             other -> fst (spaceOf os res other)
           Nothing -> PsUnknown ""
+        {- 'step', then the canvas and the area of the operator when they
+        are followed; q, Q and the operators of colour are all of 'step' -}
+        placed state@(gs, _, _) operation@(op, args) = case gsPlace gs of
+          Nothing -> step state operation
+          Just place
+            | (gs', stack, out) <- step state operation,
+              op `notElem` ["q", "Q"] ->
+                let (areas, place') = paintedAt gs place op args
+                 in (gs' {gsPlace = Just place'}, stack, if null areas then out else map EvArea areas : out)
+            | otherwise -> step state operation
+        paintedAt gs place op args
+          | op `elem` ["f", "F"] = (path [filling NonZero], after)
+          | op == "f*" = (path [filling EvenOdd], after)
+          | op `elem` ["S", "s"] = (path [stroking], after)
+          | op `elem` ["B", "b"] = (path [filling NonZero, stroking], after)
+          | op `elem` ["B*", "b*"] = (path [filling EvenOdd, stroking], after)
+          | op `elem` ["Tj", "TJ", "'", "\""] =
+              let canvas = plCanvas after
+                  ((inside, outline), shownOn) = shown (typeFace (typeName canvas)) op args canvas
+                  areas = case gsRender gs of
+                    m
+                      | m `elem` [0, 4] -> [fillArea (colourOf gs (gsFill gs)) inside]
+                      | m `elem` [1, 5] -> [strokeArea (colourOf gs (gsStroke gs)) outline]
+                      | m `elem` [2, 6] -> [fillArea (colourOf gs (gsFill gs)) inside, strokeArea (colourOf gs (gsStroke gs)) outline]
+                    _ -> []
+               in (areas, after {plCanvas = shownOn})
+          | op == "sh", Just n <- named, Just shading <- look os "Shading" res >>= look os n = ([fillArea (shadingColour shading) (wholeClip here)], place)
+          | op == "gs", Just n <- named, Just state <- look os "ExtGState" res >>= look os n = ([], stated state place)
+          | op == "Do",
+            Just n <- named,
+            Just x <- look os "XObject" res >>= look os n,
+            look os "Subtype" x == Just (OName "Image") =
+              ([(fillArea (if look os "ImageMask" x == Just (OBool True) then colourOf gs (gsFill gs) else (colorantsOf (imageSpace x), imagePlates x)) (unitSquare here)) {parTransparent = faint plFillAlpha || isJust (look os "SMask" x)}], place)
+          | op == "BI",
+            [inline] <- args =
+              let mask = maybe False ((== Just (OBool True)) . lookup "ImageMask" . fst) (inlineImageParts inline)
+               in ([fillArea (if mask then colourOf gs (gsFill gs) else (Nothing, [])) (unitSquare here)], place)
+          | otherwise = ([], after)
+          where
+            here = plCanvas place
+            after = place {plCanvas = setState op args here}
+            named = case args of [a] -> nameOperand a; _ -> Nothing
+            -- s, b and b* close the path first
+            shape = if op `elem` ["s", "b", "b*"] then setState "h" [] here else here
+            path = map ($ shape)
+            filling rule canvas = area plFillOverprint plFillAlpha (colourOf gs (gsFill gs)) (painted (Filling rule) canvas)
+            stroking canvas = area plStrokeOverprint plStrokeAlpha (colourOf gs (gsStroke gs)) (painted Stroking canvas)
+            fillArea = area plFillOverprint plFillAlpha
+            strokeArea = area plStrokeOverprint plStrokeAlpha
+            area overprint alpha (colorants, inkedPlates) = PaintArea page colorants inkedPlates (overprint place) (faint alpha)
+            faint alpha = alpha place < 1 || plSoftMask place || plBlended place || plInTransparent place
+        -- the colorants of a colour and those with ink
+        colourOf gs (space, components) = (colorants, colourPlates gs space components)
+          where
+            colorants = case space of
+              PsPattern
+                | n : _ <- reverse components,
+                  Just shading <- nameOperand (TE.encodeUtf8 n) >>= \name -> look os "Pattern" res >>= look os name >>= look os "Shading" ->
+                    fst (shadingColour shading)
+              _ -> colorantsOf space
+        shadingColour shading = (look os "ColorSpace" shading >>= colorantsOf . fst . spaceOf os res, shadingPlates shading)
+        stated state place =
+          place
+            { plStrokeOverprint = maybe (plStrokeOverprint place) (== OBool True) stroke,
+              -- OP alone sets both (ISO 32000-1 8.6.7)
+              plFillOverprint = maybe (plFillOverprint place) (== OBool True) (look os "op" state <|> stroke),
+              plStrokeAlpha = fromMaybe (plStrokeAlpha place) (look os "CA" state >>= number),
+              plFillAlpha = fromMaybe (plFillAlpha place) (look os "ca" state >>= number),
+              plSoftMask = maybe (plSoftMask place) (/= OName "None") (look os "SMask" state),
+              plBlended = maybe (plBlended place) (any (`notElem` ["Normal", "Compatible"]) . take 1 . blendModes) (look os "BM" state),
+              plCanvas = foldl' line (plCanvas place) [("LW", "w"), ("LC", "J"), ("LJ", "j"), ("ML", "M")]
+            }
+          where
+            stroke = look os "OP" state
+            line canvas (key, op) = case look os key state of
+              Just (OInt v) -> setState op [TE.encodeUtf8 (T.pack (show v))] canvas
+              Just (OReal t) -> setState op [TE.encodeUtf8 t] canvas
+              _ -> canvas
+        -- the figure is drawn in its own matrix and box; the state of a transparency group starts anew inside it
+        entered x gs = gs {gsPlace = enter <$> gsPlace gs}
+          where
+            enter place =
+              let inside = place {plCanvas = clipped (numbers "BBox") (moved (numbers "Matrix") (plCanvas place))}
+               in if isJust (look os "Group" x)
+                    then inside {plInTransparent = plFillAlpha place < 1 || plSoftMask place || plBlended place || plInTransparent place, plStrokeAlpha = 1, plFillAlpha = 1, plSoftMask = False, plBlended = False}
+                    else inside
+            numbers key = case look os key x of
+              Just (OArr xs) -> mapMaybe (number . deref os) xs
+              _ -> []
+        typeFace name = case (src, placing) of
+          -- the fonts of a page are those of Golem, whose glyphs have their boxes
+          (PageContent, Just glyphBoxes) -> face {tfBox = glyphBoxes name}
+          _ -> face
+          where
+            face = Map.findWithDefault (TypeFace False (const Nothing) (const 0) Nothing) name typeFaces
+        typeFaces :: Map Text TypeFace
+        typeFaces = Map.fromList [(n, typeFaceOf os font) | Just fonts <- [look os "Font" res], (n, ref) <- dictOf fonts, let font = deref os ref]
         step (gs, stack, out) (opB, args) =
           let op = TE.decodeLatin1 opB
               argsT = map TE.decodeLatin1 args
@@ -396,10 +558,67 @@ eventsOf pdf =
                             PageContent -> FormXObject [n]
                             FormXObject ns -> FormXObject (ns <> [n])
                           res' = fromMaybe res (look os "Resources" x)
-                          (_, ps) = run page inner (depth + 1) res' gs (fromMaybe "" (streamData os x))
+                          (_, ps) = run page inner (depth + 1) res' (entered x gs) (fromMaybe "" (streamData os x))
                        in emit ps
                 _ -> same
         show' = T.unpack . TE.decodeLatin1
+
+-- | The colorants of a Separation or a DeviceN; nothing for another colour space.
+colorantsOf :: PaintSpace -> Maybe [Text]
+colorantsOf = \case
+  PsSeparation name -> Just [name]
+  PsDeviceN names -> Just names
+  _ -> Nothing
+
+{- | The glyphs of a font of a PDF by its dictionary: the advances, and the
+advance and the ascent and descent as the box of each. The codes of a
+composite font are read as two bytes, those of Identity-H and Identity-V.
+-}
+typeFaceOf :: Objs -> Obj -> TypeFace
+typeFaceOf os font = case look os "DescendantFonts" font of
+  Just (OArr (d : _)) ->
+    let cid = deref os d
+        widths = compact 1 (items "W" cid)
+        wide code = maybe (fromMaybe 1000 (look os "DW" cid >>= amount)) (sum . take 1) (Map.lookup code widths) / 1000
+        (y, w) = case items "DW2" cid of
+          [a, b] | Just a' <- amount a, Just b' <- amount b -> (a', b')
+          _ -> (880, -1000)
+        verticals = compact 3 (items "W2" cid)
+        down code = case Map.lookup code verticals of
+          Just [w', x, y'] -> (w' / 1000, (x / 1000, y' / 1000))
+          _ -> (w / 1000, (wide code / 2, y / 1000))
+        vertical = case look os "Encoding" font of
+          Just (OName n) | "-V" `T.isSuffixOf` n -> Just down
+          _ -> Nothing
+     in TypeFace True (boxOf cid wide) wide vertical
+  _ ->
+    let first = maybe 0 round (look os "FirstChar" font >>= amount)
+        widths = Map.fromList (zip [first :: Int ..] (map (fromMaybe 0 . amount) (items "Widths" font)))
+        wide code = fromMaybe (fromMaybe 0 (look os "FontDescriptor" font >>= look os "MissingWidth" >>= amount)) (Map.lookup code widths) / 1000
+     in TypeFace False (boxOf font wide) wide Nothing
+  where
+    amount o = case deref os o of
+      OInt v -> Just (fromInteger v :: Rational)
+      OReal t -> numeral (TE.encodeUtf8 t)
+      _ -> Nothing
+    items key o = case look os key o of
+      Just (OArr xs) -> map (deref os) xs
+      _ -> []
+    boxOf o wide code =
+      let of' key ifNone = fromMaybe ifNone (look os "FontDescriptor" o >>= look os key >>= amount) / 1000
+       in if wide code == 0 then Nothing else Just (0, of' "Descent" (-250), wide code, of' "Ascent" 1000)
+    -- c [a b ...] gives codes from c their n numbers each, c d a ... the codes from c to d the same n
+    compact :: Int -> [Obj] -> Map Int [Rational]
+    compact n = Map.fromList . go
+      where
+        go = \case
+          c : OArr xs : rest | Just c' <- amount c -> zip [round c' ..] (chunks (map (fromMaybe 0 . amount) xs)) <> go rest
+          c : d : rest
+            | Just c' <- amount c, Just d' <- amount d, (own, rest') <- splitAt n rest, length own == n -> [(code, map (fromMaybe 0 . amount) own) | code <- [max 0 (round c') .. min 65535 (round d')]] <> go rest'
+          _ -> []
+        chunks xs = case splitAt n xs of
+          (own, rest) | length own == n -> own : chunks rest
+          _ -> []
 
 -- | The colorants of a colour space of plates whose components have ink.
 inksOf :: PaintSpace -> [Bool] -> [Text]

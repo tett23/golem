@@ -8,6 +8,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import DrawnFigureSpec qualified
+import FinishingSpec qualified
 import FontMetricsSpec qualified
 import FontSubsetSpec (buildSimplePdf)
 import FontSubsetSpec qualified
@@ -71,6 +72,8 @@ emptyView =
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
       vwPaintedPlates = Set.empty,
+      vwSwatchPlates = Map.empty,
+      vwPaintAreas = [],
       vwFrames = [],
       vwFontExpectations = []
     }
@@ -154,6 +157,7 @@ tests =
       auditTests,
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
+      FinishingSpec.tests,
       PageColourSpec.tests,
       PageRunsSpec.tests,
       DrawnFigureSpec.tests,
@@ -305,7 +309,9 @@ rulesTests =
                 "[font-tables]\nseverity = \"error\"",
                 "[font-subset]\nseverity = \"error\"",
                 "[font-metrics]\nseverity = \"error\"",
-                "[unused-plates]\nseverity = \"warning\""
+                "[unused-plates]\nseverity = \"warning\"",
+                "[finishing-plates]\nseverity = \"warning\"",
+                "[finishing-limits]\nseverity = \"error\"\nroles = [{ role = \"foil\", min-line = \"5pt\", edge-clearance = \"6pt\", fold-clearance = \"7pt\" }]"
               ]
           )
           @?= Rules
@@ -351,6 +357,9 @@ rulesTests =
               ruTransparency = LevelWarning,
               ruRedlines = LevelError,
               ruUnusedPlates = LevelWarning,
+              ruFinishingPlates = LevelWarning,
+              ruFinishingLimits = LevelError,
+              ruFinishingRoles = [FinishingLimit "foil" (Just (pt 5)) (Just (pt 6)) (Just (pt 7))],
               ruFontTables = LevelError,
               ruFontSubset = LevelError,
               ruFontMetrics = LevelError
@@ -598,7 +607,7 @@ checkTests =
       -- across the gutter and near the fore-edge: the fore-edge
       edgesOf (paired 3) [frameLine (-10) 137 100] @?= [(False, False, True)],
     testCase "root ADR 0492 I5, I6, I7: the underline of a line of a text frame across the gutter is not measured at the gutter, and the one drawn again on the other page is not G09018" $ do
-      let underline = RuleView "下線" (pt 0.2) (Rect (mm 100) (mm 100) (mm 38) (pt 0.2))
+      let underline gutter = RuleView "下線" (pt 0.2) (Rect (mm 100) (mm 100) (mm 38) (pt 0.2)) gutter []
           paired = (emptyPage 2) {pvSpreadPartner = True}
           codes p rs = [c | d <- check printRules (withPages [p {pvRules = rs}]), DiagnosticCode c <- [diagCode d], c `elem` ["G09012", "G09018"]]
       codes paired [underline RuleAcrossGutter] @?= ["G09018"]
@@ -662,11 +671,11 @@ checkTests =
       only "G09017" (check printRules v) @?= []
       map diagMessage (only "G09017" (check printRules {ruBlankPages = LevelWarning} v)) @?= ["空白のページです（PDF の 1、3 ページ目）"],
     testCase "G09018: 0.2pt is too thin in print, 0.3pt is not" $ do
-      let at w = length (only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (pt w) (Rect (mm 20) (mm 20) (mm 50) (pt w)) RuleInPage]}])))
+      let at w = length (only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (pt w) (Rect (mm 20) (mm 20) (mm 50) (pt w)) RuleInPage []]}])))
       at 0.2 @?= 1
       at 0.3 @?= 0,
     testCase "G09018: a line of 0.06mm is told apart from the threshold of 0.1mm (docs/adr ADR 0103)" $ do
-      let ds = only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (mm 0.06) (Rect (mm 20) (mm 20) (mm 50) (mm 0.06)) RuleInPage]}]))
+      let ds = only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (mm 0.06) (Rect (mm 20) (mm 20) (mm 50) (mm 0.06)) RuleInPage []]}]))
       map diagMessage ds @?= ["線が細すぎます: 表の罫線（0.06mm、0.10mm 未満、PDF の 1 ページ目）"],
     testCase "twelve pages: ten are listed, then ほか 2 ページ" $ do
       pagesPhrase [1 .. 12] @?= "PDF の 1、2、3、4、5、6、7、8、9、10 ページ目ほか 2 ページ"

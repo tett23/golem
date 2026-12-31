@@ -6,6 +6,7 @@ The causes of a file error have distinct codes (docs/adr/0321).
 module Golem.Preflight.Rules
   ( Level (..),
     Tier (..),
+    FinishingLimit (..),
     Rules (..),
     basicRules,
     printRules,
@@ -15,6 +16,7 @@ module Golem.Preflight.Rules
     RulesFile (..),
     rulesSchema,
     levelValues,
+    finishingRoles,
     fontFormatValues,
     colorSpaceValues,
     Node (..),
@@ -44,6 +46,18 @@ data Level = LevelError | LevelWarning | LevelOff
 data Tier = Tier
   { tierErrorBelow :: !Natural,
     tierWarningBelow :: !Natural
+  }
+  deriving stock (Eq, Show)
+
+{- | What a printer asks of the plates of a role of finishing (root ADR
+0838): the thinnest line, and the least distance from the edges of the
+trimmed page and from a fold. No value is assumed for one not written.
+-}
+data FinishingLimit = FinishingLimit
+  { flRole :: !Text,
+    flMinLine :: !(Maybe Sp),
+    flEdgeClearance :: !(Maybe Sp),
+    flFoldClearance :: !(Maybe Sp)
   }
   deriving stock (Eq, Show)
 
@@ -101,7 +115,12 @@ data Rules = Rules
     -- | G09115 and G09116: the redlines of .golem/redlines/ (root ADR 0678)
     ruRedlines :: !Level,
     -- | G09117 (root ADR 0837)
-    ruUnusedPlates :: !Level
+    ruUnusedPlates :: !Level,
+    -- | G09118 to G09120: the plates of finishing knock out nothing, are opaque and lie on the print (root ADR 0838)
+    ruFinishingPlates :: !Level,
+    -- | G09121 and G09122: the values of the printer by role (root ADR 0838)
+    ruFinishingLimits :: !Level,
+    ruFinishingRoles :: ![FinishingLimit]
   }
   deriving stock (Eq, Show)
 
@@ -161,7 +180,10 @@ printRules =
       ruPageRgbPaint = LevelWarning,
       ruTransparency = LevelOff,
       ruRedlines = LevelError,
-      ruUnusedPlates = LevelError
+      ruUnusedPlates = LevelError,
+      ruFinishingPlates = LevelError,
+      ruFinishingLimits = LevelWarning,
+      ruFinishingRoles = []
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -188,12 +210,13 @@ basicRules =
       ruRedlines = LevelWarning,
       ruFontTables = LevelWarning,
       ruFontSubset = LevelWarning,
-      ruFontMetrics = LevelWarning
+      ruFontMetrics = LevelWarning,
+      ruFinishingLimits = LevelOff
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
 screenRules :: Rules
-screenRules = basicRules {ruBasedOn = "screen", ruPdfX = LevelOff, ruUnusedPlates = LevelOff}
+screenRules = basicRules {ruBasedOn = "screen", ruPdfX = LevelOff, ruUnusedPlates = LevelOff, ruFinishingPlates = LevelOff}
 
 -- | none: every check off, to write rules from nothing.
 noneRules :: Rules
@@ -206,6 +229,7 @@ noneRules =
       ruFontEmbedding = LevelOff,
       ruRedlines = LevelOff,
       ruUnusedPlates = LevelOff,
+      ruFinishingPlates = LevelOff,
       ruFontTables = LevelOff,
       ruFontSubset = LevelOff,
       ruFontMetrics = LevelOff
@@ -298,7 +322,11 @@ instance FromValue RulesFile where
     r27 <- check "font-subset" r26 $ \r -> levelKey r ruFontSubset (\x -> r {ruFontSubset = x})
     r28 <- check "font-metrics" r27 $ \r -> levelKey r ruFontMetrics (\x -> r {ruFontMetrics = x})
     r29 <- check "unused-plates" r28 $ \r -> levelKey r ruUnusedPlates (\x -> r {ruUnusedPlates = x})
-    pure (RulesFile r29)
+    r30 <- check "finishing-plates" r29 $ \r -> levelKey r ruFinishingPlates (\x -> r {ruFinishingPlates = x})
+    r31 <- check "finishing-limits" r30 $ \r -> do
+      a <- levelKey r ruFinishingLimits (\x -> r {ruFinishingLimits = x})
+      maybe a (\xs -> a {ruFinishingRoles = xs}) <$> optKeyOf "roles" finishingLimitsOf
+    pure (RulesFile r31)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -323,6 +351,33 @@ instance FromValue SpotAllowance where
       Text' l t | t `notElem` printPlateRoles -> bad l "role" t (T.intercalate "、" printPlateRoles <> " のどれかにします")
       v -> fromValue v
     pure (SpotAllowance (name, role))
+
+instance FromValue FinishingLimit where
+  fromValue = parseTableFromValue $ do
+    role <- reqKeyOf "role" $ \case
+      Text' l t | t `notElem` finishingRoles -> bad l "role" t (T.intercalate "、" finishingRoles <> " のどれかにします")
+      v -> fromValue v
+    FinishingLimit role <$> clearance "min-line" <*> clearance "edge-clearance" <*> clearance "fold-clearance"
+    where
+      clearance k = optKeyOf k $ \v -> do
+        s <- lengthOf k v
+        when (s < 0) (bad (valueAnn v) k (fromMaybe "" (textOf v)) "0 以上の長さにします")
+        pure s
+      textOf = \case
+        Text' _ t -> Just t
+        _ -> Nothing
+
+-- | The limits by role, each role once.
+finishingLimitsOf :: Value' l -> Matcher l [FinishingLimit]
+finishingLimitsOf v = do
+  limits <- fromValue v
+  case [r | (i, r) <- zip [0 ..] (map flRole limits), r `elem` take i (map flRole limits)] of
+    r : _ -> bad (valueAnn v) "roles" r "同じ role は一度だけ書きます"
+    [] -> pure limits
+
+-- | The roles of the plates that paint no ink (root ADR 0838).
+finishingRoles :: [Text]
+finishingRoles = filter (`notElem` ["spot", "white"]) printPlateRoles
 
 levelOf :: Value' l -> Matcher l Level
 levelOf = \case
@@ -374,7 +429,9 @@ rulesSchema =
       ("font-tables", check []),
       ("font-subset", check []),
       ("font-metrics", check []),
-      ("unused-plates", check [])
+      ("unused-plates", check []),
+      ("finishing-plates", check []),
+      ("finishing-limits", check [("roles", NArray (NTable [("role", NValue (LEnum finishingRoles)), ("min-line", len'), ("edge-clearance", len'), ("fold-clearance", len')]))])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)
