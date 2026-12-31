@@ -1,6 +1,6 @@
 # ADR 0888: PDF のルビは、親文字だけを読み上げのソフトに渡す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
