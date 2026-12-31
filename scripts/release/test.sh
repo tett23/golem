@@ -1251,6 +1251,14 @@ echo wasmtime >"$L/root/third_party/wasmtime/LICENSE"
 for l in en-us en-gb fr de-1996 es it pt nl; do echo hyph >"$L/root/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt"; done
 mkdir -p "$L/root/modules/golem-driver/data/icc"
 echo profile >"$L/root/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt"
+mkdir -p "$L/root/licenses/wasi-sdk/wasi-libc" "$L/root/licenses/wasi-sdk/llvm" "$L/root/licenses/wasi-sdk/libffi-wasm"
+echo wasi-libc >"$L/root/licenses/wasi-sdk/wasi-libc/LICENSE-MIT"
+echo llvm >"$L/root/licenses/wasi-sdk/llvm/libcxx-LICENSE.TXT"
+echo libffi-wasm >"$L/root/licenses/wasi-sdk/libffi-wasm/LICENSE"
+echo readme >"$L/root/licenses/wasi-sdk/README.md"
+echo 20251219T213239/wasi-sdk.tar.gz >"$L/root/licenses/wasi-sdk/VERSION"
+mkdir -p "$L/root/scripts"
+printf 'BINDISTS=https://github.com/haskell-wasm/ghc-wasm-bindists/releases/download\nSDK_URL=$BINDISTS/20251219T213239/wasi-sdk.tar.gz\n' >"$L/root/scripts/fetch-ghc-wasm.sh"
 echo peg >"$L/root/dist-newstyle/src/peg-hs-0123/packages/peg-runtime/LICENSE"
 echo base >"$L/ghcdoc/base-4.20.2.0/LICENSE"
 echo ghc >"$L/ghcdoc/ghc-9.10.3/LICENSE"
@@ -1382,6 +1390,8 @@ done
 if every_directory_listed; then ok; else ng "root ADR 0781 I2: the README of licenses lists every directory"; fi
 if grep -q '^  emet/ ' "$L/out/README" && grep -q '^  mimoid/ ' "$L/out/README"; then ok; else ng "root ADR 0781 I2: the README of licenses has emet/ and mimoid/"; fi
 if grep -qx profile "$L/out/japan-color-2011-coated/LICENSE-JapanColor2011Coated.txt" 2>/dev/null && grep -q '^  japan-color-2011-coated/ ' "$L/out/README"; then ok; else ng "root ADR 0829 A4: licenses writes the license document of the ICC profile, and its README has it"; fi
+if [ -f "$L/out/wasi-sdk/wasi-libc/LICENSE-MIT" ] && [ -f "$L/out/wasi-sdk/llvm/libcxx-LICENSE.TXT" ] && [ -f "$L/out/wasi-sdk/libffi-wasm/LICENSE" ] &&
+  grep -q '^  wasi-sdk/wasi-libc/ ' "$L/out/README" && grep -q 'golem import latex' "$L/out/README"; then ok; else ng "root ADR 0883: licenses writes those of the libraries in the module of golem import latex, and its README has them"; fi
 mv "$L/root/modules/golem-driver/data/icc" "$L/icc-away"
 run licenses
 if [ "$CODE" -ne 0 ] && grep -q LICENSE-JapanColor2011Coated.txt "$WORK/err"; then ok; else ng "root ADR 0829 A4: licenses fails without the license document of the ICC profile, and names it (exit code $CODE)"; fi
@@ -1554,20 +1564,11 @@ LINKMAP=$LC/gnu.map
 # linked. No link map, no Alpine package, no wasmtime.
 LW=$L/wasm
 mkdir -p "$LW/ghcdoc/ghc-9.10.3.20260731" "$LW/ghcdoc/base-4.20.2.0" \
-  "$L/root/dist-wasm/src/cborg-6ef2/cborg" \
-  "$L/root/licenses/wasi-sdk/wasi-libc" "$L/root/licenses/wasi-sdk/llvm" \
-  "$L/root/licenses/wasi-sdk/libffi-wasm"
+  "$L/root/dist-wasm/src/cborg-6ef2/cborg"
 echo wasm-ghc >"$LW/ghcdoc/ghc-9.10.3.20260731/LICENSE"
 echo base >"$LW/ghcdoc/base-4.20.2.0/LICENSE"
 echo cborg >"$L/root/dist-wasm/src/cborg-6ef2/cborg/LICENSE.txt"
 printf 'name: cborg\nlicense: BSD-3-Clause\n' >"$L/root/dist-wasm/src/cborg-6ef2/cborg/cborg.cabal"
-echo wasi-libc >"$L/root/licenses/wasi-sdk/wasi-libc/LICENSE-MIT"
-echo llvm >"$L/root/licenses/wasi-sdk/llvm/libcxx-LICENSE.TXT"
-echo libffi-wasm >"$L/root/licenses/wasi-sdk/libffi-wasm/LICENSE"
-echo readme >"$L/root/licenses/wasi-sdk/README.md"
-echo 20251219T213239/wasi-sdk.tar.gz >"$L/root/licenses/wasi-sdk/VERSION"
-mkdir -p "$L/root/scripts"
-printf 'BINDISTS=https://github.com/haskell-wasm/ghc-wasm-bindists/releases/download\nSDK_URL=$BINDISTS/20251219T213239/wasi-sdk.tar.gz\n' >"$L/root/scripts/fetch-ghc-wasm.sh"
 cat >"$LW/plan.json" <<'JSON'
 {"install-plan":[
  {"type":"configured","id":"golem-wasm-exe","pkg-name":"golem-wasm","pkg-version":"0.1.0","pkg-src":{"type":"local"},"style":"local","component-name":"exe:golem-wasm","depends":["golem-driver-lib","golem-wasm-lib","base-1"],"exe-depends":["happy-1"]},
@@ -1920,6 +1921,9 @@ cp "$HERE/build-macos.sh" "$BM/root/scripts/release/build-macos.sh"
 fake "$BM/root/scripts" fetch-wasmtime.sh "echo fetch-wasmtime >>\"$BM/calls\""
 fake "$BM/root/scripts" fetch-sofel.sh "echo \"fetch-sofel \$GOLEM_SOFEL_LICENSES\" >>\"$BM/calls\""
 fake "$BM/root/scripts" fetch-emet.sh "echo \"fetch-emet \$GOLEM_EMET_LICENSES\" >>\"$BM/calls\""
+fake "$BM/root/scripts" latex-import-wasm.sh "echo \"latex-import-wasm \$*\" >>\"$BM/calls\""
+mkdir -p "$BM/root/third_party/latex-import-module"
+: >"$BM/root/third_party/latex-import-module/latex-import.wasm"
 fake "$BM/root/scripts/release" gmp-version.sh "echo gmp-version >>\"$BM/calls\"; echo 6.3.0"
 fake "$BM/root/scripts/release" fetch-gmp.sh "echo \"fetch-gmp \$*\" >>\"$BM/calls\""
 fake "$BM/root/scripts/release" package.sh "echo \"package \$1 \$2 \$3 \$4 \$GMP_VERSION \${GMP_SOURCE##*/} \${LINK_MAP##*/}\" >>\"$BM/calls\""
@@ -1940,6 +1944,7 @@ expect "build-macos: the steps run" 0
 if [ "$(cat "$BM/calls" 2>/dev/null)" = "fetch-wasmtime
 fetch-sofel 1
 fetch-emet 1
+latex-import-wasm --module third_party/latex-import-module/latex-import.wasm
 cabal build exe:golem 0123456789abcdef0123456789abcdef01234567
 gmp-version
 fetch-gmp 6.3.0 dist

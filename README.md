@@ -235,6 +235,8 @@ scripts/fetch-emet.sh
 sh scripts/latex-import-wasm.sh
 ```
 
+最後のコマンドは、`golem import latex` の wasm のモジュールを組み、初めて動かすときは wasm の道具（展開後に約 4 GB）を取る（[root ADR 0883](docs/adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
+
 見本の本をビルドする場合は、必要なフォントと画像も用意する。
 
 ```bash

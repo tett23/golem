@@ -9,6 +9,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Plugin.Import
 import Golem.TestSupport.Wat (watToWasm)
+import MachineCode (compileImport)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -16,17 +17,17 @@ importTests :: TestTree
 importTests =
   testGroup
     "the module of golem import latex (root ADR 0883)"
-    [ testCase "root ADR 0883 I2: a module with an import that golem does not answer has no machine code" $
-        forM_
+    [ testCase "root ADR 0883 I2: a module with an import that golem does not answer has no machine code"
+        $ forM_
           [ ("(import \"env\" \"system\" (func (param i32) (result i32)))", "env.system"),
             ("(import \"wasi_snapshot_preview1\" \"random_get\" (func (param i32 i32) (result i32)))", "random_get"),
             ("(import \"wasi_snapshot_preview1\" \"fd_write\" (func (param i32) (result i32)))", "fd_write"),
             ("(import \"wasi_snapshot_preview1\" \"fd_read\" (memory 1))", "fd_read")
           ]
-          $ \(text, named) ->
-            (compileImport =<< assembled ("(module " <> text <> ")")) >>= \case
-              Left why -> assertBool (T.unpack why) (named `T.isInfixOf` why)
-              Right _ -> assertFailure (T.unpack named),
+        $ \(text, named) ->
+          (compileImport =<< assembled ("(module " <> text <> ")")) >>= \case
+            Left why -> assertBool (T.unpack why) (named `T.isInfixOf` why)
+            Right _ -> assertFailure (T.unpack named),
       testCase "root ADR 0883 I7: a loop that allocates nothing uses all of its fuel" $ do
         code <- machineCode (made "(loop $forever (br $forever)) (i32.const 0)")
         run code importLimits {limitFuel = 1_000_000} >>= (@?= (Left OutOfFuel, 1_000_000)),

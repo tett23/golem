@@ -15,6 +15,7 @@ module Golem.Markdown.LaTeX.Exchange
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Monad (forM, forM_, replicateM, unless, when)
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
@@ -204,7 +205,7 @@ expression and a setting of a variable are none that it writes.
 foreignCommand :: File -> Maybe Text
 foreignCommand = firstJust located . fileBlocks
   where
-    firstJust f = foldr (\x other -> maybe other Just (f x)) Nothing
+    firstJust f = foldr (\x other -> f x <|> other) Nothing
 
     located (Located _ value) = case value of
       Paragraph is -> inlines is
@@ -212,14 +213,14 @@ foreignCommand = firstJust located . fileBlocks
       Heading _ is -> inlines is
       BulletList items -> firstJust blocks items
       OrderedList items -> firstJust blocks items
-      DefList groups -> firstJust (\g -> firstJust inlines (dgTerms g) `orElse` firstJust blocks (dgDefs g)) groups
-      Table _ header rows -> firstJust inlines (header : concat rows)
+      DefList groups -> firstJust (\g -> firstJust inlines (dgTerms g) <|> firstJust blocks (dgDefs g)) groups
+      Table _ header rows -> firstJust inlines (concat (header : rows))
       CodeBlock _ args _ -> arguments args
       SetVar _ _ -> Just "@set"
       BlockCommand (Located _ name) args text inner
         | name `Set.notMember` blockNames -> Just ("@" <> name)
-        | otherwise -> arguments args `orElse` (inlines . locValue =<< text) `orElse` blocks inner
-      Attributed attributes target -> blocks attributes `orElse` (located =<< target)
+        | otherwise -> arguments args <|> (inlines . locValue =<< text) <|> blocks inner
+      Attributed attributes target -> blocks attributes <|> (located =<< target)
       Fenced _ inner -> blocks inner
       Quoted inner -> blocks inner
       ProseFence inner -> blocks inner
@@ -227,12 +228,11 @@ foreignCommand = firstJust located . fileBlocks
 
     blocks = firstJust located
     inlines = firstJust (inline . locValue)
-    orElse a b = maybe b Just a
 
     inline = \case
       Command (Located _ name) args slots
         | name `Set.notMember` inlineNames -> Just ("[" <> name <> "]")
-        | otherwise -> arguments args `orElse` firstJust inlines slots
+        | otherwise -> arguments args <|> firstJust inlines slots
       Expr _ -> Just "${}"
       ErrorInline -> Just "?"
       Text _ -> Nothing
@@ -255,7 +255,7 @@ foreignCommand = firstJust located . fileBlocks
       ExprArg _ -> Just "${}"
       CommandArg (Located _ i) -> inline i
       CaptionArg is -> inlines is
-      ProseArg value is _ -> argumentValue value `orElse` inlines is
+      ProseArg value is _ -> argumentValue value <|> inlines is
 
 -- ------------------------------------------------------------ bytes
 
