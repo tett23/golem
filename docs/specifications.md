@@ -14019,12 +14019,18 @@ IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago
 | --- | --- | --- | --- |
 | `golem` | 既定の書式 | 番号 | この節の「参考文献の書式」 |
 | `ieee` | IEEE Reference Guide（V 3.28.2025） | 番号 | 一次資料：[IEEE Reference Guide](https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/IEEE_Reference_Guide.pdf) |
-| `vancouver` | NLM の見本のページの書式 | 番号 | 一次資料：[NLM の Samples of Formatted References](https://www.nlm.nih.gov/bsd/uniform_requirements.html) |
-| `sist02` | SIST 02（2007） | 番号 | 一次資料：[SIST 02「参照文献の書き方」](https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist02_2007/main.htm) |
+| `vancouver` | NLM の見本のページの書式 | 番号。位置は `[1, p. 12]`（Golem が決めた形） | 一次資料：[NLM の Samples of Formatted References](https://www.nlm.nih.gov/bsd/uniform_requirements.html) |
+| `sist02` | SIST 02（2007） | 番号。位置は `[1, p. 12]`（Golem が決めた形） | 一次資料：[SIST 02「参照文献の書き方」](https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist02_2007/main.htm) |
 | `unified-linguistics` | Unified Style Sheet for Linguistics | 著者と年 | 一次資料：[De Gruyter Mouton Journal Style Sheet v1.3](https://www.degruyterbrill.com/publication/journal_key/JPLR/downloadAsset/JPLR_Mouton_journal_stylesheet.pdf)、[Unified Style Sheet for Linguistics](https://www.linguisticsociety.org/sites/default/files/style-sheet_0.pdf) |
 | `chicago-notes-bibliography` | Chicago 18 版の注と書誌 | 注 | 二次資料：[Widener University の案内](https://widener.libguides.com/Chicago18/examples)、[University of Queensland の案内](https://guides.library.uq.edu.au/referencing/chicago-18th-edition-notes-and-bibliography) |
 | `chicago-author-date` | Chicago 18 版の著者と年 | 著者と年 | 二次資料：Widener University の案内（同上） |
 | `apa` | APA 7 版 | 著者と年 | 二次資料：APA の例の書誌を Crossref で確かめたもの、[University of Melbourne の案内](https://library.unimelb.edu.au/recite/referencing-styles/apa7/referencing-non-english-sources) |
+
+表の `vancouver` と `sist02` の位置の形は、Golem が決めたものである（[root ADR 0878](adr/0878-write-locators-in-sist02-and-vancouver-citations.md)）。
+SIST 02 と ICMJE の推奨には、本文の番号に位置を添える書き方の定めが無い。
+二つの様式は、`page` と `chapter` の位置を、番号とコンマの後に組む。
+ページのラベルは範囲でも `p.` とし、`page=112...115` は、`sist02` では `p. 112-115`、`vancouver` では一覧と同じく終わりの数を縮めて `p. 112-5` になる。
+ほかの種類の位置は、ラベルの宣言が無いので、G03166 のエラーになる。
 
 IEEE の書籍と論文と章の三つの一次資料例と、ほかの三つのスタイルの一例ずつ、IEEE の著者名の六人と七人の境界を照合している。
 APA の三例は、[研究文書](research/bibliography-styles.md) に記録した二次資料の書誌例と照合する。

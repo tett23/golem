@@ -1,7 +1,7 @@
 module ReferencesSpec (refPageNumeralTests, indexTests, bibliographyFormatTests, tableTests, columnWidthTests, tocTests, indexColumnTests, urlBreakTests) where
 
 import Codec.Archive.Zip (findEntryByPath, fromEntry, toArchive)
-import Control.Monad (forM_, unless, when, zipWithM_)
+import Control.Monad (forM, forM_, unless, when, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
@@ -18,7 +18,7 @@ import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
 import Golem.Bibliography.Csl (decodeCslRecords, recordEntry)
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
-import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), noteBody, plainTable, tableCaption)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), locatorLabelName, noteBody, plainTable, tableCaption)
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), MarkBox (..), MarkNumber (..), glueRatio, noLeaf, placeLine)
@@ -71,6 +71,20 @@ bundledRefsJson =
     \ {\"issued\": {\"date-parts\": [[2019]]}, \"id\": \"grady2019\", \"type\": \"article-journal\", \"author\": [{\"family\": \"Grady\", \"given\": \"J. S.\"}, {\"family\": \"Her\", \"given\": \"M.\"}, {\"family\": \"Moreno\", \"given\": \"G.\"}, {\"family\": \"Perez\", \"given\": \"C.\"}, {\"family\": \"Yelinek\", \"given\": \"J.\"}], \"title\": \"Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States\", \"volume\": \"8\", \"issue\": \"3\", \"page\": \"207-217\", \"DOI\": \"10.1037/ppm0000185\", \"container-title\": \"Psychology of Popular Media Culture\"},\
     \ {\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"aron2019\", \"type\": \"chapter\", \"author\": [{\"family\": \"Aron\", \"given\": \"L.\"}, {\"family\": \"Botella\", \"given\": \"M.\"}, {\"family\": \"Lubart\", \"given\": \"T.\"}], \"editor\": [{\"family\": \"Subotnik\", \"given\": \"R. F.\"}, {\"family\": \"Olszewski-Kubilius\", \"given\": \"P.\"}, {\"family\": \"Worrell\", \"given\": \"F. C.\"}], \"title\": \"Culinary arts: Talent and their development\", \"page\": \"345-359\", \"DOI\": \"10.1037/0000120-016\", \"container-title\": \"The psychology of high performance\"},\
     \ {\"issued\": {\"date-parts\": [[2020]]}, \"id\": \"web2020\", \"type\": \"webpage\", \"author\": [{\"family\": \"Web\", \"given\": \"A.\"}], \"title\": \"A page\", \"URL\": \"https://example.org/page\"}]"
+
+-- | An article and a book, a and b, with the fields of every bundled style (root ADR 0878).
+locatedRefsJson :: BS.ByteString
+locatedRefsJson =
+  "[{\"id\":\"a\",\"language\":\"en\",\"type\":\"article-journal\",\"title\":\"An Article\",\"container-title\":\"Journal\",\"volume\":\"8\",\"issue\":\"3\",\"page\":\"207-217\",\"issued\":{\"date-parts\":[[2019]]},\"author\":[{\"family\":\"Alpha\",\"given\":\"Ann\"}]},\
+  \{\"id\":\"b\",\"language\":\"en\",\"type\":\"book\",\"title\":\"A Book\",\"publisher\":\"Pub\",\"publisher-place\":\"Tokyo\",\"issued\":{\"date-parts\":[[2020]]},\"author\":[{\"family\":\"Smith\",\"given\":\"John\"}]}]"
+
+-- | The text of a page of HTML without its tags, a no-break space as a space.
+visibleText :: T.Text -> T.Text
+visibleText = T.replace "\xA0" " " . T.pack . outside . T.unpack
+  where
+    outside [] = []
+    outside ('<' : cs) = outside (drop 1 (dropWhile (/= '>') cs))
+    outside (c : cs) = c : outside cs
 
 -- | A book of one author and an article of seven, no name with a period (root ADR 0487 I3).
 noPeriodRefsJson :: T.Text
@@ -577,6 +591,76 @@ bibliographyFormatTests =
         archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
         let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
         assertBool (T.unpack xhtml) ("&lt;a&gt;&amp;[cite x]ref-" `T.isInfixOf` xhtml),
+    testCase "root ADR 0878 I1: a locator of any of the 26 kinds shows its value or is an error in every bundled style" $ do
+      let styles = filter (/= "golem") builtinBibliographyNames
+          kinds = map locatorLabelName [minBound .. maxBound]
+      (length styles, length kinds) @?= (7, 26)
+      shown <- forM styles $ \name -> do
+        marks <- forM kinds $ \kind ->
+          withBibProject "bibliography = [\"refs.json\"]" ("本文[cite a " <> kind <> "=7319]。\n\n@bibliography\n") [("refs.json", locatedRefsJson)] $ \tmp -> do
+            TIO.appendFile (tmp </> "style.toml") ("\n[bibliography]\nstyle = '" <> name <> "'\n")
+            TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+            result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+            case map diagCode (filter isError (brDiagnostics result)) of
+              [] -> do
+                output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+                assertBool (T.unpack (name <> " " <> kind <> ": " <> output)) ("7319" `T.isInfixOf` output)
+                pure [kind]
+              codes -> [] <$ assertEqual (T.unpack (name <> " " <> kind)) [DiagnosticCode "G03166"] (nub codes)
+        pure (name, concat marks)
+      -- a style that refuses every locator would hold I1 too
+      [(name, kindsShown) | (name, kindsShown) <- shown, name `elem` ["sist02", "vancouver"]]
+        @?= [("vancouver", ["chapter", "page"]), ("sist02", ["chapter", "page"])],
+    testCase "root ADR 0878 I1, I2: the marks of sist02 and vancouver are those of the table" $
+      forM_ [("sist02", "[1, p. 112-115]"), ("vancouver", "[1, p. 112-5]")] $ \(name, range) -> do
+        let marks =
+              [ ("[cite a]", Right "[1]"),
+                ("[cite a page=12]", Right "[1, p. 12]"),
+                ("[cite a page=112...115]", Right range),
+                ("[cite a section=2]", Left "G03166"),
+                ("[cites: [cite a page=12]|[cite b]]", Right "[1, p. 12], [2]")
+              ]
+        forM_ marks $ \(mark, expected) ->
+          withBibProject "bibliography = [\"refs.json\"]" ("本文" <> mark <> "。\n\n@bibliography\n") [("refs.json", locatedRefsJson)] $ \tmp -> do
+            TIO.appendFile (tmp </> "style.toml") ("\n[bibliography]\nstyle = '" <> name <> "'\n")
+            TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+            result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+            let codes = map diagCode (filter isError (brDiagnostics result))
+            case expected of
+              Left code -> assertEqual (T.unpack (name <> " " <> mark)) [DiagnosticCode code] codes
+              Right text -> do
+                assertEqual (T.unpack (name <> " " <> mark)) [] codes
+                output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+                assertBool (T.unpack (name <> " " <> mark <> ": " <> output)) (("本文" <> text <> "。") `T.isInfixOf` output),
+    testCase "root ADR 0878 I2, I3, A1: a page adds only the locator to the mark in PDF, HTML, EPUB and text" $
+      forM_ ["sist02", "vancouver"] $ \name -> do
+        let selected = "\n[bibliography]\nstyle = '" <> name <> "'\n"
+            outputs :: T.Text -> IO [(T.Text, T.Text)]
+            outputs mark = do
+              let source = "本文" <> mark <> "。\n\n@bibliography\n"
+              texts <- withBibProject "bibliography = [\"refs.json\"]" source [("refs.json", locatedRefsJson)] $ \tmp -> do
+                TIO.appendFile (tmp </> "style.toml") selected
+                TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+                result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+                assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+                text <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+                html <- TIO.readFile (tmp </> "build/html/a.html")
+                archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+                let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+                pure [("text", text), ("HTML", visibleText html), ("EPUB", visibleText xhtml)]
+              pages <- pagesMini "bibliography = [\"refs.json\"]\n" (horizontalStyle <> TE.encodeUtf8 selected) source [("refs.json", locatedRefsJson)] Map.empty
+              pdf <- either (assertFailure . show) (pure . T.concat . concat) pages
+              pure (("PDF", pdf) : texts)
+            -- the lines of the PDF, joined, have no glyphs of spaces
+            markIn output text = if output == "PDF" then T.replace " " "" text else text
+        plain <- outputs "[cite a]"
+        located <- outputs "[cite a page=12]"
+        forM_ (zip plain located) $ \((output, without), (_, with)) -> do
+          let label = T.unpack (name <> " " <> output <> ": ")
+          assertBool (label <> T.unpack with) (("本文" <> markIn output "[1, p. 12]" <> "。") `T.isInfixOf` with)
+          assertBool (label <> T.unpack without) ("本文[1]。" `T.isInfixOf` without)
+          assertBool (label <> T.unpack without) (markIn output "An Article" `T.isInfixOf` without)
+          assertEqual label without (T.replace (markIn output "[1, p. 12]") "[1]" with),
     testCase "root ADR 0470 I6: a selected bundled IEEE book matches the primary example" $
       let records = "[{\"id\":\"robot\",\"type\":\"book\",\"author\":[{\"family\":\"Klaus\",\"given\":\"B.\"},{\"family\":\"Horn\",\"given\":\"P.\"}],\"title\":\"Robot Vision\",\"publisher\":\"MIT Press\",\"publisher-place\":\"Cambridge, MA, USA\",\"issued\":{\"date-parts\":[[1986]]}}]"
        in withBibProject "bibliography = [\"refs.json\"]" "[cite robot]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do

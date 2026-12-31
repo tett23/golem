@@ -22,7 +22,7 @@ sourceText =
       "style = 'sist02'",
       "[bibliography.styles.sist02]",
       "citation-mode = 'numeric'",
-      "citation = ['[{number}]']",
+      "citation = ['[{number}', ', {locator}', ']']",
       "sort = ['citation']",
       "label = '[{number}]'",
       "page-range = 'full'",
