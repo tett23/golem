@@ -7,108 +7,107 @@ module Golem.Highlight.Grammar.DataKinds
 where
 
 import Data.Text (Text)
-import Data.Text qualified as T
 
 -- | The content of modules/golem-highlight/grammar/data/Kinds.hpeg.
 sourceText :: Text
 sourceText =
-  T.unlines
-    [ "%library",
-      "# One template for each token kind of [code.colors], for the grammars that are",
-      "# read at run time (root ADR 0873): Kw<p> is what p matches, as a keyword.",
-      "# The names are those of ../Kinds.hpeg; these have no value, and the kind of a",
-      "# token is the outermost template around it. Pl<p> is text without a kind.",
-      "",
-      "Pl<p> :: ()",
-      "Pl<p> <- p",
-      "",
-      "Kw<p> :: ()",
-      "Kw<p> <- p",
-      "",
-      "Dt<p> :: ()",
-      "Dt<p> <- p",
-      "",
-      "Dv<p> :: ()",
-      "Dv<p> <- p",
-      "",
-      "Bn<p> :: ()",
-      "Bn<p> <- p",
-      "",
-      "Fl<p> :: ()",
-      "Fl<p> <- p",
-      "",
-      "Ch<p> :: ()",
-      "Ch<p> <- p",
-      "",
-      "St<p> :: ()",
-      "St<p> <- p",
-      "",
-      "Co<p> :: ()",
-      "Co<p> <- p",
-      "",
-      "Ot<p> :: ()",
-      "Ot<p> <- p",
-      "",
-      "Al<p> :: ()",
-      "Al<p> <- p",
-      "",
-      "Fu<p> :: ()",
-      "Fu<p> <- p",
-      "",
-      "Re<p> :: ()",
-      "Re<p> <- p",
-      "",
-      "Er<p> :: ()",
-      "Er<p> <- p",
-      "",
-      "Cn<p> :: ()",
-      "Cn<p> <- p",
-      "",
-      "Sc<p> :: ()",
-      "Sc<p> <- p",
-      "",
-      "Vs<p> :: ()",
-      "Vs<p> <- p",
-      "",
-      "Ss<p> :: ()",
-      "Ss<p> <- p",
-      "",
-      "Im<p> :: ()",
-      "Im<p> <- p",
-      "",
-      "Do<p> :: ()",
-      "Do<p> <- p",
-      "",
-      "An<p> :: ()",
-      "An<p> <- p",
-      "",
-      "Cv<p> :: ()",
-      "Cv<p> <- p",
-      "",
-      "Va<p> :: ()",
-      "Va<p> <- p",
-      "",
-      "Cf<p> :: ()",
-      "Cf<p> <- p",
-      "",
-      "Op<p> :: ()",
-      "Op<p> <- p",
-      "",
-      "Bu<p> :: ()",
-      "Bu<p> <- p",
-      "",
-      "Ex<p> :: ()",
-      "Ex<p> <- p",
-      "",
-      "Pp<p> :: ()",
-      "Pp<p> <- p",
-      "",
-      "At<p> :: ()",
-      "At<p> <- p",
-      "",
-      "In<p> :: ()",
-      "In<p> <- p",
-      "",
-      "Wa<p> :: ()",
-      "Wa<p> <- p"
-    ]
+  "\
+  \%library\n\
+  \# One template for each token kind of [code.colors], for the grammars that are\n\
+  \# read at run time (root ADR 0873): Kw<p> is what p matches, as a keyword.\n\
+  \# The names are those of ../Kinds.hpeg; these have no value, and the kind of a\n\
+  \# token is the outermost template around it. Pl<p> is text without a kind.\n\
+  \\n\
+  \Pl<p> :: ()\n\
+  \Pl<p> <- p\n\
+  \\n\
+  \Kw<p> :: ()\n\
+  \Kw<p> <- p\n\
+  \\n\
+  \Dt<p> :: ()\n\
+  \Dt<p> <- p\n\
+  \\n\
+  \Dv<p> :: ()\n\
+  \Dv<p> <- p\n\
+  \\n\
+  \Bn<p> :: ()\n\
+  \Bn<p> <- p\n\
+  \\n\
+  \Fl<p> :: ()\n\
+  \Fl<p> <- p\n\
+  \\n\
+  \Ch<p> :: ()\n\
+  \Ch<p> <- p\n\
+  \\n\
+  \St<p> :: ()\n\
+  \St<p> <- p\n\
+  \\n\
+  \Co<p> :: ()\n\
+  \Co<p> <- p\n\
+  \\n\
+  \Ot<p> :: ()\n\
+  \Ot<p> <- p\n\
+  \\n\
+  \Al<p> :: ()\n\
+  \Al<p> <- p\n\
+  \\n\
+  \Fu<p> :: ()\n\
+  \Fu<p> <- p\n\
+  \\n\
+  \Re<p> :: ()\n\
+  \Re<p> <- p\n\
+  \\n\
+  \Er<p> :: ()\n\
+  \Er<p> <- p\n\
+  \\n\
+  \Cn<p> :: ()\n\
+  \Cn<p> <- p\n\
+  \\n\
+  \Sc<p> :: ()\n\
+  \Sc<p> <- p\n\
+  \\n\
+  \Vs<p> :: ()\n\
+  \Vs<p> <- p\n\
+  \\n\
+  \Ss<p> :: ()\n\
+  \Ss<p> <- p\n\
+  \\n\
+  \Im<p> :: ()\n\
+  \Im<p> <- p\n\
+  \\n\
+  \Do<p> :: ()\n\
+  \Do<p> <- p\n\
+  \\n\
+  \An<p> :: ()\n\
+  \An<p> <- p\n\
+  \\n\
+  \Cv<p> :: ()\n\
+  \Cv<p> <- p\n\
+  \\n\
+  \Va<p> :: ()\n\
+  \Va<p> <- p\n\
+  \\n\
+  \Cf<p> :: ()\n\
+  \Cf<p> <- p\n\
+  \\n\
+  \Op<p> :: ()\n\
+  \Op<p> <- p\n\
+  \\n\
+  \Bu<p> :: ()\n\
+  \Bu<p> <- p\n\
+  \\n\
+  \Ex<p> :: ()\n\
+  \Ex<p> <- p\n\
+  \\n\
+  \Pp<p> :: ()\n\
+  \Pp<p> <- p\n\
+  \\n\
+  \At<p> :: ()\n\
+  \At<p> <- p\n\
+  \\n\
+  \In<p> :: ()\n\
+  \In<p> <- p\n\
+  \\n\
+  \Wa<p> :: ()\n\
+  \Wa<p> <- p\n\
+  \"

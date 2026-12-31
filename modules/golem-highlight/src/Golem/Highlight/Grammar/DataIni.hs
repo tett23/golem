@@ -7,36 +7,35 @@ module Golem.Highlight.Grammar.DataIni
 where
 
 import Data.Text (Text)
-import Data.Text qualified as T
 
 -- | The content of modules/golem-highlight/grammar/data/Ini.hpeg.
 sourceText :: Text
 sourceText =
-  T.unlines
-    [ "%module Ini",
-      "%import Kinds.hpeg",
-      "",
-      "# Initialization files. They have no formal specification: this follows the",
-      "# pages of the Win32 functions that read them, in Microsoft Learn.",
-      "# \"String\": GetPrivateProfileString, Remarks,",
-      "# https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getprivateprofilestring",
-      "# \"Section\": GetPrivateProfileSection, Remarks,",
-      "# https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getprivateprofilesection",
-      "# A line of another form, which neither page describes, has no kind.",
-      "Toks <- Line ('\\n' Line)*",
-      "Line <- Comment / Section / Entry / Rest",
-      "Rest <- Char*",
-      "Char <- !'\\n' .",
-      "Blank <- [ \\t]",
-      "",
-      "# \"Section\": a comment is any line that starts with a semicolon.",
-      "Comment <- Co<';' Char*>",
-      "",
-      "# \"String\": the form of a section, [section] before its lines key=string.",
-      "Section <- Blank* Kw<'[' (!']' Char)* ']'> Rest",
-      "Entry <- Blank* Dt<Key> Blank* Op<'='> Blank* St<Char+>?",
-      "",
-      "# The name of a key, which may have blanks inside, up to the \"=\".",
-      "Key <- ![;\\[] Word (Blank+ Word)*",
-      "Word <- (![= \\t] Char)+"
-    ]
+  "\
+  \%module Ini\n\
+  \%import Kinds.hpeg\n\
+  \\n\
+  \# Initialization files. They have no formal specification: this follows the\n\
+  \# pages of the Win32 functions that read them, in Microsoft Learn.\n\
+  \# \"String\": GetPrivateProfileString, Remarks,\n\
+  \# https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getprivateprofilestring\n\
+  \# \"Section\": GetPrivateProfileSection, Remarks,\n\
+  \# https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getprivateprofilesection\n\
+  \# A line of another form, which neither page describes, has no kind.\n\
+  \Toks <- Line ('\\n' Line)*\n\
+  \Line <- Comment / Section / Entry / Rest\n\
+  \Rest <- Char*\n\
+  \Char <- !'\\n' .\n\
+  \Blank <- [ \\t]\n\
+  \\n\
+  \# \"Section\": a comment is any line that starts with a semicolon.\n\
+  \Comment <- Co<';' Char*>\n\
+  \\n\
+  \# \"String\": the form of a section, [section] before its lines key=string.\n\
+  \Section <- Blank* Kw<'[' (!']' Char)* ']'> Rest\n\
+  \Entry <- Blank* Dt<Key> Blank* Op<'='> Blank* St<Char+>?\n\
+  \\n\
+  \# The name of a key, which may have blanks inside, up to the \"=\".\n\
+  \Key <- ![;\\[] Word (Blank+ Word)*\n\
+  \Word <- (![= \\t] Char)+\n\
+  \"
