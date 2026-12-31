@@ -1,0 +1,9 @@
+\documentclass{jsreport}
+\newcommand{\fig}[4]{\begin{figure}[tb]\centering\includegraphics[width=#2]{#1}\caption{#3}\label{#4}\end{figure}}
+\begin{document}
+前の文です。
+
+\fig{a.pdf}{8cm}{装置の図}{fig:a}
+
+図\ref{fig:a}を見る。
+\end{document}

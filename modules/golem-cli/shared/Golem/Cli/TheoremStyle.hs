@@ -11,7 +11,6 @@ module Golem.Cli.TheoremStyle
     planIn,
     planWithout,
     saveStyle,
-    isRegular,
   )
 where
 
@@ -24,15 +23,13 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Cli.Migrate (Planned (..), replaceFiles)
 import Golem.Cli.NewFile (writeNew)
+import Golem.Cli.RegularFile (isRegular)
 import Golem.Project.Paths (findProjectRoot)
 import Golem.Project.Style.Theorems (DeclaredTheorem, TheoremPlan (..), planTheorems)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
-import System.Directory (canonicalizePath, doesFileExist, getPermissions, pathIsSymbolicLink, writable)
+import System.Directory (canonicalizePath, getPermissions, pathIsSymbolicLink, writable)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Error (isDoesNotExistError, tryIOError)
-#if !defined(mingw32_HOST_OS)
-import System.Posix.Files (getFileStatus, isRegularFile)
-#endif
 
 -- | The book that a file is in: the nearest folder with manifest.toml from the folder of the file, its links resolved.
 bookAbove :: FilePath -> IO (Maybe FilePath)
@@ -94,13 +91,3 @@ saveStyle book plan bytes = case tpAppend plan of
     failure code
       | code == DiagnosticCode "G03334" = "読んだ後に style.toml が変わりました"
       | otherwise = "style.toml を書き換えられませんでした"
-
--- | Whether a path is a file that can be read to its end, through a link too.
-isRegular :: FilePath -> IO Bool
-#if defined(mingw32_HOST_OS)
-isRegular = doesFileExist
-#else
-isRegular path = do
-  exists <- doesFileExist path
-  if exists then isRegularFile <$> getFileStatus path else pure False
-#endif

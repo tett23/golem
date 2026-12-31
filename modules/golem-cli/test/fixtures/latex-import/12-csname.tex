@@ -1,0 +1,7 @@
+\documentclass{jsreport}
+\newcommand{\defterm}[2]{\expandafter\def\csname term@#1\endcsname{#2}}
+\newcommand{\term}[1]{\csname term@#1\endcsname}
+\defterm{ml}{機械学習}
+\begin{document}
+これは\term{ml}の論文です。
+\end{document}
