@@ -1,0 +1,333 @@
+空	横	0	penalty	10000	0	NoHyphen
+空	横	1	glue	OtherGlue	0	1125899906842624	0	0
+空	横	2	penalty	-10000	0	NoHyphen
+空	縦	0	penalty	10000	0	NoHyphen
+空	縦	1	glue	OtherGlue	0	1125899906842624	0	0
+空	縦	2	penalty	-10000	0	NoHyphen
+一字	横	0	box	漢	KindText	655360	0	0	0	0
+一字	横	1	penalty	10000	0	NoHyphen
+一字	横	2	glue	OtherGlue	0	1125899906842624	0	0
+一字	横	3	penalty	-10000	0	NoHyphen
+一字	縦	0	box	漢	KindText	655360	0	0	0	0
+一字	縦	1	penalty	10000	0	NoHyphen
+一字	縦	2	glue	OtherGlue	0	1125899906842624	0	0
+一字	縦	3	penalty	-10000	0	NoHyphen
+約物	横	0	glue	ParagraphStartGlue	327680	0	327680	655360
+約物	横	1	box	「	KindPunctuation	327680	0	0	0	0
+約物	横	2	box	（	KindPunctuation	327680	0	0	0	0
+約物	横	3	box	漢	KindText	655360	0	0	0	0
+約物	横	4	box	）	KindPunctuation	327680	0	0	0	0
+約物	横	5	box	」	KindPunctuation	327680	0	0	0	0
+約物	横	6	box	、	KindPunctuation	327680	0	0	0	0
+約物	横	7	penalty	10000	0	NoHyphen
+約物	横	8	glue	MiddleDotGlue	491520	0	491520	655360
+約物	横	9	box	・	KindPunctuation	327680	0	0	0	0
+約物	横	10	glue	MiddleDotGlue	163840	0	163840	655360
+約物	横	11	box	字	KindText	655360	0	0	0	0
+約物	横	12	box	。	KindPunctuation	327680	0	0	0	0
+約物	横	13	glue	FullStopGlue	327680	0	327680	655360
+約物	横	14	box	――	KindDashes	1310720	0	0	0	0
+約物	横	15	box	…	KindText	655360	0	0	0	0
+約物	横	16	box	…	KindText	655360	0	0	0	0
+約物	横	17	box	々	KindText	655360	0	0	0	0
+約物	横	18	box	ー	KindText	655360	0	0	0	0
+約物	横	19	penalty	10000	0	NoHyphen
+約物	横	20	glue	OtherGlue	0	1125899906842624	0	0
+約物	横	21	penalty	-10000	0	NoHyphen
+約物	縦	0	glue	ParagraphStartGlue	327680	0	327680	655360
+約物	縦	1	box	「	KindPunctuation	327680	0	0	0	0
+約物	縦	2	box	（	KindPunctuation	327680	0	0	0	0
+約物	縦	3	box	漢	KindText	655360	0	0	0	0
+約物	縦	4	box	）	KindPunctuation	327680	0	0	0	0
+約物	縦	5	box	」	KindPunctuation	327680	0	0	0	0
+約物	縦	6	box	、	KindPunctuation	327680	0	0	0	0
+約物	縦	7	penalty	10000	0	NoHyphen
+約物	縦	8	glue	MiddleDotGlue	491520	0	491520	655360
+約物	縦	9	box	・	KindPunctuation	327680	0	0	0	0
+約物	縦	10	glue	MiddleDotGlue	163840	0	163840	655360
+約物	縦	11	box	字	KindText	655360	0	0	0	0
+約物	縦	12	box	。	KindPunctuation	327680	0	0	0	0
+約物	縦	13	glue	FullStopGlue	327680	0	327680	655360
+約物	縦	14	box	――	KindDashes	1310720	0	0	0	0
+約物	縦	15	box	…	KindText	655360	0	0	0	0
+約物	縦	16	box	…	KindText	655360	0	0	0	0
+約物	縦	17	box	々	KindText	655360	0	0	0	0
+約物	縦	18	box	ー	KindText	655360	0	0	0	0
+約物	縦	19	penalty	10000	0	NoHyphen
+約物	縦	20	glue	OtherGlue	0	1125899906842624	0	0
+約物	縦	21	penalty	-10000	0	NoHyphen
+和欧	横	0	box	和	KindText	655360	0	0	0	0
+和欧	横	1	glue	BetweenCharactersGlue	0	65536	0	655360
+和欧	横	2	box	文	KindText	655360	0	0	0	0
+和欧	横	3	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	横	4	box	text	KindText	1310720	0	0	0	0
+和欧	横	5	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	横	6	box	と	KindText	655360	0	0	0	0
+和欧	横	7	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	横	8	box	(paren)	KindText	2293760	0	0	0	0
+和欧	横	9	box	、	KindPunctuation	327680	0	0	0	0
+和欧	横	10	glue	CommaGlue	327680	0	327680	655360
+和欧	横	11	box	a/b	KindText	983040	0	0	0	0
+和欧	横	12	penalty	10000	0	NoHyphen
+和欧	横	13	glue	OtherGlue	0	1125899906842624	0	0
+和欧	横	14	penalty	-10000	0	NoHyphen
+和欧	縦	0	box	和	KindText	655360	0	0	0	0
+和欧	縦	1	glue	BetweenCharactersGlue	0	65536	0	655360
+和欧	縦	2	box	文	KindText	655360	0	0	0	0
+和欧	縦	3	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	縦	4	box	text	KindRotated	1310720	0	0	0	0
+和欧	縦	5	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	縦	6	box	と	KindText	655360	0	0	0	0
+和欧	縦	7	glue	WordSpaceGlue	163840	81920	54613	655360
+和欧	縦	8	box	(paren)	KindRotated	2293760	0	0	0	0
+和欧	縦	9	box	、	KindPunctuation	327680	0	0	0	0
+和欧	縦	10	glue	CommaGlue	327680	0	327680	655360
+和欧	縦	11	box	a/b	KindRotated	983040	0	0	0	0
+和欧	縦	12	penalty	10000	0	NoHyphen
+和欧	縦	13	glue	OtherGlue	0	1125899906842624	0	0
+和欧	縦	14	penalty	-10000	0	NoHyphen
+半角の括弧	横	0	box	漢	KindText	655360	0	0	0	0
+半角の括弧	横	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	2	box	(	KindText	327680	0	0	0	0
+半角の括弧	横	3	penalty	10000	0	NoHyphen
+半角の括弧	横	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	5	box	字	KindText	655360	0	0	0	0
+半角の括弧	横	6	penalty	10000	0	NoHyphen
+半角の括弧	横	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	8	box	)	KindText	327680	0	0	0	0
+半角の括弧	横	9	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	10	box	漢	KindText	655360	0	0	0	0
+半角の括弧	横	11	glue	WordSpaceGlue	163840	81920	54613	655360
+半角の括弧	横	12	box	[	KindText	327680	0	0	0	0
+半角の括弧	横	13	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	14	box	字	KindText	655360	0	0	0	0
+半角の括弧	横	15	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	16	box	]	KindText	327680	0	0	0	0
+半角の括弧	横	17	glue	WordSpaceGlue	163840	81920	54613	655360
+半角の括弧	横	18	box	{	KindText	327680	0	0	0	0
+半角の括弧	横	19	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	20	box	字	KindText	655360	0	0	0	0
+半角の括弧	横	21	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	横	22	box	}a(b)	KindText	1638400	0	0	0	0
+半角の括弧	横	23	penalty	10000	0	NoHyphen
+半角の括弧	横	24	glue	OtherGlue	0	1125899906842624	0	0
+半角の括弧	横	25	penalty	-10000	0	NoHyphen
+半角の括弧	縦	0	box	漢	KindText	655360	0	0	0	0
+半角の括弧	縦	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	2	box	(	KindRotated	327680	0	0	0	0
+半角の括弧	縦	3	penalty	10000	0	NoHyphen
+半角の括弧	縦	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	5	box	字	KindText	655360	0	0	0	0
+半角の括弧	縦	6	penalty	10000	0	NoHyphen
+半角の括弧	縦	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	8	box	)	KindRotated	327680	0	0	0	0
+半角の括弧	縦	9	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	10	box	漢	KindText	655360	0	0	0	0
+半角の括弧	縦	11	glue	WordSpaceGlue	163840	81920	54613	655360
+半角の括弧	縦	12	box	[	KindRotated	327680	0	0	0	0
+半角の括弧	縦	13	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	14	box	字	KindText	655360	0	0	0	0
+半角の括弧	縦	15	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	16	box	]	KindRotated	327680	0	0	0	0
+半角の括弧	縦	17	glue	WordSpaceGlue	163840	81920	54613	655360
+半角の括弧	縦	18	box	{	KindRotated	327680	0	0	0	0
+半角の括弧	縦	19	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	20	box	字	KindText	655360	0	0	0	0
+半角の括弧	縦	21	glue	JapaneseWesternGlue	163840	163840	81920	655360
+半角の括弧	縦	22	box	}a(b)	KindRotated	1638400	0	0	0	0
+半角の括弧	縦	23	penalty	10000	0	NoHyphen
+半角の括弧	縦	24	glue	OtherGlue	0	1125899906842624	0	0
+半角の括弧	縦	25	penalty	-10000	0	NoHyphen
+数	横	0	box	12	KindText	655360	0	0	0	0
+数	横	1	penalty	10000	0	NoHyphen
+数	横	2	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	横	3	box	月	KindText	655360	0	0	0	0
+数	横	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	横	5	box	3	KindText	327680	0	0	0	0
+数	横	6	penalty	10000	0	NoHyphen
+数	横	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	横	8	box	日	KindText	655360	0	0	0	0
+数	横	9	box	、	KindPunctuation	327680	0	0	0	0
+数	横	10	glue	CommaGlue	327680	0	327680	655360
+数	横	11	box	100	KindText	983040	0	0	0	0
+数	横	12	penalty	10000	0	NoHyphen
+数	横	13	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	横	14	box	円	KindText	655360	0	0	0	0
+数	横	15	glue	WordSpaceGlue	163840	81920	54613	655360
+数	横	16	box	第	KindText	655360	0	0	0	0
+数	横	17	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	横	18	box	1	KindText	327680	0	0	0	0
+数	横	19	penalty	10000	0	NoHyphen
+数	横	20	glue	OtherGlue	0	1125899906842624	0	0
+数	横	21	penalty	-10000	0	NoHyphen
+数	縦	0	box	12	KindRotated	655360	0	0	0	0
+数	縦	1	penalty	10000	0	NoHyphen
+数	縦	2	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	縦	3	box	月	KindText	655360	0	0	0	0
+数	縦	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	縦	5	box	3	KindRotated	327680	0	0	0	0
+数	縦	6	penalty	10000	0	NoHyphen
+数	縦	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	縦	8	box	日	KindText	655360	0	0	0	0
+数	縦	9	box	、	KindPunctuation	327680	0	0	0	0
+数	縦	10	glue	CommaGlue	327680	0	327680	655360
+数	縦	11	box	100	KindRotated	983040	0	0	0	0
+数	縦	12	penalty	10000	0	NoHyphen
+数	縦	13	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	縦	14	box	円	KindText	655360	0	0	0	0
+数	縦	15	glue	WordSpaceGlue	163840	81920	54613	655360
+数	縦	16	box	第	KindText	655360	0	0	0	0
+数	縦	17	glue	JapaneseWesternGlue	163840	163840	81920	655360
+数	縦	18	box	1	KindRotated	327680	0	0	0	0
+数	縦	19	penalty	10000	0	NoHyphen
+数	縦	20	glue	OtherGlue	0	1125899906842624	0	0
+数	縦	21	penalty	-10000	0	NoHyphen
+合成	横	0	box	é(	KindText	1310720	0	0	0	0
+合成	横	1	penalty	10000	0	NoHyphen
+合成	横	2	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	横	3	box	が	KindText	1310720	0	0	0	0
+合成	横	4	penalty	10000	0	NoHyphen
+合成	横	5	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	横	6	box	)́	KindText	983040	0	0	0	0
+合成	横	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	横	8	box	漢	KindText	655360	0	0	0	0
+合成	横	9	penalty	10000	0	NoHyphen
+合成	横	10	glue	OtherGlue	0	1125899906842624	0	0
+合成	横	11	penalty	-10000	0	NoHyphen
+合成	縦	0	box	é(	KindRotated	1310720	0	0	0	0
+合成	縦	1	penalty	10000	0	NoHyphen
+合成	縦	2	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	縦	3	box	が	KindText	1310720	0	0	0	0
+合成	縦	4	penalty	10000	0	NoHyphen
+合成	縦	5	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	縦	6	box	)́	KindRotated	983040	0	0	0	0
+合成	縦	7	glue	JapaneseWesternGlue	163840	163840	81920	655360
+合成	縦	8	box	漢	KindText	655360	0	0	0	0
+合成	縦	9	penalty	10000	0	NoHyphen
+合成	縦	10	glue	OtherGlue	0	1125899906842624	0	0
+合成	縦	11	penalty	-10000	0	NoHyphen
+絵文字	横	0	box	漢	KindText	655360	0	0	0	0
+絵文字	横	1	glue	BetweenCharactersGlue	0	65536	0	655360
+絵文字	横	2	box	☕️	KindText	1310720	0	0	0	0
+絵文字	横	3	glue	BetweenCharactersGlue	0	65536	0	655360
+絵文字	横	4	box	字	KindText	655360	0	0	0	0
+絵文字	横	5	penalty	10000	0	NoHyphen
+絵文字	横	6	glue	OtherGlue	0	1125899906842624	0	0
+絵文字	横	7	penalty	-10000	0	NoHyphen
+絵文字	縦	0	box	漢	KindText	655360	0	0	0	0
+絵文字	縦	1	glue	BetweenCharactersGlue	0	65536	0	655360
+絵文字	縦	2	box	☕️	KindText	1310720	0	0	0	0
+絵文字	縦	3	glue	BetweenCharactersGlue	0	65536	0	655360
+絵文字	縦	4	box	字	KindText	655360	0	0	0	0
+絵文字	縦	5	penalty	10000	0	NoHyphen
+絵文字	縦	6	glue	OtherGlue	0	1125899906842624	0	0
+絵文字	縦	7	penalty	-10000	0	NoHyphen
+語	横	0	box	’tis	KindText	1638400	0	0	0	0
+語	横	1	glue	WordSpaceGlue	163840	81920	54613	655360
+語	横	2	box	don’t	KindText	1966080	0	0	0	0
+語	横	3	glue	WordSpaceGlue	163840	81920	54613	655360
+語	横	4	box	well-	KindText	1638400	0	0	0	229376
+語	横	5	penalty	50	0	ExplicitHyphen
+語	横	6	box	known	KindText	1638400	0	0	0	0
+語	横	7	glue	WordSpaceGlue	163840	81920	54613	655360
+語	横	8	box	co—	KindText	1310720	0	0	0	131072
+語	横	9	penalty	50	0	ExplicitHyphen
+語	横	10	box	op	KindText	655360	0	0	0	0
+語	横	11	penalty	10000	0	NoHyphen
+語	横	12	glue	OtherGlue	0	1125899906842624	0	0
+語	横	13	penalty	-10000	0	NoHyphen
+語	縦	0	box	’tis	KindRotated	1638400	0	0	0	0
+語	縦	1	glue	WordSpaceGlue	163840	81920	54613	655360
+語	縦	2	box	don’t	KindRotated	1966080	0	0	0	0
+語	縦	3	glue	WordSpaceGlue	163840	81920	54613	655360
+語	縦	4	box	well-	KindRotated	1638400	0	0	0	229376
+語	縦	5	penalty	50	0	ExplicitHyphen
+語	縦	6	box	known	KindRotated	1638400	0	0	0	0
+語	縦	7	glue	WordSpaceGlue	163840	81920	54613	655360
+語	縦	8	box	co—	KindRotated	1310720	0	0	0	131072
+語	縦	9	penalty	50	0	ExplicitHyphen
+語	縦	10	box	op	KindRotated	655360	0	0	0	0
+語	縦	11	penalty	10000	0	NoHyphen
+語	縦	12	glue	OtherGlue	0	1125899906842624	0	0
+語	縦	13	penalty	-10000	0	NoHyphen
+ルビ	横	0	box	あ	KindText	655360	0	0	0	0
+ルビ	横	1	penalty	0	0	NoHyphen
+ルビ	横	2	box	漢|かん	KindRuby	655360	0	0	0	0
+ルビ	横	3	glue	BracketsGlue	327680	0	327680	655360
+ルビ	横	4	box	（	KindPunctuation	327680	0	0	0	0
+ルビ	横	5	box	い	KindText	655360	0	0	0	0
+ルビ	横	6	penalty	10000	0	NoHyphen
+ルビ	横	7	glue	OtherGlue	0	1125899906842624	0	0
+ルビ	横	8	penalty	-10000	0	NoHyphen
+ルビ	縦	0	box	あ	KindText	655360	0	0	0	0
+ルビ	縦	1	penalty	0	0	NoHyphen
+ルビ	縦	2	box	漢|かん	KindRuby	655360	0	0	0	0
+ルビ	縦	3	glue	BracketsGlue	327680	0	327680	655360
+ルビ	縦	4	box	（	KindPunctuation	327680	0	0	0	0
+ルビ	縦	5	box	い	KindText	655360	0	0	0	0
+ルビ	縦	6	penalty	10000	0	NoHyphen
+ルビ	縦	7	glue	OtherGlue	0	1125899906842624	0	0
+ルビ	縦	8	penalty	-10000	0	NoHyphen
+縦中横	横	0	box	第	KindText	655360	0	0	0	0
+縦中横	横	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+縦中横	横	2	box	12	KindText	655360	0	0	0	0
+縦中横	横	3	penalty	10000	0	NoHyphen
+縦中横	横	4	glue	JapaneseWesternGlue	163840	163840	81920	655360
+縦中横	横	5	box	月	KindText	655360	0	0	0	0
+縦中横	横	6	penalty	10000	0	NoHyphen
+縦中横	横	7	glue	OtherGlue	0	1125899906842624	0	0
+縦中横	横	8	penalty	-10000	0	NoHyphen
+縦中横	縦	0	box	第	KindText	655360	0	0	0	0
+縦中横	縦	1	glue	BetweenCharactersGlue	0	65536	0	655360
+縦中横	縦	2	box	12	KindTcy	655360	0	0	0	0
+縦中横	縦	3	glue	BetweenCharactersGlue	0	65536	0	655360
+縦中横	縦	4	box	月	KindText	655360	0	0	0	0
+縦中横	縦	5	penalty	10000	0	NoHyphen
+縦中横	縦	6	glue	OtherGlue	0	1125899906842624	0	0
+縦中横	縦	7	penalty	-10000	0	NoHyphen
+コード	横	0	box	名	KindText	655360	0	0	0	0
+コード	横	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+コード	横	2	box	a_	KindText	655360	0	0	0	0
+コード	横	3	penalty	100	0	NoHyphen
+コード	横	4	box	b/c--	KindText	1638400	0	0	0	229376
+コード	横	5	penalty	50	0	ExplicitHyphen
+コード	横	6	box	d	KindText	327680	0	0	0	0
+コード	横	7	glue	WordSpaceGlue	163840	81920	54613	655360
+コード	横	8	box	(e)	KindText	983040	0	0	0	0
+コード	横	9	box	。	KindPunctuation	327680	0	0	0	0
+コード	横	10	penalty	10000	0	NoHyphen
+コード	横	11	glue	OtherGlue	0	1125899906842624	0	0
+コード	横	12	penalty	-10000	0	NoHyphen
+コード	縦	0	box	名	KindText	655360	0	0	0	0
+コード	縦	1	glue	JapaneseWesternGlue	163840	163840	81920	655360
+コード	縦	2	box	a_	KindRotated	655360	0	0	0	0
+コード	縦	3	penalty	100	0	NoHyphen
+コード	縦	4	box	b/c--	KindRotated	1638400	0	0	0	229376
+コード	縦	5	penalty	50	0	ExplicitHyphen
+コード	縦	6	box	d	KindRotated	327680	0	0	0	0
+コード	縦	7	glue	WordSpaceGlue	163840	81920	54613	655360
+コード	縦	8	box	(e)	KindRotated	983040	0	0	0	0
+コード	縦	9	box	。	KindPunctuation	327680	0	0	0	0
+コード	縦	10	penalty	10000	0	NoHyphen
+コード	縦	11	glue	OtherGlue	0	1125899906842624	0	0
+コード	縦	12	penalty	-10000	0	NoHyphen
+アキ	横	0	glue	ParagraphStartGlue	327680	0	327680	655360
+アキ	横	1	box	（	KindPunctuation	327680	0	0	0	0
+アキ	横	2	box		KindKern	163840	0	0	0	0
+アキ	横	3	penalty	10000	0	NoHyphen
+アキ	横	4	box	漢	KindText	655360	0	0	0	0
+アキ	横	5	glue	FillGlue	0	1125899906842624	0	0
+アキ	横	6	box	」	KindPunctuation	327680	0	0	0	0
+アキ	横	7	penalty	10000	0	NoHyphen
+アキ	横	8	glue	OtherGlue	0	1125899906842624	0	0
+アキ	横	9	penalty	-10000	0	NoHyphen
+アキ	縦	0	glue	ParagraphStartGlue	327680	0	327680	655360
+アキ	縦	1	box	（	KindPunctuation	327680	0	0	0	0
+アキ	縦	2	box		KindKern	163840	0	0	0	0
+アキ	縦	3	penalty	10000	0	NoHyphen
+アキ	縦	4	box	漢	KindText	655360	0	0	0	0
+アキ	縦	5	glue	FillGlue	0	1125899906842624	0	0
+アキ	縦	6	box	」	KindPunctuation	327680	0	0	0	0
+アキ	縦	7	penalty	10000	0	NoHyphen
+アキ	縦	8	glue	OtherGlue	0	1125899906842624	0	0
+アキ	縦	9	penalty	-10000	0	NoHyphen

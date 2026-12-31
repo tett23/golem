@@ -29,10 +29,11 @@ module Golem.Geometry
   )
 where
 
-import Data.Bifunctor (bimap, first)
+import Data.Bifunctor (first)
 import Data.Char (isDigit)
 import Data.Functor qualified as Functor
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Sp (..))
@@ -112,21 +113,21 @@ absolute coordinates, the numbers separated by white space or a comma. A
 command's numbers may repeat (after M, they are lines); a command other
 than M after Z starts at the start of the closed subpath. The numbers
 are exact decimals, each turned into sp by the function (of the unit of
-the coordinates). Empty data is the empty path.
+the coordinates), which gives Nothing for one too large to be read (root
+ADR 0869). Empty data is the empty path.
 -}
-parsePathData :: (Rational -> Sp) -> Text -> Either PathDataError Path
+parsePathData :: (Rational -> Maybe Sp) -> Text -> Either PathDataError Path
 parsePathData toUnit =
-  fmap Path . parsePathDataWith (bimap toUnit toUnit) LineTo CurveTo SubPath
+  fmap Path . parsePathDataWith toUnit fst LineTo CurveTo SubPath
 
 {- | Also keeps the original coordinates of each subpath's start and
 each segment's end. The controls of cubic curves and the implicit
 return to the start have no node of their own.
 -}
-parsePathDataAndNodes :: (Rational -> Sp) -> Text -> Either PathDataError (Path, [NonEmpty (Rational, Rational)])
+parsePathDataAndNodes :: (Rational -> Maybe Sp) -> Text -> Either PathDataError (Path, [NonEmpty (Rational, Rational)])
 parsePathDataAndNodes toUnit =
-  fmap (first Path . Functor.unzip) . parsePathDataWith point line curve subpath
+  fmap (first Path . Functor.unzip) . parsePathDataWith toUnit id line curve subpath
   where
-    point p@(x, y) = ((toUnit x, toUnit y), p)
     line (p, original) = (LineTo p, original)
     curve (a, _) (b, _) (p, original) = (CurveTo a b p, original)
     subpath (p, original) segments closed =
@@ -134,13 +135,15 @@ parsePathDataAndNodes toUnit =
        in (SubPath p path closed, original :| nodes)
 
 parsePathDataWith ::
-  ((Rational, Rational) -> point) ->
+  (Rational -> Maybe Sp) ->
+  -- the point of a coordinate pair in sp and as written
+  ((Point, (Rational, Rational)) -> point) ->
   (point -> segment) ->
   (point -> point -> point -> segment) ->
   (point -> [segment] -> Bool -> subpath) ->
   Text ->
   Either PathDataError [subpath]
-parsePathDataWith point line curve subpath src = go Nothing [] (tokens 0 (T.unpack src))
+parsePathDataWith toUnit point line curve subpath src = go Nothing [] (tokens 0 (T.unpack src))
   where
     -- the subpath being read (its start, its segments reversed), and the subpaths done (reversed)
     go cur done = \case
@@ -170,16 +173,18 @@ parsePathDataWith point line curve subpath src = go Nothing [] (tokens 0 (T.unpa
     -- the numbers after a command in groups of n points, at least one group
     pairs at n ts =
       let (nums, rest) = span isNum ts
-          vals = [v | (_, TNum v) <- nums]
+          vals = [(v, (,v) <$> toUnit v) | (_, TNum v) <- nums]
           k = 2 * n
        in if null vals || length vals `mod` k /= 0
             then Left (PathDataError at ("座標の数が " <> T.pack (show k) <> " の倍数でない"))
-            else Right (groups n (points vals), rest)
+            else case traverse snd vals of
+              Just read' -> Right (groups n (points read'), rest)
+              Nothing -> Left (PathDataError (fromMaybe at (listToMaybe [i | ((i, _), (_, Nothing)) <- zip nums vals])) "座標が大きすぎる")
     isNum = \case
       (_, TNum _) -> True
       _ -> False
     points = \case
-      x : y : more -> point (x, y) : points more
+      (x, a) : (y, b) : more -> point ((x, y), (a, b)) : points more
       _ -> []
     groups n xs = case splitAt n xs of
       ([], _) -> []

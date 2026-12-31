@@ -2281,6 +2281,17 @@ entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [DrawnUse]))
 entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (pictureOverfulls env sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
 
+{- | The placed items of a line that has a box of the kind asked for, and
+none of any other line: most lines have no link, picture, decoration or
+background, and are not placed again to find that out.
+-}
+placedWith :: (BoxContent -> Bool) -> SetLine -> [(Item, Sp)]
+placedWith wanted sl
+  | any (\case Box _ c -> wanted c; _ -> False) (lineItems l) = placeLine l
+  | otherwise = []
+  where
+    l = slLine sl
+
 -- | The underlines and strikethroughs of a line as golem preflight sees them (docs/adr/0270).
 decorationRecords :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Text, Rect, Sp, Maybe P.Swatch)]
 decorationRecords env start sl = [(k, band, ruleThinnest w st, decorationSwatch env (decColor d)) | (k, d, band, w, st) <- decorationBands env start sl]
@@ -2319,7 +2330,7 @@ decorationBands env (x0, y0) sl =
         band = bandOf under d run (slIndent sl + s0) (slIndent sl + e0)
   ]
   where
-    boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
+    boxes = [(off, w, c) | (Box w c, off) <- placedWith (\c -> isJust (lkUnderline (bcLook c)) || isJust (lkStrikethrough (bcLook c))) sl, boxKind c /= KindKern]
     vertical = pgVertical (deGeom env)
     half x = Sp (unSp x `div` 2)
     bandOf under d run s0 e0 =
@@ -2371,7 +2382,7 @@ the next one -}
 codeBackgrounds :: DrawEnv -> (Sp, Sp) -> SetLine -> [(P.Swatch, Rect)]
 codeBackgrounds env (x0, y0) sl =
   let size = slSize sl
-      boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
+      boxes = [(off, w, c) | (Box w c, off) <- placedWith (isJust . lkBackground . bcLook) sl, boxKind c /= KindKern]
       breaksBefore (_, _, p) (_, _, c) = bcPadEnd p > 0 || bcPadStart c > 0 || lkBackground (bcLook p) /= lkBackground (bcLook c)
       runs = groupWhen (\a b -> not (breaksBefore a b)) boxes
       rectOf = faceRect vertical size (x0, y0)
@@ -2466,7 +2477,7 @@ linkRects env start sl =
     let e0 = maximum [o + w | (o, w, _, _, _, _) <- run]
   ]
   where
-    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placeLine (slLine sl)), boxKind c /= KindKern]
+    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placedWith (\c -> any (isJust . lkLink) (bcLook c : bcBaseLooks c)) sl), boxKind c /= KindKern]
     sameLink (_, _, x, _, _, a) (_, _, y, _, _, b) = x == y && a == b
     parts edges off w c
       | boxKind c `elem` [KindRuby, KindGroupRuby],
@@ -2480,7 +2491,7 @@ linkRects env start sl =
 pictureRects :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Leaf, Rect)]
 pictureRects env (x0, y0) sl =
   [ (bcLeaf c, pictureRect vertical (bcLook c) (if vertical then (x0, y0 - at) else (x0 + at, y0)) mb)
-  | (Box _ c, off) <- placeLine (slLine sl),
+  | (Box _ c, off) <- placedWith (\c -> case bcMath c of Just MathBoxPicture {} -> True; _ -> False) sl,
     let at = off + slIndent sl,
     Just mb@MathBoxPicture {} <- [bcMath c]
   ]

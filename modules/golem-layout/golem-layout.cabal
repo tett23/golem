@@ -149,6 +149,7 @@ test-suite golem-layout-test
                     Fixtures
                     InseparableSpec
                     KinsokuSetSpec
+                    ItemWorkSpec
                     KnuthPlassBrute
                     KnuthPlassReference
                     KnuthPlassVectorSpec
@@ -202,4 +203,5 @@ test-suite golem-layout-test
     , tasty-hedgehog >=1.4 && <1.5
     , tasty-hunit    >=0.10 && <0.11
     , text
+    , vector         >=0.13 && <0.14
   default-language: GHC2021

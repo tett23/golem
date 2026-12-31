@@ -1510,6 +1510,7 @@ regexStyleErrors owner s para i (RegexStyleDef p st box width) =
     boxed = isJust (box <|> (charStyle s st >>= csBox))
     boxWidthErrors path w =
       [("G03338", path, "box-width は 0 より大きい数です（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | w <= 0]
+        <> [("G03338", path, "box-width が大きすぎます（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | isNothing (L.readZw w)]
         <> [("G03338", path, "箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | not boxed]
     -- the key of the i-th regex style of the paragraph style (golem-project ADR 0008)
     at k = [ScopeKey "paragraph-styles", ScopeKey para, ScopeKey "regex-styles", ScopeIndex i, ScopeKey k]

@@ -193,10 +193,12 @@ resolveStyleValues fid src (MkTable root) = do
       LengthKind
         | Just _ <- parseSignedDim raw -> Right (QuantityText raw, cache)
         | validName raw -> reference defs cache stack kind pos raw
+        | oversizedDim raw -> Left (bad "G03143" pos (oversizedDimText raw))
         | otherwise -> Left (bad "G03256" pos ("長さの宣言値が正しくありません: " <> raw))
       AkiKind
         | Just _ <- parseAki raw -> Right (QuantityText raw, cache)
         | validName raw -> reference defs cache stack kind pos raw
+        | oversizedDim raw -> Left (bad "G03143" pos (oversizedDimText raw))
         | otherwise -> Left (bad "G03256" pos ("アキ量の宣言値が正しくありません: " <> raw))
       CountKind -> do
         (values, cache') <-
@@ -217,6 +219,7 @@ resolveStyleValues fid src (MkTable root) = do
                 case v of
                   QuantityCount n -> Right (n, next)
                   _ -> Left (bad "G03256" pos "行数の宣言値が正しくありません")
+            | oversizedDim raw = Left (bad "G03143" pos (oversizedDimText raw))
             | otherwise = Left (bad "G03256" pos ("行数の宣言値が正しくありません: " <> raw))
     reference defs cache stack wanted pos name = do
       case Map.lookup name defs of

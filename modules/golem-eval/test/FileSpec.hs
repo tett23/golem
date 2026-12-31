@@ -921,8 +921,19 @@ int64Tests =
         [c | (c, _, s, _) <- diags src, s == 0] @?= ["G02091"]
         snd (run ctx "``` numbers=9223372036854775806\na\nb\n```\n") @?= [],
       testCase "an aki beyond int64 is G02091 and puts out nothing" $ do
-        msgs "a[aki 99999999999999999999mm]b\n" @?= [("G02091", msg)]
+        map fst (msgs "a[aki 99999999999999999999mm]b\n") @?= ["G02091"]
         paraOf "a[aki 99999999999999999999mm]b\n" @?= ["ab"],
+      testCase "root ADR 0869 I6: a length of 2^40 - 1 sp is read, one of 2^40 sp is G02091 where an amount is written" $ do
+        let below = "16777215.9999847412109375pt"
+            why t = "長さが大きすぎます: " <> t <> "（2 の 40 乗 sp（約 5918m）未満、zw は 2 の 23 乗未満にします）"
+        forM_ [\t -> "a[aki " <> t <> "]b\n", \t -> "[distribute " <> t <> ": 漢字]\n", \t -> "[ruby かん size=" <> t <> ": 漢]\n"] $ \at -> do
+          msgs (at below) @?= []
+          msgs (at "16777216pt") @?= [("G02091", why "16777216pt")]
+          msgs (at "8388608zw") @?= [("G02091", why "8388608zw")],
+      testCase "root ADR 0869 I6: one of 2^40 sp has the code of a value that cannot be read elsewhere" $ do
+        map fst (msgs "a[kern 8388608zw]b\n") @?= ["G02340"]
+        msgs "a[kern 8388607zw]b\n" @?= []
+        assertBool "G02133" ("G02133" `elem` map fst (msgs "@figure images/a.png alt=\"x\" width=16777216pt\n")),
       testCase "a deferred expression with an integer beyond int64 is G02091" $ do
         msgs "@set n = 2 ** 70\n\n[= n + doc.chapters.count]\n" @?= [("G02091", msg)]
         body "@set n = 2 ** 70\n\n[= n + doc.chapters.count]\n" @?= [Paragraph Nothing []]
