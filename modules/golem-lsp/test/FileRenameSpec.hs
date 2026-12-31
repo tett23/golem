@@ -202,7 +202,7 @@ fileRenameTests =
         let folders = ["", "fn", "fn/sub", "lib"]
             moves source target = [[(source, folder </> "moved.emet")] | folder <- folders] <> [[(target, folder </> "moved.emet")] | folder <- folders] <> [[("fn", new)] | new <- ["functions", "lib/fn"]]
             spelled folder target = let path = joinPath (map (const "..") (splitDirectories folder)) </> target in [path, "./" <> path]
-            cases = [(source, target, written, operations) | from <- folders, to <- folders, let source = from </> "a.emet", let target = to </> "b.emet", written <- spelled from target, operations <- moves source target]
+            cases = [(source, target, written, operations) | from <- folders, let source = from </> "a.emet", to <- folders, let target = to </> "b.emet", written <- spelled from target, operations <- moves source target]
             reached source written = either (const Nothing) Just (normalizeRelative (takeDirectory source </> written))
         length cases @?= 320
         sequence_
@@ -248,4 +248,4 @@ fileRenameTests =
           edits "fn" "functions" >>= (@?= Right [(Just "a.gm", ["functions/book.emet"])])
     ]
   where
-    applied source = foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text) source
+    applied = foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text)
