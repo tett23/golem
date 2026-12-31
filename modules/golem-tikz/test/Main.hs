@@ -1167,6 +1167,23 @@ scopedDefinitions =
         codes (axis "axis" ("\\tikzset{badkey};" <> plot "" <> plot "")) @?= ["G08812"]
         codes (axis "axis" ("\\tikzset{label=a};" <> plot "" <> plot "")) @?= ["G08812"]
         codes (axis "axis" ("\\tikzset{e/.style=red};" <> plot "") <> "\\draw[e] (0,0) -- (1,1);") @?= ["G08812"],
+      testCase "root ADR 0885 I6: a clip of a style is the clip of the options of a path" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            square = "\\fill (0,0) rectangle (3,1);"
+            c = "\\tikzset{c/.style={clip}, d/.style={draw, c}} "
+        sequence_
+          [ do
+              same (c <> cmd <> "[c] (0,0) circle (0.4); " <> square) (cmd <> "[clip] (0,0) circle (0.4); " <> square)
+              same (c <> cmd <> "[d] (0,0) circle (0.4); " <> square) (cmd <> "[draw, clip] (0,0) circle (0.4); " <> square)
+              same (c <> "\\begin{scope} " <> cmd <> "[c] (0,0) circle (0.4); " <> square <> "\\end{scope}" <> square) ("\\begin{scope} " <> cmd <> "[clip] (0,0) circle (0.4); " <> square <> "\\end{scope}" <> square)
+              codes (c <> "\\foreach \\x in {1,2} { " <> cmd <> "[c] (0,0) circle (0.4); " <> square <> "}") @?= ["G08823"]
+              codes (c <> "\\foreach \\x in {1,2} { \\begin{scope} " <> cmd <> "[d] (0,0) circle (0.4); " <> square <> "\\end{scope} }") @?= []
+          | cmd <- ["\\path", "\\draw", "\\fill", "\\filldraw"]
+          ]
+        -- the options of a scope do not clip, as in TikZ
+        same ("\\begin{scope}[clip]" <> square <> "\\end{scope}") square
+        -- a style that no longer applies clips nothing
+        codes ("\\begin{scope}" <> c <> "\\end{scope} \\path[c] (0,0) circle (0.4);") @?= ["G08812"],
       testCase "root ADR 0885: an option of tikzset that does not apply is an error" $ do
         codes "\\tikzset{badkey=1} \\draw (0,0) -- (1,0);" @?= ["G08812"]
         codes "\\tikzset{line width=no}" @?= ["G08810"]

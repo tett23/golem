@@ -23348,6 +23348,7 @@ documentTexts =
           "### 主な原因",
           "",
           "- `\\foreach` の本体に `\\clip` を直接書いた。",
+          "- `\\foreach` の本体のパスに、`clip` を持つスタイルを付けた。",
           "- `scope` の中の `\\foreach` に `\\clip` を書いた。`scope` は、`\\foreach` の外ではなく本体の中に置く。",
           "",
           "### 直し方",

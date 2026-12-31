@@ -1072,7 +1072,7 @@ runRecover env place st t0 = case T.stripStart t0 of
             failed why =
               let (e2, st2) = runRecover env place st rest
                in (problem st why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1 []) (writtenLabels (T.strip s))) <> e2, st2)
-         in if isClip (T.strip s)
+         in if isClip st (T.strip s)
               then case clipInLoop st >> clipCommand env st (T.strip s) >>= \(st0, segs) -> (,segs) <$> opaquePlates env st st0 of
                 Left why -> failed why
                 Right (st0, segs) ->
@@ -1141,10 +1141,11 @@ runRecover env place st t0 = case T.stripStart t0 of
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
       found : _ -> Just found
       [] -> Nothing
-    isClip s = "\\clip" `T.isPrefixOf` s || (any (`T.isPrefixOf` s) ["\\path", "\\draw", "\\fill", "\\filldraw"] && hasClipOpt s)
-    hasClipOpt s =
+    isClip s0 s = "\\clip" `T.isPrefixOf` s || (any (`T.isPrefixOf` s) ["\\path", "\\draw", "\\fill", "\\filldraw"] && hasClipOpt s0 s)
+    -- the options of a path clip also by a style, and those of its scope do not
+    hasClipOpt s0 s =
       let (o, _) = bracket (T.stripStart (T.dropWhile isAlpha (T.drop 1 s)))
-       in any ((== "clip") . fst) (parseKVs o)
+       in either (const False) (any ((== "clip") . fst) . fst) (expandKVs (cStyles (stCtx s0)) (("every path", Nothing) : parseKVs o))
 
 {- | The options of a plot, without its styles: those of each @\\tikzset@ that
 its axis has before it, its own, and the definitions of styles that hold
