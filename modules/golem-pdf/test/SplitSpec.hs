@@ -73,7 +73,7 @@ tests =
               rects d = [[args | (op, args) <- fromMaybe [] (contentOperations c), op `elem` ["re", "cm"]] | c <- contentsOf (documentObjects d)]
           allBoxes plate @?= drop 1 (allBoxes doc)
           rects plate @?= drop 1 (rects doc)
-          nub (concatMap (colours . documentObjects) [plate]) @?= [("k", ["0", "0", "0", "1"])]
+          nub ((colours . documentObjects) plate) @?= [("k", ["0", "0", "0", "1"])]
           assertBool "All stays on the marks of the PDF for print" (null style || "All" `elem` allNames (documentObjects (left ["P foil"] doc)))
     ]
   where
@@ -121,8 +121,8 @@ kinds plate =
     <> [ \r -> Direct [SetColor (swatch [(plate, 65535), ("P red", 20000)]), Rule (rectOf r)],
          \r -> Direct [SetColor (swatch [("Black", 32768), ("Cyan", 0), (plate, 50000)]), Rule (rectOf r)],
          \r@(x, y, w, h) -> Direct [GradientPath NonZero (rectPath r) (Gradient (Axial (fromInteger x, fromInteger y) (fromInteger (x + w), fromInteger (y + h))) ramp)],
-         \r -> WithImage pixels (\ms -> [Saved (SetColor (swatch [(plate, 0)]) : ms)]) (rectOf r),
-         \r -> WithForm drawing (rectOf r)
+         WithImage pixels (\ms -> [Saved (SetColor (swatch [(plate, 0)]) : ms)]) . rectOf,
+         WithForm drawing . rectOf
        ]
   where
     ramp = PlateGradient over [ink plate] [(0, (0, 0, 0, 0), [0]), (1 / 2, (0, 0, 0, 0), [1]), (1, (0, 0, 0, 0), [1 / 4])]
@@ -199,7 +199,7 @@ compareParts name finishing pieces = do
     assertBool (name <> ": only the black of DeviceCMYK") (all onlyBlack (paintsOf apart))
     assertEqual (name <> ": no other colorant") Map.empty (Map.filterWithKey (\k v -> k /= "Black" && v /= 0) (Map.unionsWith max blacks))
   where
-    amount plate = Map.findWithDefault 0 plate
+    amount = Map.findWithDefault 0
     onlyBlack p = paSpace p == PsDeviceCmyk && (null (paComponents p) || take 3 (paComponents p) == ["0", "0", "0"])
     colorantsOf' pdf = nub (concat [case paSpace p of PsSeparation n -> [n]; PsDeviceN ns -> ns; PsDeviceCmyk -> ["Cyan", "Magenta", "Yellow", "Black"]; _ -> [] | p <- paintsOf pdf])
 

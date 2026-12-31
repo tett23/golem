@@ -221,7 +221,7 @@ separatePlatesTests =
           -- a set that cannot be made leaves none either
           earlier tmp folder
           made <- tryAll (publishPlateSet dir (ioError (userError "no set")))
-          (either (const True) (const False) made) @? "fails"
+          either (const True) (const False) made @? "fails"
           doesDirectoryExist dir >>= (@?= False),
       testCase "root ADR 0840 I2, I3, I6: the figures of one colour are put again on the plates left and on the black" $ do
         let gray = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"30\" height=\"50\" fill=\"#000000\"/><rect x=\"30\" width=\"30\" height=\"50\" fill=\"#808080\"/><rect x=\"60\" width=\"30\" height=\"50\" fill=\"#ffffff\"/></svg>"
