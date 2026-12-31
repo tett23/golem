@@ -71,10 +71,10 @@ jobs:
           (
           . third_party/ghc-wasm/env
           export PATH="$HOSTTOOLS:$PATH"
-          cp cabal.project.wasm.freeze "$T/wasm.project.freeze"
+          cp "$T/wasm.project" poc-wasm.project; cp cabal.project.wasm.freeze poc-wasm.project.freeze
           build() {
-            wasm32-wasi-cabal --project-file="$T/wasm.project" --builddir="$PWD/dist-poc-wasm" build -v1 exe:golem-import-wasm
-            f=$(wasm32-wasi-cabal --project-file="$T/wasm.project" --builddir="$PWD/dist-poc-wasm" list-bin -v0 exe:golem-import-wasm)
+            wasm32-wasi-cabal --project-file=poc-wasm.project --builddir="$PWD/dist-poc-wasm" build -v1 exe:golem-import-wasm
+            f=$(wasm32-wasi-cabal --project-file=poc-wasm.project --builddir="$PWD/dist-poc-wasm" list-bin -v0 exe:golem-import-wasm)
             cp "$f" "out/$1-raw.wasm"
             "$STRIP" "$f" -o "out/$1.wasm"
           }
@@ -92,10 +92,10 @@ jobs:
         shell: bash
         run: |
           (
-          cp cabal.project.freeze "$T/native.project.freeze"
+          cp "$T/native.project" poc-native.project; cp cabal.project.freeze poc-native.project.freeze
           build() {
-            cabal --project-file="$T/native.project" --builddir="$PWD/dist-poc-native" build -v1 exe:golem-import-native
-            cp "$(cabal --project-file="$T/native.project" --builddir="$PWD/dist-poc-native" list-bin -v0 exe:golem-import-native)" "$1"
+            cabal --project-file=poc-native.project --builddir="$PWD/dist-poc-native" build -v1 exe:golem-import-native
+            cp "$(cabal --project-file=poc-native.project --builddir="$PWD/dist-poc-native" list-bin -v0 exe:golem-import-native)" "$1"
           }
           build native
           sed -i 's/^mostExpansions = 100000$/mostExpansions = 10000/' modules/golem-markdown/src/Golem/Markdown/LaTeX/Expand.hs

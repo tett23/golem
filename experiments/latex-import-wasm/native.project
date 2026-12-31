@@ -1,21 +1,21 @@
--- the native build of the trial
+-- the native build of the trial, copied to the root of the repository as poc-native.project
 with-compiler: ghc-9.10.3
 packages:
-  pkg
-  ../../modules/golem-markdown
-  ../../modules/golem-assemble
-  ../../modules/golem-bibliography
-  ../../modules/golem-doc
-  ../../modules/golem-math
-  ../../modules/golem-numerals
-  ../../modules/golem-parser
-  ../../modules/golem-project
-  ../../modules/golem-syntax
-  ../../modules/golem-unicode
-  ../../modules/golem-geometry
-  ../../modules/golem-highlight
-  ../../modules/golem-length
-  ../../modules/golem-regex
+  experiments/latex-import-wasm/pkg
+  modules/golem-markdown
+  modules/golem-assemble
+  modules/golem-bibliography
+  modules/golem-doc
+  modules/golem-math
+  modules/golem-numerals
+  modules/golem-parser
+  modules/golem-project
+  modules/golem-syntax
+  modules/golem-unicode
+  modules/golem-geometry
+  modules/golem-highlight
+  modules/golem-length
+  modules/golem-regex
 tests: False
 optimization: 1
 

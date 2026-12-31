@@ -1,20 +1,20 @@
--- the wasm build of the trial (root ADR 0883): the packages that golem-markdown needs
+-- the wasm build of the trial (root ADR 0883): the packages that golem-markdown needs, copied to the root of the repository as poc-wasm.project
 packages:
-  pkg
-  ../../modules/golem-markdown
-  ../../modules/golem-assemble
-  ../../modules/golem-bibliography
-  ../../modules/golem-doc
-  ../../modules/golem-math
-  ../../modules/golem-numerals
-  ../../modules/golem-parser
-  ../../modules/golem-project
-  ../../modules/golem-syntax
-  ../../modules/golem-unicode
-  ../../modules/golem-geometry
-  ../../modules/golem-highlight
-  ../../modules/golem-length
-  ../../modules/golem-regex
+  experiments/latex-import-wasm/pkg
+  modules/golem-markdown
+  modules/golem-assemble
+  modules/golem-bibliography
+  modules/golem-doc
+  modules/golem-math
+  modules/golem-numerals
+  modules/golem-parser
+  modules/golem-project
+  modules/golem-syntax
+  modules/golem-unicode
+  modules/golem-geometry
+  modules/golem-highlight
+  modules/golem-length
+  modules/golem-regex
 tests: False
 optimization: 1
 package *
