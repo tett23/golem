@@ -911,15 +911,16 @@ nearestOrigin ex range@(from, to) = case originOf ex range of
 -- ------------------------------------------------------------ marks
 
 {- | Why a source is a mark, with what the definitions say of it (root ADR 0835
-A2): the files that could not be read, where a command that nothing defines may
-have its definition, and the macros in the source, which are not expanded.
+A2): that nothing read defines the command, or the files that could not be read,
+where its definition may be; and the macros in the source, which are not
+expanded.
 -}
 markWhy :: Expansion -> Text -> Text -> Text
 markWhy ex raw why = T.intercalate "。" (own : outsideMark <> refusedMacros)
   where
     (heads, inner) = splitAt 1 (commandsIn raw)
     own
-      | why == "対応していません", [Just name] <- heads, not (null unread), not (mapped (starless name)), name `Set.notMember` exDefined ex = why <> "。読めなかったファイルに定義があるかもしれません（" <> T.intercalate "、" ["`" <> f <> "`" | f <- take 3 unread] <> (if length unread > 3 then "、ほか " <> tshow (length unread - 3) <> " 個" else "") <> "）"
+      | why == "対応していません", [Just name] <- heads, not (mapped (starless name)), name `Set.notMember` exDefined ex = why <> if null unread then "。読んだファイルに定義がありません" else "。読めなかったファイルに定義があるかもしれません（" <> T.intercalate "、" ["`" <> f <> "`" | f <- take 3 unread] <> (if length unread > 3 then "、ほか " <> tshow (length unread - 3) <> " 個" else "") <> "）"
       | otherwise = why
     starless = fmap (T.dropWhileEnd (== '*'))
     -- G10105 names them all

@@ -378,9 +378,9 @@ latexImportTests fuzzing =
         whys [] "\\usepackage{a,b}\n\\documentclass{../c}\n\\begin{document}\n\\begin{foo}\\end{foo}\n\\end{document}\n" @?= ["`\\begin{foo}` を変換できなかったので、未変換の印にしました（対応していません。読めなかったファイルに定義があるかもしれません（`../c.cls`））"]
         whys [] "\\usepackage{../a,../b,../c}\n\\documentclass{../d}\n\\begin{document}\n\\foo\n\\end{document}\n" @?= ["`\\foo` を変換できなかったので、未変換の印にしました（対応していません。読めなかったファイルに定義があるかもしれません（`../a.sty`、`../b.sty`、`../c.sty`、ほか 1 個））"]
         -- a package that is not in the folder is one of TeX
-        whys [] "\\documentclass{jsreport}\n\\usepackage{graphicx}\n\\begin{document}\n\\texttt{a}\n\\end{document}\n" @?= ["`\\texttt` を変換できなかったので、未変換の印にしました（対応していません）"]
+        whys [] "\\documentclass{jsreport}\n\\usepackage{graphicx}\n\\begin{document}\n\\texttt{a}\n\\end{document}\n" @?= ["`\\texttt` を変換できなかったので、未変換の印にしました（対応していません。読んだファイルに定義がありません）"]
         [w | w <- reasons "G10100" (importWith (Map.fromList [("a.sty", LatexFile (BS.pack [0xff]))]) "\\usepackage{a}\n\\begin{document}\n\\foo\n\\end{document}\n"), "`a.sty`" `T.isInfixOf` w] /= [] @?= True
-        whys [] "甲\\reffig{a}\n" @?= ["`\\reffig` を変換できなかったので、未変換の印にしました（対応していません）"],
+        whys [] "甲\\reffig{a}\n" @?= ["`\\reffig` を変換できなかったので、未変換の印にしました（対応していません。読んだファイルに定義がありません）"],
       testCase "root ADR 0835: the commands that have nothing to be written as are marks" $
         forM_ ["\\maketitle", "\\listoffigures", "\\listoftables", "\\setcounter{page}{1}", "\\vspace{1cm}", "\\addcontentsline{toc}{chapter}{甲}", "\\appendix", "\\frontmatter", "\\mainmatter"] $ \command -> do
           gm (command <> "\n") @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n" <> command <> "\n```\n"
