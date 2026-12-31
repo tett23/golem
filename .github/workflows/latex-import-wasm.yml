@@ -47,7 +47,7 @@ jobs:
         name: Restore the module
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: third_party/latex-import
+          path: ${{ runner.temp }}/latex-import-wasm
           key: latex-import-wasm-${{ steps.key.outputs.key }}
       - if: steps.module.outputs.cache-hit != 'true'
         name: Image for the cache keys
@@ -138,6 +138,8 @@ jobs:
         run: |
           s=$(date +%s)
           sh scripts/latex-import-wasm.sh --wasm
+          mkdir -p "$RUNNER_TEMP/latex-import-wasm"
+          cp third_party/latex-import/latex-import.wasm "$RUNNER_TEMP/latex-import-wasm/"
           echo "the build of the module: $(( $(date +%s) - s )) s"
       # as the job wasm of ci.yml does for golem.wasm (root ADR 0856)
       - if: steps.module.outputs.cache-hit != 'true'
@@ -151,11 +153,11 @@ jobs:
         name: Save the module
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: third_party/latex-import
+          path: ${{ runner.temp }}/latex-import-wasm
           key: ${{ steps.module.outputs.cache-primary-key }}
-      - run: ls -l third_party/latex-import
+      - run: ls -l "$RUNNER_TEMP/latex-import-wasm"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact || 'latex-import-wasm' }}
-          path: third_party/latex-import/latex-import.wasm
+          path: ${{ runner.temp }}/latex-import-wasm/latex-import.wasm
           if-no-files-found: error

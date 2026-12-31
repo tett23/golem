@@ -3184,10 +3184,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success build-outputs=success native-deps=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success wasm-compare=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success emet-sources=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success build-outputs=success native-deps=success latex-import-wasm=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success wasm-compare=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success emet-sources=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped build-outputs=skipped native-deps=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped wasm-compare=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped emet-sources=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped build-outputs=skipped native-deps=skipped latex-import-wasm=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped wasm-compare=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped emet-sources=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -5964,8 +5964,8 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^build:/s/$/ native-deps/' -e '/^cache-dist:/s/$/ native-deps/' \
-      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources/' \
+      -e '/^build:/s/$/ native-deps latex-import-wasm/' -e '/^cache-dist:/s/$/ native-deps latex-import-wasm/' \
+      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources latex-import-wasm/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/' \
       -e '/^ci:/s/$/ build-outputs wasm-compare/' -e 's/^determinism: build$/determinism: changes build-outputs/' \
       -e '/^editors-lsp:/s/$/ build-outputs/' -e '/^verapdf:/s/$/ build-outputs/' -e '/^visual:/s/$/ build-outputs/'
@@ -5976,8 +5976,10 @@ CP_CURRENT_NEEDS=$(
     printf '%s\n' 'emet-sources: changes native-deps'
     # Root ADR 0749 adds native-deps.
     printf '%s\n' 'native-deps: changes'
+    # Root ADR 0883 adds the job that builds the module of golem import latex.
+    printf '%s\n' 'latex-import-wasm: changes'
     # Root ADR 0814 adds build-outputs and wasm-compare.
-    printf '%s\n' 'build-outputs: changes native-deps' 'wasm-compare: changes build-outputs wasm'
+    printf '%s\n' 'build-outputs: changes native-deps latex-import-wasm' 'wasm-compare: changes build-outputs wasm'
   } | cp_norm
 )
 run cpath --needs
@@ -6661,7 +6663,8 @@ CC=$HERE/testdata/ci-checks
   # Root ADR 0659 A2 adds the job that builds emet.
   # root ADR 0814 adds the job of the outputs and that of the comparison
   # with golem.wasm
-  printf 'needs\t%s\n' build-outputs wasm-compare native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources
+  # root ADR 0883 adds the job of the module of golem import latex
+  printf 'needs\t%s\n' build-outputs wasm-compare native-deps latex-import-wasm parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
