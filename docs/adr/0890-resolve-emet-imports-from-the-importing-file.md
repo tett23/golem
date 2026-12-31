@@ -1,6 +1,6 @@
 # ADR 0890: `.emet` の `import` のパスを、書いたファイルから数える
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
