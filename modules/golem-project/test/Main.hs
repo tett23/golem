@@ -23,6 +23,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import DiagnosticSplitSpec qualified
+import DieSpec qualified
 import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
@@ -1213,6 +1214,7 @@ tests =
       StyleSchemaSpec.tests,
       HyphenationExceptionsSpec.tests,
       NamedPdfSpec.tests,
+      DieSpec.tests,
       ProductionSpec.tests,
       KinsokuSetsSpec.tests,
       FrameLinksSpec.tests,

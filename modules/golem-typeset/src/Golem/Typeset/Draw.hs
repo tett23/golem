@@ -90,10 +90,12 @@ import Golem.Preflight.PageRuns (PageRuns, moveRuns, packRuns)
 import Golem.Preflight.Rules (finishingRoles)
 import Golem.Preflight.View qualified as V
 import Golem.Project
+import Golem.Project.Die (dieLineWeight, dieLines, mapPath, mirrorDie)
 import Golem.Project.Feature
   ( Feature (..),
     FeatureSite (..),
   )
+import Golem.Project.Style.Die (diePlate, styleDie)
 import Golem.Project.Style.Folds (foldsOf, writesFolds)
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
@@ -1281,7 +1283,22 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       destination of its target (docs/adr/0267) -}
       plates = [P.SpotInk name (plateCmyk plate) | (name, plate) <- Map.toAscList (stPlates style)]
       plateDeclaration = [P.Artifact P.Layout [P.DeclaredPlates plates] | not screen, not (null plates)]
-      pdfPages =
+      pdfPages = case diePlate style >>= (`Map.lookup` stPlates style) of
+        Just cut | not screen, isNothing galley, page : rest <- framedPages -> page {P.pageContent = P.pageContent page <> dieContent page (cutting cut)} : rest
+        _ -> framedPages
+      -- all of the plate of cutting lines over what is under it
+      cutting cut = P.PrintSwatch (percents (plateCmyk cut)) [(P.SpotInk (plateName cut) (plateCmyk cut), 65535)] (P.Overprint True True 0)
+      percents (c, m, y, k) = (percent c, percent m, percent y, percent k)
+      percent n = round (toRational n * 100 / 65535)
+      -- the die of the first page, and its lines where they are in the PDF (root ADR 0843)
+      die = styleDie style >>= either (const Nothing) Just
+      dieContent page swatch =
+        [ P.Artifact P.Layout [P.Saved [P.SetColor swatch, P.StrokedPath (P.LineStroke (G.solidStroke dieLineWeight) [] 0) (mapPath (\(x, y) -> (x + rectX trimmed, y + rectY trimmed)) (G.Path shapes))]]
+        | Just shapes@(_ : _) <- [dieLines <$> die]
+        ]
+        where
+          trimmed = P.pageTrimBox page
+      framedPages =
         [ P.framePageWith (piMarks inp) bleed (pw, ph) (stPage style >>= foldShape . foldMarksOf) (pageFoldsOf n) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
         | (i, n, pd) <- zip3 [1 ..] shownNumbers drawn
         ]
@@ -1404,6 +1421,29 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   P.docOutline = outline,
                   P.docScreen = screen
                 }
+            -- the lines of the die alone, on the sheet of the first page (root ADR 0843)
+            diePdf = case pdfPages of
+              page : _
+                | not screen,
+                  isNothing galley,
+                  isNothing (diePlate style),
+                  content@(_ : _) <- dieContent page (P.Swatch 0 0 0 100) ->
+                    let sheet = P.framePageWith (piMarks inp) bleed (pw, ph) (stPage style >>= foldShape . foldMarksOf) (maybe (P.Folds [] []) pageFoldsOf (listToMaybe shownNumbers)) [] []
+                     in Just . pdfBytesOf' Map.empty $
+                          doc
+                            { P.docPages = [sheet {P.pageContent = P.pageContent sheet <> content}],
+                              P.docFonts = Map.empty,
+                              P.docImages = Map.empty,
+                              P.docForms = Map.empty,
+                              -- another file of the same book
+                              P.docInstanceId = P.instanceId [P.docInstanceId doc, TE.encodeUtf8 ("die " <> tshow content)],
+                              P.docPdfX = (\px -> px {P.pxPdfA = Nothing}) <$> P.docPdfX doc,
+                              P.docPdfUa = Nothing,
+                              P.docStructure = (P.docStructure doc) {P.seKids = []},
+                              P.docPageLabels = [],
+                              P.docOutline = []
+                            }
+              _ -> Nothing
             versionedOutputInputs =
               ["target pdf-screen" | screen]
                 <> ["target pdf" | not screen && outputVersion == Pdf20]
@@ -1422,9 +1462,10 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
             plateParts = case plateDocs of
               Just (Right (_, parts)) -> parts
               _ -> []
-            pdfBytesOf = case outputVersion of
-              Pdf20 -> P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests
-              _ -> P.writePdfWithImageDigests imageDigests
+            pdfBytesOf = pdfBytesOf' imageDigests
+            pdfBytesOf' digests = case outputVersion of
+              Pdf20 -> P.writePdfWithVersion P.Pdf20 (pdfXPeople md) digests
+              _ -> P.writePdfWithImageDigests digests
             output = case outputVersion of
               Pdf20 -> preparedPdf (pdfBytesOf printDoc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests printDoc)
               _ -> preparedPdf (pdfBytesOf printDoc) (P.writePdfFileWithImageDigests imageDigests printDoc)
@@ -1452,8 +1493,10 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
                   V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd)),
-                  V.pvFills = pdFills pd
+                  V.pvFills = pdFills pd,
+                  V.pvDie = if LS.gutterSideFor layoutMode (pdNumber pd) == LS.gutterSideFor layoutMode 1 then die else turnedDie
                 }
+            turnedDie = mirrorDie <$> die
             platesIn sw = [name | (P.SpotInk name _, tint) <- P.swatchInks sw, tint /= 0]
             -- the ink of a glyph by its font resource and its code (root ADR 0838)
             glyphBox name code = do
@@ -1501,6 +1544,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.vwSwatchPlates = Map.mapMaybe (\paint -> if Map.null (paintTints paint) then Nothing else Just (paintTints paint)) (stPrintPaints style),
                   V.vwPaintAreas = P.paintAreas glyphBox (P.exactObjects doc),
                   V.vwFrames = frames,
+                  V.vwDiePdf = diePdf,
                   V.vwFontExpectations = fontExpectations
                 }
             -- the names of the XObjects of the figures, as the objects name them (root ADR 0644)

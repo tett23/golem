@@ -62,7 +62,8 @@ baseView pdf exps =
       vwSwatchPlates = Map.empty,
       vwPaintAreas = [],
       vwFrames = [],
-      vwFontExpectations = exps
+      vwFontExpectations = exps,
+      vwDiePdf = Nothing
     }
 
 metricsRules :: Rules

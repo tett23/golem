@@ -39,6 +39,7 @@ import Golem.Length (Sp)
 import Golem.Pdf (FigureContent, Folds, PageImage, Paint, PaintArea, Swatch, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.PageRuns (PageRuns, RunRole (..), SourceRun (..))
+import Golem.Project.Die (Die)
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
 
@@ -95,7 +96,9 @@ data View = View
     source map
     -} vwFrames :: [PageFrame],
     -- | pre-subset font expectations for G09113 and G09114 (root ADR 0676); lazy
-    vwFontExpectations :: [FontExpectation]
+    vwFontExpectations :: [FontExpectation],
+    -- | the PDF of the lines of the die, when they are not on a plate (root ADR 0843); lazy
+    vwDiePdf :: Maybe ByteString
   }
   deriving stock (Eq, Show)
 
@@ -170,8 +173,10 @@ data PageView = PageView
     {- | the rectangle round each fill of the page: the backgrounds of boxes, of
     code and of headings, and the shapes with a fill, as far as they are
     drawn, into the bleed too (root ADR 0845); lazy, read only by the
-    checks of the edges of the page
-    -} pvFills :: [Rect]
+    checks of the edges of the page and of the die
+    -} pvFills :: [Rect],
+    -- | what the page is cut to, as it is on this page (root ADR 0843); lazy, read only by the checks of the die
+    pvDie :: Maybe Die
   }
   deriving stock (Eq, Show)
 

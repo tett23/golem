@@ -11,6 +11,7 @@ import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
 import ColumnSetsSpec (columnSetsTests)
 import ComplexFixtureSpec (complexFixtureTests)
+import DieSpec (dieTests)
 import EdgesSpec (edgesTests)
 import EmetSamplesSpec (emetSamplesTests)
 import ExtendedJapaneseOutputsSpec (extendedJapaneseOutputTests)
@@ -97,6 +98,7 @@ tests skips =
              plateMaterialTests,
              productionTests,
              edgesTests,
+             dieTests,
              insertsTests,
              outputFormatsTests,
              targetCatalogTests,

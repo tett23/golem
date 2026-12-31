@@ -178,14 +178,16 @@ import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), chan
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), finishingRoles, parseRules, printRules)
 import Golem.Preflight.View (FontView (..), PageFrame (..), View (..), unpaintedPlates)
 import Golem.Project
+import Golem.Project.Die (dieInstructions)
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Production (Binding (..), BoundInsert (..), EdgeSide (..), Edges (..), Insert (..), InsertPosition (..), Production (..), boundOrder, instructionsJson, instructionsOf, instructionsText)
+import Golem.Project.Production (Binding (..), BoundInsert (..), EdgeSide (..), Edges (..), Insert (..), InsertPosition (..), Instructions (..), Production (..), boundOrder, instructionsJson, instructionsOf, instructionsText)
 import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
+import Golem.Project.Style.Die (diePlate, styleDie)
 import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
@@ -2974,17 +2976,20 @@ readInserts opts e book view = first concat . unzip <$> mapM sheet (boundOrder (
 
 {- | production.json and production.txt of a PDF for print, by its name and
 its bytes, of a book with [production] (root ADR 0842), and the PDFs of
-its inserts (root ADR 0847).
+its inserts (root ADR 0847) and of the lines of its die (root ADR 0843).
 -}
 productionFiles :: Evaluated -> [Sheet] -> FilePath -> BS.ByteString -> View -> [(FilePath, BS.ByteString)]
 productionFiles e sheets name bytes view =
   [ file
   | Just production <- [manifestProduction (projectManifest (evProject e))],
     Rect x y w h : _ <- [map pfTrimBox (vwFrames view)],
-    let made = instructionsOf production [BoundInsert insert (bimap T.pack pdfDigestHex <$> printed) | (insert, printed) <- sheets] side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h),
-    file <- [("production.json", BL.toStrict (instructionsJson made)), ("production.txt", TE.encodeUtf8 (instructionsText made))] <> mapMaybe snd sheets
+    let made = instructionsOf production [BoundInsert insert (bimap T.pack pdfDigestHex <$> printed) | (insert, printed) <- sheets] side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h)
+        told = made {inDie = dieInstructions (x, y) (diePlate (evStyle e)) ((\pdf -> (T.pack dieFile, pdfDigestHex pdf)) <$> vwDiePdf view) <$> die},
+    file <- [("production.json", BL.toStrict (instructionsJson told)), ("production.txt", TE.encodeUtf8 (instructionsText told))] <> [(dieFile, pdf) | Just pdf <- [vwDiePdf view]] <> mapMaybe snd sheets
   ]
   where
+    dieFile = "die.pdf"
+    die = styleDie (evStyle e) >>= either (const Nothing) Just
     side =
       stPage (evStyle e) >>= \page -> case pageLayout page of
         SinglePage -> Nothing
@@ -3154,7 +3159,7 @@ printPlatesJson pdf plates =
         )
     )
   where
-    second = any (\plate -> isJust (plateMaterial plate) || plateRole plate == "deboss") plates
+    second = any (\plate -> isJust (plateMaterial plate) || plateRole plate `elem` ["deboss", "cut", "crease", "perforate"]) plates
     plateEntry (PrintPlate name role (c, m, y, k) maxHeight material) =
       Json.pairs
         ( "name" Aeson..= name
@@ -3453,8 +3458,10 @@ pdfInputOf opts e diagFid book bib =
       -- the instructions for the binder are not in the PDF (root ADR 0842)
       manifestText = (if isJust (manifestProduction (projectManifest project)) then manifestWithoutProduction else id) (projectManifestText project)
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
+      -- the die is not in the PDF, unless its lines are on a plate (root ADR 0843)
+      printedStyle = if isJust (stPageDie (evStyle e)) && isNothing (diePlate (evStyle e)) then styleWithoutDie else id
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
-      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
+      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (printedStyle (withoutGalley (evStyleText e))) : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e) Nothing
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.

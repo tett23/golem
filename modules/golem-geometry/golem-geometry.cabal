@@ -20,6 +20,7 @@ library
     Golem.Geometry
     Golem.Geometry.Along
     Golem.Geometry.Folds
+    Golem.Geometry.Outline
     Golem.Geometry.Painted
     Golem.Geometry.Polygon
   build-depends:
@@ -36,6 +37,7 @@ test-suite golem-geometry-test
   other-modules:    AlongSpec
                     FlattenSpec
                     Inside
+                    OutlineSpec
                     PaintedSpec
                     PathDataSpec
                     PreviousStrip

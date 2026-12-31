@@ -7,6 +7,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import DieSpec qualified
 import DrawnFigureSpec qualified
 import FinishingSpec qualified
 import FontMetricsSpec qualified
@@ -51,7 +52,7 @@ manifestSpan = mkSpan (FileId 8) 0 0
 srcSpan = mkSpan (FileId 0) 10 20
 
 emptyPage :: Int -> PageView
-emptyPage n = PageView n trim [] [] [] [] False (Just (odd n)) False []
+emptyPage n = PageView n trim [] [] [] [] False (Just (odd n)) False [] Nothing
 
 emptyView :: View
 emptyView =
@@ -76,7 +77,8 @@ emptyView =
       vwSwatchPlates = Map.empty,
       vwPaintAreas = [],
       vwFrames = [],
-      vwFontExpectations = []
+      vwFontExpectations = [],
+      vwDiePdf = Nothing
     }
 
 cleanFont :: Font
@@ -158,6 +160,7 @@ tests =
       auditTests,
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
+      DieSpec.tests,
       FinishingSpec.tests,
       PageColourSpec.tests,
       PageRunsSpec.tests,
@@ -312,7 +315,9 @@ rulesTests =
                 "[font-metrics]\nseverity = \"error\"",
                 "[unused-plates]\nseverity = \"warning\"",
                 "[finishing-plates]\nseverity = \"warning\"",
-                "[finishing-limits]\nseverity = \"error\"\nroles = [{ role = \"foil\", min-line = \"5pt\", edge-clearance = \"6pt\", fold-clearance = \"7pt\" }]"
+                "[finishing-limits]\nseverity = \"error\"\nroles = [{ role = \"foil\", min-line = \"5pt\", edge-clearance = \"6pt\", fold-clearance = \"7pt\" }]",
+                "[die-clearance]\nseverity = \"error\"\nmin = \"8pt\"",
+                "[die-bleed]\nseverity = \"error\""
               ]
           )
           @?= Rules
@@ -361,6 +366,9 @@ rulesTests =
               ruFinishingPlates = LevelWarning,
               ruFinishingLimits = LevelError,
               ruFinishingRoles = [FinishingLimit "foil" (Just (pt 5)) (Just (pt 6)) (Just (pt 7))],
+              ruDieClearance = LevelError,
+              ruDieClearanceMin = pt 8,
+              ruDieBleed = LevelError,
               ruFontTables = LevelError,
               ruFontSubset = LevelError,
               ruFontMetrics = LevelError

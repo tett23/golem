@@ -539,12 +539,28 @@ G08168 は、印刷用 PDF を組む `golem build` と `golem preflight` で出�
 | `signature`、`thread` | `null` |
 | `bodyPaper` | 本文用紙。形は `finishing.json` の用紙と同じで、紙厚が無ければ `thicknessMm` を省く。未指定なら `null` |
 | `blockThicknessMm` | 束幅。本文の葉数と紙厚の積に、別紙ごとの `leaves` と紙厚の積を足す。表紙と補正を含まない。本文か別紙の紙厚が一つでも無ければ `null` |
-| `die` | `null` |
+| `die` | [型抜き](#型抜き) の形。`[page.die]` が無ければ `null` |
 | `edges` | 小口の加工の配列。加工が無ければ空の配列 |
 | `inserts` | 別紙の配列。別紙が無ければ空の配列 |
 
 `trim` は小数点以下 4 桁の mm に、`trimBox` は PDF のページボックスと同じ小数点以下 4 桁の pt に丸める。
-`signature`、`thread`、`die` は、まだ書き方の無い条件である。
+`signature` と `thread` は、まだ書き方の無い条件である。
+
+`die` のオブジェクトは、次のキーをこの順にすべて持つ（[root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)）。
+
+| キー | 値 |
+| --- | --- |
+| `outline` | 輪郭のパス。輪郭を書かなければ `null` |
+| `corners` | 角丸の `radiusMm` と、丸める角の配列 `at`。角丸が無ければ `null` |
+| `windows` | 窓のパスの配列 |
+| `plate` | 線を描いた `cut` の版の名前。版に描かなければ `null` |
+| `pdf`、`pdfSha256` | 線だけの PDF の名前（`"die.pdf"`）と SHA-256。書かなければ、どちらも `null` |
+
+パスは、`["M",x,y]`、`["L",x,y]`、`["C",x1,y1,x2,y2,x,y]`、`["Z"]` の命令の配列である。
+座標は、線を描いた PDF の左下を原点とする pt で、`trimBox` と同じ桁に丸める。
+角丸だけの型では、本文の PDF の座標とする。
+`at` は、`topLeft`、`topRight`、`bottomRight`、`bottomLeft` のうち丸める角を、この順に並べる。
+どちらも PDF の 1 ページ目のもので、見開きの本の偶数ページでは、TrimBox の縦の中心線で左右を入れ替える。
 
 `edges` は、加工する辺ごとに一つのオブジェクトを、`manifest.toml` に書いた順によらず、`fore`、`head`、`tail` の順に並べる。
 それぞれのオブジェクトは、次のキーをこの順にすべて持つ。
@@ -584,6 +600,12 @@ SHA-256: 0123…
 製本: 右綴じ、無線綴じ
 本文用紙: 上質紙、81.4 g/m2、紙厚 0.1 mm
 束幅: 8 mm（80 葉 × 0.1 mm。表紙と補正を含まない）
+```
+
+型のある本では、束幅の次の行に、角丸の半径と角、輪郭の有無、窓の数、線のある場所を書く。
+
+```text
+型: 変形の輪郭、窓 1 か所、線は die.pdf にある
 ```
 
 別紙のある本では、束幅の内訳に別紙の厚みを足し、その後に綴じる順を書く。
@@ -4401,6 +4423,77 @@ fold-marks = { line = "dashed", length = "5mm", weight = "0.05mm" }
 ゲラは判型をゲラの用紙に置き換えるので、折りを持たない。
 EPUB と HTML は、`panels`、`folds`、`fold-marks` を読み込みで検査するだけで、出力には使わない。
 
+### 型抜き
+
+`style.toml` の `[page.die]` は、ページを切り抜く型を決める（[root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)）。
+角丸、仕上がりの輪郭、紙に開ける窓の三つを書ける。
+
+```toml
+[page.die]
+outline = "shape"
+windows = ["moon"]
+```
+
+| キー | 値 | 既定 |
+| --- | --- | --- |
+| `corner-radius` | 0 より大きい長さ。`zw` は使えない | 角丸なし |
+| `corners` | `"fore-edge"`（小口側の二つの角）、`"all"`（四つの角） | `"fore-edge"` |
+| `outline` | 仕上がりの輪郭にする `[paths]` の名前 | 仕上がりの矩形 |
+| `windows` | 窓にする `[paths]` の名前の配列 | 空 |
+
+`corner-radius` と `outline` は一緒に書けず、`windows` はどちらとも、単独でも書ける。
+左右固定モードの本には小口が無いので、`corner-radius` には `corners = "all"` が要る。
+
+型に使うパスは、閉じた部分パスを一つだけ持つ。
+見開きの本では、パスの `x-from` を `inside` か `outside` とする。
+一枚の紙の表と裏は同じ位置で切れるので、左右のページで鏡に映らない型は作れないからである。
+
+型は、判型、塗り足し、TrimBox、改ページを変えない。
+画面用の PDF、HTML、EPUB は型を使わない。
+
+#### 型の線を書く場所
+
+輪郭と窓は、0.1 mm の実線で一度だけ描く。
+角丸は線で描かず、半径と角を `production.json` に書く。
+線の場所は、判型と版の宣言で決まる。
+
+| 本 | 線の場所 |
+| --- | --- |
+| 本文の本と、`cut` の版の無い一枚もの | `production.json` の隣の `die.pdf` |
+| `size` を `panels` で書き、`role = "cut"` の版を一つ宣言した一枚もの | その版 |
+
+`die.pdf` は一ページの PDF で、ページボックス、トンボ、出力インテントは本文の 1 ページ目と同じである。
+線は K100% で描く。
+本文の PDF のバイト列は、型を書かない本と同じになる。
+ただし、`page` の全体を一つのインラインテーブル `page = { … }` で書いた本では、その中の型が PDF の ID を変える。
+
+版に描くときは、濃度 100% のオーバープリントで、PDF の 1 ページ目の最後に描き、`die.pdf` は書かない。
+その版を PDF に残すか別の PDF に分けるかは、`finishing-plates` に従う。
+
+型の指示は `production.json` で伝えるので、`manifest.toml` に [`[production]`](#productionjson) の無い本では G03352 のエラーとする。
+ただし、版に線を描く一枚もので `corner-radius` を書かなければ、線がすべて版に出るので通す。
+
+#### 型の形の検査
+
+次の形の誤りはエラーとし、PDF も JSON も書かない。
+
+| 条件 | コード |
+| --- | --- |
+| `corner-radius` と `outline` を一緒に書いた。見開きの本で、パスの `x-from` が `left` である | G03144 |
+| `[page.die]` に型が無い。`corners` に `corner-radius` が無い。左右固定モードで `corners = "all"` が無い | G03166 |
+| `outline` か `windows` の名前が `[paths]` に無い | G03013 |
+| パスの部分パスが一つでないか、閉じていないか、自分と交わるか接する | G03353 |
+| 輪郭を囲む矩形の辺が、仕上がりの辺から 0.01 mm を超えて離れる | G03354 |
+| 窓が輪郭の外に出るか輪郭に接する。窓どうしが重なるか接する | G03355 |
+| 角丸の半径が、丸める角の並ぶ辺に収まらない | G03356 |
+| 一枚ものの型に線があり、`cut` の版が二つ以上ある | G03357 |
+
+三次ベジェ曲線は、二つの制御点が両端を結ぶ線分から 0.001 mm 以内に入るまで中点で分け、折れ線にして調べる。
+折れ線の交差と内外は、有理数で正確に決める。
+角丸の弧は、検査のときだけ、四分円ごとに一つの三次ベジェ曲線で近似する。
+
+文字、図版、塗りと型の線の距離は、プリフライトの [型の検査](#型の検査) で調べる。
+
 ### 隠しノンブル
 
 `[hidden-folio]` は隠しノンブル[^hiddenfolio]の設定である（[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)）。
@@ -7192,9 +7285,11 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 
 特色と加工版の名前、用途、代替色は、`style.toml` の `[[plate]]` に宣言する。 [root ADR 0660](adr/0660-print-plate-contract.md)
 `name` は発注先と合意した名前を使い、空白と大文字小文字を含めて照合する。
-`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height` のいずれかとする。
+`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height`、`cut`、`crease`、`perforate` のいずれかとする。
 `emboss` は塗った場所を読む面から見て浮き出させる型押しで、`deboss` は沈める型押しである。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
 向きは用途だけで表し、濃度や `maxUm` では表さない。
+`cut` は切る線、`crease` は折り筋、`perforate` はミシン目の版である。 [root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)
+`crease` と `perforate` の線は図版やパスで描き、Golem が自動で描くのは [型抜き](#型抜き) の `cut` の線だけである。
 `cmyk` は 0 から 65535 の整数を 4 成分並べる。
 `role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
 `material` には、箔の色名、品番、インキの名前など、印刷所に伝える文字列を書ける。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
@@ -7248,7 +7343,7 @@ PDF の規格では、`overprint-mode = 1` の働きがシェーディングに�
 
 印刷用 PDF と同じフォルダーに書く `plates.json` は、`version`、`pdfSha256`、`plates` の順を持つ。
 版の項目は `name`、`role`、`cmyk`、`maxUm` の順で、`maxUm` は高さ版以外では `null` とする。
-`material` を書いた版か `deboss` の版を宣言した本では、`version` を 2 とし、どの版の項目にも `maxUm` の後に `material` を書く。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
+`material` を書いた版か、`deboss`、`cut`、`crease`、`perforate` の版を宣言した本では、`version` を 2 とし、どの版の項目にも `maxUm` の後に `material` を書く。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
 `material` を書かない版の値は `null` とする。
 ほかの本では、`version` を 1 とし、`material` の欄を書かない。
 
@@ -18813,9 +18908,32 @@ PDF のページボックスには用紙、断裁、塗り足しを記録する�
 染めと箔では、表紙の PP を受けるかどうかが印刷所によって逆になるので、どの組み合わせも止めない。
 この一行は知らせであり、PDF、`finishing.json`、終了コードを変えない。
 
-このカバーの `finishing.json` は版 2 で、版 1 のキーに `binding` と `die`（`null`）を加える。
+このカバーの `finishing.json` は版 2 で、版 1 のキーに `binding` と、[型](#カバーの型) か `null` の `die` を加える。
 `spine` は、`widthMm`、`mode`（`"production"`）、`productionPdfSha256`、`blockThicknessMm`、`adjustmentMm` を持つ。
-背幅を `widthMm` か `bodyPages` で指定したカバーは、版 1 のまま書く。
+背幅を `widthMm` か `bodyPages` で指定したカバーは、型が無ければ版 1 のまま書く。
+
+#### カバーの型
+
+設定に `die` を書くと、`finishing.json` に型を加え、輪郭か窓があれば隣に `die.pdf` を書く（[root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)）。
+
+```json
+"die": {"outline": "M 0 10 C 0 5 5 0 10 0 L 205 0 L 205 150 L 0 150 Z", "windows": ["M 120 40 L 140 40 L 140 60 Z"]}
+```
+
+| キー | 値 |
+| --- | --- |
+| `cornerRadiusMm` | 角丸の半径。0 より大きい数 |
+| `corners` | `"fore-edge"`（既定）か `"all"`。一枚の四隅が小口なので、どちらも四つの角を丸める |
+| `outline` | 輪郭のパスの記法の文字列 |
+| `windows` | 窓のパスの記法の文字列の配列 |
+
+パスの座標の単位は mm で、原点は断裁する矩形の左上、`y` は下を正とする。
+書ける組み合わせと形の検査は、本の [型抜き](#型抜き) と同じである。
+`kind` が `jacket` のときは、角が袖の端になるので、`cornerRadiusMm` を書けない。
+
+型のあるカバーの `finishing.json` は、背幅の指定によらず版 2 で書く。
+`die` のオブジェクトの形は `production.json` と同じで、`plate` はいつも `null` である。
+`die.pdf` のページボックスはカバーの PDF と同じで、カバーの PDF は型を書かないときと変わらない。
 
 ### golem pdf replace
 
@@ -18994,6 +19112,8 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `unused-plates`（どのページも塗らない版） | G09117 | error | error |
 | `finishing-plates`（加工版の抜き、透明、上の印刷） | G09118、G09119、G09120 | error | error |
 | `finishing-limits`（加工版の線の太さと距離） | G09121、G09122（notice） | off | warning |
+| `die-clearance`（型の線に近い文字と、切り落とされる文字） | G09123 | off | warning（3mm） |
+| `die-bleed`（型の線の近くで終わる図版と塗り） | G09124 | off | warning |
 
 #### フォントの表の検査
 
@@ -19236,7 +19356,7 @@ allowed = [{ name = "OP Varnish", role = "op-varnish" }]
 
 #### 加工版の検査
 
-加工版とは、`[[plate]]` の `role` が `spot` でも `white` でもない版（`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height`）である。
+加工版とは、`[[plate]]` の `role` が `spot` でも `white` でもない版（`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height`、`cut`、`crease`、`perforate`）である。
 加工版の代替色は刷らないので、インキの量として数えない（[root ADR 0838](adr/0838-check-finishing-plates-by-role.md)）。
 
 | 検査 | `plates` のスウォッチの扱い |
@@ -19287,12 +19407,36 @@ roles = [
 - `edge-clearance`：塗る範囲と、仕上がりの四辺との最小の距離。外へ出る塗りでは 0 とする。
 - `fold-clearance`：塗る範囲と、折りの位置（「[トンボ](#トンボ)」の節）との最小の距離。
 
+`cut`、`crease`、`perforate` の線は仕上がりの端や折りに重なるので、`min-line` だけを調べ、残る二つは足りないキーにも数えない（[root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)）。
+Golem が自動で描く型の線は 0.1 mm と決まっているので、太さも調べない。
+
 値に等しければ足りているとする。
 同じ `role` を二度書くこと、`role` に `spot` か `white` を書くこと、負の長さは、G09102 の設定の誤りとする。
 値には既定が無い。
 塗った加工版の用途に書いていない値があれば、用途ごとに一つ、足りないキーを G09122 の notice で示す。
 `fold-clearance` は、折りのあるページをその用途の版で塗るときだけ、足りないキーに数える。
 規則が `off` なら、notice も出さない。
+
+#### 型の検査
+
+[型抜き](#型抜き) のある本では、文字、図版、塗りと型の線の距離を調べる（[root ADR 0843](adr/0843-cut-pages-to-a-die-shape.md)）。
+どちらの検査も、仕上がりの辺に 0.01 mm 以内で重なる型の線を除く。
+その辺からの距離は、`live-area` と `bleed-trim-hazard` が調べるからである。
+見開きの本の偶数ページでは、左右を入れ替えた型で調べる。
+
+`die-clearance` は、文字の行の矩形が型の線から `min` より近いか、輪郭の外か窓の中に掛かれば G09123 を出す。
+行の矩形は `live-area` と同じであり、柱、ノンブル、注も含む。
+`min` の既定は 3 mm で、距離が値に等しければ出さない。
+
+```toml
+[die-clearance]
+severity = "warning"
+min = "2mm"
+```
+
+`die-bleed` は、図版か塗りの矩形の辺が、型の線から塗り足しの幅より近ければ G09124 を出す。
+塗りは、ページの地、枠や見出しやコードの背景、塗りのある図形で、塗り足しまで伸びた大きさとする。
+塗り足しの線かその外にある辺は調べない。
 
 #### 図版の外の色と透明の検査
 

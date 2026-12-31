@@ -316,6 +316,48 @@ color = "金"
 染めと箔では、表紙の PP を頼めるかどうかが印刷所によって違います。
 カバーの背幅を [code: production.json] から求めると、[code: golem cover] が小口の加工と PP の指定を並べて表示するので、印刷所の条件と照らしてください。
 
+### 角丸、変形、窓
+
+ページの角を丸めたり、仕上がりを四角でない形に切ったり、紙に窓を開けたりするときは、[code: style.toml] の [code: \[page.die\]] に型を書きます。
+角を丸めるだけなら、半径を書きます。
+
+```toml
+[page.die]
+corner-radius = "5mm"
+```
+
+既定では、小口側の二つの角を丸めます。
+四つの角を丸めるときは [code: corners = "all"] を足します。
+左右固定モードの本には小口が無いので、いつも [code: corners = "all"] を書きます。
+
+輪郭と窓は、[code: \[paths\]] に描いたパスの名前で指定します。
+
+```toml
+[page.die]
+windows = ["moon"]
+
+[paths.moon]
+path = "M 60 40 C 71 40 80 49 80 60 C 80 71 71 80 60 80 Z"
+x-from = "inside"
+```
+
+パスは [code: Z] で閉じた一つの輪にします。
+紙の表と裏は同じ位置で切れるので、見開きの本では [code: x-from] を [code: inside] か [code: outside] にします。
+仕上がりの輪郭は [code: outline] で指定し、判型の四辺のすべてに届く形にします。
+
+型の線は、本文の PDF には入りません。
+輪郭か窓があれば、線だけを描いた [code: die.pdf] が PDF の隣に書き出されます。
+角丸は線を描かず、[code: production.txt] と [code: production.json] に半径と角が載ります。
+どちらも印刷所に渡すファイルなので、[code: manifest.toml] に [code: \[production\]] が無いとエラー（G03352）になります。
+
+判型を [code: panels] で書いた一枚もので、切る線を版として入稿するときは、[code: role = "cut"] の版を一つ宣言します。
+輪郭と窓の線はその版に描かれ、[code: die.pdf] は作られません。
+折り筋の版は [code: crease]、ミシン目の版は [code: perforate] とし、線はパスか図版で描きます。
+
+[code: golem preflight] は、型の線から 3mm より近い文字と、切り落とされる文字を警告（G09123）します。
+図版や塗りの端が型の線の近くにあるときも警告（G09124）します。
+印刷所の条件が違うときは、[code: preflight.toml] の [code: \[die-clearance\]] の [code: min] を変えてください。
+
 ## 本体表紙とブックカバー
 
 本体表紙や、袖が付いた取り外し式のブックカバーは、[code: golem cover] で一枚の PDF にできます。
@@ -348,6 +390,17 @@ golem cover jacket.json --output build/jacket
 用紙の上で断裁する位置と塗り足しは、PDF のページボックスに記録されます。
 外面のグロス PP やマット PP を指定した場合は、PDF と一緒に書き出す [code: finishing.json] に記録されます。
 絵柄を指定しない場合は、断裁線と折り線の位置を確認するためのテンプレートが出ます。
+
+カバーを型で抜くときは、設定に [code: die] を足します。
+座標は、断裁する矩形の左上から右と下へ測った mm です。
+
+```json
+"die": {"windows": ["M 120 40 L 140 40 L 140 60 L 120 60 Z"]}
+```
+
+[code: outline] に輪郭を、[code: cornerRadiusMm] に角丸の半径を書くこともできます。
+輪郭か窓があれば、線だけの [code: die.pdf] も書き出されます。
+袖の付いたブックカバーでは、角丸は使えません。
 
 @label pdf-replace
 ## 完成した PDF のページの差し替え

@@ -17,6 +17,7 @@ module Golem.Geometry.Polygon
     flatPieces,
     flattenPath,
     flattenPathWith,
+    flattenPathWithin,
     stripInside,
     coversPoint,
     EdgeIndex,
@@ -73,7 +74,11 @@ halving makes 8 times as large. The pieces are exactly those of the same
 steps in rationals, without a greatest common divisor at each of them.
 -}
 flatPieces :: Bezier -> [Bezier]
-flatPieces (a, b, c, d) = go unit (up a, up b, up c, up d)
+flatPieces = flatPiecesWithin flattenTolerance2
+
+-- | 'flatPieces' within another distance than 'flattenTolerance2', given by its square.
+flatPiecesWithin :: Rational -> Bezier -> [Bezier]
+flatPiecesWithin tolerance2 (a, b, c, d) = go unit (up a, up b, up c, up d)
   where
     unit = foldl' lcm 1 [denominator v | (x, y) <- [a, b, c, d], v <- [x, y]]
     up (x, y) = (whole x, whole y)
@@ -83,7 +88,7 @@ flatPieces (a, b, c, d) = go unit (up a, up b, up c, up d)
       | otherwise = let (l, r) = halves piece in go (8 * s) l <> go (8 * s) r
       where
         down (x, y) = (x % s, y % s)
-        near = nearChord (numerator flattenTolerance2 * s * s) p0 p3
+        near = nearChord (numerator tolerance2 * s * s) (denominator tolerance2) p0 p3
 
 -- | A point in integers over a denominator kept beside it.
 type IPoint = (Integer, Integer)
@@ -102,12 +107,12 @@ halves ((x0, y0), (x1, y1), (x2, y2), (x3, y3)) = ((at a0, at a1, at a2, at m), 
     b0 _ _ _ t = 8 * t
 
 {- | Whether the square of the distance of a point from the segment of two
-ends ('chordDistance2') is at most 'flattenTolerance2'. The first argument
-is the numerator of the tolerance times the square of the denominator of
-the points.
+ends ('chordDistance2') is at most a tolerance. The first argument is the
+numerator of the tolerance times the square of the denominator of the
+points, and the second the denominator of the tolerance.
 -}
-nearChord :: Integer -> IPoint -> IPoint -> IPoint -> Bool
-nearChord limit (ax, ay) (bx, by) (px, py)
+nearChord :: Integer -> Integer -> IPoint -> IPoint -> IPoint -> Bool
+nearChord limit unit (ax, ay) (bx, by) (px, py)
   | along <= 0 = within (ux * ux + uy * uy) 1
   | along >= len2 = within (vx * vx + vy * vy) 1
   | otherwise = let across = ux * dy - uy * dx in within (across * across) len2
@@ -121,7 +126,7 @@ nearChord limit (ax, ay) (bx, by) (px, py)
     len2 = dx * dx + dy * dy
     along = ux * dx + uy * dy
     -- the square n / d, over the square of the denominator of the points
-    within n d = denominator flattenTolerance2 * n <= limit * d
+    within n d = unit * n <= limit * d
 
 {- | The polygons of a path: of each subpath, its start and the end of each
 line and of each flat piece of each curve. A subpath of no segment is no
@@ -137,14 +142,18 @@ curve of the mapped control points, so the curves are flattened after the
 map, within 'flattenTolerance2' of sp.
 -}
 flattenPathWith :: (Point -> RPoint) -> Path -> [[RPoint]]
-flattenPathWith rp (Path subs) = [polygon s | s <- subs, not (null (subSegments s))]
+flattenPathWith = flattenPathWithin flattenTolerance2
+
+-- | 'flattenPathWith' within another distance than 'flattenTolerance2', given by its square.
+flattenPathWithin :: Rational -> (Point -> RPoint) -> Path -> [[RPoint]]
+flattenPathWithin tolerance2 rp (Path subs) = [polygon s | s <- subs, not (null (subSegments s))]
   where
     polygon (SubPath start segs _) = rp start : go (rp start) segs
     go _ [] = []
     go q (seg : rest) = case seg of
       LineTo p -> rp p : go (rp p) rest
       CurveTo a b e ->
-        let ps = [p3 | (_, _, _, p3) <- flatPieces (q, rp a, rp b, rp e)]
+        let ps = [p3 | (_, _, _, p3) <- flatPiecesWithin tolerance2 (q, rp a, rp b, rp e)]
          in ps <> go (rp e) rest
 
 -- | The edges of polygons, each closed back to its start; edges of no length are left out.

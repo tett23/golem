@@ -118,6 +118,8 @@ required here k = case here of
         then [("kind", Text "radial"), ("center", point "0pt"), ("radius", Text "1pt")]
         else [("kind", Text "linear"), ("from", point "0pt"), ("to", point "1pt")]
   ["gradients", _, "stops", "[]"] -> [("at", Integer 0), ("color", Text "x")]
+  -- a die has a shape, and its corners a radius (root ADR 0843)
+  ["page", "die"] | k `notElem` ["corner-radius", "outline", "windows"] -> [("corner-radius", Text "1mm")]
   ["separators", _] -> case k of
     "kind" -> [("lines", Integer 1)]
     "lines" -> [("kind", Text "blank")]

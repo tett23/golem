@@ -14,13 +14,15 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Cli.Cover.Config (CoverPlan (..), MmRect (..), paperJson, spineJson)
+import Golem.Cli.Cover.Config (CoverPlan (..), MmRect (..), paperJson, pdfRect, spineJson)
 import Golem.Length qualified as Length
 import Golem.Pdf qualified as Pdf
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Project.Die (dieInstructions, dieJson, dieLineWeight, dieLines)
 import Text.Printf (printf)
 
-renderCover :: CoverPlan -> Maybe ByteString -> Either Text (ByteString, Value)
+-- | The PDF of the cover, the PDF of the lines of its die when it has some (root ADR 0843), and finishing.json.
+renderCover :: CoverPlan -> Maybe ByteString -> Either Text (ByteString, Maybe ByteString, Value)
 renderCover plan input = do
   artwork <- traverse (importArtwork media) input
   trimBox <- jsonBox trim
@@ -28,18 +30,23 @@ renderCover plan input = do
   panelBoxes <- traverse panelJson panels
   let page = Pdf.Page media trim bleed [Pdf.Artifact Pdf.Layout (marks artwork)] []
       instanceId = Pdf.instanceId [TE.encodeUtf8 (planKind plan), BC.pack (show page), maybe BS.empty Pdf.ipFile artwork]
-      bytes =
+      bytes = written page (maybe Map.empty (Map.singleton artworkRef . Pdf.ImportedForm) artwork) instanceId
+      diePage = case planDie plan of
+        Just die | lines'@(_ : _) <- dieLines die -> Just (Pdf.Page media trim bleed [Pdf.Artifact Pdf.Layout [Pdf.SetColor (Pdf.Swatch 0 0 0 100), Pdf.StrokedPath (Pdf.LineStroke (Pdf.solidStroke dieLineWeight) [] 0) (Pdf.Path lines')]] [])
+        _ -> Nothing
+      dieBytes = (\p -> written p Map.empty (Pdf.instanceId [TE.encodeUtf8 (planKind plan), "die", BC.pack (show p)])) <$> diePage
+      written sheet forms instanceOf =
         Pdf.writePdfWith
           id
           Pdf.Document
-            { Pdf.docPages = [page],
+            { Pdf.docPages = [sheet],
               Pdf.docFonts = Map.empty,
               Pdf.docImages = Map.empty,
-              Pdf.docForms = maybe Map.empty (Map.singleton artworkRef . Pdf.ImportedForm) artwork,
+              Pdf.docForms = forms,
               Pdf.docTitle = planKind plan,
               Pdf.docDate = (1970, 1, 1),
-              Pdf.docId = Pdf.documentId ("urn:golem:cover:" <> hex instanceId),
-              Pdf.docInstanceId = instanceId,
+              Pdf.docId = Pdf.documentId ("urn:golem:cover:" <> hex instanceOf),
+              Pdf.docInstanceId = instanceOf,
               Pdf.docProducer = "Golem",
               Pdf.docPdfX = Nothing,
               Pdf.docLang = "ja",
@@ -51,7 +58,7 @@ renderCover plan input = do
             }
       finishing =
         object $
-          [ "version" .= (if produced then 2 else 1 :: Int),
+          [ "version" .= (if second then 2 else 1 :: Int),
             "pdfSha256" .= sha256Hex bytes,
             "page" .= (1 :: Int),
             "kind" .= planKind plan,
@@ -63,11 +70,11 @@ renderCover plan input = do
             "finish" .= planFinish plan,
             "template" .= isNothing artwork
           ]
-            <> concat [["binding" .= planBinding plan, "die" .= Null] | produced]
-  pure (bytes, finishing)
+            <> concat [["binding" .= planBinding plan, "die" .= (dieJson . dieInstructions (0, 0) Nothing ((\pdf -> ("die.pdf", sha256Hex pdf)) <$> dieBytes) <$> planDie plan)] | second]
+  pure (bytes, dieBytes, finishing)
   where
-    -- version 1 has no word for a spine read from production.json (root ADR 0842)
-    produced = isJust (planProduction plan)
+    -- version 1 has no word for a spine read from production.json (root ADR 0842) and none for a die
+    second = isJust (planProduction plan) || isJust (planDie plan)
     fromTopLeft = pdfRect (heightMm (planMedia plan))
     media = fromTopLeft (planMedia plan)
     trim = fromTopLeft (planTrim plan)
@@ -96,14 +103,6 @@ importArtwork (Rect _ _ width height) input = do
       matches dimension sp = abs (dimension - Length.fromSp Length.Pt sp) <= 1 % 10000
   unless (matches artWidth width && matches artHeight height) (Left "絵柄の PDF の寸法を出力用紙と同じにしてください")
   pure page
-
--- | Round the absolute edges once so adjacent boxes share the same edge.
-pdfRect :: Rational -> MmRect -> Rect
-pdfRect mediaHeight (MmRect left top width height) =
-  let sp = Length.toSp Length.Mm
-      x = sp left
-      y = sp (mediaHeight - top - height)
-   in Rect x y (sp (left + width) - x) (sp (mediaHeight - top) - y)
 
 -- | Round the finishing coordinates with the exact formatter used by the PDF writer.
 jsonBox :: Rect -> Either Text Value

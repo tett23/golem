@@ -25,6 +25,7 @@ library
     Golem.Project.Bibliography
     Golem.Project.Bibliography.Builtin
     Golem.Project.BibliographyRequirements
+    Golem.Project.Die
     Golem.Project.Feature
     Golem.Project.Position
     Golem.Project.Files
@@ -38,6 +39,7 @@ library
     Golem.Project.Production
     Golem.Project.SuiteLock
     Golem.Project.Style.Checks
+    Golem.Project.Style.Die
     Golem.Project.Style.Folds
     Golem.Project.Style.Fonts
     Golem.Project.Style.Local
@@ -122,6 +124,7 @@ test-suite golem-project-test
                     SinglePageSpec
                     StyleCauseCodesSpec
                     DiagnosticSplitSpec
+                    DieSpec
                     StylePositionSpec
                     StyleSchemaSpec
                     SuiteLockSpec
