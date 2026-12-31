@@ -15,6 +15,7 @@ module Golem.Math.Syntax
     mathDiagnostic,
     parseDisplayWithDiags,
     formulaDefinitions,
+    displayEnvironment,
     unknownCommandMessage,
     parseStyleMacros,
     nodesToMathExpr,
@@ -382,6 +383,12 @@ readDefinition = \case
 -- | The macros that a formula defines, each with the UTF-8 byte span of its definition (root ADR 0884).
 formulaDefinitions :: Text -> Map Text (Int, Int)
 formulaDefinitions = Map.mapMaybe macroDefSpan . dsMacros . splitDefinitions
+
+-- | The name of the environment that a display formula is, after its definitions, and an empty name for a formula with none.
+displayEnvironment :: Text -> Text
+displayEnvironment src = case skipSpannedSp (dsRest (splitDefinitions src)) of
+  SpannedTok (TCs "begin") _ _ : rest -> fst (envNameSpanned rest)
+  _ -> ""
 
 -- | The errors of a formula, without G02802 of the names whose definition has an error.
 withDefinitionDiags :: Definitions -> [MathDiag] -> [MathDiag]

@@ -804,11 +804,7 @@ mathFence ctx sp lang args0 ls = case A.locValue <$> lang of
             let (s, e) = MS.drSpan r
           ]
         safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
-    pure [block sp (MathBlock (MathBlockBody src (environment src) safeRows))]
-  where
-    environment t = case T.stripPrefix "\\begin{" (T.stripStart t) of
-      Just rest -> T.takeWhile (/= '}') rest
-      Nothing -> ""
+    pure [block sp (MathBlock (MathBlockBody src (MS.displayEnvironment src) safeRows))]
 
 {- | The arguments of the mark of a fence after @unconverted (root ADR 0834):
 the lines of the fence as the text, before the arguments of the command.

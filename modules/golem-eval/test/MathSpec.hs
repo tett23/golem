@@ -277,6 +277,11 @@ tests =
             (T.unpack src)
             [(DiagnosticCode "G02802", "\\a", [(definition, "この定義は、書いた式の中だけで適用されます")])]
             [(diagCode d, T.strip (at (diagSpan d)), [(at sp, t) | (sp, t) <- diagRelated d]) | d <- erDiagnostics (evalWith (FileId 1) src)],
+      testCase "root ADR 0884 I3: the environment of a displayed formula is its name, after definitions too" $
+        forM_ [("\\newcommand{\\a}{x}\n", "align"), ("", "align"), ("", "gather*")] $ \(definitions, name) ->
+          case evalBoth ("@math\n```\n" <> definitions <> "\\begin{" <> name <> "}\nx\n\\end{" <> name <> "}\n```\n") of
+            ([], [MathBlock body]) -> mathBlockEnvironment body @?= name
+            other -> assertFailure (show other),
       testCase "root ADR 0884: the related place is the first definition of the name in the file" $ do
         let related src = [[spanStart sp | (sp, _) <- diagRelated d] | d <- erDiagnostics (evalWith (FileId 1) src)]
         related "[math: \\newcommand{\\a}{x}\\a] [math: \\a] [math: \\newcommand{\\a}{y}\\a]\n" @?= [[7]]
