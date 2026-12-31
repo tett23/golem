@@ -34,6 +34,8 @@ data Numbering sheet = Numbering
     nmLabels :: !(Map Text (LabelNumber sheet)),
     -- | the keys of each list of cited works, in the order of their numbers from 1
     nmBibliographies :: ![[Text]],
+    -- | whether the book prints lists of them, which the citations link to
+    nmListed :: !Bool,
     -- | in the order of the book
     nmSheets :: ![SheetNumbering sheet]
   }

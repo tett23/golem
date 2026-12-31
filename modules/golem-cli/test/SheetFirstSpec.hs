@@ -42,6 +42,21 @@ sheetFirstTests =
             textAt ["numbers"] again @?= Just "current"
             pagesOf (outDir root </> "layout-map.json") >>= samePages sheet drawn
             refreshes client >>= (@?= 1) . length,
+      testCase "root ADR 0872 I3: a sheet that cites and refers to other sheets has the same PDF before the whole book as after it, byte for byte, with the works listed in another sheet, per chapter and nowhere" $
+        forM_ [("another sheet", "", "@bibliography\n"), ("per chapter", "@bibliography\n", "@bibliography\n"), ("nowhere", "", "")] $ \(what, atFirst, atLast) ->
+          citingBook atFirst atLast $ \root -> do
+            _ <- buildWhole root
+            firstServer root $ \client asks -> do
+              r <- asks "b.gm" (Just (valuesPath root)) >>= built
+              assertEqual what (Just "provisional") (textAt ["numbers"] r)
+              early <- pagesOf (outDir root </> "layout-map.json")
+              pdf <- BS.readFile (outDir root </> "sheet.pdf")
+              _ <- nextRefresh client 1
+              again <- asks "b.gm" (Just (valuesPath root)) >>= built
+              assertEqual what (Just "current") (textAt ["numbers"] again)
+              pagesOf (outDir root </> "layout-map.json") >>= \late -> samePages what late early
+              late <- BS.readFile (outDir root </> "sheet.pdf")
+              assertBool (what <> ": the PDFs differ") (pdf == late),
       testCase "root ADR 0872 I1, I6, I9: without a record the first sheet is set, and a label of another sheet is no error" $
         numberedBook $ \root -> forM_ ["a.gm", "b.gm"] $ \sheet -> firstServer root $ \_ asks -> do
           r <- asks sheet Nothing >>= built
@@ -144,6 +159,19 @@ sheetFirstTests =
       BS.appendFile (root </> "style.toml") "\n[headings.1]\nnumber = \"{n}\"\n\n[headings.2]\nnumber = \"{1}.{n}\"\n"
       act root
     textOf path = fromMaybe "" (lookup path book)
+    -- a chapter that cites between two others, with the lists of the works after the first and at the end
+    citingBook atFirst atLast act = withBook citing $ \root -> do
+      BS.appendFile (root </> "style.toml") "\n[headings.1]\nnumber = \"{n}\"\n"
+      manifest <- BS.readFile (root </> "manifest.toml")
+      BS.writeFile (root </> "manifest.toml") ("bibliography = [\"references.json\"]\n" <> manifest)
+      write root "references.json" "[{\"id\":\"w1\",\"type\":\"book\",\"title\":\"本\"},{\"id\":\"w2\",\"type\":\"book\",\"title\":\"文\"}]"
+      act root
+      where
+        citing =
+          [ ("a.gm", "@page-break recto\n\n@label first\n# 本\\[文\\]字\n\n本文[cite w1]。\n\n" <> atFirst),
+            ("b.gm", "@page-break recto\n\n# 文字\n\n" <> T.replicate 6 "本文[cite w2]文字文[cite w1 w2]本文文字[ref-title first]文[ref-number first]字[ref-number first form=full]本文[ref-title last]文字。" <> "\n"),
+            ("z.gm", "@page-break recto\n\n@label last\n# 字\n\n" <> T.replicate 2000 "%% 注釈 %%\n" <> "\n本文\n\n" <> atLast)
+          ]
 
 {- | The sheets of the book of SheetPdfSpec, and one at its end that is long
 to read, so that a request sent with the start comes before the end of the

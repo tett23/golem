@@ -10304,6 +10304,7 @@ PDF と `layout-map.json` のバイト列は、この記録を書いても変わ
 | `chapters` | 章の総数 |
 | `labels` | ラベルと、その番号の組 |
 | `bibliographies` | 参考文献の一覧ごとの、番号の順に並べた文献のキー |
+| `listed` | 本に `@bibliography` がなく、引用がリンクにならないとき `false`。ほかのときは書かない |
 | `sheets` | シートの配列。`manifest.toml` の `chapters` の順に並ぶ |
 
 ラベルの値は、次のキーを持つ。

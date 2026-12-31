@@ -283,6 +283,7 @@ numberingJson publication n =
       <> "chapters" Aeson..= nmChapters n
       <> Json.pair "labels" (Json.pairs (foldMap (\(name, l) -> Json.pair (Key.fromText name) (label l)) (Map.toAscList (nmLabels n))))
       <> "bibliographies" Aeson..= nmBibliographies n
+      <> (if nmListed n then mempty else "listed" Aeson..= False)
       <> Json.pair "sheets" (Json.list sheet (nmSheets n))
   where
     label l =
@@ -338,6 +339,7 @@ numberingOf = Aeson.withObject "numbering" $ \o ->
             <$> o Aeson..: "chapters"
             <*> (o Aeson..: "labels" >>= traverse label)
             <*> o Aeson..: "bibliographies"
+            <*> o Aeson..:? "listed" Aeson..!= True
             <*> (o Aeson..: "sheets" >>= traverse sheet)
         )
   where

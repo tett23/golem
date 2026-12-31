@@ -895,14 +895,19 @@ assembleOf cfg evalDeferred part docs0 =
                hiLevel h <= d,
                maybe True (`Set.notMember` shown) label
              ]
-      cited@(_, citeMarks) = numberCitations docs
-      -- without the rest of the book, the numbers are of the list the record has for the part
-      bibliographies = if everySheet then fst cited else [(Nothing, zip (maybe [] citedBefore record) [1 ..])]
+      {- without the rest of the book, the numbers are of the list the record
+      has for the part. It is in another sheet, wherever that is, and the
+      citations link to it as they do in the book: a link makes boxes of its
+      own, by which the spaces of a line are rounded -}
+      (bibliographies, citeMarks)
+        | everySheet = numberCitations docs
+        | otherwise = ([(listOutside, zip (maybe [] citedBefore record) [1 ..])], first (const listOutside) <$> snd (numberCitations docs))
       numbering =
         Numbering
           { nmChapters = chapterCount,
             nmLabels = labelNumber <$> labels,
             nmBibliographies = map (map fst . snd) bibliographies,
+            nmListed = all (isJust . fst) bibliographies,
             nmSheets =
               [ SheetNumbering (docFile d) counts {coFootnote = Just footnotes, coSidenote = Just sidenotes, coEndnote = Just endnotes} list (sheetHeadings d) master
               | (d, counts, (footnotes, sidenotes, endnotes), list, master) <- zip5 docs before (map known3 notesBefore) (listOfEach bibliographies docs) (lastMasters docs)
@@ -959,6 +964,11 @@ assembleOf cfg evalDeferred part docs0 =
     inPart i = maybe True (Set.member i . ptPlaces) part
     everySheet = all (inPart . fst) (zip [0 ..] docs0)
     firstPlace = fromMaybe 0 (part >>= Set.lookupMin . ptPlaces)
+    listOutside = do
+      n <- record
+      guard (nmListed n)
+      sheet <- listToMaybe [docFile d | (i, d) <- zip [0 ..] docs0, not (inPart i)]
+      pure (sheet, startOf sheet)
     firstSheet = docFile <$> listToMaybe (drop firstPlace docs0)
     firstRecorded = do
       n <- record

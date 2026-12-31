@@ -111,7 +111,7 @@ sheetNumbersTests =
 
 -- | The record of a book whose only label is that of the last sheet, and that has none of the sheets.
 labelled :: Text -> Text -> Numbering Text
-labelled number title = Numbering 2 (Map.singleton "next" (LabelNumber "c.gm" (Just (NumberText number)) (Just (number, number)) title Nothing Nothing)) [] []
+labelled number title = Numbering 2 (Map.singleton "next" (LabelNumber "c.gm" (Just (NumberText number)) (Just (number, number)) title Nothing Nothing)) [] True []
 
 -- | A glyph drawn, the colour it is in and that of the ground put under it last, when that is of the same colour group.
 data Glyph = Glyph {glyphOf :: Drawn, gInk :: BS.ByteString, gGround :: Maybe BS.ByteString}
