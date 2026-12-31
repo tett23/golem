@@ -49,19 +49,16 @@ Document /Layout /WritingMode /TbRl
     Ruby
       RB
         "漢字"
-      RT
-        "かんじ"
+      RT ActualText="かんじ"
     "に読みを付け、"
     Ruby
       RB
         "活"
-      RT
-        "かっ"
+      RT ActualText="かっ"
     Ruby
       RB
         "版"
-      RT
-        "ぱん"
+      RT ActualText="ぱん"
     "を組む"
     Reference
       Link
@@ -77,8 +74,7 @@ Document /Layout /WritingMode /TbRl
         Ruby
           RB
             "注"
-          RT
-            "ちゅう"
+          RT ActualText="ちゅう"
         "にも読みを付ける。"
     "。圏点の字と、縦中横の12と、文字スタイルの"
     Code

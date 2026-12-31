@@ -38,6 +38,7 @@ import QuoteSpec (quoteTests)
 import RedlinesSpec (redlinesTests)
 import RefNumberPdfSpec (refNumberPdfTests)
 import RegexBoxSpec (regexBoxTests)
+import RubySpeechSpec (rubySpeechTests)
 import RunningHeadAkiSpec (runningHeadAkiTests)
 import ScriptsSpec (scriptsTests)
 import SheetNumbersSpec (sheetNumbersTests)
@@ -84,6 +85,7 @@ tests =
       quoteMarkPdfTests,
       refNumberPdfTests,
       sheetNumbersTests,
+      rubySpeechTests,
       runningHeadAkiTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "the background of inline code (golem-driver ADR 0029)" inlineCodeBackgroundTests,

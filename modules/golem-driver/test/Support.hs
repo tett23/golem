@@ -984,8 +984,9 @@ data StructLine
 
 {- | The structure tree of a PDF read from its bytes, each line with its
 depth: from the StructTreeRoot of the catalog, each element with its type
-(/S), language (/Lang), alternate text (/Alt), ID and attributes (/A, the
-owner /O first, then the other entries in the order written), and its kids
+(/S), language (/Lang), alternate text (/Alt), replacement text
+(/ActualText), ID and attributes (/A, the owner /O first, then the other
+entries in the order written), and its kids
 in order; the marked content of a kid run of the same element as one leaf
 whose text is that of the glyphs they draw (by the ToUnicode entries of
 their fonts, or their ActualText); a run of OBJR kids as one line of their
@@ -1050,6 +1051,7 @@ pdfStructureLines pdf = concat [element 0 (deref k) | Just root <- [get "/Struct
             name (raw "/S" e)
               <> T.concat [" Lang=" <> pdfStringText t | Just t <- [atom "/Lang" e]]
               <> T.concat [" Alt=\"" <> pdfStringText t <> "\"" | Just t <- [atom "/Alt" e]]
+              <> T.concat [" ActualText=\"" <> pdfStringText t <> "\"" | Just t <- [atom "/ActualText" e]]
               <> T.concat [" ID=" <> pdfStringText t | Just t <- [atom "/ID" e]]
               <> T.concat (map attrText attrs)
        in (depth, ElementLine line) : concatMap kidLines runs

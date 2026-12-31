@@ -71,7 +71,7 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, sort, zip4, zip5)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -905,8 +905,8 @@ data InlineNode
     NodeLink !LinkTarget [Inline] [InlineNode]
   deriving stock (Eq, Show)
 
--- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and reading, a reference, code and a language span (docs/adr ADR 0187).
-data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text | RoleFormula !Text | RolePicture !Text
+-- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and its reading with its text (root ADR 0888), a reference, code and a language span (docs/adr ADR 0187).
+data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText !Text | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text | RoleFormula !Text | RolePicture !Text
   deriving stock (Eq, Show)
 
 -- the state of 'structured': the next leaf, the leaf of the content, the notes seen by their span
@@ -1199,15 +1199,17 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                 assign (src, PRuby look kind base looks reading) =
                   (n, src, PRuby look kind base (if null baseNodes then looks else zipWith own looks owners) reading)
                 assign (src, other) = (n, src, other)
-                rubyNode = NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem RoleRubyText [NodeLeaf (n + 1)]]
+                rubyNode = NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem (RoleRubyText (spokenReading a)) [NodeLeaf (n + 1)]]
              in (s', after : rubyNode : revNs, foldl' (\acc sp -> assign sp : acc) revPs segPieces)
           annotations = map snd rubies
        in let groups = chunks (rubyRunPieces env rubies)
               effective = case (annotations, groups) of
-                (first : _ : _, [_]) -> [first {raBase = concatMap raBase annotations, raReading = T.concat (map raReading annotations)}]
+                (first : _ : _, [_]) -> [first {raBase = concatMap raBase annotations, raReading = T.concat (map raReading annotations), raOtherReading = T.concat <$> traverse raOtherReading annotations}]
                 _ -> annotations
               (sFinal, revNsFinal, revPsFinal) = foldl' go (st, [], []) (zip effective groups)
            in (sFinal, reverse revNsFinal, reverse revPsFinal)
+    -- the reading, then that of the other side after a space
+    spokenReading a = T.intercalate " " (raReading a : maybeToList (raOtherReading a))
     own look (k, link) = look {lkRubyBaseLeaf = Just k, lkLink = link <|> lkLink look}
     rubyBase initial nextLeaf children =
       let (end, lastLeaf, revNodes, revOwners) = go initial nextLeaf [] [] children
