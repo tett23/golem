@@ -1,0 +1,106 @@
+== s-body-indent SAME exit=0
+== s-bold-font SAME exit=0
+== s-code-color SAME exit=0
+== s-caption SAME exit=0
+== s-sidenote SAME exit=0
+== s-heading3 SAME exit=0
+== s-hanging SAME exit=0
+== s-notemark SAME exit=0
+== s-pitch SAME exit=0
+== s-chars SAME exit=0
+== s-newstyle SAME exit=0
+== s-aki SAME exit=0
+== s-frame SAME exit=0
+== s-hyphen SAME exit=0
+== s-list SAME exit=0
+== font-swap SAME exit=0
+== m-lang SAME exit=0
+== addchap SAME ['exit=0', 'exit=0'] ['194.15', '183.61'] ['flowMB=0.00', 'flowMB=16.36']
+== swap SAME ['exit=0', 'exit=0'] ['193.08', '184.59'] ['flowMB=0.00', 'flowMB=14.99']
+== dropchap SAME ['exit=1', 'exit=1'] ['12.73', '12.69'] ['flowMB=0.00', 'flowMB=14.49']
+== dropped SAME ['exit=0', 'exit=0'] ['196.77', '187.40'] ['flowMB=0.00', 'flowMB=16.36']
+== twenty 1 add 07-check files=30 SAME ['exit=0', 'exit=0'] ['197.57', '187.82'] ['flowMB=0.00', 'flowMB=14.73']
+== twenty 2 char 05-style files=35 SAME ['exit=0', 'exit=0'] ['197.29', '186.16'] ['flowMB=0.00', 'flowMB=14.80']
+== twenty 3 delete 04-manifest files=35 SAME ['exit=0', 'exit=0'] ['197.04', '186.26'] ['flowMB=0.00', 'flowMB=14.80']
+== twenty 4 style files=38 SAME ['exit=0', 'exit=0'] ['197.33', '186.49'] ['flowMB=0.00', 'flowMB=14.82']
+== twenty 5 char 04-manifest files=39 SAME ['exit=0', 'exit=0'] ['196.57', '185.90'] ['flowMB=0.00', 'flowMB=14.82']
+== twenty 6 add 03-markup files=44 SAME ['exit=0', 'exit=0'] ['196.71', '185.12'] ['flowMB=0.00', 'flowMB=15.85']
+== twenty 7 same files=44 SAME ['exit=0', 'exit=0'] ['194.38', '182.49'] ['flowMB=0.00', 'flowMB=15.85']
+== twenty 8 char 05-style files=49 SAME ['exit=0', 'exit=0'] ['196.30', '187.54'] ['flowMB=0.00', 'flowMB=15.94']
+== twenty 9 add 02-basics files=41 SAME ['exit=0', 'exit=0'] ['197.42', '185.36'] ['flowMB=0.00', 'flowMB=16.07']
+== twenty 10 char 06-output files=45 SAME ['exit=0', 'exit=0'] ['196.37', '187.03'] ['flowMB=0.00', 'flowMB=16.11']
+== twenty 11 delete 03-markup files=47 SAME ['exit=0', 'exit=0'] ['197.92', '187.85'] ['flowMB=0.00', 'flowMB=16.15']
+== twenty 12 style files=50 SAME ['exit=0', 'exit=0'] ['196.93', '186.82'] ['flowMB=0.00', 'flowMB=16.16']
+== twenty 13 char 04-manifest files=54 SAME ['exit=0', 'exit=0'] ['196.73', '187.22'] ['flowMB=0.00', 'flowMB=16.17']
+== twenty 14 add 05-style files=59 SAME ['exit=0', 'exit=0'] ['197.16', '186.43'] ['flowMB=0.00', 'flowMB=17.59']
+== twenty 15 same files=59 SAME ['exit=0', 'exit=0'] ['193.37', '184.66'] ['flowMB=0.00', 'flowMB=17.59']
+== twenty 16 char 03-markup files=52 SAME ['exit=0', 'exit=0'] ['196.89', '187.68'] ['flowMB=0.00', 'flowMB=17.54']
+== twenty 17 add 04-manifest files=53 SAME ['exit=0', 'exit=0'] ['196.05', '188.08'] ['flowMB=0.00', 'flowMB=17.58']
+== twenty 18 char 04-manifest files=54 SAME ['exit=0', 'exit=0'] ['197.64', '187.78'] ['flowMB=0.00', 'flowMB=17.59']
+== twenty 19 delete 01-first-book files=57 SAME ['exit=0', 'exit=0'] ['198.39', '187.49'] ['flowMB=0.00', 'flowMB=17.62']
+== twenty 20 style files=57 SAME ['exit=0', 'exit=0'] ['197.48', '187.38'] ['flowMB=0.00', 'flowMB=17.62']
+== broken-empty SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '204.69', '183.88'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-cut SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '204.69', '184.50'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-bit SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '203.78', '182.66'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-form SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '202.70', '183.77'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-short SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '201.95', '177.87'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-noise SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '201.54', '181.82'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== broken-directory SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '201.85', '202.41'] ['flowMB=0.00', 'flowMB=0.02', 'flowMB=0.02']
+== broken-unreadable SAME ['exit=0', 'exit=0', 'exit=0'] ['195.25', '201.76', '182.93'] ['flowMB=0.00', 'flowMB=14.51', 'flowMB=14.51']
+== locked-directory SAME ['exit=0', 'exit=0'] ['195.25', '183.27'] ['flowMB=0.00', 'flowMB=14.51']
+  before 74493116
+== limit SAME ['exit=0', 'exit=0'] ['196.95', '187.87'] ['flowMB=0.00', 'flowMB=62.61']
+  after 62588372 8 old files left
+== manual SAME exit=0
+== kanikosen SAME exit=0
+== logic SAME exit=0
+== tempest SAME exit=0
+== magazine SAME exit=0
+== play SAME exit=0
+== law-philosophy SAME exit=0
+== golem-suite-slides SAME exit=0
+== chemistry SAME exit=0
+== first chapters/02-basics.gm SAME ('60eb5de18e', 'b668990116') {'base': 2.32, 'unit': 1.01} ['units=92 unchanged=0 wanted=80 read=76 sealed=4 notkept=[("book",4)] cpu ms: units 1 keys 37 load 2 compose 9 save 4']
+== first chapters/05-style.gm SAME ('66cb285861', 'c7456fd4a2') {'base': 1.94, 'unit': 3.32} ['units=502 unchanged=0 wanted=407 read=400 sealed=7 notkept=[("book",7)] cpu ms: units 11 keys 49 load 26 compose 98 save 8']
+== first chapters/09-editor.gm SAME ('3d8e0d106d', '40ef4b3c9e') {'base': 1.47, 'unit': 1.44} ['units=54 unchanged=0 wanted=49 read=48 sealed=1 notkept=[("book",1)] cpu ms: units 1 keys 46 load 2 compose 5 save 2']
+== first toc.gm SAME ('e9d8fbdb4f', 'e184f8d97b') {'base': 1.17, 'unit': 1.02} ['units=301 unchanged=0 wanted=300 read=0 sealed=300 notkept=[] cpu ms: units 21 keys 38 load 2 compose 73 save 17']
+== again chapters/02-basics.gm SAME ('60eb5de18e', 'b668990116') {'base': 0.96, 'unit': 0.86} ['units=92 unchanged=0 wanted=80 read=76 sealed=4 notkept=[("book",4)] cpu ms: units 1 keys 44 load 3 compose 9 save 5']
+== again chapters/05-style.gm SAME ('66cb285861', 'c7456fd4a2') {'base': 2.03, 'unit': 2.17} ['units=502 unchanged=0 wanted=407 read=400 sealed=7 notkept=[("book",7)] cpu ms: units 6 keys 48 load 24 compose 77 save 7']
+== again chapters/09-editor.gm SAME ('3d8e0d106d', '40ef4b3c9e') {'base': 1.18, 'unit': 1.38} ['units=54 unchanged=0 wanted=49 read=48 sealed=1 notkept=[("book",1)] cpu ms: units 0 keys 49 load 3 compose 5 save 3']
+== again toc.gm SAME ('e9d8fbdb4f', 'e184f8d97b') {'base': 1.22, 'unit': 1.05} ['units=301 unchanged=0 wanted=300 read=300 sealed=0 notkept=[] cpu ms: units 17 keys 37 load 3 compose 1 save 0']
+== edited chapters/02-basics.gm SAME ('9b7b6dfd91', '2c3ed16099') {'base': 1.41, 'unit': 1.5} ['units=93 unchanged=0 wanted=81 read=31 sealed=50 notkept=[("book",4)] cpu ms: units 2 keys 50 load 2 compose 94 save 19']
+== edited chapters/05-style.gm SAME ('dc0f7f0710', '8fffa9dc70') {'base': 4.57, 'unit': 4.14} ['units=503 unchanged=0 wanted=408 read=170 sealed=238 notkept=[("book",7)] cpu ms: units 13 keys 63 load 19 compose 460 save 146']
+== edited chapters/09-editor.gm SAME ('e44dac15ad', '4a0034888f') {'base': 1.42, 'unit': 1.15} ['units=55 unchanged=0 wanted=50 read=33 sealed=17 notkept=[("book",1)] cpu ms: units 1 keys 51 load 2 compose 44 save 28']
+== kanikosen same SAME exit=0 ['Ginstr=30.06', 'Ginstr=30.20', 'Ginstr=24.21'] ['flowMB=0.00', 'flowMB=2.68', 'flowMB=2.68']
+== kanikosen add SAME exit=0 ['Ginstr=30.07', 'Ginstr=24.19', 'Ginstr=24.34'] ['flowMB=0.00', 'flowMB=2.69', 'flowMB=2.69']
+== logic same SAME exit=0 ['Ginstr=36.69', 'Ginstr=36.82', 'Ginstr=33.45'] ['flowMB=0.00', 'flowMB=3.88', 'flowMB=3.88']
+== logic add SAME exit=0 ['Ginstr=36.71', 'Ginstr=33.08', 'Ginstr=33.79'] ['flowMB=0.00', 'flowMB=4.07', 'flowMB=4.07']
+== tempest same SAME exit=0 ['Ginstr=21.24', 'Ginstr=22.13', 'Ginstr=17.82'] ['flowMB=0.00', 'flowMB=2.21', 'flowMB=2.21']
+== tempest add SAME exit=0 ['Ginstr=21.25', 'Ginstr=19.49', 'Ginstr=17.87'] ['flowMB=0.00', 'flowMB=2.81', 'flowMB=2.81']
+== magazine same SAME exit=0 ['Ginstr=11.15', 'Ginstr=8.67', 'Ginstr=8.50'] ['flowMB=0.00', 'flowMB=0.07', 'flowMB=0.07']
+== magazine add SAME exit=0 ['Ginstr=11.15', 'Ginstr=8.70', 'Ginstr=8.48'] ['flowMB=0.00', 'flowMB=0.14', 'flowMB=0.14']
+== play same SAME exit=0 ['Ginstr=8.47', 'Ginstr=7.20', 'Ginstr=6.93'] ['flowMB=0.00', 'flowMB=0.29', 'flowMB=0.29']
+== play add SAME exit=0 ['Ginstr=8.46', 'Ginstr=7.04', 'Ginstr=6.96'] ['flowMB=0.00', 'flowMB=0.41', 'flowMB=0.41']
+== law-philosophy same SAME exit=0 ['Ginstr=71.83', 'Ginstr=70.69', 'Ginstr=64.80'] ['flowMB=0.00', 'flowMB=4.73', 'flowMB=4.73']
+== law-philosophy add SAME exit=0 ['Ginstr=71.98', 'Ginstr=65.88', 'Ginstr=64.87'] ['flowMB=0.00', 'flowMB=5.17', 'flowMB=5.17']
+== chemistry same SAME exit=0 ['Ginstr=333.11', 'Ginstr=310.44', 'Ginstr=305.76'] ['flowMB=0.00', 'flowMB=5.85', 'flowMB=5.85']
+== chemistry add SAME exit=0 ['Ginstr=309.63', 'Ginstr=306.48', 'Ginstr=305.86'] ['flowMB=0.00', 'flowMB=5.97', 'flowMB=5.97']
+== golem-suite-slides same SAME exit=0 ['Ginstr=13.40', 'Ginstr=12.22', 'Ginstr=11.98'] ['flowMB=0.00', 'flowMB=0.25', 'flowMB=0.25']
+== golem-suite-slides add SAME exit=0 ['Ginstr=13.50', 'Ginstr=12.00', 'Ginstr=11.98'] ['flowMB=0.00', 'flowMB=0.26', 'flowMB=0.26']
+# dropped
+== dropped SAME ['exit=0', 'exit=0'] ['193.41', '183.42'] ['flowMB=0.00', 'flowMB=30.85']
+# warnings
+== warnings-loose SAME ['exit=0', 'exit=0', 'exit=0'] ['194.86', '202.82', '182.90'] ['flowMB=0.00', 'flowMB=29.01', 'flowMB=29.01']
+  codes {'G07105': 2}
+== warnings-narrow24 SAME ['exit=1', 'exit=1', 'exit=1'] ['43.79', '55.23', '31.68'] ['flowMB=0.00', 'flowMB=29.21', 'flowMB=29.21']
+  codes {'G07041': 4, 'G07042': 3, 'G08157': 1}
+== warnings-narrow18 SAME ['exit=1', 'exit=1', 'exit=1'] ['46.09', '56.33', '31.86'] ['flowMB=0.00', 'flowMB=29.68', 'flowMB=29.68']
+  codes {'G07022': 2, 'G07041': 14, 'G07042': 5, 'G08157': 1}
+# galley
+  base first exit 0 223.6G 0 0.0MB {'build/galley/layout-map.json': '528b26fb45', 'build/galley/urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf': '1fcbaa3a30'} e3b0c44298 
+  base edited, no cache exit 0 207.9G 0 0.0MB {'build/galley/layout-map.json': '95c2b22d0c', 'build/galley/urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf': 'e7621c05a6'} e3b0c44298 
+  unit first exit 0 234.9G 26 14.5MB {'build/galley/layout-map.json': '528b26fb45', 'build/galley/urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf': '1fcbaa3a30'} e3b0c44298 
+  unit again exit 0 196.2G 26 14.5MB {'build/galley/layout-map.json': '528b26fb45', 'build/galley/urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf': '1fcbaa3a30'} e3b0c44298 
+  unit edited exit 0 195.0G 30 14.7MB {'build/galley/layout-map.json': '95c2b22d0c', 'build/galley/urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf': 'e7621c05a6'} e3b0c44298 
+== galley same SAME edited SAME
+DONE

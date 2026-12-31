@@ -1,0 +1,2 @@
+S="golem-typeset:golem-typeset-test golem-driver:golem-driver-page-test golem-driver:golem-driver-pdf-test golem-driver:golem-driver-output-test golem-cli:golem-cli-test golem-layout:golem-layout-test golem-lsp:golem-lsp-test"
+sh suites33.sh $S; rm -rf edits33/suiteflow; export GOLEM_POC_FLOW_CACHE=$PWD/edits33/suiteflow GOLEM_POC_NOCARRY=1 SUF=-kept; mkdir -p $GOLEM_POC_FLOW_CACHE; echo WITHKEPT; sh suites33.sh $S; du -sh $GOLEM_POC_FLOW_CACHE; echo AGAIN;  sh suites33.sh $S

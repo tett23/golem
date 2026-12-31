@@ -1,0 +1,36 @@
+RUN golem-typeset-test 0
+All 709 tests passed (14.70s)
+RUN golem-driver-page-test 0
+All 1296 tests passed (188.08s)
+RUN golem-driver-pdf-test 0
+All 830 tests passed (149.92s)
+RUN golem-driver-output-test 0
+All 734 tests passed (45.38s)
+RUN golem-cli-test 0
+All 656 tests passed (214.13s)
+RUN golem-layout-test 1
+ root ADR 0869 I1: the items of small paragraphs are those before the change: 
+1 out of 2095 tests failed (41.86s)
+RUN golem-lsp-test 0
+All 523 tests passed (15.43s)
+SUITESDONE
+WITHKEPT
+RUN golem-typeset-test 0
+All 709 tests passed (9.40s)
+RUN golem-driver-page-test 0
+All 1296 tests passed (106.27s)
+RUN golem-driver-pdf-test 0
+All 830 tests passed (208.87s)
+RUN golem-driver-output-test 0
+All 734 tests passed (27.15s)
+RUN golem-cli-test 1
+ root_adr0662_i2_cache: multi-chapter cache writes .golem/cache/galley and matches a fresh build byte for byte after chapter edit and style change: FAIL (0.16s)
+ root ADR 0831 I5: a round tells the units composed from those taken over: FAIL (0.05s)
+2 out of 656 tests failed (184.11s)
+RUN golem-layout-test 1
+ root ADR 0869 I1: the items of small paragraphs are those before the change: 
+1 out of 2095 tests failed (35.75s)
+RUN golem-lsp-test 0
+All 523 tests passed (14.79s)
+SUITESDONE
+AGAIN

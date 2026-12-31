@@ -172,7 +172,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
   -- what is of no value of the flow: what the fonts are made of, and this golem; without the fonts nothing is kept
   identity <- case lfIdentity fonts of
     Just made | isJust (pocFlowDir <|> cacheDir) -> do
-      -- its head has the UUID the linker makes of its contents: hashing its 360 MB takes longer than what is kept saves
+      -- its head has the UUID the linker makes of its contents: the hash of its 360 MB takes 0.6 s of every build
       -- a golem that cannot be read, as in an isolated process, keeps nothing
       program <- try @IOException $ getExecutablePath >>= \exe -> (,,) <$> getFileSize exe <*> getModificationTime exe <*> withBinaryFile exe ReadMode (`BS.hGet` 65536)
       pure (either (const Nothing) (\p -> Just (hash128 (made <> TE.encodeUtf8 (T.pack (show p))))) program)
