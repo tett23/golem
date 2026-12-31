@@ -44,8 +44,8 @@ latexImportWasmTests =
           inModule <- importLatexWith importLimits beside [] "main.tex" (FileId 3) bytes
           assertEqual name (seen native) (seen inModule),
       testCase "root ADR 0883 I5: the names, the alternative texts and the files are handed over" $ do
-        let bytes = "\\newtheorem{thm}{定理}\n\\begin{document}\n\\includegraphics{a.png}\\input{b}\\begin{thm}甲\\end{thm}\n\\end{document}\n"
-            reader path = pure (if path == "b.tex" then LatexFile "\\unknown 乙" else LatexFileMissing)
+        let bytes = TE.encodeUtf8 "\\newtheorem{thm}{定理}\n\\begin{document}\n\\includegraphics{a.png}\\input{b}\\begin{thm}甲\\end{thm}\n\\end{document}\n"
+            reader path = pure (if path == "b.tex" then LatexFile (TE.encodeUtf8 "\\unknown 乙") else LatexFileMissing)
         native <- importLatex reader ["代替"] "ch/main.tex" (FileId 0) bytes
         inModule <- importLatexWith importLimits reader ["代替"] "ch/main.tex" (FileId 0) bytes
         map fst (liFiles inModule) @?= ["ch/main.tex", "ch/b.tex"]
@@ -77,7 +77,7 @@ latexImportWasmTests =
       needsWat2wasm . testCase "root ADR 0883 I2: the time is 0, there is no environment, and no file can be read or written" $ do
         code <- moduleOf (answers good) {imports = askedImports, starts = askedStart}
         (r, _) <- importLatexUsing code importLimits missing [] "main.tex" (FileId 0) "x"
-        liSource r @?= Just "本文。\n",
+        liSource r @?= Just body,
       needsWat2wasm . testCase "root ADR 0883 I3: a path out of the folder of the manuscript is outside, however a module asks for it" $
         withSystemTempDirectory "golem-latex-import" $ \dir -> do
           let folder = dir </> "book"
@@ -91,7 +91,7 @@ latexImportWasmTests =
           forM_ ([("there", 0)] <> [(p, 2) | p <- ["../secret", T.pack (dir </> "secret"), "./../secret"] <> links]) $ \(path, kind) -> do
             code <- moduleOf (asks path 1) {gives = "(if (i32.ne (local.get $kind) (i32.const " <> tshow kind <> ")) (then (unreachable)))"}
             (r, _) <- importLatexUsing code importLimits (readBeside (const Nothing) folder) [] "main.tex" (FileId 0) "x"
-            assertEqual (show (path, liDiagnostics r)) (Just "本文。\n") (liSource r),
+            assertEqual (show (path, liDiagnostics r)) (Just body) (liSource r),
       needsWat2wasm . testCase "root ADR 0883 I3, I4: a thousand files are handed over, and the next one is not" $ do
         let reader handed path = LatexFile (TE.encodeUtf8 (T.pack path)) <$ modifyIORef' handed (+ (1 :: Int))
             contents = "(if (i32.ne (local.get $kind) (select (i32.const 0) (i32.const 4) (i32.lt_u (global.get $count) (i32.const 1000)))) (then (unreachable)))"
@@ -99,7 +99,7 @@ latexImportWasmTests =
           handed <- newIORef 0
           code <- moduleOf (asks "00000" n) {gives = contents}
           (r, _) <- importLatexUsing code importLimits (reader handed) [] "main.tex" (FileId 0) "x"
-          if whole then liSource r @?= Just "本文。\n" else brokenBy "読むファイルの上限" r
+          if whole then liSource r @?= Just body else brokenBy "読むファイルの上限" r
           readIORef handed >>= (@?= min 1001 n),
       needsWat2wasm . testCase "root ADR 0883 I3, I4: no more than 16 MiB are handed over, and one path has one content" $ do
         let large = BS.replicate (4 * 1024 * 1024) 0x78
@@ -110,13 +110,13 @@ latexImportWasmTests =
         same <- moduleOf (asks "00000" 9) {pages = 1024, next = ""}
         writeIORef reads' 0
         (r', _) <- importLatexUsing same importLimits (const (LatexFile large <$ modifyIORef' reads' (+ 1))) [] "main.tex" (FileId 0) "x"
-        liSource r' @?= Just "本文。\n"
+        liSource r' @?= Just body
         readIORef reads' >>= (@?= 1),
       testGroup
         "root ADR 0883 I4: an answer that is not one of the module of golem gives no source"
         [ needsWat2wasm . testCase name $ do
             code <- moduleOf (answers answer)
-            (r, _) <- importLatexUsing code importLimits missing [] "main.tex" (FileId 0) "本文"
+            (r, _) <- importLatexUsing code importLimits missing [] "main.tex" (FileId 0) (TE.encodeUtf8 "本文")
             brokenBy why r
         | (name, answer, why) <- wrongAnswers
         ],
@@ -140,7 +140,7 @@ latexImportWasmTests =
       needsWat2wasm . testCase "root ADR 0883 I7: a module gets no memory over the limit" $ do
         code <- moduleOf (answers good) {starts = "(if (i32.ne (memory.grow (i32.const 16384)) (i32.const -1)) (then (unreachable))) (i32.const 0)"}
         (r, _) <- importLatexUsing code importLimits missing [] "main.tex" (FileId 0) "x"
-        liSource r @?= Just "本文。\n"
+        liSource r @?= Just body
     ]
   where
     fixtures = do
@@ -176,7 +176,10 @@ brokenBy why = stopsWith "G10111" ("変換の結果が正しくないので、�
 
 -- | The answer of a conversion that is right.
 good :: ByteString
-good = encodeAnswer (imported "本文。\n")
+good = encodeAnswer (imported (TE.decodeUtf8 body))
+
+body :: ByteString
+body = TE.encodeUtf8 "本文。\n"
 
 imported :: Text -> LatexImport
 imported source = LatexImport (Just (TE.encodeUtf8 source)) [] [] [("main.tex", "")] [] []
