@@ -15334,7 +15334,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 - 整形：`.emet` を `golem fmt` と同じ規則で整形する。
 - 色付け：`textDocument/semanticTokens/full` で `.emet` のトークンを返し、宣言の名前に修飾子 `declaration` を付ける（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - アウトライン：`textDocument/documentSymbol` で `.emet` の最上位の宣言の木を返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。型の別名の種類は `TypeParameter` である。Golem がファイルの末尾に足す取り込みは、含めない。
-- 名前の変更：`textDocument/rename` で `.emet` の名前を変える（[docs/adr/0170](adr/0170-emet-editor-support.md)）。その名前を使う `.emet` のすべてと、関数の名前で呼ぶ `.gm` を合わせて書き換える。
+- 名前の変更：`textDocument/rename` で `.emet` の名前を変える（[docs/adr/0170](adr/0170-emet-editor-support.md)）。その名前を使う `.emet` のすべてと、関数の名前で呼ぶ `.gm` を合わせて書き換える。新しい名前が、`.emet` の名前の規則に合わないとき、予約語のとき、同じ有効範囲の名前か `import` した側の名前と重なるとき、`.gm` から名前で呼ぶコマンドとフィルタの名前の規則に合わないときは、理由を示して書き換えない。
 - インレイヒント：`textDocument/inlayHint` で `tett23/emet` の型ヒントを中継し、種別を `Type`、ラベルと（ある場合のみ）ツールチップを返す（[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。開いている仮想ファイルの内容を優先して計算し、ネゴシエーションした位置の単位（UTF-8 または UTF-16）で範囲とヒントの列位置を変換する。末尾に注入した prelude 行の範囲外にあるヒントは除外し、非 `.emet` 文書、未登録の URI、および構文エラーなどの失敗時には空配列を返す。
 
 `.emet` の色付けは、`.gm` と同じく、要求の時点のエディタの内容から別のスレッドで作り、改行をまたぐトークンを行ごとに分ける。

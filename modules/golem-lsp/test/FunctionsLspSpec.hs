@@ -410,6 +410,18 @@ renameTests =
         withTwoFiles $ \ws use _ -> do
           edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "local cost" 7) "price"
           nub (map (locPath . fst) edits) @?= ["fn/use.emet"],
+      testCase "root ADR 0170: a new name that meets another, a name not of .gm for a command, a reserved word: an error in words" $
+        withTwoFiles $ \ws use dep -> do
+          let refused path text needle k new = either renameMessage (const "") <$> renameAtIO ws Nothing Nothing path (offsetIn text needle k) new
+          -- E02108 of root ADR 0160: the file that imports it has the name, whether or not it uses the function
+          used <- refused "fn/dep.emet" dep "base ::" 0 "cost"
+          assertBool (show used) ("(E02104)" `T.isInfixOf` used && not ("Embed" `T.isInfixOf` used))
+          refused "fn/dep.emet" dep "spare ::" 0 "cost" >>= (@?= "同じ有効範囲の名前と重なります: cost")
+          -- and the names of its other import
+          refused "fn/dep.emet" dep "spare ::" 0 "third" >>= (@?= "同じ有効範囲の名前と重なります: third")
+          refused "fn/use.emet" use "rule ::" 0 "ruleTwo" >>= (@?= ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: ruleTwo")
+          keyword <- refused "fn/use.emet" use "local cost" 7 "case"
+          keyword @?= "`case` is a reserved keyword",
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"

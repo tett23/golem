@@ -69,12 +69,14 @@ import Data.Foldable (asum)
 import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Ord (Down (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet.Embed
   ( EmbedDiagnostic (..),
+    EmbedError (..),
     EmbedExportKind (..),
     EmbedIdeCompletion (..),
     EmbedIdeDocSymbol (..),
@@ -1268,6 +1270,10 @@ exportsAt files path line col prog =
 data EmetRenameError
   = RenameNotAName
   | RenameFailed !Text
+  | -- | the new name gives the project an error of .emet that it did not have
+    RenameTaken !Text
+  | -- | a function that .gm calls by its name, and the new name is no name of a command of .gm
+    RenameNotCommand !Text
   deriving stock (Eq, Show)
 
 data RenameTargetIO = RenameTargetIO
@@ -1337,6 +1343,8 @@ renameMessage = \case
   EmetRename e -> case e of
     RenameNotAName -> "関数、型、コンストラクタ、局所の名前の上で名前を変更してください"
     RenameFailed msg -> msg
+    RenameTaken n -> "同じ有効範囲の名前と重なります: " <> n
+    RenameNotCommand n -> ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: " <> n
   NotAVariable -> "変数の上で名前を変更してください"
   NotASetVariable n -> "@set の変数ではないので、名前を変えられません: " <> n
   ReservedVariable n -> "予約語は @set の変数の名前に使えません: " <> n
@@ -1507,23 +1515,42 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
                       name
                       ( \new -> do
                           exports <- maybe (pure []) (exportsAt files path line col) (lastProgramOf ws)
-                          rnRes <- ideRename files path line col new
-                          pure $ case rnRes of
-                            Left err -> Left (EmetRename (RenameFailed (T.pack (show err))))
-                            Right editsMap ->
-                              let emetEdits =
-                                    [ (l, eiteNewText ed)
-                                    | (fp, eds) <- Map.toList editsMap,
-                                      ed <- eds,
-                                      Just l <- [emetRangeToLocation files fp (eiteRange ed)]
-                                    ]
-                               in Right (emetEdits <> [(l, new) | new /= name, l <- concatMap (gmNames name) exports])
+                          if any (unwritable name new) exports
+                            then pure (Left (EmetRename (RenameNotCommand new)))
+                            else
+                              ideRename files path line col new >>= \case
+                                Left err -> pure (Left (EmetRename (RenameFailed (failureText err))))
+                                Right editsMap -> do
+                                  let emetEdits =
+                                        [ (l, eiteNewText ed)
+                                        | (fp, eds) <- Map.toList editsMap,
+                                          ed <- eds,
+                                          Just l <- [emetRangeToLocation files fp (eiteRange ed)]
+                                        ]
+                                  taken <- if new == name then pure False else addsErrors files emetEdits
+                                  pure $
+                                    if taken || any (sameCommand new) exports
+                                      then Left (EmetRename (RenameTaken new))
+                                      else Right (emetEdits <> [(l, new) | new /= name, l <- concatMap (gmNames name) exports])
                       )
                   )
         _ -> pure (Left (EmetRename RenameNotAName))
   where
     -- a function whose name .gm writes: not one with a name of its own in a string
     named name e = exFunction e == name && exName e == name
+    unwritable name new e = named name e && exKind e /= KindFn && isCommandName name && not (isCommandName new)
+    isCommandName t = case T.uncons t of
+      Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
+      Nothing -> False
+    -- two functions of a kind and a name are an error of the declarations, not of emet (E06106)
+    sameCommand new e =
+      exFunction e == exName e
+        && new /= exName e
+        && or [exKind o == exKind e && exName o == new | Just prog <- [lastProgramOf ws], o <- Map.findWithDefault [] (exPath e) (programExports prog)]
+    failureText = \case
+      EmbedCallFailed _ ds@(_ : _) -> T.intercalate "\n" (map edMessage ds)
+      EmbedCallFailed msg [] -> msg
+      err -> T.pack (show err)
     gmNames name e
       | not (named name e) = []
       | otherwise = case exKind e of
@@ -1556,6 +1583,21 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
             | BS.null rest || maybe False (isNameByte . fst) (BS.uncons after) = Nothing
             | otherwise = Just (Location p (s + BS.length pre + 1) (s + BS.length pre + BS.length needle))
       found
+
+{- | Whether edits give the .emet of a project errors that they did not have:
+the names that a file imports may meet the new name even if the file does not
+write it (E02108 of docs/adr/0160).
+-}
+addsErrors :: Map.Map FilePath Text -> [(Location, Text)] -> IO Bool
+addsErrors files edits = do
+  before <- errorCounts files
+  after <- errorCounts (Map.mapWithKey edited files)
+  pure (not (Map.null (Map.differenceWith (\a b -> if a > b then Just a else Nothing) after before)))
+  where
+    errorCounts texts = either (const Map.empty) counts <$> ideLint texts
+    counts ds = Map.fromListWith (+) [(edCode d, 1 :: Int) | d <- ds, edSeverity d == "Error"]
+    edited path text = TE.decodeUtf8Lenient (foldl' replace (TE.encodeUtf8 text) (sortOn (Down . locStart . fst) [x | x <- edits, locPath (fst x) == path]))
+    replace bytes (Location _ s e, new) = BS.take s bytes <> TE.encodeUtf8 new <> BS.drop e bytes
 
 -- | The program of the last evaluation that checked the functions (docs/adr/0170).
 lastProgramOf :: Workspace -> Maybe EmbedProgram
