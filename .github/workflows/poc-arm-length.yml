@@ -11,12 +11,12 @@ env:
 jobs:
   suite:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         # ci: from the dist-newstyle of main, as cache-dist builds; the others build from nothing
-        variant: [ci, clean, lint, no-pragma, no-cse-only, no-full-laziness-only]
+        variant: [no-float-in, no-exitification, layout-lint, libs-lint]
     name: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,15 +63,34 @@ jobs:
             no-pragma) sed -i 's/^{-# OPTIONS_GHC -fno-cse -fno-full-laziness #-}$//' "$F" ;;
             no-cse-only) sed -i 's/-fno-cse -fno-full-laziness/-fno-cse/' "$F" ;;
             no-full-laziness-only) sed -i 's/-fno-cse -fno-full-laziness/-fno-full-laziness/' "$F" ;;
+            no-float-in) sed -i 's/-fno-cse -fno-full-laziness/-fno-cse -fno-full-laziness -fno-float-in/' "$F" ;;
+            no-exitification) sed -i 's/-fno-cse -fno-full-laziness/-fno-cse -fno-full-laziness -fno-exitification/' "$F" ;;
+            layout-lint) for f in $(grep -l 'fno-full-laziness -fno-cse' modules/golem-layout/test/*.hs); do sed -i '1i {-# OPTIONS_GHC -dcore-lint -Wwarn #-}' "$f"; echo "$f"; done ;;
+            libs-lint) printf 'program-options\n  ghc-options: -dcore-lint\n' >> cabal.project.local ;;
             lint) sed -i '1i {-# OPTIONS_GHC -dcore-lint -dstg-lint -dcmm-lint -dasm-lint #-}' "$F" ;;
           esac
           # the dumps change no code
           sed -i '1i {-# OPTIONS_GHC -ddump-to-file -dumpdir /tmp/dumps/ -ddump-simpl -ddump-stg-final -ddump-cmm -ddump-asm -dsuppress-coercions -dsuppress-type-applications -dsuppress-module-prefixes #-}' "$F"
           mkdir -p /tmp/dumps /tmp/out
           head -5 "$F"
-      - shell: bash
+      - if: endsWith(matrix.variant, '-lint')
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          case $VARIANT in
+            layout-lint) cabal build --keep-going $(grep -E '^test-suite' modules/golem-layout/golem-layout.cabal | sed 's/test-suite */golem-layout:test:/') ;;
+            libs-lint) scripts/fetch-wasmtime.sh; cabal build --keep-going all:libs ;;
+          esac > /tmp/out/lint.log 2>&1 || echo "cabal exit $?"
+          grep -c Compiling /tmp/out/lint.log || :
+          grep -E -A12 'Lint errors|rror:' /tmp/out/lint.log | head -150 || :
+          echo "RESULT lint errors: $(grep -c 'Lint errors' /tmp/out/lint.log)"
+          tail -40 /tmp/out/lint.log
+      - if: ${{ !endsWith(matrix.variant, '-lint') }}
+        shell: bash
         run: cabal build golem-markdown:test:golem-markdown-test 2>&1 | tee /tmp/out/build.log
       - name: Run
+        if: ${{ !endsWith(matrix.variant, '-lint') }}
         run: |
           B=$(cabal list-bin -v0 golem-markdown:test:golem-markdown-test)
           cp "$B" /tmp/out/golem-markdown-test
