@@ -1,6 +1,6 @@
 # ADR 0882: ページへ流す並びを、リストの代わりに `Seq` に溜める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

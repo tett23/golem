@@ -311,6 +311,7 @@ C の関数に組み込みの命令を書く形なら使える。
 load average が 32 から 43 のときは、13.85 秒と 15.50 秒が、10.46 秒と 10.66 秒になった（各 2 回）。
 マニュアル、『蟹工船』、『数理論理学』の出力は、バイト単位で一致した。
 最大 RSS は、`Seq` に変えると増える場合がある。
+三つとも採択した（[root ADR 0880](../adr/0880-write-the-source-map-in-parallel.md)、[root ADR 0881](../adr/0881-write-the-pdf-once-with-a-source-map.md)、[root ADR 0882](../adr/0882-accumulate-the-flow-in-a-sequence.md)）。
 生データは、[枝 `poc/export-parallel` の `poc-results/export-parallel/`](https://github.com/tett23/golem/tree/d7e3f1a1cc1ce615ded96facfc56cd3a3106bd73/poc-results/export-parallel) にある。
 
 ## 限界

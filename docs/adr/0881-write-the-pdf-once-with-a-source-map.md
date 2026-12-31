@@ -1,6 +1,6 @@
 # ADR 0881: 対応表を付けるビルドで、PDF を一度だけ直列化する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
