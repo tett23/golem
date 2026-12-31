@@ -7,7 +7,7 @@ What it reads (no TeX macro expansion, no packages besides those below):
   @\\path@, @\\clip@, @\\node@, @\\coordinate@, @\\matrix@,
   @\\useasboundingbox@, @\\foreach@ (with @count@, @evaluate@ and
   @remember@), @\\begin{scope}[...]@, @\\tikzset@, @\\tikzstyle@,
-  @\\usetikzlibrary@ (accepted, everything here is built in);
+  @\\pgfmathsetmacro@, @\\pgfmathparse@, @\\usetikzlibrary@ (accepted, everything here is built in);
 * path operations: @--@, @-|@, @|-@, @to[...]@ (bend left/right, in, out,
   looseness, min and max distance, loops: @loop above@ and the others,
   a target @()@ that is the start), @edge@, @..controls .. and ..@, @rectangle@, @circle@,
@@ -74,6 +74,7 @@ import Golem.Tikz.Label
 import Golem.Tikz.Math (atan2D, piD, sqrtD)
 import Golem.Tikz.Plot (AxisPiece (..), Direction (..), axisSource, notPositive)
 import Golem.Tikz.Text
+import Numeric (showFFloat)
 
 type Color = TikzColor
 
@@ -1046,6 +1047,19 @@ runRecover env place st t0 = case T.stripStart t0 of
                     let (e2, st2) = runRecover env place st (dropSemicolon r3)
                      in (toDiag sp why : e2, st2)
                   Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}, stDefined = style : stDefined st} (dropSemicolon r3)
+    | Just found <- namedValueOf t ->
+        case found of
+          Left why -> ([toDiag sp why], st)
+          Right named ->
+            let after = dropSemicolon (nvAfter named)
+             in case evalNumber Map.empty (nvExpr named) of
+                  Left why ->
+                    let (e2, st2) = runRecover env place st after
+                     in (toDiag sp why : e2, st2)
+                  Right v ->
+                    let src = replaceIn [(nvName named, decimal v)] after
+                        back = max 1 . sameLine src after
+                     in runRecover env (Places (plError place . back) (plDefinition place . back)) st src
     | Just _ <- T.stripPrefix "\\usetikzlibrary" t ->
         let (_, rest) = statement t
             (e2, st2) = runRecover env place st rest
@@ -1235,10 +1249,46 @@ loopOpts = fromMaybe "" . loOpts
 loopNames :: Loop -> [Text]
 loopNames loop = map T.strip (T.splitOn "/" (T.strip (loVars loop)))
 
-{- | The values of an outer loop put in a text. An inner loop that declares
-the name of one keeps it: there the value is only in what is read before the
-name has its own, its list, the first value of @remember@ and the expression
-of @using@ (root ADR 0885).
+{- | A command that gives the value of an expression a name (root ADR 0642):
+@\\pgfmathsetmacro@ that of its first argument, and @\\pgfmathparse@
+@\\pgfmathresult@.
+-}
+data NamedValue = NamedValue
+  { -- | the command as it is written, up to the expression
+    nvHead :: !Text,
+    nvName :: !Text,
+    nvExpr :: !Text,
+    nvAfter :: !Text
+  }
+
+-- | A number as a node can have it in its text, without an exponent.
+decimal :: Double -> Text
+decimal v = if T.any (== 'e') (showNum v) then T.pack (showFFloat Nothing v "") else showNum v
+
+-- | The command that a text starts with, 'Nothing' when it is another one.
+namedValueOf :: Text -> Maybe (Either Text NamedValue)
+namedValueOf t
+  | Just rest <- after "\\pgfmathsetmacro" = Just $ do
+      let r0 = T.stripStart rest
+      (name, r1) <- if "{" `T.isPrefixOf` r0 then first T.strip <$> braced r0 else pure (T.splitAt (1 + T.length (T.takeWhile isLetter (T.drop 1 r0))) r0)
+      unless (isName name) (Left ("\\pgfmathsetmacro は \\pgfmathsetmacro{\\名前}{式} と書きます: " <> T.take 30 r0))
+      valued name (T.stripStart r1)
+  | Just rest <- after "\\pgfmathparse" = Just (valued "\\pgfmathresult" (T.stripStart rest))
+  | otherwise = Nothing
+  where
+    after name = case T.stripPrefix name t of
+      Just rest | not (T.any isLetter (T.take 1 rest)) -> Just rest
+      _ -> Nothing
+    valued name r = uncurry (NamedValue (T.dropEnd (T.length r) t) name) <$> braced r
+    isName n = T.take 1 n == "\\" && T.length n > 1 && T.all isLetter (T.drop 1 n)
+    isLetter c = isAsciiLower c || isAsciiUpper c
+
+{- | The values of names put in a text: those of the variables of a loop, or
+one of a command. An inner loop that declares a name keeps it: there the
+value is only in what is read before the name has its own, its list, the
+first value of @remember@ and the expression of @using@ (root ADR 0885). A
+command in the text that gives the name another value does so up to the end
+of its environment or of its loop.
 -}
 replaceIn :: [(Text, Text)] -> Text -> Text
 replaceIn [] = id
@@ -1248,6 +1298,12 @@ replaceIn vs = go []
       (a, b)
         | T.null b -> done (a : seen)
         | Just (Right loop) <- loopOf <$> T.stripPrefix "\\foreach" b -> done (a : seen) <> loopText (inLoop loop) <> go [] (loAfter loop)
+        | Just rest <- T.stripPrefix "\\begin{" b,
+          (name, r1) <- T.breakOn "}" rest,
+          (body, after) <- environment name (T.drop 1 r1) ->
+            done (a : seen) <> "\\begin{" <> name <> "}" <> replaceIn vs body <> "\\end{" <> name <> "}" <> go [] after
+        | Just (Right named) <- namedValueOf b ->
+            done (a : seen) <> nvHead named <> "{" <> substAll vs (nvExpr named) <> "}" <> replaceIn (filter ((/= nvName named) . fst) vs) (nvAfter named)
         | otherwise -> go (T.take 2 b : a : seen) (T.drop 2 b)
     done = substAll vs . T.concat . reverse
     inLoop loop =

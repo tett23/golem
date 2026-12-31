@@ -1104,6 +1104,41 @@ scopedDefinitions =
         -- the last one is the one, also after the options of the picture
         widths ("\\begin{scope}[thin] \\tikzset{line width=3pt} \\tikzset{line width=2pt} " <> line <> "\\end{scope}") @?= Right [2]
         codes ("\\foreach \\x in {1} { \\tikzset{thick} \\clip (0,0) circle (1); }" <> line) @?= ["G08823"],
+      testCase "root ADR 0642: pgfmathsetmacro names the value of an expression" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line x = "\\draw (0,0) -- (" <> x <> ",1);"
+        same ("\\pgfmathsetmacro{\\a}{2*sqrt(4)} " <> line "\\a") (line "4")
+        same ("\\pgfmathsetmacro\\a{1+1}\n" <> line "\\a") (line "2")
+        same ("\\pgfmathsetmacro{\\a}{2}; \\pgfmathsetmacro{\\b}{\\a^2} " <> line "\\b+\\a") (line "6")
+        same "\\pgfmathsetmacro{\\w}{3} \\tikzset{edge/.style={line width=\\w pt}} \\draw[edge] (0,0) -- (\\w cm,1);" "\\draw[line width=3pt] (0,0) -- (3,1);"
+        same "\\pgfmathsetmacro{\\n}{1+2} \\node (n\\n) {\\n}; \\draw (n3) -- (2,2);" "\\node (a) {3}; \\draw (a) -- (2,2);"
+        same ("\\pgfmathsetmacro{\\m}{3} \\foreach \\x in {1,...,\\m} { \\pgfmathsetmacro{\\y}{\\x*\\m} " <> line "\\y" <> " }") (line "3" <> line "6" <> line "9")
+        same "\\pgfmathsetmacro{\\m}{3} \\begin{axis}[xmin=0, xmax=\\m]\\addplot {\\m*x};\\end{axis}" "\\begin{axis}[xmin=0, xmax=3]\\addplot {3*x};\\end{axis}"
+        same "\\pgfmathsetmacro{\\s}{1/100} \\node {\\s};" "\\node {0.01};"
+        -- pgfmathparse gives its value to pgfmathresult
+        same ("\\pgfmathparse{2+1} " <> line "\\pgfmathresult") (line "3")
+        same ("\\pgfmathparse{2+1} \\pgfmathsetmacro{\\a}{\\pgfmathresult*2} \\pgfmathparse{1} " <> line "\\a+\\pgfmathresult") (line "7"),
+      testCase "root ADR 0885 I2: the value of pgfmathsetmacro applies from there to the end of its scope" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line x = "\\draw (0,0) -- (" <> x <> ",1);"
+            set n v = "\\pgfmathsetmacro{" <> n <> "}{" <> v <> "} "
+        same (set "\\a" "1" <> line "\\a" <> set "\\a" "\\a+1" <> line "\\a") (line "1" <> line "2")
+        same (set "\\a" "1" <> "\\begin{scope}[yshift=\\a cm] " <> set "\\a" "2" <> line "\\a" <> "\\end{scope} " <> line "\\a") ("\\begin{scope}[yshift=1cm] " <> line "2" <> "\\end{scope} " <> line "1")
+        same (set "\\a" "1" <> "\\foreach \\x in {5,6} { " <> line "\\a" <> set "\\a" "\\x" <> line "\\a" <> "} " <> line "\\a") (T.concat (map line ["1", "5", "1", "6", "1"]))
+        -- a loop has its own names, and a value of the name of its variable is the later one
+        same (set "\\x" "9" <> "\\foreach \\x in {1,2} { " <> line "\\x" <> "} " <> line "\\x") (T.concat (map line ["1", "2", "9"]))
+        same ("\\foreach \\x in {1,2} { " <> line "\\x" <> set "\\x" "\\x*3" <> line "\\x" <> "}") (T.concat (map line ["1", "3", "2", "6"]))
+        -- out of its scope the name is not known, and the error is on its line
+        codes ("\\foreach \\x in {1} { " <> set "\\a" "\\x" <> "} " <> line "\\a") @?= ["G08810"]
+        codes (line "\\a" <> set "\\a" "1") @?= ["G08810"]
+        either (map tdSpan) (const []) (compile "\\pgfmathsetmacro{\\long}{1}\n\\draw (0,0) -- (\\long,\\long);\n\\begin{scope}\n\\draw[bad] (0,0) -- (1,0);\n\\end{scope}\n\\draw[bad] (\\long,0) -- (1,0);") @?= [SrcSpan (FileId 0) 71 97, SrcSpan (FileId 0) 110 140],
+      testCase "root ADR 0642: a pgfmathsetmacro that is not read is an error" $ do
+        codes "\\pgfmathsetmacro{\\a}{1/0}" @?= ["G08816"]
+        codes "\\pgfmathsetmacro{\\a}{b} \\draw (0,0) -- (1,0);" @?= ["G08810"]
+        codes "\\pgfmathsetmacro{a}{1}" @?= ["G08810"]
+        codes "\\pgfmathsetmacro{\\a}" @?= ["G08810"]
+        codes "\\pgfmathparse 1" @?= ["G08810"]
+        codes "\\pgfmathsetlength{\\a}{1};" @?= ["G08811"],
       testCase "root ADR 0885: an option of tikzset that does not apply is an error" $ do
         codes "\\tikzset{badkey=1} \\draw (0,0) -- (1,0);" @?= ["G08812"]
         codes "\\tikzset{line width=no}" @?= ["G08810"]

@@ -15732,7 +15732,7 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 
 | 対象 | 受け付ける構文 |
 | --- | --- |
-| 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle`、`scope` 環境、列挙した有限の値に対する `\foreach` |
+| 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle \pgfmathsetmacro \pgfmathparse`、`scope` 環境、列挙した有限の値に対する `\foreach` |
 | 座標 | 直交座標、極座標、名前とアンカー、相対座標 `+` と `++`、calc の加減算と内分 |
 | パス | 線分、水平と垂直の折れ線、`to edge controls rectangle circle ellipse arc grid plot cycle` |
 | 色と線 | `draw`、`fill`、`color`、`line width`、`ultra thin`、`very thin`、`thin`、`semithick`、`thick`、`very thick`、`ultra thick`、`line cap`、`line join`、`rounded corners`、`sharp corners`、`double`、`double=<スウォッチ名>`、`double distance=<長さ>`、`double equal sign distance`、`preaction`、`clip`、`use as bounding box`、色名 |
@@ -15943,6 +15943,7 @@ TikZ の図の中に書いた定義は、書いた所を囲む範囲の中だけ
 | `\tikzset`、`\tikzstyle` | 書いた所から、囲む `\foreach` の一回、`scope`、`axis`、図のうち、最も内側のものの終わりまで |
 | `scope` などの環境の引数のスタイル | その環境 |
 | 文の引数のスタイル | その文 |
+| `\pgfmathsetmacro` の名前、`\pgfmathparse` の `\pgfmathresult` | `\tikzset` と同じ |
 | `\foreach` の変数、`count`、`evaluate`、`remember` の名前 | その一回。内側が同じ名前を宣言すれば、内側の本体では内側の値 |
 | `remember` の値 | 同じループの次の一回 |
 | ノードと座標の名前 | 図の終わりまで。`scope` と `\foreach` の外でも使える |
@@ -15952,6 +15953,21 @@ TikZ の図の中に書いた定義は、書いた所を囲む範囲の中だけ
 `\tikzset{line width=3pt}` は、書いた所から同じ範囲の終わりまで、`scope` の引数に書いたのと同じように適用される。
 `scope` に書けない引数と `clip` は、G08812 とする。
 `axis` の中に書いた引数は、同じ `axis` の `\addplot` には適用されない。
+
+`\pgfmathsetmacro{\名前}{式}` は、式の値に名前を付ける。
+`\pgfmathparse{式}` は、式の値を `\pgfmathresult` にする。
+名前は、後の文の座標、引数、ノードの字、ほかの式で、単位の無い数になる。
+同じ名前にもう一度値を付けると、そこから後は新しい値になる。
+スタイルの定義の中の名前は、スタイルを使う所ではなく、定義を書いた所の値になる。
+`axis` の中で付けた名前は、同じ `axis` の `\addplot` では使えないので、`axis` の前で付ける。
+名前と式の書き方の誤りは G08810、計算できない値は G08816 とする。
+次の図は、右の端が 4cm の線と 6cm の線になる。
+
+```tex
+\pgfmathsetmacro{\w}{2*sqrt(4)}
+\draw (0,0) -- (\w,0);
+\draw (0,1) -- (\w+2,1);
+```
 
 `\foreach` の各回は、ループの前と同じスタイルで始まる。
 次の図では、ループの中の線は 3pt になり、ループの後の線は 1pt になる。
