@@ -1,6 +1,6 @@
 # ADR 0872: 本の全体の評価を待たずに、開いているシートの PDF を返す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
