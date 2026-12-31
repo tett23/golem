@@ -9,6 +9,7 @@ module Golem.Markdown.Import
   )
 where
 
+import Control.Monad (when)
 import Data.ByteString qualified as BS
 import Data.Char (intToDigit, isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (rights)
@@ -187,7 +188,7 @@ paragraphChunk :: Env -> Bool -> [Inline] -> M Chunk
 paragraphChunk env figures = \case
   [Image o dest _ desc] | figures -> do
     let alt = altText desc
-    if T.null alt then warn env "G10101" o "図の代替文が指定されていません（空の alt を出力しました）" else pure ()
+    when (T.null alt) $ warn env "G10101" o "図の代替文が指定されていません（空の alt を出力しました）"
     pure (Chunk False ["@figure " <> argument dest <> " alt=" <> quoted alt])
   is -> do
     ps <- renderInlines env Body is

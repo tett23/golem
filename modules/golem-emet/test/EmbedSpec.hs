@@ -330,9 +330,9 @@ embedTests =
                   "forms s = [Ref (swap RefNumberFull) s, Ref (swap RefNumberBare) s, Ref (swap RefNumber) s]"
                 ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
-          raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig "forms" [ArgString "a"]
+          (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig "forms" [ArgString "a"]
           case raw of
-            Right (val, _, _) -> fmap kinds (decodeInlinesValue emptyCarried zeroSpan val) @?= Right [(D.RefNumberBare, "a"), (D.RefNumberFull, "a"), (D.RefNumber, "a")]
+            Right (val, _) -> fmap kinds (decodeInlinesValue emptyCarried zeroSpan val) @?= Right [(D.RefNumberBare, "a"), (D.RefNumberFull, "a"), (D.RefNumber, "a")]
             Left err -> assertFailure ("call forms failed: " <> show err),
       testCase "root ADR 0739 I1: Emet style constructors map only to style-ref without raw layout data" $ do
         let src =
