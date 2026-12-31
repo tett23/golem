@@ -399,7 +399,7 @@ checkExport :: PublicTypes -> Embed.EmbedExport -> Maybe EmbedExportKind -> Eith
 checkExport types ex kind = do
   checkName
   case kind of
-    Just ExportFilter -> filterIs (\t -> isBody t) "Blocks"
+    Just ExportFilter -> filterIs isBody "Blocks"
     Just ExportBook -> filterIs (maybe False isBody . listElement) "List Blocks"
     Just ExportInline -> do
       resultIs "Inlines" (isProse result)

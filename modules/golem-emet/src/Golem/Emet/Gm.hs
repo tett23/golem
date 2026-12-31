@@ -493,8 +493,8 @@ loadEmbedProgram source roots = do
       declarationDiags =
         [ diagnostic code Error (mkSpan fid from to) message
         | (root, entry, resolvedList, exprList) <- entriesAndExports,
-          Just (Just (fid, _, txt)) <- [Map.lookup root cache],
           let exports = sortOn (Embed.exDeclarationLine . fst) ([(reExport r, Just r) | r <- resolvedList] <> [(ex, Nothing) | ex <- exprList]),
+          Just (Just (fid, _, txt)) <- [Map.lookup root cache],
           (code, (from, to), message) <- declarationErrors (publicTypes (entryDataTypes entry)) txt exports <> misplacedAnnotations txt
         ]
   ds <- (<> declarationDiags <> nameDiags <> commandDiags <> unusedFileInfos) <$> diags

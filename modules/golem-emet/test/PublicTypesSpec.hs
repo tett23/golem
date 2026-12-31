@@ -88,7 +88,7 @@ publicTypesTests =
         run listed "points(Flat())" @?= Right (VNat 0),
       testCase "root ADR 0583 A1: a constructor is passed to a command" $ do
         prog <- program [("f.emet", "pub data Grade = Plainly | Rated Nat\n@inline\npub show :: Grade -> Inlines\nshow g = case g of {\n  Plainly -> inline::text \"plain\"\n  Rated n -> inline::text (String.fromNat n)\n}\n")]
-        let grade name fields = VPublicAdt "f.emet#Grade" [] ("f.emet#Grade\t" <> name) fields
+        let grade name = VPublicAdt "f.emet#Grade" [] ("f.emet#Grade\t" <> name)
             shown v = plain <$> ifCall (fnInline (namespaces prog Map.! "f.emet") Map.! "show") [v] [] (mkSpan (FileId 3) 0 1)
         shown (grade "Rated" [VNat 7]) @?= Right ["7"]
         shown (grade "Plainly" []) @?= Right ["plain"],
