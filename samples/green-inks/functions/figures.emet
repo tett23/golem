@@ -58,13 +58,13 @@ percentAt 10 = 5
 percentAt n = 100 - 10 * n
 
 stepHead :: Int -> List DrawingItem
-stepHead n = centred 8 (38 + 34 * r n + 17) 8 (percentAt n)
+stepHead n = centred 8 (34 + 34 * r n + 17) 8 (percentAt n)
 
 stepRow :: Int -> List DrawingItem
 stepRow row = centred 11 14 (30 + 37 * r (row - 1) + 12) row ++ List.map (stepCell row) (List.range 0 10)
 
 stepCell :: Int -> Int -> DrawingItem
-stepCell row n = fill (tint (base row) (percentAt n)) (rect (38 + 34 * r n) (30 + 37 * r (row - 1)) 34 33)
+stepCell row n = fill (tint (base row) (percentAt n)) (rect (34 + 34 * r n) (30 + 37 * r (row - 1)) 34 33)
 
 -- 4. グラデーション。帯の下に、同じ濃度の段を並べて比べる。
 @block

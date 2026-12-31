@@ -11,7 +11,7 @@ greenInksFiguresTests =
   describe "samples/green-inks/figures" [
     describe "every figure" [
       same "is 408 by 330 pt" [] (failing sized),
-      same "stays in its frame" [] (failing fitsUnlessSteps),
+      same "stays in its frame" [] (failing fits),
       same "has closed fills" [] (failing sound)
     ],
     describe "clock" [
@@ -115,10 +115,6 @@ failing check = List.concatMap (failure check) figures
 
 failure :: (Drawing -> Bool) -> (String, String -> Drawing) -> List String
 failure check (name, draw) = check (draw name) ? [] : [name]
-
--- steps is left out, because its last column ends 4 pt beyond the frame.
-fitsUnlessSteps :: Drawing -> Bool
-fitsUnlessSteps (Drawing w h name xs) = name == "steps" || fits (Drawing w h name xs)
 
 sized :: Drawing -> Bool
 sized (Drawing w h alt _) = w == 408 && h == 330 && alt /= ""
