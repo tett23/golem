@@ -16,11 +16,13 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Markdown
+                    Golem.Markdown.Command
                     Golem.Markdown.Convert
                     Golem.Markdown.Entities
                     Golem.Markdown.Generated
                     Golem.Markdown.Import
                     Golem.Markdown.Inline
+                    Golem.Markdown.LaTeX.Exchange
                     Golem.Markdown.LaTeX.Generated
                     Golem.Markdown.LaTeX.Syntax
                     Golem.Markdown.Math
