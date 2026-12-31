@@ -1,6 +1,6 @@
 # ADR 0866: 組んだ単位をビルドの間に残さない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 
