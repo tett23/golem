@@ -1,0 +1,63 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/emet-book/cover/case/functions/emblem.emet"
+
+emetBookEmblemTests :: TestTree
+emetBookEmblemTests =
+  describe "samples/emet-book/cover/case/emblem" [
+    drawn "it is on the front cover" [] pointsOff spreadOf,
+    fitsFrame spreadOf,
+    drawn "the circles do not touch" [] touches spreadOf,
+    noItem "every circle is a closed outline with a fill" notDisc spreadOf,
+    drawn "indigo and teal" [:night, :teal] inksOf spreadOf,
+    drawn "the top of the λ is one stroke, and its foot is two" (List.range 1 2) topAndFoot spreadOf
+  ]
+
+-- The front cover is from 554.2 to 1070.1.
+offFront :: (Rat, Rat) -> Bool
+offFront (x, _) = x < 554.2 || x > 1070.1
+
+pairs :: List a -> List (a, a)
+pairs [] = []
+pairs (x : rest) = List.map (both x) rest ++ pairs rest
+
+both :: a -> b -> (a, b)
+both x y = (x, y)
+
+-- The radius of a circle is 4.2.
+touching :: ((Rat, Rat), (Rat, Rat)) -> Bool
+touching (p, q) = distance2 p q <= square 8.4
+
+notDisc :: DrawingItem -> Bool
+notDisc item = not (isFilled item && closed item)
+
+-- The number of runs of neighbours, 14 apart, in the row at y.
+runsAt :: List DrawingItem -> Rat -> Int
+runsAt items y = 1 + count wide (gaps (List.sort (List.map Tuple.fst (List.select (inRow y) (List.map middleOf items)))))
+
+inRow :: Rat -> (Rat, Rat) -> Bool
+inRow y (_, b) = near 7 y b
+
+gaps :: List Rat -> List Rat
+gaps xs = List.zipWith Ratio.sub (List.drop 1 xs) xs
+
+wide :: Rat -> Bool
+wide gap = gap > 14
+
+spreadOf :: Unit -> Drawing
+spreadOf () = spread
+
+allPoints :: Drawing -> List (Rat, Rat)
+allPoints d = List.concatMap pointsOf (itemsOf d)
+
+pointsOff :: Drawing -> List (Rat, Rat)
+pointsOff d = List.select offFront (allPoints d)
+
+touches :: Drawing -> List ((Rat, Rat), (Rat, Rat))
+touches d = List.select touching (pairs (List.map middleOf (itemsOf d)))
+
+topAndFoot :: Drawing -> List Int
+topAndFoot d = List.map (runsAt (itemsOf d)) [171, 339]

@@ -1,0 +1,89 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop::Exhaustive
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/emet-book/functions/door.emet"
+
+emetBookDoorTests :: TestTree
+emetBookDoorTests =
+  describe "samples/emet-book/door" [
+    describe "art" [
+      exhaustiveDepth 1 "each cell of 14 columns and 12 rows has a mark that stays in it" [[0, 1, 16]] cellsFilled,
+      it "each of the 16 chapters has marks of its own" allDiffer,
+      exhaustiveDepth 1 "only the four swatches that chapter 13 names" [[1, 8, 13, 16]] fourSwatches,
+      noItem "every filled outline is closed" openFill (later art 13),
+      fitsFrame (later art 13),
+      drawn "the alternative text names the chapter" True (altStarts "第13章の扉の図。") (later art 13)
+    ],
+    describe "part" [
+      exhaustiveDepth 1 "as many thick rings as the number of the part, from the inside" [[0, 1, 2, 3, 4, 7]] thickRings,
+      exhaustiveDepth 1 "the rings have one centre" [[4]] concentric,
+      exhaustiveDepth 1 "the arrows go around on the rings" [[1, 2, 3, 4]] arrowsOnRings,
+      drawn "the rings fit the frame" [] outside onlyRings,
+      drawn "the alternative text names the part" True (altStarts "第4部の扉の図。") (later part 4)
+    ]
+  ]
+
+cellsFilled :: Int -> <Fail, Rand, Trace> Unit
+cellsFilled chapter = shouldBe (List.nub (List.concatMap cellsOf (itemsOf (art chapter)))) (List.range 0 167)
+
+cellsOf :: DrawingItem -> List Int
+cellsOf item = List.nub (List.map cellAt (pointsOf item))
+
+cellAt :: (Rat, Rat) -> Int
+cellAt (x, y) = Ratio.floor (y / 25) * 14 + Ratio.floor (x / 25)
+
+-- The marks without their places: the number of segments and the ink.
+kinds :: Int -> List (Int, List Symbol)
+kinds chapter = List.map kind (itemsOf (art chapter))
+
+kind :: DrawingItem -> (Int, List Symbol)
+kind item = (List.length (segmentsOf item), inkOf item)
+
+unknown :: Symbol -> Bool
+unknown swatch = List.notElem (Symbol.name swatch) ["door-indigo", "door-teal", "door-sky", "door-grid"]
+
+isRing :: DrawingItem -> Bool
+isRing item = closed item
+
+widths :: Int -> List Rat
+widths n = List.concatMap widthOf (List.select isRing (itemsOf (part n)))
+
+widthOf :: DrawingItem -> List Rat
+widthOf item = case strokeOf item of { Just (Stroke _ w) -> [w]; Nothing -> [] }
+
+thickRings :: Int -> <Fail, Rand, Trace> Unit
+thickRings n = shouldBe (List.map isThick (widths n)) (List.replicate n True ++ List.replicate (7 - n) False)
+
+isThick :: Rat -> Bool
+isThick w = w > 1
+
+concentric :: Int -> <Fail, Rand, Trace> Unit
+concentric n = shouldBe (List.nub (List.map middleOf (List.select isRing (itemsOf (part n))))) [(175, 165)]
+
+arrowsOnRings :: Int -> <Fail, Rand, Trace> Unit
+arrowsOnRings n = shouldBe (List.nub (List.map placed (List.drop 7 (itemsOf (part n))))) ["on a ring"]
+
+-- An arrow is drawn above the centre, across the line to it, and then turned
+-- around the centre.
+placed :: DrawingItem -> String
+placed (Group (Rotate _ 175 165) [arrow]) = List.elem (middleOf arrow) (List.map top (List.range 1 7)) ? "on a ring" : "off the rings"
+placed _ = "not around the centre"
+
+top :: Int -> (Rat, Rat)
+top k = (175 / 1, 165 - 21 * k / 1)
+
+allDiffer :: Unit -> <Fail> Unit
+allDiffer () = shouldBe (List.length (List.nub (List.map kinds (List.range 1 16)))) 16
+
+fourSwatches :: Int -> <Fail, Rand, Trace> Unit
+fourSwatches chapter = shouldBe (List.select unknown (inksOf (art chapter))) []
+
+altStarts :: String -> Drawing -> Bool
+altStarts s d = String.startsWith s (altOf d)
+
+onlyRings :: Unit -> Drawing
+onlyRings () = Drawing 350 330 "" (List.select isRing (itemsOf (part 4)))

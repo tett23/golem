@@ -1,0 +1,99 @@
+import std::Test::Spec
+import std::Test::Prop
+import std::Test::Assert
+import "../Same.emet"
+import "../../../../samples/chemistry/functions/formula.emet"
+
+chemistryFormulaTests :: TestTree
+chemistryFormulaTests =
+  describe "samples/chemistry/formula" [
+    describe "a run" [
+      turned "a lowered digit" [Text "H", sub "2", Text "O"] "H₂O",
+      turned "the count and the charge are apart" [Text "SO", sub "4", sup "2–"] "SO₄²⁻",
+      turned "a raised number at the start" [sup "48", Text "Ca"] "⁴⁸Ca",
+      turned "several digits are one run" [Text "C", sub "12", Text "H", sub "22", Text "O", sub "11"] "C₁₂H₂₂O₁₁",
+      turned "a charge of one" [Text "Na", sup "+"] "Na⁺",
+      turned "a power" [Text "10", sup "–19", Text " J"] "10⁻¹⁹ J",
+      turned "letters" [Text "x", sup "n", Text "a", sub "n"] "xⁿaₙ",
+      turned "every raised character" [sup "0123456789+–n"] "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ",
+      turned "every lowered character" [sub "0123456789+–n"] "₀₁₂₃₄₅₆₇₈₉₊₋ₙ"
+    ],
+    describe "text without a run" [
+      turned "plain digits stay" [Text "H2O 2+"] "H2O 2+",
+      turned "nothing" [Text ""] "",
+      same "no block" [] (formula [])
+    ],
+    describe "places" [
+      same "every block with text" (places [Text "H", sub "2"]) (formula (places [Text "H₂"])),
+      same "the inlines with text" [Paragraph Nothing (nested [Text "H", sub "2"])] (formula [Paragraph Nothing (nested [Text "H₂"])]),
+      same "a figure and its caption stay" [captioned] (formula [captioned]),
+      same "code stays" [code] (formula [code])
+    ],
+    prop "only the marked characters change, and in place" someText keepsText,
+    prop "a second pass changes nothing" someText settles
+  ]
+
+sub :: String -> Inline
+sub s = CharStyle (:sub) [Text s]
+
+sup :: String -> Inline
+sup s = CharStyle (:sup) [Text s]
+
+turned :: String -> Inlines -> String -> TestTree
+turned name expected s = same name [Paragraph Nothing expected] (formula [Paragraph Nothing [Text s]])
+
+places :: Inlines -> Blocks
+places xs = [
+  Paragraph (Just (:lead)) xs,
+  KeyedParagraph (:lead) [StyleKey "indent" (StyleWord "1zw")] xs,
+  Heading 2 (HeadingAttrs Nothing Nothing False False) xs,
+  BulletList [ListItem Nothing [Paragraph Nothing xs]],
+  OrderedList [ListItem (Just 3) [Paragraph Nothing xs]],
+  DefList [DefGroup [xs] [[Paragraph Nothing xs]]],
+  TableBlock (Table [AlignDefault] [] (Just xs) False Nothing [xs] [[xs, xs]]),
+  KeyedTableBlock (Table [AlignRight] [] Nothing True (Just (:plain)) [] [[xs]]) [],
+  FrameBlock (:box) [Paragraph Nothing xs],
+  QuoteBlock [Paragraph Nothing xs]
+]
+
+nested :: Inlines -> Inlines
+nested xs = [CharStyle (:strong) xs, Color (:red) xs, Link "https://example.com/₂" xs, Lang "en" xs, Note [Paragraph Nothing xs]]
+
+captioned :: Block
+captioned = FigureBlock (Figure (FigureFile "h₂o.svg") Nothing "H₂O" Nothing Nothing [Paragraph Nothing [Text "H₂O"]] Nothing False False)
+
+code :: Block
+code = CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine "H₂O" Nothing Nothing False []] False)
+
+someText :: Gen String
+someText = string (linear 0 12) (element (String.chars "HO2 水₂₀₋ₙ²⁴⁺⁻ⁿ"))
+
+keepsText :: String -> <Fail, Rand, Trace> Unit
+keepsText s = shouldBe (textOf (formula [Paragraph Nothing [Text s]])) (List.map plain (String.chars s))
+
+plain :: Char -> (String, String)
+plain ch = Maybe.fromMaybe ("", String.fromChar ch) (List.lookup ch marks)
+
+marks :: List (Char, (String, String))
+marks = List.zip (String.chars "₂₀₋ₙ²⁴⁺⁻ⁿ") [
+  ("sub", "2"), ("sub", "0"), ("sub", "–"), ("sub", "n"), ("sup", "2"), ("sup", "4"), ("sup", "+"), ("sup", "–"), ("sup", "n")
+]
+
+-- Each character with the name of its style.
+textOf :: Blocks -> List (String, String)
+textOf bs = List.concatMap blockText bs
+
+blockText :: Block -> List (String, String)
+blockText (Paragraph _ xs) = List.concatMap (inlineText "") xs
+blockText _ = [("another block", "")]
+
+inlineText :: String -> Inline -> List (String, String)
+inlineText style (Text s) = List.map (styled style) (String.chars s)
+inlineText _ (CharStyle style xs) = List.concatMap (inlineText (Symbol.name style)) xs
+inlineText _ _ = [("another inline", "")]
+
+styled :: String -> Char -> (String, String)
+styled style ch = (style, String.fromChar ch)
+
+settles :: String -> <Fail, Rand, Trace> Unit
+settles s = shouldBe (formula (formula [Paragraph Nothing [Text s]])) (formula [Paragraph Nothing [Text s]])

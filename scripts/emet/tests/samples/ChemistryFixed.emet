@@ -1,0 +1,105 @@
+import std::Test::Spec
+import std::Test::Prop
+import std::Test::Assert
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/chemistry/functions/fixed.emet"
+
+chemistryFixedTests :: TestTree
+chemistryFixedTests =
+  describe "samples/chemistry/fixed" [
+    describe "arithmetic" [
+      same "rat undoes the scale" (3 / 2) (rat (one + div one 2)),
+      same "a half of a half" (div one 4) (mul (div one 2) (div one 2)),
+      same "one over four" (div one 4) (quo one (4 * one)),
+      same "a negative factor" (0 - 6 * one) (mul (0 - 2 * one) (3 * one)),
+      prop "one is neutral" anyFixed oneIsNeutral,
+      prop "a quotient times its divisor is the dividend" (tuple anyFixed divisor) quoUndoes
+    ],
+    describe "sqrtF" [
+      whole "0" 0 (sqrtF 0),
+      same "1" one (sqrtF one),
+      same "4" (2 * one) (sqrtF (4 * one)),
+      whole "the root of 2, rounded down" 1414213 (sqrtF (2 * one)),
+      prop "the largest number whose square is not above" (int (from 0 0 1000000000)) isRoot
+    ],
+    describe "expNeg" [
+      same "0" one (expNeg 0),
+      close "1" 60 367879 (expNeg one),
+      close "one half" 60 606531 (expNeg (div one 2)),
+      close "5" 60 6738 (expNeg (5 * one)),
+      whole "far out it is 0" 0 (expNeg (100 * one)),
+      prop "it stays from 0 to 1 and falls" (int (from 0 0 30000000)) falls
+    ],
+    describe "sinDeg and cosDeg" [
+      close "sin 0" 10 0 (sinDeg 0),
+      close "sin 30" 10 500000 (sinDeg 30),
+      close "sin 90" 10 one (sinDeg 90),
+      close "sin 180" 10 0 (sinDeg 180),
+      close "sin 270" 10 (0 - one) (sinDeg 270),
+      close "cos 0" 10 one (cosDeg 0),
+      close "cos 60" 10 500000 (cosDeg 60),
+      close "cos 180" 10 (0 - one) (cosDeg 180),
+      prop "the squares add up to 1" degrees squaresAddUp,
+      prop "a turn changes nothing" degrees turns,
+      prop "sin is odd and cos is even" degrees parity
+    ],
+    describe "the generator" [
+      ints "the first states after 1" [1103527590, 377401575] (List.take 2 (List.iterateN 3 next (next 1))),
+      prop "a state is below 2 ^ 31" (int (from 0 0 2147483647)) stateInRange,
+      prop "a value is below its bound" (tuple (int (from 1 1 100000)) (int (from 0 0 2147483647))) belowBound
+    ]
+  ]
+
+whole :: String -> Int -> Int -> TestTree
+whole name expected actual = same name expected actual
+
+from :: Int -> Int -> Int -> Range Int
+from start low high = constantFrom start low high
+
+close :: String -> Int -> Int -> Int -> TestTree
+close name tolerance expected actual = it name (closeTo tolerance expected actual)
+
+closeTo :: Int -> Int -> Int -> Unit -> <Fail> Unit
+closeTo tolerance expected actual () = within tolerance expected actual
+
+within :: Int -> Int -> Int -> <Fail> Unit
+within tolerance expected actual =
+  assertBool ("expected " ++ String.fromInt expected ++ " within " ++ String.fromInt tolerance ++ ", but it is " ++ String.fromInt actual) (Int.abs (expected - actual) <= tolerance)
+
+anyFixed :: Gen Int
+anyFixed = int (from 0 (0 - 1000000000) 1000000000)
+
+divisor :: Gen Int
+divisor = int (from 1000000 1000 100000000)
+
+degrees :: Gen Int
+degrees = int (from 0 (0 - 1000) 1000)
+
+oneIsNeutral :: Int -> <Fail, Rand, Trace> Unit
+oneIsNeutral a = shouldBe (mul one a, mul a one, quo a one) (a, a, a)
+
+-- quo rounds by less than one unit, which the divisor scales up.
+quoUndoes :: (Int, Int) -> <Fail, Rand, Trace> Unit
+quoUndoes (a, b) = within (div b one + 1) a (mul (quo a b) b)
+
+isRoot :: Int -> <Fail, Rand, Trace> Unit
+isRoot x = shouldBe (sqrtF x * sqrtF x <= x * one, (sqrtF x + 1) * (sqrtF x + 1) > x * one) (True, True)
+
+falls :: Int -> <Fail, Rand, Trace> Unit
+falls x = shouldBe (0 <= expNeg x && expNeg x <= one, expNeg (x + div one 10) <= expNeg x) (True, True)
+
+squaresAddUp :: Int -> <Fail, Rand, Trace> Unit
+squaresAddUp d = within 20 one (mul (sinDeg d) (sinDeg d) + mul (cosDeg d) (cosDeg d))
+
+turns :: Int -> <Fail, Rand, Trace> Unit
+turns d = shouldBe (sinDeg (d + 360), cosDeg (d - 360)) (sinDeg d, cosDeg d)
+
+parity :: Int -> <Fail, Rand, Trace> Unit
+parity d = shouldBe (sinDeg (0 - d) + sinDeg d, cosDeg (0 - d) - cosDeg d) (0, 0)
+
+stateInRange :: Int -> <Fail, Rand, Trace> Unit
+stateInRange s = shouldBe (0 <= next s && next s < 2147483648) True
+
+belowBound :: (Int, Int) -> <Fail, Rand, Trace> Unit
+belowBound (n, s) = shouldBe (0 <= below n s && below n s < n) True
