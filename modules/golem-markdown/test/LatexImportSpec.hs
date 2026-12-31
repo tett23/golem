@@ -506,6 +506,10 @@ latexImportTests fuzzing =
       testCase "root ADR 0886: an input of a class is not one of the text at the same place of its file" $ do
         let files = texFiles [("lab.cls", "\\input{b}\n"), ("a.tex", "\\newcommand{\\x}{甲}\n"), ("b.tex", "乙\n")]
         gmOf (importWith files (encodeUtf8 "\\input{a}\n\\documentclass{lab}\n\\x\n")) @?= "甲\n",
+      testCase "root ADR 0855: a bracket after a declaration that takes none stays in the text" $
+        forM_ [("\\newtheorem{a}[b]{甲}[乙]", "乙"), ("\\newtheorem*{a}{甲}[乙]", "乙"), ("\\newtheorem*{a}[乙]{甲}", "newtheorem")] $ \(declared, left) -> do
+          let out = gm (declared <> "\n\n\\begin{a}丙\\end{a}\n")
+          assertBool (T.unpack out) (left `T.isInfixOf` out),
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"

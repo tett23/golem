@@ -491,9 +491,10 @@ readLoader t = do
 readTheorem :: Text -> Maybe (Text, Text, TheoremNumbers, Text)
 readTheorem t = do
   (name, rest) <- readGroup (skipArgumentSpace (fromMaybe t unnumbered))
-  let (shared, afterShared) = optional rest
+  let (shared, afterShared) = if isJust unnumbered then (Nothing, rest) else optional rest
   (shown, after) <- readGroup (skipArgumentSpace afterShared)
-  let (within, end) = optional after
+  -- a second one is text to TeX
+  let (within, end) = if isJust unnumbered || isJust shared then (Nothing, after) else optional after
       numbers = if isJust unnumbered then Unnumbered else maybe (OwnNumbers within) NumbersOf shared
   pure (T.strip name, shown, numbers, end)
   where
