@@ -74,8 +74,8 @@ targets =
     Target "a figure without an alternate text nor a number" (figure "" True) Nothing False,
     Target "a table with a caption" (block 50 (TableBlock table {tableCaption = Just [text "表題"]})) (Just [text "表題"]) True,
     Target "a table without a caption" (block 50 (TableBlock table)) Nothing False,
-    Target "code with a caption" (block 50 (CodeBlock (Code Nothing Nothing Nothing (Just [text "題"]) False [] False))) (Just [text "題"]) True,
-    Target "code without a caption" (block 50 (CodeBlock (Code Nothing Nothing Nothing Nothing False [] False))) Nothing False
+    Target "code with a caption" (block 50 (CodeBlock (Code Nothing Nothing Nothing Nothing (Just [text "題"]) False [] False))) (Just [text "題"]) True,
+    Target "code without a caption" (block 50 (CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [] False))) Nothing False
   ]
   where
     table = plainTable [AlignDefault] [[text "頭"]] []

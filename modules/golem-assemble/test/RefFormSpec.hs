@@ -68,7 +68,7 @@ others :: [(String, Bool -> BlockBody)]
 others =
   [ ("figure", \n -> FigureBlock (Figure (FigureFile "a.png") Nothing "alt" Nothing Nothing [] Nothing False (not n) Nothing noPlacement)),
     ("table", \n -> TableBlock (plainTable [AlignDefault] [[Text targetAt "a"]] []) {tableCaption = Just [Text targetAt "表題"], tableNoNumber = not n}),
-    ("code block", CodeBlock . Code Nothing Nothing Nothing (Just [Text targetAt "例"]) False [] . not),
+    ("code block", CodeBlock . Code Nothing Nothing Nothing Nothing (Just [Text targetAt "例"]) False [] . not),
     ("theorem", \n -> TheoremBlock (StyleRef (if n then "theorem" else "remark") Map.empty) (TheoremHead (Just (TheoremTitle "定理" Nothing)) False) [Text targetAt "a"])
   ]
 
