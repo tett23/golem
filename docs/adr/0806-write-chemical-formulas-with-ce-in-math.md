@@ -1,6 +1,6 @@
 # ADR 0806: 数式の中で化学式を `\ce{…}` で書く
 
-Status: accepted
+Status: superseded [{"part":"原稿で定義した \\ce を化学式より優先する範囲","by":["docs/adr/0884-keep-math-definitions-in-their-formula.md"],"kind":"supplement"}]
 
 ## 文脈
 

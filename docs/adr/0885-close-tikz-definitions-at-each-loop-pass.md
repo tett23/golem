@@ -1,6 +1,6 @@
 # ADR 0885: TikZ の `\foreach` の中の定義を、一回ごとに閉じる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
