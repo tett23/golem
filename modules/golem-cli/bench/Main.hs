@@ -35,7 +35,7 @@ import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO (hPutStrLn, hSetEncoding, stderr, stdout, utf8)
 
 -- | The most memory that this process has had, in MB.
-foreign import ccall unsafe "golem_peak_memory" peakMemory :: IO CLong
+foreign import ccall safe "golem_peak_memory" peakMemory :: IO CLong
 
 main :: IO ()
 main = do

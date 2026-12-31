@@ -7,7 +7,8 @@
 #include <Rts.h>
 #include <stdlib.h>
 
-extern StgClosure Main_start_closure, Main_give_closure;
+/* The steps, from Haskell: the names of its closures have the unit in them. */
+extern HsStablePtr import_step_start(void), import_step_give(void);
 
 #define HEAP 2
 
@@ -40,14 +41,16 @@ static unsigned run(Capability *cap, HaskellObj step) {
 }
 
 unsigned import_start(void *p, unsigned n) {
+  HsStablePtr step = import_step_start();
   Capability *cap = rts_lock();
-  HaskellObj f = rts_apply(cap, &Main_start_closure, rts_mkPtr(cap, p));
+  HaskellObj f = rts_apply(cap, (HaskellObj)deRefStablePtr(step), rts_mkPtr(cap, p));
   return run(cap, rts_apply(cap, f, rts_mkWord32(cap, n)));
 }
 
 unsigned import_give(unsigned kind, void *p, unsigned n) {
+  HsStablePtr step = import_step_give();
   Capability *cap = rts_lock();
-  HaskellObj f = rts_apply(cap, &Main_give_closure, rts_mkWord32(cap, kind));
+  HaskellObj f = rts_apply(cap, (HaskellObj)deRefStablePtr(step), rts_mkWord32(cap, kind));
   f = rts_apply(cap, f, rts_mkPtr(cap, p));
   return run(cap, rts_apply(cap, f, rts_mkWord32(cap, n)));
 }
