@@ -1,0 +1,16 @@
+case	version	load	real_s	cpu_s	instructions_g	max_rss_mb	source_map_s	shem_real_s	shem_instructions_g
+source-map	without-0880	148.4	75.51	28.84	188.16	2787	6.379		
+source-map	after	119.3	41.11	24.72	182.50	2663	0.925		
+source-map	without-0880	102.5	33.62	23.80	176.59	3161	6.417		
+source-map	after	92.8	32.03	23.09	165.46	2958	1.095		
+source-map	without-0880	90.9	33.29	25.22	176.10	3147	7.324		
+source-map	after	91.5	35.98	26.43	166.23	3090	1.838		
+source-map	without-0880	93.4	44.26	35.12	177.39	3151	7.284		
+source-map	after	86.4	34.68	32.80	166.15	2964	1.341		
+source-map	without-0880	80.9	35.36	31.01	176.23	3143	5.390		
+source-map	after	72.5	26.09	24.79	165.65	2739	1.146		
+preview	after	47.4	20.61	19.18	145.53	2626		1.38	46.59
+preview	after	41.9	19.59	19.38	144.91	2897		1.86	46.60
+preview	after	40.1	16.63	20.26	144.22	2611		1.76	46.55
+preview	after	36.5	19.97	22.54	144.43	2669		2.36	46.54
+preview	after	34.8	20.15	24.27	144.72	2782		2.44	46.53
