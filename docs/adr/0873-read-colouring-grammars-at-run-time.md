@@ -1,6 +1,6 @@
 # ADR 0873: 色分けの文法を実行時に読み、使う人の少ない言語はプロジェクトに足せるようにする
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"3 節の、第二段の残りの 105 件を golem では書かないこと","by":["docs/adr/0887-share-colouring-grammars-in-extensions.md"]},{"part":"4 節の、文法の誤りのメッセージ","by":["docs/adr/0887-share-colouring-grammars-in-extensions.md"]}]
 
 ## 文脈
 
