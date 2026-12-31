@@ -13,6 +13,7 @@ import Golem.Length (Sp (..), Unit (..), toSp)
 import Golem.Pdf (PaintArea (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight
+import Golem.Preflight.PageRuns (packRuns)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Project.Die
@@ -128,7 +129,7 @@ tests =
                   { vwSpotRoles = Map.fromList [(plate, role)],
                     vwPaintedPlates = Set.fromList [plate],
                     vwPaintAreas = [PaintArea 1 (Just [plate]) [plate] [] False True False (region [filled NonZero [[(0, 0), (10, 0), (10, 10), (0, 10)]]])],
-                    vwFrames = [PageFrame page page False [] [] (Just (Folds [5] []))]
+                    vwFrames = [PageFrame page page False [] (packRuns []) (Just (Folds [5] []))]
                   }
               limits rs = [(c, lookup "keys" (diagFacts d)) | d <- check noneRules {ruFinishingLimits = LevelWarning, ruFinishingRoles = rs} painted, let DiagnosticCode c = diagCode d]
           assertEqual (T.unpack role) [("G09122", Just (FactTexts ["min-line"]))] (limits [])

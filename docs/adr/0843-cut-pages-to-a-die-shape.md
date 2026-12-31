@@ -1,6 +1,6 @@
 # ADR 0843: 変形断裁と角丸と窓
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
