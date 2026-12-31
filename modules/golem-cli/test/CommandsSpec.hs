@@ -1245,6 +1245,45 @@ replTests =
         (code, out, err) <- runRepl "unknownVar\n2\n"
         (code, out) @?= (ExitFailure 1, "2\n")
         assertBool err ("emet/" `isInfixOf` err),
+      testCase "root ADR 0348 R1: a number is written exactly" $
+        runRepl "1 / 3\n6 / 3\n1.5\n(1 / 2, [2 / 3])\n" >>= (@?= (ExitSuccess, "1/3\n2\n1.5\n(0.5, [2/3])\n", "")),
+      testCase "root ADR 0348 R1: a function is written as <function>, also inside other values" $ do
+        (code, out, err) <-
+          runRepl $
+            unlines
+              [ "\\x -> x + 1",
+                "List.reverse",
+                "List.map",
+                "compare",
+                "Just",
+                "f :: Nat -> Nat",
+                "f x = x + 1",
+                "",
+                "f",
+                "[f]",
+                "(1, f)",
+                "Just f"
+              ]
+        (code, lines out, err) @?= (ExitSuccess, replicate 6 "<function>" <> ["[<function>]", "(1, <function>)", "(Just <function>)"], ""),
+      testCase "root ADR 0348 R1, R6: values of the data types of the session and of an imported file" $
+        withSystemTempDirectory "golem-repl" $ \dir -> do
+          writeFiles dir [("fn/a.emet", "pub data Kind = Big | Small Nat\npub data P = P { x :: Nat }\n")]
+          (code, out, err) <- runReplAt dir "import \"fn/a.emet\"\nSmall 3\n[Big, Small 1]\nP 3\nSmall\ndata K = A | B Nat Kind\n\nB 3 Big\n(1, [A])\nJust A\n"
+          (code, lines out, err) @?= (ExitSuccess, ["(Small 3)", "[Big, (Small 1)]", "(P 3)", "<function>", "(B 3 Big)", "(1, [A])", "(Just A)"], ""),
+      testCase "root ADR 0348 R3: a case of several lines is one expression" $
+        runRepl "case True of {\n  True -> 1;\n  False -> 2\n}\n(1 +\n 2\n)\n5\n" >>= (@?= (ExitSuccess, "1\n3\n5\n", "")),
+      testCase "root ADR 0348 R2: the place of an error is counted from the head of the input" $ do
+        let place input = do
+              (code, out, err) <- runRepl (input <> "42\n")
+              assertEqual input (ExitFailure 1, "42\n") (code, out)
+              pure (map (takeWhile (/= ':')) (lines err))
+        place "zzz\n" >>= (@?= ["emet/E02102 [0,0)"])
+        place "  zzz\n" >>= (@?= ["emet/E02102 [2,2)"])
+        place "\"\29483\" ++ zzz\n" >>= (@?= ["emet/E02102 [9,9)"])
+        place "1 +\n zzz\n" >>= (@?= ["emet/E02102 [5,5)"])
+        -- emet gives no place in the input: the whole input
+        place "1 / 0\n" >>= (@?= ["emet/E04103 [0,5)"])
+        place "f :: Nat -> Nat\nf x = x\n\ng :: Nat\ng = zzz\n\n" >>= (@?= ["emet/E02102 [13,13)"]),
       testCase "root ADR 0755 I1, I4: CRLF lines, declarations, and blank lines match LF output" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
           BS.writeFile (dir </> "lib.emet") "pub hello :: Inlines\nhello = inline::text \"a\"\n"

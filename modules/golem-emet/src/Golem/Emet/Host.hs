@@ -143,6 +143,8 @@ data EmbedValue
     ValData !Text !Text !Text ![EmbedValue]
   | ValInlines ![Inline]
   | ValBlocks ![Block]
+  | -- | a function, which only a session shows (root ADR 0348)
+    ValFunction
   deriving stock (Eq, Show)
 
 -- | A requirement of a function signature.

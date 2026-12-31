@@ -62,6 +62,7 @@ module Golem.Emet.Embed
     callEntryWithWarnings,
     callEntryCollecting,
     callEntryData,
+    callEntryShown,
     parseRationalText,
     callEntryNamed,
     callEntryNamedWithConfig,
@@ -913,6 +914,13 @@ the user as 'ValData', for the expressions of .gm (root ADR 0583).
 callEntryData :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
 callEntryData entry cfg fnName args = fst <$> callEntryCollectingUsing (termToEmbedDataWith True) entry cfg fnName args
 
+{- | Like 'callEntry', but gives every value that a session can show (root ADR
+0348): the values of the data types of the user as 'ValCon', and the functions
+as 'ValFunction'.
+-}
+callEntryShown :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
+callEntryShown entry fnName args = fmap fst . fst <$> callEntryCollectingUsing decodeShownValue entry defaultEmbedCallConfig fnName args
+
 callEntryCollectingUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 -- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
 callEntryCollectingUsing decoder entry cfg fnName args = withCborBytes reqTerm $ \ptr len -> withMVar (eeLock entry) $ \_ -> do
@@ -1242,6 +1250,7 @@ embedValueToTerm = \case
   ValData m ty ctor fields -> dataTerm m ty ctor Nothing (map embedValueToTerm fields)
   ValInlines _ -> TList []
   ValBlocks _ -> TList []
+  ValFunction -> TNull
 
 {- | The name before the index of what a node carries (Golem.Emet.IR) in the
 names of its fields. The constructors of the nodes have no names of fields,
@@ -1363,6 +1372,18 @@ decodeEmbedValueWith decodeIr = \case
   TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
   TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM (decodeEmbedValueWith decodeIr) xs
   other -> Left (EmbedDecodeFailed ("unsupported CBOR value: " <> T.pack (show other)))
+
+decodeShownValue :: Term -> Either EmbedError EmbedValue
+decodeShownValue term = case term of
+  TMap [(TString "$function", _)] -> Right ValFunction
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM decodeShownValue xs
+  TList xs | not (all isGolemInlineTerm xs || all isGolemBlockTerm xs) -> ValList <$> mapM decodeShownValue xs
+  TMap [(TString "$data", obj)]
+    | not (isGolemInlineObj obj || isGolemBlockObj obj),
+      Just ctor <- lookupString "ctor" obj,
+      Just (TList fields) <- lookupField "fields" obj ->
+        ValCon ctor <$> mapM decodeShownValue fields
+  _ -> decodeEmbedValue term
 
 isGolemInlineTerm :: Term -> Bool
 isGolemInlineTerm (TMap [(TString "$data", obj)]) = isGolemInlineObj obj
