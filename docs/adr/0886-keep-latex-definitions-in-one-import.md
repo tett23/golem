@@ -1,6 +1,6 @@
 # ADR 0886: LaTeX の定義を一回の取り込みに閉じ、定義した後の呼び出しだけに適用する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
