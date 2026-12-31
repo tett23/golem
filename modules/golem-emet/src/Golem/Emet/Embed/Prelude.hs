@@ -300,6 +300,7 @@ blockSource :: Text
 blockSource =
   T.unlines
     [ "import \"./types.emet\"",
+      "import golem_host",
       "",
       "pub spanOf :: Block -> InlineSpan",
       "spanOf b = BlockSpan b",
@@ -342,6 +343,9 @@ blockSource =
       "",
       "pub keep :: Blocks -> Blocks -> Blocks",
       "keep xs _ = xs",
+      "",
+      "pub unsupportedTextArtLines :: String -> <GolemInline> Blocks",
+      "unsupportedTextArtLines s = case perform GolemInline.warn \"G02831\" s of { _ -> [] }",
       "",
       "pub walkBlocks :: forall e. (Inline -> String -> <| e> (Maybe Inlines)) -> Blocks -> <| e> Blocks",
       "walkBlocks f bs = mapEff (walkBlock f) bs",

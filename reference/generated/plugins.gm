@@ -1,5 +1,5 @@
 %% extensions/ の .wasm と .emet から生成したファイルです。手で直さず、ReferenceTablesSpec を --accept で動かして書き直します。 %%
-@set aa_aa = "aa :: String -> String -> Rat -> Blocks -> Blocks"
+@set aa_aa = "aa :: String -> String -> Rat -> Blocks -> <GolemInline> Blocks"
 @set auto_tcy_digits_autoTcyDigits = "autoTcyDigits :: Blocks -> <GolemSetting> Blocks"
 @set auto_tcy_filter_auto_tcy = "auto-tcy"
 @set auto_tcy_context_writing_mode = "writing-mode"

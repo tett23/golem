@@ -577,3 +577,45 @@ only body = block::keep body (block::paragraph (inline::text "出ません。"))
 関係する項目：
 
 - [ref-title function-block-walk-blocks]
+
+@label function-block-unsupported-text-art-lines
+## [code: block::unsupportedTextArtLines] 文字で描いた絵の本体のエラー
+
+型：[code: [= fn.block_unsupportedTextArtLines]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | エラーの文に出す、絵の行にできないものの名前です |
+
+「@aa の本体に、絵の行にできないものがあります」というエラーを出し、何も組みません。
+エラーの文は、名前のほかは変えられません。
+付属のプラグイン [code: aa.emet] のための関数です。
+
+使う関数の型には、返す型の前に [code: <GolemInline>] と書きます。
+
+例：本体が見出しで始まるときに、エラーにします。
+下の原稿は、エラーになります。
+
+```emet
+import golem_host
+
+pub picture :: Blocks -> <GolemInline> Blocks
+picture body = case body of {
+  Heading _ _ _ : _ -> block::unsupportedTextArtLines "見出し"
+  _ -> body
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.picture
+:::
+## 山
+:::
+```
+
+関係する項目：
+
+- [ref-title plugin-aa]
+- [ref-title functions-errors]

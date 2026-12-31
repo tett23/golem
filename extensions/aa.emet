@@ -4,15 +4,19 @@
 -- 本体の各行を、文字で描いた絵（Block.TextArtBlock）の行にして返す。絵は
 -- 折り返さず、置く場所に収まらなければ全体を同じ倍率で縮める。行は、段落の
 -- 強制改行と段落の区切りで分け、コードブロックはその行のまま使う。空の行を
--- 残すときは、本体をコードブロック（```）で書く。font を省くと code の役割
+-- 残すときは、本体をコードブロック（```）で書く。ほかのブロックが本体にあれば、
+-- その種類を並べたエラー（G02831）を出し、何も返さない（root ADR 0876）。font を省くと code の役割
 -- （無ければ本文の役割）で組む。alt は絵の読みで、省くと警告（G02349）が出る。
 -- min-scale は縮める倍率の下限の目安で、これより小さく縮めると警告（G07167）が出る。
 import golem_host
 
 @block
 @defaults(font = "", alt = "", "min-scale" = 0.5)
-pub aa :: String -> String -> Rat -> Blocks -> Blocks
-aa font alt minScale body = [TextArtBlock (List.concatMap linesOf body) (optionalSymbol font) (optional alt) minScale]
+pub aa :: String -> String -> Rat -> Blocks -> <GolemInline> Blocks
+aa font alt minScale body = case Either.partitionEithers (List.map linesOf body) of {
+  ([], ls) -> [TextArtBlock (List.concat ls) (optionalSymbol font) (optional alt) minScale]
+  (kinds, _) -> block::unsupportedTextArtLines (String.join "、" (List.nub kinds))
+}
 
 -- 空の文字列は、書かなかったものとする。
 optionalSymbol :: String -> Maybe Symbol
@@ -23,12 +27,28 @@ optional :: String -> Maybe String
 optional "" = Nothing
 optional s = Just s
 
--- 本体のブロックの行。
-linesOf :: Block -> List String
-linesOf (Paragraph _ xs) = List.map inline::plain (splitLines xs [] [])
-linesOf (KeyedParagraph _ _ xs) = List.map inline::plain (splitLines xs [] [])
-linesOf (CodeBlock (Code _ _ _ _ _ ls _)) = List.map codeText ls
-linesOf _ = []
+-- 本体のブロックの行。Left は、行にできないブロックの種類。
+linesOf :: Block -> Either String (List String)
+linesOf (Paragraph _ xs) = Right (List.map inline::plain (splitLines xs [] []))
+linesOf (KeyedParagraph _ _ xs) = Right (List.map inline::plain (splitLines xs [] []))
+linesOf (CodeBlock (Code _ _ _ _ _ ls _)) = Right (List.map codeText ls)
+linesOf b = Left (kindOf b)
+
+-- 行にできないブロックの、エラーに出す種類の名前。
+kindOf :: Block -> String
+kindOf (BulletList _) = "箇条書き"
+kindOf (OrderedList _) = "番号付きリスト"
+kindOf (DefList _) = "定義リスト"
+kindOf (Heading _ _ _) = "見出し"
+kindOf (TableBlock _) = "表"
+kindOf (KeyedTableBlock _ _) = "表"
+kindOf (QuoteBlock _) = "引用"
+kindOf (FigureBlock _) = "図版"
+kindOf (MathBlock _ _ _) = "数式"
+kindOf (ForcedBreak BreakColumn) = "ほかの命令"
+kindOf (ForcedBreak _) = "改ページ"
+kindOf (TextArtBlock _ _ _ _) = "絵"
+kindOf _ = "ほかの命令"
 
 codeText :: CodeLine -> String
 codeText (CodeLine t _ _ _ _) = t

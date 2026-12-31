@@ -7,7 +7,7 @@ module KaomojiAaEmojiSpec (kaomojiAaEmojiTests) where
 
 import Control.Monad (forM)
 import Data.ByteString qualified as BS
-import Data.List (isSuffixOf)
+import Data.List (isSuffixOf, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Ratio ((%))
@@ -95,7 +95,8 @@ codes c = filter ((== DiagnosticCode c) . diagCode)
 evaluated :: Text -> IO ([Block], [Diagnostic])
 evaluated source = withSystemTempDirectory "golem-0602-eval" $ \tmp -> do
   files <- libraryFiles
-  writeProject tmp miniManifest style (imports <> source) (fakeFontFiles <> files)
+  -- the figure of the bodies of @aa; the evaluation reads only that it is there
+  writeProject tmp miniManifest style (imports <> source) (("a.png", "") : fakeFontFiles <> files)
   e <- evaluateProject Dev tmp >>= either (\f -> assertFailure (show (pfDiagnostics f)) >> fail "unreachable") pure
   pure (maybe [] (concatMap docBlocks . bookDocs) (evBook e), evDiagnostics e)
 
@@ -196,6 +197,36 @@ kaomojiAaEmojiTests =
         (_, with) <- evaluated "@aa alt=猫\n:::\n```\nab\n```\n:::\n"
         length (codes "G02349" without) @?= 2
         codes "G02349" with @?= [],
+      testCase "root ADR 0876 I1: every kind of block but a paragraph and a code block in the body of @aa is one G02831 of its name, and draws nothing" $ do
+        let source = T.concat [aaBody ["甲", block, "乙"] | (_, block) <- otherBlocks]
+        (bs, ds) <- evaluated source
+        map diagMessage (codes "G02831" ds) @?= map (notLines . pure . fst) otherBlocks
+        nub (map diagSeverity (codes "G02831" ds)) @?= [Error]
+        pictures bs @?= [],
+      testCase "root ADR 0876 I2: a body of paragraphs and code blocks alone keeps its lines and gives no error and no warning" $ do
+        let bodies =
+              [ ([], []),
+                (["甲"], ["甲"]),
+                (["甲", "```\na\n\n  b\n```"], ["甲", "a", "", "  b"]),
+                (["```\n- 項\n## 見出し\n```"], ["- 項", "## 見出し"]),
+                (["@style body indent=1zw\n甲", "乙"], ["甲", "乙"])
+              ]
+        (bs, ds) <- evaluated (T.concat (map (aaBody . fst) bodies))
+        [diagMessage d | d <- ds, diagSeverity d `elem` [Error, Warning]] @?= []
+        map (concatMap taLines . pictures . pure) bs @?= map snd bodies,
+      testCase "root ADR 0876 I3: a call gives one G02831 with the kinds in the order of the first of each" $ do
+        (_, ds) <- evaluated (aaBody ["甲", "- 項", "## 見出し", "- 項"])
+        map diagMessage (codes "G02831" ds) @?= [notLines ["箇条書き", "見出し"]],
+      testCase "root ADR 0876 I3: every pair of kinds is one G02831 for each call" $ do
+        let pairs = [(a, b) | a <- otherBlocks, b <- otherBlocks]
+        (_, ds) <- evaluated (T.concat [aaBody [snd a, "甲", snd b] | (a, b) <- pairs])
+        map diagMessage (codes "G02831" ds) @?= [notLines (nub [fst a, fst b]) | (a, b) <- pairs],
+      testCase "root ADR 0876 A2: G02831 is at the line of its @aa" $ do
+        let source = "前。\n\n" <> aaBody ["甲", "- 項"] <> aaBody ["乙"] <> aaBody ["丙", "## 見出し", "---"]
+            lineOf d = BS.count 10 (BS.take (spanStart (diagSpan d)) (TE.encodeUtf8 (imports <> source)))
+            calls = [n | (n, l) <- zip [0 ..] (T.lines (imports <> source)), "@aa" `T.isPrefixOf` l]
+        (_, ds) <- evaluated source
+        map lineOf (codes "G02831" ds) @?= [n | (i, n) <- zip [0 :: Int ..] calls, i /= 1],
       testCase "root ADR 0602 I4: HTML writes a picture as an SVG image whose alternative text is its alt" $
         buildChapter [TargetHtml] style "@aa alt=猫\n:::\n```\nab\n```\n:::\n" $ \tmp r -> do
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
@@ -252,6 +283,32 @@ kaomojiAaEmojiTests =
         maybe (assertFailure "no program") (\p -> embedProgramRequirements p @?= []) program
     ]
   where
+    aaBody :: [Text] -> Text
+    aaBody blocks = "@aa alt=絵\n:::\n" <> T.intercalate "\n\n" blocks <> "\n\n:::\n\n"
+    notLines :: [Text] -> Text
+    notLines kinds = "@aa の本体に、絵の行にできないものがあります: " <> T.intercalate "、" kinds <> "。絵の全体を ``` で囲んで書きます"
+    -- a block of each kind that is no line of a picture, with the name of the kind in G02831
+    otherBlocks :: [(Text, Text)]
+    otherBlocks =
+      [ ("箇条書き", "- 項"),
+        ("番号付きリスト", "+ 項"),
+        ("定義リスト", "= 語\n  説明"),
+        ("見出し", "## 見出し"),
+        ("表", "| a | b |\n|---|---|\n| c | d |"),
+        ("引用", "> 引用"),
+        ("図版", "@figure a.png alt=図"),
+        ("数式", "@math\n```\nx = 1\n```"),
+        ("改ページ", "@page-break"),
+        ("改ページ", "@page-break recto"),
+        ("絵", "@aa alt=中\n```\nab\n```"),
+        ("ほかの命令", "@column-break"),
+        ("ほかの命令", "@need-lines 2"),
+        ("ほかの命令", "@blank-line"),
+        ("ほかの命令", "---"),
+        ("ほかの命令", "@index"),
+        ("ほかの命令", "@path d=\"M 0 0 L 1 1\" unit=mm")
+      ]
+    pictures bs = [t | Block _ _ _ (TextArtBlock t) <- bs]
     isUnit c = boxKind c `elem` [KindUnitIdeograph, KindUnitWestern, KindUnitUprightIdeograph, KindUnitUprightWestern]
     ptSp :: Rational -> Sp
     ptSp x = Sp (round (x * 65536))

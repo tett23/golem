@@ -1,4 +1,5 @@
 import std::Test::Spec
+import golem_host
 import "../Same.emet"
 import "../../../../extensions/aa.emet"
 
@@ -9,12 +10,68 @@ aaTests =
     same "a line break parts the lines" (art ["a", "", "b"]) (plainAa [Paragraph Nothing [Text "a", LineBreak, LineBreak, Text "b"]]),
     same "the inlines of a line are joined" (art ["ab"]) (plainAa [Paragraph Nothing [Text "a", CharStyle (:bold) [Text "b"]]]),
     same "a code block keeps its lines, also the empty ones" (art ["  a", "", "b"]) (plainAa [CodeBlock (code ["  a", "", "b"])]),
-    same "another block has no line" (art []) (plainAa [Separator (:line)]),
-    same "a font, a reading and a scale" [TextArtBlock ["a"] (Just (:mono)) (Just "猫") 0.25] (aa "mono" "猫" 0.25 [Paragraph Nothing [Text "a"]])
+    same "an empty body is an empty picture" (art [], []) (warned []),
+    same "a paragraph with style keys is a line" (art ["a"], []) (warned [KeyedParagraph (:body) [] [Text "a"]]),
+    same "paragraphs and code blocks give no error" (art ["a", "- b", ""], []) (warned [Paragraph Nothing [Text "a"], CodeBlock (code ["- b", ""])]),
+    describe "a block that is no line gives an error of its kind and no picture" (List.map kindTest kinds),
+    same "each kind is written once, in the order of the first of each" ([], [("G02831", "箇条書き、見出し")]) (warned [Paragraph Nothing [Text "a"], BulletList [], heading, BulletList []]),
+    same "a font, a reading and a scale" ([TextArtBlock ["a"] (Just (:mono)) (Just "猫") 0.25], []) (warnedWith "mono" "猫" 0.25 [Paragraph Nothing [Text "a"]])
   ]
 
+kinds :: List (String, Block)
+kinds = [
+  ("箇条書き", BulletList []),
+  ("番号付きリスト", OrderedList []),
+  ("定義リスト", DefList []),
+  ("見出し", heading),
+  ("表", TableBlock emptyTable),
+  ("表", KeyedTableBlock emptyTable []),
+  ("引用", QuoteBlock [Paragraph Nothing [Text "a"]]),
+  ("図版", FigureBlock (Figure (FigureFile "a.png") Nothing "" Nothing Nothing [] Nothing False False)),
+  ("数式", MathBlock "" "" []),
+  ("改ページ", ForcedBreak BreakPage),
+  ("改ページ", ForcedBreak BreakRecto),
+  ("改ページ", ForcedBreak BreakVerso),
+  ("絵", TextArtBlock ["a"] Nothing Nothing 0.5),
+  ("ほかの命令", ForcedBreak BreakColumn),
+  ("ほかの命令", ChannelOutput IndexOutput),
+  ("ほかの命令", PageControl NoBreak),
+  ("ほかの命令", BlankLines 1),
+  ("ほかの命令", Separator (:line)),
+  ("ほかの命令", FrameBlock (:box) []),
+  ("ほかの命令", TocBlock 1 [Paragraph Nothing [Text "a"]]),
+  ("ほかの命令", TheoremBlock "theorem" (TheoremHead "" Nothing False) [Text "a"]),
+  ("ほかの命令", KeyedTheoremBlock "theorem" [] (TheoremHead "" Nothing False) [Text "a"]),
+  ("ほかの命令", PathBlock (PathNumber 1)),
+  ("ほかの命令", MasterBlock (:plain)),
+  ("ほかの命令", HideBlock Nothing (Zw 1)),
+  ("ほかの命令", HidePage 1 (Zw 1) (Zw 1) (Zw 1) (Zw 1))
+]
+
+kindTest :: (String, Block) -> TestTree
+kindTest (kind, b) = same kind ([], [("G02831", kind)]) (warned [Paragraph Nothing [Text "a"], b])
+
+heading :: Block
+heading = Heading 2 (HeadingAttrs Nothing Nothing False False) [Text "a"]
+
+emptyTable :: Table
+emptyTable = Table [] [] Nothing False Nothing [] []
+
 plainAa :: Blocks -> Blocks
-plainAa body = aa "" "" 0.5 body
+plainAa body = fst (warned body)
+
+-- What the command returns, and the diagnostics that it gives.
+warned :: Blocks -> (Blocks, List (String, String))
+warned body = warnedWith "" "" 0.5 body
+
+warnedWith :: String -> String -> Rat -> Blocks -> (Blocks, List (String, String))
+warnedWith font alt minScale body = handle aa font alt minScale body with {
+  return bs -> (bs, [])
+  GolemInline.warn code s -> noted (code, s) (resume ())
+}
+
+noted :: (String, String) -> (Blocks, List (String, String)) -> (Blocks, List (String, String))
+noted d (bs, ds) = (bs, d : ds)
 
 art :: List String -> Blocks
 art ls = [TextArtBlock ls Nothing Nothing 0.5]

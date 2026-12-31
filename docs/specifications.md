@@ -14706,7 +14706,7 @@ lookupReading w = List.select (String.startsWith w) (String.lines (file::read "d
 | `GolemFile` | `file::read` | どの関数でも |
 | `GolemSetting` | `setting::writingMode`、`setting::verticalNumbers`（「[本の設定を読む要求 `setting`](#本の設定を読む要求-setting)」） | どの関数でも |
 | `GolemCommand` | `inline::call`（「[フィルタからのコマンドの呼び出し `inline::call`](#フィルタからのコマンドの呼び出し-inlinecall)」） | ファイルのフィルタ |
-| `GolemInline` | `inline::unknownEmojiShortcode`、`inline::unknownKunojiArgument` | どの関数でも。ただし、式の関数、区切りの関数、図を返す関数では、正常に終わった呼び出しの diagnostic を出さない |
+| `GolemInline` | `inline::unknownEmojiShortcode`、`inline::unknownKunojiArgument`、`block::unsupportedTextArtLines` | どの関数でも。ただし、式の関数、区切りの関数、図を返す関数では、正常に終わった呼び出しの diagnostic を出さない |
 
 要求の書き方と検査の規則は次のとおりである。
 
@@ -15392,6 +15392,9 @@ Golem は、これらを組み込みの命令にしない。
 `aa` は、本体の段落を強制改行で分けた行と、本体のコードブロックの行を、絵の行にする。
 改行の様式の原稿では、本体の一行が一つの段落なので、一行が絵の一行になる。
 空の行を残すときと、空行の様式の原稿では、本体をコードブロックで書く。
+本体に段落とコードブロックのほかのブロックがあれば、`aa` は、呼び出しごとに G02831 のエラーを一つ `@aa` の位置に出し、何も返さない（[root ADR 0876](adr/0876-reject-blocks-that-aa-cannot-draw.md)）。
+メッセージには、見つけたブロックの種類の名前を、初めに出た順に一度ずつ並べる。
+エラーは、Emet の組み込み `block::unsupportedTextArtLines` が出す（[docs/golem-emet/specifications.md](golem-emet/specifications.md) の「diagnostic を出す組み込み」）。
 
 `emoji` は、文字列のほか、文字スタイル、色、圏点、リンク、言語の範囲の中の文字列も置き換える。
 名前は英小文字、数字、`_`、`+`、`-` からなり、前の `:` の前と後ろの `:` の後ろが ASCII の英数字でないものに限る。

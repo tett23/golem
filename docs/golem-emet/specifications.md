@@ -234,6 +234,7 @@ Golem のライブラリのモジュール `golem::types` は、意味論 IR の
 | `block::bullets`、`block::numbered` | `List Blocks -> Blocks` | 箇条書き、番号付きリスト |
 | `block::table` | `List Inlines -> List (List Inlines) -> Blocks` | 見出しの行と本体の行の表 |
 | `block::definitions` | `List (Inlines, Blocks) -> Blocks` | 定義リスト |
+| `block::unsupportedTextArtLines` | `String -> <GolemInline> Blocks` | 何も返さず、呼び出しの位置にエラー G02831 を一つ出す（下の「diagnostic を出す組み込み」） |
 | `block::walkBlocks` | `forall e. (Inline -> String -> <\| e> (Maybe Inlines)) -> Blocks -> <\| e> Blocks` | ブロックの中の地の文ごとに関数を呼び、`Just` の返したインラインに替える。`code` の文字スタイル、ルビ、注、表、図、コードなどの中は回らない |
 | `inline::spanOf` | `Inline -> Int -> Int -> InlineSpan` | 地の文の `s` 文字めから `e` 文字めの手前までの文字の、原稿の範囲（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
 | `block::spanOf` | `Block -> InlineSpan` | ブロックの原稿の範囲 |
@@ -293,11 +294,11 @@ golem-evaluate は、`golem build`、`golem check`、LSP では `style.toml` か
 
 ### diagnostic を出す組み込み
 
-文字列を受けて一つの決まったコードの diagnostic を出し、評価を止めない組み込みの関数は、次の五つである。
+文字列を受けて一つの決まったコードの diagnostic を出し、評価を止めない組み込みの関数は、次の六つである。
 `inherit` の G02353 と `inline::call` の G02354 も評価を止めないが、上の節で扱う。
 関数ごとに出すコードを一つに決めてある。
 初めの四つは警告を出し、文字列をそのままテキストにして返す。
-`inline::unknownKunojiArgument` はエラーを出し、何も返さない。
+`inline::unknownKunojiArgument` と `block::unsupportedTextArtLines` はエラーを出し、何も返さない。
 エラーでも評価は止めず、ほかの箇所の diagnostic も同じ実行で報告する。
 
 | 関数 | diagnostic | 使うところ |
@@ -307,12 +308,13 @@ golem-evaluate は、`golem build`、`golem check`、LSP では `style.toml` か
 | `inline::malformedNumberSugar` | G02350 | 数の糖衣構文のフィルタ（`extensions/number-sugar.emet`）が、形の合わない記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
 | `inline::malformedRubySugar` | G02351 | ルビの糖衣構文のフィルタ（`extensions/ruby-sugar.emet`）が、親文字か読みの無い記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
 | `inline::unknownKunojiArgument` | G02352（エラー） | くの字点の命令（`extensions/kunoji.emet`）が、`voiced` でない位置引数を受けて何も返さない（[root ADR 0604](../adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)） |
+| `block::unsupportedTextArtLines` | G02831（エラー） | 文字で描いた絵の命令（`extensions/aa.emet`）が、絵の行にできないブロックを本体に見つけ、その種類の名前を渡して何も返さない（[root ADR 0876](../adr/0876-reject-blocks-that-aa-cannot-draw.md)） |
 
-範囲を取らない二つは、エフェクト `GolemInline` を持つ。
+範囲を取らない三つは、エフェクト `GolemInline` を持つ。
 範囲を取る三つは、diagnostic を表す印 `HostDiag` を返す純粋な関数である。
 評価器は、呼び出しのたびに diagnostic を一つ集め、関数の呼び出しの結果とともに返す。
 式の関数、区切りの関数、図を返す関数では、正常に終わった呼び出しの diagnostic を出さない。
-範囲を取らない二つ（`inline::unknownEmojiShortcode` と `inline::unknownKunojiArgument`）の diagnostic の位置は、`.gm` の命令から呼んだときはその命令の位置、`[[filters]]` のフィルタから呼んだときは `manifest.toml` のその項目の `filter` の値である。
+範囲を取らない三つ（`inline::unknownEmojiShortcode`、`inline::unknownKunojiArgument`、`block::unsupportedTextArtLines`）の diagnostic の位置は、`.gm` の命令から呼んだときはその命令の位置、`[[filters]]` のフィルタから呼んだときは `manifest.toml` のその項目の `filter` の値である。
 範囲を取る三つは、渡された範囲に diagnostic を出し、空の範囲のときは、フィルタではその関数の宣言に、コマンドでは原稿の呼び出しに出す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 フィルタは、記法を書いた範囲を `inline::spanOf` で求めて渡す。
 呼び出しが誤りで止まったときも、止まるまでに集めた diagnostic を報告する。
