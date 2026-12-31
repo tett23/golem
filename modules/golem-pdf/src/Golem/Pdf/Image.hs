@@ -29,6 +29,7 @@ import Data.Int (Int64)
 import Data.List (sortOn)
 import Data.Word (Word8)
 import GHC.Generics (Generic)
+import Golem.Pdf.Swatch (Overprint, SpotInk)
 
 data ColorSpace
   = CsGray
@@ -36,6 +37,10 @@ data ColorSpace
   | CsCmyk
   | -- | palette entries (RGB triples) and bits per index
     CsIndexed !ByteString
+  | {- | the plates of a figure in the single colour of a swatch of plates, a
+    sample each, and the overprint of the swatch (root ADR 0837)
+    -}
+    CsInks ![SpotInk] !Overprint
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 

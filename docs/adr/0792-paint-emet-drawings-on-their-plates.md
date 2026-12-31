@@ -1,6 +1,6 @@
 # ADR 0792: Emet の図版の塗りと線を、スウォッチの版で描く
 
-Status: accepted
+Status: superseded [{"part":"実装しないことのうち、[figures].color を代替色で描く部分","by":["docs/adr/0837-paint-figures-on-their-plates.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -36,6 +36,9 @@ based-on = "print"
 #
 # [transparency]
 # severity = "off"
+#
+# [unused-plates]
+# severity = "error"
 
 # If your printer wants the pages in multiples of a signature, take the # off the lines below (off in print).
 # [page-count]

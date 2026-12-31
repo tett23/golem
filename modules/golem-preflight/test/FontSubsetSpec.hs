@@ -5,6 +5,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import FontTablesSpec (glyphs, sfnt, tablesOf)
 import Golem.Length (Sp (..))
@@ -171,6 +172,7 @@ baseView pdf exps =
       vwPageImages = [],
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
+      vwPaintedPlates = Set.empty,
       vwFrames = [],
       vwFontExpectations = exps
     }

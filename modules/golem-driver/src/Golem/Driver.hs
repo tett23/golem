@@ -165,7 +165,7 @@ import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
-import Golem.Preflight.View (FontView (..), PageFrame (..), View (..))
+import Golem.Preflight.View (FontView (..), PageFrame (..), View (..), unpaintedPlates)
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
@@ -1897,6 +1897,12 @@ foldWarnings opts e fid view =
     d <- foldMarkDiagnostics fid (evStyleText e) style page (length (vwFrames view))
   ]
 
+{- | G08162 (root ADR 0837) of a PDF for print: a plate that no page paints,
+which golem preflight reports as G09117.
+-}
+plateWarnings :: FileId -> View -> [Diagnostic]
+plateWarnings fid view = [diagnostic "G08162" Warning (mkSpan fid 0 0) ("どのページも塗らない版があります: " <> name) | name <- unpaintedPlates view]
+
 -- | The crop marks of golem-pdf.
 markStyle :: CropMarks -> Maybe P.MarkStyle
 markStyle = \case
@@ -2594,7 +2600,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
     Left ds -> do
       -- with a figure colour, a figure Golem cannot read stops the PDF as a failed conversion did
       -- (G08010, G08011 and G08137 instead of G08113, root ADR 0547), and removes the stale outputs too (root ADR 0406, root ADR 0407)
-      let stale = map DiagnosticCode (["G08113", "G07145"] <> (if isJust (figureColor style) then ["G08010", "G08011", "G08137"] else []))
+      let stale = map DiagnosticCode (["G08113", "G08160", "G07145"] <> (if isJust (figureColor style) then ["G08010", "G08011", "G08137"] else []))
       when (isNothing approve && not inMemory && not keepPrevious && any ((`elem` stale) . diagCode) ds) (mapM_ cleanDir dirs)
       pure ([], ds <> fontNotice, Nothing)
     Right ((output, notices, view, starts, screenOutput), fonts)
@@ -2648,7 +2654,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view <> plateWarnings diagFid view], Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
@@ -2857,7 +2863,7 @@ data PreparedNamedPdf = PreparedNamedPdf
     npBookNotices :: ![Diagnostic],
     -- | G07128 of its layout, which stops the PDF where it is an error
     npSidenotes :: ![Diagnostic],
-    -- | G07173 of its folds, reported when it is written (root ADR 0797)
+    -- | G07173 of its folds (root ADR 0797) and G08162 of its plates (root ADR 0837), reported when it is written
     npFoldWarnings :: [Diagnostic]
   }
 
@@ -2894,7 +2900,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view <> (if resolvedPdfBase setting == PdfBasePrint then plateWarnings fid view else [])]
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]

@@ -9,6 +9,7 @@ import Data.Maybe (isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Doc.Drawing (PrintInks (..), ProcessColor)
 import Golem.Doc.IR (LocatedText (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan (..))
 import Golem.Tikz
@@ -22,6 +23,7 @@ env :: TikzEnv
 env =
   TikzEnv
     { teColor = const Nothing,
+      teStyleColor = const Nothing,
       teNode = \runs -> NodeBox (sum [5 * lrScale r * widthOf (lrPart r) | r <- runs]) (7 * maximum (map lrScale runs)) (2 * maximum (map lrScale runs)) (8.8 * maximum (map lrScale runs)),
       teLines = fixedLines,
       teFile = FileId 0,
@@ -33,6 +35,25 @@ env =
       Literal t -> fromIntegral (T.length t)
       Formula t -> fromIntegral (T.length t) + 2
       FormulaPiece _ t -> fromIntegral (T.length t) + 2
+
+-- | A picture for print with swatches of plates (root ADR 0837).
+platedCompile :: Text -> Either [TikzDiagnostic] TikzFigure
+platedCompile src = compileTikz env {teColor = (`Map.lookup` swatches)} Nothing (loc src)
+  where
+    swatches =
+      Map.fromList
+        [ ("gold", on [("gold", foil, 65535)] False False 0),
+          ("silver", on [("silver", grey, 20000)] False False 0),
+          ("pale", on [("gold", foil, 3)] False False 0),
+          ("over", on [("gold", foil, 65535)] True True 1),
+          ("knock", on [] True True 1)
+        ]
+    on plates stroke fill mode = TikzColor (CmykColor 0 3000 8000 0) (Just (PrintInks plates stroke fill mode))
+
+-- | The alternate colours of the plates.
+foil, grey :: ProcessColor
+foil = (0, 19660, 52428, 0)
+grey = (0, 0, 0, 30000)
 
 {- | Lines of characters 5 wide, broken before the character that does not
 fit, or before and after a formula; a word in capitals does not break.
@@ -223,12 +244,58 @@ main =
         testCase "root ADR 0642 I7: cmyk colours, swatches, and mixing" $ do
           case compile "\\draw[color=red!50] (0,0) -- (1,0);" of
             Right fig ->
-              [tpStroke p | PathItem p <- tfItems fig] @?= [Just (CmykColor 0 5000 5000 0)]
+              [tpStroke p | PathItem p <- tfItems fig] @?= [Just (processColor (CmykColor 0 5000 5000 0))]
             Left ds -> assertFailure ("unexpected diagnostics: " <> show ds)
           case compile "\\draw[color={cmyk:cyan,1;magenta,0;yellow,0;black,0.25}] (0,0) -- (1,0);" of
             Right fig ->
-              [tpStroke p | PathItem p <- tfItems fig] @?= [Just (CmykColor 10000 0 0 2500)]
+              [tpStroke p | PathItem p <- tfItems fig] @?= [Just (processColor (CmykColor 10000 0 0 2500))]
             Left ds -> assertFailure ("unexpected diagnostics: " <> show ds),
+        testCase "root ADR 0837 I1, I2: a mix is on the plates of its colours, each tint rounded once, in fills, lines and type" $ do
+          let inks c = (\i -> (piPlates i, (piOverprintStroke i, piOverprintFill i, piOverprintMode i))) <$> tcPrint c
+              drawn expr =
+                either
+                  (map (Left . tdCode))
+                  (\fig -> [Right (inks c) | PathItem p <- tfItems fig, c <- concatMap (foldMap pure) [tpFill p, tpStroke p]] <> [Right (inks (tlColor l)) | LabelItem l <- tfItems fig])
+                  (platedCompile ("\\filldraw[" <> expr <> "] (0,0) rectangle (1,1); \\node[" <> expr <> "] at (3,3) {A};"))
+              on expr want = (expr, drawn expr) @?= (expr, replicate 3 (Right want))
+              no = (False, False, 0)
+              gold tint = ("gold", foil, tint)
+              silver tint = ("silver", grey, tint)
+          on "gold" (Just ([gold 65535], no))
+          on "gold!50" (Just ([gold 32768], no))
+          on "gold!0" (Just ([gold 0], no))
+          on "gold!50!white" (Just ([gold 32768], no))
+          on "white!50!gold" (Just ([gold 32768], no))
+          on "pale!50" (Just ([gold 2], no))
+          on "pale!50!pale" (Just ([gold 3], no))
+          on "gold!50!silver" (Just ([gold 32768, silver 10000], no))
+          on "silver!25!gold" (Just ([gold 49151, silver 5000], no))
+          on "gold!100!silver" (Just ([gold 65535, silver 0], no))
+          on "gold!50!pale" (Just ([gold 32769], no))
+          on "over!50" (Just ([gold 32768], (True, True, 1)))
+          on "knock" (Just ([], (True, True, 1)))
+          on "knock!50" Nothing
+          on "black" Nothing
+          mapM_ (\expr -> (expr, drawn expr) @?= (expr, [Left "G08160", Left "G08160"])) ["gold!50!black", "gold!0!black", "gold!100!black", "black!50!gold", "gold!50!over", "gold!50!knock"]
+          case platedCompile "\\draw (0,0) -- (1,0);\n\\fill[gold!50!black] (0,0) circle (1);" of
+            Left [d] -> do
+              tdSpan d @?= SrcSpan (FileId 0) 22 60
+              tdMessage d @?= "版で表せない塗りです: gold!50!black（版 gold、版の色とプロセスカラーは混ぜられません）。gold!50 のように、スウォッチの濃度で書きます"
+            other -> assertFailure (show other),
+        testCase "root ADR 0837 I1: a colour of plates with an opacity under 1 is an error, and one of 1 is not" $ do
+          let found src = either (map tdCode) (const []) (platedCompile src)
+          mapM_ (\src -> (src, found src) @?= (src, [])) ["\\fill[gold,opacity=1] (0,0) circle (1);", "\\fill[black,opacity=0.5] (0,0) circle (1);", "\\node[opacity=1,gold] {A};"]
+          mapM_
+            (\src -> (src, found src) @?= (src, ["G08160"]))
+            [ "\\fill[gold,opacity=0.99] (0,0) circle (1);",
+              "\\draw[gold,draw opacity=0.5] (0,0) -- (1,0);",
+              "\\node[gold,opacity=0.5] {A};",
+              "\\node[text=gold,text opacity=0.5] {A};",
+              "\\node[draw=gold,opacity=0.5] {};",
+              "\\begin{scope}[opacity=0.5] \\fill[gold] (0,0) circle (1); \\end{scope}",
+              "\\begin{scope} \\clip (0,0) circle (1); \\fill[gold,opacity=0.5] (0,0) circle (1); \\end{scope}",
+              "\\foreach \\x in {1} \\fill[gold,opacity=0.5] (\\x,0) circle (1);"
+            ],
         testCase "root ADR 0642 I8: unsupported colour models" $ do
           codes "\\draw[color={rgb:red,1}] (0,0) -- (1,0);" @?= ["G08815"]
           codes "\\draw[color={HTML:FF0000}] (0,0) -- (1,0);" @?= ["G08815"]
@@ -521,7 +588,7 @@ main =
           labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "A B"], [Literal "C"]]
           labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "L M"]],
         testCase "root ADR 0804 I4: the colour and the opacity that reach a node are those of its type" $ do
-          let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tlColor l), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
+          let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tcProcess (tlColor l)), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
               name c = Map.findWithDefault "?" (ccMagenta c, ccCyan c, ccBlack c) (Map.fromList [((10000, 0, 0), "red"), ((10000, 10000, 0), "blue"), ((0, 0, 10000), "black")])
               one src want = (src, inks src) @?= (src, [want])
           one "\\node {A};" ("black", 1)
@@ -897,7 +964,7 @@ logarithmicAxes =
         codes (inside "" <> "\\draw (0,0) -- ++(1,1) arc (0:90:1);") @?= [],
       testCase "root ADR 0807 A2: the half-lives drawn by hand and on a logarithmic axis are within 0.1 mm" $ do
         let read' f = TE.decodeUtf8 <$> BS.readFile ("test/fixtures/" <> f)
-            coloured = compileTikz env {teColor = const (Just (CmykColor 0 0 0 10000))} Nothing . loc
+            coloured = compileTikz env {teColor = const (Just (processColor (CmykColor 0 0 0 10000)))} Nothing . loc
             -- the centres of the marks, and the feet of the ticks of 0.1 cm and 0.15 cm
             places fig =
               ( [ (sum xs / fromIntegral (length xs), sum ys / fromIntegral (length ys))

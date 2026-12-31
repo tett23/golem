@@ -104,6 +104,7 @@ import Golem.Pdf.Image
 import Golem.Pdf.Import
 import Golem.Pdf.Number
 import Golem.Pdf.Object
+import Golem.Pdf.PlateSpace
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Sha1 (sha1)
 import Golem.Pdf.Sha256 (sha256)
@@ -1185,7 +1186,7 @@ documentObjectsForVersion version people strategy imageDigests input =
                   )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
       plateBase = afterImages + length xObjs
-      (plateSpaces, plateObjects, overprintStates) = plateResources plateBase (foldMap plateUses marks <> mconcat [drawingPlates d | (_, DrawnForm d, _, _) <- forms])
+      (plateSpaces, plateObjects, overprintStates) = plateResources plateBase (foldMap plateUses marks <> PlateUses [] [inks | i <- imageOrder, Just ImageData {imgColor = CsInks inks _} <- [imageOf i]] [] [] <> mconcat [drawingPlates d | (_, DrawnForm d, _, _) <- forms])
       annotBase = plateBase + length plateObjects
       annotNums = drop 1 (scanl (+) annotBase (map (length . pageAnnots) pages))
       annotRefs = [[ORef n | n <- take (length (pageAnnots p)) [from ..]] | (p, from) <- zip pages (annotBase : annotNums)]
@@ -1267,7 +1268,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       withAnnots o _ = o
       fontObjsAll = concat [fontObjects (fontBase Map.! f) (docFonts doc Map.! f) | f <- fontOrder, Map.member f (docFonts doc)]
       carrierObjsAll = concat [carrierFontObjects (carrierBase n) entries | (n, entries) <- carrierGroups]
-      imageObjsAll = concat [imageObjects srgbRef (imageBase Map.! i) img | i <- imageOrder, Just img <- [imageOf i]]
+      imageObjsAll = concat [imageObjects srgbRef (`lookup` plateSpaces) (imageBase Map.! i) img | i <- imageOrder, Just img <- [imageOf i]]
       imageOf = \case
         GlyphImageRef _ img -> Just img
         i -> Map.lookup i (docImages doc)
@@ -1827,7 +1828,7 @@ the resources, the objects they need from object @base@, and the graphics
 states.
 -}
 plateResources :: Int -> PlateUses -> ([([SpotInk], Obj)], [Obj], [(Text, Obj)])
-plateResources base (PlateUses declared named overprints shaded) = (singleSpaces <> multiSpaces, map separation separations <> map calculator combinations, plateStates overprints)
+plateResources base (PlateUses declared named overprints shaded) = (singleSpaces <> multiSpaces, map separationSpace separations <> map tintCalculator combinations, plateStates overprints)
   where
     spaces = named <> shaded
     separations = filter (not . isProcessInk) (Set.toAscList (Set.fromList (declared <> concat spaces)))
@@ -1835,24 +1836,11 @@ plateResources base (PlateUses declared named overprints shaded) = (singleSpaces
     references = Map.fromList (zip separations [base ..])
     singleSpaces = [([ink], ORef ref) | (ink, ref) <- Map.toAscList references]
     multiSpaces = [(inks, deviceN inks ref) | (inks, ref) <- zip combinations [base + length separations ..]]
-    deviceN inks ref =
-      OArr
-        [ OName "DeviceN",
-          OArr [OName (colorantName name) | SpotInk name _ <- inks],
-          OName "DeviceCMYK",
-          ORef ref,
-          ODict
-            ( ("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks, not (isProcessInk ink)])
-                : [("Process", ODict [("ColorSpace", OName "DeviceCMYK"), ("Components", OArr [OName name | SpotInk name _ <- processInks])]) | any isProcessInk inks]
-            )
-        ]
+    deviceN inks ref = deviceNSpace (ORef . (references Map.!)) (ORef ref) inks
 
 -- | The graphics states of overprint, each once, by their names.
 plateStates :: [Overprint] -> [(Text, Obj)]
-plateStates overprints = [(overprintName o, state o) | o <- Set.toAscList (Set.fromList overprints)]
-  where
-    state (Overprint stroke fill mode) =
-      ODict [("Type", OName "ExtGState"), ("OP", OBool stroke), ("op", OBool fill), ("OPM", OInt (toInteger mode))]
+plateStates overprints = [(overprintName o, overprintState o) | o <- Set.toAscList (Set.fromList overprints)]
 
 plateUses :: Mark -> PlateUses
 plateUses = \case
@@ -1869,38 +1857,6 @@ plateUses = \case
   _ -> mempty
   where
     children = foldMap plateUses
-
-separation :: SpotInk -> Obj
-separation (SpotInk name (c, m, y, k)) =
-  OArr
-    [ OName "Separation",
-      OName (colorantName name),
-      OName "DeviceCMYK",
-      ODict
-        [ ("FunctionType", OInt 2),
-          ("Domain", OArr [OInt 0, OInt 1]),
-          ("C0", OArr (replicate 4 (OInt 0))),
-          ("C1", OArr (map (OReal . componentRatio) [c, m, y, k])),
-          ("N", OInt 1)
-        ]
-    ]
-
-calculator :: [SpotInk] -> Obj
-calculator inks =
-  OStream
-    [ ("FunctionType", OInt 4),
-      ("Domain", bounds (length inks)),
-      ("Range", bounds 4)
-    ]
-    (TE.encodeUtf8 ("{ " <> T.intercalate " " outputs <> " " <> tshow (n + 4) <> " 4 roll" <> T.replicate n " pop" <> " }"))
-  where
-    n = length inks
-    bounds count = OArr (concat (replicate count [OInt 0, OInt 1]))
-    outputs = zipWith output [0 ..] [\(c, _, _, _) -> c, \(_, m, _, _) -> m, \(_, _, y, _) -> y, \(_, _, _, k) -> k]
-    output j f =
-      "0"
-        <> T.concat [" " <> tshow (n - i + j) <> " index " <> componentRatio (f cmyk) <> " mul add" | (i, SpotInk _ cmyk) <- zip [0 ..] inks]
-        <> " dup 1 gt { pop 1 } if"
 
 usesRegistration :: Mark -> Bool
 usesRegistration = \case
@@ -2062,9 +2018,9 @@ defaultSrgb img = case (imgIcc img, imgColor img) of
   (Nothing, CsIndexed _) -> True
   _ -> False
 
-imageObjects :: Int -> Int -> ImageData -> [Obj]
-imageObjects srgbRef base img =
-  let iccObj = OStream [("N", OInt (components img)), ("Filter", OName "FlateDecode")] . flate <$> imgIcc img
+imageObjects :: Int -> ([SpotInk] -> Maybe Obj) -> Int -> ImageData -> [Obj]
+imageObjects srgbRef inkSpace base img =
+  let iccObj = OStream [("N", OInt (toInteger (components img))), ("Filter", OName "FlateDecode")] . flate <$> imgIcc img
       iccRef = base + 1
       smaskRef = base + 1 + maybe 0 (const 1) (imgIcc img)
       colorSpace = case (imgIcc img, imgColor img) of
@@ -2073,6 +2029,8 @@ imageObjects srgbRef base img =
         (Nothing, CsGray) -> OName "DeviceGray"
         (Nothing, CsRgb) -> OArr [OName "ICCBased", ORef srgbRef]
         (Nothing, CsCmyk) -> OName "DeviceCMYK"
+        -- 'plateResources' has the space of the plates of every image
+        (Nothing, CsInks inks _) -> fromMaybe (OName "DeviceCMYK") (inkSpace inks)
         (Nothing, CsIndexed p) -> OArr [OName "Indexed", OArr [OName "ICCBased", ORef srgbRef], OInt (fromIntegral (BS.length p `div` 3 - 1)), OHex p]
       common =
         [ ("Type", OName "XObject"),
@@ -2109,3 +2067,4 @@ imageObjects srgbRef base img =
       CsRgb -> 3
       CsCmyk -> 4
       CsIndexed _ -> 3
+      CsInks inks _ -> length inks

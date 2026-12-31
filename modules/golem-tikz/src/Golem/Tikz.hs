@@ -65,7 +65,7 @@ import Golem.Doc.IR (LocatedText (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan (..))
 import Golem.Tikz.Arrows
 import Golem.Tikz.Cd (tikzcdBaseline, tikzcdSource)
-import Golem.Tikz.Color (resolveColor)
+import Golem.Tikz.Color (noPlateMessage, resolveColor)
 import Golem.Tikz.Expr hiding (cosD, sinD)
 import Golem.Tikz.Geometry
 import Golem.Tikz.IR
@@ -74,7 +74,7 @@ import Golem.Tikz.Math (atan2D, piD, sqrtD)
 import Golem.Tikz.Plot (AxisPiece (..), Direction (..), axisSource, notPositive)
 import Golem.Tikz.Text
 
-type Color = CmykColor
+type Color = TikzColor
 
 data NodeBox = NodeBox
   { nbWidth :: !Double,
@@ -95,8 +95,10 @@ data TextLine = TextLine
   deriving stock (Eq, Show)
 
 data TikzEnv = TikzEnv
-  { -- | a swatch of Golem by its name
-    teColor :: Text -> Maybe CmykColor,
+  { -- | a swatch of Golem by its name, with its plates and its overprint in a picture for print (root ADR 0837)
+    teColor :: Text -> Maybe TikzColor,
+    -- | the colour of type in character styles, the outermost first, when they have one
+    teStyleColor :: [Text] -> Maybe TikzColor,
     -- | the content of a node set in Golem's fonts
     teNode :: [LabelRun] -> NodeBox,
     -- | the content of a node broken into lines of a width as a paragraph of the body, in the alignment of @align@ (root ADR 0805)
@@ -611,7 +613,7 @@ applyKV env o (k, mv) = case k of
     | k `elem` ["rectangle", "circle", "ellipse", "diamond", "coordinate", "regular polygon", "asymmetrical rectangle"] -> shapeKey k
     | Just d <- placement k -> placeKey d
     | not hasV, Right c <- color k -> pure o {oColor = c, oTextColor = Nothing}
-    | not hasV, Left (code, msg) <- resolveColor (teColor env) k, code == "G08815" -> Left (code <> ": " <> msg)
+    | not hasV, Left (code, msg) <- resolveColor (teColor env) k, code `elem` ["G08160", "G08815"] -> Left (code <> ": " <> msg)
     | otherwise -> Left ("G08812" <> ": TikZ のオプションを知りません: " <> k <> maybe "" ("=" <>) mv)
   where
     v = fromMaybe "" mv
@@ -692,8 +694,8 @@ applyKV env o (k, mv) = case k of
 -- ------------------------------------------------------------------ colours
 
 black, white :: Color
-black = CmykColor 0 0 0 10000
-white = CmykColor 0 0 0 0
+black = processColor (CmykColor 0 0 0 10000)
+white = processColor (CmykColor 0 0 0 0)
 
 colorOf :: TikzEnv -> Text -> Either Text Color
 colorOf env t = case resolveColor (teColor env) t of
@@ -825,7 +827,7 @@ baselineAt env st (minX, maxX, minY, maxY) written = case fmap (unbrace . fromMa
 toDiag :: SrcSpan -> Text -> TikzDiagnostic
 toDiag sp raw = case T.breakOn ": " raw of
   (c, rest)
-    | Just _ <- T.stripPrefix "G088" c,
+    | c == "G08160" || "G088" `T.isPrefixOf` c,
       T.length c == 6,
       not (T.null rest) ->
         TikzDiagnostic c sp (T.drop 2 rest) []
@@ -865,14 +867,38 @@ drawnPoints = \case
   where
     padded w ps = concat [[(x - w, y - w), (x + w, y + w)] | (x, y) <- ps]
 
+{- | A statement that paints a colour of plates with an opacity under 1 is an
+error (root ADR 0837): the state before it and after it.
+-}
+opaquePlates :: TikzEnv -> St -> St -> Either Text St
+opaquePlates env before after = case concatMap seeThrough (take (length (stDrawn after) - length (stDrawn before)) (stDrawn after)) of
+  (what, plates, opacity) : _ -> Left ("G08160: " <> noPlateMessage what plates ("不透明度 " <> showNum opacity))
+  [] -> Right after
+  where
+    seeThrough = \case
+      DPath pa segs
+        | null segs -> []
+        | otherwise -> found "塗り" (pathOpacity pa) (paFill pa) <> found "線" (pathOpacity pa) (paStroke pa)
+      DDoubleLine {} -> []
+      DText _ _ _ ink opacity runs -> concat [found "文字" opacity (Just c) | (_, line) <- runs, run <- line, let c = typeColour ink run]
+      DClip _ inner -> concatMap seeThrough inner
+    -- a formula is in the colour of the node
+    typeColour ink run = case lrPart run of
+      Literal _ -> fromMaybe ink (teStyleColor env (lrStyle run))
+      _ -> ink
+    found what opacity colour = [(what, plates, opacity) | opacity < 1, Just c <- [colour], let plates = tikzPlates c, not (null plates)]
+
+-- | The one opacity that a path is drawn with.
+pathOpacity :: Paint -> Double
+pathOpacity pa = min (paFillA pa) (paStrokeA pa)
+
 toFigureItems :: (P -> Point) -> [Segment] -> Drawn -> [TikzItem]
 toFigureItems out clipSegs = \case
   DPath pa segs
     | not (null segs),
       isJust (paFill pa) || isJust (paStroke pa) ->
         let ls = uncurry LineStyle (paDash pa) (fromMaybe TikzCapButt (paCap pa)) (fromMaybe TikzJoinMiter (paJoin pa))
-            opacity = min (paFillA pa) (paStrokeA pa)
-         in [PathItem (TikzPath (map convSeg segs) (paStroke pa) (paFill pa) (paWidth pa) ls opacity clipSegs)]
+         in [PathItem (TikzPath (map convSeg segs) (paStroke pa) (paFill pa) (paWidth pa) ls (pathOpacity pa) clipSegs)]
     | otherwise -> []
   DDoubleLine ink gapColor width gap start end ->
     let (dx, dy) = norm (sub end start)
@@ -1004,13 +1030,13 @@ runRecover env place st t0 = case T.stripStart t0 of
               let (e2, st2) = runRecover env place st rest
                in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1 []) (writtenLabels (T.strip s))) <> e2, st2)
          in if isClip (T.strip s)
-              then case clipCommand env st (T.strip s) of
+              then case clipCommand env st (T.strip s) >>= \(st0, segs) -> (,segs) <$> opaquePlates env st st0 of
                 Left why -> failed why
                 Right (st0, segs) ->
                   let (e1, st1) = unreadLabels sp s st0
                       (e2, st2) = runRecover env place st1 {stDrawn = []} rest
                    in (e1 <> e2, st2 {stDrawn = DClip segs (reverse (stDrawn st2)) : stDrawn st1})
-              else case command env st (T.strip s) of
+              else case command env st (T.strip s) >>= opaquePlates env st of
                 Left why -> failed why
                 Right st0 ->
                   let (e1, st1) = unreadLabels sp s st0

@@ -14,6 +14,7 @@ module Golem.Typeset.Svg
     transformMatrix,
     standalonePath,
     figureColor,
+    figureTint,
     unsupportedMessage,
     markerMessage,
     markerSegmentsMessage,
@@ -40,8 +41,8 @@ import Golem.Pdf.Object qualified as O
 import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PathDef (..), RuleStyle (..), Style (..), Swatch (..))
 import Golem.Svg qualified as S
 import Golem.Svg.Number (cosSinDeg)
-import Golem.Typeset.FigureColor (Cmyk, rgbTone)
-import Golem.Typeset.RuleShape (ShapeDrawn (..), shapeMarks)
+import Golem.Typeset.FigureColor (Cmyk, FigureTint (..), rgbTone)
+import Golem.Typeset.RuleShape (ShapeDrawn (..), printInks, shapeMarks)
 
 -- | The drawing of an SVG in the terms of golem-pdf.
 svgDrawing :: S.Svg -> P.Drawing
@@ -453,3 +454,15 @@ figureColor style = do
   name <- stFigureColor style
   Swatch components <- Map.lookup name (stSwatches style)
   pure components
+
+{- | What the single-colour figures of the PDF for print are painted with
+(root ADR 0837): the plates of the swatch of [figures] color when it has
+plates, and its process colour otherwise.
+-}
+figureTint :: Style -> Maybe FigureTint
+figureTint style = do
+  name <- stFigureColor style
+  swatch <- figureColor style
+  pure $ case printInks style name of
+    Just inks | not (null (D.piPlates inks)) -> Plates inks
+    _ -> Process swatch

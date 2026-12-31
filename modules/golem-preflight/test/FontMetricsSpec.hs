@@ -3,6 +3,7 @@ module FontMetricsSpec (tests) where
 
 import Data.ByteString (ByteString)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import FontSubsetSpec (buildSimplePdf)
 import FontTablesSpec (glyphs, sfnt, tablesOf)
 import Golem.Length (Sp (..))
@@ -57,6 +58,7 @@ baseView pdf exps =
       vwPageImages = [],
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
+      vwPaintedPlates = Set.empty,
       vwFrames = [],
       vwFontExpectations = exps
     }

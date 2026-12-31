@@ -124,7 +124,7 @@ settlePagesWithCached stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
-    Right drawn -> case tikzBook inp1 geom fonts drawn of
+    Right drawn -> case tikzBook printed inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
       Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
@@ -143,7 +143,7 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
             ds@(_ : _) -> pure (Left ds)
             [] -> do
               let loadedInput = inp {piBook = (piBook inp) {bookImages = sources}}
-              loaded <- loadFigures loadedInput
+              (loaded, unchanged) <- loadFigures printed loadedInput
               -- a figure that cannot be placed stops the PDF (G08010, golem-pdf ADR 0008)
               case figureDiagnostics inp loaded of
                 ds@(_ : _) -> pure (Left ds)
@@ -151,7 +151,9 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
-                  layoutFigures stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+  where
+    withNotices notices (Settled i g built ps) = Settled i g built {bFigureNotices = notices} ps
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
@@ -250,7 +252,7 @@ numberPagesWith printed (Settled inp geom built0 pages) =
       tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
-          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
+          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bFigureNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
               bleed = if printed then maybe 0 pageBleed (stPage (piStyle inp)) else 0
               origin = P.frameOrigin (piMarks inp) bleed (pgPageSize geom)
               -- the text frames, once, on the settled pages (root ADR 0438)
@@ -1338,7 +1340,7 @@ G07146 (root ADR 0491).
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let -- the pictures in the lines, for their widths (root ADR 0786)
-      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook inp geom fonts (piBook inp))
+      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook False inp geom fonts (piBook inp))
       fe = flowEnv inp {piBook = (piBook inp) {bookLinePictures = drawn}} geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
@@ -2383,7 +2385,7 @@ numberComposedFlow inp geom fe units widths composed =
           Just sl <- [Map.lookup (firstId + max 0 (m - 1)) (nuLines numbered)],
           not (headingBoxInArea (negate gridLead, fromIntegral (hbSpan hb) * pgLinePitch geom) (headingBoxAcross (hbOffset hb) (hbPitch hb) m (slSize sl) pad))
         ]
-   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (nuErrors numbered) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices <> headingBoxNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes headingBoxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty Map.empty
+   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (nuErrors numbered) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices <> headingBoxNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes headingBoxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty Map.empty []
 
 {- | Rebreak only unconsumed original items. The positions returned by the
 breaker stay in the original item coordinate system, so discarded glue,

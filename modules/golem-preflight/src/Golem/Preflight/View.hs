@@ -23,12 +23,16 @@ module Golem.Preflight.View
     FontExpectation (..),
     ExpectedGlyph (..),
     frameLineKind,
+    unpaintedPlates,
   )
 where
 
 import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Length (Sp)
@@ -78,6 +82,8 @@ data View = View
     vwTransparencies :: [Transparency],
     -- | The roles declared for the print plate colorants.
     vwSpotRoles :: Map Text Text,
+    -- | the plates the pages paint with an amount that is not 0 (Golem.Pdf.paintedPlates, root ADR 0837)
+    vwPaintedPlates :: Set Text,
     {- | the boxes, the writing mode and the column rectangles of each page,
     in the order of the pages (root ADR 0663); lazy, read only for the
     source map
@@ -236,3 +242,7 @@ data RuleGutter = RuleInPage | RuleAcrossGutter | RuleAcrossFromPartner
 -- | The kind of a line of a text frame (root ADR 0438), as messages name it.
 frameLineKind :: Text
 frameLineKind = "フレームの行"
+
+-- | The plates of style.toml that no page paints with an amount that is not 0, in the order of their names (root ADR 0837).
+unpaintedPlates :: View -> [Text]
+unpaintedPlates view = [name | name <- Map.keys (vwSpotRoles view), name `Set.notMember` vwPaintedPlates view]

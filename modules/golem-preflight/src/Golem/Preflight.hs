@@ -67,7 +67,8 @@ check r v =
       pageRgbPaint r v,
       transparency r v,
       fontSubset r v,
-      fontMetrics r v
+      fontMetrics r v,
+      unusedPlates r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -98,7 +99,8 @@ pageChecks r =
         ("page-rgb-paint", on ruPageRgbPaint),
         ("transparency", on ruTransparency),
         ("font-subset", on ruFontSubset),
-        ("font-metrics", on ruFontMetrics)
+        ("font-metrics", on ruFontMetrics),
+        ("unused-plates", on ruUnusedPlates)
       ],
     enabled
   ]
@@ -346,12 +348,14 @@ imageResolutionMax r v =
             KBitmap -> ruBitmapMax r
       if limit > 0 && ppi > toInteger limit then Just (img, ppi, limit) else Nothing
 
-colorSpaceName :: ColorSpace -> Text
+-- | The name of the colour space of an image; none for plates, which G09020 has (root ADR 0837).
+colorSpaceName :: ColorSpace -> [Text]
 colorSpaceName = \case
-  CsGray -> "gray"
-  CsRgb -> "rgb"
-  CsIndexed _ -> "rgb"
-  CsCmyk -> "cmyk"
+  CsGray -> ["gray"]
+  CsRgb -> ["rgb"]
+  CsIndexed _ -> ["rgb"]
+  CsCmyk -> ["cmyk"]
+  CsInks {} -> []
 
 {- | The name of a colour space of a PDF figure (golem-pdf ADR 0008): an
 ICC profile by its number of components, DeviceRGB replaced by sRGB is rgb.
@@ -383,7 +387,7 @@ imageColorSpace r v =
       [] -> Nothing
       cs -> Just (T.intercalate "、" cs)
     spacesOf iv = case ivContent iv of
-      RasterFigure img -> [colorSpaceName (imgColor img)]
+      RasterFigure img -> colorSpaceName (imgColor img)
       VectorFigure page -> nub (map colorUseName (ipColors page))
       SvgFigure drawing
         -- an SVG figure is sRGB (golem-pdf ADR 0009)
@@ -643,6 +647,19 @@ spotColors r v =
     ]
   where
     allowed = Set.fromList (ruSpotColorsAllowed r)
+
+{- | G09117: a plate of style.toml that no page paints with an amount that is
+not 0, one per plate (root ADR 0837).
+-}
+unusedPlates :: Rules -> View -> [Diagnostic]
+unusedPlates r v
+  -- off reads no content stream (the view is lazy)
+  | ruUnusedPlates r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruUnusedPlates r) "G09117" (vwStyleSpan v) ("どのページも塗らない版があります: " <> name) [("colorant", FactText name)]
+        | name <- unpaintedPlates v
+        ]
 
 {- | G09021: a colour of the content of a page on the C, M or Y plate, one
 per colour space and components in the order they first appear, with

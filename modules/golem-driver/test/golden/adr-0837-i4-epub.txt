@@ -1,0 +1,141 @@
+== mimetype (stored, time 315532800, 20 bytes)
+application/epub+zip
+== META-INF/container.xml (deflate, time 315532800, 242 bytes)
+<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>
+== OEBPS/package.opf (deflate, time 315532800, 1222 bytes)
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="ja">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="bookid">urn:uuid:0b0c5d4e-6a2f-4b1f-8f0a-3c9f2d7e0837</dc:identifier>
+<dc:title id="title">sample</dc:title>
+<dc:language>ja</dc:language>
+<meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+</metadata>
+<manifest>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="item1" href="a.xhtml" media-type="application/xhtml+xml"/>
+<item id="item2" href="b.xhtml" media-type="application/xhtml+xml"/>
+<item id="item3" href="style.css" media-type="text/css"/>
+<item id="item4" href="images/golem-color/d0f6eb547bfddb247cb5459a0c93fd5155878701c45bfc68707228d738b89995.png" media-type="image/png"/>
+<item id="item5" href="images/golem-tikz/78dfbf2cf988a5e4defeabe360815c28e9f7193606fd9da299fb7ddf581f4dd0.svg" media-type="image/svg+xml"/>
+<item id="item6" href="images/gray.png" media-type="image/png"/>
+<item id="item7" href="images/gray.svg" media-type="image/svg+xml"/>
+</manifest>
+<spine>
+<itemref idref="item1"/>
+<itemref idref="item2"/>
+</spine>
+</package>
+== OEBPS/nav.xhtml (deflate, time 315532800, 404 bytes)
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
+<head><meta charset="UTF-8"/><title>sample</title></head>
+<body>
+<nav epub:type="toc" id="toc">
+<h1>sample</h1>
+<ol><li><a href="a.xhtml#h-1-0">1　sample</a></li><li><a href="b.xhtml#h-2-0">2　sample</a></li></ol>
+</nav>
+</body>
+</html>
+== OEBPS/style.css (deflate, time 315532800, 2202 bytes)
+body { font-family: serif; }
+body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
+pre, code { font-family: monospace; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; hyphens: none; font-kerning: none; }
+strong { font-weight: bold; }
+.tcy { text-combine-upright: all; -epub-text-combine: horizontal; }
+.kenten { text-emphasis-style: sesame; -epub-text-emphasis-style: sesame; }
+.kenten-open-sesame { text-emphasis-style: open sesame; }
+.kenten-dot { text-emphasis-style: dot; }
+.kenten-open-dot { text-emphasis-style: open dot; }
+.kenten-circle { text-emphasis-style: circle; }
+.kenten-open-circle { text-emphasis-style: open circle; }
+.kenten-sesame { text-emphasis-style: sesame; -epub-text-emphasis-style: sesame; }
+.kenten-double-circle { text-emphasis-style: double-circle; }
+.kenten-open-double-circle { text-emphasis-style: open double-circle; }
+.kenten-triangle { text-emphasis-style: triangle; }
+.kenten-open-triangle { text-emphasis-style: open triangle; }
+.align-left { text-align: left; }
+.align-center { text-align: center; }
+.align-right { text-align: right; }
+.proof { background: #ffeb99; }
+section.notes aside p { margin-block: 0; padding-inline-start: 0; text-indent: 0; }
+ruby { ruby-align: space-around; }
+rt { ruby-align: space-around; }
+ruby.mono rt { ruby-align: center; }
+.sidenote { font-size: 0.85em; }
+@media (min-width: 60em) { .sidenote { float: right; clear: right; width: 14em; margin-right: -16em; } }
+figcaption .para, caption .para { display: block; }
+p.ps-verse { margin-block: 0; }
+p.ps-verse { padding-inline-start: 2em; text-indent: -2em; }
+p.ps-verse + p.ps-verse { margin-block-start: 1em; }
+p.ps-verse { margin-block-start: 1em; }
+p.ps-verse + :not(.ps-verse):not(.blank-line) { margin-block-start: 1em; }
+div.blank-line + p.ps-verse { margin-block-start: 0; }
+li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
+.line { display: block; }
+.line + br { display: none; }
+.swatch-both { color: rgb(120, 102, 74); }
+.swatch-gold { color: rgb(217, 150, 52); }
+.swatch-red { color: rgb(255, 0, 0); }
+code { padding-inline: 0.25em; }
+.cs-no-break { white-space: nowrap; }
+.cs-theorem-name { font-weight: bold; }
+== OEBPS/a.xhtml (deflate, time 315532800, 1114 bytes)
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<title>sample</title>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+<h1 id="h-1-0"><span class="number">1</span>　sample</h1>
+<figure>
+<img src="images/gray.png" alt="a"/>
+<figcaption style="text-align: center"><span class="para"><span class="number">図1-1</span></span></figcaption>
+</figure>
+<figure>
+<img src="images/golem-color/d0f6eb547bfddb247cb5459a0c93fd5155878701c45bfc68707228d738b89995.png" alt="b"/>
+<figcaption style="text-align: center"><span class="para"><span class="number">図1-2</span></span></figcaption>
+</figure>
+<figure>
+<img src="images/gray.svg" alt="c"/>
+<figcaption style="text-align: center"><span class="para"><span class="number">図1-3</span></span></figcaption>
+</figure>
+<figure>
+<img src="images/gray.svg" alt="d"/>
+<figcaption style="text-align: center"><span class="para"><span class="number">図1-4</span></span></figcaption>
+</figure>
+</body>
+</html>
+== OEBPS/b.xhtml (deflate, time 315532800, 606 bytes)
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<title>sample</title>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+<h1 id="h-2-0"><span class="number">2</span>　sample</h1>
+<figure>
+<img src="images/golem-tikz/78dfbf2cf988a5e4defeabe360815c28e9f7193606fd9da299fb7ddf581f4dd0.svg" alt="e"/>
+<figcaption style="text-align: center"><span class="para"><span class="number">図2-1</span></span></figcaption>
+</figure>
+</body>
+</html>
+== OEBPS/images/golem-color/d0f6eb547bfddb247cb5459a0c93fd5155878701c45bfc68707228d738b89995.png (deflate, time 315532800, 76 bytes)
+[binary: 76 bytes, SHA-256 d0f6eb547bfddb247cb5459a0c93fd5155878701c45bfc68707228d738b89995]
+== OEBPS/images/golem-tikz/78dfbf2cf988a5e4defeabe360815c28e9f7193606fd9da299fb7ddf581f4dd0.svg (deflate, time 315532800, 1275 bytes)
+<svg xmlns="http://www.w3.org/2000/svg" width="121.179357pt" height="29.852756pt" viewBox="0 0 121.179357 29.852756"><g><desc>e</desc><path d="M 0.5 29.152756 M 0.5 29.152756 L 28.952756 29.152756 L 28.952756 0.7 L 0.5 0.7 Z" fill="rgb(217,150,52)" stroke="none"/><path d="M 28.952756 29.152756 L 57.405512 0.7" fill="none" stroke="rgb(189,174,153)" stroke-width="0.4" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 57.405512 29.152756 M 57.405512 29.152756 L 85.858268 29.152756 L 85.858268 0.7 L 57.405512 0.7 Z" fill="rgb(235,197,145)" stroke="none"/><path d="M 57.405512 29.152756 M 57.405512 29.152756 L 85.858268 29.152756 L 85.858268 0.7 L 57.405512 0.7 Z" fill="none" stroke="rgb(255,0,0)" stroke-width="0.4" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 113.186024 14.446378 L 113.546024 13.326378 C 113.806024 12.496378 114.046024 11.706378 114.276024 10.846378 L 114.316024 10.846378 C 114.556024 11.696378 114.786024 12.496378 115.056024 13.326378 L 115.406024 14.446378 L 113.186024 14.446378 Z M 116.336024 17.426378 L 117.316024 17.426378 L 114.826024 10.096378 L 113.796024 10.096378 L 111.306024 17.426378 L 112.246024 17.426378 L 112.956024 15.186378 L 115.636024 15.186378 L 116.336024 17.426378 Z" fill="rgb(217,150,52)"/></g></svg>
+== OEBPS/images/gray.png (deflate, time 315532800, 84 bytes)
+[binary: 84 bytes, SHA-256 905613c85e787f7a2ee6c413928bd946da81b90979e0d664e8ba7ca41214e8a1]
+== OEBPS/images/gray.svg (deflate, time 315532800, 412 bytes)
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path d="M 0 0 L 100 0 L 100 100 L 0 100 Z" fill="rgb(226,174,97)" fill-rule="nonzero" stroke="none"/><path d="M 110 10 L 190 90" fill="none" fill-rule="nonzero" stroke="rgb(217,150,52)" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4" stroke-dasharray="none" stroke-dashoffset="0"/></svg>

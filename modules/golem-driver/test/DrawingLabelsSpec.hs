@@ -257,7 +257,9 @@ svgsOf tmp = do
   TIO.writeFile (tmp </> "a.gm") (imports <> "@nonumber\n@figure\n:::\n" <> call <> "\n:::\n")
   projectFigureSvgsWith provider (tmp </> "manifest.toml")
 
--- | The PDFs that a build wrote, and its diagnostics.
+{- | The PDFs that a build wrote, and its diagnostics. The style has a plate
+that few of the drawings paint, so G08162 (root ADR 0837) is left out.
+-}
 pdfOfWith :: FontProvider -> FilePath -> IO ([(FilePath, BS.ByteString)], [Diagnostic])
 pdfOfWith fonts tmp = do
   r <- build (defaultOptions tmp) {optFonts = fonts, optTargets = Just [TargetPdf]}
@@ -266,7 +268,7 @@ pdfOfWith fonts tmp = do
   built <- doesDirectoryExist (tmp </> "build" </> "pdf")
   files <- if built then filter (".pdf" `isSuffixOf`) <$> listDirectory (tmp </> "build" </> "pdf") else pure []
   length files @?= length pdfs
-  pure (zip pdfs bytes, brDiagnostics r)
+  pure (zip pdfs bytes, filter ((/= DiagnosticCode "G08162") . diagCode) (brDiagnostics r))
 
 codesOfPreflight :: FilePath -> IO [Text]
 codesOfPreflight tmp = do

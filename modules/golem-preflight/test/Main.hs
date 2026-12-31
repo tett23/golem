@@ -4,6 +4,7 @@ module Main (main) where
 import Data.ByteString qualified as BS
 import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import DrawnFigureSpec qualified
@@ -69,6 +70,7 @@ emptyView =
       vwPageImages = [],
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
+      vwPaintedPlates = Set.empty,
       vwFrames = [],
       vwFontExpectations = []
     }
@@ -302,7 +304,8 @@ rulesTests =
                 "[redlines]\nseverity = \"error\"",
                 "[font-tables]\nseverity = \"error\"",
                 "[font-subset]\nseverity = \"error\"",
-                "[font-metrics]\nseverity = \"error\""
+                "[font-metrics]\nseverity = \"error\"",
+                "[unused-plates]\nseverity = \"warning\""
               ]
           )
           @?= Rules
@@ -347,6 +350,7 @@ rulesTests =
               ruPageRgbPaint = LevelError,
               ruTransparency = LevelWarning,
               ruRedlines = LevelError,
+              ruUnusedPlates = LevelWarning,
               ruFontTables = LevelError,
               ruFontSubset = LevelError,
               ruFontMetrics = LevelError

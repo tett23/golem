@@ -1,0 +1,287 @@
+%PDF-1.7
+%\xE2\xE3\xCF\xD3
+1 0 obj
+<< /Lang (ja) /MarkInfo << /Marked true >> /Outlines 17 0 R /PageMode /UseOutlines /Pages 2 0 R /StructTreeRoot 20 0 R /Type /Catalog /ViewerPreferences << /DisplayDocTitle true >> >>
+endobj
+2 0 obj
+<< /Count 1 /Kids [3 0 R] /Type /Pages >>
+endobj
+3 0 obj
+<< /Contents 4 0 R /MediaBox [0 0 419.5276 595.2756] /Parent 2 0 R /Resources << /ColorSpace << /GolemSRGB [/ICCBased 16 0 R] >> /Font << /F1 5 0 R /Outline1 10 0 R >> >> /StructParents 0 /Type /Page >>
+endobj
+4 0 obj
+<< /Filter /FlateDecode /Length 540 >>
+stream
+/H1 << /MCID 0 >> BDC
+BT /F1 15 Tf
+1 0 0 1 42.5197 512.0559 Tm <0012> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 50.8447 512.0559 Tm <056D> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 65.8447 512.0559 Tm <0054> Tj
+1 0 0 1 72.8647 512.0559 Tm <0042> Tj
+1 0 0 1 81.3247 512.0559 Tm <004E> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 95.2147 512.0559 Tm <0051> Tj
+1 0 0 1 104.5147 512.0559 Tm <004D> Tj
+1 0 0 1 108.7897 512.0559 Tm <0046> Tj
+ET
+EMC
+/H1 << /MCID 1 >> BDC
+BT /F1 15 Tf
+1 0 0 1 42.5197 437.0559 Tm <0013> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 50.8447 437.0559 Tm <056D> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 65.8447 437.0559 Tm <0054> Tj
+1 0 0 1 72.8647 437.0559 Tm <0042> Tj
+1 0 0 1 81.3247 437.0559 Tm <004E> Tj
+ET
+BT /F1 15 Tf
+1 0 0 1 95.2147 437.0559 Tm <0051> Tj
+1 0 0 1 104.5147 437.0559 Tm <004D> Tj
+1 0 0 1 108.7897 437.0559 Tm <0046> Tj
+ET
+EMC
+q 1 0 0 1 0 0 cm
+/Figure << /MCID 2 >> BDC
+q
+/GolemSRGB cs 0.851 0.5882 0.2039 sc /GolemSRGB CS 0.851 0.5882 0.2039 SC
+43.5099 345.0178 m
+43.5099 345.0178 m
+99.8616 345.0178 l
+99.8616 401.3695 l
+43.5099 401.3695 l
+h f
+Q
+q
+/GolemSRGB cs 0.7412 0.6824 0.6 sc /GolemSRGB CS 0.7412 0.6824 0.6 SC
+0.7922 w
+99.8616 345.0178 m
+156.2133 401.3695 l
+S
+Q
+q
+/GolemSRGB cs 0.9216 0.7725 0.5686 sc /GolemSRGB CS 0.9216 0.7725 0.5686 SC
+156.2133 345.0178 m
+156.2133 345.0178 m
+212.565 345.0178 l
+212.565 401.3695 l
+156.2133 401.3695 l
+h f
+Q
+q
+/GolemSRGB cs 1 0 0 sc /GolemSRGB CS 1 0 0 SC
+0.7922 w
+156.2133 345.0178 m
+156.2133 345.0178 m
+212.565 345.0178 l
+212.565 401.3695 l
+156.2133 401.3695 l
+h S
+Q
+q
+/GolemSRGB cs 0.851 0.5882 0.2039 sc /GolemSRGB CS 0.851 0.5882 0.2039 SC
+BT /F1 19.8054 Tf
+1 0 0 1 262.9058 368.2424 Tm <0022> Tj
+ET
+Q
+EMC
+/Span << /MCID 3 >> BDC
+q
+/Span << /ActualText () >> BDC
+q
+BT /Outline1 59.1244 Tf 811.8471 Tz 3 Tr
+1 0 0 1 42.5197 343.6315 Tm <0001> Tj
+ET
+Q
+EMC
+Q
+EMC
+Q
+/Caption << /MCID 4 >> BDC
+BT /F1 10 Tf
+1 0 0 1 148.9847 333.9559 Tm <3533> Tj
+ET
+BT /F1 10 Tf
+1 0 0 1 161.4847 333.9559 Tm <0013> Tj
+1 0 0 1 167.0347 333.9559 Tm <000E> Tj
+ET
+BT /F1 10 Tf
+1 0 0 1 170.5047 333.9559 Tm <0012> Tj
+ET
+EMC
+endstream
+endobj
+5 0 obj
+<< /BaseFont /SIOGDS+SourceHanSans-Regular /DescendantFonts [6 0 R] /Encoding /Identity-H /Subtype /Type0 /ToUnicode 9 0 R /Type /Font >>
+endobj
+6 0 obj
+<< /BaseFont /SIOGDS+SourceHanSans-Regular /CIDSystemInfo << /Ordering (Identity) /Registry (Adobe) /Supplement 0 >> /FontDescriptor 7 0 R /Subtype /CIDFontType0 /Type /Font /W [14 [347] 18 [555] 19 [555] 34 [607] 66 [564] 70 [554] 77 [285] 78 [926] 81 [620] 84 [468] 1389 [1000] 13619 [1000]] >>
+endobj
+7 0 obj
+<< /Ascent 1160 /CapHeight 733 /Descent -320 /Flags 4 /FontBBox [0 -229 912 796] /FontFile3 8 0 R /FontName /SIOGDS+SourceHanSans-Regular /ItalicAngle 0 /StemV 80 /Type /FontDescriptor >>
+endobj
+8 0 obj
+<< /Filter /FlateDecode /Length 28459 /Subtype /CIDFontType0C >>
+stream
+[binary: 41989 bytes, SHA-256 128afb82aee0d179a4f4f235ba4ddca740df60d787e7d33ffd0cbe5e63de0237]
+endstream
+endobj
+9 0 obj
+<< /Filter /FlateDecode /Length 285 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+12 beginbfchar
+<000E> <002d>
+<0012> <0031>
+<0013> <0032>
+<0022> <0041>
+<0042> <0061>
+<0046> <0065>
+<004D> <006c>
+<004E> <006d>
+<0051> <0070>
+<0054> <0073>
+<056D> <3000>
+<3533> <56f3>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+10 0 obj
+<< /BaseFont /GolemTextCarrier /DescendantFonts [11 0 R] /Encoding /Identity-H /Subtype /Type0 /ToUnicode 14 0 R /Type /Font >>
+endobj
+11 0 obj
+<< /BaseFont /GolemTextCarrier /CIDSystemInfo << /Ordering (Identity) /Registry (Adobe) /Supplement 0 >> /CIDToGIDMap 15 0 R /FontDescriptor 12 0 R /Subtype /CIDFontType2 /Type /Font /W [1 [500]] >>
+endobj
+12 0 obj
+<< /Ascent 800 /CapHeight 700 /Descent -200 /Flags 4 /FontBBox [0 0 400 700] /FontFile2 13 0 R /FontName /GolemTextCarrier /ItalicAngle 0 /StemV 50 /Type /FontDescriptor >>
+endobj
+13 0 obj
+<< /Filter /FlateDecode /Length 392 /Length1 760 >>
+stream
+[binary: 760 bytes, SHA-256 f414d552baab7d0d99accf9e815b82d7230b992e346fa4b7753640d10997f670]
+endstream
+endobj
+14 0 obj
+<< /Filter /FlateDecode /Length 223 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+1 beginbfchar
+<0001> <0041>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+15 0 obj
+<< /Filter /FlateDecode /Length 12 >>
+stream
+[binary: 4 bytes, SHA-256 b40711a88c7039756fb8a73827eabe2c0fe5a0346ca7e0a104adc0fc764f528d]
+endstream
+endobj
+16 0 obj
+<< /Filter /FlateDecode /Length 344 /N 3 >>
+stream
+[binary: 628 bytes, SHA-256 f267714057e82250fc39a7c130d9649451eafc9fe94e3b0fdeee293eacb58056]
+endstream
+endobj
+17 0 obj
+<< /Count 2 /First 18 0 R /Last 19 0 R /Type /Outlines >>
+endobj
+18 0 obj
+<< /Dest [3 0 R /XYZ null 525.2559 null] /Next 19 0 R /Parent 17 0 R /Title <feff0031300000730061006d0070006c0065> >>
+endobj
+19 0 obj
+<< /Dest [3 0 R /XYZ null 450.2559 null] /Parent 17 0 R /Prev 18 0 R /Title <feff0032300000730061006d0070006c0065> >>
+endobj
+20 0 obj
+<< /K [21 0 R] /ParentTree << /Nums [0 [22 0 R 23 0 R 25 0 R 26 0 R 27 0 R]] >> /ParentTreeNextKey 1 /Type /StructTreeRoot >>
+endobj
+21 0 obj
+<< /K [22 0 R 23 0 R 24 0 R] /P 20 0 R /S /Document /Type /StructElem >>
+endobj
+22 0 obj
+<< /K [0] /P 21 0 R /Pg 3 0 R /S /H1 /Type /StructElem >>
+endobj
+23 0 obj
+<< /K [1] /P 21 0 R /Pg 3 0 R /S /H1 /Type /StructElem >>
+endobj
+24 0 obj
+<< /K [25 0 R 26 0 R 27 0 R] /P 21 0 R /S /Div /Type /StructElem >>
+endobj
+25 0 obj
+<< /A << /BBox [42.5197 343.6315 282.5197 402.7559] /O /Layout /Placement /Block >> /Alt (e) /K [2] /P 24 0 R /Pg 3 0 R /S /Figure /Type /StructElem >>
+endobj
+26 0 obj
+<< /ActualText (A) /K [3] /P 24 0 R /Pg 3 0 R /S /Span /Type /StructElem >>
+endobj
+27 0 obj
+<< /K [4] /P 24 0 R /Pg 3 0 R /S /Caption /Type /StructElem >>
+endobj
+28 0 obj
+<< /CreationDate (D:20260101000000Z) /ModDate (D:20260101000000Z) /Producer (Golem <VERSION>) /Title <feff00730061006d0070006c0065> >>
+endobj
+xref
+0 29
+0000000000 65535 f 
+0000000015 00000 n 
+0000000214 00000 n 
+0000000271 00000 n 
+0000000489 00000 n 
+0000001101 00000 n 
+0000001254 00000 n 
+0000001566 00000 n 
+0000001769 00000 n 
+0000030326 00000 n 
+0000030683 00000 n 
+0000030827 00000 n 
+0000031042 00000 n 
+0000031231 00000 n 
+0000031709 00000 n 
+0000032005 00000 n 
+0000032089 00000 n 
+0000032511 00000 n 
+0000032585 00000 n 
+0000032719 00000 n 
+0000032853 00000 n 
+0000032995 00000 n 
+0000033084 00000 n 
+0000033158 00000 n 
+0000033232 00000 n 
+0000033316 00000 n 
+0000033484 00000 n 
+0000033576 00000 n 
+0000033655 00000 n 
+trailer
+<< /ID [<37a943cf527f53feb6df20e56bf1df92> <INSTANCE-ID>] /Info 28 0 R /Root 1 0 R /Size 29 >>
+startxref
+<STARTXREF>
+%%EOF

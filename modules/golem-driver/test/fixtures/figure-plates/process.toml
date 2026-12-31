@@ -1,0 +1,23 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "10pt"
+characters = 24
+lines = 30
+line-pitch = "15pt"
+columns = 1
+position = { top = "15mm", gutter = "15mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+
+[figures]
+color = "gold"
+
+[color.swatches]
+red = { cmyk = [0, 100, 100, 0] }
+gold = { cmyk = [0, 31, 76, 15] }
+both = { cmyk = [0, 15, 38, 53] }

@@ -36,6 +36,9 @@ based-on = "print"
 #
 # [transparency]
 # severity = "off"
+#
+# [unused-plates]
+# severity = "error"
 
 # ページ数を折の単位にそろえる印刷所では、次の行の # を外します（print では off です）。
 # [page-count]
