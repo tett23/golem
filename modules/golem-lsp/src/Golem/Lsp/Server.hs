@@ -908,7 +908,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
       wiki <- liftIO (readTVarIO (pjWiki proj))
       let manifests = nub ["manifest.toml", chosenPath ws "manifest.toml"]
           styles = nub ["style.toml", chosenPath ws "style.toml"]
-          projectFiles = [(stRoot st </> p, Nothing) | p <- manifests <> styles <> wsSourceFiles ws <> emetSourceFiles ws <> maybe [] pure plot]
+          projectFiles = [(stRoot st </> p, Nothing) | p <- nub (manifests <> styles <> wsSourceFiles ws <> emetSourceFiles ws <> maybe [] pure plot)]
           wikiFiles = maybe [] (\(root, sheets) -> [(root </> p, Just p) | (p, _) <- sheets, map toLower (takeExtension p) == ".md"]) wiki
           wikiPairs = maybe [] (\(root, _) -> [(makeRelative root (stRoot st </> from), makeRelative root (stRoot st </> to)) | (from, to) <- pairs]) wiki
       planned <- forM (projectFiles <> wikiFiles) $ \(path, wikiSource) -> do

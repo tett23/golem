@@ -3,6 +3,7 @@ module FileRenameSpec (fileRenameTests) where
 import Control.Concurrent (forkIO)
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
@@ -241,7 +242,7 @@ fileRenameTests =
                     Right _ -> Right []
                     Left err -> Left (show err)
                 hClose clientOut
-                pure changed
+                pure (sort <$> changed)
           edits "fn/lib.emet" "lib.emet" >>= (@?= Right [(Just "fn/book.emet", ["\"../lib.emet\""])])
           edits "fn/book.emet" "book.emet" >>= (@?= Right [(Just "a.gm", ["book.emet"]), (Just "fn/book.emet", ["\"fn/lib.emet\""])])
           edits "fn" "functions" >>= (@?= Right [(Just "a.gm", ["functions/book.emet"])])

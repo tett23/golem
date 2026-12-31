@@ -18,6 +18,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Emet.Path (importTarget)
 import Golem.Evaluate (manifestSyntax)
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove.Chapters (ByteEdit, ChapterTransfer (..), Placement (..), partitionChapters, partitionOutgoing, partitionTransfers, rebuildChapters)
@@ -349,7 +350,7 @@ buildPlan enc locate chosen shown syntaxes req files docs = do
             | isStyle = R.planStyleWith rewrite src
             | path `elem` plotFiles = R.planPlotWith rewrite src
             | extension path == ".gm" = R.planImportsMove (fromMaybe noDelimiters (existingOwner >>= (`Map.lookup` syntaxes))) rewrite src
-            | extension path == ".emet" = R.planEmetMove rewrite src
+            | extension path == ".emet" = R.planEmetMove (rewriteImport path existingOwner) rewrite src
             | extension path == ".md" =
                 (<>)
                   <$> (if relativeWiki `elem` map fst indexed then R.planWikiMove wikiPairs relativeWiki indexed src else Right [])
@@ -387,19 +388,33 @@ buildPlan enc locate chosen shown syntaxes req files docs = do
       | otherwise = do
           relative <- first show (normalizeRelative spelling)
           let oldBase = fromMaybe (takeDirectory from) before
-              original = oldBase </> relative
               newSource = movedPath req from
-              after = owner postRoots newSource
-              newBase = fromMaybe (takeDirectory newSource) after
-              target = movedPath req original
-          unless (Map.lookup original files == Just File) $
-            Left "reference target is missing or a symbolic link"
-          unless (within newBase target && Map.lookup target future == Just File) $
-            Left "reference target is outside the destination project"
+              newBase = fromMaybe (takeDirectory newSource) (owner postRoots newSource)
+          target <- movedTarget newBase (oldBase </> relative)
           let written = makeRelative newBase target
-          unless (written == relative || extension from `notElem` [".gm", ".emet"] || not (any isControl written)) $
-            Left "reference path contains an unsupported control character"
-          pure (if written == relative then Nothing else Just written)
+          checkSpelling from (if written == relative then Nothing else Just written)
+    -- The path of an import counts from the file that writes it, and stays
+    -- in its project, or in the workspace for a file of none (root ADR 0890).
+    rewriteImport from before _ _ spelling
+      | "://" `T.isInfixOf` T.pack spelling = Right Nothing
+      | otherwise = do
+          let oldBase = fromMaybe workspaceRoot before
+              newSource = movedPath req from
+              newBase = fromMaybe workspaceRoot (owner postRoots newSource)
+          original <- first T.unpack (importTarget (makeRelative oldBase from) spelling)
+          target <- movedTarget newBase (oldBase </> original)
+          checkSpelling from (R.movedImport (makeRelative newBase newSource) (makeRelative newBase target) spelling)
+    movedTarget newBase original = do
+      let target = movedPath req original
+      unless (Map.lookup original files == Just File) $
+        Left "reference target is missing or a symbolic link"
+      unless (within newBase target && Map.lookup target future == Just File) $
+        Left "reference target is outside the destination project"
+      pure target
+    checkSpelling from written = do
+      when (extension from `elem` [".gm", ".emet"] && any (any isControl) written) $
+        Left "reference path contains an unsupported control character"
+      pure written
 
 {- | Transfer chapter registrations between manifests. Each move whose
 source belongs to a project that stays, and whose destination is outside

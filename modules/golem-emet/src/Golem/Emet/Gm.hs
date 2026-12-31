@@ -27,7 +27,7 @@ import Data.Bifunctor (first, second)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAlphaNum, isSpace)
-import Data.Either (partitionEithers)
+import Data.Either (isRight, partitionEithers)
 import Data.Functor.Const (Const (..))
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
@@ -48,11 +48,10 @@ import Golem.Emet.Embed qualified as Embed
 import Golem.Emet.Exports
 import Golem.Emet.Host (Handlers (..), Req (..), SourceProblem (..), stepLimit)
 import Golem.Emet.IR
-import Golem.Emet.Path (normalizePath)
+import Golem.Emet.Path (importPath, importTarget, normalizePath)
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
-import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafePerformIO)
 
 {- | A block a block command makes, at the top of its output: a figure
@@ -374,6 +373,7 @@ loadEmbedProgram source roots = do
   cacheRef <- newIORef Map.empty
   fileIdxRef <- newIORef Map.empty
   diagsRef <- newIORef []
+  missingRef <- newIORef []
   let readCached via path = do
         cache <- readIORef cacheRef
         case Map.lookup path cache of
@@ -381,12 +381,11 @@ loadEmbedProgram source roots = do
           Nothing -> do
             res <- source path
             out <- case res of
-              Left problem -> do
-                let sp = fromMaybe (mkSpan (FileId 0) 0 0) via
-                    d = case problem of
-                      MissingFile -> diagnostic "G03002" Error sp ("ファイルがありません: " <> T.pack path)
-                      OutsideRoot -> diagnostic "G03003" Error sp ("プロジェクトルートの外を指しています: " <> T.pack path)
-                modifyIORef' diagsRef (d :)
+              Left MissingFile -> do
+                modifyIORef' missingRef ((via, path) :)
+                pure Nothing
+              Left OutsideRoot -> do
+                modifyIORef' diagsRef (diagnostic "G03003" Error (placeOf via) ("プロジェクトルートの外を指しています: " <> T.pack path) :)
                 pure Nothing
               Right (fid, bytes) -> do
                 let txt = TE.decodeUtf8Lenient bytes
@@ -395,6 +394,7 @@ loadEmbedProgram source roots = do
                 pure (Just (fid, li, txt))
             modifyIORef' cacheRef (Map.insert path out)
             pure out
+      placeOf = maybe (mkSpan (FileId 0) 0 0) importSpan
       collectClosure _ acc [] = pure acc
       collectClosure visited acc ((via, path) : rest)
         | Set.member path visited = collectClosure visited acc rest
@@ -402,7 +402,7 @@ loadEmbedProgram source roots = do
             readCached via path >>= \case
               Nothing -> collectClosure (Set.insert path visited) acc rest
               Just (fid, _, txt) ->
-                let imps = [(Just (mkSpan fid 0 0), p) | raw <- extractImportPaths txt, Right p <- [normalizePath (takeDirectory path </> T.unpack raw)]]
+                let imps = [(Just (WrittenImport path (mkSpan fid 0 0) written), p) | written <- map T.unpack (extractImportPaths txt), Right p <- [importTarget path written]]
                  in collectClosure (Set.insert path visited) (Map.insert path txt acc) (rest <> imps)
   entriesAndExports <-
     fmap concat
@@ -446,6 +446,17 @@ loadEmbedProgram source roots = do
       $ roots
   fileIdx <- readIORef fileIdxRef
   cache <- readIORef cacheRef
+  let missingDiagnostic (via, path) = do
+        hint <- maybe (pure "") rootHint via
+        pure (diagnostic "G03002" Error (placeOf via) ("ファイルがありません: " <> T.pack path <> hint))
+      -- The path to write instead, when the path written names a file from
+      -- the root of the project (root ADR 0890).
+      rootHint via = case normalizePath (importWritten via) of
+        Left _ -> pure ""
+        Right fromRoot -> do
+          exists <- maybe (isRight <$> source fromRoot) (pure . isJust) (Map.lookup fromRoot cache)
+          pure (if exists then "\n  = import のパスは、書いたファイルから数えます。\"" <> T.pack (importPath (importFrom via) fromRoot) <> "\" と書きます" else "")
+  missing <- mapM missingDiagnostic . reverse =<< readIORef missingRef
   let reqs =
         [(req, sp) | (Just req, sp) <- calls]
       calls = concat [scanSourceCalls fid txt | (_, Just (fid, _, txt)) <- Map.toList cache]
@@ -497,7 +508,7 @@ loadEmbedProgram source roots = do
           Just (Just (fid, _, txt)) <- [Map.lookup root cache],
           (code, (from, to), message) <- declarationErrors (publicTypes (entryDataTypes entry)) txt exports <> misplacedAnnotations txt
         ]
-  ds <- (<> declarationDiags <> nameDiags <> commandDiags <> unusedFileInfos) <$> diags
+  ds <- (<> missing <> declarationDiags <> nameDiags <> commandDiags <> unusedFileInfos) <$> diags
   let entryMap = Map.fromList [(r, e) | (r, e, _, _) <- entriesAndExports]
       exportMap = Map.fromList [(r, xs) | (r, _, xs, _) <- entriesAndExports]
       exprMap = Map.fromList [(r, exs) | (r, _, _, exs) <- entriesAndExports]
@@ -505,6 +516,13 @@ loadEmbedProgram source roots = do
       srcMap = Map.mapMaybe (fmap (\(_, _, txt) -> txt)) cache
       prog = EmbedProgram entryMap exportMap exprMap typeMap reqs fileIdx srcMap
   pure (ds, if any isError ds then Nothing else Just prog)
+
+-- | An @import@ of a .emet: the file that writes it, its place and its path as written.
+data WrittenImport = WrittenImport
+  { importFrom :: !FilePath,
+    importSpan :: !SrcSpan,
+    importWritten :: !FilePath
+  }
 
 extractImportPaths :: Text -> [Text]
 extractImportPaths = mapMaybe parseLine . T.lines
