@@ -19,6 +19,8 @@ module Golem.Emet.Embed
     EmbedTypeStruct (..),
     EmbedParam (..),
     EmbedExport (..),
+    EmbedDataType (..),
+    EmbedConstructor (..),
     ResolvedExport (..),
     CompiledCtor (..),
     CompiledArtifact (..),
@@ -38,6 +40,7 @@ module Golem.Emet.Embed
     parseSource,
     writeDiskCst,
     entryExports,
+    entryDataTypes,
     entryDiagnostics,
     formatEmbedSource,
     ideLint,
@@ -58,6 +61,8 @@ module Golem.Emet.Embed
     callEntryWithConfig,
     callEntryWithWarnings,
     callEntryCollecting,
+    callEntryData,
+    parseRationalText,
     callEntryNamed,
     callEntryNamedWithConfig,
     compileEntry,
@@ -271,6 +276,7 @@ data EmbedEntry = EmbedEntry
     eeProgram :: !(Ptr EmetProgram),
     eeEntryKey :: !CUIntPtr,
     eeExports :: ![EmbedExport],
+    eeDataTypes :: ![EmbedDataType],
     eeDiagnostics :: ![EmbedDiagnostic],
     eeHandlers :: !(IORef Handlers),
     eeWarnings :: !(IORef [Diagnostic]),
@@ -299,6 +305,8 @@ data EmbedExportKind
 
 data EmbedAnnotationArg = EmbedAnnotationArg
   { eaaKey :: !(Maybe Text),
+    -- | whether the key is written as a string
+    eaaKeyQuoted :: !Bool,
     eaaValue :: !Term
   }
   deriving stock (Eq, Show)
@@ -313,6 +321,10 @@ data EmbedTypeStruct
   = TyUnit
   | TyCon !Text ![EmbedTypeStruct]
   | TyQualCon ![Text] !Text ![EmbedTypeStruct]
+  | -- | a data type of the package of the entry: its module, its name and its arguments (emet ADR 0184)
+    TyData !Text !Text ![EmbedTypeStruct]
+  | TyVar !Text
+  | TyArrow !EmbedTypeStruct !EmbedTypeStruct
   | TyList !EmbedTypeStruct
   | TyTuple ![EmbedTypeStruct]
   | TyOther !Text
@@ -334,6 +346,26 @@ data EmbedExport = EmbedExport
     exParams :: ![EmbedTypeStruct],
     exReturnType :: !EmbedTypeStruct,
     exDeclarationLine :: !Int
+  }
+  deriving stock (Eq, Show)
+
+-- | A declaration of a data type that is not private, in a module of the entry (emet ADR 0184).
+data EmbedDataType = EmbedDataType
+  { dtName :: !Text,
+    dtModule :: !Text,
+    dtFile :: !Text,
+    dtVisibility :: !Text,
+    dtConstructors :: ![EmbedConstructor]
+  }
+  deriving stock (Eq, Show)
+
+data EmbedConstructor = EmbedConstructor
+  { dcName :: !Text,
+    dcFields :: ![EmbedTypeStruct],
+    -- | the names of the fields of a record
+    dcFieldNames :: !(Maybe [Text]),
+    -- | the type of the values it makes
+    dcResult :: !EmbedTypeStruct
   }
   deriving stock (Eq, Show)
 
@@ -386,6 +418,8 @@ data EmbedArg
   | ArgSymbol !Text
   | ArgList ![EmbedArg]
   | ArgValue !EmbedValue
+  | -- | a value of a data type of the user: its module, its type, its constructor, the names of the fields of a record and its fields
+    ArgData !Text !Text !Text !(Maybe [Text]) ![EmbedArg]
   deriving stock (Eq, Show)
 
 -- | Append Golem prelude imports to a source file when it has no @golem::@ import.
@@ -478,7 +512,7 @@ loadEntry entryPath closureSources = do
               unregisterHostEntry entryKey
               pure (Left (EmbedLoadFailed loadDiags))
             else do
-              (exports, checkDiags) <- programExports prog
+              (exports, dataTypes, checkDiags) <- programExports prog
               let whereDiags =
                     [ relocate d
                     | d <- checkDiags,
@@ -487,7 +521,7 @@ loadEntry entryPath closureSources = do
                     ]
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> whereDiags) handlersRef warningsRef refusedRef lock closedRef
+              let entry = EmbedEntry engine prog entryKey exports dataTypes (loadDiags <> whereDiags) handlersRef warningsRef refusedRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -514,6 +548,10 @@ prepareUserFile engine (path, src) = do
 -- | Return the public exports reported by @tett23/emet@ for the loaded entry module.
 entryExports :: EmbedEntry -> [EmbedExport]
 entryExports = eeExports
+
+-- | The data types that the modules of the loaded entry declare, but the private ones.
+entryDataTypes :: EmbedEntry -> [EmbedDataType]
+entryDataTypes = eeDataTypes
 
 -- | Return diagnostics (e.g. notices/warnings) reported while loading the entry module.
 entryDiagnostics :: EmbedEntry -> [EmbedDiagnostic]
@@ -561,7 +599,7 @@ resolveExportKind ex = do
         other -> Left (boundaryError "G03401" ("unknown export annotation: @" <> other) (exDeclarationLine ex))
       pubName <- case eaArgs ann of
         [] -> Right (exName ex)
-        [EmbedAnnotationArg Nothing (TString alias)]
+        [EmbedAnnotationArg Nothing _ (TString alias)]
           | not (T.null alias) -> Right alias
         _ ->
           Left
@@ -693,7 +731,7 @@ extractParams ex = do
       [ann] -> mapM parseParamName (eaArgs ann)
       _ -> Left (boundaryError "G03401" ("duplicate @params annotation on " <> exName ex) (exDeclarationLine ex))
 
-    parseParamName (EmbedAnnotationArg Nothing (TString s)) | not (T.null s) = Right s
+    parseParamName (EmbedAnnotationArg Nothing _ (TString s)) | not (T.null s) = Right s
     parseParamName _ = Left (boundaryError "G03401" ("invalid @params annotation on " <> exName ex) (exDeclarationLine ex))
 
     parseDefaults anns =
@@ -702,7 +740,7 @@ extractParams ex = do
 
     parseDefaultAnn ann = mapM parseDefaultArg (eaArgs ann)
 
-    parseDefaultArg (EmbedAnnotationArg (Just k) valTerm) = do
+    parseDefaultArg (EmbedAnnotationArg (Just k) _ valTerm) = do
       arg <- termToEmbedArg valTerm
       pure (k, arg)
     parseDefaultArg _ =
@@ -748,23 +786,46 @@ callEntryNamedWithConfig entry cfg fnName posArgs namedArgs = do
       Left err -> pure (Left err)
       Right resolvedArgs -> callEntryWithConfig entry cfg (exName ex) resolvedArgs
 
--- | The exports and the diagnostics that emet found when it loaded the program.
-programExports :: Ptr EmetProgram -> IO ([EmbedExport], [EmbedDiagnostic])
+-- | The exports, the data types and the diagnostics that emet found when it loaded the program.
+programExports :: Ptr EmetProgram -> IO ([EmbedExport], [EmbedDataType], [EmbedDiagnostic])
 programExports prog = do
   (rc, respBytes) <- callOutBytes (c_programExportsCbor prog)
   pure $
     if rc /= 0
-      then ([], [])
-      else (parseExportsResponse respBytes, extractExportsDiagnostics respBytes)
+      then ([], [], [])
+      else let (exports, dataTypes) = parseExportsResponse respBytes in (exports, dataTypes, extractExportsDiagnostics respBytes)
 
-parseExportsResponse :: ByteString -> [EmbedExport]
+parseExportsResponse :: ByteString -> ([EmbedExport], [EmbedDataType])
 parseExportsResponse bs = case decodeTermFromBytes bs of
   Right rootTerm
-    | Just res <- lookupField "result" rootTerm,
-      Just (TList items) <- lookupField "exports" res ->
-        mapMaybe parseExport items
-  _ -> []
+    | Just res <- lookupField "result" rootTerm ->
+        (mapMaybe parseExport (listField "exports" res), mapMaybe parseDataType (listField "data_types" res))
+  _ -> ([], [])
   where
+    listField name term = case lookupField name term of
+      Just (TList xs) -> xs
+      _ -> []
+
+    parseDataType item = do
+      name <- lookupString "name" item
+      modName <- lookupString "module" item
+      file <- lookupString "file" item
+      vis <- lookupString "visibility" item
+      ctors <- mapM parseConstructor (listField "constructors" item)
+      pure (EmbedDataType name modName file vis ctors)
+
+    parseConstructor item = do
+      name <- lookupString "name" item
+      result <- lookupField "result" item
+      fields <- mapM (lookupField "type") (listField "fields" item)
+      let names = mapM (lookupString "name") (listField "fields" item)
+      pure (EmbedConstructor name (map parseTypeStruct fields) (if null fields then Nothing else names) (parseTypeStruct result))
+
+    -- a type of a module of the package of the entry, by where it is declared (emet ADR 0184)
+    named term name args other = case lookupString "origin" term of
+      Just origin | origin == "package" || "package::" `T.isPrefixOf` origin -> TyData origin name args
+      _ -> other
+
     parseExport item = do
       name <- lookupString "name" item
       let sig = fromMaybe "" (lookupString "signature" item)
@@ -790,7 +851,7 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
     parseAnnArg item = do
       let key = lookupString "key" item
       val <- lookupField "value" item
-      pure (EmbedAnnotationArg key val)
+      pure (EmbedAnnotationArg key (lookupField "key_quoted" item == Just (TBool True)) val)
 
     parseTypeStruct term = case lookupString "kind" term of
       Just "unit" -> TyUnit
@@ -799,7 +860,7 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
             args = case lookupField "args" term of
               Just (TList xs) -> map parseTypeStruct xs
               _ -> []
-         in TyCon name args
+         in named term name args (TyCon name args)
       Just "qual_con" ->
         let modPath = case lookupField "module" term of
               Just (TList xs) -> [s | TString s <- xs]
@@ -808,7 +869,7 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
             args = case lookupField "args" term of
               Just (TList xs) -> map parseTypeStruct xs
               _ -> []
-         in TyQualCon modPath name args
+         in named term name args (TyQualCon modPath name args)
       Just "list" ->
         let elemTy = maybe (TyOther "unknown") parseTypeStruct (lookupField "elem" term)
          in TyList elemTy
@@ -817,8 +878,12 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
               Just (TList xs) -> map parseTypeStruct xs
               _ -> []
          in TyTuple elems
+      Just "var" -> TyVar (fromMaybe "" (lookupString "name" term))
+      Just "arrow" -> TyArrow (part "param" term) (part "ret" term)
       Just other -> TyOther other
       Nothing -> TyOther "unknown"
+
+    part name = maybe (TyOther "unknown") parseTypeStruct . lookupField name
 
 -- | Call an exported function in the loaded entry module.
 callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
@@ -841,6 +906,12 @@ and leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-si
 -}
 callEntryCollecting :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 callEntryCollecting = callEntryCollectingUsing (decodeEmbedValueWith False)
+
+{- | Like 'callEntryWithConfig', but leaves the values of the data types of
+the user as 'ValData', for the expressions of .gm (root ADR 0583).
+-}
+callEntryData :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
+callEntryData entry cfg fnName args = fst <$> callEntryCollectingUsing (termToEmbedDataWith True) entry cfg fnName args
 
 callEntryCollectingUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 -- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
@@ -1119,6 +1190,20 @@ argToTerm = \case
   ArgSymbol s -> TMap [(TString "$symbol", TString s)]
   ArgList xs -> TList (map argToTerm xs)
   ArgValue v -> embedValueToTerm v
+  ArgData m ty ctor names fields -> dataTerm m ty ctor names (map argToTerm fields)
+
+{- | A value of a data type of the user (emet ADR 0184). A pattern that names
+the fields of a record finds them by the names that the value has.
+-}
+dataTerm :: Text -> Text -> Text -> Maybe [Text] -> [Term] -> Term
+dataTerm m ty ctor names fields =
+  TMap
+    [ ( TString "$data",
+        TMap $
+          [(TString "type", TString ty), (TString "ctor", TString ctor), (TString "module", TString m), (TString "fields", TList fields)]
+            <> [(TString "field_names", TList (map TString ns)) | Just ns <- [names]]
+      )
+    ]
 
 embedValueToTerm :: EmbedValue -> Term
 embedValueToTerm = \case
@@ -1154,6 +1239,7 @@ embedValueToTerm = \case
                   <> [(TString "field_names", TList (map TString ns)) | Just ns <- [names]]
             )
           ]
+  ValData m ty ctor fields -> dataTerm m ty ctor Nothing (map embedValueToTerm fields)
   ValInlines _ -> TList []
   ValBlocks _ -> TList []
 
@@ -1297,13 +1383,17 @@ isGolemBlockObj obj =
     && lookupString "type" obj == Just "Block"
 
 termToEmbedData :: Term -> Either EmbedError EmbedValue
-termToEmbedData = \case
+termToEmbedData = termToEmbedDataWith False
+
+-- | Whether the values of the data types of the user are 'ValData' or an error.
+termToEmbedDataWith :: Bool -> Term -> Either EmbedError EmbedValue
+termToEmbedDataWith own = \case
   TNull -> Right ValUnit
   TBool b -> Right (ValBool b)
   TInt i -> Right (ValInt (fromIntegral i))
   TInteger i -> Right (ValInt i)
   TString s -> Right (ValString s)
-  TList xs -> ValList <$> mapM termToEmbedData xs
+  TList xs -> ValList <$> mapM (termToEmbedDataWith own) xs
   TMap [(TString "$nat", TString s)] -> case readMaybe (T.unpack s) of
     Just n -> Right (ValInt n)
     Nothing -> Left (EmbedDecodeFailed ("invalid $nat: " <> s))
@@ -1317,25 +1407,30 @@ termToEmbedData = \case
     Just (c, rest) | T.null rest -> Right (ValChar c)
     _ -> Left (EmbedDecodeFailed ("invalid $char: " <> s))
   TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
-  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM termToEmbedData xs
-  TMap [(TString "$data", obj)] -> dataObjToEmbedData obj
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM (termToEmbedDataWith own) xs
+  TMap [(TString "$data", obj)] -> dataObjToEmbedDataWith own obj
   other -> Left (EmbedDecodeFailed ("cannot convert CBOR value to EmbedValue: " <> T.pack (show other)))
 
 dataObjToEmbedData :: Term -> Either EmbedError EmbedValue
-dataObjToEmbedData obj =
+dataObjToEmbedData = dataObjToEmbedDataWith False
+
+dataObjToEmbedDataWith :: Bool -> Term -> Either EmbedError EmbedValue
+dataObjToEmbedDataWith own obj =
   let tName = fromMaybe "" (lookupString "type" obj)
       ctor = fromMaybe "" (lookupString "ctor" obj)
       modName = lookupString "module" obj
       isAllowedModule =
         modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf", Just "golem::setting"]
-          || ctor `elem` ["Nothing", "Just"]
+          || (isNothing modName && ctor `elem` ["Nothing", "Just"])
       carried = case lookupField "field_names" obj of
         Just (TList [TString name, TString i]) | name == carriedName, Just n <- readMaybe (T.unpack i) -> [ValCon "$in" [ValInt n]]
         _ -> []
    in if not isAllowedModule
-        then Left (EmbedUnconvertibleData tName modName)
+        then case (own, modName, lookupField "fields" obj) of
+          (True, Just m, Just (TList fs)) -> ValData m tName ctor <$> mapM (termToEmbedDataWith own) fs
+          _ -> Left (EmbedUnconvertibleData tName modName)
         else case lookupField "fields" obj of
-          Just (TList fs) -> ValCon ctor . (<> carried) <$> mapM termToEmbedData fs
+          Just (TList fs) -> ValCon ctor . (<> carried) <$> mapM (termToEmbedDataWith own) fs
           _ -> Left (EmbedDecodeFailed ("missing fields in $data: " <> ctor))
 
 parseRationalText :: Text -> Maybe Rational

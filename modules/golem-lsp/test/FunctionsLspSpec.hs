@@ -190,12 +190,55 @@ publicConstructorTests :: TestTree
 publicConstructorTests =
   testGroup
     "public Emet constructors in a manuscript (root ADR 0583)"
-    [ testCase "ordinary Emet functions remain visible alongside enum declarations" $
+    [ testCase "definition follows the exact Emet module and distinguishes a function with the same alias" $
+        withConstructors $ \ws -> do
+          codesOf ws "a.gm" @?= []
+          let target path = declarationName path "Shared String" adtSource
+              at needle start = definition ws "a.gm" (offsetIn constructorChapter needle start)
+          at "one.Shared(\"binding\")" 4 @?= [target "one.emet"]
+          at "one.Shared(\"binding\")" 12 @?= []
+          at "one.Shared(\"one\")" 4 @?= [target "one.emet"]
+          at "two.Shared(" 4 @?= [target "two.emet"]
+          at "Shared as build" 1 @?= [target "two.emet"]
+          at "build(" 1 @?= [target "two.emet"]
+          at "[= Shared(" 4 @?= [declarationName "function.emet" "same ::" ordinarySource],
+      testCase "completion is specific to the import and hides private or polymorphic constructors" $
         withConstructors $ \ws -> do
           let names needle n = sortOn id (map cmpLabel (completions ws "a.gm" (offsetIn constructorChapter needle n)))
-          assertBool "read is completed" ("read" `elem` names "one.Shared(\"one\")" 4)
+          names "one.Shared(\"one\")" 4 @?= ["Shared", "read"]
+          names "two.Shared(" 4 @?= ["Shared", "TwoOnly", "read"]
+          names "{ Shared as build" 2 @?= ["Shared", "TwoOnly", "present", "read"]
+          assertBool "the listed constructor is available by its alias" ("build" `elem` names "two.read(build(" 9)
+          let incomplete = constructorChapter <> "\n[= two."
+          edited <- updateFile ws "a.gm" incomplete
+          let offered = completions edited "a.gm" (BS.length (TE.encodeUtf8 incomplete))
+          sortOn id (map cmpLabel offered) @?= ["Shared", "TwoOnly", "read"],
+      testCase "root ADR 0583 A2: constructor completion follows a command's expected ADT" $
+        withConstructors $ \ws -> do
+          let command = "\n[two.present [= two.Poly(7)]: caption]\n"
+              complete = constructorChapter <> command
+              incomplete = constructorChapter <> "\n[two.present [= two."
+              polyAt = offsetIn complete "two.Poly" 5
+          edited <- updateFile ws "a.gm" complete
+          map locPath (definition edited "a.gm" polyAt) @?= ["two.emet"]
+          partial <- updateFile edited "a.gm" incomplete
+          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Poly"],
+      testCase "root ADR 0613: constructor completion follows the expected ADT of a keyword argument of a function" $
+        withConstructors $ \ws -> do
+          let imports = "@import kw.emet * as kw\n\n"
+              complete = imports <> "[= kw.pick(1, w=kw.Shared(\"a\"))]\n"
+              incomplete = imports <> "[= kw.pick(1, w=kw."
+              nested = imports <> "[kw.wrap [= kw.pick(1, w=kw."
+          edited <- updateFile ws "a.gm" complete
+          map cmpLabel (completions edited "a.gm" (offsetIn complete "kw.Shared" 5)) @?= ["Shared"]
+          partial <- updateFile edited "a.gm" incomplete
+          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Plain", "Shared"]
+          inCommand <- updateFile edited "a.gm" nested
+          map cmpLabel (completions inCommand "a.gm" (BS.length (TE.encodeUtf8 nested))) @?= ["Plain", "Shared"]
     ]
   where
+    declarationName path needle source =
+      Location path (offsetIn source needle 0) (offsetIn source needle (T.length (T.takeWhile (/= ' ') needle)))
     withConstructors act = withSystemTempDirectory "golem-lsp-constructors" $ \tmp0 -> do
       tmp <- canonicalizePath tmp0
       let files =
@@ -221,9 +264,9 @@ publicConstructorTests =
         ]
     keywordSource =
       T.unlines
-        [ "pub data Wrapper = Shared String",
+        [ "pub data Wrapper = Plain | Shared String",
           "pub data Other = Elsewhere",
-          "@defaults(w = Shared \"x\")",
+          "@defaults(w = Plain)",
           "pub pick :: Nat -> Wrapper -> String",
           "pick _ _ = \"p\"",
           "@inline",

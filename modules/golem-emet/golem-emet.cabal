@@ -28,6 +28,7 @@ library
   exposed-modules:
     Golem.Emet.Embed
     Golem.Emet.Embed.Prelude
+    Golem.Emet.Exports
     Golem.Emet.Gm
     Golem.Emet.Host
     Golem.Emet.IR
@@ -60,7 +61,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CompileSpec EmbedSpec HostValuesSpec RecipesSpec
+  other-modules:    CompileSpec DeclarationSpec EmbedSpec HostValuesSpec PublicTypesSpec RecipesSpec
   build-depends:
     , base
     , bytestring
@@ -71,6 +72,7 @@ test-suite golem-emet-test
     , golem-doc
     , golem-emet
     , golem-eval
+    , golem-parser
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

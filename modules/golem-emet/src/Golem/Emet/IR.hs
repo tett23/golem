@@ -1220,6 +1220,7 @@ embedValueToResult = \case
   ValTuple xs -> RTuple (map embedValueToResult xs)
   ValList xs -> RList (map embedValueToResult xs)
   ValCon name fields -> RCon name (map embedValueToResult fields)
+  ValData _ _ name fields -> RCon name (map embedValueToResult fields)
   ValInlines _ -> RList []
   ValBlocks _ -> RList []
 

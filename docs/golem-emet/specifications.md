@@ -13,6 +13,7 @@ golem-driver、golem-evaluate、golem-cli、および golem-lsp が golem-emet �
 - `Golem.Emet.Path`：`import` と要求 `file` のパスの字面の正規化。
 - `Golem.Emet.Prim`、`Golem.Emet.Host`：プリミティブ値およびホスト側コールバック型（`Handlers`、`BookSettings`、`EmbedValue`）。
 - `Golem.Emet.IR`：意味論 IR と、Golem のライブラリの `golem::types` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
+- `Golem.Emet.Exports`：`.gm` から見た関数とデータ型。型の写し方、引数の種類、公開データ型の構築子と値の変換、宣言の検査（E06100 から E06110）。
 - `Golem.Emet.Gm`：`.gm` が使う関数の表（`EmbedProgram`、`embedFunctionNamespaces`）、`.emet` のフィルタ、および出力の検査（E06104）。
 - `Golem.Emet.Recipes`：`tett23/emet` のレシピ解決。
 - `Golem.Emet.Wasm`：`.emet` から Wasm プラグインへのコンパイル（[root ADR 0557](../adr/0557-compile-emet-to-wasm-plugins.md)）。
@@ -68,10 +69,12 @@ pub total :: List Nat -> Nat
 
 - 種類の注釈は `@inline`、`@block`、`@filter`、`@book` の四つである。引数には、`.gm` に出す名前を文字列一つで書ける。二つ以上の種類の注釈と、引数の形の誤りは G03401 とする。
 - 種類の注釈の無い関数は、戻り値の型が `Inlines` ならインラインのコマンド、`Blocks` ならブロックコマンド、ほかは式の関数とする（`resolveExportKind`）。戻り値が単独の `Inline` か `Block` のときもコマンドになるが、呼べば、返した値がリストではないので E06104 とする。
-- 引数の種類は `embedExportArgs` が決める。終わりに並ぶ `Inlines` と `Blocks` を散文スロットと本体とし、`@defaults` の名前を、残りの引数の終わりのほうに、書いた順に当てる。
+- 引数の種類は `Golem.Emet.Exports` の `exportArgs` が決める。`Inlines` と `Blocks` を散文スロットと本体とし、`@defaults` の名前を、残りの引数の終わりのほうに、書いた順に当てる。
 - `@varargs` を付けた関数では、キーワード引数でない位置引数の最後の `List a` を可変長引数とする。
-- `@defaults` の名前は識別子か文字列で、既定の値はリテラルである。値の型は引数の型と突き合わせない。合わない値は、関数がその値を使ったときに `emet/E02101` などになる。
-- 宣言のうち、`.gm` から渡せない型の引数、`.gm` のコマンドの名前にならない名前、フィルタと本のフィルタの型の違いは、読み込むときには検査しない。原稿から呼んだときか、フィルタを当てたときに誤りになる。
+- `@defaults` の名前は識別子か文字列で、既定の値はリテラルである。引数の型のリテラルでない値は E06110 とする。
+- 種類の注釈か `@defaults` か `@varargs` を付けた関数の宣言は、`declarationErrors` が読み込むときに検査し、E06100 から E06103、E06105、E06107 から E06110 を `.emet` の位置に出す。検査するのは、原稿と `manifest.toml` が取り込む `.emet` であり、それらが `import` するだけの `.emet` は検査しない。
+- 注釈の無い `pub` の関数は、ほかの `.emet` からだけ使うことがあるので検査しない。`.gm` から渡せない型の引数は、どの値も合わない型として golem-eval に渡し、呼び出しが G02121 になる。
+- データ型は、emet の `exports` の応答の `data_types` から求める（`publicTypes`、[root ADR 0583](../adr/0583-type-closed-choices-and-style-symbols.md)）。型のキーは `<ファイルのパス>#<型>`、構築子のキーは `<型のキー>` とタブと `<構築子>` である。モジュールの識別子は読み込みの入口で変わるので、キーには使わず、値を渡すときに入口ごとの識別子に直す。
 - 一つの `.emet` の中で、同じ種類の二つの関数が同じ名前を出せば、後の関数の名前に E06106 を出す。種類が違えば同じ名前でもよい。
 - 式文脈から呼べない関数の名前と理由は、golem-eval が G02100 のメッセージに使う。
 

@@ -139,6 +139,8 @@ data EmbedValue
   | ValTuple ![EmbedValue]
   | ValList ![EmbedValue]
   | ValCon !Text ![EmbedValue]
+  | -- | a value of a data type of the user (root ADR 0583): its module, its type, its constructor and its fields
+    ValData !Text !Text !Text ![EmbedValue]
   | ValInlines ![Inline]
   | ValBlocks ![Block]
   deriving stock (Eq, Show)
