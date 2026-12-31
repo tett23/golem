@@ -125,7 +125,7 @@ unconvertedTests =
           listDirectory (dir </> ".golem/kept-pdf/pdf") >>= (@?= kept),
       testCase "root ADR 0834: golem import latex ends with the counts, and exits with 0" $
         withSystemTempDirectory "golem-unconverted" $ \dir -> do
-          writeText (dir </> "main.tex") "\\section*{甲}\n\\foo{a}と\\foo{b}。\n"
+          writeText (dir </> "main.tex") "\\section*{甲}\n\\foo{a}と\\foo{b}。\n\n\\noindent 乙\n"
           (code, _, err) <- golem dir ["import", "latex", "main.tex", "--output", "a.gm"]
           assertEqual err ExitSuccess code
           count "warning[G10100]" err @?= 2
@@ -133,7 +133,7 @@ unconvertedTests =
           assertBool err ("`\\foo` を変換できなかった" `isInfixOf` err)
           last (lines err) @?= "変換できなかった箇所: 2 件（命令などの種類: 1）、一部を落とした項目: 1 件"
           gm <- readText (dir </> "a.gm")
-          gm @?= "# 甲\n\n[unconverted \"\\\\foo{a}\" source=\"main.tex:2:1\"]と[unconverted \"\\\\foo{b}\" source=\"main.tex:2:9\"]。\n",
+          gm @?= "@nonumber\n@notoc\n# 甲\n\n[unconverted \"\\\\foo{a}\" source=\"main.tex:2:1\"]と[unconverted \"\\\\foo{b}\" source=\"main.tex:2:9\"]。\n\n乙\n",
       testCase "root ADR 0834 A1: the examples of the research with marks write no file in prod, for every target" $
         withExamples $ \name dir marks -> unless (marks == 0) $ forM_ atOnce $ \target -> do
           (code, _, err) <- golem dir (["build", "--profile", "prod", "--no-notices"] <> target)
@@ -149,7 +149,9 @@ unconvertedTests =
           unless (marks == 0) (assertNamed texts files)
           contents <- readable dir files
           forM_ [t | t@(path, _) <- contents, takeFileName path /= "UNCONVERTED.txt"] $ \(path, text) ->
-            assertBool (name <> path <> T.unpack (withoutTags text)) (not ("\\" `T.isInfixOf` withoutTags text))
+            -- Markdown writes the numbers 1.1 and 1-1 of a section and a table as 1\.1 and 1\-1
+            let outside = T.replace "1\\-1" "1-1" (T.replace "1\\.1" "1.1" (withoutTags text))
+             in assertBool (name <> path <> T.unpack outside) (not ("\\" `T.isInfixOf` outside))
     ]
   where
     golem dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir} ""
@@ -177,7 +179,8 @@ withExamples k = do
   length names @?= 19
   forM_ names $ \name -> inBook "" $ \dir -> do
     source <- BS.readFile (examples </> name)
-    BS.writeFile (dir </> "main.tex") source
+    -- a table with a caption takes its number from its chapter (root ADR 0835)
+    BS.writeFile (dir </> "main.tex") (TE.encodeUtf8 "\\chapter{章}\n" <> source)
     -- the conversion writes a new file only
     removeFile (dir </> "a.gm")
     (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["import", "latex", "main.tex", "--output", "a.gm"]) {cwd = Just dir} ""

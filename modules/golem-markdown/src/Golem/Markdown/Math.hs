@@ -58,16 +58,20 @@ readable tex = case unreadable of
 data ProsePart = Prose !Text | Markup !Text
 
 {- | The parts of the inlines of a block. After a formula, a @]@ of the prose
-that no @\\[@ opens is escaped, or it would be an error of the brackets of
-the formula.
+that no @\\[@ of the same slot opens is escaped, or it would be an error of
+the brackets of the formula.
 -}
 proseWithMath :: [ProsePart] -> Text
-proseWithMath = T.concat . go (0 :: Int) False
+proseWithMath = T.concat . go [] (0 :: Int) False
   where
-    go open after = \case
+    -- the numbers of the slots around come first
+    go outer open after = \case
       [] -> []
-      Markup t : rest -> t : go open (after || "[math:" `T.isInfixOf` t) rest
-      Prose t : rest -> let (t', open') = close open after (T.unpack t) in T.pack t' : go open' after rest
+      Markup "]" : rest | o : os <- outer -> "]" : go os o after rest
+      Markup t : rest
+        | "[" `T.isPrefixOf` t, T.takeEnd 1 t /= "]" -> t : go (open : outer) 0 after rest
+        | otherwise -> t : go outer open (after || "[math:" `T.isInfixOf` t) rest
+      Prose t : rest -> let (t', open') = close open after (T.unpack t) in T.pack t' : go outer open' after rest
     close open after = \case
       '\\' : c : rest -> let (r, n) = close (if c == '[' then open + 1 else open) after rest in ('\\' : c : r, n)
       ']' : rest

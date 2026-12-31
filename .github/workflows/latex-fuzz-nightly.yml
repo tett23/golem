@@ -1,0 +1,110 @@
+name: LaTeX fuzz nightly
+
+# golem import latex on inputs made at random (root ADR 0835): the four kinds
+# of inputs of the fuzz tests of golem-markdown-test, with seeds of the day,
+# within 60 minutes. Every night, also when main has not changed, since the
+# seeds are others; and whenever it is started by hand, with a seed when one
+# is to be tried again. The pull requests check 500 inputs of each kind with
+# one seed. A failure becomes an issue through ci-failure.yml, and its seed,
+# its input and its log are the artifact latex-fuzz.
+on:
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "The first seed; empty for that of the day"
+        type: string
+        default: ""
+
+# It reads the repository and writes nothing. The caches of ci.yml are
+# restored, never saved.
+permissions:
+  contents: read
+
+concurrency:
+  group: latex-fuzz-nightly
+  cancel-in-progress: false
+
+env:
+  GHC_VERSION: "9.10.3"
+  # cabal-install, for haskell-actions/setup and the key of the Hackage
+  # index, whose 01-index.cache another version of cabal cannot read
+  CABAL_VERSION: "3.18.2.0"
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image and GHC directory for the cache keys (docs/adr/0009)
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - name: Restore GHC (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      # cabal reads and writes everything under ~/.cabal, whatever the
+      # image and haskell-actions/setup leave in ~/.config/cabal
+      # (docs/adr/0201)
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - id: setup
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: false
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: GHC on the PATH (docs/adr/0009)
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - id: index
+        name: Restore the Hackage index (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: cabal update
+      - name: Restore the cabal store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Restore dist-newstyle (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
+      - name: Build the test suite
+        run: cabal build golem-markdown-test
+      - name: The inputs with the seeds of the day (root ADR 0835)
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          TEST=$(cabal list-bin golem-markdown-test)
+          sh scripts/ci/latex-fuzz.sh "$TEST" "$RUNNER_TEMP/latex-fuzz" ${SEED:+"$SEED"}
+      - name: The seed, the input and the log of the failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: latex-fuzz
+          path: ${{ runner.temp }}/latex-fuzz
+          if-no-files-found: ignore

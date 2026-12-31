@@ -29,6 +29,9 @@ library
                     Golem.Markdown.TikZ.Generated
                     Golem.Markdown.TikZ.Syntax
                     Golem.Markdown.Tree
+  other-modules:    Golem.Markdown.LaTeX.Arrange
+                    Golem.Markdown.LaTeX.Expand
+                    Golem.Markdown.LaTeX.Macro
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -37,6 +40,7 @@ library
     , golem-assemble
     , golem-bibliography
     , golem-doc
+    , golem-math
     , golem-numerals
     , golem-parser
     , golem-syntax
@@ -51,13 +55,17 @@ test-suite golem-markdown-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  -- the nightly run of root ADR 0835 bounds the heap
+  ghc-options:      -rtsopts
   other-modules:
     Html
+    LatexImportSpec
     SpecExamples
   build-depends:
     , base
     , bytestring
     , containers
+    , deepseq        >=1.5 && <1.6
     , golem-assemble
     , golem-doc
     , golem-markdown
