@@ -228,6 +228,18 @@ uint8_t *golem_import_compile(const uint8_t *wasm, size_t len, size_t *out_len, 
   return out;
 }
 
+/* The store has one unit of fuel more than the limit: wasmtime looks at the
+   fuel at the start of a function and of a turn of a loop alone, so that a
+   call can end over the limit without a trap, with nothing left. */
+static uint64_t given(const golem_import *h) { return h->fuel == UINT64_MAX ? h->fuel : h->fuel + 1; }
+
+static uint64_t left_of(golem_import *h) {
+  uint64_t left = 0;
+  wasmtime_error_t *e = wasmtime_context_get_fuel(h->cx, &left);
+  if (e) { wasmtime_error_delete(e); return 0; }
+  return left;
+}
+
 /* Calls an export that takes i32 and returns one, or nothing for a NULL. */
 static int call(golem_import *h, const char *name, const uint32_t *args, size_t nargs, uint32_t *result, char **err) {
   wasmtime_extern_t f;
@@ -249,6 +261,7 @@ static int call(golem_import *h, const char *name, const uint32_t *args, size_t 
     *err = trap_text(trap);
     return GOLEM_IMPORT_BROKEN;
   }
+  if (left_of(h) == 0) return GOLEM_IMPORT_FUEL;
   if (result) {
     if (r.kind != WASMTIME_I32) { *err = message(name); return GOLEM_IMPORT_BROKEN; }
     *result = (uint32_t)r.of.i32;
@@ -277,11 +290,11 @@ golem_import *golem_import_open(const uint8_t *code, size_t len, uint64_t fuel, 
   wasm_trap_t *trap = NULL;
   wasmtime_linker_t *linker = wasmtime_linker_new(h->engine);
   /* for the segments, and given again after them */
-  e = wasmtime_context_set_fuel(h->cx, fuel);
+  e = wasmtime_context_set_fuel(h->cx, given(h));
   if (!e) {
     ok = link_imports(h->module, linker, err);
     if (ok) e = wasmtime_linker_instantiate(linker, h->cx, h->module, &h->instance, &trap);
-    if (ok && !e && !trap) e = wasmtime_context_set_fuel(h->cx, fuel);
+    if (ok && !e && !trap) e = wasmtime_context_set_fuel(h->cx, given(h));
   }
   wasmtime_linker_delete(linker);
   if (e) { *err = error_text(e); ok = false; }
@@ -350,10 +363,8 @@ int golem_import_result(golem_import *h, uint8_t **out, size_t *out_len, char **
 }
 
 uint64_t golem_import_used(golem_import *h) {
-  uint64_t left = 0;
-  wasmtime_error_t *e = wasmtime_context_get_fuel(h->cx, &left);
-  if (e) { wasmtime_error_delete(e); return h->fuel; }
-  return left <= h->fuel ? h->fuel - left : 0;
+  uint64_t used = given(h) - left_of(h);
+  return used < h->fuel ? used : h->fuel;
 }
 
 void golem_import_free_bytes(void *b) { free(b); }
