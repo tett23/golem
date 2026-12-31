@@ -12,6 +12,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
+import Golem.Driver.Version (golemVersion)
 import Golem.Project (ProjectFailure (..))
 import Golem.Project.Files (memoryFiles)
 import Golem.Syntax
@@ -44,13 +45,14 @@ codeGrammarTests =
           >>= (@?= [("G03446", Warning, "style.toml", 5, 1, "言語 rust の色分けは golem にあるので、[code.grammars] の行は要りません")]),
       testCase "I4: an error of a grammar that the book does not use is G03447 in its file" $ do
         let of' rules = found (book ["nim = \"g/nim.hpeg\""] "本文。\n" [("g/nim.hpeg", grammar rules)])
-            at line column message = [("G03447", Error, "g/nim.hpeg", line, column, message)]
+            at line column message = [("G03447", Error, "g/nim.hpeg", line, column, message <> otherVersion)]
         of' ["Toks <- 'a' { () }"] >>= (@?= at 3 14 "色分けの文法に、アクションと %{ … }% は書けません")
         of' ["%nomemo Toks", "Toks <- 'a'"] >>= (@?= at 3 1 "色分けの文法に、%nomemo は書けません")
         of' ["%import other.hpeg", "Toks <- 'a'"] >>= (@?= at 3 1 "色分けの文法に取り込めるのは Kinds.hpeg だけです: other.hpeg")
         forM_ [["Toks <- ('a'?)*"], ["Toks <- &{ f x } 'a'"]] $ \rules -> do
           ds <- of' rules
-          [(c, s, p, l) | (c, s, p, l, _, _) <- ds] @?= [("G03447", Error, "g/nim.hpeg", 3)],
+          [(c, s, p, l) | (c, s, p, l, _, _) <- ds] @?= [("G03447", Error, "g/nim.hpeg", 3)]
+          assertBool "root ADR 0887 I5: the version and what to do" (all (\(_, _, _, _, _, m) -> otherVersion `T.isSuffixOf` m) ds),
       testCase "I4: an error of a file that two names share is told of once" $ do
         ds <- found (book ["nim = \"g/nim.hpeg\"", "nims = \"g/nim.hpeg\""] "本文。\n" [("g/nim.hpeg", grammar ["Toks <- Nowhere"])])
         [(c, p, l) | (c, _, p, l, _, _) <- ds] @?= [("G03447", "g/nim.hpeg", 3)],
@@ -81,6 +83,8 @@ codeGrammarTests =
         assertBool "in the sources" (either (elem "g/nim.hpeg" . map siPath . Map.elems . pfSources) (const False) missing)
     ]
   where
+    -- root ADR 0887 I5
+    otherVersion = "。この文法は golem " <> golemVersion <> " で読めません。golem と一緒に配られた文法なら、同じ版のものに替えてください"
     nim = grammar ["Toks <- (Kw<'if'> / Pl<.>)*"]
     grammar rules = T.unlines (["%module Nim", "%import Kinds.hpeg"] <> rules)
     block name code = "```" <> name <> "\n" <> code <> "\n```\n"

@@ -43,12 +43,14 @@ library
                     Golem.Evaluate.Stages
                     Golem.Evaluate.TitleFormats
                     Golem.Evaluate.Verse
+                    Golem.Evaluate.Version
   other-modules:    Golem.Evaluate.BibliographyMarkup
                     Golem.Evaluate.Cache
                     Golem.Evaluate.CodeLanguages
                     Golem.Evaluate.FrameMarkup
                     Golem.Evaluate.Grammars
                     Golem.Evaluate.ProjectVars
+                    Golem.Evaluate.Version.Embedded
   build-depends:
     , aeson         >=2.2 && <2.3
     , base          >=4.20 && <4.21

@@ -19,6 +19,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Evaluate.Version (golemVersion)
 import Golem.Highlight (GrammarError (..), GrammarProblem (..), Languages, addGrammar, builtIn, languageOf)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
 import Golem.Project.Files (Files (..))
@@ -80,9 +81,11 @@ loadGrammars files overlay (FileId base) styleFid styleText style = do
               Right languages' -> (languages', problems <> known)
             Nothing -> failed []
 
--- | G03447 where the grammar has the error.
+{- | G03447 where the grammar has the error. A grammar copied from another
+version of golem may be one that this one does not read (root ADR 0887).
+-}
 grammarDiagnostic :: FileId -> SourceInfo -> GrammarError -> Diagnostic
-grammarDiagnostic fid info (GrammarError line column problem) = diagnostic "G03447" Error (mkSpan fid at at) message
+grammarDiagnostic fid info (GrammarError line column problem) = diagnostic "G03447" Error (mkSpan fid at at) (message <> "。この文法は golem " <> golemVersion <> " で読めません。golem と一緒に配られた文法なら、同じ版のものに替えてください")
   where
     at = fromMaybe 0 (lineColToOffset (siLines info) (LineCol (line - 1) (column - 1)))
     message = case problem of

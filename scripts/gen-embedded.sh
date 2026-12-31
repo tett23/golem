@@ -7,7 +7,7 @@
 # (root ADR 0779), and the license document of the output profile of golem new
 # (root ADR 0829):
 #
-#   modules/golem-driver/src/Golem/Driver/Version/Embedded.hs       VERSION
+#   modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs       VERSION
 #   modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs   modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt
 #   modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs   docs/diagnostics/*.md
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs  modules/golem-project/data/bibliography/ieee.toml
@@ -36,7 +36,6 @@ if [ "$#" -ne 0 ]; then
   exit 2
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DSRC=$ROOT/modules/golem-driver/src/Golem/Driver
 NSRC=$ROOT/modules/golem-driver/src-plugins/Golem/Driver/New
 ESRC=$ROOT/modules/golem-evaluate/src/Golem/Evaluate
 PSRC=$ROOT/modules/golem-project/src/Golem/Project/Bibliography/Builtin
@@ -202,7 +201,7 @@ gen_hyphenations() {
   done
 }
 
-VOUT=$DSRC/Version/Embedded.hs
+VOUT=$ESRC/Version/Embedded.hs
 NOUT=$NSRC/Embedded.hs
 EOUT=$ESRC/Explain/Embedded.hs
 POUT=$PSRC/IEEE.hs
@@ -212,8 +211,8 @@ PUOUT=$PSRC/UnifiedLinguistics.hs
 PAOUT=$PSRC/APA.hs
 PCNOUT=$PSRC/ChicagoNotesBibliography.hs
 PCAOUT=$PSRC/ChicagoAuthorDate.hs
-mkdir -p "$DSRC/Version" "$NSRC" "$ESRC/Explain" "$PSRC"
-if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$VOUT" &&
+mkdir -p "$NSRC" "$ESRC/Version" "$ESRC/Explain" "$PSRC"
+if gen VERSION Golem.Evaluate.Version.Embedded versionText Golem.Evaluate.Version "$VOUT" &&
   gen modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt Golem.Driver.New.Embedded profileLicenseText Golem.Driver.New "$NOUT" &&
   gen_dir docs/diagnostics Golem.Evaluate.Explain.Embedded documentTexts Golem.Evaluate.Explain "$EOUT" &&
   gen modules/golem-project/data/bibliography/ieee.toml Golem.Project.Bibliography.Builtin.IEEE sourceText Golem.Project.Bibliography.Builtin "$POUT" &&

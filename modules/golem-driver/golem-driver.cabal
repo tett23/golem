@@ -59,7 +59,6 @@ library
                     Golem.Driver.Svg
                     Golem.Driver.Unconverted
                     Golem.Driver.Version
-                    Golem.Driver.Version.Embedded
   other-modules:    Golem.Driver.FontApproval
                     Golem.Driver.FontBom
                     Golem.Driver.FontEmbedding
