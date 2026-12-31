@@ -1,6 +1,6 @@
 # ADR 0001: 整形
 
-Status: superseded [{"by":["docs/adr/0005-character-and-paragraph-styles.md"],"note":"で加えた","part":"移行の段階"},{"by":["docs/golem-fmt/adr/0002-remove-verse-migration.md"],"note":"で外した","part":"移行の段階"},{"by":["docs/golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md"],"part":"エスケープの規則の出力の不変の確かめ方"},{"by":["docs/golem-fmt/adr/0003-lone-cr-to-lf.md"],"part":"単独の CR の扱い"},{"by":["docs/golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md"],"part":"引数なしの `golem fmt` が CR を含む原稿を読む手順"}]
+Status: superseded [{"by":["docs/adr/0005-character-and-paragraph-styles.md"],"note":"で加えた","part":"移行の段階"},{"by":["docs/golem-fmt/adr/0002-remove-verse-migration.md"],"note":"で外した","part":"移行の段階"},{"by":["docs/golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md"],"part":"エスケープの規則の出力の不変の確かめ方"},{"by":["docs/golem-fmt/adr/0003-lone-cr-to-lf.md"],"part":"単独の CR の扱い"},{"by":["docs/golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md"],"part":"引数なしの `golem fmt` が CR を含む原稿を読む手順"},{"by":["docs/adr/0874-read-symbols-in-commands-that-are-not-built-in.md"],"note":"で足した","part":"散文スロットの `:` の前の空白"}]
 
 ## 文脈
 

@@ -279,6 +279,43 @@ tests =
         formatted src @?= want
         formatted want @?= want
         astFingerprintWith (const False) want @?= astFingerprintWith (const False) src,
+      testCase "root ADR 0874 I4, I5: a space stands before the : of the prose right after a Symbol and nowhere else" $ do
+        let symbols = [":em", ":\"文\"", "role=:em", "role=:\"文\"", "x :em", ":em :b", ":em role=:b", ":em %%注%%", "role=:em %%注%% %%注%%"]
+            others = ["", "x", "\"x\"", "role=x", "[= :em]", "role=[= :em]", "*[[:em]]", "[strong: x]", "**[{role: :em}]", ":em x", ":em role=x", ":em [= :em]", "x %%注%%"]
+            readsNoSymbol = ["", "x", "role=x", "role=:em", "[= :em]", "x %%注%%"]
+            cases = [(name, args) | name <- ["[style", "[color", "[my.p", "[p", "@frame", "@my.lead"], args <- symbols <> others] <> [("[strong", args) | args <- readsNoSymbol]
+        mapM_
+          ( \(name, args) ->
+              sequence_
+                [ do
+                    let head' = name <> (if T.null args then "" else " " <> args)
+                        end = if "[" `T.isPrefixOf` name then "]" else ""
+                        source = head' <> pre <> ":" <> post <> text <> end <> "\n"
+                        want = head' <> (if args `elem` symbols then " :" else ":") <> " " <> text <> end <> "\n"
+                    assertEqual (T.unpack source) want (formatted source)
+                    assertEqual (T.unpack source) want (formatted want)
+                    assertEqual (T.unpack source) (astFingerprintWith (const False) source) (astFingerprintWith (const False) want)
+                | -- a : with a space before it and a literal right after it is a Symbol, and that of a block takes a space after it
+                  (pre, post, text) <-
+                    [("", "", "本文") | not ("@" `T.isPrefixOf` name)]
+                      <> [(" ", " ", "本文"), ("   ", "  ", "本文")]
+                      <> [("", " ", text) | text <- ["本文", "em", "\"q\"", ":em: 本", "[style :em : 語]", "%%注%% 本文"]]
+                ]
+          )
+          cases,
+      testCase "root ADR 0874 I4: the empty prose after a Symbol stays, and formatting again changes nothing" $
+        mapM_
+          ( \source -> do
+              let once = formatted source
+              assertBool (T.unpack source) (" :em :" `T.isInfixOf` once)
+              assertEqual (T.unpack source) once (formatted once)
+              assertEqual (T.unpack source) (astFingerprintWith (const False) source) (astFingerprintWith (const False) once)
+          )
+          ["[style :em:]\n", "[style :em :]\n", "[style :em : ]\n", "[my.p :em:|本]\n", "[style :em: %%注%%]\n", "[style :em:\n語]\n", "@frame :em:\n", "@frame :em : \n", "@my.lead :em:\n  本体。\n"],
+      testCase "root ADR 0874 I5: a formula, a hash and a colon in the prose keep their spaces" $
+        mapM_
+          (\source -> formatted source @?= source)
+          ["[math alt=\"a\": x]\n", "[p **[{role: :em}]: 本文]\n", "[= {a: :em, b: 1}]\n", "[strong: a :em: b]\n", "[p x %%注%%: 本文]\n"],
       testCase "root ADR 0398 A5: separator spelling and escape format idempotently" $ do
         let source = "前\n---   \n後\n\n\\---\n"
             once = formatted source

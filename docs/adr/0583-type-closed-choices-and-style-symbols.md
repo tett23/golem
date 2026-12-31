@@ -1,6 +1,6 @@
 # ADR 0583: 命令の選択肢を代数的データ型とし、スタイル名を Symbol で参照する
 
-Status: accepted
+Status: superseded [{"by":["docs/adr/0874-read-symbols-in-commands-that-are-not-built-in.md"],"note":"で補った","part":"散文の区切りを従来の位置で解析すること"}]
 
 ## 文脈
 

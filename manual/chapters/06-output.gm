@@ -683,7 +683,7 @@ latin-license = "fonts/LICENSE-WebBody.txt"
 allow = ["html"]
 ```
 
-原稿に [code: \[font-fallback html=:web-body: 本文\]] と書くと、その範囲だけ HTML の代替先を先に試します。
+原稿に [code: \[font-fallback html=:web-body : 本文\]] と書くと、その範囲だけ HTML の代替先を先に試します。
 許可の条件を満たす代替先が見つからなければ、G08124 のエラーになります。
 
 ## EPUB

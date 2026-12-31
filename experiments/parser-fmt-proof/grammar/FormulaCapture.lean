@@ -198,10 +198,10 @@ theorem slot_argument (code symbols ind : Nat) :
         (integer [("code", code), ("symbols", symbols), ("ind", ind)]) =
       some [if code ≠ 0 then ind % dollarBit else ind] := by rfl
 
+def nameEnd : Expr := .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")
 def symbolBranch : List Expr :=
-  [.andPred (.choice [[.lit "style" "'style'"], [.lit "color" "'color'"]]),
-   .notPred (.choice [[.choice [[.lit "style" "'style'"], [.lit "color" "'color'"]],
-     .charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]"]])]
+  [.notPred (.choice [[.notPred (.choice [[.ref "SymbolInlineName" [], nameEnd]]),
+    .ref "BuiltinInlineName" [], nameEnd]])]
 def codeBranch : List Expr :=
   [.andPred (.choice [[.lit "code" "'code'",
     .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")]])]

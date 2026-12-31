@@ -46,6 +46,7 @@ import RubyNotationSpec qualified
 import ShySpec qualified
 import StaticLiteralSpec qualified
 import StyleArgumentsSpec qualified
+import SymbolArgumentSpec qualified
 import TableAttributesSpec qualified
 import TableJoinSpec qualified
 import TableSpec qualified
@@ -55,4 +56,4 @@ import UnconvertedSpec qualified
 import VarsSpec qualified
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [ParagraphBlocksSpec.tests, DisplayMathSpec.tests, UnconvertedSpec.tests, ExprSpec.tests, ExprKeywordSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, MasterSpec.tests, FrameImageSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, StaticLiteralSpec.tests, TableSpec.tests, TableAttributesSpec.tests, TableStyleSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, IndexTermSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests, PathSpec.tests, OriginSpec.tests, JoinTextSpec.tests, DiagnosticSplitSpec.tests, QuoteSpec.tests, TableJoinSpec.tests, MathSpec.tests, ConflictSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [ParagraphBlocksSpec.tests, DisplayMathSpec.tests, UnconvertedSpec.tests, ExprSpec.tests, ExprKeywordSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, MasterSpec.tests, FrameImageSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, StaticLiteralSpec.tests, TableSpec.tests, TableAttributesSpec.tests, TableStyleSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, IndexTermSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests, PathSpec.tests, OriginSpec.tests, JoinTextSpec.tests, DiagnosticSplitSpec.tests, QuoteSpec.tests, TableJoinSpec.tests, MathSpec.tests, ConflictSpec.tests, SymbolArgumentSpec.tests])

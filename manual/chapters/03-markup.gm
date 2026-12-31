@@ -169,7 +169,7 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 - [code: \[italic: ...\]]：斜体にします。
 - [code: \[kenten: ...\]]：文字の上（縦組みでは右）に圏点を打ちます。
 
-この段落の[kenten: ここ]には圏点[index reading=けんてん: 圏点]を打ち、[color :accent: ここ]には色を付けています。
+この段落の[kenten: ここ]には圏点[index reading=けんてん: 圏点]を打ち、[color :accent : ここ]には色を付けています。
 圏点の形は [code: shape=] で変えられます。
 [code: \[kenten shape=Kenten.Circle: ここ\]] と書くと、[kenten shape=Kenten.Circle: ここ]のように黒丸の圏点を打ちます。
 
@@ -181,7 +181,7 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 文字に色を付けるときは、[code: style.toml] で名前を付けた色（InDesign のスウォッチに当たります）を指定します（「[ref-title colors]」、[ref-page colors] ページ）。
 
 ```
-[color :accent: 色を付ける語]
+[color :accent : 色を付ける語]
 ```
 
 スタイルや色の名前は、[code: :accent] のようにコロンを前に置いて参照します。
@@ -190,7 +190,7 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 それ以外の名前は [code: :"本文の強調"] のように引用符で囲みます。
 
 自分で定義した文字スタイルも同じ形で参照します。
-たとえば、[code: emphasis] という文字スタイルは [code: \[style :emphasis: 語\]] で使います。
+たとえば、[code: emphasis] という文字スタイルは [code: \[style :emphasis : 語\]] で使います。
 コマンドやファイルの名前は、[code: \[code: ...\]] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
 このマニュアルは、組み込みの文字スタイル [code: code] に色を足して、それらの名前を組んでいます。
 

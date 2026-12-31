@@ -180,7 +180,7 @@ latin = "fonts/Variable.ttf"
 例：HTML と EPUB で、本文は [code: web]、題の一行は [code: web-title] という役割のフォントで組みます。
 
 ```golem
-[font-fallback html=:web-title epub=:web-title: 木の椅子]
+[font-fallback html=:web-title epub=:web-title : 木の椅子]
 
 この本では、木の椅子の作り方を説明します。
 ```

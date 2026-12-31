@@ -2291,7 +2291,7 @@ diagnosticTests =
         wrong "G02055" "a[aki [= 1]]\n",
       testCase "root ADR 0583 I2, I3: Symbol keeps the style, swatch and font-role namespaces" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[character-styles.body]\n[color.swatches]\nbody = { cmyk = [0,0,0,100] }\n[fonts.body]\nja = \"font.otf\"\n")
-            source = "@set chosen = :\"body\"\n\n[style :body: Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
+            source = "@set chosen = :\"body\"\n\n[style :body : Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
             (result, diagnostics) = run (ctx {ctxStyle = style, ctxSwatches = Set.singleton "body", ctxCharStyles = Set.singleton "body"}) source
         diagnostics @?= []
         case result of
@@ -2301,7 +2301,7 @@ diagnosticTests =
             [(cid, role, collection, slot) | DirectCid _ (_, cid) (_, role) (_, collection) slot <- xs] @?= [(1234, "body", "Adobe-Japan1", "葛")]
           _ -> assertFailure (show result),
       testCase "root ADR 0587 I2: literal Symbol arguments survive font-fallback evaluation" $ do
-        let (result, diagnostics) = run ctx "[font-fallback html=:web-special epub=:ebook pdf=:print: Body]\n"
+        let (result, diagnostics) = run ctx "[font-fallback html=:web-special epub=:ebook pdf=:print : Body]\n"
         diagnostics @?= []
         case result of
           [Paragraph Nothing [FontFallback _ roles [Text _ "Body"]]] ->

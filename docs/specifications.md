@@ -4575,10 +4575,38 @@ HTML と EPUB で指定の字形を表示できない場合に備えて、`ivs` 
 
 #### Symbol と選択肢
 
-`[style :em: 本文]` や `[color :accent: 本文]` の `:em` と `:accent` は `Symbol` である。
+`[style :em : 本文]` や `[color :accent : 本文]` の `:em` と `:accent` は `Symbol` である。
 英字か `_` で始まり、英数字と `_` と `-` が続く名前は `:name` と書く。
 ほかの名前は `:"本文の強調"` のように引用符で囲む。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
 参照先の名前空間は使用箇所で決まるので、同じ名前を文字スタイルとスウォッチに使える。
+
+`:name` を位置引数に書けるかは、命令の名前で決まる（[root ADR 0874](adr/0874-read-symbols-in-commands-that-are-not-built-in.md)）。
+
+| 命令 | 位置引数の `:name` |
+| --- | --- |
+| 組み込みの `style`、`color`、`@style-def`、`@style`、`@master`、`@frame`、`@separator` | `Symbol` として読む |
+| ほかの組み込みの命令 | 読まない。`:` は散文スロットを始める |
+| 組み込みでない命令（名前空間を付けて呼ぶ命令、名前を並べて取り込んだ命令、プラグインの命令） | `Symbol` として読む |
+
+読む命令でも、`:` の前に空白があり、`:` のすぐ後ろに `Symbol` のリテラルが続くときだけ `Symbol` になる。
+どちらかを満たさない `:` は、散文スロットの始まりである。
+
+| 原稿 | 読み方 |
+| --- | --- |
+| `[my.p :em : 本文]`、`[my.p :em: 本文]` | `Symbol` の `em` と、散文 `本文` |
+| `@my.lead :em : 散文` | `Symbol` の `em` と、散文 `散文` |
+| `[my.o: em]`、`[my.o:em]`、`[my.o : em]` | 散文 `em` |
+| `[my.o :文]`、`[my.o :1]` | 散文 `文`、散文 `1` |
+| `[strong :em: 本]` | 散文 `em: 本` |
+
+位置引数の `:name` は、同じ位置に `[= :name]` と書いたのと同じ値を渡す。
+wasm のプラグインの ABI は `Symbol` を運ばないので、プラグインの命令にどちらの書き方で渡してもエラーになる。
+`[= :name]` と、キーワード引数の `key=:name` は、どの命令にも書ける。
+名前を並べて取り込んだ命令が `strong` のような組み込みの名前を持つときは、組み込みの命令と同じに読むので、`[strong [= :em]: 本文]` と書く。
+
+文法は、組み込みの命令の名前をインラインとブロックで別々に持つ（`Golem.hpeg` の `BuiltinInlineName` と `BuiltinBlockName`）。
+golem-eval のテストが、`Golem.Eval.Builtin` の一覧と等しいことを確かめる。
+組み込みの命令を足すときは、両方に足す。
 
 候補が決まっている引数には、`[kenten shape=Kenten.OpenSesame: 本文]` のように名前空間付きの構築子を渡す。
 `@page-break BreakKind.BreakRecto` や `@table data.csv format=TableFormat.Csv` も同じ記法を使う。
@@ -7650,7 +7678,7 @@ LSP の G03282 は、フォントのファイルを調べず、`manifest.toml` �
 同じファイルを複数の役割で使うと埋め込み許可を共有する。
 許可が矛盾する場合、役割が未定義の場合、および代替の参照が循環する場合は設定のエラーとする。
 
-`[font-fallback html=:web-body epub=:ebook-body: 本文]` は、範囲内で元のファイルを埋め込めないときに先に試す役割を出力先ごとに指定する。
+`[font-fallback html=:web-body epub=:ebook-body : 本文]` は、範囲内で元のファイルを埋め込めないときに先に試す役割を出力先ごとに指定する。
 範囲が重なったときは、同じ出力先の最も内側の指定を使う。
 原稿と設定から使える候補がない場合は G08124 を出し、その出力を止める。
 汎用フォントを使う出力では代替を選ばない。 [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
@@ -12443,8 +12471,14 @@ fmt は本文を折り返し直さず、構造だけを整形する。
 本文の改行の位置は書き手が決めるものとして変更しない。
 
 引数列と式では通常コメントの内容と順序を保ち、コメントと引数やトークンの間を半角スペース一つに整える（[Golem ADR 0339](adr/0339-comments-in-arguments-and-manuscript-expressions.md)）。
-インライン命令の末尾コメントと `]` または `:` の間、式の開始記号と先頭コメントの間、式の末尾コメントと終了記号の間は詰める。
+インライン命令の末尾コメントと `]` の間、`Symbol` の後でない末尾コメントと `:` の間、式の開始記号と先頭コメントの間、式の末尾コメントと終了記号の間は詰める。
 引用符不足の原稿は修正候補を自動適用せず、そのファイルを書き換えない。
+
+命令の散文スロットの `:` の前には空白を置かず、後には空白を一つ置く。
+ただし、`:` のすぐ前の引数が `Symbol` のリテラルなら、`:` の前にも空白を一つ置く（[root ADR 0874](adr/0874-read-symbols-in-commands-that-are-not-built-in.md)）。
+`[style :em: 本文]` は `[style :em : 本文]` に、`[x role=:em: 本文]` は `[x role=:em : 本文]` になる。
+引数と `:` のあいだにコメントがあっても同じである。
+`[style [= :em]: 本文]` の引数は式であり、`Symbol` のリテラルではないので、`:` の前に空白を置かない。
 
 整形の前には、構文の解析より前の前処理として、次を直す（`Golem.Fmt.preprocess`）。
 
@@ -14683,7 +14717,7 @@ pub price :: Nat -> Inlines
 | --- | --- |
 | 自然数、整数、有理数 | `Nat`、`Int`、`Rat`（狭い数は広い数に広がる） |
 | 文字列（語を含む） | `String` |
-| `Symbol` のリテラル | `Symbol` |
+| `Symbol` のリテラル（「[Symbol と選択肢](#symbol-と選択肢)」の節） | `Symbol` |
 | 真偽値（語の `true` と `false` を含む） | `Bool` |
 | 配列 | `List a`（要素がすべて `a` に写せる場合） |
 | 取り込んだ公開構築子と欄の値 | すべての欄を渡せる公開データ型 |

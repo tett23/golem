@@ -254,8 +254,10 @@ trailingWhitespace = mapChildren go
     isEmptyTok _ = False
 
 {- | One space between a command name and its arguments and between
-arguments, none before @:@, one after @:@ and @|@, none before @]@. The TeX
-of a formula is not changed (root ADR 0784).
+arguments, none before @:@, one after @:@ and @|@, none before @]@. A @:@ whose
+argument before it is a Symbol has one space before it, for @:em:@ looks like
+the shortcode of an emoji (root ADR 0874). The TeX of a formula is not changed
+(root ADR 0784).
 -}
 commandSpacing :: Node -> Node
 commandSpacing = rewrite
@@ -280,16 +282,24 @@ commandSpacing = rewrite
     fixCommand _ cs =
       -- the indentation, '[' and '@' before the name are not touched
       let (pre, body) = break (isTok KIdent) cs
-       in pre <> spaced body
-    spaced = \case
-      (sl : rest@(nx : _)) | isNode NProseSlot sl -> slotEnd (isTok KPipe nx) sl : spaced rest
-      (sl : rest) | isNode NBlockProse sl -> blockProseEnd sl : spaced rest
-      (w : c : rest) | isTok KWhitespace w && isTok KColon c -> spaced (c : rest)
-      (c : rest) | isTok KColon c || isTok KPipe c -> c : oneSpace rest
-      (w : r : rest) | isTok KWhitespace w && isTok KRBracket r -> r : spaced rest
-      (w : rest) | isTok KWhitespace w && not (null rest) && not (startsLine rest) -> token KWhitespace " " : spaced rest
-      (e : rest) -> e : spaced rest
+       in pre <> spaced False body
+    -- the flag: whether the last argument so far is a Symbol
+    spaced symbol = \case
+      (sl : rest@(nx : _)) | isNode NProseSlot sl -> slotEnd (isTok KPipe nx) sl : spaced symbol rest
+      (sl : rest) | isNode NBlockProse sl -> blockProseEnd sl : spaced symbol rest
+      (w : c : rest) | isTok KWhitespace w && isTok KColon c -> spaced symbol (c : rest)
+      (c : rest) | isTok KColon c -> [token KWhitespace " " | symbol] <> (c : oneSpace symbol rest)
+      (c : rest) | isTok KPipe c -> c : oneSpace symbol rest
+      (w : r : rest) | isTok KWhitespace w && isTok KRBracket r -> r : spaced symbol rest
+      (w : rest) | isTok KWhitespace w && not (null rest) && not (startsLine rest) -> token KWhitespace " " : spaced symbol rest
+      (e : rest) -> e : spaced (fromMaybe symbol (symbolArgument e)) rest
       [] -> []
+    -- whether an argument is a Symbol, by itself or as the value of a keyword
+    symbolArgument = \case
+      ElemNode m
+        | nodeKind m `elem` [NArgument, NKeywordArgument] -> Just (any (isTok KSymbol) (nodeChildren m))
+        | nodeKind m == NSplatArgument -> Just False
+      _ -> Nothing
     -- a prose slot ends without whitespace; before '|' one space follows (ADR 0006)
     slotEnd nextIsPipe = \case
       ElemNode m
@@ -302,16 +312,17 @@ commandSpacing = rewrite
         | nodeKind m == NBlockProse ->
             ElemNode (node NBlockProse (trimLastText (dropWhile (isTok KWhitespace) (nodeChildren m))))
       e -> e
-    oneSpace = \case
-      (w : rest) | isTok KWhitespace w -> token KWhitespace " " : spaced rest
-      rest@(s : _) | isNode NProseSlot s || isNode NBlockProse s -> token KWhitespace " " : spaced rest
-      rest -> spaced rest
+    oneSpace symbol = \case
+      (w : rest) | isTok KWhitespace w -> token KWhitespace " " : spaced symbol rest
+      rest@(s : _) | isNode NProseSlot s || isNode NBlockProse s -> token KWhitespace " " : spaced symbol rest
+      rest -> spaced symbol rest
     startsLine = \case
       (e : _) -> isTok KNewline e || isTok KEquals e || isNode NCommandBody e
       [] -> True
 
 {- | Spaces around comments in argument lists and manuscript expressions
-(Golem ADR 0339). The trivia token itself is kept byte for byte.
+(Golem ADR 0339). The trivia token itself is kept byte for byte. The space
+between a comment and the @:@ of the prose is of 'commandSpacing'.
 -}
 commentSpacing :: Node -> Node
 commentSpacing = go
@@ -320,19 +331,19 @@ commentSpacing = go
       let cs = map descend (nodeChildren n)
           k = nodeKind n
           eligible = k `elem` [NInlineCommand, NBlockCommand, NCodeBlock, NExpr, NRangeExpr, NBinaryExpr, NUnaryExpr, NCallExpr, NVarExpr, NArrayExpr, NHashExpr, NHashEntry, NParenExpr]
-       in node k (if eligible then adjust cs else cs)
+       in node k (if eligible then adjust k cs else cs)
     descend (ElemNode n) = ElemNode (go n)
     descend e = e
-    adjust cs = case cs of
+    adjust k cs = case cs of
       (a : ElemToken (Token KWhitespace _) : b : rest)
-        | edgeLast a `elem` map Just [KExprOpen, KLParen, KLBracket, KLBrace], edgeFirst b == Just KComment -> a : adjust (b : rest)
+        | edgeLast a `elem` map Just [KExprOpen, KLParen, KLBracket, KLBrace], edgeFirst b == Just KComment -> a : adjust k (b : rest)
       (a : ElemToken (Token KWhitespace _) : b : rest)
-        | edgeLast a == Just KComment, edgeFirst b `elem` map Just [KRBracket, KRParen, KRBrace, KColon] -> a : adjust (b : rest)
+        | edgeLast a == Just KComment, edgeFirst b `elem` map Just ([KRBracket, KRParen, KRBrace] <> [KColon | k `notElem` [NInlineCommand, NBlockCommand]]) -> a : adjust k (b : rest)
       (a : ElemToken (Token KWhitespace _) : b : rest)
-        | boundary a b -> a : token KWhitespace " " : adjust (b : rest)
+        | boundary a b -> a : token KWhitespace " " : adjust k (b : rest)
       (a : b : rest)
-        | boundary a b -> a : token KWhitespace " " : adjust (b : rest)
-      (a : rest) -> a : adjust rest
+        | boundary a b -> a : token KWhitespace " " : adjust k (b : rest)
+      (a : rest) -> a : adjust k rest
       [] -> []
     boundary a b =
       let left = edgeLast a

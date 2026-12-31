@@ -814,7 +814,7 @@ autoTcyTests =
                 "",
                 "あ[kern 0.1zw]い[fill]う[distribute 5zw: 二字][distribute 3mm: 二字]え[ivs \"U+E0100\": 葛][ivs \"U+E0100\" fallback=\"葛\": 葛]",
                 "",
-                "お[hide: 秘密]か[outline: 輪郭]き[kaomoji: (^_^)]く[q: 引用]け[font-fallback pdf=:body: 字]",
+                "お[hide: 秘密]か[outline: 輪郭]き[kaomoji: (^_^)]く[q: 引用]け[font-fallback pdf=:body : 字]",
                 "",
                 "| a | b |",
                 "|---|---|",

@@ -322,9 +322,12 @@ import Golem.Block
 | 数 | [code: Nat]、[code: Int]、[code: Rat] |
 | 文字列と語 | [code: String] |
 | [code: true] と [code: false] | [code: Bool] |
+| [code: :lead] のような、スタイルや色の名前 | [code: Symbol] |
 | 配列 | [code: List a] |
 
 連想配列と [code: nil] は渡せません。
+[code: Symbol] を受け取る関数は、[code: \[book.mark :lead : 本文\]] のように、組み込みの [code: style] と同じ形で呼べます。
+[code: \[book.mark :lead: 本文\]] と詰めて書いても同じです。
 引数の数が合わないとき（G02120）と、型に合わない値を渡したとき（G02121）は、関数を呼ばずにエラーにします。
 たとえば、必須の位置引数が三つあるコマンドに一つだけ渡すと、呼び出しの末尾に、二番目と三番目の引数が足りないというエラーが一つずつ出ます。
 

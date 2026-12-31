@@ -22,7 +22,8 @@ import ProseArgSpec qualified
 import QuoteSpec qualified
 import SourceSettingsSpec qualified
 import SplatEscapeSpec qualified
+import SymbolArgumentSpec qualified
 import Test.Tasty
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, ConflictSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests, InlineTikzSpec.tests, CaptionQuoteSpec.tests, ProseArgSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, ConflictSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests, InlineTikzSpec.tests, CaptionQuoteSpec.tests, ProseArgSpec.tests, SymbolArgumentSpec.tests])
