@@ -24,7 +24,7 @@ tests =
             moved r = let Rect x y w h = srRect r in r {srRect = Rect (x + by) (y + by) w h}
             runs = [run, run {srRect = Rect (Sp 2147483647) (Sp (-1)) (Sp 4) (Sp 5)}]
         pageRuns (moveRuns by (packRuns runs)) @?= map moved runs
-        pageRuns (moveRuns by (packRuns (runs <> [run {srLine = 4294967296}]))) @?= map moved runs <> [moved run {srLine = 4294967296}]
+        pageRuns (moveRuns by (packRuns (runs <> [run {srLine = fromInteger 4294967296}]))) @?= map moved runs <> [moved run {srLine = fromInteger 4294967296}]
     ]
   where
     kept runs = do
