@@ -5,6 +5,7 @@ import_give, so the conversion goes on where it was.
 -}
 module Main (main) where
 
+import Control.Exception (AsyncException (HeapOverflow), handle, throwIO)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Unsafe qualified as BU
@@ -61,13 +62,19 @@ importAlloc = mallocBytes . max 1 . fromIntegral
 taken :: Ptr Word8 -> Word32 -> IO ByteString
 taken p n = BS.packCStringLen (castPtr p, fromIntegral n) <* free p
 
+-- | The answer 2 when the heap reached the -M of the module (golem-import-poc.cabal).
+bounded :: IO Word32 -> IO Word32
+bounded = handle $ \case
+  HeapOverflow -> pure 2
+  other -> throwIO other
+
 -- | 0: the result is there; 1: the result is the path of a file to give.
 importStart :: Ptr Word8 -> Word32 -> IO Word32
-importStart p n = taken p n >>= step . importLatex (`Need` Done) [] "main.tex" (FileId 0)
+importStart p n = bounded $ taken p n >>= step . importLatex (`Need` Done) [] "main.tex" (FileId 0)
 
 -- | A file: 0 with its bytes, 1 there is none, 2 it is outside the folder, 3 it is too large.
 importGive :: Word32 -> Ptr Word8 -> Word32 -> IO Word32
-importGive kind p n = do
+importGive kind p n = bounded $ do
   bytes <- taken p n
   k <- readIORef waiting
   step . k $ case kind of

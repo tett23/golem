@@ -193,7 +193,9 @@ int main(int argc, char **argv) {
   uint64_t left = 0; if (with_fuel) { wasmtime_context_get_fuel(cx, &left); fprintf(stderr, "instantiate-fuel=%llu ", (unsigned long long)(fuel - left)); wasmtime_context_set_fuel(cx, fuel); }
   if (limit_s > 0) { pthread_t th; pthread_create(&th, NULL, watch, NULL); }
   uint32_t z[2] = {0, 0};
-  call("_initialize", NULL, 0, 0); call("hs_init", z, 2, 0);
+  call("_initialize", NULL, 0, 0);
+  wasmtime_extern_t own;
+  if (wasmtime_instance_export_get(cx, &inst, "import_init", 11, &own)) call("import_init", NULL, 0, 0); else call("hs_init", z, 2, 0);
   double t2 = cpu(); uint64_t f2 = used();
   if (spin) call("import_spin", NULL, 0, 1);
   uint8_t *src = slurp(argv[4], &n); if (!src) die(argv[4], NULL, NULL);
@@ -206,6 +208,7 @@ int main(int argc, char **argv) {
     if (strlen((char *)path) == len && !stat(full, &st) && S_ISREG(st.st_mode)) { b = slurp(full, &bn); a[0] = bn > 4194304 ? 3 : 0; }
     a[1] = put(b, bn); a[2] = (uint32_t)bn; status = call("import_give", a, 3, 1);
   }
+  if (status == 2) { report("stopped: heap"); fflush(stderr); _exit(1); }
   uint8_t *out = got(&len); FILE *f = fopen(argv[5], "wb"); fwrite(out, 1, len, f); fclose(f);
   fprintf(stderr, "load=%.3fs init=%.3fs init-fuel=%llu asked=%d ", t1 - t0, t2 - begun, (unsigned long long)f2, files);
   report("ok");
