@@ -140,7 +140,7 @@ benchmark golem-latex-import-limits
                     Golem.Cli.LatexImport.Module
                     Golem.Cli.RegularFile
   c-sources:        bench/peak-memory.c cbits/latex-import.c
-  ghc-options: -threaded -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
   build-depends:
     , base
