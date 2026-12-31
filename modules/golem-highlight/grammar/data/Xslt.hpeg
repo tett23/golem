@@ -1,0 +1,102 @@
+%module Xslt
+%import Kinds.hpeg
+
+# XSLT stylesheets. "XML": Extensible Markup Language (XML) 1.0 (Fifth
+# Edition), https://www.w3.org/TR/xml/. "XSLT": XSL Transformations (XSLT)
+# Version 3.0, https://www.w3.org/TR/xslt-30/, and Version 2.0,
+# https://www.w3.org/TR/xslt20/. "XPath": XML Path Language (XPath) 3.1,
+# https://www.w3.org/TR/xpath-31/.
+Toks <- Tok*
+Tok <- Pl<(![<&] .)+> / Comment / Cdata / Declaration / Instruction / Element / Tag / Reference / Pl<.>
+
+# XML 2.5 Comments, 2.7 CDATA Sections, 2.6 Processing Instructions.
+Comment <- Co<'<!--' (!'-->' .)* '-->'?>
+Cdata <- Bn<'<![CDATA['> Pl<(!']]>' .)+>? Bn<']]>'>?
+Instruction <- Fu<'<?xml' &White> Attribute* Fu<'?>'>?
+             / Fu<'<?' Name> Pl<(!'?>' .)+>? Fu<'?>'>?
+
+# XML 2.8 Prolog and Document Type Declaration, 3.2, 3.3 and 4.2: the
+# declarations, whose entities stylesheets use as short names.
+Declaration <- Dt<'<!DOCTYPE' !NamePart> Part* (Dt<'['> (Comment / Markup / Pl<(![\]<] .)+> / !']' Pl<.>)* Dt<']'>?)? Pl<White+>? Dt<'>'>?
+Markup <- Dt<'<!' ('ATTLIST' / 'ELEMENT' / 'ENTITY' / 'NOTATION') !NamePart> Part* Dt<'>'>?
+Part <- Literal / Pl<White+> / Pl<![\[\]<>] .>
+Literal <- St<'"'> (Reference / St<!["] .>)* St<'"'>? / St<"'"> (Reference / St<!['] .>)* St<"'">?
+
+# XSLT 3.1 XSLT Namespace: its elements, by the usual prefix.
+Element <- Pl<'<' '/'?> Bu<'xsl:' NamePart+> (Pl<White+> / Expression / Attribute)* Pl<'/'? '>'>?
+
+# XML 3.1 Start-Tags, End-Tags, and Empty-Element Tags. A value holds no "<",
+# so that one that is not closed ends there.
+Tag <- Pl<'<' '/'?> Kw<Name> Attribute* Pl<'/'? '>'>?
+Attribute <- Pl<White+>
+           / Ot<'xmlns' (':' NamePart*)?> Equals (St<'"' (!["<] .)* '"'?> / St<"'" (!['<] .)* "'"?>)?
+           / Ot<Name> (Equals (Template<'"'> / Template<"'">)?)?
+Equals <- Pl<White+>? Ot<'='> Pl<White+>?
+
+# XSLT 5.6.1 Attribute Value Templates (5.6 in Version 2.0): an expression is
+# between braces, and a doubled brace stands for one. Which attributes are
+# templates depends on the element: braces do not occur in the others.
+Template<q> :: ()
+Template<q> <- St<q> (Reference / Sc<'{{' / '}}'> / Op<'{'> (!'}' Path<q>)* Op<'}'>? / St<!q ![<{] .>)* St<q>?
+
+# XSLT 5.2 Expressions and 5.5 Patterns: the attributes of the elements of XSLT
+# whose value is an expression or a pattern.
+Expression <- Ot<ExpressionName> Equals (Whole<'"'> / Whole<"'">)
+ExpressionName <- ('select' / 'test' / 'match' / 'use-when' / 'use' / 'count' / 'from'
+                  / 'group-by' / 'group-adjacent' / 'group-starting-with' / 'group-ending-with'
+                  / 'initial-value' / 'value') !NamePart
+Whole<q> :: ()
+Whole<q> <- St<q> Path<q>* St<q>?
+
+# XPath A.2.1 Terminal Symbols: comments, which nest, string literals, in which a
+# doubled quotation mark stands for one, and numbers. The quotation mark of the
+# attribute, q, ends them all.
+Path<q> :: ()
+Path<q> <- !q !'<' (Pl<White+>
+                   / Co<PathComment<q>>
+                   / Reference
+                   / Pl<[(,\[]>
+                   / Start
+                   / PathText<q> After?
+                   / Operand After?
+                   / Op<[+\-*/|=!>:@?#]>
+                   / Pl<.>)
+PathComment<q> :: ()
+PathComment<q> <- '(:' (PathComment<q> / !':)' !q ![<] .)* ':)'?
+PathText<q> :: ()
+PathText<q> <- !q (St<'"' (!q !["<] .)* (!q '"')?> / St<"'" (!q !['<] .)* (!q "'")?>)
+Operand <- Fl<([0-9]+ '.' [0-9]* / '.' [0-9]+) Exponent? / [0-9]+ Exponent>
+         / Dv<[0-9]+>
+         / Va<'$' Name>
+         / Pl<[)\]]>
+         / Kw<Axis> Op<'::'>
+         / Fu<PathName ('#' [0-9]+ / &(White* '(' !':'))>
+         / Pl<PathName>
+         / Op<'*'>
+Exponent <- [eE] [+\-]? [0-9]+
+
+# XPath 3.9 For, 3.10 Let, 3.12 Conditional and 3.13 Quantified Expressions: the
+# words that begin an expression.
+Start <- Kw<('for' / 'let' / 'some' / 'every') &(White+ '$')> / Kw<'if' &(White* '(')>
+
+# XPath 3.3.2.1 Axes.
+Axis <- ('ancestor-or-self' / 'ancestor' / 'attribute' / 'child'
+        / 'descendant-or-self' / 'descendant' / 'following-sibling' / 'following'
+        / 'namespace' / 'parent' / 'preceding-sibling' / 'preceding' / 'self') &'::'
+
+# XPath A.1: the words between two operands, which are names elsewhere.
+After <- Pl<White+> (Op<('and' / 'or' / 'div' / 'idiv' / 'mod' / 'to' / 'union'
+                        / 'intersect' / 'except' / 'eq' / 'ne' / 'lt' / 'le' / 'gt' / 'ge' / 'is') !NamePart>
+                    / Kw<('instance' White+ 'of' / 'treat' White+ 'as' / 'castable' White+ 'as' / 'cast' White+ 'as'
+                         / 'in' / 'return' / 'satisfies' / 'then' / 'else') !NamePart>)
+
+# XML 4.1 Character and Entity References.
+Reference <- Dv<'&' ('#x' [0-9a-fA-F]+ / '#' [0-9]+ / Name) ';'>
+
+# XML 2.3 Common Syntactic Constructs: names. In a path, the "::" of an axis is
+# not of the name.
+Name <- [a-zA-Z_:\u{80}-\u{10FFFF}] NamePart*
+NamePart <- [a-zA-Z0-9_:.\-\u{80}-\u{10FFFF}]
+PathName <- Local (':' !':' Local)?
+Local <- [a-zA-Z_\u{80}-\u{10FFFF}] [a-zA-Z0-9_.\-\u{80}-\u{10FFFF}]*
+White <- [ \t\n\r]

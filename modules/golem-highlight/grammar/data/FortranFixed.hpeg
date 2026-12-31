@@ -1,0 +1,349 @@
+%module FortranFixed
+%import Kinds.hpeg
+
+# Fortran in fixed source form: FORTRAN 77 (ANSI X3J3/90.4), section 3 "Characters, Lines, and
+# Execution Sequence", https://wg5-fortran.org/ARCHIVE/Fortran77.html
+# and, for "!" and ";", XL Fortran 16.1.0, "Fixed source form",
+# https://www.ibm.com/docs/en/xl-fortran-linux/16.1.0?topic=formats-fixed-source-form
+# The statements of free source form are read too, since the forms differ only in the lines. The
+# columns after 72 are not told apart, nor are names with blanks inside.
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Line ('\n' Line)*
+Line <- LineComment / Preprocessor / Pl<'     '> Op<![ 0\t\r\n] .> Rest* / Blank? (Label Blank?)? Statement Rest*
+Blank <- Pl<[ \t\r]+>
+
+# GNU Fortran, "Preprocessing Options": a line for the C preprocessor begins with "#",
+# https://gcc.gnu.org/onlinedocs/gfortran/Preprocessing-Options.html
+Preprocessor <- Pp<'#' (!'\n' .)*>
+
+# Comment lines: C or an asterisk in column 1. "!" begins a comment but in column 6 and in a constant.
+LineComment <- Co<[Cc*] (!'\n' .)*>
+Comment <- Co<'!' (!'\n' .)*>
+
+# A continuation line: columns 1 to 5 are blank, and column 6 holds any character but a blank and 0.
+# Comment lines can stand before it.
+Continuation <- (Pl<'\n'> Skipped)* Pl<'\n     '> Op<![ 0\t\r\n] .>
+Skipped <- LineComment &'\n' / Blank? Comment &'\n' / Blank? &'\n'
+Continued <- '\n' (([Cc*] / [ \t]* '!') (!'\n' .)* '\n' / [ \t\r]* '\n')* '     ' ![ 0\t\r\n] .
+CharacterPart <- !'\n'
+InString <- Continuation
+
+# "Names": letters, digits and underscores; the case does not matter.
+NameStart <- [A-Za-z]
+NamePart <- [A-Za-z0-9_]
+Name <- NameStart NamePart*
+
+# "Statement keywords" are not reserved: a word is one at the start of a statement, and not when an
+# assignment follows it, with a subscript or without.
+Label <- Dv<[0-9]+ &(Blank / '\r'? '\n')>
+Statement <- (Pl<Name [ \t]* ':' !':'> Blank?)?
+             (Format / Call / Declaration / If / Kw<Starter !NamePart> !Assigned Further*
+             / Kw<Prefix !NamePart> Blank Statement)?
+Assigned <- [ \t]* Subscript? [ \t]* ('=' !'=' / '%')
+Subscript <- '(' (Subscript / ![()\n] .)* ')'
+Further <- Blank Kw<FurtherWord !NamePart !([ \t]* ('=' / '%'))> / Pl<',' [ \t]*> Kw<Nature !NamePart> &([ \t]* '::')
+         / Pl<',' [ \t]*> Kw<BindWord !NamePart> &([ \t]* '(')
+If <- Kw<IfWord !NamePart> !Assigned Blank? Group (Blank / Continuation)* (Kw<Then !NamePart> !Assigned / Statement)
+    / Kw<ElseWord !NamePart> Blank If
+Call <- Kw<CallWord !NamePart> Blank Fu<Name> / Kw<EndWord !NamePart> !Assigned (Blank? Kw<EndedWord !NamePart>)*
+IfWord <- [Ee][Ll][Ss][Ee][Ii][Ff]
+        / [Ff][Oo][Rr][Aa][Ll][Ll]
+        / [Ii][Ff]
+        / [Ww][Hh][Ee][Rr][Ee]
+ElseWord <- [Ee][Ll][Ss][Ee]
+Then <- [Tt][Hh][Ee][Nn]
+CallWord <- [Cc][Aa][Ll][Ll]
+EndWord <- [Ee][Nn][Dd]
+
+# FORTRAN 77, sections 7 to 16, and the statements of XL Fortran 16.1.0, "Statements and attributes",
+# https://www.ibm.com/docs/en/xl-fortran-linux/16.1.0?topic=reference-statements-attributes
+# The later statements are in the NAG Fortran Compiler manual, release 7.1: 9.2 to 9.5 (type extension,
+# bindings, final, enum), 10.2 (coarrays, sync, lock, critical), 10.8 (submodules, impure), 11.2 (select
+# rank), 11.7 (non_recursive) and 11.10 (teams, events, fail image),
+# https://support.nag.com/nagware/np/r71_doc/manual/compiler.html
+# and in Fortran-lang, "Object-oriented programming techniques",
+# https://fortran-lang.org/learn/oop_features_in_fortran/object_oriented_programming_techniques/
+Starter <- [Aa] ([Bb][Ss][Tt][Rr][Aa][Cc][Tt] / [Ll][Ll][Oo][Cc][Aa][Tt][Aa][Bb][Ll][Ee]
+               / [Ll][Ll][Oo][Cc][Aa][Tt][Ee] / [Ss][Ss][Ii][Gg][Nn] / [Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee]
+               / [Ss][Yy][Nn][Cc][Hh][Rr][Oo][Nn][Oo][Uu][Ss])
+         / [Bb] ([Aa][Cc][Kk][Ss][Pp][Aa][Cc][Ee] / [Ii][Nn][Dd] / [Ll][Oo][Cc][Kk][Dd][Aa][Tt][Aa]
+               / [Ll][Oo][Cc][Kk])
+         / [Cc] ([Aa][Ss][Ee] / [Hh][Aa][Nn][Gg][Ee] / [Ll][Aa][Ss][Ss] / [Ll][Oo][Ss][Ee]
+               / [Oo][Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn] / [Oo][Mm][Mm][Oo][Nn] / [Oo][Nn][Tt][Aa][Ii][Nn][Ss]
+               / [Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss] / [Oo][Nn][Tt][Ii][Nn][Uu][Ee] / [Rr][Ii][Tt][Ii][Cc][Aa][Ll]
+               / [Yy][Cc][Ll][Ee])
+         / [Dd] ([Aa][Tt][Aa] / [Ee][Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee] / [Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn] / [Oo])
+         / [Ee] ([Ll][Ss][Ee][Ww][Hh][Ee][Rr][Ee] / [Ll][Ss][Ee] / [Nn][Dd][Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee]
+               / [Nn][Dd][Bb][Ll][Oo][Cc][Kk][Dd][Aa][Tt][Aa] / [Nn][Dd][Bb][Ll][Oo][Cc][Kk]
+               / [Nn][Dd][Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll] / [Nn][Dd][Dd][Oo] / [Nn][Dd][Ee][Nn][Uu][Mm]
+               / [Nn][Dd][Ff][Ii][Ll][Ee] / [Nn][Dd][Ff][Oo][Rr][Aa][Ll][Ll]
+               / [Nn][Dd][Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] / [Nn][Dd][Ii][Ff]
+               / [Nn][Dd][Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Nn][Dd][Mm][Oo][Dd][Uu][Ll][Ee]
+               / [Nn][Dd][Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] / [Nn][Dd][Pp][Rr][Oo][Gg][Rr][Aa][Mm]
+               / [Nn][Dd][Ss][Ee][Ll][Ee][Cc][Tt] / [Nn][Dd][Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]
+               / [Nn][Dd][Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee] / [Nn][Dd][Tt][Yy][Pp][Ee]
+               / [Nn][Dd][Ww][Hh][Ee][Rr][Ee] / [Nn][Tt][Rr][Yy] / [Nn][Uu][Mm][Ee][Rr][Aa][Tt][Oo][Rr]
+               / [Nn][Uu][Mm] / [Qq][Uu][Ii][Vv][Aa][Ll][Ee][Nn][Cc][Ee] / [Rr][Rr][Oo][Rr] / [Vv][Ee][Nn][Tt]
+               / [Xx][Ii][Tt] / [Xx][Tt][Ee][Rr][Nn][Aa][Ll])
+         / [Ff] ([Aa][Ii][Ll] / [Ii][Nn][Aa][Ll] / [Ll][Uu][Ss][Hh] / [Oo][Rr][Mm] / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+         / [Gg] ([Ee][Nn][Ee][Rr][Ii][Cc] / [Oo][Tt][Oo] / [Oo])
+         / [Ii] ([Mm][Pp][Ll][Ii][Cc][Ii][Tt] / [Mm][Pp][Oo][Rr][Tt] / [Nn][Cc][Ll][Uu][Dd][Ee]
+               / [Nn][Qq][Uu][Ii][Rr][Ee] / [Nn][Tt][Ee][Nn][Tt] / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]
+               / [Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc])
+         / [Ll][Oo][Cc][Kk]
+         / [Mm][Oo][Dd][Uu][Ll][Ee]
+         / [Nn] ([Aa][Mm][Ee][Ll][Ii][Ss][Tt] / [Uu][Ll][Ll][Ii][Ff][Yy])
+         / [Oo] ([Pp][Ee][Nn] / [Pp][Tt][Ii][Oo][Nn][Aa][Ll])
+         / [Pp] ([Aa][Rr][Aa][Mm][Ee][Tt][Ee][Rr] / [Aa][Uu][Ss][Ee] / [Oo][Ii][Nn][Tt][Ee][Rr] / [Rr][Ii][Nn][Tt]
+               / [Rr][Ii][Vv][Aa][Tt][Ee] / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] / [Rr][Oo][Gg][Rr][Aa][Mm]
+               / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd] / [Uu][Bb][Ll][Ii][Cc])
+         / [Rr] ([Aa][Nn][Kk] / [Ee][Aa][Dd] / [Ee][Tt][Uu][Rr][Nn] / [Ee][Ww][Ii][Nn][Dd])
+         / [Ss] ([Aa][Vv][Ee] / [Ee][Ll][Ee][Cc][Tt][Cc][Aa][Ss][Ee] / [Ee][Ll][Ee][Cc][Tt][Tt][Yy][Pp][Ee]
+               / [Ee][Ll][Ee][Cc][Tt] / [Ee][Qq][Uu][Ee][Nn][Cc][Ee] / [Tt][Oo][Pp]
+               / [Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee] / [Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee] / [Yy][Nn][Cc])
+         / [Tt] ([Aa][Rr][Gg][Ee][Tt] / [Yy][Pp][Ee])
+         / [Uu] ([Nn][Ll][Oo][Cc][Kk] / [Ss][Ee])
+         / [Vv] ([Aa][Ll][Uu][Ee] / [Oo][Ll][Aa][Tt][Ii][Ll][Ee])
+         / [Ww] ([Aa][Ii][Tt] / [Hh][Ii][Ll][Ee] / [Rr][Ii][Tt][Ee])
+Prefix <- [Ee][Ll][Ee][Mm][Ee][Nn][Tt][Aa][Ll]
+        / [Ii][Mm][Pp][Uu][Rr][Ee]
+        / [Nn][Oo][Nn] '_' [Rr][Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee]
+        / [Pp][Uu][Rr][Ee]
+        / [Rr][Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee]
+FurtherWord <- [Aa][Ll][Ll]
+             / [Cc] ([Aa][Ss][Ee] / [Ll][Aa][Ss][Ss] / [Oo][Nn][Cc][Uu][Rr][Rr][Ee][Nn][Tt]
+                   / [Rr][Ii][Tt][Ii][Cc][Aa][Ll])
+             / [Dd] ([Aa][Tt][Aa] / [Ee][Ff][Aa][Uu][Ll][Tt] / [Oo])
+             / [Ee][Nn][Uu][Mm]
+             / [Ff] ([Ii][Ll][Ee] / [Oo][Rr][Aa][Ll][Ll] / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+             / [Ii] ([Ff] / [Mm][Aa][Gg][Ee][Ss] / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Ss])
+             / [Mm] ([Ee][Mm][Oo][Rr][Yy] / [Oo][Dd][Uu][Ll][Ee])
+             / [Nn][Oo][Nn][Ee]
+             / [Oo] ([Nn][Ll][Yy] / [Pp][Ee][Rr][Aa][Tt][Oo][Rr])
+             / [Pp] ([Aa][Ss][Ss] / [Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn] / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]
+                   / [Rr][Oo][Gg][Rr][Aa][Mm])
+             / [Rr] ([Aa][Nn][Kk] / [Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee])
+             / [Ss] ([Ee][Ll][Ee][Cc][Tt] / [Tt][Oo][Pp] / [Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]
+                   / [Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])
+             / [Tt] ([Ee][Aa][Mm] / [Oo] / [Yy][Pp][Ee])
+             / [Ww] ([Hh][Ee][Rr][Ee] / [Hh][Ii][Ll][Ee])
+EndedWord <- [Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee]
+           / [Bb][Ll][Oo][Cc][Kk]
+           / [Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]
+           / [Dd] ([Aa][Tt][Aa] / [Oo])
+           / [Ee][Nn][Uu][Mm]
+           / [Ff] ([Ii][Ll][Ee] / [Oo][Rr][Aa][Ll][Ll] / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+           / [Ii] ([Ff] / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])
+           / [Mm][Oo][Dd][Uu][Ll][Ee]
+           / [Pp] ([Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] / [Rr][Oo][Gg][Rr][Aa][Mm])
+           / [Ss] ([Ee][Ll][Ee][Cc][Tt] / [Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee] / [Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])
+           / [Tt] ([Ee][Aa][Mm] / [Yy][Pp][Ee])
+           / [Ww][Hh][Ee][Rr][Ee]
+Nature <- [Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc]
+        / [Nn][Oo][Nn] '_' [Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc]
+BindWord <- [Bb][Ii][Nn][Dd]
+
+# The intrinsic types, and the attributes before the two colons of a declaration.
+Declaration <- Dt<(TypeWord / DoubleType) !NamePart> !Assigned LengthOf? (Blank? Group)? (Attributes / FunctionOf)?
+             / Kw<TypeOf !NamePart> &([ \t]* '(') Blank? DerivedType (Attributes / FunctionOf)?
+             / Kw<BoundWord !NamePart> !Assigned (Blank? Group)? Attributes
+             / Intent
+FunctionOf <- Blank? (Kw<Prefix !NamePart> Blank)? Kw<FunctionWord !NamePart>
+LengthOf <- Op<'*'> [ \t]* Dv<[0-9]+>
+DerivedType <- Pl<'('> Blank? (Dt<Name> !(Blank? '(')) Blank? Pl<')'>? / Group
+Attributes <- &([ \t]* ',' (!('::' / '!' / '\n') . / Continued)* '::') Attribute+
+Attribute <- Pl<[ \t]* ',' [ \t]*> Continuation? Blank?
+             (Intent / Kw<AttributeWord !NamePart> (Blank? Group)? / Group / Pl<Name>)?
+Intent <- Kw<IntentWord !NamePart> Blank? Pl<'('> Blank? Kw<Way !NamePart>? Blank? Kw<Way !NamePart>? Blank? Pl<')'>?
+TypeWord <- [Bb][Yy][Tt][Ee]
+          / [Cc] ([Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr] / [Oo][Mm][Pp][Ll][Ee][Xx])
+          / [Dd] ([Oo][Uu][Bb][Ll][Ee][Cc][Oo][Mm][Pp][Ll][Ee][Xx]
+                / [Oo][Uu][Bb][Ll][Ee][Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn])
+          / [Ii][Nn][Tt][Ee][Gg][Ee][Rr]
+          / [Ll][Oo][Gg][Ii][Cc][Aa][Ll]
+          / [Rr][Ee][Aa][Ll]
+DoubleType <- [Dd][Oo][Uu][Bb][Ll][Ee] [ \t]+ ([Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn] / [Cc][Oo][Mm][Pp][Ll][Ee][Xx])
+TypeOf <- [Cc][Ll][Aa][Ss][Ss]
+        / [Tt][Yy][Pp][Ee]
+BoundWord <- [Gg][Ee][Nn][Ee][Rr][Ii][Cc]
+           / [Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]
+           / [Tt][Yy][Pp][Ee]
+FunctionWord <- [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]
+IntentWord <- [Ii][Nn][Tt][Ee][Nn][Tt]
+Way <- [Ii] ([Nn][Oo][Uu][Tt] / [Nn])
+     / [Oo][Uu][Tt]
+AttributeWord <- [Aa] ([Bb][Ss][Tt][Rr][Aa][Cc][Tt] / [Ll][Ll][Oo][Cc][Aa][Tt][Aa][Bb][Ll][Ee]
+                     / [Ss][Yy][Nn][Cc][Hh][Rr][Oo][Nn][Oo][Uu][Ss] / [Uu][Tt][Oo][Mm][Aa][Tt][Ii][Cc])
+               / [Bb][Ii][Nn][Dd]
+               / [Cc] ([Oo][Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn] / [Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss])
+               / [Dd] ([Ee][Ff][Ee][Rr][Rr][Ee][Dd] / [Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn])
+               / [Ee] ([Xx][Tt][Ee][Nn][Dd][Ss] / [Xx][Tt][Ee][Rr][Nn][Aa][Ll])
+               / [Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc]
+               / [Nn] ([Oo][Nn] '_' [Oo][Vv][Ee][Rr][Rr][Ii][Dd][Aa][Bb][Ll][Ee] / [Oo][Pp][Aa][Ss][Ss])
+               / [Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]
+               / [Pp] ([Aa][Rr][Aa][Mm][Ee][Tt][Ee][Rr] / [Aa][Ss][Ss] / [Oo][Ii][Nn][Tt][Ee][Rr]
+                     / [Rr][Ii][Vv][Aa][Tt][Ee] / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd] / [Uu][Bb][Ll][Ii][Cc])
+               / [Ss] ([Aa][Vv][Ee] / [Tt][Aa][Tt][Ii][Cc])
+               / [Tt][Aa][Rr][Gg][Ee][Tt]
+               / [Vv] ([Aa][Ll][Uu][Ee] / [Oo][Ll][Aa][Tt][Ii][Ll][Ee])
+
+# FORTRAN 77, section 13 "FORMAT SPECIFICATION", https://wg5-fortran.org/ARCHIVE/Fortran77.html
+# The edit descriptors have no kind, but the characters after a number and H are a constant (13.5.2 "H Editing").
+Format <- Kw<[Ff][Oo][Rr][Mm][Aa][Tt] !NamePart> !Assigned Blank? Descriptors
+Descriptors <- Pl<'('> (Descriptors / Hollerith / String / Continuation / Pl<Edit (!Hollerith Edit)*>)* Pl<')'>?
+Edit <- [0-9A-Za-z.,/:$*+\- \t]
+
+# The rest of a statement. "(/" and "/)" enclose an array constructor.
+Rest <- Group Suffix?
+      / Blank
+      / String
+      / Word
+      / Number
+      / Dotted
+      / Comment
+      / Continuation
+      / Pl<';'> Blank? Statement
+      / Component
+      / Operator
+      / Pl<!'\n' .>
+Group <- Pl<'(' '/'?> GroupPart* Pl<')'>?
+GroupPart <- !')' Rest
+Suffix <- Blank? Kw<SuffixWord !NamePart &([ \t]* '(')> (Blank Continuation)?
+SuffixWord <- [Bb][Ii][Nn][Dd]
+            / [Rr][Ee][Ss][Uu][Ll][Tt]
+Component <- Op<'%'> Blank? Pl<Name>?
+
+# The intrinsic procedures, where an argument list follows: FORTRAN 77, 15.10 "Table of Intrinsic
+# Functions", and the GNU Fortran manual, "Intrinsic Procedures", without its functions of the system,
+# https://gcc.gnu.org/onlinedocs/gfortran/Intrinsic-Procedures.html
+Word <- Kw<OnlyWord !NamePart &([ \t]* ':')> / Bu<Intrinsic &([ \t]* '(')> / Pl<Name>
+OnlyWord <- [Oo][Nn][Ll][Yy]
+Intrinsic <- IntrinsicWord !NamePart
+IntrinsicWord <- [Aa] ([Bb][Ss] / [Cc][Hh][Aa][Rr] / [Cc][Oo][Ss][Hh] / [Cc][Oo][Ss] / [Dd][Jj][Uu][Ss][Tt][Ll]
+                     / [Dd][Jj][Uu][Ss][Tt][Rr] / [Ii][Mm][Aa][Gg] / [Ii][Nn][Tt] / [Ll][Ll][Oo][Cc][Aa][Tt][Ee][Dd]
+                     / [Ll][Ll] / [Ll][Oo][Gg] '10' / [Ll][Oo][Gg] / [Mm][Aa][Xx] '0' / [Mm][Aa][Xx] '1'
+                     / [Mm][Ii][Nn] '0' / [Mm][Ii][Nn] '1' / [Mm][Oo][Dd] / [Nn][Ii][Nn][Tt] / [Nn][Yy]
+                     / [Ss][Ii][Nn][Hh] / [Ss][Ii][Nn] / [Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee][Dd] / [Tt][Aa][Nn] '2'
+                     / [Tt][Aa][Nn][Hh] / [Tt][Aa][Nn] / [Tt][Oo][Mm][Ii][Cc] '_' [Aa][Dd][Dd]
+                     / [Tt][Oo][Mm][Ii][Cc] '_' [Aa][Nn][Dd] / [Tt][Oo][Mm][Ii][Cc] '_' [Cc][Aa][Ss]
+                     / [Tt][Oo][Mm][Ii][Cc] '_' [Dd][Ee][Ff][Ii][Nn][Ee] / [Tt][Oo][Mm][Ii][Cc] '_' [Oo][Rr]
+                     / [Tt][Oo][Mm][Ii][Cc] '_' [Rr][Ee][Ff] / [Tt][Oo][Mm][Ii][Cc] '_' [Xx][Oo][Rr])
+               / [Bb] ([Ee][Ss][Ss][Ee][Ll] '_' [Jj] '0' / [Ee][Ss][Ss][Ee][Ll] '_' [Jj] '1'
+                     / [Ee][Ss][Ss][Ee][Ll] '_' [Jj][Nn] / [Ee][Ss][Ss][Ee][Ll] '_' [Yy] '0'
+                     / [Ee][Ss][Ss][Ee][Ll] '_' [Yy] '1' / [Ee][Ss][Ss][Ee][Ll] '_' [Yy][Nn] / [Gg][Ee] / [Gg][Tt]
+                     / [Ii][Tt] '_' [Ss][Ii][Zz][Ee] / [Ll][Ee] / [Ll][Tt] / [Tt][Ee][Ss][Tt])
+               / [Cc] ('_' [Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee][Dd] / '_' [Ff] '_' [Pp][Oo][Ii][Nn][Tt][Ee][Rr]
+                     / '_' [Ff] '_' [Pp][Rr][Oo][Cc][Pp][Oo][Ii][Nn][Tt][Ee][Rr] / '_' [Ff][Uu][Nn][Ll][Oo][Cc]
+                     / '_' [Ll][Oo][Cc] / '_' [Ss][Ii][Zz][Ee][Oo][Ff] / [Aa][Bb][Ss] / [Cc][Oo][Ss]
+                     / [Ee][Ii][Ll][Ii][Nn][Gg] / [Ee][Xx][Pp] / [Hh][Aa][Rr] / [Ll][Oo][Gg] / [Mm][Pp][Ll][Xx]
+                     / [Oo] '_' [Bb][Rr][Oo][Aa][Dd][Cc][Aa][Ss][Tt] / [Oo] '_' [Mm][Aa][Xx] / [Oo] '_' [Mm][Ii][Nn]
+                     / [Oo] '_' [Rr][Ee][Dd][Uu][Cc][Ee] / [Oo] '_' [Ss][Uu][Mm]
+                     / [Oo][Mm][Mm][Aa][Nn][Dd] '_' [Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt] '_' [Cc][Oo][Uu][Nn][Tt]
+                     / [Oo][Mm][Pp][Ii][Ll][Ee][Rr] '_' [Oo][Pp][Tt][Ii][Oo][Nn][Ss]
+                     / [Oo][Mm][Pp][Ii][Ll][Ee][Rr] '_' [Vv][Ee][Rr][Ss][Ii][Oo][Nn] / [Oo][Nn][Jj][Gg]
+                     / [Oo][Ss][Hh] / [Oo][Ss] / [Oo][Uu][Nn][Tt] / [Pp][Uu] '_' [Tt][Ii][Mm][Ee]
+                     / [Ss][Hh][Ii][Ff][Tt] / [Ss][Ii][Nn] / [Ss][Qq][Rr][Tt])
+               / [Dd] ([Aa][Bb][Ss] / [Aa][Cc][Oo][Ss] / [Aa][Ss][Ii][Nn] / [Aa][Tt][Aa][Nn] '2' / [Aa][Tt][Aa][Nn]
+                     / [Aa][Tt][Ee] '_' [Aa][Nn][Dd] '_' [Tt][Ii][Mm][Ee] / [Bb][Ll][Ee] / [Cc][Oo][Ss][Hh]
+                     / [Cc][Oo][Ss] / [Dd][Ii][Mm] / [Ee][Xx][Pp] / [Ii][Gg][Ii][Tt][Ss] / [Ii][Mm] / [Ii][Nn][Tt]
+                     / [Ll][Oo][Gg] '10' / [Ll][Oo][Gg] / [Mm][Aa][Xx] '1' / [Mm][Ii][Nn] '1' / [Mm][Oo][Dd]
+                     / [Nn][Ii][Nn][Tt] / [Oo][Tt] '_' [Pp][Rr][Oo][Dd][Uu][Cc][Tt] / [Pp][Rr][Oo][Dd]
+                     / [Ss][Hh][Ii][Ff][Tt][Ll] / [Ss][Hh][Ii][Ff][Tt][Rr] / [Ss][Ii][Gg][Nn] / [Ss][Ii][Nn][Hh]
+                     / [Ss][Ii][Nn] / [Ss][Qq][Rr][Tt] / [Tt][Aa][Nn][Hh] / [Tt][Aa][Nn])
+               / [Ee] ([Oo][Ss][Hh][Ii][Ff][Tt] / [Pp][Ss][Ii][Ll][Oo][Nn]
+                     / [Rr][Ff][Cc] '_' [Ss][Cc][Aa][Ll][Ee][Dd] / [Rr][Ff][Cc] / [Rr][Ff]
+                     / [Vv][Ee][Nn][Tt] '_' [Qq][Uu][Ee][Rr][Yy]
+                     / [Xx][Ee][Cc][Uu][Tt][Ee] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd] '_' [Ll][Ii][Nn][Ee]
+                     / [Xx][Pp][Oo][Nn][Ee][Nn][Tt] / [Xx][Pp]
+                     / [Xx][Tt][Ee][Nn][Dd][Ss] '_' [Tt][Yy][Pp][Ee] '_' [Oo][Ff])
+               / [Ff] ([Ii][Nn][Dd][Ll][Oo][Cc] / [Ll][Oo][Aa][Tt] / [Ll][Oo][Oo][Rr] / [Rr][Aa][Cc][Tt][Ii][Oo][Nn])
+               / [Gg] ([Aa][Mm][Mm][Aa]
+                     / [Ee][Tt] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd] '_' [Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt]
+                     / [Ee][Tt] '_' [Cc][Oo][Mm][Mm][Aa][Nn][Dd]
+                     / [Ee][Tt] '_' [Ee][Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt] '_' [Vv][Aa][Rr][Ii][Aa][Bb][Ll][Ee]
+                     / [Ee][Tt] '_' [Tt][Ee][Aa][Mm])
+               / [Hh] ([Uu][Gg][Ee] / [Yy][Pp][Oo][Tt])
+               / [Ii] ([Aa][Bb][Ss] / [Aa][Cc][Hh][Aa][Rr] / [Aa][Ll][Ll] / [Aa][Nn][Dd] / [Aa][Nn][Yy]
+                     / [Bb][Cc][Ll][Rr] / [Bb][Ii][Tt][Ss] / [Bb][Ss][Ee][Tt] / [Cc][Hh][Aa][Rr] / [Dd][Ii][Mm]
+                     / [Dd][Ii][Nn][Tt] / [Dd][Nn][Ii][Nn][Tt] / [Ee][Oo][Rr] / [Ff][Ii][Xx]
+                     / [Mm][Aa][Gg][Ee] '_' [Ii][Nn][Dd][Ee][Xx] / [Nn][Dd][Ee][Xx] / [Nn][Tt] / [Oo][Rr]
+                     / [Pp][Aa][Rr][Ii][Tt][Yy] / [Ss] '_' [Cc][Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss]
+                     / [Ss] '_' [Ii][Oo][Ss][Tt][Aa][Tt] '_' [Ee][Nn][Dd]
+                     / [Ss] '_' [Ii][Oo][Ss][Tt][Aa][Tt] '_' [Ee][Oo][Rr] / [Ss][Hh][Ff][Tt][Cc] / [Ss][Hh][Ff][Tt]
+                     / [Ss][Ii][Gg][Nn])
+               / [Kk][Ii][Nn][Dd]
+               / [Ll] ([Bb][Oo][Uu][Nn][Dd] / [Cc][Oo][Bb][Oo][Uu][Nn][Dd] / [Ee][Aa][Dd][Zz]
+                     / [Ee][Nn] '_' [Tt][Rr][Ii][Mm] / [Ee][Nn] / [Gg][Ee] / [Gg][Tt] / [Ll][Ee] / [Ll][Tt]
+                     / [Oo][Gg] '10' / [Oo][Gg] '_' [Gg][Aa][Mm][Mm][Aa] / [Oo][Gg][Ii][Cc][Aa][Ll] / [Oo][Gg])
+               / [Mm] ([Aa][Ss][Kk][Ll] / [Aa][Ss][Kk][Rr] / [Aa][Tt][Mm][Uu][Ll] / [Aa][Xx] '0' / [Aa][Xx] '1'
+                     / [Aa][Xx][Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt] / [Aa][Xx][Ll][Oo][Cc] / [Aa][Xx][Vv][Aa][Ll]
+                     / [Aa][Xx] / [Ee][Rr][Gg][Ee] '_' [Bb][Ii][Tt][Ss] / [Ee][Rr][Gg][Ee] / [Ii][Nn] '0'
+                     / [Ii][Nn] '1' / [Ii][Nn][Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt] / [Ii][Nn][Ll][Oo][Cc]
+                     / [Ii][Nn][Vv][Aa][Ll] / [Ii][Nn] / [Oo][Dd][Uu][Ll][Oo] / [Oo][Dd]
+                     / [Oo][Vv][Ee] '_' [Aa][Ll][Ll][Oo][Cc] / [Vv][Bb][Ii][Tt][Ss])
+               / [Nn] ([Ee][Aa][Rr][Ee][Ss][Tt] / [Ee][Ww] '_' [Ll][Ii][Nn][Ee] / [Ii][Nn][Tt] / [Oo][Rr][Mm] '2'
+                     / [Oo][Tt] / [Uu][Ll][Ll] / [Uu][Mm] '_' [Ii][Mm][Aa][Gg][Ee][Ss])
+               / [Oo][Uu][Tt] '_' [Oo][Ff] '_' [Rr][Aa][Nn][Gg][Ee]
+               / [Pp] ([Aa][Cc][Kk] / [Aa][Rr][Ii][Tt][Yy] / [Oo][Pp][Cc][Nn][Tt] / [Oo][Pp][Pp][Aa][Rr]
+                     / [Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn] / [Rr][Ee][Ss][Ee][Nn][Tt] / [Rr][Oo][Dd][Uu][Cc][Tt])
+               / [Rr] ([Aa][Dd][Ii][Xx] / [Aa][Nn][Dd][Oo][Mm] '_' [Ii][Nn][Ii][Tt]
+                     / [Aa][Nn][Dd][Oo][Mm] '_' [Nn][Uu][Mm][Bb][Ee][Rr] / [Aa][Nn][Dd][Oo][Mm] '_' [Ss][Ee][Ee][Dd]
+                     / [Aa][Nn][Gg][Ee] / [Aa][Nn][Kk] / [Ee][Aa][Ll] / [Ee][Pp][Ee][Aa][Tt]
+                     / [Ee][Ss][Hh][Aa][Pp][Ee] / [Rr][Ss][Pp][Aa][Cc][Ii][Nn][Gg])
+               / [Ss] ([Aa][Mm][Ee] '_' [Tt][Yy][Pp][Ee] '_' [Aa][Ss] / [Cc][Aa][Ll][Ee] / [Cc][Aa][Nn]
+                     / [Ee][Ll][Ee][Cc][Tt][Ee][Dd] '_' [Cc][Hh][Aa][Rr] '_' [Kk][Ii][Nn][Dd]
+                     / [Ee][Ll][Ee][Cc][Tt][Ee][Dd] '_' [Ii][Nn][Tt] '_' [Kk][Ii][Nn][Dd]
+                     / [Ee][Ll][Ee][Cc][Tt][Ee][Dd] '_' [Rr][Ee][Aa][Ll] '_' [Kk][Ii][Nn][Dd]
+                     / [Ee][Tt] '_' [Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt] / [Hh][Aa][Pp][Ee] / [Hh][Ii][Ff][Tt][Aa]
+                     / [Hh][Ii][Ff][Tt][Ll] / [Hh][Ii][Ff][Tt][Rr] / [Ii][Gg][Nn] / [Ii][Nn][Hh] / [Ii][Nn]
+                     / [Ii][Zz][Ee] / [Nn][Gg][Ll] / [Pp][Aa][Cc][Ii][Nn][Gg] / [Pp][Ll][Ii][Tt]
+                     / [Pp][Rr][Ee][Aa][Dd] / [Qq][Rr][Tt] / [Tt][Oo][Rr][Aa][Gg][Ee] '_' [Ss][Ii][Zz][Ee] / [Uu][Mm]
+                     / [Yy][Ss][Tt][Ee][Mm] '_' [Cc][Ll][Oo][Cc][Kk])
+               / [Tt] ([Aa][Nn][Hh] / [Aa][Nn] / [Ee][Aa][Mm] '_' [Nn][Uu][Mm][Bb][Ee][Rr]
+                     / [Hh][Ii][Ss] '_' [Ii][Mm][Aa][Gg][Ee] / [Ii][Nn][Yy] / [Rr][Aa][Ii][Ll][Zz]
+                     / [Rr][Aa][Nn][Ss][Ff][Ee][Rr] / [Rr][Aa][Nn][Ss][Pp][Oo][Ss][Ee] / [Rr][Ii][Mm])
+               / [Uu] ([Bb][Oo][Uu][Nn][Dd] / [Cc][Oo][Bb][Oo][Uu][Nn][Dd] / [Nn][Pp][Aa][Cc][Kk])
+               / [Vv][Ee][Rr][Ii][Ff][Yy]
+
+# "Constants": real ones have a point or an exponent, E or D; a kind follows an underscore. The point
+# before a dotted operator is not a part of the number. GNU Fortran, "BOZ literal constants",
+# https://gcc.gnu.org/onlinedocs/gfortran/BOZ-literal-constants.html
+Number <- Hollerith
+        / Fl<([0-9]+ '.' !([A-Za-z]+ '.') [0-9]* / '.' [0-9]+) Exponent? Kind?>
+        / Fl<[0-9]+ Exponent Kind?>
+        / Dv<[0-9]+ Kind?>
+Exponent <- [EeDd] [+\-]? [0-9]+
+Kind <- '_' NamePart+
+
+# GNU Fortran, "Hollerith constants support": a number, H, and as many characters,
+# https://gcc.gnu.org/onlinedocs/gfortran/Hollerith-constants-support.html
+# The count cannot be used here, so each count has its own form, from 1 to 20: H1 is the H and the
+# first character, and C2 is two more characters.
+Hollerith <- St<'10' H1 C9 / '11' H1 C10 / '12' H1 C10 C1 / '13' H1 C10 C2 / '14' H1 C10 C3
+               / '15' H1 C10 C4 / '16' H1 C10 C5 / '17' H1 C10 C6 / '18' H1 C10 C7 / '19' H1 C10 C8
+               / '20' H1 C10 C9
+               / '1' H1 / '2' H1 C1 / '3' H1 C2 / '4' H1 C3 / '5' H1 C4
+               / '6' H1 C5 / '7' H1 C6 / '8' H1 C7 / '9' H1 C8>
+H1 <- [Hh] C1
+C1 <- !'\n' .
+C2 <- C1 C1
+C3 <- C2 C1
+C4 <- C2 C2
+C5 <- C4 C1
+C6 <- C4 C2
+C7 <- C4 C3
+C8 <- C4 C4
+C9 <- C8 C1
+C10 <- C8 C2
+
+# Character constants: apostrophes or quotation marks, doubled inside; an open one ends with the line.
+String <- Bn<[BbOoZzXx] QuotedDigits / QuotedDigits [Xx] !NamePart>
+        / St<'\''> (St<'\'\'' / CharacterPart !'\'' .> / InString)* St<'\''>?
+        / St<'"'> (St<'""' / CharacterPart !'"' .> / InString)* St<'"'>?
+QuotedDigits <- '\'' [0-9A-Fa-f]+ '\'' / '"' [0-9A-Fa-f]+ '"'
+
+# The logical constants, the relational and logical operators, and the defined ones, between points.
+Dotted <- Cn<'.' Truth '.' Kind?> / Op<'.' [A-Za-z]+ '.'>
+Truth <- [Ff][Aa][Ll][Ss][Ee]
+       / [Tt][Rr][Uu][Ee]
+Operator <- Op<'**' / '//' / '==' / '/=' !')' / '<=' / '>=' / '=>' / [<>+\-*=] / '/' !')'>

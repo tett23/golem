@@ -1,0 +1,98 @@
+%module Dart
+%import Kinds.hpeg
+
+# Dart 3: the documentation of the language (https://dart.dev/language):
+# "Keywords" (keywords), "Built-in types" (built-in-types), "Operators"
+# (operators), "Comments" (comments) and "Metadata" (metadata). The escapes and
+# the script tag "#!" are of the Dart Programming Language Specification,
+# "Strings" and "Libraries and Scripts"
+# (https://github.com/dart-lang/language/blob/main/specification/dartLangSpec.tex).
+Toks <- Co<'#!' Char*>? Tok*
+
+Tok <- [ \t\r\n]+
+     / Do<'///' Char* / '/**' !'/' Nested>
+     / Co<'//' Char* / Block>
+     / Text
+     / Word
+     / Number
+     / At<'@' Plain ('.' Plain)*>
+     / Member
+     / Cn<'#' (Plain ('.' Plain)* / '[]=' / '[]' / Sign+)>
+     / Op<Sign+ / [()\[\]{};,]>
+     / .
+
+Char <- !'\n' .
+Gap <- [ \t\r\n]+
+
+IdStart <- [A-Za-z_$]
+IdPart <- [A-Za-z0-9_$]
+Plain <- IdStart IdPart*
+End <- !IdPart
+
+Word <- &IdStart (Known / Plain)
+Known <- Cf<ControlWord End / 'when' End &(Gap [A-Za-z_$(!])>
+       / Kw<KeyWord End / ContextWord>
+       / Cn<('true' / 'false' / 'null') End>
+       / Dt<BasicType End>
+       # https://api.dart.dev/dart-core/, Functions.
+       / Bu<('identical' / 'identityHashCode' / 'print') End>
+
+# A name after a dot is no keyword.
+Member <- Op<'...?' / '...'> / Op<'?..' / '..' / '?.' / '.'> Plain?
+
+# "Keywords": the reserved words, with await and yield.
+ControlWord <- 'break'
+  / &'c' ('case' / 'catch' / 'continue')
+  / 'default' / 'do' / 'else' / 'finally' / 'for' / 'if' / 'rethrow' / 'return' / 'switch' / 'throw'
+  / 'try' / 'while' / 'yield'
+
+KeyWord <- 'assert' / 'await' / 'class' / 'const' / 'enum' / 'extends' / 'final' / 'in' / 'is'
+  / 'new' / 'super' / 'this' / 'var' / 'with'
+
+# "Keywords": the built-in identifiers and the other words that are also names,
+# known by what follows them.
+ContextWord <- NameWord End &(Gap [A-Za-z_$'"])
+             / 'operator' End &(Gap? [=<>+\-*/%~&|^\[])
+             / ('async' / 'sync') End &(Gap? ('*' / '{' / '=>'))
+             / 'Function' End &[(<?]
+
+NameWord <- 'abstract' / 'as' / 'base' / 'covariant' / 'deferred'
+  / &'e' ('export' / 'extension' / 'external')
+  / 'factory' / 'get' / 'hide'
+  / &'i' ('implements' / 'import' / 'interface')
+  / 'late' / 'library' / 'mixin' / 'of' / 'on' / 'part' / 'required'
+  / &'s' ('sealed' / 'set' / 'show' / 'static')
+  / 'typedef' / 'type'
+
+# "Built-in types", with the types of dart:core that the page names.
+BasicType <- 'Enum' / 'Function' / 'Future' / 'Iterable' / 'List' / 'Map' / 'Never' / 'Null'
+  / 'Object' / 'Record' / 'Runes'
+  / &'S' ('Set' / 'Stream' / 'String' / 'Symbol')
+  / 'bool' / 'double' / 'dynamic' / 'int' / 'num' / 'void'
+
+# "Operators".
+Sign <- !'//' !'/*' [+\-*/%~&|^!=<>?:]
+
+# "Built-in types", Numbers, with the digit separators.
+Number <- Bn<'0' [xX] [0-9A-Fa-f_]+>
+        / Fl<Digits? '.' Digits Exponent? / Digits Exponent>
+        / Dv<Digits>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+
+# "Built-in types", Strings: raw ones, those of more than one line, and those of one line.
+Text <- Vs<'r' ('"""' (!'"""' .)* '"""'? / '\'\'\'' (!'\'\'\'' .)* '\'\'\''?
+                / '"' (!["\n] .)* '"'? / '\'' (!['\n] .)* '\''?)>
+      / St<'"""'> (Sc<Escape> / Splice / St<(!'"""' ![\\$] .)+ / '$'>)* St<'"""'>?
+      / St<'\'\'\''> (Sc<Escape> / Splice / St<(!'\'\'\'' ![\\$] .)+ / '$'>)* St<'\'\'\''>?
+      / St<'"'> (Sc<Escape> / Splice / St<(!["\\$\n] .)+ / '$'>)* St<'"'>?
+      / St<'\''> (Sc<Escape> / Splice / St<(!['\\$\n] .)+ / '$'>)* St<'\''>?
+Escape <- '\\' ('x' Hex Hex / 'u{' Hex+ '}' / 'u' Hex Hex Hex Hex / Char)?
+Hex <- [0-9A-Fa-f]
+Splice <- Ss<'${'> Inner* Ss<'}'>?
+        / Ss<'$' [A-Za-z_] [A-Za-z0-9_]*>
+Inner <- Op<'{'> Inner* Op<'}'>? / !'}' Tok
+
+# "Comments": those of more than one line nest.
+Block <- '/*' Nested
+Nested <- (Block / !'*/' .)* '*/'?

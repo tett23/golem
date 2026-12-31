@@ -1,0 +1,181 @@
+%module Golem.Highlight.Grammar.DjangoTemplate
+%import Kinds.hpeg
+%language OverloadedStrings
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- "Built-in tag reference" with "Custom tag and filter libraries" (static) of
+-- the built-ins; the tags of i18n ("Translation", and the release notes of 3.1
+-- for the names trans and blocktrans), l10n ("Format localization") and tz
+-- ("Time zones").
+tags :: Map Text TokenKind
+tags =
+  Map.fromList $
+    [(w, ControlFlow) | w <- T.words "if elif else endif for empty endfor ifchanged endifchanged"]
+      <> [(w, Import) | w <- T.words "extends include load"]
+      <> [ (w, Keyword)
+         | w <-
+             T.words
+               "csrf_token cycle debug firstof lorem now partial querystring regroup resetcycle templatetag url widthratio \
+               \static get_static_prefix get_media_prefix translate trans plural get_available_languages get_current_language \
+               \get_current_language_bidi get_language_info get_language_info_list get_current_timezone"
+               <> [e <> b | e <- ["", "end"], b <- T.words "autoescape block comment filter partialdef spaceless verbatim with blocktranslate blocktrans language localize localtime timezone"]
+         ]
+
+constants :: [Text]
+constants = T.words "True False None"
+
+-- The same sections: the words that a tag has a meaning for, as other names in
+-- it are variables.
+wordsOf :: Text -> [Text]
+wordsOf tag
+  | tag `elem` ["if", "elif"] = T.words "and or not in is"
+  | tag == "for" = T.words "in reversed"
+  | tag == "include" = T.words "with only"
+  | tag == "load" = ["from"]
+  | tag == "lorem" = ["random"]
+  | tag == "partialdef" = ["inline"]
+  | tag `elem` ["autoescape", "localize", "localtime"] = T.words "on off"
+  | tag `elem` ["translate", "trans"] = T.words "as noop context"
+  | tag `elem` ["blocktranslate", "blocktrans"] = T.words "with and as count asvar context trimmed"
+  | otherwise = "as" : case tag of
+      "cycle" -> ["silent"]
+      "regroup" -> ["by"]
+      "get_language_info" -> ["for"]
+      "get_language_info_list" -> ["for"]
+      _ -> []
+
+textOf :: Pieces -> Text
+textOf ps = T.strip (T.concat [t | Piece _ t <- pieces ps])
+
+tagName :: Text -> Pieces
+tagName n = if T.null n then mempty else piece (Piece (Just (Map.findWithDefault Function n tags)) n)
+
+-- "Built-in filter reference", and the filters of the same libraries.
+filters :: Map Text TokenKind
+filters =
+  Map.fromList
+    [ (w, BuiltIn)
+    | w <-
+        T.words
+          "add addslashes capfirst center cut date default default_if_none dictsort dictsortreversed divisibleby escape \
+          \escapejs escapeseq filesizeformat first floatformat force_escape get_digit iriencode join json_script last length \
+          \linebreaks linebreaksbr linenumbers ljust lower make_list phone2numeric pluralize pprint random rjust safe safeseq \
+          \slice slugify stringformat striptags time timesince timeuntil title truncatechars truncatechars_html truncatewords \
+          \truncatewords_html unordered_list upper urlencode urlize urlizetrunc wordcount wordwrap yesno \
+          \language_name language_name_local language_bidi language_name_translated localize unlocalize localtime utc timezone"
+    ]
+
+-- HTML, 4.12.1 "The script element": the text of a script is JavaScript unless
+-- its type names JSON or something else.
+rawLanguage :: Text -> Pieces -> Text
+rawLanguage name attributes
+  | T.toLower name == "style" = "css"
+  | otherwise = case dropWhile (/= Piece (Just Other) "type") [p | p@(Piece (Just _) _) <- pieces attributes] of
+      _ : _ : value
+        | any (`T.isInfixOf` text) ["json", "importmap", "speculationrules"] -> "json"
+        | not (T.null text || any (`T.isInfixOf` text) ["javascript", "module"]) -> ""
+        where
+          text = T.toLower . T.filter (`notElem` ['"', '\'']) $ (T.concat [t | Piece (Just String') t <- takeWhile (/= Piece (Just DataType) ">") value])
+      _ -> "javascript"
+}%
+
+# The specifications: the documentation of Django 6.0
+# (https://docs.djangoproject.com/en/6.0/), "The Django template language"
+# (ref/templates/language/), "Built-in template tags and filters"
+# (ref/templates/builtins/), "Translation" (topics/i18n/translation/), "Time
+# zones" (topics/i18n/timezones/) and "Format localization"
+# (topics/i18n/formatting/), read on 2027-01-01; and around the templates the
+# HTML Living Standard (https://html.spec.whatwg.org/multipage/syntax.html),
+# whose sections have numbers.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Template / HtmlComment / Raw / Element / Reference / Pl<(![<&{] .)+> / Pl<.>
+
+# "The Django template language": Comments (on one line), Variables, Tags.
+Open <- '{{' / '{%' / '{#'
+Template :: Pieces
+Template <- Co<'{#' (!'#}' !'\n' .)* '#}'?>
+          / o:Fu<'{{'> ps:(!'}}' Part([]))* c:Fu<'}}'>? { o <> mconcat ps <> fold c }
+          / o:Fu<'{%'> s:Pl<Sp+>? n:$WordPart* ps:(!'%}' Part(wordsOf n))* c:Fu<'%}'>? b:Body(n, textOf (mconcat ps))
+            { o <> fold s <> tagName n <> mconcat ps <> fold c <> b }
+Sp <- [ \t]
+WordPart <- [a-zA-Z0-9_]
+
+# "comment"; "verbatim", whose end has the name of the start: the text between
+# is not that of a template.
+Body(tag :: Text, name :: Text) :: Pieces
+Body <- &{ tag == "comment" } Co<(!('{%' Sp* 'endcomment' Sp* '%}') .)+>
+      / &{ tag == "verbatim" } t:$(!VerbatimEnd(name) .)* { piece (Embedded "html" t) }
+      / { mempty }
+VerbatimEnd(name :: Text) :: ()
+VerbatimEnd <- '{%' Sp* 'endverbatim' !WordPart a:$(!'%}' !'\n' .)* '%}' &{ T.strip a == name } { () }
+
+# What a tag and a variable are made of, up to the end of the line: "Variables",
+# "Filters", "String literals and automatic escaping", "Boolean operators".
+Part(ws :: [Text]) :: Pieces
+Part <- Pl<[ \t\r]+>
+      / St<'"' (!["\n] !'%}' !'}}' .)* '"'? / '\'' (!['\n] !'%}' !'}}' .)* '\''?>
+      / o:Op<'|'> s:Pl<Sp+>? w:$WordPart+ { o <> fold s <> piece (Piece (Just (Map.findWithDefault Function w filters)) w) }
+      / Fu<'_' &'('>
+      / w:$([a-zA-Z_] WordPart*) ![.=] &{ w `elem` constants || w `elem` ws } { piece (Piece (Just (if w `elem` constants then Constant else Keyword)) w) }
+      / Va<[a-zA-Z_] WordPart* ('.' WordPart+)*>
+      / Fl<[0-9]+ '.' [0-9]+>
+      / Dv<[0-9]+>
+      / Op<[=!<>] '=' / [=<>|:+\-]>
+      / Pl<!'\n' .>
+
+# 13.1.6 Comments
+HtmlComment :: Pieces
+HtmlComment <- o:Co<'<!--'> ps:(Template / Co<(!'-->' !Open .)+>)* c:Co<'-->'>? { o <> mconcat ps <> fold c }
+
+# 13.1.1 The DOCTYPE, 13.1.2 Elements, with templates anywhere in a tag.
+Element :: Pieces
+Element <- o:Dt<'<!' [a-zA-Z]+> ps:(Template / Pl<![<>] .>)* c:Dt<'>'>? { o <> mconcat ps <> fold c }
+         / o:Dt<'<' '/'?> n:Kw<[a-zA-Z] NamePart*> as:Attribute* c:Dt<'/'? '>'>? { o <> n <> mconcat as <> fold c }
+NamePart <- ![ \t\r\n\u{C}/<>] !Open .
+Raw :: Pieces
+Raw <- o:Dt<'<'> n:$RawName !NamePart as:Attribute* c:Dt<'>'> ps:RawPart(rawLanguage n (mconcat as <> c))* { o <> piece (Piece (Just Keyword) n) <> mconcat as <> c <> mconcat ps }
+RawName <- [sS] [cC] [rR] [iI] [pP] [tT] / [sS] [tT] [yY] [lL] [eE]
+RawEnd <- '</' RawName !NamePart
+
+# The text of a script or a style is given to its language in the parts
+# between the templates; a string with a template inside is read here.
+RawPart(language :: Text) :: Pieces
+RawPart <- Template
+         / t:$(!RawEnd !Open !TemplateString RawText)+ { piece (Embedded language t) }
+         / !RawEnd q:$["'`] ps:RawStringPart(q)* c:RawStringEnd(q)? { piece (Piece (Just String') q) <> mconcat ps <> fold c }
+RawStringEnd(quote :: Text) :: Pieces
+RawStringEnd <- c:$["'`] &{ c == quote } { piece (Piece (Just String') c) }
+RawStringPart(quote :: Text) :: Pieces
+RawStringPart <- Template
+               / Sc<'\\' !'\n' .>
+               / !RawEnd !'\n' c:$. &{ c /= quote } { piece (Piece (Just String') c) }
+TemplateString <- '"' (!["\\\n] !Open . / '\\' .)* Open / '\'' (!['\\\n] !Open . / '\\' .)* Open / '`' (![`\\\n] !Open . / '\\' .)* Open
+RawText <- '"' (!["\\\n] !RawEnd . / '\\' .)* '"' / '\'' (!['\\\n] !RawEnd . / '\\' .)* '\'' / '//' (!'\n' !RawEnd !Open .)* / .
+
+# 13.1.2.3 Attributes
+Attribute :: Pieces
+Attribute <- Template
+           / Pl<[ \t\r\n\u{C}]+>
+           / n:Ot<(!Open ![ \t\r\n\u{C}"'<>/=] .)+> v:Value? { n <> fold v }
+           / v:Value { v }
+           / Pl<'/' !'>' / ["']>
+Value :: Pieces
+Value <- s:Pl<Sp+>? e:Op<'='> t:Pl<Sp+>? v:ValueText? { fold s <> e <> fold t <> fold v }
+ValueText :: Pieces
+ValueText <- o:St<'"'> ps:(Template / Reference / St<(!["&{] .)+ / !'"' .>)* c:St<'"'>? { o <> mconcat ps <> fold c }
+           / o:St<'\''> ps:(Template / Reference / St<(!['&{] .)+ / !'\'' .>)* c:St<'\''>? { o <> mconcat ps <> fold c }
+           / ps:(Template / Reference / St<!Open ![ \t\r\n\u{C}"'=<>`] .>)+ { mconcat ps }
+
+# 13.1.4 Character references
+Reference :: Pieces
+Reference <- Dv<'&' ('#' [xX] [0-9a-fA-F]+ / '#' [0-9]+ / [a-zA-Z] [a-zA-Z0-9]*) ';'>

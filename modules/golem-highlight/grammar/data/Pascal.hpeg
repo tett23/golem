@@ -1,0 +1,167 @@
+%module Pascal
+%import Kinds.hpeg
+
+# Pascal: the Free Pascal Reference guide, chapter 1 "Pascal Tokens" and chapter 3 "Types",
+# https://docs.freepascal.org/daily/doc/ref/refch1.html (the sections are refse1.html to refse8.html).
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Tok*
+Tok <- Pl<[ \t\r\n]+>
+     / Property
+     / Word
+     / Directive
+     / Number
+     / Compiler
+     / Comment
+     / String
+     / Operator
+     / Pl<.>
+
+# 1.4 "Identifiers": letters, digits and underscores; the case does not matter. A reserved word
+# with an ampersand before it is an identifier.
+IdStart <- [A-Za-z_]
+IdPart <- [A-Za-z0-9_]
+Name <- IdStart IdPart*
+Gap <- [ \t\r\n]
+
+Word <- Kw<Reserved !IdPart> / Class / Cn<Value !IdPart> / Dt<Type !IdPart> / Kw<Modifier> / Pl<'&'? Name>
+
+# 1.3.1 "Turbo Pascal reserved words" and 1.3.2 "Object Pascal reserved words"; the values, the
+# types and the words that begin a class are below.
+Reserved <- [Aa] ([Bb][Ss][Oo][Ll][Uu][Tt][Ee] / [Nn][Dd] / [Rr][Rr][Aa][Yy] / [Ss][Mm] / [Ss])
+          / [Bb] ([Ee][Gg][Ii][Nn] / [Rr][Ee][Aa][Kk])
+          / [Cc] ([Aa][Ss][Ee] / [Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr] / [Oo][Nn][Ss][Tt]
+                / [Oo][Nn][Tt][Ii][Nn][Uu][Ee])
+          / [Dd] ([Ee][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr] / [Ii][Ss][Pp][Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Ii][Vv]
+                / [Oo][Ww][Nn][Tt][Oo] / [Oo])
+          / [Ee] ([Ll][Ss][Ee] / [Nn][Dd] / [Xx][Cc][Ee][Pp][Tt] / [Xx][Pp][Oo][Rr][Tt][Ss])
+          / [Ff] ([Ii][Ll][Ee] / [Ii][Nn][Aa][Ll][Ii][Zz][Aa][Tt][Ii][Oo][Nn] / [Ii][Nn][Aa][Ll][Ll][Yy] / [Oo][Rr]
+                / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+          / [Gg][Oo][Tt][Oo]
+          / [Ii] ([Ff] / [Mm][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Aa][Tt][Ii][Oo][Nn] / [Nn][Hh][Ee][Rr][Ii][Tt][Ee][Dd]
+                / [Nn][Ii][Tt][Ii][Aa][Ll][Ii][Zz][Aa][Tt][Ii][Oo][Nn] / [Nn][Ll][Ii][Nn][Ee]
+                / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Nn] / [Ss])
+          / [Ll] ([Aa][Bb][Ee][Ll] / [Ii][Bb][Rr][Aa][Rr][Yy])
+          / [Mm][Oo][Dd]
+          / [Nn][Oo][Tt]
+          / [Oo] ([Bb][Jj][Ee][Cc][Tt] / [Ff] / [Nn] / [Pp][Ee][Rr][Aa][Tt][Oo][Rr] / [Rr]
+                / [Tt][Hh][Ee][Rr][Ww][Ii][Ss][Ee] / [Uu][Tt])
+          / [Pp] ([Aa][Cc][Kk][Ee][Dd] / [Rr][Ii][Vv][Aa][Tt][Ee] / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]
+                / [Rr][Oo][Gg][Rr][Aa][Mm] / [Rr][Oo][Pp][Ee][Rr][Tt][Yy] / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd]
+                / [Uu][Bb][Ll][Ii][Cc] / [Uu][Bb][Ll][Ii][Ss][Hh][Ee][Dd])
+          / [Rr] ([Aa][Ii][Ss][Ee] / [Ee][Cc][Oo][Rr][Dd] / [Ee][Ii][Nn][Tt][Rr][Oo][Dd][Uu][Cc][Ee]
+                / [Ee][Pp][Ee][Aa][Tt] / [Ee][Ss][Oo][Uu][Rr][Cc][Ee][Ss][Tt][Rr][Ii][Nn][Gg])
+          / [Ss] ([Ee][Ll][Ff] / [Ee][Tt] / [Hh][Ll] / [Hh][Rr])
+          / [Tt] ([Hh][Ee][Nn] / [Hh][Rr][Ee][Aa][Dd][Vv][Aa][Rr] / [Oo] / [Rr][Yy] / [Yy][Pp][Ee])
+          / [Uu] ([Nn][Ii][Tt] / [Nn][Tt][Ii][Ll] / [Ss][Ee][Ss])
+          / [Vv][Aa][Rr]
+          / [Ww] ([Hh][Ii][Ll][Ee] / [Ii][Tt][Hh])
+          / [Xx][Oo][Rr]
+
+# 1.3.3 "Modifiers": they can be names as well, so they are key words only in their places. The
+# visibilities, break, continue and otherwise are with the reserved words.
+# A hint directive (1.5) ends a declaration.
+Modifier <- (StrictWord &(Gap+ VisibilityWord) / GenericWord &(Gap+ IdStart) / HintWord &(Gap* ';')) !IdPart
+StrictWord <- [Ss][Tt][Rr][Ii][Cc][Tt]
+VisibilityWord <- [Pp] ([Rr][Ii][Vv][Aa][Tt][Ee] / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd])
+GenericWord <- [Bb][Ii][Tt][Pp][Aa][Cc][Kk][Ee][Dd]
+             / [Gg][Ee][Nn][Ee][Rr][Ii][Cc]
+             / [Ss][Pp][Ee][Cc][Ii][Aa][Ll][Ii][Zz][Ee]
+
+HintWord <- [Dd][Ee][Pp][Rr][Ee][Cc][Aa][Tt][Ee][Dd]
+          / [Ee][Xx][Pp][Ee][Rr][Ii][Mm][Ee][Nn][Tt][Aa][Ll]
+          / [Pp][Ll][Aa][Tt][Ff][Oo][Rr][Mm]
+          / [Uu][Nn][Ii][Mm][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Ee][Dd]
+
+# After "class": sealed, abstract, helper.
+Class <- Kw<ClassWord !IdPart> (Pl<Gap+> Kw<ClassModifier !IdPart>)?
+ClassWord <- [Cc][Ll][Aa][Ss][Ss]
+ClassModifier <- [Aa][Bb][Ss][Tt][Rr][Aa][Cc][Tt]
+               / [Hh][Ee][Ll][Pp][Ee][Rr]
+               / [Ss][Ee][Aa][Ll][Ee][Dd]
+
+# After the semicolon of a declaration, before another one or before an argument.
+Directive <- Pl<';' Gap*> Kw<DirectiveWord !IdPart &(Gap* ';' / Gap+ ['A-Za-z0-9_] / Gap* ':' Gap* '\'')>
+DirectiveWord <- [Aa] ([Bb][Ss][Tt][Rr][Aa][Cc][Tt] / [Ll][Ii][Aa][Ss] / [Ss][Ss][Ee][Mm][Bb][Ll][Ee][Rr])
+               / [Cc] ([Dd][Ee][Cc][Ll] / [Oo][Mm][Pp][Ii][Ll][Ee][Rr][Pp][Rr][Oo][Cc] / [Pp][Pp][Dd][Ee][Cc][Ll]
+                     / [Vv][Aa][Rr])
+               / [Dd] ([Ee][Ff][Aa][Uu][Ll][Tt] / [Ee][Pp][Rr][Ee][Cc][Aa][Tt][Ee][Dd] / [Yy][Nn][Aa][Mm][Ii][Cc])
+               / [Ee] ([Nn][Uu][Mm][Ee][Rr][Aa][Tt][Oo][Rr] / [Xx][Pp][Ee][Rr][Ii][Mm][Ee][Nn][Tt][Aa][Ll]
+                     / [Xx][Pp][Oo][Rr][Tt] / [Xx][Tt][Ee][Rr][Nn][Aa][Ll])
+               / [Ff] ([Aa][Rr] '16' / [Aa][Rr] / [Oo][Rr][Ww][Aa][Rr][Dd])
+               / [Ii] ([Nn][Ll][Ii][Nn][Ee] / [Nn][Tt][Ee][Rr][Rr][Uu][Pp][Tt] / [Oo][Cc][Hh][Ee][Cc][Kk])
+               / [Ll] ([Ii][Bb][Rr][Aa][Rr][Yy] / [Oo][Cc][Aa][Ll])
+               / [Mm] ([Ee][Ss][Ss][Aa][Gg][Ee] / [Ww][Pp][Aa][Ss][Cc][Aa][Ll])
+               / [Nn] ([Ee][Aa][Rr] / [Oo][Ii][Nn][Ll][Ii][Nn][Ee] / [Oo][Rr][Ee][Tt][Uu][Rr][Nn]
+                     / [Oo][Ss][Tt][Aa][Cc][Kk][Ff][Rr][Aa][Mm][Ee])
+               / [Oo] ([Ll][Dd][Ff][Pp][Cc][Cc][Aa][Ll][Ll] / [Vv][Ee][Rr][Ll][Oo][Aa][Dd]
+                     / [Vv][Ee][Rr][Rr][Ii][Dd][Ee])
+               / [Pp] ([Aa][Ss][Cc][Aa][Ll] / [Ll][Aa][Tt][Ff][Oo][Rr][Mm])
+               / [Rr] ([Ee][Gg][Ii][Ss][Tt][Ee][Rr] / [Ee][Ii][Nn][Tt][Rr][Oo][Dd][Uu][Cc][Ee])
+               / [Ss] ([Aa][Ff][Ee][Cc][Aa][Ll][Ll] / [Aa][Vv][Ee][Rr][Ee][Gg][Ii][Ss][Tt][Ee][Rr][Ss]
+                     / [Ee][Aa][Ll][Ee][Dd] / [Oo][Ff][Tt][Ff][Ll][Oo][Aa][Tt] / [Tt][Aa][Tt][Ii][Cc]
+                     / [Tt][Dd][Cc][Aa][Ll][Ll])
+               / [Uu][Nn][Ii][Mm][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Ee][Dd]
+               / [Vv] ([Aa][Rr][Aa][Rr][Gg][Ss] / [Ee][Cc][Tt][Oo][Rr][Cc][Aa][Ll][Ll] / [Ii][Rr][Tt][Uu][Aa][Ll])
+               / [Ww] ([Ee][Aa][Kk][Ee][Xx][Tt][Ee][Rr][Nn][Aa][Ll] / [Ii][Nn][Aa][Pp][Ii])
+
+# The specifiers of a property, up to its semicolon; the name and the parameters come before them.
+Property <- Kw<PropertyWord !IdPart> Pl<Gap+ Name>? Parameters? PropertyTok*
+PropertyWord <- [Pp][Rr][Oo][Pp][Ee][Rr][Tt][Yy]
+Parameters <- Pl<Gap* '['> (!(']' / ';' / PropertyWord) ParameterTok)* Pl<']'>?
+ParameterTok <- Pl<Gap+> / Word / Compiler / Comment / Pl<.>
+PropertyTok <- !(';' / PropertyWord !IdPart)
+               (Pl<Gap+> / Kw<Specifier !IdPart> / Word / Number / Compiler / Comment / String / Operator / Pl<.>)
+Specifier <- [Dd][Ee][Ff][Aa][Uu][Ll][Tt]
+           / [Ii] ([Mm][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Ss] / [Nn][Dd][Ee][Xx])
+           / [Nn][Oo][Dd][Ee][Ff][Aa][Uu][Ll][Tt]
+           / [Rr][Ee][Aa][Dd]
+           / [Ss][Tt][Oo][Rr][Ee][Dd]
+           / [Ww][Rr][Ii][Tt][Ee]
+
+# 1.3.1: nil; 3.1.1 "Ordinal types": the values of the Boolean types.
+Value <- [Ff][Aa][Ll][Ss][Ee]
+       / [Nn][Ii][Ll]
+       / [Tt][Rr][Uu][Ee]
+
+# 1.3.1: string; 3.1.1 "Ordinal types", 3.1.2 "Real types", 3.2 "Character types",
+# with the pages of its strings (refsu9.html, refsu10.html, refsu12.html).
+Type <- [Aa] ([Nn][Ss][Ii][Cc][Hh][Aa][Rr] / [Nn][Ss][Ii][Ss][Tt][Rr][Ii][Nn][Gg])
+      / [Bb] ([Oo][Oo][Ll][Ee][Aa][Nn] '16' / [Oo][Oo][Ll][Ee][Aa][Nn] '32' / [Oo][Oo][Ll][Ee][Aa][Nn] '64'
+            / [Oo][Oo][Ll][Ee][Aa][Nn] '8' / [Oo][Oo][Ll][Ee][Aa][Nn] / [Yy][Tt][Ee][Bb][Oo][Oo][Ll] / [Yy][Tt][Ee])
+      / [Cc] ([Aa][Rr][Dd][Ii][Nn][Aa][Ll] / [Hh][Aa][Rr] / [Oo][Mm][Pp] / [Uu][Rr][Rr][Ee][Nn][Cc][Yy])
+      / [Dd][Oo][Uu][Bb][Ll][Ee]
+      / [Ee][Xx][Tt][Ee][Nn][Dd][Ee][Dd]
+      / [Ii] ([Nn][Tt] '64' / [Nn][Tt][Ee][Gg][Ee][Rr])
+      / [Ll] ([Oo][Nn][Gg][Bb][Oo][Oo][Ll] / [Oo][Nn][Gg][Ii][Nn][Tt] / [Oo][Nn][Gg][Ww][Oo][Rr][Dd])
+      / [Pp][Cc][Hh][Aa][Rr]
+      / [Qq] ([Ww][Oo][Rr][Dd][Bb][Oo][Oo][Ll] / [Ww][Oo][Rr][Dd])
+      / [Rr] ([Aa][Ww][Bb][Yy][Tt][Ee][Ss][Tt][Rr][Ii][Nn][Gg] / [Ee][Aa][Ll])
+      / [Ss] ([Hh][Oo][Rr][Tt][Ii][Nn][Tt] / [Hh][Oo][Rr][Tt][Ss][Tt][Rr][Ii][Nn][Gg] / [Ii][Nn][Gg][Ll][Ee]
+            / [Mm][Aa][Ll][Ll][Ii][Nn][Tt] / [Tt][Rr][Ii][Nn][Gg])
+      / [Uu] ([Nn][Ii][Cc][Oo][Dd][Ee][Ss][Tt][Rr][Ii][Nn][Gg] / [Tt][Ff] '8' [Ss][Tt][Rr][Ii][Nn][Gg])
+      / [Ww] ([Ii][Dd][Ee][Cc][Hh][Aa][Rr] / [Ii][Dd][Ee][Ss][Tt][Rr][Ii][Nn][Gg] / [Oo][Rr][Dd][Bb][Oo][Oo][Ll]
+            / [Oo][Rr][Dd])
+
+# 1.6 "Numbers": hexadecimal, octal and binary ones have a prefix. A point with no digit after it
+# belongs to a range or ends the program.
+Number <- Bn<'$' [0-9A-Fa-f]+ / '&' [0-7]+ / '%' [01]+>
+        / Fl<[0-9]+ ('.' [0-9]+ Scale? / Scale)>
+        / Dv<[0-9]+>
+Scale <- [Ee] [+\-]? [0-9]+
+
+# 1.2 "Comments": the two forms nest in each other. A comment in braces that begins with a
+# dollar sign is a compiler directive (Free Pascal Programmer's guide, 1.1 "Introduction",
+# https://docs.freepascal.org/daily/doc/prog/progse1.html).
+Compiler <- Pp<'{$' (!'}' .)* '}'?>
+Comment <- Co<Braces / Stars / '//' (!'\n' .)*>
+Braces <- '{' (Braces / Stars / !'}' .)* '}'?
+Stars <- '(*' (Braces / Stars / !'*)' .)* '*)'?
+
+# 1.8 "Character strings": on one line, with two apostrophes for one; "#" and an unsigned integer
+# is a character, and 1.6 gives the forms of that integer.
+String <- St<'\'' ('\'\'' / !['\n] .)* '\''?> / Ch<'#' ([0-9]+ / '$' [0-9A-Fa-f]+ / '&' [0-7]+ / '%' [01]+)>
+
+# 1.1 "Symbols": those that stand for an operation.
+Operator <- !('(.' / '.)')
+            Op<':=' / '..' / '<<' / '>>' / '**' / '<>' / '><' / '<=' / '>=' / '+=' / '-=' / '*=' / '/='
+               / [+\-*/=<>@^]>

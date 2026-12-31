@@ -1,0 +1,340 @@
+%module Golem.Highlight.Grammar.Perl
+%import Kinds.hpeg
+%language OverloadedStrings
+%nomemo Sp
+%nomemo NameStart
+%nomemo NamePart
+%nomemo Hex
+%nomemo Digits
+%nomemo Name
+%nomemo Qualified
+%nomemo Cut
+%nomemo Line
+%nomemo LabelEnd
+%nomemo Exponent
+%nomemo Modifiers
+%nomemo Escape
+%nomemo Braced
+%nomemo Delimiter
+%nomemo Closed
+%nomemo Open
+%nomemo HeredocStart
+%nomemo HeredocEnd
+%nomemo HeredocText
+%nomemo HeredocBody
+%nomemo HeredocBodies
+%nomemo HeredocLine
+%nomemo Heredocs
+%nomemo Second
+%nomemo Between
+%nomemo Prototype
+%nomemo Attribute
+%nomemo Declaration
+%nomemo BareKey
+%nomemo Word
+%nomemo Label
+%nomemo QuoteLike
+%nomemo Quoted
+%nomemo Tok
+%nomemo Variable
+%nomemo Number
+%nomemo HeredocPart
+%nomemo EndOfProgram
+%nomemo Pod
+%nomemo PodLine
+%nomemo FileTest
+%nomemo AfterValue
+%nomemo AfterWeak
+%nomemo Subscript
+%nomemo Weak
+%nomemo Operand
+%nomemo Value
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- perlfunc, "Perl Functions by Category", and perlsyn, "Compound Statements".
+-- Those after which a value has ended, so that a / is a division, are in
+-- valueWords.
+keywords, valueWords :: Map Text TokenKind
+keywords =
+  Map.fromList $
+    [(w, ControlFlow) | w <- T.words "break catch continue default defer do else elsif finally for foreach given goto if last next redo return try unless until when while"]
+      <> [(w, Keyword) | w <- T.words "ADJUST AUTOLOAD BEGIN CHECK DESTROY END INIT UNITCHECK field local my our state"]
+      <> [(w, Import) | w <- T.words "import no require use"]
+      <> [(w, Operator) | w <- T.words "and cmp eq ge gt isa le lt ne not or x xor"]
+      <> [(w, Function) | w <- T.words functions]
+valueWords =
+  Map.fromList $
+    [(w, Constant) | w <- T.words "__CLASS__ __FILE__ __LINE__ __PACKAGE__ __SUB__"]
+      <> [(w, Function) | w <- T.words "fork getppid pop shift time times wait wantarray"]
+
+-- perlfunc, "Perl Functions by Category": the functions.
+functions :: Text
+functions =
+  "abs accept alarm all any atan2 bind binmode bless caller chdir chmod chomp chop chown chr chroot close closedir connect cos \
+  \crypt dbmclose dbmopen defined delete die dump each endgrent endhostent endnetent endprotoent endpwent endservent eof eval \
+  \evalbytes exec exists exit exp fc fcntl fileno flock format formline getc getgrent getgrgid getgrnam gethostbyaddr \
+  \gethostbyname gethostent getlogin getnetbyaddr getnetbyname getnetent getpeername getpgrp getpriority getprotobyname \
+  \getprotobynumber getprotoent getpwent getpwnam getpwuid getservbyname getservbyport getservent getsockname getsockopt glob \
+  \gmtime grep hex index int ioctl join keys kill lc lcfirst length link listen localtime lock log lstat map mkdir msgctl \
+  \msgget msgrcv msgsnd oct open opendir ord pack pipe pos print printf prototype push quotemeta rand read readdir readline \
+  \readlink readpipe recv ref rename reset reverse rewinddir rindex rmdir say scalar seek seekdir select semctl semget semop \
+  \send setgrent sethostent setnetent setpgrp setpriority setprotoent setpwent setservent setsockopt shmctl shmget shmread \
+  \shmwrite shutdown sin sleep socket socketpair sort splice split sprintf sqrt srand stat study substr symlink syscall \
+  \sysopen sysread sysseek system syswrite tell telldir tie tied truncate uc ucfirst umask undef unlink unpack unshift untie \
+  \utime values vec waitpid warn write"
+
+-- What a quoted construct is made of: the kind of its text, and whether it
+-- has escapes and interpolation.
+type Body = (TokenKind, Bool)
+
+-- A piece with a kind, and one without; none if the text is empty.
+is :: TokenKind -> Text -> Pieces
+is kind t = if T.null t then mempty else piece (Piece (Just kind) t)
+
+text :: Body -> Text -> Pieces
+text (kind, _) = is kind
+
+plain :: Text -> Pieces
+plain t = if T.null t then mempty else piece (Piece Nothing t)
+
+-- perlop, "Quote and Quote-like Operators": the brackets that nest.
+closing :: Text -> Text
+closing open = case open of
+  "(" -> ")"
+  "[" -> "]"
+  "{" -> "}"
+  "<" -> ">"
+  _ -> open
+
+-- The delimiter that also ends what is inside: that of a bracket is only
+-- looked for after the brackets inside.
+stopOf :: Text -> Text -> Text
+stopOf open close = if open == close then close else ""
+
+-- The body by the operator and its delimiter: a ' takes the interpolation off.
+bodyOf :: Text -> Text -> Body
+bodyOf name open
+  | name `elem` ["q", "qw"] || T.null name && open == "'" = (VerbatimString, False)
+  | name `elem` ["m", "qr", "s"] || open == "/" && T.null name = (SpecialString, open /= "'")
+  | otherwise = (String', open /= "'")
+
+-- The kind of the operator and its delimiters: that of the text if there is no operator.
+markOf :: Text -> Text -> TokenKind
+markOf name open = if T.null name then fst (bodyOf name open) else Other
+
+-- A here-doc: whether its delimiter may be indented, its delimiter, and its body.
+type Heredoc = (Bool, Text, Body)
+
+heredoc :: Text -> Text -> Heredoc
+heredoc mark name = (mark /= "", T.filter (`notElem` ['"', '\'', '`', '\\']) name, if T.take 1 name `elem` ["'", "\\"] then (VerbatimString, False) else (String', True))
+
+-- The name that has the body of the second part: that of s is a string.
+second :: Text -> Text
+second name = if name == "s" then "qq" else name
+
+ends :: Heredoc -> Text -> Text -> Bool
+ends (indented, name, _) blanks line = line == name && (indented || T.null blanks)
+
+bodyOfDoc :: Heredoc -> Body
+bodyOfDoc (_, _, body) = body
+}%
+
+# The specification: the documentation of Perl 5.44, https://perldoc.perl.org/;
+# the comments name the page and the section.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[ \t\r\n]+>
+     / Co<'#' (!'\n' .)*>
+     / Pod
+     / EndOfProgram
+     / Heredocs
+     / BareKey
+     / Declaration
+     / Value
+     / Word
+     / Label
+     / Op<'&&' / '**' / '<<' / '..' / [+\-*%&|^~<>=!?:.\\]>
+     / Pl<.>
+
+Sp <- [ \t]
+NameStart <- [a-zA-Z_\u{80}-\u{10FFFF}]
+NamePart <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+# perldata, "Identifier parsing"
+Name <- NameStart NamePart*
+Qualified <- '::'? Name ('::' Name)* '::'?
+
+# perlsyn, "PODs: Embedded Documentation"; perlpod, "Command Paragraph"
+Pod :: Pieces
+Pod <- &'=' &{ _col == 0 } ls:PodLine+ c:An<Cut (!'\n' .)*>? { mconcat ls <> fold c }
+Cut <- '=cut' !NamePart
+PodLine :: Pieces
+PodLine <- An<!Cut '=' [a-zA-Z] NamePart*> / Do<!Cut Line>
+Line <- (!'\n' .)+ '\n'? / '\n'
+
+# perldata, "Special Literals"
+EndOfProgram :: Pieces
+EndOfProgram <- k:$(('__END__' / '__DATA__') !NamePart) ps:(Pod / Co<Line>)* { is Keyword k <> mconcat ps }
+
+# perlop, "Comma Operator": the word to the left of a => is a string
+BareKey :: Pieces
+BareKey <- Pl<'-'? Name &([ \t\r\n]* '=>')>
+
+# perlsub; perlclass; perlfunc, package. What follows the name of a sub is a
+# prototype if it has the characters of one alone, or else a signature.
+Declaration :: Pieces
+Declaration <- k:$(('sub' / 'method') !NamePart) s:$Sp* n:$Qualified? as:Attribute* p:Prototype? bs:Attribute*
+               { is Keyword k <> plain s <> is Function n <> mconcat as <> fold p <> mconcat bs }
+             / k:$(('package' / 'class') !NamePart) s:$Sp+ n:$Qualified v:$Sp* d:$('v'? Digits ('.' Digits)*)? as:Attribute*
+               { is Keyword k <> plain s <> is Function n <> plain v <> is Float' d <> mconcat as }
+             / k:$('field' !NamePart) s:$Sp+ v:$([$@%] Name) as:Attribute* { is Keyword k <> plain s <> is Variable v <> mconcat as }
+Attribute :: Pieces
+Attribute <- s:$Sp* a:$(':' Sp* Name ('(' (![)\n] .)* ')'?)?) { plain s <> is Attribute a }
+Prototype :: Pieces
+Prototype <- s:$(Sp* '(') t:$[$@%&*+;\\\[\]_ ]+ ')' { plain s <> is DataType t <> plain ")" }
+
+# A value and, if one follows it, the operator that could otherwise start a
+# pattern, a hash, a here-doc, a file test or a <...>. After a word or a "}",
+# which may be no value, the sign is an operator if both sides have a space.
+Value :: Pieces
+Value <- v:Operand ss:Subscript* o:AfterValue? { v <> mconcat ss <> fold o }
+       / v:Weak ss:Subscript* o:AfterWeak? { v <> mconcat ss <> fold o }
+AfterValue :: Pieces
+AfterValue <- s:$Sp* o:$('<<' !([~\\]? ["'`a-zA-Z_]) / '//' / '**' / '&&' / '..' / [/%*&.] / '<' !'<' / '--' / '-' !'>' / 'x' [0-9]* !NamePart !(Sp* '=>')) { plain s <> is Operator o }
+AfterWeak :: Pieces
+AfterWeak <- s:$Sp* o:$(&{ T.null s } '/' / !{ T.null s } ('//' / '**' / '<=>' / '<<' / [/%*&<]) &[ \t\r\n=]) { plain s <> is Operator o }
+Operand :: Pieces
+Operand <- Number
+         / Variable
+         / Pl<[)\]]>
+         / '->' n:$(Sp* Qualified) { is Operator "->" <> plain n }
+         / QuoteLike
+Weak :: Pieces
+Weak <- Pl<'}'>
+      / Fu<'&' Qualified>
+      / w:$(Name '::' Qualified? / '::' Qualified / Name &(Sp* '->' Sp* [a-zA-Z_])) { is (Map.findWithDefault Function w valueWords) w }
+      / FileTest
+      / w:$Name &{ Map.notMember w keywords } !LabelEnd { piece (Piece (Map.lookup w valueWords) w) }
+
+# perldata, "Scalar value constructors": the word within {word} is a string
+Subscript :: Pieces
+Subscript <- a:$'->'? b:$('{' Sp* '-'? Name Sp* '}') { is Operator a <> plain b }
+
+# perlfunc, "Perl Functions by Category" and "-X"; perlop, "Operator
+# Precedence and Associativity"
+Word :: Pieces
+Word <- w:$Name &{ Map.member w keywords } { piece (Piece (Map.lookup w keywords) w) }
+FileTest :: Pieces
+FileTest <- Op<'-' [rwxoRWXOezsfdlpSugkbctTBMAC] !NamePart>
+# perlsyn, "Compound Statements": LABEL:
+LabelEnd <- ':' !':'
+Label :: Pieces
+Label <- Ot<Name ':'>
+
+# perldata, "Identifier parsing"; perlvar, "The Syntax of Variable Names" and
+# "SPECIAL VARIABLES"
+Variable :: Pieces
+Variable <- Va<'$#' ('$'* Qualified / &[{$]) / [$@%*] '$'* Qualified / [$@%] Braced / [$@%*] &[{$] '$'* &'{' / '$' '$'+ !NamePart>
+          / Va<'$' ([0-9]+ / '^' [A-Z\[\]\\_?^] / [&`'+!@/\\,;.<>()\[\]\-=~%:?|"^]) / '@' [\-+] / '%' ('^H' / [+\-!]) !NamePart>
+Braced <- '{' Sp* '^'? Qualified Sp* '}'
+
+# perldata, "Scalar value constructors", for the numbers and the version strings
+Number :: Pieces
+Number <- Fl<'v' [0-9]+ ('.' [0-9]+)* !NamePart / Digits '.' Digits ('.' Digits)+>
+        / Bn<'0' ([xX] [0-9a-fA-F_]+ / [bB] [01_]+ / [oO]? [0-7_]+ !([.] [0-9])) ('.' [0-9a-fA-F]+)? ([pP] [+\-]? Digits)?>
+        / Fl<(Digits '.' !'.' Digits? / '.' Digits) Exponent? / Digits Exponent>
+        / Dv<Digits>
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [+\-]? Digits
+
+# perlop, "Quote and Quote-like Operators" and "Quote-Like Operators", for the
+# operators, their delimiters and their modifiers; "I/O Operators" for <...>
+QuoteLike :: Pieces
+QuoteLike <- n:$('qq' / 'qx' / 'qw' / 'qr' / 'tr' / [qmsy])? s:$Sp* o:Open(n, s) r:Quoted(n, o) t:Second(n, o) m:Modifiers(n, o)
+             { let mark = is (markOf n o) in mark (n <> s <> o) <> fst r <> mark (snd r) <> t <> mark m }
+           / Op<'<<>>' / '<' ('$'? Qualified)? '>'>
+           / Ss<'<' ![<=\- \t] (![<>\n;] .)+ '>'>
+Modifiers(name :: Text, open :: Text) :: Text
+Modifiers <- &{ T.null name && open == "/" || name `elem` ["m", "qr", "s", "tr", "y"] } m:$[a-z]* { m } / { "" }
+Open(name :: Text, blanks :: Text) :: Text
+Open <- &{ T.null name && T.null blanks } o:$["'`/] { o }
+      / !{ T.null name } !NamePart ![ \t\r\n;)] !(!{ T.null blanks } [#=,]) !'=>' o:$. { o }
+# The text up to the closing delimiter, and that delimiter
+Quoted(name :: Text, open :: Text) :: (Pieces, Text)
+Quoted <- ps:BodyPart(bodyOf name open, open, closing open)* c:Closed(closing open)? { (mconcat ps, fold c) }
+# perlop, "Gory details of parsing quoted constructs", "Finding the end": the
+# second part has its own delimiters if those of the first are brackets
+Second(name :: Text, open :: Text) :: Pieces
+Second <- !{ name `elem` ["s", "tr", "y"] } { mempty }
+        / &{ closing open == open } r:Quoted(second name, open) { fst r <> is Other (snd r) }
+        / !{ closing open == open } b:Between* o:Open(name, "") r:Quoted(second name, o) { mconcat b <> is Other o <> fst r <> is Other (snd r) }
+        / { mempty }
+Between :: Pieces
+Between <- s:$[ \t\r\n]+ c:$('#' (!'\n' .)*)? { plain s <> is Comment c }
+
+BodyPart(body :: Body, open :: Text, close :: Text) :: Pieces
+BodyPart <- t:$[a-zA-Z0-9_ \t\n]+ { text body t }
+          / o:Delimiter &{ o == open && open /= close } ps:BodyPart(body, open, close)* c:Closed(close)?
+            { text body o <> mconcat ps <> foldMap (text body) c }
+          / !Closed(close) p:Part(body, stopOf open close) { p }
+Delimiter :: Text
+Delimiter <- $.
+Closed(close :: Text) :: Text
+Closed <- c:Delimiter &{ c == close } { c }
+
+# A character, an escape or an interpolation of a body
+Part(body :: Body, stop :: Text) :: Pieces
+Part <- &{ snd body } p:(Sc<Escape> / Interpolation(stop, fst body == SpecialString)) { p }
+      / !{ snd body } Sc<'\\' &{ stop /= "\n" } [\\'/]>
+      / t:$('\\' !'\n' . / .) { text body t }
+
+# perlop, "Quote and Quote-like Operators", the escape sequences
+Escape <- '\\' ('x{' (![}\n] .)* '}' / 'x' Hex? Hex? / 'N{' (![}\n] .)* '}' / 'o{' (![}\n] .)* '}' / [0-7] [0-7]? [0-7]? / 'c' [@A-Za-z\[\]?_] / .)
+Hex <- [0-9a-fA-F]
+
+# perlop, "Gory details of parsing quoted constructs", "Interpolation";
+# perldata, "Scalar value constructors", for the subscripts. In a pattern a $
+# before ")" or "|" is no variable.
+Interpolation(stop :: Text, pattern :: Bool) :: Pieces
+Interpolation <- v:(Va<[$@] '$'* Qualified / [$@] Braced / '$' [0-9]+ / '$&'> / !{ pattern } Va<!'$"' '$' [$!@,;.]>) ss:Index(stop)* { v <> mconcat ss }
+               / o:$([$@] '$'* '{') ts:Inner(stop)* c:$'}'? { is SpecialChar o <> mconcat ts <> is SpecialChar c }
+Index(stop :: Text) :: Pieces
+Index <- o:$('->'? ('[' &('$' / '-'? [0-9]+ ']') / '{' &[$a-zA-Z_'"])) ts:(![}\]\n] Simple(stop))* c:$[}\]]? { plain o <> mconcat ts <> plain c }
+Simple(stop :: Text) :: Pieces
+Simple <- !Closed(stop) t:(Variable / Dv<[0-9]+> / Vs<'\'' (!['\n] .)* '\''> / Op<[+\-*]> / Pl<Name> / Pl<.>) { t }
+Inner(stop :: Text) :: Pieces
+Inner <- !Closed(stop) '{' ts:Inner(stop)* c:$'}'? { plain "{" <> mconcat ts <> plain c }
+       / !Closed(stop) !'}' t:Tok { t }
+
+# perlop, "Here-docs": the rest of the line of the operator, in which there can be
+# more of them, then the bodies in their order
+Heredocs :: Pieces
+Heredocs <- h:HeredocStart r:HeredocLine([snd h]) { fst h <> r }
+HeredocStart :: (Pieces, Heredoc)
+HeredocStart <- '<<' m:$'~'? s:$Sp* n:$('"' (!["\n] .)* '"' / '\'' (!['\n] .)* '\'' / '`' (![`\n] .)* '`' / &{ T.null s } '\\'? Name) { (is Operator ("<<" <> m <> s <> n), heredoc m n) }
+HeredocLine(ds :: [Heredoc]) :: Pieces
+HeredocLine <- h:HeredocStart r:HeredocLine(snd h : ds) { fst h <> r }
+             / n:$([ \t\r]* '\n') bs:HeredocBodies(reverse ds) { plain n <> bs }
+             / t:(Pl<[ \t\r]+> / !'\n' Tok) r:HeredocLine(ds) { t <> r }
+             / { mempty }
+HeredocBodies(ds :: [Heredoc]) :: Pieces
+HeredocBodies <- !{ null ds } bs:HeredocBody(take 1 ds) '\n' r:HeredocBodies(drop 1 ds) { bs <> plain "\n" <> r }
+               / !{ null ds } HeredocBody(take 1 ds)
+               / { mempty }
+HeredocBody(d :: [Heredoc]) :: Pieces
+HeredocBody <- ls:HeredocText(d)* e:HeredocEnd(d)? { mconcat ls <> fold e }
+HeredocEnd(d :: [Heredoc]) :: Pieces
+HeredocEnd <- b:$Sp* w:$(![\r\n] .)* &{ any (\h -> ends h b w) d } r:$'\r'? { is Operator (b <> w) <> plain r }
+HeredocText(d :: [Heredoc]) :: Pieces
+HeredocText <- !HeredocEnd(d) ps:HeredocPart(d)* '\n' { mconcat ps <> plain "\n" }
+             / !HeredocEnd(d) ps:HeredocPart(d)+ { mconcat ps }
+HeredocPart(d :: [Heredoc]) :: Pieces
+HeredocPart <- !'\n' p:Part(foldr (const . bodyOfDoc) (String', True) d, "\n") { p }

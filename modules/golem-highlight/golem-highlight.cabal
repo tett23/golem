@@ -24,9 +24,47 @@ library
                     Golem.Highlight.Grammar.CSharp
                     Golem.Highlight.Grammar.Cpp
                     Golem.Highlight.Grammar.Css
+                    Golem.Highlight.Grammar.DataAda
+                    Golem.Highlight.Grammar.DataCMake
+                    Golem.Highlight.Grammar.DataClojure
+                    Golem.Highlight.Grammar.DataCobol
+                    Golem.Highlight.Grammar.DataCommonLisp
+                    Golem.Highlight.Grammar.DataDart
+                    Golem.Highlight.Grammar.DataDosBat
+                    Golem.Highlight.Grammar.DataElixir
+                    Golem.Highlight.Grammar.DataErlang
+                    Golem.Highlight.Grammar.DataFSharp
+                    Golem.Highlight.Grammar.DataFasm
+                    Golem.Highlight.Grammar.DataFortranFixed
+                    Golem.Highlight.Grammar.DataFortranFree
+                    Golem.Highlight.Grammar.DataGdScript
+                    Golem.Highlight.Grammar.DataGlsl
+                    Golem.Highlight.Grammar.DataGnuAssembler
+                    Golem.Highlight.Grammar.DataGraphQl
+                    Golem.Highlight.Grammar.DataGroovy
                     Golem.Highlight.Grammar.DataIni
+                    Golem.Highlight.Grammar.DataJinja
+                    Golem.Highlight.Grammar.DataJulia
                     Golem.Highlight.Grammar.DataKinds
+                    Golem.Highlight.Grammar.DataMakefile
+                    Golem.Highlight.Grammar.DataMatlab
+                    Golem.Highlight.Grammar.DataMips
+                    Golem.Highlight.Grammar.DataMonoBasic
+                    Golem.Highlight.Grammar.DataNasm
+                    Golem.Highlight.Grammar.DataNix
+                    Golem.Highlight.Grammar.DataObjectiveC
+                    Golem.Highlight.Grammar.DataOctave
+                    Golem.Highlight.Grammar.DataPascal
+                    Golem.Highlight.Grammar.DataProtobuf
+                    Golem.Highlight.Grammar.DataR
+                    Golem.Highlight.Grammar.DataScala
+                    Golem.Highlight.Grammar.DataScss
+                    Golem.Highlight.Grammar.DataSwift
+                    Golem.Highlight.Grammar.DataXslt
+                    Golem.Highlight.Grammar.DataZig
                     Golem.Highlight.Grammar.Diff
+                    Golem.Highlight.Grammar.DjangoTemplate
+                    Golem.Highlight.Grammar.Dockerfile
                     Golem.Highlight.Grammar.Go
                     Golem.Highlight.Grammar.Haskell
                     Golem.Highlight.Grammar.Html
@@ -35,17 +73,23 @@ library
                     Golem.Highlight.Grammar.Json
                     Golem.Highlight.Grammar.Kotlin
                     Golem.Highlight.Grammar.Lua
+                    Golem.Highlight.Grammar.Mandoc
                     Golem.Highlight.Grammar.Markdown
+                    Golem.Highlight.Grammar.OCaml
+                    Golem.Highlight.Grammar.Perl
                     Golem.Highlight.Grammar.Php
                     Golem.Highlight.Grammar.PowerShell
                     Golem.Highlight.Grammar.Python
+                    Golem.Highlight.Grammar.Roff
                     Golem.Highlight.Grammar.Ruby
                     Golem.Highlight.Grammar.Rust
                     Golem.Highlight.Grammar.Shell
                     Golem.Highlight.Grammar.Sql
+                    Golem.Highlight.Grammar.Terraform
                     Golem.Highlight.Grammar.Tex
                     Golem.Highlight.Grammar.Toml
                     Golem.Highlight.Grammar.TypeScript
+                    Golem.Highlight.Grammar.Vue
                     Golem.Highlight.Grammar.Xml
                     Golem.Highlight.Grammar.Yaml
                     Golem.Highlight.Token
@@ -64,20 +108,64 @@ common tests
   -- the tests of the depth keep long lists alive: a large nursery takes most of the time of the garbage collector off, and the tests run side by side
   ghc-options:      -threaded "-with-rtsopts=-N -qg -A64m"
   other-modules:
+    AdaSpec
+    CMakeSpec
     CSharpSpec
     CSpec
+    ClojureSpec
+    CobolSpec
+    CommonLispSpec
     CppSpec
     CssSpec
+    DartSpec
     DiffSpec
+    DjangoTemplateSpec
+    DockerfileSpec
+    DosBatSpec
+    ElixirSpec
+    ErlangSpec
+    FSharpSpec
+    FasmSpec
+    FortranFixedSpec
+    FortranFreeSpec
+    GdScriptSpec
+    GlslSpec
+    GnuAssemblerSpec
     GoSpec
+    GraphQlSpec
+    GroovySpec
     HaskellSpec
     HtmlSpec
     IniSpec
     InvariantsSpec
     JavaScriptSpec
     JavaSpec
+    JinjaSpec
     JsonSpec
+    JuliaSpec
     KotlinSpec
+    MakefileSpec
+    MandocSpec
+    MatlabSpec
+    MipsSpec
+    MonoBasicSpec
+    NasmSpec
+    NixSpec
+    OCamlSpec
+    ObjectiveCSpec
+    OctaveSpec
+    PascalSpec
+    PerlSpec
+    ProtobufSpec
+    RSpec
+    RoffSpec
+    ScalaSpec
+    ScssSpec
+    SwiftSpec
+    TerraformSpec
+    VueSpec
+    XsltSpec
+    ZigSpec
     Languages
     LuaSpec
     MarkdownSpec

@@ -1,0 +1,167 @@
+%module DosBat
+%import Kinds.hpeg
+
+# Batch files of Windows: Microsoft Learn, "Windows commands",
+# https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/windows-commands
+# (the page of a command is under the same address: cmd, if, for, set_1, call, goto, echo, rem).
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Line ('\n' Line)*
+Line <- Blank? Label / Command Rest*
+
+# A caret at the end of a line continues it,
+# https://devblogs.microsoft.com/oldnewthing/20080806-01/?p=21343
+Blank <- Pl<([ \t] / Joined)+>
+Joined <- '^' '\r'? '\n'
+Break <- '\r'? '\n' / !.
+
+# "goto": a line that begins with a colon is a label, and the commands on it are ignored. One with a
+# second colon has no name that goto can take: it is only ever a remark.
+Label <- Co<'::' (!'\n' .)*> / Ot<':' LabelChar+> Pl<(!'\n' .)+>?
+LabelChar <- ![ \t\r\n:;=,+&|<>()"] .
+
+# A command stands at the start of a line, after a parenthesis, after an operator of "cmd", and after
+# the words of if and for. "echo": an "@" before it keeps it from being shown. It can be left out here.
+Command <- (Blank / Pl<'('> / Op<'@'>)* (Remark / If / For / Else / Set / Echo / Goto / Call / Known)?
+Rest <- Op<'&&' / '||' / [&|]> Command
+      / Pl<')'> Blank? Else?
+      / Part
+WordEnd <- ![A-Za-z0-9_\-$]
+CommandEnd <- WordEnd !('.' [A-Za-z])
+
+# "rem".
+Remark <- Co<[Rr][Ee][Mm] &([ \t] / Break) (!'\n' .)*>
+
+# "if": the switch, not, one of the tests, and a command; else comes after the command.
+If <- Cf<[Ii][Ff] WordEnd> (Blank? Switch)? (Blank Kw<[Nn][Oo][Tt] WordEnd>)? (Blank? Condition)? Command
+Else <- Cf<[Ee][Ll][Ss][Ee] WordEnd> Command
+Condition <- Kw<Test WordEnd> (Blank Operand+)?
+           / Operand+ Blank? Op<'=='> Blank? Operand+
+           / Operand+ Blank Kw<Compare WordEnd> Blank Operand+
+Test <- [Cc][Mm][Dd][Ee][Xx][Tt][Vv][Ee][Rr][Ss][Ii][Oo][Nn]
+      / [Dd][Ee][Ff][Ii][Nn][Ee][Dd]
+      / [Ee] ([Rr][Rr][Oo][Rr][Ll][Ee][Vv][Ee][Ll] / [Xx][Ii][Ss][Tt])
+Compare <- [Ee][Qq][Uu]
+         / [Gg] ([Ee][Qq] / [Tt][Rr])
+         / [Ll] ([Ee][Qq] / [Ss][Ss])
+         / [Nn][Ee][Qq]
+Operand <- Quoted / Expansion / Escape / Dv<[0-9]+ ![A-Za-z0-9_.:\\/\-%!"]>
+         / Pl<(![ \t\r\n"%!^&|<>()=] .)+> / Pl<[%!^]>
+
+# "for": the switches and the options, the variable, the set in parentheses, and a command.
+For <- Cf<[Ff][Oo][Rr] WordEnd> (!ForIn (Blank Switch? / Quoted / Expansion / Pl<![\r\n&|()] .>))*
+       (Kw<ForIn> Blank? (Pl<'('> SetPart* Pl<')'>?)?)? (Blank? Kw<[Dd][Oo] WordEnd> Command)?
+ForIn <- [Ii][Nn] &[ \t(]
+SetPart <- Quoted / Expansion / Escape / Blank / Dv<'-'? [0-9]+ &[,)]>
+         / St<'\'' (!['\r\n"%^)] .)* '\''?> / St<'`' (![`\r\n"%^)] .)* '`'?> / Pl<![)\r\n] .>
+
+# "set": /p asks for the value and /a computes it. The quotation marks can hold the name too,
+# https://devblogs.microsoft.com/oldnewthing/20210714-00/?p=105439
+Set <- Bu<[Ss][Ee][Tt] CommandEnd> Blank? (At<'/' [Aa] WordEnd> Blank? Sum*
+                                      / (At<'/' [Pp] WordEnd> Blank?)? Assignment?)
+Assignment <- St<'"'> Name Op<'='> InQuotes* St<'"'>? / Name Op<'='>
+Name <- (Expansion / Va<(![ \t\r\n"%!^&|<>()=] .)+ ([ \t]+ (![ \t\r\n"%!^&|<>()=] .)+)*>)+
+# The table of the operators of /a, and the numbers in hexadecimal and in octal.
+Sum <- Blank
+     / Expansion
+     / St<'"'> (!'"' (Pl<'('> / Pl<')'> / Op<[&|]> / Sum))* St<'"'>?
+     / Pl<'('> Sum* Pl<')'>?
+     / Bn<'0' [Xx] [0-9A-Fa-f]+ / '0' [0-7]+> WordEnd
+     / Dv<[0-9]+>
+     / Va<[A-Za-z_] [A-Za-z0-9_]*>
+     / Op<'^'? ('<<' / '>>' / '&' / '^') '='? / [*/%+\-]? '=' / [!~*/%+\-,]>
+
+# "echo": on and off, or a message, also after a point or a colon.
+Echo <- Bu<[Ee][Cc][Hh][Oo] WordEnd> (Pl<[.:]> / Blank Kw<([Oo][Nn] / [Oo][Ff][Ff]) &([ \t]* (Break / [&|)]))>)?
+
+# "goto", "call": a label is written with a colon or, after goto, without it.
+Goto <- Cf<[Gg][Oo][Tt][Oo] WordEnd> Blank? (Ot<':'? LabelName> / Ot<':'>? (Expansion / Ot<LabelName>)+)?
+Call <- Bu<[Cc][Aa][Ll][Ll] CommandEnd> (Blank (Ot<':' LabelName> / Known)?)?
+LabelName <- (![ \t\r\n:;=,+&|<>()"%!^] .)+
+
+# "Command-line reference A-Z": the commands with one word, without those that are typed inside
+# diskpart, diskshadow, ftp, nslookup and telnet.
+Known <- Bu<KnownWord CommandEnd> Switch*
+KnownWord <- [Aa] ([Pp][Pp][Ee][Nn][Dd] / [Rr][Pp] / [Ss][Ss][Oo][Cc] / [Tt][Tt][Rr][Ii][Bb] / [Tt]
+                 / [Uu][Dd][Ii][Tt][Pp][Oo][Ll])
+           / [Bb] ([Cc][Dd][Bb][Oo][Oo][Tt] / [Cc][Dd][Ee][Dd][Ii][Tt] / [Ii][Tt][Ss][Aa][Dd][Mm][Ii][Nn]
+                 / [Oo][Oo][Tt][Cc][Ff][Gg] / [Rr][Ee][Aa][Kk])
+           / [Cc] ([Aa][Cc][Ll][Ss] / [Dd] / [Ee][Rr][Tt][Rr][Ee][Qq] / [Ee][Rr][Tt][Uu][Tt][Ii][Ll]
+                 / [Hh][Aa][Nn][Gg][Ee] / [Hh][Cc][Pp] / [Hh][Dd][Ii][Rr] / [Hh][Kk][Dd][Ss][Kk]
+                 / [Hh][Kk][Nn][Tt][Ff][Ss] / [Hh][Oo][Ii][Cc][Ee] / [Ii][Pp][Hh][Ee][Rr]
+                 / [Ll][Ee][Aa][Nn][Mm][Gg][Rr] / [Ll][Ii][Pp] / [Ll][Ss] / [Mm][Dd][Kk][Ee][Yy] / [Mm][Dd]
+                 / [Oo][Ll][Oo][Rr] / [Oo][Mm][Pp][Aa][Cc][Tt] / [Oo][Mm][Pp] / [Oo][Nn][Vv][Ee][Rr][Tt]
+                 / [Oo][Pp][Yy] / [Ss][Cc][Rr][Ii][Pp][Tt])
+           / [Dd] ([Aa][Tt][Ee] / [Ee][Ff][Rr][Aa][Gg] / [Ee][Ll] / [Ii][Rr] / [Ii][Ss][Kk][Cc][Oo][Mm][Pp]
+                 / [Ii][Ss][Kk][Cc][Oo][Pp][Yy] / [Ii][Ss][Kk][Pp][Aa][Rr][Tt] / [Ii][Ss][Kk][Pp][Ee][Rr][Ff]
+                 / [Ii][Ss][Kk][Rr][Aa][Ii][Dd] / [Ii][Ss][Kk][Ss][Hh][Aa][Dd][Oo][Ww] / [Oo][Ss][Kk][Ee][Yy]
+                 / [Rr][Ii][Vv][Ee][Rr][Qq][Uu][Ee][Rr][Yy])
+           / [Ee] ([Nn][Dd][Ll][Oo][Cc][Aa][Ll] / [Rr][Aa][Ss][Ee] / [Vv][Ee][Nn][Tt][Cc][Rr][Ee][Aa][Tt][Ee]
+                 / [Xx][Ii][Tt] / [Xx][Pp][Aa][Nn][Dd] / [Xx][Tt][Rr][Aa][Cc][Tt])
+           / [Ff] ([Cc] / [Ii][Nn][Dd][Ss][Tt][Rr] / [Ii][Nn][Dd] / [Ii][Nn][Gg][Ee][Rr]
+                 / [Oo][Rr][Ff][Ii][Ll][Ee][Ss] / [Oo][Rr][Mm][Aa][Tt] / [Ss][Uu][Tt][Ii][Ll] / [Tt][Pp]
+                 / [Tt][Yy][Pp][Ee])
+           / [Gg] ([Ee][Tt][Mm][Aa][Cc] / [Pp][Rr][Ee][Ss][Uu][Ll][Tt] / [Pp][Uu][Pp][Dd][Aa][Tt][Ee])
+           / [Hh] ([Ee][Ll][Pp] / [Oo][Ss][Tt][Nn][Aa][Mm][Ee])
+           / [Ii] ([Cc][Aa][Cc][Ll][Ss] / [Pp][Cc][Oo][Nn][Ff][Ii][Gg])
+           / [Kk][Ll][Ii][Ss][Tt]
+           / [Ll] ([Aa][Bb][Ee][Ll] / [Oo][Dd][Cc][Tt][Rr] / [Oo][Gg][Mm][Aa][Nn] / [Oo][Gg][Oo][Ff][Ff])
+           / [Mm] ([Aa][Kk][Ee][Cc][Aa][Bb] / [Dd] / [Kk][Dd][Ii][Rr] / [Kk][Ll][Ii][Nn][Kk] / [Mm][Cc]
+                 / [Oo][Dd][Ee] / [Oo][Rr][Ee] / [Oo][Uu][Nn][Tt][Vv][Oo][Ll] / [Oo][Uu][Nn][Tt] / [Oo][Vv][Ee]
+                 / [Ss][Gg] / [Ss][Ii][Ee][Xx][Ee][Cc] / [Ss][Ii][Nn][Ff][Oo] '32' / [Ss][Tt][Ss][Cc])
+           / [Nn] ([Bb][Tt][Ss][Tt][Aa][Tt] / [Ee][Tt][Cc][Ff][Gg] / [Ee][Tt][Dd][Oo][Mm] / [Ee][Tt][Ss][Hh]
+                 / [Ee][Tt][Ss][Tt][Aa][Tt] / [Ee][Tt] / [Ss][Ll][Oo][Oo][Kk][Uu][Pp])
+           / [Oo][Pp][Ee][Nn][Ff][Ii][Ll][Ee][Ss]
+           / [Pp] ([Aa][Tt][Hh][Pp][Ii][Nn][Gg] / [Aa][Tt][Hh] / [Aa][Uu][Ss][Ee] / [Ee][Rr][Ff][Mm][Oo][Nn]
+                 / [Ii][Nn][Gg] / [Nn][Pp][Uu][Tt][Ii][Ll] / [Oo][Pp][Dd] / [Oo][Ww][Ee][Rr][Ss][Hh][Ee][Ll][Ll]
+                 / [Rr][Ii][Nn][Tt] / [Rr][Oo][Mm][Pp][Tt] / [Uu][Ss][Hh][Dd] / [Ww][Ss][Hh])
+           / [Qq][Uu][Ee][Rr][Yy]
+           / [Rr] ([Dd] / [Ee][Cc][Oo][Vv][Ee][Rr] / [Ee][Gg][Ii][Nn][Ii] / [Ee][Gg][Ss][Vv][Rr] '32' / [Ee][Gg]
+                 / [Ee][Ll][Oo][Gg] / [Ee][Nn][Aa][Mm][Ee] / [Ee][Nn] / [Ee][Pp][Ll][Aa][Cc][Ee] / [Mm][Dd][Ii][Rr]
+                 / [Oo][Bb][Oo][Cc][Oo][Pp][Yy] / [Oo][Uu][Tt][Ee] / [Pp][Cc][Pp][Ii][Nn][Gg] / [Ss][Hh]
+                 / [Uu][Nn][Dd][Ll][Ll] '32')
+           / [Ss] ([Cc][Hh][Tt][Aa][Ss][Kk][Ss] / [Cc] / [Ee][Cc][Ee][Dd][Ii][Tt] / [Ee][Tt][Ll][Oo][Cc][Aa][Ll]
+                 / [Ee][Tt][Ss][Pp][Nn] / [Ee][Tt][Xx] / [Ff][Cc] / [Hh][Ii][Ff][Tt] / [Hh][Uu][Tt][Dd][Oo][Ww][Nn]
+                 / [Oo][Rr][Tt] / [Tt][Aa][Rr][Tt] / [Uu][Bb][Ss][Tt] / [Yy][Ss][Tt][Ee][Mm][Ii][Nn][Ff][Oo])
+           / [Tt] ([Aa][Kk][Ee][Oo][Ww][Nn] / [Aa][Ss][Kk][Kk][Ii][Ll][Ll] / [Aa][Ss][Kk][Ll][Ii][Ss][Tt]
+                 / [Ee][Ll][Nn][Ee][Tt] / [Ff][Tt][Pp] / [Ii][Mm][Ee][Oo][Uu][Tt] / [Ii][Mm][Ee] / [Ii][Tt][Ll][Ee]
+                 / [Rr][Aa][Cc][Ee][Rr][Pp][Tt] / [Rr][Aa][Cc][Ee][Rr][Tt] / [Rr][Ee][Ee]
+                 / [Yy][Pp][Ee][Pp][Ee][Rr][Ff] / [Yy][Pp][Ee] / [Zz][Uu][Tt][Ii][Ll])
+           / [Vv] ([Ee][Rr][Ii][Ff][Yy] / [Ee][Rr] / [Oo][Ll] / [Ss][Ss][Aa][Dd][Mm][Ii][Nn])
+           / [Ww] ([Aa][Ii][Tt][Ff][Oo][Rr] / [Bb][Aa][Dd][Mm][Ii][Nn] / [Ee][Vv][Tt][Uu][Tt][Ii][Ll]
+                 / [Hh][Ee][Rr][Ee] / [Hh][Oo][Aa][Mm][Ii] / [Ii][Nn][Rr][Ss] / [Mm][Ii][Cc]
+                 / [Ss][Cc][Rr][Ii][Pp][Tt])
+           / [Xx][Cc][Oo][Pp][Yy]
+
+# The arguments of a command. A switch is a slash and a word after a blank.
+Part <- Blank (Redirect / Switch+ / Dv<[0-9]+ &([ \t)&|<>] / Break)>)?
+      / Quoted
+      / Expansion
+      / Escape
+      / Redirect
+      / Pl<(![ \t\n"%!^&|<>()] .)+>
+      / Pl<![\n&|)] .>
+Switch <- At<'/' ([A-Za-z] [A-Za-z0-9]* / '?')>
+
+# "Using command redirection operators", with the number of the handle before and after the operator,
+# https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-xp/bb490982(v=technet.10)
+Redirect <- Op<[0-9]? ('>&' [0-9]? / '<&' [0-9]? / '>>' / [<>])>
+
+# "cmd": text in quotation marks, up to the end of the line; "^" takes the meaning from the next character.
+Quoted <- St<'"'> InQuotes* St<'"'>?
+InQuotes <- Expansion / St<(!["\r\n%!] .)+ / [%!]>
+Escape <- Sc<'^' ![\r\n] .>
+
+# "Batch parameters" of "call", and "Variable substitution" of "for": %1, %*, %~dp1, %%a, %%~nxa, and
+# %~$PATH:1. "cmd", "set": %name%, and with delayed expansion !name!. Two percent signs are one.
+# After the name, a colon begins a part of the value (:~4,2) or a replacement (:old=new),
+# https://devblogs.microsoft.com/oldnewthing/20140116-00/?p=2063 and
+# https://devblogs.microsoft.com/oldnewthing/20210714-00/?p=105439
+Expansion <- Va<'%' '%'? '~' (Modifier &[A-Za-z0-9$])* ('$' [A-Za-z0-9_]+ ':')? [A-Za-z0-9]
+              / '%%' [A-Za-z]
+              / '%' [0-9*]
+              / '%' ![ \t] VariableName (':' (![%\n] .)+)? '%'
+              / '%' [A-Za-z] WordEnd
+              / '!' [A-Za-z0-9_] (![ \t\n!%"&|<>:=] .)* (':' (![!\n"] .)+)? '!'>
+           / Sc<'%%'>
+Modifier <- [FfDdPpNnXxSsAaTtZz]
+VariableName <- (![%\n:"&|<>=] .)+

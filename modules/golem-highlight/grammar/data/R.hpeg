@@ -1,0 +1,83 @@
+%module R
+%import Kinds.hpeg
+
+# R. "R-lang": R Language Definition, 10 Parser,
+# https://cran.r-project.org/doc/manuals/r-release/R-lang.html
+# and the help pages of the package base (R-devel),
+# https://stat.ethz.ch/R-manual/R-devel/library/base/html/ : "Quotes",
+# "NumericConstants", "Reserved", "Syntax" and "function".
+Toks <- Tok*
+Tok <- Space / Raw / Word / Number / Text / Open / Special / Operator / Pl<.>
+
+# R-lang 10.2 Comments.
+Space <- Pl<[ \t\r\n\u{C}]+> / Co<'#' (![\n] .)*>
+Blank <- [ \t]
+
+# Reserved, R-lang 10.3.3 Reserved words. "..1" and the like stand for the
+# arguments of "...".
+Word <- Cf<Control !IdPart>
+      / Kw<('function' / '...' / '..' [0-9]+) !IdPart>
+      / Cn<Constant !IdPart>
+      / Name
+Control <- 'if' / 'else' / 'repeat' / 'while' / 'for' / 'in' / 'next' / 'break'
+Constant <- 'TRUE' / 'FALSE' / 'NULL' / 'Inf' / 'NaN'
+          / 'NA_integer_' / 'NA_real_' / 'NA_complex_' / 'NA_character_' / 'NA'
+
+# R-lang 10.3.2 Identifiers, and Quotes, Names and Identifiers: any name can
+# stand between backticks. A name before "(" is that of a function.
+Name <- Fu<Ident &(Blank* '(')> / Pl<Ident> / Quoted
+Quoted <- Va<'`' ('\\' ![\n] . / ![\n`] .)* '`'?>
+Ident <- ([a-zA-Z\u{80}-\u{10FFFF}] / '.' ![0-9]) IdPart*
+IdPart <- [a-zA-Z0-9._\u{80}-\u{10FFFF}]
+
+# An argument with its name: "name =" after "(" or ",".
+Open <- Pl<[(,]> Space* Argument?
+Argument <- At<(!(Reserved !IdPart) Ident / '`' (![\n`] .)* '`') &(Blank* '=' !'=')>
+Reserved <- Control / Constant / 'function' / '...'
+
+# NumericConstants, R-lang 10.3.1 Constants.
+Number <- Bn<'0' [xX] [0-9a-fA-F]+ ('.' [0-9a-fA-F]*)? ([pP] [+\-]? [0-9]+)? [Li]?>
+        / Fl<([0-9]+ '.' [0-9]* / '.' [0-9]+) Exponent? [Li]?>
+        / Fl<[0-9]+ (Exponent [Li]? / 'i')>
+        / Dv<[0-9]+ 'L'?>
+Exponent <- [eE] [+\-]? [0-9]+
+
+# Quotes, Character constants: a string can hold line ends.
+Text <- St<'"'> (St<(!["\\] .)+> / Sc<Escape>)* St<'"'>?
+      / St<"'"> (St<(!['\\] .)+> / Sc<Escape>)* St<"'">?
+Escape <- '\\' ([0-7] [0-7]? [0-7]?
+               / 'x' Hex Hex?
+               / [uU] '{' Hex* '}'?
+               / 'u' Hex Hex? Hex? Hex?
+               / 'U' Hex Hex? Hex? Hex? Hex? Hex? Hex? Hex?
+               / .)?
+Hex <- [0-9a-fA-F]
+
+# Quotes, Raw character constants. Their dashes are as many as the writer
+# likes: this knows up to ten.
+Raw <- Vs<[rR] (Dashed<'"'> / Dashed<"'">)>
+Dashed<q> :: ()
+Dashed<q> <- q ('----------' Closed<'----------', q>
+               / '---------' Closed<'---------', q>
+               / '--------' Closed<'--------', q>
+               / '-------' Closed<'-------', q>
+               / '------' Closed<'------', q>
+               / '-----' Closed<'-----', q>
+               / '----' Closed<'----', q>
+               / '---' Closed<'---', q>
+               / '--' Closed<'--', q>
+               / '-' Closed<'-', q>
+               / Bare<q>)
+Closed<d, q> :: ()
+Closed<d, q> <- '(' (!(')' d q) .)* (')' d q)?
+              / '[' (!(']' d q) .)* (']' d q)?
+              / '{' (!('}' d q) .)* ('}' d q)?
+Bare<q> :: ()
+Bare<q> <- '(' (!(')' q) .)* (')' q)?
+         / '[' (!(']' q) .)* (']' q)?
+         / '{' (!('}' q) .)* ('}' q)?
+
+# R-lang 10.3.4 Special operators; Syntax, the operators. A backslash is the
+# short form of "function" (the page "function").
+Special <- Op<'%' (![%\n] .)* '%'>
+Operator <- Op<[+\-*/^<>=!&|~?:$@]> / Kw<'\\'>

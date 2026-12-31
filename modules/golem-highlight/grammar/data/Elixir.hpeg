@@ -1,0 +1,160 @@
+%module Elixir
+%import Kinds.hpeg
+
+# Elixir 1.20: the documentation of the language
+# (https://elixir.hexdocs.pm/): "Syntax reference" (syntax-reference.html),
+# "Operators reference" (operators.html), "Sigils" (sigils.html), and the
+# modules Kernel, Kernel.SpecialForms and Module. The comments are those of
+# Code.html, format_string!, Code comments. ? before a character is of
+# binaries-strings-and-charlists.html, "Unicode and Code Points", and with an
+# escape of List.html, ascii_printable?.
+Toks <- Tok*
+
+Tok <- [ \t\r\n]+
+     / Key
+     / Word
+     / Co<'#' Char*>
+     / Text
+     / Number
+     / Atom
+     / Attribute
+     / Sigil
+     / Va<'&' [0-9]+>
+     / Op<Operator> / Member
+     / Ch<'?' (Escape / ![ \t\r\n] .)>
+     / .
+
+Char <- !'\n' .
+
+# "Syntax reference", Variables and Aliases. Any character beyond ASCII counts
+# as a letter.
+Lower <- [a-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+Name <- Lower IdPart* [?!]?
+End <- !IdPart ![?!]
+Gap <- [ \t]+
+
+# "Syntax reference", Keyword lists: name: before a blank.
+Key <- At<(Name / [A-Z] IdPart* [?!]?) ':'> &[ \t\r\n]
+
+Word <- &Lower ( Definition / Known / Fu<Name> &'(' / Name ) / [A-Z] IdPart*
+Known <- Cf<ControlWord End>
+       / Kw<KeyWord End>
+       / Im<('alias' / 'import' / 'require' / 'use') End>
+       / Cn<('true' / 'false' / 'nil') End>
+       / Bu<Builtin End>
+
+# Kernel: the name that a definition gives.
+Definition <- Kw<('defmacrop' / 'defmacro' / 'defguardp' / 'defguard' / 'defdelegate' / 'defp' / 'def') End>
+              Gap !'unquote' Fu<Name>
+
+# "Syntax reference", Reserved words; Kernel.SpecialForms and the macros of Kernel.
+ControlWord <- 'after'
+  / &'c' ('case' / 'catch' / 'cond')
+  / 'else' / 'for' / 'if'
+  / &'r' ('raise' / 'receive' / 'reraise' / 'rescue')
+  / 'throw' / 'try' / 'unless' / 'with'
+
+KeyWord <- 'and'
+  / &'d' ('defdelegate' / 'defexception' / 'defguardp' / 'defguard' / 'defimpl' / 'defmacrop' /
+        'defmacro' / 'defmodule' / 'defoverridable' / 'defprotocol' / 'defp' / 'defstruct' /
+        'def' / 'do')
+  / 'end' / 'fn' / 'in' / 'not' / 'or' / 'quote' / 'super' / 'unquote_splicing' / 'unquote' / 'when'
+
+# Kernel.SpecialForms, and the functions and the other macros of Kernel.
+Builtin <- &'_' ('__CALLER__' / '__DIR__' / '__ENV__' / '__MODULE__' / '__STACKTRACE__')
+  / &'a' ('abs' / 'alias!' / 'apply')
+  / &'b' ('binary_part' / 'binary_slice' / 'binding' / 'bit_size' / 'byte_size')
+  / 'ceil'
+  / &'d' ('dbg' / 'destructure' / 'div')
+  / 'elem' / 'exit' / 'floor' / 'function_exported?' / 'get_and_update_in' / 'get_in' / 'hd'
+  / &'i' ('inspect' / 'is_atom' / 'is_binary' / 'is_bitstring' / 'is_boolean' / 'is_exception' /
+        'is_float' / 'is_function' / 'is_integer' / 'is_list' / 'is_map_key' / 'is_map' /
+        'is_nil' / 'is_non_struct_map' / 'is_number' / 'is_pid' / 'is_port' / 'is_reference' /
+        'is_struct' / 'is_tuple')
+  / 'length'
+  / &'m' ('macro_exported?' / 'make_ref' / 'map_size' / 'match?' / 'max' / 'min')
+  / 'node'
+  / &'p' ('pop_in' / 'put_elem' / 'put_in')
+  / 'rem' / 'round'
+  / &'s' ('self' / 'send' / 'spawn_link' / 'spawn_monitor' / 'spawn' / 'struct!' / 'struct')
+  / &'t' ('tap' / 'then' / 'tl' / 'to_charlist' / 'to_string' / 'to_timeout' / 'trunc' /
+        'tuple_size')
+  / 'update_in' / 'var!'
+
+# A name after a dot is never a reserved word; it is a call before "(".
+Member <- Op<'.'> (Fu<Name> &'(' / Name)?
+
+# "Operators reference".
+Operator <- '<<<' / '<<~' / '<~>' / '<<' / '<>' / '<~' / '<=' / '<-' / '<'
+          / '>>>' / '>>' / '>=' / '>'
+          / '===' / '==' / '=~' / '=>' / '='
+          / '!==' / '!=' / '!'
+          / '&&&' / '&&' / '&'
+          / '|||' / '||' / '|>' / '|'
+          / '~>>' / '~>'
+          / '+++' / '++' / '+'
+          / '---' / '--' / '->' / '-'
+          / '...' / '..//' / '..'
+          / '**' / '*' / '//' / '/' / '::' / '\\\\' / '^' / '@' / '%'
+
+# "Syntax reference", Numbers, with the bases of
+# https://elixir.hexdocs.pm/basic-types.html, "Basic arithmetic".
+Number <- Bn<'0' ('x' [0-9A-Fa-f_]+ / 'b' [01_]+ / 'o' [0-7_]+)>
+        / Fl<Digits '.' Digits ([eE] [+\-]? Digits)?>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+
+# "Syntax reference", Atoms: the operators are atoms too.
+Atom <- Cn<':' (&["'] Quoted / [A-Za-z_\u{80}-\u{10FFFF}] (IdPart / '@')* [?!]?)>
+      / Op<'::'>
+      / Cn<':' ('%{}' / '{}' / Operator / '.')>
+Quoted <- '"' ('\\' . / !["\\] .)* '"'? / '\'' ('\\' . / !['\\] .)* '\''?
+
+# "Syntax reference", Strings and Charlists; "Sigils", Interpolation and escaping.
+Text <- St<'"""'> Part<St<Raw<'"""'>>, '"""'> St<'"""'>?
+      / St<'\'\'\''> Part<St<Raw<'\'\'\''>>, '\'\'\''> St<'\'\'\''>?
+      / St<'"'> Part<St<Raw<'"'>>, '"'> St<'"'>?
+      / St<'\''> Part<St<Raw<'\''>>, '\''> St<'\''>?
+Raw<close> :: ()
+Raw<close> <- (![\\] !'#{' !close .)+
+Part<text, close> :: ()
+Part<text, close> <- (text / Sc<Escape> / Interpolation)*
+Escape <- '\\' ('x' Hex Hex? / 'u{' Hex+ '}' / 'u' Hex Hex Hex Hex / .)?
+Hex <- [0-9A-Fa-f]
+
+Interpolation <- Ss<'#{'> Inner* Ss<'}'>?
+Inner <- '{' Inner* '}'? / !'}' Tok
+
+# "Sigils": the eight delimiters and the two of the heredocs. A name in lower
+# case has escapes and interpolation, and one in upper case has neither. ~r is
+# a regular expression.
+Sigil <- &('~' [A-Za-z]) ( &'~r' Pattern / &('~' [a-z]) Cooked / Vs<Plain> )
+
+Modifiers <- [A-Za-z0-9]*
+Cooked <- CookedIn<'"""', '"""'> / CookedIn<'\'\'\'', '\'\'\''> / CookedIn<'"', '"'> / CookedIn<'\'', '\''>
+        / CookedIn<'/', '/'> / CookedIn<'|', '|'> / CookedIn<'(', ')'> / CookedIn<'[', ']'>
+        / CookedIn<'{', '}'> / CookedIn<'<', '>'> / Op<'~'>
+CookedIn<open, close> :: ()
+CookedIn<open, close> <- St<'~' [a-z] open> Part<St<Raw<close>>, close> St<close Modifiers>?
+
+Pattern <- PatternIn<'"""', '"""'> / PatternIn<'\'\'\'', '\'\'\''>
+         / PatternIn<'"', '"'> / PatternIn<'\'', '\''>
+         / PatternIn<'/', '/'> / PatternIn<'|', '|'> / PatternIn<'(', ')'> / PatternIn<'[', ']'>
+         / PatternIn<'{', '}'> / PatternIn<'<', '>'> / Op<'~'>
+PatternIn<open, close> :: ()
+PatternIn<open, close> <- Ss<'~r' open> (Ss<('\\' .? / Raw<close>)+> / Interpolation)* Ss<close Modifiers>?
+
+Plain <- PlainIn<'"""', '"""'> / PlainIn<'\'\'\'', '\'\'\''> / PlainIn<'"', '"'> / PlainIn<'\'', '\''>
+       / PlainIn<'/', '/'> / PlainIn<'|', '|'> / PlainIn<'(', ')'> / PlainIn<'[', ']'>
+       / PlainIn<'{', '}'> / PlainIn<'<', '>'>
+PlainIn<open, close> :: ()
+PlainIn<open, close> <- '~' [A-Z] [A-Z0-9]* open ('\\' . / !close .)* (close Modifiers)?
+
+# "Syntax reference", Module attributes; Module, "Module attributes": the
+# texts of the attributes for documentation.
+Attribute <- At<'@' ('moduledoc' / 'typedoc' / 'doc') End> Gap Documented
+           / At<'@' Name>
+Documented <- Do<'~S"""' (!'"""' .)* '"""'?>
+            / Do<'"""'> Part<Do<Raw<'"""'>>, '"""'> Do<'"""'>?
+            / Do<'"'> Part<Do<Raw<'"'>>, '"'> Do<'"'>?
