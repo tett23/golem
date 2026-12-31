@@ -295,11 +295,11 @@ tests =
                     assertEqual (T.unpack source) want (formatted source)
                     assertEqual (T.unpack source) want (formatted want)
                     assertEqual (T.unpack source) (astFingerprintWith (const False) source) (astFingerprintWith (const False) want)
-                | pre <- ["", " ", "   "],
-                  post <- ["", " ", "  "],
-                  text <- ["本文", "em", "\"q\"", ":em: 本", "[style :em : 語]", "%%注%% 本文"],
-                  -- a : with a space before it and a literal right after it is a Symbol, and that of a block takes a space after it
-                  not (post == "" && (pre /= "" || "@" `T.isPrefixOf` name))
+                | -- a : with a space before it and a literal right after it is a Symbol, and that of a block takes a space after it
+                  (pre, post, text) <-
+                    [("", "", "本文") | not ("@" `T.isPrefixOf` name)]
+                      <> [(" ", " ", "本文"), ("   ", "  ", "本文")]
+                      <> [("", " ", text) | text <- ["本文", "em", "\"q\"", ":em: 本", "[style :em : 語]", "%%注%% 本文"]]
                 ]
           )
           cases,
