@@ -13023,6 +13023,14 @@ LSP は、ファイルとフォルダの改名前にクライアントが送る 
 編集がなければ `null` を返し、LSP はディスクを変更しない。
 原稿の import、画像、表、コードのファイル引数、Emet のファイル引数、manifest の章とファイル欄、書体のパスを対象にする。
 `.emet` の `import golem_host` はファイルを指さないので、書き換えない（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+
+`.emet` の `import "パス"` は、改名の後も同じファイルを指すように、`import` を書いたファイルから数えて書き換える（[root ADR 0890](adr/0890-resolve-emet-imports-from-the-importing-file.md)）。
+取り込まれるファイルを移したときは、それを指すパスを直し、`import` を書いたファイルを移したときは、そのファイルの中のパスを直す。
+互いに取り込むファイルをフォルダごと移したときのように、書いてあるパスのままで同じファイルを指す `import` は書き換えない。
+新しいパスは最も短い相対パスとし、`./` で始まるパスは `./` を付けたままにする。
+次の節の `golem/planFileMove` と `golem/planMovedReferences` も、`.emet` の `import` を同じ決まりで書き換える。
+どのプロジェクトにも属さない `.emet` では、`import` はワークスペースの中のファイルを指せる。
+
 Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列とワークスペースの Markdown シートの Wiki リンクも対象にする。
 クライアントから `workspace/didRenameFiles` が届いた後は、旧パスの索引を捨ててプロジェクトを読み直す。
 
@@ -14683,7 +14691,7 @@ Emet の言語としての性質は次のとおりである。
 - 型は静的に検査する。組み込みの型は `Nat`、`Int`、`Rat`、`Bool`、`Char`、`String`、`Symbol`、`Unit`、`List a`、`Maybe a`、組である。数は自然数から整数へ、整数から有理数へ暗に広がる。自然数どうしの引き算の結果は `Int` である。
 - 分岐はパターンマッチ、ガード、`case`、三項演算子 `条件 ? 値 : 値` で書き、繰り返しは再帰で書く。`if` は使えない予約語である。パターンマッチは網羅していなければならない。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。`.gm` に返す値の延べの大きさ（共有をほどいた大きさ）も、その呼び出しの手数の上限と比べ、超えれば E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
-- `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。パスは、`import` を書いたファイルからの相対パスである。
+- `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。パスは、`import` を書いたファイルのあるディレクトリからの相対パスである（[root ADR 0890](adr/0890-resolve-emet-imports-from-the-importing-file.md)）。
 - Golem のライブラリのモジュール（`inline`、`block`、`layout`、`pdf`、`file`、`setting`）の関数は、どのファイルからも、取り込みの行なしで `inline::text` のように `モジュール::関数` の形で呼べる。型と構築子（`Inlines`、`Text`、`Paragraph` など）は、修飾なしで書く。
 - `import golem_host` は、ホストのエフェクト（`GolemFile`、`GolemSetting`、`GolemCommand`、`GolemInline`）の名前を見せる。どれかをシグネチャに書くファイルに要り、無ければ `emet/E04002` になる。
 - Golem のライブラリの型と構築子の名前（`Block`、`Dot` など）は、利用者の型と構築子の名前に使えない（`emet/E03012`）。

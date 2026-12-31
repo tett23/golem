@@ -1,9 +1,9 @@
 -- SYNTAX TEST "source.emet" "the shared sample of the editor grammars (docs/adr/0170)"
 -- A sample of the elements of the table of docs/adr/0170, for both grammars.
 --<-- comment.line.double-dash.emet
-import "fn/lib.emet"
+import "lib.emet"
 --<------ keyword.control.emet
---     ^^^^^^^^^^^^^ string.quoted.double.emet
+--     ^^^^^^^^^^ string.quoted.double.emet
 import Golem.Inline
 --<------ keyword.control.emet
 --     ^^^^^^^^^^^^ entity.name.namespace.emet
