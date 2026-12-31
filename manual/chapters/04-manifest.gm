@@ -233,7 +233,7 @@ HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文
 edge = "line width=1pt"
 ```
 
-[code: \\foreach] の中で [code: \\clip] を使うときは、一回ごとに [code: \\begin\{scope\}] と [code: \\end\{scope\}] で囲みます。
+[code: \\foreach] の中の [code: \\clip] は、[code: \\begin\{scope\}] と [code: \\end\{scope\}] で一回ごとに囲みます。
 囲まないと、G08823 のエラーになります。
 
 @label metadata
