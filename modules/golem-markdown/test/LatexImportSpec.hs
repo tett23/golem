@@ -1,25 +1,31 @@
+-- the fuzzing imports each input twice, which these would make one import
+{-# OPTIONS_GHC -fno-cse -fno-full-laziness #-}
+
 {- | golem import latex on the commands of theses (root ADR 0835): the
 inputs of the table of the ADR, the 19 examples of the research note, and
 the fuzzing. The fuzzing of a pull request draws 500 inputs of each kind from
 a fixed seed; LATEX_FUZZ_SEED and LATEX_FUZZ_TESTS change both, and
-LATEX_FUZZ_INPUT names a file that has each input before it is converted, for
-an input that ends the process (scripts/ci/latex-fuzz.sh).
+LATEX_FUZZ_INPUT names a folder whose folder input has the files of each input
+before it is converted, for an input that ends the process, and whose folder
+failed has those of the last that did not pass, which is the smallest that was
+found (scripts/ci/latex-fuzz.sh).
 -}
 module LatexImportSpec (Fuzzing, fuzzingFromEnvironment, latexImportTests) where
 
 import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
 import Control.DeepSeq (force)
 import Control.Exception (SomeException, evaluate, try)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Data.Bits (xor)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Functor.Identity (runIdentity)
-import Data.List (sortOn)
+import Data.List (maximumBy, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Ord (comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, decodeUtf8Lenient, encodeUtf8)
@@ -39,7 +45,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (HedgehogReplay (..), testProperty)
 
--- | The seed, the number of inputs of each kind, and the file of the input.
+-- | The seed, the number of inputs of each kind, and the folder for the files of an input.
 data Fuzzing = Fuzzing Word64 Int (Maybe FilePath)
 
 fuzzingFromEnvironment :: IO Fuzzing
@@ -86,7 +92,10 @@ stopsAt limit r = do
 
 -- | Every byte of the input has one treatment (root ADR 0835 I1).
 partitioned :: ByteString -> LatexImport -> Bool
-partitioned bytes r = go 0 (liTreatments r)
+partitioned bytes = tiled bytes . concat . take 1 . liTreatments
+
+tiled :: ByteString -> [(ByteSpan, Treatment)] -> Bool
+tiled bytes = go 0
   where
     go at = \case
       [] -> at == BS.length bytes
@@ -94,7 +103,7 @@ partitioned bytes r = go 0 (liTreatments r)
 
 -- | The treatment of the first place of a text in an input.
 treatmentOf :: Text -> Text -> [Treatment]
-treatmentOf needle src = [t | (ByteSpan s e, t) <- liTreatments (importText src), s <= at, at < e]
+treatmentOf needle src = [t | (ByteSpan s e, t) <- concat (take 1 (liTreatments (importText src))), s <= at, at < e]
   where
     at = BS.length (encodeUtf8 (fst (T.breakOn needle src)))
 
@@ -149,7 +158,7 @@ latexImportTests fuzzing =
     "import latex"
     [ testCase "root ADR 0835 I1: an empty file is an empty source" $ do
         let r = importText ""
-        (liSource r, liWarnings r, liTreatments r) @?= (Just "", [], []),
+        (liSource r, liWarnings r, liTreatments r) @?= (Just "", [], [[]]),
       testCase "root ADR 0835 I1: a call with and without its optional argument is expanded" $ do
         let define = "\\newcommand{\\unit}[2][kg]{#2(#1)}\n"
         gm (define <> "\\unit{10}と\\unit[m]{3}。\n") @?= "10(kg)と3(m)。\n"
@@ -300,16 +309,6 @@ latexImportTests fuzzing =
         gm "\\verb|a]b|と\\LaTeX{}と\\LaTeX です。\n" @?= "[code: a\\]b]とLaTeXとLaTeXです。\n"
         gm "甲\\\\乙\\\\\n\n丙\n" @?= "甲\\\n乙\n\n丙\n"
         gm "\\ruby{漢字}{かんじ}\n" @?= "[ruby かんじ: 漢字]\n",
-      testCase "root ADR 0835: percent signs that a dropped command stands between are no comment of Golem" $ do
-        let signs = "\\%\\noindent \\%"
-        gm ("\\chapter{" <> signs <> "}\n\\LaTeX{} 甲乙。\n") @?= "# \\%%\n\nLaTeX 甲乙。\n"
-        gm ("甲" <> signs <> "乙\n") @?= "甲\\%%乙\n"
-        gm ("\\begin{tabular}{l}" <> signs <> "\\end{tabular}\n") @?= "| \\%% |\n|:---|\n"
-        gm ("\\emph{" <> signs <> "}と\\textbf{" <> signs <> "}\n") @?= "[italic: \\%%]と[strong: \\%%]\n"
-        gm ("甲\\footnote{" <> signs <> "}\n") @?= "甲[note fn-1]\n\n@note fn-1\n  \\%%\n"
-        gm ("\\%" <> signs <> "\\noindent \\%\n") @?= "\\%\\%\\%%\n"
-        -- one sign alone, and those of a formula and of code, stay
-        gm "100\\%\\noindent 、$\\%$\\%、\\verb|%%|\n" @?= "100%、[math: \\%]%、[code: \\%%]\n",
       testCase "root ADR 0835: percent signs that a dropped command stands between are no comment of Golem" $ do
         let signs = "\\%\\noindent \\%"
         gm ("\\chapter{" <> signs <> "}\n\\LaTeX{} 甲乙。\n") @?= "# \\%%\n\nLaTeX 甲乙。\n"
@@ -546,10 +545,10 @@ latexImportTests fuzzing =
         annotate (T.unpack out)
         length (dedupe names) === length labels
         Hedgehog.assert (all (\n -> not (T.null n) && T.all (\c -> isAsciiLower c || isDigit c || c `elem` ("-_" :: String)) n) names),
-      fuzz fuzzing 1 "manuscripts of the range" (encodeUtf8 <$> genManuscript),
+      fuzz fuzzing 1 "manuscripts of the range" genManuscripts,
       fuzz fuzzing 2 "broken manuscripts" genBroken,
-      fuzz fuzzing 3 "definitions that call themselves and one another" (encodeUtf8 <$> genCalls),
-      fuzz fuzzing 4 "bytes" (Gen.choice [Gen.bytes (Range.linear 0 2000), BS.concat <$> Gen.list (Range.linear 0 400) (Gen.choice [encodeUtf8 <$> Gen.element pieces, Gen.bytes (Range.linear 0 3)])])
+      fuzz fuzzing 3 "definitions that call themselves and one another" genCalls,
+      fuzz fuzzing 4 "bytes" genBytes
     ]
 
 dedupe :: (Ord a) => [a] -> [a]
@@ -557,71 +556,321 @@ dedupe = Map.keys . Map.fromList . map (,())
 
 -- ------------------------------------------------------------ the fuzzing
 
-{- | One property for each kind of input: the import neither throws nor takes
-10 seconds, gives the same twice (I5), reads back without an error of the
-syntax, gives each byte one treatment (I1), and has each marker of the input
-in the source or in a warning, whatever the import says of itself.
+{- | A folder made at random: the input, main.tex, and the files that it may
+read, each of which is always there, so that LATEX_FUZZ_INPUT keeps nothing of
+the folder before.
 -}
-fuzz :: Fuzzing -> Word64 -> String -> Gen ByteString -> TestTree
-fuzz (Fuzzing seed tests file) kind name gen =
+type Folder = Map FilePath ByteString
+
+mainFile :: FilePath
+mainFile = "main.tex"
+
+-- | The files that go on with the text of the input, and the classes and packages, which have definitions alone.
+textFiles, styleFiles :: [FilePath]
+textFiles = ["a.tex", "b.tex"]
+styleFiles = ["lab.cls", "lab.sty", "sub.sty"]
+
+{- | One property for each kind of folder. The import neither throws nor takes
+10 seconds, gives the same twice (I5), reads back without an error of the
+syntax, and gives each byte of the text one treatment (I1). The last check
+does not ask the import what it did: 'lost' finds in the source and the
+warnings alone what the folder had.
+-}
+fuzz :: Fuzzing -> Word64 -> String -> Gen Folder -> TestTree
+fuzz (Fuzzing seed tests folder) kind name gen =
   localOption (HedgehogReplay (Just (SkipNothing, Seed.from (seed `xor` (kind * 0x9E3779B97F4A7C15))))) $
     testProperty ("root ADR 0835 I1, I2, I5: fuzzing, " <> name) . withTests (fromIntegral tests) . property $ do
-      drawn <- forAll (BS.take 18000 <$> gen)
-      places <- forAll (Gen.list (Range.linear 0 12) (Gen.double (Range.constant 0 1)))
-      let (bytes, markers) = withMarkers places drawn
-      annotateShow bytes
-      evalIO (forM_ file (`BS.writeFile` bytes))
-      result <- evalIO (try (timeout 10000000 (evaluate (force (summary bytes)))))
-      case result of
-        Left e -> annotate (show (e :: SomeException)) >> failure
-        Right Nothing -> annotate "over 10 seconds" >> failure
-        Right (Just (source, said, whole)) -> do
-          when (not (null said) || source /= "") $ annotate (T.unpack (T.unlines (source : said)))
-          let r = importWith fuzzFiles bytes
-          (liSource r, liDiagnostics r) === (liSource (importWith fuzzFiles bytes), liDiagnostics (importWith fuzzFiles bytes))
-          case liSource r of
-            Nothing -> Hedgehog.assert (codes r `elem` [["G10001"], ["G10108"]])
-            Just _ -> do
-              Hedgehog.assert whole
-              let (_, _, ds) = parseAst (FileId 0) source
-              map diagMessage ds === []
-              [m | m <- markers, not (any (m `T.isInfixOf`) (source : said))] === []
-  where
-    summary bytes =
-      let r = importWith fuzzFiles bytes
-       in (maybe "" decodeUtf8 (liSource r), map cwReason (liWarnings r) <> concat [ltName t : ltRemarks t | t <- liTheorems r, ltUsed t], partitioned bytes r)
+      drawn <- forAll (light . Map.mapWithKey (\path -> BS.take (if path == mainFile then 11000 else 1300)) <$> gen)
+      plants <- forAll genPlants
+      let planted = plant plants drawn
+          files = fmap plantedBytes planted
+          answers = Map.map LatexFile (Map.insert "self.tex" "\\input{self}" (Map.delete mainFile files))
+          -- a function, so that a second import is made
+          run () = importWith answers (files Map.! mainFile)
+          output r = (maybe "" decodeUtf8 (liSource r), map cwReason (liWarnings r) <> concat [ltName t : ltRemarks t | t <- liTheorems r, ltUsed t], everyByte r)
+          keep to = evalIO (forM_ folder (\at -> forM_ (Map.toList files) (\(path, bytes) -> BS.writeFile (at <> "/" <> to <> "/" <> path) bytes)))
+      forM_ (Map.toList files) $ \(path, bytes) -> annotate (path <> ": " <> show bytes)
+      Hedgehog.assert (sum (BS.length <$> files) <= 20000)
+      keep "input"
+      result <- evalIO (try (timeout 10000000 (evaluate (let r = run () in force (output r) `seq` r))))
+      let problems = case result of
+            Left e -> [show (e :: SomeException)]
+            Right Nothing -> ["over 10 seconds"]
+            Right (Just r) ->
+              let (source, said, whole) = output r
+                  again = run ()
+                  (_, _, ds) = parseAst (FileId 0) source
+               in ["another import gives another result" | (liSource r, liDiagnostics r) /= (liSource again, liDiagnostics again)]
+                    <> if isJust (liSource r)
+                      then ["a byte without one treatment: " <> show (liTreatments r) | not whole] <> map (T.unpack . diagMessage) ds <> [path <> " has lost " <> show trace | (path, trace) <- lost planted source said]
+                      else ["stopped with " <> show (codes r) | codes r `notElem` [["G10001"], ["G10108"]]]
+      classify "converted" (either (const False) (maybe False (isJust . liSource)) result)
+      unless (null problems) $ do
+        keep "failed"
+        forM_ result . mapM_ $ \r -> let (source, said, _) = output r in annotate (T.unpack (T.unlines (source : said)))
+      problems === []
 
--- | The files that the made manuscripts read.
-fuzzFiles :: Map FilePath LatexFile
-fuzzFiles = texFiles [("a.tex", "甲\\x{乙}\n"), ("b.tex", "\\begin{itemize}\\item 甲\n"), ("lab.sty", "\\newcommand{\\lab}[1]{\\emph{#1}}\\def\\boss#1{\\gdef\\@boss{#1}}\n"), ("self.tex", "\\input{self}")]
-
-{- | The input with a marker, a text that is nowhere else, at each of the
-places, and the markers that are not in a comment of TeX. A marker has no
-character of the name of a command, and is not put where TeX reads the next
-character by itself.
+{- | Every byte of the input has one treatment, and every byte of a file has as
+many as the text reads the file, which is once for most (root ADR 0835 I1).
 -}
-withMarkers :: [Double] -> ByteString -> (ByteString, [Text])
-withMarkers places bytes
-  | T.any (== '\xFFFD') text = (bytes, [])
-  | otherwise = (encodeUtf8 (T.concat (concat [[before, m] | (before, m) <- pieces'] <> [end])), [m | ((_, m), at) <- zip pieces' ats, not (commented (T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.take at text)))])
+everyByte :: LatexImport -> Bool
+everyByte r = and (zipWith covered (map snd (liFiles r)) (liTreatments r)) && all ((`partitioned` r) . snd) (take 1 (liFiles r))
   where
-    text = decodeUtf8Lenient bytes
-    ats = Map.keys (Map.fromList [(k, ()) | p <- places, let k = min (T.length text) (floor (p * fromIntegral (T.length text + 1))), free (T.take k text)])
-    marker k = "＜" <> T.map (\d -> toEnum (fromEnum d + 0xFEE0)) (T.pack (show k)) <> "＞"
-    pieces' = [(T.take (at - from) (T.drop from text), marker k) | (k, from, at) <- zip3 [1 :: Int ..] (0 : ats) ats]
-    end = T.drop (if null ats then 0 else last ats) text
-    free before = even (T.length (T.takeWhileEnd (== '\\') before)) && not (any (`T.isSuffixOf` before) ["\\verb", "\\verb*", "\r"])
-    commented line = case T.breakOnEnd "%" line of
-      ("", _) -> False
-      (upTo, _) -> even (T.length (T.takeWhileEnd (== '\\') (T.dropEnd 1 upTo))) || commented (T.dropEnd 1 upTo)
+    covered bytes spans =
+      all (\(ByteSpan s e, _) -> e > s) spans
+        && case Map.toList (Map.filter (/= 0) (Map.fromListWith (+) (concat [[(s, 1 :: Int), (e, -1)] | (ByteSpan s e, _) <- spans]))) of
+          [] -> True
+          [(from, n), (to, m)] -> from == 0 && to == BS.length bytes && n == negate m
+          _ -> False
 
--- | A manuscript whose groups and environments end.
+{- | The folder with its largest file cut to half until no definition can write
+more than 100,000 bytes: the longest group of the folder, which may be its
+text, by the number of the calls of its name.
+
+Root ADR 0879 has measured the shape: a macro of 9 KB of @\\q@ takes 3.57
+seconds and 860 MB for 20 calls, and 2,080 MB for 29, far below the limit of
+the expansions. That is known and stays, and would be found night after night.
+Only that product is bounded: definitions that call one another, a long text
+called ten times and a short one called often are still made, and what is
+slow or large of them fails.
+-}
+light :: Folder -> Folder
+light files
+  | maximum (0 : [longest * calls name | name <- defined]) <= 100000 = files
+  | otherwise = light (Map.adjust (\bytes -> BS.take (BS.length bytes `div` 2) bytes) largest files)
+  where
+    texts = map decodeUtf8Lenient (Map.elems files)
+    (largest, _) = maximumBy (comparing (BS.length . snd)) (Map.toList files)
+    following needle = concatMap (drop 1 . T.splitOn needle) texts
+    defined = dedupe (filter (not . T.null) [T.takeWhile (`notElem` ("\\{}[#% \r\n" :: String)) t | definer <- ["\\newcommand", "\\renewcommand", "\\providecommand", "\\providecommand*", "\\def", "\\newenvironment"], opening <- ["{\\", "\\", "{"], t <- following (definer <> opening)])
+    calls name = sum [length (following (opening <> name)) | opening <- ["\\", "\\begin{"]]
+    longest = maximum (0 : map group texts)
+    -- the bytes of the longest group of a text, one that does not end going on to the end of the text
+    group t = go 0 [] (0 :: Int) (BS.unpack (encodeUtf8 t))
+    go best starts at = \case
+      0x7B : rest -> go best (at : starts) (at + 1) rest
+      0x7D : rest | start : outer <- starts -> go (max best (at - start)) outer (at + 1) rest
+      _ : rest -> go best starts (at + 1) rest
+      [] -> maximum (best : [at - start | start <- starts])
+
+-- | What is put in a made folder, at places from 0 to 1 of its files.
+data Plants = Plants
+  { plantWords :: ![(FilePath, Double)],
+    -- | the definitions of the probes, by their forms
+    plantProbes :: ![(FilePath, Double, Int)],
+    plantCalls :: ![(FilePath, Double, Int)],
+    -- | the commands that read the files: the file they are in, the file they read, and their form
+    plantLinks :: ![(FilePath, Double, FilePath, Int)],
+    -- | the package that each class and package reads first
+    plantStyles :: ![(FilePath, FilePath)]
+  }
+  deriving stock (Show)
+
+genPlants :: Gen Plants
+genPlants = do
+  let place = Gen.double (Range.constant 0 1)
+      text = Gen.frequency [(3, pure mainFile), (2, Gen.element textFiles)]
+  marks <- Gen.list (Range.linear 0 12) ((,) <$> text <*> place)
+  probes <- Gen.list (Range.linear 0 6) ((,,) <$> Gen.frequency [(3, Gen.element styleFiles), (1, text)] <*> Gen.choice [pure 0, place] <*> Gen.int (Range.constant 0 (length probeForms - 1)))
+  calls <- if null probes then pure [] else Gen.list (Range.linear 0 10) ((,,) <$> text <*> place <*> Gen.int (Range.constant 0 (length probes - 1)))
+  let link from to = (from,,to,) <$> Gen.choice [pure 0, place] <*> Gen.int (Range.constant 0 3)
+  links <- sequence [link mainFile "a.tex", Gen.element [mainFile, "a.tex"] >>= (`link` "b.tex"), Gen.element (mainFile : textFiles) >>= (`link` "lab.sty"), link mainFile "lab.cls"]
+  styles <- Gen.subsequence [("lab.sty", "sub.sty"), ("lab.cls", "lab.sty"), ("sub.sty", "lab.cls")]
+  chosen <- Gen.subsequence links
+  pure (Plants marks probes calls chosen styles)
+
+{- | A definition with a marker in it that a class, a package or the text has,
+and a call of it with a marker of its own. The call is seen in the source or
+the warnings as it was written, or by what the definition makes of it: the
+markers of both, one after the other. So a call that is gone is found though
+what was in it stays, and whatever the import says of itself.
+-}
+data Probe = Probe {probeDefinition :: Text, probeCall :: Text -> Text, probeResult :: Text -> [[Text]]}
+
+probeForms :: [Text -> Text -> Probe]
+probeForms =
+  [ \n m -> Probe ("\\newcommand{\\" <> n <> "}[1]{" <> m <> "#1}") (call n) (\c -> [[m <> c]]),
+    \n m -> Probe ("\\newcommand{\\" <> n <> "}[1]{\\emph{" <> m <> "#1}乙}") (call n) (\c -> [[m <> c]]),
+    \n m -> Probe ("\\renewcommand\\" <> n <> "[2][既定]{" <> m <> "#2}") (call n) (\c -> [[m <> c]]),
+    \n m -> Probe ("\\providecommand*{\\" <> n <> "}[1]{" <> m <> "#1}") (call n) (\c -> [[m <> c]]),
+    \n m -> Probe ("\\long\\def\\" <> n <> "#1{" <> m <> "#1}") (call n) (\c -> [[m <> c]]),
+    \n _ -> Probe ("\\def\\" <> n <> "#1{\\gdef\\" <> n <> "value{#1}}") (call n) (\c -> [["`\\" <> n <> "` の値は 「" <> c <> "」"]]),
+    \n m -> Probe ("\\newcommand{\\" <> n <> "}[1]{\\hbox{" <> m <> "#1}}") (call n) (const []),
+    \n m -> Probe ("\\def\\" <> n <> "#1{\\ifdraft " <> m <> "\\else #1\\fi}") (call n) (const []),
+    \n m -> Probe ("\\newenvironment{" <> n <> "}{" <> m <> "}{" <> m <> "}") (environment n) (\c -> [[m <> c <> m]]),
+    \n m -> Probe ("\\newtheorem{" <> n <> "}{" <> m <> "}[section]") (environment n) (const [["@style " <> n <> "\n", m]])
+  ]
+  where
+    call n c = "\\" <> n <> "{" <> c <> "}"
+    environment n c = "\\begin{" <> n <> "}" <> c <> "\\end{" <> n <> "}"
+
+{- | What the source or the warnings must have of a file when the file is read:
+all the texts of one of the lists.
+-}
+data Trace
+  = Trace ![[Text]]
+  | -- | a command that reads a file, what there is of it when it is there as it was written, and the file
+    ReadsFile ![[Text]] !FilePath
+  deriving stock (Eq, Show)
+
+data Planted = Planted {plantedBytes :: !ByteString, plantedTraces :: ![Trace]}
+
+{- | The folder with its plants, and the traces of those that are not in a
+comment of TeX. A file that is not UTF-8 stays as it is. A marker has no
+character of the name of a command, and nothing is put where TeX reads the next
+character by itself.
+
+Every class and package starts with a command that nothing defines, and with
+the package it reads: whatever follows, the import reads both, and names the
+command in a warning. It names those that the generators put on lines of their
+own too ('unreadCommand').
+-}
+plant :: Plants -> Folder -> Map FilePath Planted
+plant plants = Map.mapWithKey file
+  where
+    file path bytes
+      | T.any (== '\xFFFD') text = Planted bytes [Trace [[quoted, "読みませんでした"]] | isStyle]
+      | otherwise = Planted (encodeUtf8 (T.concat (start : inserted 0 sites))) (startTraces <> [Trace [["`" <> c <> "`"]] | isStyle, c <- T.lines text, unreadCommand c] <> [trace | (at, _, Just trace) <- sites, not (commented (T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.take at text)))])
+      where
+        text = decodeUtf8Lenient bytes
+        isStyle = path `elem` styleFiles
+        quoted = "`" <> T.dropEnd 4 (T.pack path) <> "`"
+        first = "\\zq" <> T.filter isAsciiLower (T.pack path)
+        nexts = [to | isStyle, (from, to) <- plantStyles plants, from == path]
+        start = if isStyle then T.unlines (first : [loader (if ".cls" `T.isSuffixOf` T.pack to then "\\LoadClass" else "\\RequirePackage") to | to <- nexts]) else ""
+        startTraces = if isStyle then Trace [["`" <> first <> "`"]] : map (ReadsFile []) nexts else []
+        inserted from = \case
+          (at, piece, _) : rest -> T.take (at - from) (T.drop from text) : piece : inserted at rest
+          [] -> [T.drop from text]
+        -- what is put in, the marker of each being the number of its own
+        sites =
+          sortOn (\(at, _, _) -> at) . concat $
+            [ [(at, m, Just (Trace [[m]])) | (n, (p, place)) <- zip [1 :: Int ..] (plantWords plants), p == path, let m = marker (1000 + n), at <- free place],
+              [(at, probeDefinition (probe k), Nothing) | (k, (p, place, _)) <- zip [0 ..] (plantProbes plants), p == path, at <- whole place],
+              [(at, c, Just (Trace ([c] : inColumns c m : probeResult (probe k) m))) | (n, (p, place, k)) <- zip [1 :: Int ..] (plantCalls plants), p == path, let m = marker (2000 + n), let c = probeCall (probe k) m, at <- whole place],
+              [(at, l, Just (ReadsFile (asWritten l) to)) | (p, place, to, form) <- plantLinks plants, p == path, let l = link form to, at <- whole place]
+            ]
+        -- the columns of a tabular are left out with a warning that has each command, group and word by itself
+        inColumns c m = let (before, rest) = T.breakOn m c in ["`" <> piece <> "`" | piece <- [before, m, T.drop (T.length m) rest]]
+        free place = [at | let at = min (T.length text) (floor (place * fromIntegral (T.length text + 1))), let before = T.take at text, even (T.length (T.takeWhileEnd (== '\\') before)), not (any (`T.isSuffixOf` before) ["\\verb", "\\verb*", "\r"])]
+        whole place = [at | at <- free place, let before = T.take at text, not (awaitsName before || "\\z" `T.isPrefixOf` T.takeWhileEnd (/= '\n') before)]
+
+    probe k = let (_, _, form) = plantProbes plants !! k in (probeForms !! form) ("zp" <> T.singleton (toEnum (fromEnum 'a' + k))) (marker (3000 + k))
+    marker n = "＜" <> T.map (\d -> toEnum (fromEnum d + 0xFEE0)) (T.pack (show n)) <> "＞"
+    loader command to = command <> "{" <> T.dropEnd 4 (T.pack to) <> "}"
+    link form to
+      | to == "lab.cls" = loader (if even form then "\\documentclass" else "\\LoadClass") to
+      | to `elem` styleFiles = loader (if even form then "\\usepackage" else "\\RequirePackage") to
+      | otherwise = let name = T.dropEnd 4 (T.pack to) in ["\\input{./" <> name <> "}", "\\include{" <> name <> "}", "\\input{" <> name <> ".tex}", "\\input ./" <> name <> " "] !! form
+    -- a name without braces is not in the mark of its command, but after it
+    asWritten l = [T.strip l] : [["[unconverted \"\\input\"", T.strip (T.drop 6 l)] | "\\input " `T.isPrefixOf` l]
+    commented line = withoutComment line /= line
+
+-- | A line up to its comment.
+withoutComment :: Text -> Text
+withoutComment line = case T.breakOn "%" line of
+  (before, rest)
+    | T.null rest || even (T.length (T.takeWhileEnd (== '\\') before)) -> before
+    | otherwise -> before <> "%" <> withoutComment (T.drop 1 rest)
+
+{- | Whether a command that defines another stands at the end of a text, and
+would take the name of a command put there for that of its own.
+-}
+awaitsName :: Text -> Bool
+awaitsName before = case lastName (trimmed before) of
+  Just (name, rest) -> name `elem` definers || maybe False ((== "let") . fst) (lastName (trimmed rest))
+  Nothing -> False
+  where
+    definers = ["newcommand", "renewcommand", "providecommand", "DeclareRobustCommand", "def", "gdef", "edef", "xdef", "let", "newif"]
+    -- the text without the comments before its last line, and without what can stand between the two names
+    trimmed = T.dropWhileEnd (\c -> isSpace c || c `elem` ("{*=" :: String)) . withoutComments
+    withoutComments t = let (line, earlier) = (T.takeWhileEnd (`notElem` ("\r\n" :: String)) t, T.dropEnd (T.length line) t) in T.concat (map withoutComment (T.split (`elem` ("\r\n" :: String)) earlier)) <> line
+    lastName t = case T.takeWhileEnd (\c -> isAsciiLower c || isAsciiUpper c || c == '@') t of
+      "" -> Nothing
+      name -> (name,) <$> (T.stripSuffix "\\" =<< T.stripSuffix name t)
+
+-- | A line of a class or a package with nothing but a command of the generators that nothing defines.
+unreadCommand :: Text -> Bool
+unreadCommand line = maybe False (\n -> not (T.null n) && T.all isAsciiLower n) (T.stripPrefix "\\zu" line)
+
+{- | The traces that neither the source nor a warning has. Those of the input
+must be there. Those of another file must be there when a command that reads it
+is, unless the command itself is there as it was written.
+
+The marks escape what they show, so nothing here looks at the backslashes.
+-}
+lost :: Map FilePath Planted -> Text -> [Text] -> [(FilePath, Trace)]
+lost planted source said = go [] [mainFile]
+  where
+    shown = map plain (source : said)
+    plain = T.filter (/= '\\')
+    has t = any (plain t `T.isInfixOf`) shown
+    go seen = \case
+      [] -> []
+      path : rest
+        | path `elem` seen -> go seen rest
+        | otherwise ->
+            let traces = maybe [] plantedTraces (Map.lookup path planted)
+             in [(path, t) | t@(Trace ways) <- traces, not (any (all has) ways)] <> go (path : seen) (rest <> [to | ReadsFile written to <- traces, not (any (all has) written)])
+
+folderOf :: Gen Text -> Gen Text -> Gen Text -> Gen Folder
+folderOf input text style = Map.map encodeUtf8 . Map.fromList <$> sequence (((mainFile,) <$> input) : [(path,) <$> text | path <- textFiles] <> [(path,) <$> style | path <- styleFiles])
+
+-- | A manuscript whose groups and environments end, with a template beside it.
+genManuscripts :: Gen Folder
+genManuscripts = folderOf genManuscript (Gen.choice [genManuscriptBody, (<>) . T.unlines <$> Gen.subsequence templateLines <*> genManuscriptBody]) genStyle
+
+templateLines :: [Text]
+templateLines = ["\\newcommand{\\x}[1]{甲#1乙}", "\\newcommand{\\y}[2][既定]{\\emph{#1}#2}", "\\newenvironment{z}{\\begin{center}}{\\end{center}}", "\\newtheorem{lemma}{補題}", "\\makeatletter\\def\\who#1{\\gdef\\@who{#1}}\\makeatother", "\\usepackage{lab}", "\\newcommand{\\bad}[1]{\\hbox{#1}}", "\\title{題}", "\\setlength{\\parindent}{1zw}"]
+
 genManuscript :: Gen Text
 genManuscript = do
-  definitions <- Gen.subsequence ["\\newcommand{\\x}[1]{甲#1乙}", "\\newcommand{\\y}[2][既定]{\\emph{#1}#2}", "\\newenvironment{z}{\\begin{center}}{\\end{center}}", "\\newtheorem{lemma}{補題}", "\\makeatletter\\def\\who#1{\\gdef\\@who{#1}}\\makeatother", "\\usepackage{lab}", "\\newcommand{\\bad}[1]{\\hbox{#1}}", "\\title{題}", "\\setlength{\\parindent}{1zw}"]
-  blocks <- Gen.list (Range.linear 0 8) (block (3 :: Int))
-  let body = T.intercalate "\n" blocks <> "\n"
-  Gen.element [T.unlines definitions <> body, "\\documentclass{lab}\n" <> T.unlines definitions <> "\\begin{document}\n" <> body <> "\\end{document}\n"]
+  preamble <- T.unlines <$> Gen.subsequence templateLines
+  body <- genManuscriptBody
+  Gen.element [preamble <> body, "\\documentclass{lab}\n" <> preamble <> "\\begin{document}\n" <> body <> "\\end{document}\n"]
+
+-- | A class or a package as the templates of theses write them, with commands that nothing defines among its lines.
+genStyle :: Gen Text
+genStyle = T.unlines . zipWith (\k -> fromMaybe ("\\zu" <> letters k)) [1 ..] <$> Gen.list (Range.linear 0 14) (Gen.frequency [(1, pure Nothing), (4, Just <$> Gen.element styleLines), (2, Just <$> Gen.element templateLines)])
+  where
+    styleLines =
+      [ "\\NeedsTeXFormat{LaTeX2e}",
+        "\\ProvidesPackage{lab}[2026/12/31 v1]",
+        "\\DeclareOption{draft}{\\hoge}",
+        "\\DeclareOption*{\\PassOptionsToClass{\\CurrentOption}{jsreport}}",
+        "\\ProcessOptions\\relax",
+        "\\LoadClass[a4paper]{jsreport}",
+        "\\RequirePackage[dvipdfmx]{graphicx,sub}",
+        "\\newcommand{\\lab}[1]{\\emph{#1}}",
+        "\\renewcommand{\\y}[2][別]{#2\\textbf{#1}}",
+        "\\renewcommand{\\section}{\\@startsection{section}{1}{\\z@}{1ex}{1ex}{\\normalfont}}",
+        "\\newcommand{\\foo}{% 注釈 }\n  \\begin{center}甲\n\n  \\end{center}}",
+        "\\def\\boss#1{\\gdef\\@boss{#1}}",
+        "\\def\\pair#1#2{\\gdef\\@a{#1}\\gdef\\@b{#2}}",
+        "\\def\\ymd#1/#2;{#1年#2月}",
+        "\\long\\def\\@makecaption#1#2{\\hbox{#1：#2}}",
+        "\\newenvironment{quote}{\\begin{itemize}\\item }{\\end{itemize}}",
+        "\\renewenvironment{description}{甲}{乙}",
+        "\\newtheorem{theorem}{定理}[section]",
+        "\\newtheorem{lemma}[theorem]{補題}",
+        "\\newif\\ifdraft",
+        "\\ifdraft\\newcommand{\\bar}{甲}\\else\\newcommand{\\bar}{乙}\\fi",
+        "\\if@twoside",
+        "\\fi",
+        "\\makeatletter",
+        "\\makeatother",
+        "\\AtBeginDocument{\\newcommand{\\late}{甲}}",
+        "\\setlength{\\textwidth}{40zw}",
+        "\\input{a}",
+        "\\title{題}",
+        "% 注釈 \\foo"
+      ]
+
+letters :: Int -> Text
+letters = T.map (\d -> toEnum (fromEnum 'a' + fromEnum d - fromEnum '0')) . T.pack . show
+
+genManuscriptBody :: Gen Text
+genManuscriptBody = (<> "\n") . T.intercalate "\n" <$> Gen.list (Range.linear 0 8) (block (3 :: Int))
   where
     block depth =
       Gen.choice $
@@ -642,40 +891,64 @@ genManuscript = do
         <$> Gen.list
           (Range.linear 1 6)
           ( Gen.choice $
-              [ Gen.element ["甲乙。", "a b", " ", "\\LaTeX", "\\LaTeX{} ", "\\ref{fig:a}", "\\cite{a,b}", "\\cite[1]{a}", "$x_1$", "\\verb|a]b|", "\\%", "\\\\", "\\url{https://example.com/}", "\\foo", "\\ruby{漢字}{かんじ}", "\\who{山田}", "\\label{a}", "\"", "[", "]", "#", "|", "\\vspace{1cm}", "\\noindent "]
+              [ Gen.element ["甲乙。", "a b", " ", "\\LaTeX", "\\LaTeX{} ", "\\ref{fig:a}", "\\cite{a,b}", "\\cite[1]{a}", "$x_1$", "\\verb|a]b|", "\\%", "\\\\", "\\url{https://example.com/}", "\\foo", "\\bar", "\\late", "\\ymd 1/2;", "\\ruby{漢字}{かんじ}", "\\who{山田}", "\\boss{山田}", "\\pair{甲}{乙}", "\\label{a}", "\"", "[", "]", "#", "|", "\\vspace{1cm}", "\\noindent "]
               ]
                 <> [(\c t -> "\\" <> c <> "{" <> t <> "}") <$> Gen.element ["emph", "textbf", "footnote", "x", "y", "y[省]", "lab", "bad", "foo"] <*> line (depth - 1) | depth > (0 :: Int)]
           )
 
--- | A manuscript or an example with bytes left out, doubled, exchanged, or cut off.
-genBroken :: Gen ByteString
+{- | A made manuscript with its template, or an example with its definitions in
+a package, with bytes of the files left out, doubled, exchanged, or cut off.
+-}
+genBroken :: Gen Folder
 genBroken = do
-  start <- Gen.choice [encodeUtf8 <$> genManuscript, Gen.element [encodeUtf8 (inDocument preamble body) | (_, preamble, body, _, _) <- examples]]
-  changes <- Gen.list (Range.linear 1 6) ((,,) <$> Gen.int (Range.constant 0 3) <*> Gen.int (Range.constant 0 (BS.length start)) <*> Gen.int (Range.linear 1 20))
-  pure (foldl change start changes)
+  start <- Gen.choice [genManuscripts, Gen.element examples >>= template, Gen.element examples >>= \(_, preamble, body, _, _) -> Map.insert mainFile (encodeUtf8 (inDocument preamble body)) <$> genManuscripts]
+  changes <- Gen.list (Range.linear 1 8) ((,,,) <$> Gen.frequency [(1, pure mainFile), (1, Gen.element (Map.keys start))] <*> Gen.int (Range.constant 0 3) <*> Gen.double (Range.constant 0 1) <*> Gen.int (Range.linear 1 20))
+  -- a change can put a command into a definition, so that nothing has to name it
+  let unnamed = Map.map (encodeUtf8 . T.replace "\\zu" "\\zw" . decodeUtf8) start
+  pure (foldl (\files (path, kind, place, n) -> Map.adjust (change (kind, place, n)) path files) unnamed changes)
   where
-    change bytes (kind, at, n) =
-      let (before, following) = BS.splitAt at bytes
+    template (_, preamble, body, _, _) = do
+      files <- genManuscripts
+      path <- Gen.element ["lab.sty", "lab.cls"]
+      pure (Map.insert mainFile (encodeUtf8 (T.replace "{jsreport}" "{lab}" (inDocument "\\usepackage{lab}" body))) (Map.insert path (encodeUtf8 (preamble <> "\n")) files))
+    change (kind, place, n) bytes =
+      let (before, following) = BS.splitAt (floor (place * fromIntegral (BS.length bytes + 1))) bytes
           (piece, rest) = BS.splitAt n following
-       in case kind of
+       in case kind :: Int of
             0 -> before <> rest
             1 -> before <> piece <> piece <> rest
             2 -> let (next, end) = BS.splitAt n rest in before <> next <> piece <> end
             _ -> before
 
-genCalls :: Gen Text
+-- | Definitions that call themselves and one another, over all the files, and files that read themselves and one another.
+genCalls :: Gen Folder
 genCalls = do
   n <- Gen.int (Range.linear 1 40)
-  bodies <- Gen.list (Range.singleton n) (T.concat <$> Gen.list (Range.linear 0 4) (Gen.choice [Gen.element ["字", "#1", "\\emph{#1}", "\\input{self}", "{", "\\begin{itemize}\\item "], (\k -> "\\" <> name k <> "{#1}") <$> Gen.int (Range.constant 1 n)]))
-  calls <- Gen.list (Range.linear 1 5) ((\k -> "\\" <> name k <> "{甲}") <$> Gen.int (Range.constant 1 n))
-  pure (T.concat ["\\newcommand{\\" <> name k <> "}[1]{" <> body <> "}\n" | (k, body) <- zip [1 ..] bodies] <> T.intercalate "乙" calls <> "\n")
+  bodies <- Gen.list (Range.singleton n) (T.concat <$> Gen.list (Range.linear 0 4) (Gen.choice [Gen.element ["字", "#1", "\\emph{#1}", "\\input{self}", "\\input{a}", "{", "\\begin{itemize}\\item "], (\k -> "\\" <> name k <> "{#1}") <$> Gen.int (Range.constant 1 n)]))
+  homes <- Gen.list (Range.singleton n) (Gen.frequency [(2, pure mainFile), (1, Gen.element textFiles), (3, Gen.element styleFiles)])
+  let defined path = T.concat ["\\newcommand{\\" <> name k <> "}[1]{" <> body <> "}\n" | (k, home, body) <- zip3 [1 ..] homes bodies, home == path]
+      calls = Gen.list (Range.linear 1 5) ((\k -> "\\" <> name k <> "{甲}") <$> Gen.int (Range.constant 1 n))
+      reading = T.unlines <$> Gen.subsequence ["\\usepackage{lab}", "\\RequirePackage{sub}", "\\LoadClass{lab}", "\\zuin"]
+  folder <- folderOf (T.intercalate "乙" <$> calls) (T.intercalate "乙" <$> Gen.subsequence ["\\input{b}", "甲"]) (pure "")
+  heads <- sequence (Map.fromList [(path, reading) | path <- mainFile : styleFiles])
+  pure (Map.mapWithKey (\path text -> encodeUtf8 (Map.findWithDefault "" path heads <> defined path) <> text <> "\n") folder)
   where
-    name :: Int -> Text
-    name k = "m" <> T.filter (\c -> isAscii c && not (isAsciiUpper c)) (T.map (\d -> toEnum (fromEnum 'a' + fromEnum d - fromEnum '0')) (T.pack (show k)))
+    name k = "m" <> letters k
 
--- | What opens, closes and breaks the constructs of LaTeX.
+-- | Files of any bytes, of any text, and of the pieces that open, close and break the constructs of LaTeX.
+genBytes :: Gen Folder
+genBytes = Map.fromList <$> sequence [(path,) <$> contents (if path == mainFile then 400 else 80) | path <- mainFile : textFiles <> styleFiles]
+  where
+    contents most =
+      Gen.frequency
+        [ (1, Gen.bytes (Range.linear 0 2000)),
+          (1, encodeUtf8 <$> Gen.text (Range.linear 0 300) Gen.unicode),
+          (6, encodeUtf8 . T.concat <$> Gen.list (Range.linear 0 most) (Gen.element pieces)),
+          (2, BS.concat <$> Gen.list (Range.linear 0 most) (Gen.frequency [(200, encodeUtf8 <$> Gen.element pieces), (1, Gen.bytes (Range.linear 0 3))]))
+        ]
+
 pieces :: [Text]
-pieces = sortOn T.length ["\\", "{", "}", "[", "]", "%", "\n", "\r\n", "$", "$$", "&", "#1", "~", "甲", "a", " ", "\\begin{", "\\end{", "\\begin{document}", "\\end{document}", "\\begin{figure}", "\\end{figure}", "\\item", "\\\\", "\\verb|", "\\newcommand", "\\def\\x", "\\x", "\\section{", "\\label{", "\\ref{", "\\input{", "\\makeatletter", "\\usepackage{", "\\newtheorem{", "\\title{", "\\caption{", "\\if", "\\fi"]
+pieces = sortOn T.length ["\\", "{", "}", "[", "]", "%", "\n", "\r\n", "$", "$$", "&", "#1", "~", "甲", "a", " ", "\\begin{", "\\end{", "\\begin{document}", "\\end{document}", "\\begin{figure}", "\\end{figure}", "\\item", "\\\\", "\\verb|", "\\newcommand", "\\newcommand{\\x}[1]{", "\\newenvironment{z}{", "\\begin{z}", "\\end{z}", "\\def\\x", "\\x", "\\x{", "\\section{", "\\label{", "\\ref{", "\\input{", "\\input{a}", "\\makeatletter", "\\usepackage{", "\\usepackage{lab}", "\\RequirePackage{", "\\LoadClass{", "\\DeclareOption{", "\\newtheorem{", "\\title{", "\\caption{", "\\if", "\\else", "\\fi"]
 
 -- ------------------------------------------------------------ where a definition applies (root ADR 0886)
 

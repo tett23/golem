@@ -12,8 +12,14 @@
 # input themselves.
 #
 # The first batch that does not pass stops the run: DIRECTORY has its seed
-# (seed.txt), its output (log.txt) and the input it was on (input.tex), which
-# the tests write before each conversion, so it is there after a crash too.
+# (seed.txt), its output (log.txt) and two folders, each an input, main.tex,
+# with all the files that it may read:
+#
+#   failed/  the smallest input that did not pass
+#   input/   the input the tests were on, written before each conversion, for
+#            a run that a crash, the heap or the ten minutes ended
+#
+# golem import latex DIRECTORY/failed/main.tex --output - converts one again.
 #
 # SECONDS_FOR_BATCHES and TESTS set the time and the inputs of each kind in a
 # batch, for a run by hand. Exit code 0: every batch passed; 1: one did not;
@@ -29,7 +35,7 @@ TESTS=${TESTS:-2000}
 case "$SEED$SECONDS_FOR_BATCHES$TESTS" in
   *[!0-9]*) echo "latex-fuzz: not numbers: $SEED $SECONDS_FOR_BATCHES $TESTS" >&2; exit 2 ;;
 esac
-mkdir -p "$DIRECTORY"
+mkdir -p "$DIRECTORY/input" "$DIRECTORY/failed"
 DIRECTORY=$(cd "$DIRECTORY" && pwd)
 TEST=$(cd "$(dirname "$TEST")" && pwd)/$(basename "$TEST")
 # the tests read the examples of CommonMark from the folder of the package
@@ -40,7 +46,7 @@ while [ $(($(date +%s) - START)) -lt "$SECONDS_FOR_BATCHES" ]; do
   echo "latex-fuzz: seed $SEED, $TESTS inputs of each kind"
   echo "$SEED" >"$DIRECTORY/seed.txt"
   CODE=0
-  LATEX_FUZZ_SEED=$SEED LATEX_FUZZ_TESTS=$TESTS LATEX_FUZZ_INPUT="$DIRECTORY/input.tex" \
+  LATEX_FUZZ_SEED=$SEED LATEX_FUZZ_TESTS=$TESTS LATEX_FUZZ_INPUT="$DIRECTORY" \
     timeout -k 10 600 "$TEST" -p '/fuzzing/' -j 1 +RTS -M2048m -RTS >"$DIRECTORY/log.txt" 2>&1 || CODE=$?
   if [ "$CODE" -ne 0 ]; then
     cat "$DIRECTORY/log.txt"
