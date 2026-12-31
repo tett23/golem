@@ -20,6 +20,8 @@ bookTests =
       reads "zeros after a comma" "1,000円" (yen 1000),
       reads "a group of one digit" "1,005円" (yen 1005),
       reads "a group of two digits" "1,050円" (yen 1050),
+      reads "10 after a comma" "1,010円" (yen 1010),
+      reads "100 after a comma" "1,100円" (yen 1100),
       reads "two commas" "1,234,567円" (yen 1234567)
     ],
     describe "price" [

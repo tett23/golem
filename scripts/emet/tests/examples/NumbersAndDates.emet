@@ -14,6 +14,8 @@ numbersTests =
       reads "0" "0円" (yen 0),
       reads "three digits" "999円" (yen 999),
       reads "zeros after a comma" "1,000円" (yen 1000),
+      reads "10 after a comma" "1,010円" (yen 1010),
+      reads "100 after a comma" "1,100円" (yen 1100),
       reads "two commas" "1,234,567円" (yen 1234567)
     ],
     describe "kansuji" [
@@ -68,13 +70,17 @@ datesTests =
       reads "the last day of 大正" "大正十五年十二月二十四日" (wareki 1926 12 24),
       reads "the first day of 大正" "大正元年七月三十日" (wareki 1912 7 30),
       reads "the last day of 明治" "明治四十五年七月二十九日" (wareki 1912 7 29),
+      reads "a year and a month" "令和元年五月" (wareki 2019 5 0),
+      reads "the month before the change of the era" "平成三十一年四月" (wareki 2019 4 0),
       reads "a year before 明治" "1867年" (wareki 1867 0 0)
     ],
     describe "jdate" [
       same "a date" "2026年11月6日" (jdate "2026-11-06"),
       same "February 29 of a leap year" "2024年2月29日" (jdate "2024-02-29"),
-      stays "February 29 of a common year" "2026-02-29",
-      stays "a day that the month does not have" "2026-04-31",
+      same "the last day of each month" lastDays (List.map jdate ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30", "2026-05-31", "2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30", "2026-12-31"]),
+      same "the day after it" noDays (List.map jdate noDays),
+      stays "February 29 of a year of a century" "1900-02-29",
+      same "February 29 of a year of 400" "2000年2月29日" (jdate "2000-02-29"),
       stays "month 13" "2026-13-01",
       stays "month 0" "2026-00-01",
       stays "day 0" "2026-01-00",
@@ -85,6 +91,12 @@ datesTests =
       stays "nothing" ""
     ]
   ]
+
+lastDays :: List String
+lastDays = ["2026年1月31日", "2026年2月28日", "2026年3月31日", "2026年4月30日", "2026年5月31日", "2026年6月30日", "2026年7月31日", "2026年8月31日", "2026年9月30日", "2026年10月31日", "2026年11月30日", "2026年12月31日"]
+
+noDays :: List String
+noDays = ["2026-01-32", "2026-02-29", "2026-03-32", "2026-04-31", "2026-05-32", "2026-06-31", "2026-07-32", "2026-08-32", "2026-09-31", "2026-10-32", "2026-11-31", "2026-12-32"]
 
 stays :: String -> String -> TestTree
 stays name s = same name s (jdate s)
