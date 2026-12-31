@@ -1,6 +1,6 @@
 # ADR 0856: コードの色分けを peg-hs の文法から生成し、skylighting を外す
 
-Status: superseded-pending [{"part":"1 節の、すべての文法からコードを生成すること","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]},{"part":"4 節の、第二段で 150 件を足すこと","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]},{"part":"7 節の、G04109 のメッセージ","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]}]
+Status: superseded [{"part":"1 節の、すべての文法からコードを生成すること","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]},{"part":"4 節の、第二段で 150 件を足すこと","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]},{"part":"7 節の、G04109 のメッセージ","by":["docs/adr/0873-read-colouring-grammars-at-run-time.md"]}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0887: 同梱しない言語の色分けの文法を `extensions/grammars/` で配る
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
