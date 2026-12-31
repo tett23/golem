@@ -1,6 +1,6 @@
 # extensions
 
-このディレクトリは、Golem の見本の Emet の関数、Emet のフィルタ、Rust で書いたプラグインを、一か所にまとめて置く（[root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+このディレクトリは、Golem の見本の Emet の関数、Emet のフィルタ、Rust で書いたプラグイン、コードの色分けの文法を、一か所にまとめて置く（[root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)、[root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)）。
 英語の同じ文書は [README.en.md](./README.en.md) にある。
 
 ## このディレクトリについて
@@ -342,7 +342,7 @@ cabal test golem-driver:test:golem-driver-cli-test --test-option=-p --test-optio
 足りない言語の文法は、プルリクエストで寄せられる。
 書き方は、仕様書の「[足した言語の色分け](../docs/specifications.md#足した言語の色分け)」の節にある。
 
-1. `grammars/<名前>.hpeg` に文法を書く。`<名前>` は、「[資料の一覧](../docs/research/highlight-language-sources.md)」にある名前とする。初めの三行には、次のコメントを書く。
+1. `extensions/grammars/<名前>.hpeg` に文法を書く。`<名前>` は、「[資料の一覧](../docs/research/highlight-language-sources.md)」にある名前とする。初めの三行には、次のコメントを書く。
 
    ```text
    # SPDX-License-Identifier: MIT
@@ -350,7 +350,7 @@ cabal test golem-driver:test:golem-driver-cli-test --test-option=-p --test-optio
    # Source: <公式の文書の名前、版、URL>
    ```
 
-2. `grammars/test/<名前>.txt` に見本のコードを、`grammars/test/<名前>.tokens` にその字句を書く。`.tokens` には、一つの字句を一行として、種類、タブ、文字を書く。種類の無い字句は種類を `-` とし、見本の一行が終わるごとに空の行を置く。テストが失敗すると実際の字句をこの形で出すので、一つずつ確かめてから写す。
+2. `extensions/grammars/test/<名前>.txt` に見本のコードを、`extensions/grammars/test/<名前>.tokens` にその字句を書く。`.tokens` には、一つの字句を一行として、種類、タブ、文字を書く。種類の無い字句は種類を `-` とし、見本の一行が終わるごとに空の行を置く。`.tokens` を空のファイルにしてテストを走らせると、実際の字句がこの形で出る。一つずつ確かめてから写し、各行の頭に付いた字下げを除き、落ちた終わりの空の行を足す。
 3. この文書と `README.en.md` の表に足す。
 4. 下のテストを走らせる。
 

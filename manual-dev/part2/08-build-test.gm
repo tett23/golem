@@ -181,7 +181,10 @@ CI の [code: build] ジョブは、[code: scripts/gen-parser.sh] を実行し�
 データの文法は [code: modules/golem-highlight/grammar/data/] に置き、同じスクリプトがテキストを Haskell のモジュールに写す。
 [code: golem] は、その言語を初めて使うときに、データの文法を peg-hs のインタプリタで読む。
 
-新しい言語は、データの文法で書く。
+golem に同梱しない言語の文法は、[code: extensions/grammars/] に置く。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0887-share-colouring-grammars-in-extensions.md]（root ADR 0887「同梱しない言語の色分けの文法を、extensions/grammars/ に集め、リリースのアーカイブに入れる」）]
+書き方と確かめ方は、[code: extensions/README.md] にある。
+
+同梱する言語を足すときは、データの文法で書く。
 生成する文法は一言語で平均 0.36 MB を占めるが、データの文法は数 KB で済むからである。
 終わりの印を書き手が決めるヒアドキュメントのような構文と、中のコードをほかの言語に渡す構文は、データの文法では書けないので、生成する文法で書く。
 
@@ -198,8 +201,8 @@ skylighting、KDE、TextMate、tree-sitter など、ほかの道具の定義は�
 
 ## 埋め込むモジュールを生成する
 
-golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics/] の文書を、生成してコミットしたモジュールで埋め込む。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
-[code: VERSION] は [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] に、[code: docs/diagnostics/] の文書は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
+golem-evaluate は、リポジトリのルートの [code: VERSION] と [code: docs/diagnostics/] の文書を、生成してコミットしたモジュールで埋め込む。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+[code: VERSION] は [code: modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs] に、[code: docs/diagnostics/] の文書は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
 どちらかのファイルを変えたら、同じ変更で生成し直して生成物もコミットする。
 
 ```sh

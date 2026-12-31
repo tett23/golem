@@ -24,8 +24,8 @@ import Golem.Driver
 import Golem.Driver.New
 #endif
 import Golem.Driver.Version (golemVersion)
-import Golem.Driver.Version.Embedded (versionText)
 import Golem.Epub (EpubConfig (..), navDocument)
+import Golem.Evaluate.Version.Embedded (versionText)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Project (Project (..), ProjectFailure (..))
 import Golem.Project.Manifest (Manifest (..), Metadata (..))
@@ -59,7 +59,7 @@ versionTests =
         -- modules/golem-driver/VERSION links to VERSION at the root
         file <- BS.readFile "VERSION"
         assertBool
-          "Golem.Driver.Version.Embedded differs from VERSION; run sh scripts/gen-embedded.sh"
+          "Golem.Evaluate.Version.Embedded differs from VERSION; run sh scripts/gen-embedded.sh"
           (TE.encodeUtf8 versionText == file)
         golemVersion @?= T.strip (TE.decodeUtf8 file),
       testCase "the PDF instance ID is computed from golem- and the version, last" $ do

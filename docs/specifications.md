@@ -5998,7 +5998,7 @@ Markdown の中のコードが読めないときは、その部分だけを色�
 golem に同梱しない言語の文法は、リポジトリの `extensions/grammars/<名前>.hpeg` に置き、リリースのアーカイブの `share/golem/grammars/` で配る（[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)、「配布物」の節）。
 使う人は、ファイルをプロジェクトに写し、`[code.grammars]` に一行を書く。
 golem は、プロジェクトの外にある文法を読まない。
-今ある文法は `nim` の一つである。
+今ある文法の一覧は、`extensions/README.md` にある。
 
 配る文法には版の番号を付けず、golem のタグを版とする。
 同じタグの golem と文法は、必ず組み合わせて使える。

@@ -13,7 +13,7 @@ Golem のバージョンは [code: X.Y.Z] か、プレリリースの識別子�
 1.0.0 から守る範囲と、互換を壊してよい条件は、互換性の文書 [code: docs/compatibility.md] にある。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 リポジトリのルートのファイル [code: VERSION] が、バージョンの正本である。[index reading="VERSION": VERSION]
-この値は golem-driver の [code: Golem.Driver.Version] がコンパイルの時点に埋め込み、[code: golem --version] と PDF の Producer が使う。
+この値は golem-evaluate の [code: Golem.Evaluate.Version] がコンパイルの時点に埋め込み、[code: golem --version] と PDF の Producer が使う。
 全パッケージの cabal ファイルの [code: version] は、[code: VERSION] から識別子を除いた [code: X.Y.Z] と同じにする。
 [code: scripts/release/check-version.sh] が、この一致と、タグと [code: VERSION] の一致を検査する。
 
@@ -36,7 +36,7 @@ $ gh run rerun <実行の ID> --failed
 ## 手順
 
 + セキュリティ監査をする。前の監査からの変更を中心に、信頼できない入力（原稿、TOML、画像、フォント、CSL-JSON、プラグイン、シンボリックリンク）と CI のワークフローを調べ、結果を [code: docs/audits/<日付>-security-audit.md] に記録して [code: main] に入れる。
-+ バージョンを上げるプルリクエストを作る。[code: VERSION] を新しいバージョン（例：[code: 0.1.0-rc1]）に書き換え、識別子を除いた [code: X.Y.Z] を全パッケージの cabal ファイルの [code: version] に書く。CI の [code: release-scripts] ジョブが、二つの一致を検査する。[code: VERSION] を書き換えた後に [code: sh scripts/gen-embedded.sh] を走らせ、生成し直した [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] も同じプルリクエストに入れる。
++ バージョンを上げるプルリクエストを作る。[code: VERSION] を新しいバージョン（例：[code: 0.1.0-rc1]）に書き換え、識別子を除いた [code: X.Y.Z] を全パッケージの cabal ファイルの [code: version] に書く。CI の [code: release-scripts] ジョブが、二つの一致を検査する。[code: VERSION] を書き換えた後に [code: sh scripts/gen-embedded.sh] を走らせ、生成し直した [code: modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs] も同じプルリクエストに入れる。
 + プルリクエストを [code: main] にマージする。
 + マージしたコミットで、[code: release.yml] の [code: workflow_dispatch] の実行が成功したことを確かめる。
 + この [code: golem] が使うコマンドを持つ ktav がリリースされていることを確かめる。[code: ktav license bom] を使うので、ktav v1.0.0 より先に [code: golem] のタグを付けない。
@@ -130,6 +130,8 @@ GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実�
 | --- | --- |
 | [code: golem] | 実行ファイル |
 | [code: LICENSE] | Golem のライセンス（MIT） |
+| [code: share/golem/editors/] | エディタ向けの構文の定義 |
+| [code: share/golem/grammars/] | golem に同梱しない言語の色分けの文法と、そのライセンス |
 | [code: THIRD_PARTY_LICENSES/] | 静的にリンクしたものと同梱したデータのライセンスの文書 |
 | [code: BUILDINFO] | ビルドしたコミットと環境、リンクした wasmtime、sofel、emet、GMP の版 |
 

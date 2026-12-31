@@ -1,6 +1,6 @@
 # extensions
 
-This directory gathers Golem's sample Emet functions, Emet filters and plugins written in Rust in one place ([root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)).
+This directory gathers Golem's sample Emet functions, Emet filters, plugins written in Rust and grammars that colour code in one place ([root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md), [root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)).
 The same document in Japanese is [README.md](./README.md).
 
 ## About this directory
@@ -340,7 +340,7 @@ The tests of golem-driver check the other samples (`KaomojiAaEmojiSpec.hs`, `Sug
 A grammar of a language that is missing can be contributed in a pull request.
 The section "[足した言語の色分け](../docs/specifications.md#足した言語の色分け)" of the specification tells how to write one.
 
-1. Write the grammar in `grammars/<name>.hpeg`, with the `<name>` of the [list of sources](../docs/research/highlight-language-sources.md). Its first three lines are these comments.
+1. Write the grammar in `extensions/grammars/<name>.hpeg`, with the `<name>` of the [list of sources](../docs/research/highlight-language-sources.md). Its first three lines are these comments.
 
    ```text
    # SPDX-License-Identifier: MIT
@@ -348,7 +348,7 @@ The section "[足した言語の色分け](../docs/specifications.md#足した�
    # Source: <name, version and URL of the official document>
    ```
 
-2. Write a sample of code in `grammars/test/<name>.txt` and its tokens in `grammars/test/<name>.tokens`. The latter has one line for each token: its kind, a tab and its text. The kind of a token without one is `-`, and an empty line ends each line of the sample. A failing test prints the actual tokens in this form; check each of them before you copy them.
+2. Write a sample of code in `extensions/grammars/test/<name>.txt` and its tokens in `extensions/grammars/test/<name>.tokens`. The latter has one line for each token: its kind, a tab and its text. The kind of a token without one is `-`, and an empty line ends each line of the sample. With an empty `.tokens` file, the test prints the actual tokens in this form. Check each of them before you copy them, remove the indentation the test runner adds to every line, and restore the empty lines at the end.
 3. Add the grammar to the tables of this document and of `README.md`.
 4. Run the tests below.
 
