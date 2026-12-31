@@ -1,6 +1,6 @@
 # ADR 0883: LaTeX の取り込みを、権限のない WebAssembly の中で動かす
 
-Status: accepted-pending {"depends":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}
+Status: accepted {"depends":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}
 
 ## 文脈
 
