@@ -1372,7 +1372,7 @@ rubySpeechConflict e target
       | otherwise = isJust (tgPdfA declared) || isJust (tgPdfUa declared)
 
 rubySpeechError :: SrcSpan -> Diagnostic
-rubySpeechError site = diagnostic "G03448" Error site "pdfa か pdfua を宣言した PDF では、ruby-speech に \"base\" を書けません"
+rubySpeechError site = diagnostic "G03449" Error site "pdfa か pdfua を宣言した PDF では、ruby-speech に \"base\" を書けません"
 
 {- | The same condition may recur at the same source site when a chapter is
 reused. Remove only as many later reports as the source pass supplied.

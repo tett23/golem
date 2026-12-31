@@ -968,7 +968,7 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
   [code: \[targets.pdf\]] に [code: pdfa] を書いたのに、[code: style.toml] の [code: \[color\]] に [code: intent] がありません。
   [code: intent] に CMYK の ICC プロファイルを書くか、PDF/A が要らなければ [code: pdfa] を消してください。
   PDF は書きません。
-= [strong: G03448 [code: pdfa か pdfua を宣言した PDF では、ruby-speech に "base" を書けません]]
+= [strong: G03449 [code: pdfa か pdfua を宣言した PDF では、ruby-speech に "base" を書けません]]
   規格への準拠を宣言した PDF で、ルビの読みを読み上げから外しています。
   [code: ruby-speech] を消すか [code: "both"] にします。宣言が要らなければ、[code: pdfa] と [code: pdfua] を消してください。
   PDF は書きません。

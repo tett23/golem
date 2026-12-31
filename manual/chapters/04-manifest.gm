@@ -443,7 +443,7 @@ ruby-speech = "both"
 
 - 値は、親文字だけの [code: "base"] と、親文字と読みの両方の [code: "both"] です。ほかの値はエラー（G03137）になります。
 - 画面で読む PDF では [code: \[targets.pdf-screen\]] に、名前付き PDF では [code: \[pdf-outputs.<名前>\]] に書きます。名前付き PDF で省くと、元の設定に書いた値を使います。
-- [code: pdfa] か [code: pdfua] を書いた PDF では、省いたときの値が [code: "both"] になります。規格に合うと確かめられていないので、[code: "base"] を書くとエラー（G03448）になり、その PDF を作りません。
+- [code: pdfa] か [code: pdfua] を書いた PDF では、省いたときの値が [code: "both"] になります。規格に合うと確かめられていないので、[code: "base"] を書くとエラー（G03449）になり、その PDF を作りません。
 
 どちらの値でも、PDF の見た目は変わりません。
 [code: "base"] では、人名や難しい漢字をスクリーンリーダーが読み誤ることがあります。

@@ -270,7 +270,7 @@ HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` �
 プレビュー.app が使う PDFKit が、`RB` と `RT` を区別せずに渡すためである。
 `"base"` の PDF でも、`RT` の `/ActualText` を読むソフトでは二回読まれうる。
 
-`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03448 とし、その PDF を書かない。
+`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03449 とし、その PDF を書かない。
 読みの字形をアーティファクトにした PDF が PDF/A と PDF/UA に適合すると確かめていないためである。
 位置は `ruby-speech` の値である。
 `"base"` と `"both"` のほかの値と、文字列でない値は、値の位置に G03137 を出す。
@@ -316,7 +316,7 @@ dev と prod の両方で同じである。
 `intent` のない PDF にも、`pdfua` があれば XMP（題名、日時、文書 ID とインスタンス ID、Producer）を書く。
 
 宣言した PDF では、ルビの親文字と読みの両方を読み上げの対象にする。
-`ruby-speech = "base"` と合わせて書けば G03448 とし、PDF を書かない（「タグ付き PDF」の節の「ルビの読み上げ」、[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
+`ruby-speech = "base"` と合わせて書けば G03449 とし、PDF を書かない（「タグ付き PDF」の節の「ルビの読み上げ」、[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
 
 インスタンス ID は入力全体のハッシュから作るので、宣言を変えればインスタンス ID も変わる。
 文書 ID はマニフェストの `id` から作るので、宣言によらない（「識別子」の節）。
@@ -17780,7 +17780,7 @@ G03131 から G03134 の四つのコードは、パスの先頭（`<パス>:1:1`
 
 `golem check` は、原稿とスタイルから静的に決まる PDF の誤り（G07026、G07032、G07034、G07035、G07137、G07147）と、ルビの親文字の圏点の notice（G07045）も報告する。
 PDF/A に出力インテントがなければ G03113 を報告する（[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)）。
-`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` があれば G03448 を報告する（[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
+`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` があれば G03449 を報告する（[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
 LSP は、マニフェストに PDF のターゲットがあるときに同じ静的な検査をする。
 ファイルの監視に対応するエディタでは、マニフェストまたは `style.toml` を保存すると、LSP は設定を読み直して検査する。
 

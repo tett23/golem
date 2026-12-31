@@ -290,13 +290,13 @@ press from keys = "\n[pdf-outputs.press]\nfrom = \"" <> from <> "\"\n" <> keys
 -- | I6: every declaration with every value, in each table.
 refusedTests :: [TestTree]
 refusedTests =
-  [ testCase ("root ADR 0888 I6: " <> what <> ": \"base\" with a declaration is G03448 at its value and writes no PDF, and every other combination writes it") $
+  [ testCase ("root ADR 0888 I6: " <> what <> ": \"base\" with a declaration is G03449 at its value and writes no PDF, and every other combination writes it") $
       forM_ [(d, v) | d <- declarations, v <- ["", "both", "base"]] $ \(declared, value) -> do
         let manifest = manifestOf (tables declared (if BS.null value then "" else speech value))
             refused = not (BS.null declared) && value == "base"
             at = BS.length (fst (BS.breakSubstring "\"base\"" manifest))
         (errs, written) <- buildFiles' manifest intentStyle rubySource intentFiles (\o -> o {optTargets = Just [target]})
-        assertEqual (show (declared, value)) [("G03448", at, at) | refused] [(code, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- errs, let DiagnosticCode code = diagCode d]
+        assertEqual (show (declared, value)) [("G03449", at, at) | refused] [(code, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- errs, let DiagnosticCode code = diagCode d]
         when refused $ assertBool "the message" (all (("pdfa か pdfua を宣言した PDF では、ruby-speech に \"base\" を書けません" `T.isSuffixOf`) . diagMessage) errs)
         assertEqual (show (declared, value)) (not refused) (any (".pdf" `isSuffixOf`) (Map.keys written))
   | (what, target, declarations, tables) <-
@@ -314,9 +314,9 @@ refusedTests =
          testCase "root ADR 0888 I6: golem check reports it, and the other targets are written" $ do
            let manifest = manifestOf [pdfTable ("pdfua = \"1\"\n" <> speech "base"), "\n[targets.html]\n"]
            (checked, _) <- buildFiles' manifest horizontalStyle rubySource [] (\o -> o {optCheckOnly = True})
-           map diagCode checked @?= [DiagnosticCode "G03448"]
+           map diagCode checked @?= [DiagnosticCode "G03449"]
            (errs, written) <- buildFiles' manifest horizontalStyle rubySource [] (\o -> o {optTargets = Just [TargetPdf, TargetHtml]})
-           map diagCode errs @?= [DiagnosticCode "G03448"]
+           map diagCode errs @?= [DiagnosticCode "G03449"]
            (any (".pdf" `isSuffixOf`) (Map.keys written), any (".html" `isSuffixOf`) (Map.keys written)) @?= (False, True)
        ]
   where
@@ -379,14 +379,14 @@ partialTests =
           contents <- pageContents pdf
           assertBool "a reading in the RT" (not (any ("/RT <<" `BS.isInfixOf`) contents))
         other -> assertFailure (either show (const "no PDF") other),
-    testCase "root ADR 0888 I6, root ADR 0830: a sheet of a PDF with a declaration and \"base\" is refused with G03448 and not written" $ do
+    testCase "root ADR 0888 I6, root ADR 0830: a sheet of a PDF with a declaration and \"base\" is refused with G03449 and not written" $ do
       made <- sheet ("pdfua = \"1\"\n" <> speech "base")
       case made of
-        Left why -> assertBool (show why) (any ("G03448" `T.isPrefixOf`) why)
+        Left why -> assertBool (show why) (any ("G03449" `T.isPrefixOf`) why)
         Right _ -> assertFailure "the sheet is made",
-    testCase "root ADR 0888 I6, root ADR 0662: a galley of a PDF with a declaration and \"base\" is refused with G03448 and not written" $ do
+    testCase "root ADR 0888 I6, root ADR 0662: a galley of a PDF with a declaration and \"base\" is refused with G03449 and not written" $ do
       (errs, written) <- buildFiles' (manifestOf [pdfTable ("pdfua = \"1\"\n" <> speech "base")]) horizontalStyle rubySource [] (\o -> o {optGalley = Just (GalleyRequest False Nothing)})
-      map diagCode errs @?= [DiagnosticCode "G03448"]
+      map diagCode errs @?= [DiagnosticCode "G03449"]
       Map.keys written @?= []
   ]
   where
