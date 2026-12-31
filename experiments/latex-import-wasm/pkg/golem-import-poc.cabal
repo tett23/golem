@@ -1,0 +1,39 @@
+cabal-version:      3.0
+name:               golem-import-poc
+version:            0.1.0
+synopsis:           A trial: golem import latex as a wasm reactor, and the same natively (root ADR 0883)
+license:            MIT
+build-type:         Simple
+
+common shared
+  build-depends:
+    , base
+    , bytestring
+    , golem-markdown
+    , golem-syntax
+    , text
+  ghc-options: -Wall -O1
+  default-extensions: LambdaCase OverloadedStrings
+  default-language: GHC2021
+
+executable golem-import-wasm
+  import:           shared
+  if !arch(wasm32)
+    buildable: False
+  hs-source-dirs:   wasm
+  main-is:          Main.hs
+  c-sources:        cbits/spin.c
+  ghc-options:
+    -no-hs-main -optl-mexec-model=reactor
+    "-optl-Wl,--allow-multiple-definition,-z,stack-size=8388608,--export=hs_init,--export=import_alloc,--export=import_start,--export=import_give,--export=import_result,--export=import_spin"
+
+executable golem-import-native
+  import:           shared
+  if arch(wasm32)
+    buildable: False
+  hs-source-dirs:   native
+  main-is:          Main.hs
+  build-depends:
+    , directory
+    , filepath
+  ghc-options:      -rtsopts

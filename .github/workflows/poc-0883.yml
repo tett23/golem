@@ -1,0 +1,182 @@
+name: Trial of root ADR 0883
+# A trial on the branch poc/0883-wasm-import alone: the LaTeX import as a
+# wasm module, built on Linux and run on Linux, macOS and Windows. It is not
+# for main. It reads the repository and the caches of ci.yml, saves no cache,
+# and writes nothing but its artifacts.
+on:
+  push:
+    branches: [poc/0883-wasm-import]
+permissions:
+  contents: read
+concurrency:
+  group: poc-0883
+  cancel-in-progress: true
+env:
+  GHC_VERSION: "9.10.3"
+  CABAL_VERSION: "3.18.2.0"
+  T: experiments/latex-import-wasm
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HOSTTOOLS: ${{ github.workspace }}/third_party/hosttools
+      alex_datadir: ${{ github.workspace }}/third_party/hosttools/alex-data
+      happy_lib_datadir: ${{ github.workspace }}/third_party/hosttools/happy-lib-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image for the cache keys
+        run: |
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+          mkdir -p out
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CABAL_DIR }}/store
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - id: hosttools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/hosttools
+          key: hosttools-alex-3.5.4.2-happy-2.2-data-ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      - if: steps.hosttools.outputs.cache-hit != 'true'
+        name: The native alex and happy
+        run: |
+          mkdir -p "$HOSTTOOLS" "$RUNNER_TEMP/hosttools-src"
+          cd "$RUNNER_TEMP/hosttools-src"
+          cabal install alex-3.5.4.2 happy-2.2 --installdir="$HOSTTOOLS" --install-method=copy --overwrite-policy=always
+          cp -R "$(dirname "$(find "$HOME/.cabal/store" -path '*/alex-3.5.4.2-*/AlexTemplate.hs' | head -n 1)")" "$alex_datadir"
+          cp -R "$(dirname "$(find "$HOME/.cabal/store" -path '*/happy-lib-2.2-*/HappyTemplate.hs' | head -n 1)")" "$happy_lib_datadir"
+      - id: ghcwasm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/ghc-wasm
+          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}
+          restore-keys: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-
+      - name: The wasm toolchain
+        run: timeout -k 10 900 sh scripts/fetch-ghc-wasm.sh
+      - if: steps.ghcwasm.outputs.cache-hit != 'true'
+        run: . third_party/ghc-wasm/env && wasm32-wasi-cabal update
+      - name: The wasm module, and the one with the limit of root ADR 0879
+        shell: bash
+        run: |
+          (
+          . third_party/ghc-wasm/env
+          export PATH="$HOSTTOOLS:$PATH"
+          cp cabal.project.wasm.freeze "$T/wasm.project.freeze"
+          build() {
+            wasm32-wasi-cabal --project-file="$T/wasm.project" --builddir="$PWD/dist-poc-wasm" build -v1 exe:golem-import-wasm
+            f=$(wasm32-wasi-cabal --project-file="$T/wasm.project" --builddir="$PWD/dist-poc-wasm" list-bin -v0 exe:golem-import-wasm)
+            cp "$f" "out/$1-raw.wasm"
+            "$STRIP" "$f" -o "out/$1.wasm"
+          }
+          s=$(date +%s); build import; echo "the first build: $(( $(date +%s) - s )) s"
+          sed -i 's/^mostExpansions = 100000$/mostExpansions = 10000/' modules/golem-markdown/src/Golem/Markdown/LaTeX/Expand.hs
+          git diff --exit-code modules && exit 1
+          build import-10000
+          git checkout -- modules
+          for f in out/*.wasm; do zstd -q -19 -k "$f"; gzip -9 -k "$f"; done
+          rm -f out/*-raw.wasm.gz
+          ls -l out
+          ) 2>&1 | tee out/build-wasm.log
+          exit "${PIPESTATUS[0]}"
+      - name: The native program, and the one with the limit of root ADR 0879
+        shell: bash
+        run: |
+          (
+          cp cabal.project.freeze "$T/native.project.freeze"
+          build() {
+            cabal --project-file="$T/native.project" --builddir="$PWD/dist-poc-native" build -v1 exe:golem-import-native
+            cp "$(cabal --project-file="$T/native.project" --builddir="$PWD/dist-poc-native" list-bin -v0 exe:golem-import-native)" "$1"
+          }
+          build native
+          sed -i 's/^mostExpansions = 100000$/mostExpansions = 10000/' modules/golem-markdown/src/Golem/Markdown/LaTeX/Expand.hs
+          build native-10000
+          git checkout -- modules
+          ghc -O1 -threaded -rtsopts -outputdir spin.o "$T/spin-in-rts.hs" -o spin-in-rts
+          for n in 1 2; do r=0; (ulimit -t 8; ./spin-in-rts +RTS -N$n) || r=$?; echo "spin in the RTS -N$n: exit $r"; done
+          ) 2>&1 | tee out/build-native.log
+          exit "${PIPESTATUS[0]}"
+      - name: The host
+        run: |
+          sh scripts/fetch-wasmtime.sh
+          cc -O2 -Wall -Ithird_party/wasmtime/include "$T/host.c" -o host third_party/wasmtime/lib/libwasmtime.a -lm -lpthread -ldl
+      - name: Measure
+        shell: bash
+        run: |
+          python3 "$T/gen.py" cases
+          python3 "$T/measure.py" ./host out/import.wasm cases work --native ./native 2>&1 | tee out/measure.log
+          python3 "$T/measure.py" ./host out/import-10000.wasm cases work10000 --native ./native-10000 --limits 2>&1 | tee out/measure-10000.log
+          test "${PIPESTATUS[0]}" = 0
+      - if: always()
+        run: |
+          for w in work work10000; do [ -d $w ] && cp $w/results.json out/$w.json; [ -d $w/expected ] && cp -R $w/expected out/$w-expected; done
+          for f in work/*.cwasm; do zstd -q -19 -c "$f" | wc -c | sed "s|^|$f zstd |"; done | tee out/cwasm-zstd.txt || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-linux
+          path: out
+  run:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trial-linux
+          path: linux
+      - run: mkdir -p out
+      - if: runner.os == 'macOS'
+        run: |
+          sh scripts/fetch-wasmtime.sh
+          cc -O2 -Wall -Ithird_party/wasmtime/include "$T/host.c" -o host third_party/wasmtime/lib/libwasmtime.a -framework Security -framework CoreFoundation
+      - if: runner.os == 'Windows'
+        run: |
+          v=$(sed -n 's/^VERSION=//p' scripts/fetch-wasmtime.sh)
+          sha=$(sed -n "s/^ *'$v' = '\([0-9a-f]*\)'.*/\1/p" scripts/windows/fetch-deps.ps1)
+          n=wasmtime-v$v-x86_64-windows-c-api
+          sh scripts/ci/fetch-url.sh "third_party/downloads/$n.zip" "$sha" "https://github.com/bytecodealliance/wasmtime/releases/download/v$v/$n.zip"
+          mkdir -p wt && (cd wt && 7z x -y "../third_party/downloads/$n.zip" > /dev/null)
+          ls "wt/$n/lib"
+          cp "wt/$n/lib/wasmtime.dll" .
+          gcc --version | head -1
+          gcc -O2 -D__USE_MINGW_ANSI_STDIO=1 "-Iwt/$n/include" "$T/host.c" -o host.exe "wt/$n/lib/wasmtime.dll.lib" -lpsapi -lpthread
+      - name: Measure
+        run: |
+          PY=python3; [ "$RUNNER_OS" = Windows ] && PY=python
+          HOST=./host; [ "$RUNNER_OS" = Windows ] && HOST=./host.exe
+          $PY "$T/gen.py" cases
+          $PY "$T/measure.py" $HOST linux/import.wasm cases work --expected linux/work-expected 2>&1 | tee out/measure.log
+          $PY "$T/measure.py" $HOST linux/import-10000.wasm cases work10000 --expected linux/work10000-expected --limits 2>&1 | tee out/measure-10000.log
+          test "${PIPESTATUS[0]}" = 0
+      - name: Under the Hardened Runtime
+        if: runner.os == 'macOS'
+        run: sh "$T/hardened.sh" work/m-f.cwasm linux/import.wasm cases/thesis.tex 2>&1 | tee out/hardened.log
+      - if: always()
+        run: for w in work work10000; do [ -f $w/results.json ] && cp $w/results.json out/$w.json; done; true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-${{ matrix.os }}
+          path: out
