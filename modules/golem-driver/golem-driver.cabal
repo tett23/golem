@@ -474,10 +474,12 @@ test-suite golem-driver-parallel-test
     Support
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
+  -- -rtsopts: a test runs the suite's own program with +RTS -N1, -N2 and
+  -- -N10 (root ADR 0880 I3)
   -- wasm32 has no threaded runtime: -threaded does not link there, and
   -- -N needs it (docs/adr/0293)
   if !arch(wasm32)
-    ghc-options:    -threaded "-with-rtsopts=-N" "-with-rtsopts=-N"
+    ghc-options:    -threaded -rtsopts "-with-rtsopts=-N" "-with-rtsopts=-N"
   else
     ghc-options:    -optl-Wl,--allow-multiple-definition,-z,stack-size=8388608
   -- the debug RTS, with the flag alone (root ADR 0523)

@@ -17,7 +17,7 @@ GOLEM_RACE_TESTS=n multiplies the number of the tests of each property
 by n and builds the fixture books in parallel n times (1 by default); the
 pull requests run with 1, the nightly race.yml with 40 (docs/adr/0075).
 -}
-module ParallelSpec (parallelTests) where
+module ParallelSpec (parallelTests, sourceMapChildKey, sourceMapChild) where
 
 import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS
@@ -27,6 +27,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import GHC.Conc (getNumCapabilities)
 import Golem.Driver
 import Golem.Syntax
 import Golem.TestSupport.Parallel (inParallel)
@@ -35,8 +36,11 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Support
+import System.Directory (listDirectory)
+import System.Environment (getEnvironment, getExecutablePath)
 import System.FilePath (takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
+import System.Process (CreateProcess (..), proc, readCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (testPropertyNamed)
@@ -159,8 +163,42 @@ parallelTests race =
             together <- evalIO (inParallel [pure (ask shared k) | k <- pairs])
             together === map (Right . ask alone) pairs
         ),
-      testGroup "fixture books" [bookTest race "tempest", bookTest race "kanikosen"]
+      testGroup "fixture books" [bookTest race "tempest", bookTest race "kanikosen"],
+      testCase "root ADR 0880 I3: a build with a source map writes the same bytes on 1, 2 and 10 capabilities" $ do
+        one <- buildOnCapabilities 1
+        -- 17 pages or more: three parts
+        assertBool "17 pages" (any ("\"page\":17," `BS.isInfixOf`) one)
+        forM_ [2, 10] $ \n -> buildOnCapabilities n >>= assertBool (show n <> " capabilities") . (== one)
     ]
+
+-- | The variable that gives a run of this program the project to build, instead of the tests.
+sourceMapChildKey :: String
+sourceMapChildKey = "GOLEM_SOURCE_MAP_CHILD"
+
+-- | Builds the project of a directory with its source map, and prints the number of capabilities.
+sourceMapChild :: FilePath -> IO ()
+sourceMapChild dir = do
+  r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optParallel = True, optSourceMap = True}
+  assertEqual "no errors" [] [(diagCode d, diagMessage d) | d <- brDiagnostics r, isError d]
+  getNumCapabilities >>= print
+
+{- | The PDF, layout-map.json and pages.json of a book of several parts of
+the source map (root ADR 0880), built afresh by a run of this program with
+@+RTS -Nn@: no program changes its own number of capabilities
+(scripts/ci/rts-capabilities.sh).
+-}
+buildOnCapabilities :: Int -> IO [BS.ByteString]
+buildOnCapabilities n = withSystemTempDirectory "golem-capabilities" $ \dir -> do
+  BS.writeFile (dir </> "manifest.toml") miniManifest
+  writeStyleWithFont dir horizontalStyle
+  TIO.writeFile (dir </> "a.gm") (T.intercalate "\n\n" [T.pack (show i) <> T.replicate 5 "吾輩は猫である。名前はまだ無い、どこで生れたかとんと見当がつかぬ。" | i <- [1 .. 60 :: Int]])
+  self <- getExecutablePath
+  env <- getEnvironment
+  out <- readCreateProcess (proc self ["+RTS", "-N" <> show n, "-RTS"]) {env = Just ((sourceMapChildKey, dir) : env)} ""
+  lines out @?= [show n]
+  pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (dir </> "build/pdf")
+  length pdfs @?= 1
+  mapM (BS.readFile . ((dir </> "build/pdf") </>)) (["layout-map.json", "pages.json"] <> pdfs)
 
 {- | A fixture book built in parallel on every capability gives the PDF of
 a sequential build, n times (the factor of GOLEM_RACE_TESTS).

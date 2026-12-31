@@ -25,9 +25,11 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
+import GHC.Conc (pseq)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Pdf.Writer (parPages)
 import Golem.Preflight.PageRuns (pageRuns, runCount)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex, offsetToUtf16LineCol)
@@ -40,26 +42,40 @@ contents, the manuscripts by their files with their names and texts, and
 the frames of its pages with their runs. The runs are numbered from 0 in
 the order of the pages and in the reading order of each page; the lines
 with a run of the body are numbered from 0 in the order of their first
-such runs.
+such runs. The hashes and the parts of the pages and of the runs are made
+on several capabilities; the bytes do not depend on how many there are.
 -}
 layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
-  BL.toStrict . B.toLazyByteString $
-    object
-      [ ("inputs", array [object [("name", text name), ("sha256", hex (sha256 content))] | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]),
+  -- what every part reads is made once, before the parts; the hash of the PDF is the last, as it may still have to be made
+  names
+    `pseq` indexes
+    `pseq` parPages (map snd hashed <> runParts <> pageParts <> [pdfHash])
+    `pseq` BL.toStrict . B.toLazyByteString
+    $ object
+      [ ("inputs", array [object [("name", text name), ("sha256", hex h)] | (name, h) <- hashed]),
         ("mode", text mode),
-        ("pages", array (map page numbered)),
-        ("pdfSha256", hex (sha256 pdf)),
-        ("runs", array [run r | p <- numbered, r <- runsOn p]),
+        ("pages", joined pageParts),
+        ("pdfSha256", hex pdfHash),
+        ("runs", joined runParts),
         ("version", B.intDec 1)
       ]
   where
+    pdfHash = sha256 pdf
+    hashed = [(name, sha256 content) | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]
+    -- the elements of the two arrays, a few pages at a time, with commas between them
+    runParts = [part [run r | p <- ps, r <- runsOn p] | ps <- chunksOf pagesInPart numbered]
+    pageParts = [part (map page ps) | ps <- chunksOf pagesInPart numbered]
+    part = BL.toStrict . B.toLazyByteString . commas
+    -- a part of pages without a run is empty
+    joined = array . map B.byteString . filter (not . BS.null)
     -- each page with the ids of its first run and of its lines, numbered on from those of the pages before it
     numbered = snd (mapAccumL numberPage (0, 0) (zip [1 ..] (zip frames bodyLines)))
     numberPage (first, firstLine) (n, (f, ls)) =
       ((first + runCount (pfRuns f), firstLine + length ls), NumberedPage f n first (IntMap.fromList (zip ls [firstLine ..])))
     -- the lines of each page with a run of the body, in the order of their first such runs
-    bodyLines = map (nubInt . map srLine . filter ((== RoleBody) . srRole) . pageRuns . pfRuns) frames
+    bodyLines = parPages (map (whole . nubInt . map srLine . filter ((== RoleBody) . srRole) . pageRuns . pfRuns) frames)
+    whole xs = length xs `seq` xs
     nubInt = go IntSet.empty
       where
         go _ [] = []
@@ -126,7 +142,17 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     hex bs = B.char7 '"' <> B.byteStringHex bs <> B.char7 '"'
     -- the keys are written as they are: ASCII without a character that JSON escapes
     object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [B.char7 '"' <> B.byteString k <> B.string7 "\":" <> v | (k, v) <- fs]) <> B.char7 '}'
-    array vs = B.char7 '[' <> mconcat (intersperse (B.char7 ',') vs) <> B.char7 ']'
+    array vs = B.char7 '[' <> commas vs <> B.char7 ']'
+    commas = mconcat . intersperse (B.char7 ',')
+
+-- | The pages in a part, few enough that the parts of a book of a hundred pages keep every capability busy.
+pagesInPart :: Int
+pagesInPart = 8
+
+chunksOf :: Int -> [a] -> [[a]]
+chunksOf n xs = case splitAt n xs of
+  ([], _) -> []
+  (a, b) -> a : chunksOf n b
 
 -- | A run with its id, its page and its line id.
 data Numbered = Numbered
