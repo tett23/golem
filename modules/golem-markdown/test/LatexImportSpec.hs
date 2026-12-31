@@ -288,24 +288,43 @@ latexImportTests fuzzing =
         gm "\\begin{equation}\\label{eq:a}\nx=1\n\\end{equation}\n式\\ref{eq:a}\n" @?= "@label eq-a\n@math\n```tex\nx=1\n```\n\n式[ref-number eq-a]\n",
       testCase "root ADR 0835 A1: a formula of more than one line keeps its environment" $ do
         gm "\\begin{align}\n  a + b &= c \\\\\n  x + y &= z\n\\end{align}\n" @?= "@math\n```tex\n\\begin{align}\n  a + b &= c \\\\\n  x + y &= z\n\\end{align}\n```\n"
-        forM_ ["align*", "gather", "gather*", "multline", "multline*"] $ \name ->
+        forM_ ["align*", "gather", "gather*", "multline*"] $ \name ->
           gm ("\\begin{" <> name <> "}\na\\\\b\n\\end{" <> name <> "}\n") @?= "@math\n```tex\n\\begin{" <> name <> "}\na\\\\b\n\\end{" <> name <> "}\n```\n",
+      testCase "root ADR 0835 I2: definitions in a formula that would grow without a limit are not expanded" $ do
+        let bomb = T.concat ["{\\newcommand{\\a" <> T.replicate k "a" <> "}{" <> T.replicate 2 ("\\a" <> T.replicate (k + 1) "a") <> "}}" | k <- [0 .. 50]]
+        forM_ ["align", "multline", "equation"] $ \name -> do
+          done <- timeout 10000000 (evaluate (force (reasons "G10100" (importText ("\\begin{" <> name <> "}" <> bomb <> "\\a\\label{l}\\end{" <> name <> "}\n")))))
+          assertBool (show done) (maybe False (any ("定義" `T.isInfixOf`)) done),
       testCase "root ADR 0835 A1: a formula that Golem cannot read is a mark with why" $ do
-        forM_ [("\\[ a & b \\]", "列区切り"), ("\\begin{equation}a \\\\ b\\end{equation}", "行区切り"), ("\\begin{gather}\\qty{1}{m}\\\\b\\end{gather}", "\\qty"), ("$$\\newcommand{\\a}[x]{y}\\a$$", "定義"), ("\\[\n```\n\\]", "```")] $ \(source, why) -> do
+        forM_ [("\\[ a & b \\]", "列区切り"), ("\\begin{equation}a \\\\ b\\end{equation}", "行区切り"), ("\\[ a \\\\ b \\]", "行区切り"), ("\\begin{gather}\\qty{1}{m}\\\\b\\end{gather}", "\\qty"), ("$$\\newcommand{\\a}[x]{y}\\a$$", "定義"), ("\\[\n```\n\\]", "```")] $ \(source, why) -> do
           let r = importText (source <> "\n")
           gmOf r @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n" <> T.replace "\n```" "\n ```" source <> "\n```\n"
           assertBool (show (reasons "G10100" r)) (any (why `T.isInfixOf`) (reasons "G10100" r))
         gm "長さ$\\SI{1}{m}$です。\n" @?= "長さ[unconverted \"$\\\\SI{1}{m}$\" source=\"main.tex:1:3\"]です。\n",
       testCase "root ADR 0835 A1: a label of a formula goes before it where the formula has one number" $ do
-        gm "\\begin{align}\na &= b \\notag \\\\\n&= c \\label{eq:a}\n\\end{align}\n式\\ref{eq:a}\n" @?= "@label eq-a\n@math\n```tex\n\\begin{align}\na &= b \\notag \\\\\n&= c \n\\end{align}\n```\n\n式[ref-number eq-a]\n"
-        gm "\\[ x \\tag{A}\\label{a} \\]\n\\ref{a}\n" @?= "@label a\n@math\n```tex\n x \\tag{A} \n```\n\n[ref-number a]\n"
+        gm "\\[ x \\tag{A}\\label{a} \\]\n\\ref{a}\n" @?= "@label a\n@math\n```tex\n\\begin{equation*} x \\tag{A} \\end{equation*}\n```\n\n[ref-number a]\n"
         gm "\\begin{equation}\n\\begin{cases}1 & 2\\\\3 & 4\\end{cases}\n\\label{a}\n\\end{equation}\n" @?= "@label a\n@math\n```tex\n\\begin{cases}1 & 2\\\\3 & 4\\end{cases}\n```\n"
         -- a label in a comment is no label
         gm "\\begin{equation}\nx % \\label{b}\n\\label{a}\n\\end{equation}\n" @?= "@label a\n@math\n```tex\nx % \\label{b}\n```\n",
+      testCase "root ADR 0835 A1: a label of a row with a number stays in the row with its name" $ do
+        let r = importText "\\begin{align}\na &= b \\label{eq:A} \\\\\nc &= d \\notag \\\\\ne &= f \\label{eq_b}\n\\end{align}\n式\\ref{eq:A}、\\ref{eq_b}\n"
+        gmOf r @?= "@math\n```tex\n\\begin{align}\na &= b \\label{eq-a} \\\\\nc &= d \\notag \\\\\ne &= f \\label{eq_b}\n\\end{align}\n```\n\n式[ref-number eq-a]、[ref-number eq_b]\n"
+        reasons "G10106" r @?= ["ラベル `eq:A` の名前を `eq-a` に変えました"]
+        gm "\\begin{align*}\na \\tag{A}\\label{a}\n\\end{align*}\n\\ref{a}\n" @?= "@math\n```tex\n\\begin{align*}\na \\tag{A}\\label{a}\n\\end{align*}\n```\n\n[ref-number a]\n"
+        -- its name is one of all the labels
+        gm "\\section{甲}\\label{a:b}\n\\begin{gather}x\\label{a-b}\\end{gather}\n\\ref{a-b}\n" @?= "@label a-b\n# 甲\n\n@math\n```tex\n\\begin{gather}x\\label{a-b-2}\\end{gather}\n```\n\n[ref-number a-b-2]\n",
+      testCase "root ADR 0835 A1: a formula has a number where TeX gives it one" $ do
+        forM_ ["\\[x\\]", "$$x$$", "\\begin{equation*}x\\end{equation*}"] $ \source ->
+          gm (source <> "\n") @?= "@math\n```tex\n\\begin{equation*}x\\end{equation*}\n```\n"
+        -- the lines of multline have one number, at the last
+        gm "\\begin{multline}\na \\label{l}\\\\[2pt]\nb\\\\\nc\n\\end{multline}\n\\ref{l}\n" @?= "@math\n```tex\n\\begin{multline}\n\\notag a \\\\[2pt]\n\\notag b\\\\\n\\label{l}c\n\\end{multline}\n```\n\n[ref-number l]\n"
+        gm "\\begin{multline}a\\notag\\\\b\\end{multline}\n" @?= "@math\n```tex\n\\begin{multline*}a\\notag\\\\b\\end{multline*}\n```\n"
+        gm "\\begin{multline}a\\tag{A}\\\\b\\end{multline}\n" @?= "@math\n```tex\n\\begin{multline}a\\tag{A}\\\\\\notag b\\end{multline}\n```\n",
       testCase "root ADR 0835 A1: a label that a formula cannot have is in a warning, and its reference is a mark"
         $ forM_
-          [ ("\\begin{align}\na \\label{l:a}\\\\\nb \\label{l:b}\n\\end{align}", ["l:a", "l:b"]),
-            ("\\begin{align}\na \\label{l:a}\\\\\nb\n\\end{align}", ["l:a"]),
+          [ ("\\begin{align}\na \\notag\\label{l:a}\\\\\nb \\nonumber\\label{l:b}\n\\end{align}", ["l:a", "l:b"]),
+            ("\\begin{multline*}\na \\label{l:a}\\\\\nb\n\\end{multline*}", ["l:a"]),
+            ("\\begin{equation}a\\tag*{A}\\label{l:a}\\end{equation}", ["l:a"]),
             ("\\begin{align*}\na \\label{l:a}\n\\end{align*}", ["l:a"]),
             ("\\begin{equation}a\\notag\\label{l:a}\\end{equation}", ["l:a"]),
             ("\\[ a \\label{l:a} \\]", ["l:a"]),
@@ -348,16 +367,19 @@ latexImportTests fuzzing =
         says ["`\\begin{quote}`", "`\\red`、`\\bs`"] (whys "\\newcommand{\\red}[1]{\\emph{#1}}\\newcommand{\\bs}{甲}" "\\begin{quote}\\red{\\bs}\\end{quote}")
         -- what is no call, and the macro that is the mark, are not named
         assertBool "" (not (any ("中のマクロ" `T.isInfixOf`) (whys "\\newcommand{\\x}{甲}\n\\newcommand{\\y}{\\foo}" "\\y \\begin{quote}\\verb|\\x|% \\x\n\\end{quote}"))),
-      testCase "root ADR 0835 A2: a command with no definition is said to have none where a file was not read" $ do
+      testCase "root ADR 0835 A2: a command with no definition may have one in a file that could not be read" $ do
         let whys files source = reasons "G10100" (importWith (texFiles files) (encodeUtf8 source))
             document = "\\documentclass{/work/thesis}\n\\usepackage{graphicx,lab}\n\\begin{document}\n甲\\reffig{a}、\\vspace{1cm}、\\x{b}\n\\end{document}\n"
         whys [("lab.sty", "\\newcommand{\\x}[1]{\\hbox{#1}}\n")] document
-          @?= [ "`\\reffig` を変換できなかったので、未変換の印にしました（定義が見つかりません（読まなかったファイル: `/work/thesis.cls`、`graphicx.sty`））",
+          @?= [ "`\\reffig` を変換できなかったので、未変換の印にしました（対応していません。読めなかったファイルに定義があるかもしれません（`/work/thesis.cls`））",
                 "`\\vspace` を変換できなかったので、未変換の印にしました（対応していません）",
                 "`\\x` を変換できなかったので、未変換の印にしました（箱の命令 `\\hbox` を使います）"
               ]
-        whys [] "\\usepackage{a,b}\n\\documentclass{../c}\n\\begin{document}\n\\begin{foo}\\end{foo}\n\\end{document}\n" @?= ["`\\begin{foo}` を変換できなかったので、未変換の印にしました（定義が見つかりません（読まなかったファイル: `../c.cls`、`a.sty`、`b.sty`））"]
-        whys [] "\\usepackage{a,b,c}\n\\documentclass{../d}\n\\begin{document}\n\\foo\n\\end{document}\n" @?= ["`\\foo` を変換できなかったので、未変換の印にしました（定義が見つかりません（読まなかったファイル: `../d.cls`、`a.sty`、`b.sty`、ほか 1 個））"]
+        whys [] "\\usepackage{a,b}\n\\documentclass{../c}\n\\begin{document}\n\\begin{foo}\\end{foo}\n\\end{document}\n" @?= ["`\\begin{foo}` を変換できなかったので、未変換の印にしました（対応していません。読めなかったファイルに定義があるかもしれません（`../c.cls`））"]
+        whys [] "\\usepackage{../a,../b,../c}\n\\documentclass{../d}\n\\begin{document}\n\\foo\n\\end{document}\n" @?= ["`\\foo` を変換できなかったので、未変換の印にしました（対応していません。読めなかったファイルに定義があるかもしれません（`../a.sty`、`../b.sty`、`../c.sty`、ほか 1 個））"]
+        -- a package that is not in the folder is one of TeX
+        whys [] "\\documentclass{jsreport}\n\\usepackage{graphicx}\n\\begin{document}\n\\texttt{a}\n\\end{document}\n" @?= ["`\\texttt` を変換できなかったので、未変換の印にしました（対応していません）"]
+        [w | w <- reasons "G10100" (importWith (Map.fromList [("a.sty", LatexFile (BS.pack [0xff]))]) "\\usepackage{a}\n\\begin{document}\n\\foo\n\\end{document}\n"), "`a.sty`" `T.isInfixOf` w] /= [] @?= True
         whys [] "甲\\reffig{a}\n" @?= ["`\\reffig` を変換できなかったので、未変換の印にしました（対応していません）"],
       testCase "root ADR 0835: the commands that have nothing to be written as are marks" $
         forM_ ["\\maketitle", "\\listoffigures", "\\listoftables", "\\setcounter{page}{1}", "\\vspace{1cm}", "\\addcontentsline{toc}{chapter}{甲}", "\\appendix", "\\frontmatter", "\\mainmatter"] $ \command -> do
@@ -461,7 +483,7 @@ genManuscript = do
       Gen.choice $
         [ (<> "\n") <$> line depth,
           (\c t -> "\\" <> c <> "{" <> t <> "}") <$> Gen.element ["chapter", "section", "subsection*", "subsubsection"] <*> line 0,
-          Gen.element ["\\newpage", "\\clearpage", "\\tableofcontents", "\\maketitle", "\\bibliography{refs}", "\\pagestyle{plain}", "\\input{a}", "\\input{missing}", "\\input{../out}", "\\appendix", "", "% 注釈", "\\[ x = [0,1) \\]", "\\begin{equation}\\label{eq:a}x\\end{equation}", "\\begin{align}a &= b \\label{eq:b}\\\\ c &= d\\notag\\end{align}", "\\begin{align}a \\label{eq:c}\\\\ b \\label{eq:d}\\end{align}", "\\[ \\qty{1} & \\label{eq:e} \\]", "\\begin{table}\\begin{center}\\caption{甲}\\begin{tabular}{l}乙\\end{tabular}\\end{center}\\end{table}", "\\begin{enumerate}\\setcounter{enumi}{3}\\noindent\\item 甲\\end{enumerate}"],
+          Gen.element ["\\newpage", "\\clearpage", "\\tableofcontents", "\\maketitle", "\\bibliography{refs}", "\\pagestyle{plain}", "\\input{a}", "\\input{missing}", "\\input{../out}", "\\appendix", "", "% 注釈", "\\[ x = [0,1) \\]", "\\begin{equation}\\label{eq:a}x\\end{equation}", "\\begin{align}a &= b \\label{eq:b}\\\\ c &= d\\notag\\end{align}", "\\begin{align}a \\label{eq:c}\\\\ b \\label{eq:d}\\end{align}", "\\[ \\qty{1} & \\label{eq:e} \\]", "\\begin{multline}a \\label{eq:f}\\\\ b\\end{multline}", "\\ref{eq:d}\\ref{eq:f}", "\\begin{table}\\begin{center}\\caption{甲}\\begin{tabular}{l}乙\\end{tabular}\\end{center}\\end{table}", "\\begin{enumerate}\\setcounter{enumi}{3}\\noindent\\item 甲\\end{enumerate}"],
           (\t -> "\\begin{figure}[tb]\\centering\\includegraphics[width=5cm]{a.pdf}\\caption{" <> t <> "}\\label{fig:a}\\end{figure}") <$> line 1,
           (\t u -> "\\begin{table}\\caption{" <> t <> "}\\begin{tabular}{|l|r|}\\hline " <> u <> " & 1\\\\\\hline\\end{tabular}\\end{table}") <$> line 0 <*> line 1
         ]

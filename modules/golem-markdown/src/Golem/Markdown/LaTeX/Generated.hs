@@ -954,7 +954,7 @@ peg'rule'MathBlock =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 107 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 48 #-} TexDisplayMath _span "" Nothing [] body 
+ {-# COLUMN 48 #-} TexDisplayMath _span "" unarranged body 
 {-# LINE 959 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
@@ -977,7 +977,7 @@ peg'rule'MathBlock =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 109 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 51 #-} TexDisplayMath _span "" Nothing [] body 
+ {-# COLUMN 51 #-} TexDisplayMath _span "" unarranged body 
 {-# LINE 982 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
@@ -1013,7 +1013,7 @@ peg'rule'MathBlock =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 112 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 15 #-} TexDisplayMath _span env Nothing [] body 
+ {-# COLUMN 15 #-} TexDisplayMath _span env unarranged body 
 {-# LINE 1018 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }

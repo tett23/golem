@@ -6,6 +6,8 @@ module Golem.Markdown.LaTeX.Syntax
     TexDescItem (..),
     TexCellPart (..),
     TexFloat (..),
+    TexMathLabels (..),
+    unarranged,
     beforeItems,
   )
 where
@@ -36,8 +38,8 @@ data TexNode
   | TexHref !Span !Text ![TexNode]
   | TexUrl !Span !Text
   | TexInlineMath !Span !Text
-  | -- | its environment, its label, the labels that it cannot have, and its formula
-    TexDisplayMath !Span !Text !(Maybe Text) ![Text] !Text
+  | -- | its environment, its labels, and its formula
+    TexDisplayMath !Span !Text !TexMathLabels !Text
   | -- | the commands before the first item, and the items
     TexItemize !Span ![TexNode] ![TexItem]
   | TexEnumerate !Span ![TexNode] ![TexItem]
@@ -99,6 +101,18 @@ data TexCellPart
   | -- | a rule across the table, by its command
     TexRowRule !Text
   deriving stock (Eq, Show)
+
+-- | The labels of a formula: the one before it, those in its rows, and those that it cannot have.
+data TexMathLabels = TexMathLabels
+  { mathLabel :: !(Maybe Text),
+    mathRowLabels :: ![Text],
+    mathLostLabels :: ![Text]
+  }
+  deriving stock (Eq, Show)
+
+-- | A formula as the grammar reads it, its labels in its text.
+unarranged :: TexMathLabels
+unarranged = TexMathLabels Nothing [] []
 
 -- | A figure or a table: one image or one tabular, and what goes with it.
 data TexFloat = TexFloat

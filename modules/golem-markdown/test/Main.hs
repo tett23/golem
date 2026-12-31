@@ -801,7 +801,7 @@ tests fuzzing commonMark gfm =
         latex "$]a[$ と $[(]$\n" @?= "[math: \\rbrack a\\lbrack] と [math: \\lbrack(\\rbrack]\n"
         latex "$a % 注釈 ]\n+ 5\\% b$\n" @?= "[math: a  + 5\\% b]\n"
         latex "$x$ と ] と \\$5\n" @?= "[math: x] と \\] と $5\n"
-        latex "\\[ x = [0,1) \\]\n" @?= "@math\n```tex\n x = [0,1) \n```\n"
+        latex "\\[ x = [0,1) \\]\n" @?= "@math\n```tex\n\\begin{equation*} x = [0,1) \\end{equation*}\n```\n"
         zenn "$$\n[0,1)\n$$\n" @?= "@math\n```tex\n[0,1)\n```\n"
         zenn "$x$ と **$[0,1)$**\n" @?= "[math: x] と [strong: [math: \\lbrack 0,1)]]\n"
         latex "\\begin{tikzpicture}\n\\draw (0,0);\n\\end{tikzpicture}\n" @?= "@math\n```tikz alt=\"\"\n\\draw (0,0);\n```\n",

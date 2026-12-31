@@ -134,8 +134,8 @@ data Manuscript = Manuscript
     msTheorems :: ![Theorem],
     msStyles :: !(Set Int),
     msNotices :: ![Remark],
-    -- | the classes and the packages that are not read, the last first, and whether they are only not there
-    msUnread :: ![(Text, Bool)],
+    -- | the classes and the packages that are not read, the last first, but for those that are not there
+    msUnread :: ![Text],
     msHasDocument :: !Bool
   }
 
@@ -267,7 +267,7 @@ collect env file text = do
                 Just _ | seen -> pure Nothing
                 Just inner -> Nothing <$ collect env {collectInStyle = True, collectLocal = False} child inner
 
-        unreadFile path why = Just why <$ modify' (\m -> m {msUnread = (path, why == missingFile) : msUnread m})
+        unreadFile path why = Just why <$ unless (why == missingFile) (modify' (\m -> m {msUnread = path : msUnread m}))
 
 -- | The text of a file; a file of the manuscript that is not UTF-8 stops the import.
 readable :: (Monad m) => Holds s -> Int -> M s m Text
@@ -911,7 +911,7 @@ nearestOrigin ex range@(from, to) = case originOf ex range of
 -- ------------------------------------------------------------ marks
 
 {- | Why a source is a mark, with what the definitions say of it (root ADR 0835
-A2): the files that were not read, where a command that nothing defines may
+A2): the files that could not be read, where a command that nothing defines may
 have its definition, and the macros in the source, which are not expanded.
 -}
 markWhy :: Expansion -> Text -> Text -> Text
@@ -919,11 +919,11 @@ markWhy ex raw why = T.intercalate "。" (own : outsideMark <> refusedMacros)
   where
     (heads, inner) = splitAt 1 (commandsIn raw)
     own
-      | why == "対応していません", [Just name] <- heads, not (null unread), not (mapped (starless name)), name `Set.notMember` exDefined ex = "定義が見つかりません（読まなかったファイル: " <> T.intercalate "、" ["`" <> f <> "`" | f <- take 3 unread] <> (if length unread > 3 then "、ほか " <> tshow (length unread - 3) <> " 個" else "") <> "）"
+      | why == "対応していません", [Just name] <- heads, not (null unread), not (mapped (starless name)), name `Set.notMember` exDefined ex = why <> "。読めなかったファイルに定義があるかもしれません（" <> T.intercalate "、" ["`" <> f <> "`" | f <- take 3 unread] <> (if length unread > 3 then "、ほか " <> tshow (length unread - 3) <> " 個" else "") <> "）"
       | otherwise = why
     starless = fmap (T.dropWhileEnd (== '*'))
-    -- those that the manuscript has elsewhere come before those that TeX may have; G10105 names them all
-    unread = let files = reverse (msUnread (exManuscript ex)) in nub ([f | (f, False) <- files] <> [f | (f, True) <- files])
+    -- G10105 names them all
+    unread = nub (reverse (msUnread (exManuscript ex)))
 
     macros = [(name, reason) | name <- nub (catMaybes inner), Just reason <- [Map.lookup name (exMacros ex)]]
     outsideMark = ["中のマクロ " <> T.intercalate "、" (map shownName names) <> " は、外側ごと印にしたので展開していません" | names@(_ : _) <- [[n | (n, Nothing) <- macros]]]

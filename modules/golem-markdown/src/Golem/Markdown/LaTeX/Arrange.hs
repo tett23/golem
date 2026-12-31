@@ -12,20 +12,22 @@ module Golem.Markdown.LaTeX.Arrange
     texSubnodes,
     placedLabels,
     labelNames,
+    renameLabels,
   )
 where
 
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace, toLower)
-import Data.List (partition)
+import Data.List (partition, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Markdown.LaTeX.Macro (Lexeme (..), nextLexeme, readGroup, skipArgumentSpace, textUpTo)
+import Data.Text.Foreign (dropWord8, lengthWord8, takeWord8)
+import Golem.Markdown.LaTeX.Macro (Lexeme (..), nextLexeme, readGroup, skipArgumentSpace)
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Math (mathCommand)
 import Golem.Math.Syntax (Display (..), DisplayRow (..), MathDiag, mathDiagnostic, parseDisplayWithDiags, parseMathWithDiags)
@@ -61,10 +63,10 @@ arrange textOf theorems = nodes
       TexDescription sp items -> TexDescription sp [TexDescItem (nodes <$> l) (nodes xs) | TexDescItem l xs <- items]
       TexTabular sp pos spec parts -> TexTabular sp pos spec [case part of TexCellNode n -> TexCellNode (node n); _ -> part | part <- parts]
       TexCaption sp xs -> TexCaption sp (nodes xs)
-      TexDisplayMath sp env _ _ body -> displayed sp env body
+      TexDisplayMath sp env _ body -> displayed sp env body
       TexInlineMath sp body
         | T.all isSpace written -> TexRaw sp "式が空です"
-        | not (null (fst (formulaLabels body))) -> TexRaw sp "行の中の式にはラベルを付けられません"
+        | not (null (formulaLabels body)) -> TexRaw sp "行の中の式にはラベルを付けられません"
         | Just why <- unreadable (snd (parseMathWithDiags Map.empty written)) written -> TexRaw sp why
         where
           written = T.drop 6 (T.dropEnd 1 (mathCommand body))
@@ -132,25 +134,73 @@ takeLabel xs = case break (\case TexLabel {} -> True; _ -> False) xs of
   _ -> (Nothing, xs)
 
 {- | A formula of its own lines as Golem writes it, or a mark where Golem cannot
-read it. An environment of more than one line stays in the formula, since
-Golem reads its rows as TeX does. The label of the row that has the only
-number of the formula is before it; others have nothing to name.
+read it. It has a number where TeX gives it one: a formula without a number is
+@equation*@, whose rows Golem does not number, and the lines of @multline@ but
+the one with the number have @\\notag@. The label of an equation is before it,
+and those of the rows of the other environments stay in them. A label of what
+has no number has nothing to name.
 -}
 displayed :: Span -> Text -> Text -> TexNode
 displayed sp env body
   | any ("```" `T.isPrefixOf`) (T.split (`elem` ("\r\n" :: String)) written) = TexRaw sp "式に ``` で始まる行があります"
-  | Just why <- unreadable (snd (parseDisplayWithDiags Map.empty written)) written = TexRaw sp why
-  | [l] <- labels, numbered = TexDisplayMath sp env (Just l) [] written
-  | otherwise = TexDisplayMath sp env Nothing labels written
+  | Just why <- listToMaybe (mapMaybe notRead (written : [plain | oneRow])) = TexRaw sp why
+  | oneRow = TexDisplayMath sp env (TexMathLabels (listToMaybe kept) [] lost) written
+  | otherwise = TexDisplayMath sp env (TexMathLabels Nothing kept lost) written
   where
-    (labels, others) = formulaLabels body
-    written = if env `elem` ["", "equation", "equation*"] then others else within others
-    within t = "\\begin{" <> env <> "}" <> t <> "\\end{" <> env <> "}"
-    -- the rows as TeX numbers them
-    Display rows = fst (parseDisplayWithDiags Map.empty (if T.null env then body else within body))
-    numbered = case [r | r <- rows, isJust (drTag r) || (drNumbered r && not (T.null env))] of
-      [r] -> isJust (drLabel r) || length rows == 1
-      _ -> False
+    oneRow = env `elem` ["", "equation", "equation*"]
+    notRead t = unreadable (snd (parseDisplayWithDiags Map.empty t)) t
+    within name t = "\\begin{" <> name <> "}" <> t <> "\\end{" <> name <> "}"
+
+    source = within (if T.null env then "equation*" else env) body
+    labels = formulaLabels source
+    Display rows = fst (parseDisplayWithDiags Map.empty source)
+    -- whether a reference to the row has a number; \tag* has none in Golem
+    numbered r = maybe (drNumbered r) (not . ("\x1d" `T.isPrefixOf`)) (drTag r)
+    isTagged = isJust . drTag
+
+    -- the labels that stay, by where they are, each the first of its number
+    keptLabels
+      | oneRow || broken = take 1 [l | any numbered (if broken then lineNumber else rows), l <- labels]
+      | otherwise = [l | r <- rows, numbered r, isJust (drLabel r), Just l@(from, _, _) <- [snd <$> Map.lookupGE (fst (drSpan r)) labelsAt], from < snd (drSpan r)]
+    labelsAt = Map.fromList [(from, l) | l@(from, _, _) <- labels]
+    keptAt = Set.fromList [from | (from, _, _) <- keptLabels]
+    kept = [l | (_, _, l) <- keptLabels]
+    lost = [l | (from, _, l) <- labels, from `Set.notMember` keptAt]
+
+    -- the row of multline that has its number: the one with a tag, or the last
+    broken = env `elem` ["multline", "multline*"]
+    lineNumber = case filter isTagged rows of
+      r : _ -> [r]
+      [] | all drNumbered rows -> take 1 (reverse rows)
+      _ -> []
+
+    plain = edited body [(from - shift, to - shift, "") | (from, to, _) <- labels]
+      where
+        shift = lengthWord8 source - lengthWord8 (body <> "\\end{" <> (if T.null env then "equation*" else env) <> "}")
+    written
+      | env == "equation" = plain
+      | oneRow = within "equation*" plain
+      | broken = lined (edited source (sortOn (\(from, to, _) -> (from, to)) ([(from, to, "") | (from, to, _) <- labels] <> concatMap lineEdit rows)))
+      | otherwise = edited source [(from, to, "") | (from, to, _) <- labels, from `Set.notMember` keptAt]
+    lineEdit r
+      -- by the place: the cells could have macros that grow without a limit
+      | drSpan r `elem` map drSpan lineNumber = [(at, at, "\\label{" <> l <> "}") | l <- kept]
+      | env == "multline" && not (null lineNumber) = [(at, at, "\\notag ")]
+      | otherwise = []
+      where
+        at = fst (drSpan r)
+    -- a line without a number leaves the whole without one
+    lined t
+      | env == "multline" && null lineNumber = within "multline*" (T.drop (T.length "\\begin{multline}") (T.dropEnd (T.length "\\end{multline}") t))
+      | otherwise = t
+
+-- | The text with its ranges of bytes, in order, replaced.
+edited :: Text -> [(Int, Int, Text)] -> Text
+edited t = T.concat . go 0
+  where
+    go at = \case
+      [] -> [dropWord8 (fromIntegral at) t]
+      (from, to, new) : rest -> takeWord8 (fromIntegral (from - at)) (dropWord8 (fromIntegral at) t) : new : go to rest
 
 {- | Why Golem cannot read a formula (root ADR 0835), from what its parser says
 of it. A formula that defines commands is not read: its macros could grow
@@ -166,14 +216,19 @@ unreadable diagnostics formula
       Just (Command name, _, rest) -> name : commands rest
       Just (_, _, rest) -> commands rest
 
--- | The labels of a formula, and the formula without them.
-formulaLabels :: Text -> ([Text], Text)
-formulaLabels = fmap T.concat . go
+-- | The labels of a formula, each with its range of bytes.
+formulaLabels :: Text -> [(Int, Int, Text)]
+formulaLabels whole = go whole
   where
+    at rest = lengthWord8 whole - lengthWord8 rest
     go t = case nextLexeme False t of
-      Nothing -> ([], [])
-      Just (Command "label", _, rest) | Just (label, after) <- readGroup (skipArgumentSpace rest) -> let (labels, pieces) = go after in (label : labels, pieces)
-      Just (_, _, rest) -> (textUpTo t rest :) <$> go rest
+      Nothing -> []
+      Just (Command "label", _, rest) | Just (label, after) <- readGroup (skipArgumentSpace rest) -> (at t, at after, label) : go after
+      Just (_, _, rest) -> go rest
+
+-- | A formula with the labels of its rows by other names.
+renameLabels :: (Text -> Text) -> Text -> Text
+renameLabels name formula = edited formula [(from, to, "\\label{" <> name label <> "}") | (from, to, label) <- formulaLabels formula]
 
 -- | The keys of a citation.
 citeKeys :: Text -> [Text]
@@ -186,15 +241,16 @@ styleName t = maybe False (isAsciiLower . fst) (T.uncons t) && T.all (\c -> isAs
 -- | The labels that have something to name, each with where it is, in order.
 placedLabels :: [TexNode] -> [(Text, Span)]
 placedLabels = concatMap $ \n ->
-  catMaybes
-    [ (,texNodeSpan n) <$> case n of
-        TexSection _ _ _ l _ -> l
-        TexDisplayMath _ _ l _ _ -> l
-        TexFigure _ f -> floatLabel f
-        TexTable _ f -> floatLabel f
-        TexTheorem _ _ l _ -> l
-        _ -> Nothing
-    ]
+  map
+    (,texNodeSpan n)
+    ( case n of
+        TexSection _ _ _ l _ -> maybeToList l
+        TexDisplayMath _ _ ls _ -> maybeToList (mathLabel ls) <> mathRowLabels ls
+        TexFigure _ f -> maybeToList (floatLabel f)
+        TexTable _ f -> maybeToList (floatLabel f)
+        TexTheorem _ _ l _ -> maybeToList l
+        _ -> []
+    )
     <> placedLabels (children n)
 
 {- | The names of Golem for labels, in order (root ADR 0835): capitals are
@@ -256,7 +312,7 @@ texNodeSpan = \case
   TexHref sp _ _ -> sp
   TexUrl sp _ -> sp
   TexInlineMath sp _ -> sp
-  TexDisplayMath sp _ _ _ _ -> sp
+  TexDisplayMath sp _ _ _ -> sp
   TexItemize sp _ _ -> sp
   TexEnumerate sp _ _ -> sp
   TexDescription sp _ -> sp

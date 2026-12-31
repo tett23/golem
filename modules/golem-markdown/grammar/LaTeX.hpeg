@@ -104,12 +104,12 @@ BraceGroupRaw :: TexNode
 BraceGroupRaw <- "{" BraceInner* "}" { TexRaw _span "対応していません" }
 
 MathBlock :: TexNode
-MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "" Nothing [] body }
+MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "" unarranged body }
            / "$$" .* { TexRaw _span "閉じていません" }
-           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "" Nothing [] body }
+           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "" unarranged body }
            / "\\[" .* { TexRaw _span "閉じていません" }
            / "\\begin{" env:MathEnvName "}" body:$(EnvBody(env)) "\\end{" env2:MathEnvName &{ env == env2 } "}"
-             { TexDisplayMath _span env Nothing [] body }
+             { TexDisplayMath _span env unarranged body }
            / "\\begin{" MathEnvName "}" .*
              { TexRaw _span "閉じていません" }
 

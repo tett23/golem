@@ -47,7 +47,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Unconverted (unconvertedCommands, unconvertedName)
 import Golem.Markdown.Generated qualified as MdGen
 import Golem.Markdown.Import (convertBlocksOf, convertMarkdown, convertParts, startEscape)
-import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, labelNames, placedLabels, texNodeSpan, texSubnodes)
+import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, labelNames, placedLabels, renameLabels, texNodeSpan, texSubnodes)
 import Golem.Markdown.LaTeX.Expand
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
@@ -776,13 +776,13 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
 
     renamed doc =
       [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` の名前を `" <> name <> "` に変えました") | (l, sp) <- Map.toList (Map.fromListWith (\_ old -> old) (labels doc)), Just name <- [Map.lookup l names], name /= l, l `Set.notMember` dropped]
-        <> [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` を落としました（番号の付く行が一つの式の、その行のラベルのほかは付けられません）") | (l, sp) <- unnamed doc]
+        <> [remarkAt "G10106" (toByteSpan sp) ("ラベル `" <> l <> "` を落としました（番号の付く行の、一つめのラベルのほかは付けられません）") | (l, sp) <- unnamed doc]
       where
         dropped = Set.fromList (map fst (unnamed doc)) `Set.difference` Set.fromList (map fst (placedLabels (arranged doc)))
         names = labelNames (map fst (labels doc))
 
     -- the labels of the formulas that cannot have them
-    unnamed doc = [(l, sp) | TexDisplayMath sp _ _ ls _ <- everyNode doc, l <- ls]
+    unnamed doc = [(l, sp) | TexDisplayMath sp _ ls _ <- everyNode doc, l <- mathLostLabels ls]
 
     remarkAt code sp = let (file, ByteSpan from to) = sourceRange sources sp in Remark code file (from, to)
 
@@ -885,7 +885,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               TexSection sp level star label content -> do
                 heading <- renderTexInlines content
                 block acc ns sp (attributed (labelLine label <> (if star then ["@nonumber", "@notoc"] else [])) (IRHeading (level + firstLevel) heading))
-              TexDisplayMath sp _env label _ body -> block acc ns sp (attributed (labelLine label) (IRMath body))
+              TexDisplayMath sp _env ls body -> block acc ns sp (attributed (labelLine (mathLabel ls)) (IRMath (renameLabels (\l -> Map.findWithDefault l l names) body)))
               TexVerbatim sp body -> block acc ns sp (IRCode Nothing Nothing body)
               -- what stands before the items goes before the list
               TexItemize sp before@(_ : _) items -> go acc (TexParagraphBreak sp : before <> (TexParagraphBreak sp : TexItemize sp [] items : ns))
