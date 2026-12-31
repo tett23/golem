@@ -1615,6 +1615,9 @@ jobs:
           path: third_party/hosttools
           key: hosttools-emet-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('scripts/fetch-emet.sh') }}
       - if: steps.emet-cli.outputs.cache-hit != 'true'
+        name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - if: steps.emet-cli.outputs.cache-hit != 'true'
         uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}

@@ -9504,7 +9504,7 @@ run r814_i3 "$CI_YML"
 expect "root ADR 0814 I3: a job that downloads an artifact of its run needs the job that uploads it" 0
 # the jobs and the artifacts that I3 reads, so that it does not hold for
 # want of any
-if [ "$(LC_ALL=C sort "$R814/down" | tr '\n' ';')" = "build native-deps-ubuntu-24.04;build native-deps-ubuntu-24.04-arm;build-outputs native-deps-ubuntu-24.04;build-outputs native-deps-ubuntu-24.04-arm;cache-dist native-deps-*;determinism determinism-*;editors-lsp golem-linux-x86_64;parser-fmt-manuscripts golem-linux-x86_64;sample-papers golem-linux-x86_64;verapdf conformance-pdfs;visual visual-pdfs;wasm-compare golem-wasm;wasm-compare wasm-native-list;" ]; then ok; else
+if [ "$(LC_ALL=C sort "$R814/down" | tr '\n' ';')" = "build native-deps-ubuntu-24.04;build native-deps-ubuntu-24.04-arm;build-outputs native-deps-ubuntu-24.04;build-outputs native-deps-ubuntu-24.04-arm;cache-dist native-deps-*;determinism determinism-*;editors-lsp golem-linux-x86_64;emet-sources native-deps-ubuntu-24.04;parser-fmt-manuscripts golem-linux-x86_64;sample-papers golem-linux-x86_64;verapdf conformance-pdfs;visual visual-pdfs;wasm-compare golem-wasm;wasm-compare wasm-native-list;" ]; then ok; else
   ng "root ADR 0814 I3: the artifacts that the jobs download"
   sed 's/^/  /' "$R814/down"
 fi
