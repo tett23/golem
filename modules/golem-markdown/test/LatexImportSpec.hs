@@ -495,6 +495,10 @@ latexImportTests fuzzing =
         let files = texFiles [("lab.cls", "\\input{a}\n"), ("a.tex", "\\newtheorem{lemma}{補題}\n")]
             unused source = length (filter ("使っていません（宣言: \\newtheorem{lemma}{補題}）" `T.isInfixOf`) (reasons "G10107" (importWith files (encodeUtf8 source))))
         map unused ["\\documentclass{lab}\n\\input{a}\n", "\\input{a}\n\\documentclass{lab}\n", "\\documentclass{lab}\n"] @?= [1, 1, 0],
+      testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
+        let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
+        fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"
+        assertBool (show (liWarnings r)) (any ("列の間の指定 `\\pcl{甲}`、`\\,`" `T.isInfixOf`) (map cwReason (liWarnings r))),
       testCase "root ADR 0855 I6: names in the characters of a style, those that can stay first" $ do
         let styles names = [ltStyle t | t <- liTheorems (importText (T.concat ["\\newtheorem{" <> n <> "}{語}\n" | n <- names]))]
         styles ["Thm", "thm", "定理", "1a", "code", "a \"b'", "thm*", "THM", "a定", "x-定-理", "*"] @?= ["thm-2", "thm", "u5b9a-u7406", "t-1a", "code-2", "a-b-", "thm-", "thm-3", "a-u5b9a", "x-u5b9a-u7406", "t--"]

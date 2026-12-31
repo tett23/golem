@@ -1177,12 +1177,19 @@ tabularColumns spec = (aligns, ["縦罫 `" <> shown <> "`" | ruled] <> ["列の�
              in (AlignNone : as, r, [T.cons c args | not (T.null args)] <> ws, os)
         | isSpace c -> go rest
         | otherwise ->
-            let (run, afterRun) = if unknown c then T.span unknown rest else ("", rest)
+            let (run, afterRun)
+                  | c == '\\' = commandName rest
+                  | unknown c = T.span unknown rest
+                  | otherwise = ("", rest)
                 (args, after) = groups afterRun
                 (as, r, ws, os) = go after
              in (as, r, ws, T.cons c (run <> args) : os)
     -- characters with no meaning in columns are shown as they are written, in one piece
-    unknown c = not (isSpace c || c `elem` ("lcr|*pmbXwW@!<>{}" :: String))
+    unknown c = not (isSpace c || c `elem` ("lcr|*pmbXwW@!<>{}\\" :: String))
+    -- the letters of the name of a command are no columns
+    commandName t = case T.span (\x -> isAsciiLower x || isAsciiUpper x || x == '@') t of
+      ("", _) -> T.splitAt 1 t
+      name -> name
     column a rest = let (as, r, ws, os) = go rest in (a : as, r, ws, os)
     count n = if T.length n <= 2 && not (T.null n) && T.all (\d -> isAscii d && isDigit d) n then Just (read (T.unpack n)) else Nothing
     groups t = case group t of
