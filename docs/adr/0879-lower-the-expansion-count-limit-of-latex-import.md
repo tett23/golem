@@ -1,6 +1,6 @@
 # ADR 0879: LaTeX の取り込みで、展開の回数の上限を 1 万回に下げる
 
-Status: proposed {"depends":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}
+Status: accepted {"depends":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}
 
 ## 文脈
 

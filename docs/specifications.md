@@ -17402,7 +17402,7 @@ INPUT が `-` なら、ほかのファイルを読まない。
 | 一つのファイル（INPUT を含む） | 4 MiB |
 | 読むファイルの数 | 1,000 |
 | 展開の深さ | 100 |
-| 展開の回数 | 100,000 |
+| 展開の回数（[root ADR 0879](adr/0879-lower-the-expansion-count-limit-of-latex-import.md)） | 10,000 |
 | 読んだファイルと展開した文字列の合計 | 16 MiB |
 
 毎晩の `latex-fuzz-nightly.yml` は、日ごとに変わる種で作った入力を、60 分まで変換して調べる。

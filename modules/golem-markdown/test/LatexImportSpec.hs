@@ -204,8 +204,21 @@ latexImportTests fuzzing =
       testCase "root ADR 0835 I2: 100 expansions in one another pass and 101 stop" $ do
         gm (chain 1 100) @?= "字\n"
         stopsAt "深さ" (importText (chain 1 101)),
-      testCase "root ADR 0835 I2: 30 definitions that call the next twice stop at the limit of the number" $
+      testCase "root ADR 0879 I2: 30 definitions that call the next twice stop at the limit of the number" $
         stopsAt "回数" (importText (chain 2 30)),
+      testCase "root ADR 0879 I1, I2: 10,000 expansions pass and 10,001 stop at the limit of the number" $ do
+        let calls n = importText ("\\newcommand{\\x}{字}\n" <> T.concat [T.replicate (min 100 (n - from)) "\\x" <> "\n" | from <- [0, 100 .. n - 1]])
+            r = calls 10000
+        codes r @?= []
+        T.count "字" (gmOf r) @?= 10000
+        stopsAt "展開の回数の上限 10000" (calls 10001),
+      testCase "root ADR 0879 I1: the expansions of an import that starts again are counted from 0" $ do
+        -- the call whose text is outside the range makes the import start again
+        let r = importText ("\\newcommand{\\x}{字}\n\\newcommand{\\bad}{\\foo}\n\\bad\n" <> T.replicate 60 (T.replicate 100 "\\x" <> "\n"))
+        T.count "字" (gmOf r) @?= 6000
+        case reasons "G10100" r of
+          [why] -> assertBool (T.unpack why) ("中身の `\\foo`" `T.isInfixOf` why)
+          whys -> assertFailure (show whys),
       testCase "root ADR 0835 I2: a file that reads itself stops at the limit of the files" $
         stopsAt "ファイルの数" (importWith (texFiles [("a.tex", "甲\\input{a}\n")]) "\\input{a}\n"),
       testCase "root ADR 0835 I2: an expansion that grows stops at the limit of the text" $

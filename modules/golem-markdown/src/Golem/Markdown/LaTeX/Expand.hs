@@ -68,12 +68,12 @@ data LatexFile
   | -- | the file is over 'largestFile'
     LatexFileTooLarge
 
--- | The limits of root ADR 0835, for what is not trusted.
+-- | The limits of root ADR 0835, for what is not trusted; that of the expansions is of root ADR 0879.
 largestFile, mostFiles, deepest, mostExpansions, largestText :: Int
 largestFile = 4 * 1024 * 1024
 mostFiles = 1000
 deepest = 100
-mostExpansions = 100000
+mostExpansions = 10000
 largestText = 16 * 1024 * 1024
 
 -- | A file by its number, 0 being the input, and an offset in it.
