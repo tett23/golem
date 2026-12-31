@@ -1,0 +1,9 @@
+\documentclass{jsreport}
+\makeatletter
+\def\@subtitle{}
+\newcommand{\subtitle}[1]{\def\@subtitle{#1}}
+\newcommand{\showsubtitle}{\ifx\@subtitle\empty 副題なし\else 副題：\@subtitle\fi}
+\makeatother
+\begin{document}
+\subtitle{実験の報告}\showsubtitle 。
+\end{document}

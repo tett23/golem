@@ -1,0 +1,8 @@
+\documentclass{jsreport}
+\makeatletter
+\def\memo{\@ifnextchar[{\@memo}{\@memo[注]}}
+\def\@memo[#1]#2{【#1】#2}
+\makeatother
+\begin{document}
+前の文。\memo{確認する。}\memo[重要]{直す。}後の文。
+\end{document}

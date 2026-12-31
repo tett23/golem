@@ -1,0 +1,7 @@
+\documentclass{jsreport}
+\makeatletter
+\newcommand{\members}[1]{\@for\m:=#1\do{\m さん、}}
+\makeatother
+\begin{document}
+参加者は\members{山田,田中,鈴木}以上です。
+\end{document}
