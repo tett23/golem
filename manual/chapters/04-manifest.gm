@@ -142,7 +142,8 @@ chapters = [
 次の例では、二つめの式の [code: \\len] が G02802 のエラーになります。
 
 ```golem
-[math: \newcommand{\len}[1]{\lvert #1 \rvert} \len{v}] と [math: \len{w}] を比べる。
+[math: \newcommand{\len}[1]{\lvert #1 \rvert} \len{v}] と
+[math: \len{w}] を比べる。
 ```
 
 いくつもの式で使う命令は、[code: style.toml] の [code: \[math.macros\]] に定義します。
@@ -157,7 +158,8 @@ len = "\\lvert #1 \\rvert"
 ここに定義した命令は、本の全体の数式と、図の中の数式で使えます。
 
 ```golem
-[math: v, w \in \R] について、[math: \len{v}] と [math: \len{w}] を比べる。
+[math: v, w \in \R] について、
+[math: \len{v}] と [math: \len{w}] を比べる。
 ```
 
 定義を式の途中や波括弧の中に書くと G02829、定義だけの式を書くと G02830 のエラーになります。
