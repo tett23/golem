@@ -146,7 +146,7 @@ jobs:
           . third_party/ghc-wasm/env
           PACKAGE_DBS=$(wasm32-wasi-ghc --print-libdir)/package.conf.d
           for d in third_party/ghc-wasm/.cabal/store/ghc-*/package.db; do PACKAGE_DBS=$PACKAGE_DBS:$d; done
-          PACKAGE_DBS=$PACKAGE_DBS sh scripts/release/licenses.sh --wasm --terms dist-wasm/cache/plan.json
+          PACKAGE_DBS=$PACKAGE_DBS sh scripts/release/licenses.sh --latex-import --terms dist-wasm/cache/plan.json
       - if: steps.module.outputs.cache-hit != 'true'
         name: Save the module
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

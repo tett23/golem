@@ -5,7 +5,7 @@
 #
 #   licenses.sh PLAN_JSON OUT TAG
 #   licenses.sh --wasm PLAN_JSON OUT TAG
-#   licenses.sh [--wasm] --terms PLAN_JSON
+#   licenses.sh [--wasm | --latex-import] --terms PLAN_JSON
 #
 # The license field of every package that exe:golem links has to be a term
 # of ALLOWED below, or such terms joined by AND (root ADR 0856): another
@@ -55,6 +55,9 @@
 # docs/adr/0411) and GMP (from the GMP source archive, GMP_SOURCE) are
 # always added. The license document of the ICC profile that golem new writes
 # (root ADR 0829) is added too, but not with --wasm: golem.wasm lacks it.
+# golem has a wasm module of the same toolchain, for golem import latex, of
+# packages that golem links too: licenses/wasi-sdk/ is always added (root
+# ADR 0883). With --latex-import, --terms checks the packages of that module.
 # A component without a license file is an error (exit code 1).
 #
 # Environment:
@@ -96,11 +99,15 @@ fail() {
   exit 1
 }
 
-WASM=false
-if [ "${1-}" = --wasm ]; then
-  WASM=true
-  shift
-fi
+WASM=false ROOT_PKG=golem-wasm
+case ${1-} in
+  --wasm) WASM=true && shift ;;
+  --latex-import)
+    WASM=true ROOT_PKG=golem-latex-import
+    shift
+    [ "${1-}" = --terms ] || set --
+    ;;
+esac
 TERMS=false
 if [ "${1-}" = --terms ]; then
   TERMS=true
@@ -108,7 +115,7 @@ if [ "${1-}" = --terms ]; then
   set -- "$@" '' ''
 fi
 [ $# -eq 3 ] || {
-  echo "usage: licenses.sh [--wasm] PLAN_JSON OUT TAG, licenses.sh [--wasm] --terms PLAN_JSON" >&2
+  echo "usage: licenses.sh [--wasm] PLAN_JSON OUT TAG, licenses.sh [--wasm | --latex-import] --terms PLAN_JSON" >&2
   exit 2
 }
 PLAN=$1
@@ -119,7 +126,7 @@ command -v jq >/dev/null 2>&1 || fail "jq is needed"
 if [ "$WASM" = true ]; then
   [ -n "${GHC_DOCDIR:-}" ] || [ "$TERMS" = true ] || fail "GHC_DOCDIR (share/doc of the wasm GHC) is needed with --wasm"
   [ -n "${GMP_VERSION:-}" ] || [ "$TERMS" = true ] || fail "GMP_VERSION (the GMP of the wasm GHC) is needed with --wasm"
-  ROOT_PKG=golem-wasm ROOT_COMP=exe:golem-wasm WHAT=golem.wasm LINKS=golem.wasm
+  ROOT_COMP=exe:$ROOT_PKG WHAT=golem.wasm LINKS=golem.wasm
 else
   [ -n "${LINK_MAP:-}" ] || [ "$TERMS" = true ] || fail "LINK_MAP (the link map of golem) is needed"
   [ -f "${LINK_MAP:-}" ] || [ "$TERMS" = true ] || fail "no such file: $LINK_MAP"
@@ -393,20 +400,19 @@ if [ "$WASM" = false ]; then
   copy "$ROOT/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt" japan-color-2011-coated
 fi
 # the wasi-sdk of the toolchain (docs/adr/0199): licenses/wasi-sdk/, whose
-# VERSION must be the wasi-sdk of scripts/fetch-ghc-wasm.sh
-if [ "$WASM" = true ]; then
-  WSDIR=$ROOT/licenses/wasi-sdk
-  [ -f "$WSDIR/VERSION" ] || fail "no licenses/wasi-sdk/VERSION"
-  SDK_URL=$(sed -n 's/^SDK_URL=\$BINDISTS\/\(.*\)$/\1/p' "$ROOT/scripts/fetch-ghc-wasm.sh")
-  [ -n "$SDK_URL" ] || fail "no SDK_URL in scripts/fetch-ghc-wasm.sh"
-  [ "$(cat "$WSDIR/VERSION")" = "$SDK_URL" ] ||
-    fail "licenses/wasi-sdk/ is for the wasi-sdk $(cat "$WSDIR/VERSION"), not $SDK_URL of scripts/fetch-ghc-wasm.sh: check its licenses"
-  for d in wasi-libc llvm libffi-wasm; do
-    [ -n "$(find "$WSDIR/$d" -type f 2>/dev/null | head -n 1)" ] || fail "no license in licenses/wasi-sdk/$d"
-    mkdir -p "$OUT/wasi-sdk/$d"
-    cp -R "$WSDIR/$d/." "$OUT/wasi-sdk/$d/"
-  done
-fi
+# VERSION must be the wasi-sdk of scripts/fetch-ghc-wasm.sh. golem has them
+# too, in the module of golem import latex (root ADR 0883)
+WSDIR=$ROOT/licenses/wasi-sdk
+[ -f "$WSDIR/VERSION" ] || fail "no licenses/wasi-sdk/VERSION"
+SDK_URL=$(sed -n 's/^SDK_URL=\$BINDISTS\/\(.*\)$/\1/p' "$ROOT/scripts/fetch-ghc-wasm.sh")
+[ -n "$SDK_URL" ] || fail "no SDK_URL in scripts/fetch-ghc-wasm.sh"
+[ "$(cat "$WSDIR/VERSION")" = "$SDK_URL" ] ||
+  fail "licenses/wasi-sdk/ is for the wasi-sdk $(cat "$WSDIR/VERSION"), not $SDK_URL of scripts/fetch-ghc-wasm.sh: check its licenses"
+for d in wasi-libc llvm libffi-wasm; do
+  [ -n "$(find "$WSDIR/$d" -type f 2>/dev/null | head -n 1)" ] || fail "no license in licenses/wasi-sdk/$d"
+  mkdir -p "$OUT/wasi-sdk/$d"
+  cp -R "$WSDIR/$d/." "$OUT/wasi-sdk/$d/"
+done
 if has compiler-rt; then
   # compiler-rt of LLVM is under Apache-2.0 WITH LLVM-exception, the same
   # text as the LICENSE of wasmtime
@@ -555,6 +561,7 @@ done
     line wasi-sdk/wasi-libc/ 'wasi-libc (with musl, COPYRIGHT-musl) of wasi-sdk'
     line wasi-sdk/llvm/ 'libc++, libc++abi and compiler-rt of LLVM, of wasi-sdk'
     line wasi-sdk/libffi-wasm/ 'libffi-wasm, which the wasm GHC links'
+    [ "$WASM" = true ] || line '' '(these three in the module that golem import latex runs)'
   fi
   if ls "$OUT"/haskell/*/SOURCE >/dev/null 2>&1; then
     line 'haskell/<package>/SOURCE' 'where the source of a package is, for a license that'

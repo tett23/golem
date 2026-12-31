@@ -8,7 +8,6 @@ module Golem.Plugin.Import
     importLimits,
     wasmLimits,
     Stopped (..),
-    compileImport,
     runImport,
   )
 where
@@ -29,8 +28,6 @@ import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke)
 
 data CImport
-
-foreign import capi safe "golem_import.h golem_import_compile" c_compile :: Ptr Word8 -> CSize -> Ptr CSize -> Ptr CString -> IO (Ptr Word8)
 
 foreign import capi safe "golem_import.h golem_import_open" c_open :: Ptr Word8 -> CSize -> Word64 -> Int64 -> Ptr CString -> IO (Ptr CImport)
 
@@ -72,20 +69,8 @@ data Stopped
     Broken !Text
   deriving stock (Eq, Show)
 
-{- | The machine code of a module, for the processors of this architecture
-and system; or why there is none. golem has that of its own module in the
-executable, made when golem is built, and this is for the modules of tests.
--}
-compileImport :: ByteString -> IO (Either Text ByteString)
-compileImport wasm =
-  BU.unsafeUseAsCStringLen wasm $ \(p, n) -> alloca $ \size -> do
-    (code, why) <- withMessage (c_compile (castPtr p) (fromIntegral n) size)
-    if code == nullPtr
-      then pure (Left why)
-      else Right <$> taken code (peek size)
-
-{- | Converts a request with machine code of 'compileImport'; any other bytes
-could run as any code. The last argument answers a path that the module asks
+{- | Converts a request with machine code that golem_import_compile of
+cbits\/golem_import.h made; any other bytes could run as any code. The last argument answers a path that the module asks
 for with a kind and bytes, or stops the import. The number is the fuel used.
 -}
 runImport :: ByteString -> Limits -> ByteString -> (ByteString -> IO (Either Text (Word32, ByteString))) -> IO (Either Stopped ByteString, Word64)

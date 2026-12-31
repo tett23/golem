@@ -193,6 +193,7 @@ test-suite golem-cli-test
                     MarkdownImportSpec
                     MigrateSpec
                     LocaleSpec
+                    MachineCode
                     ParallelismSpec
                     PathAnchorSpec
                     ConflictSpec
