@@ -111,6 +111,7 @@ taxIncluded n = inline::text (String.fromNat (div (n * 110) 100) ++ "円")
 | [code: true] か [code: false] | [code: Bool] |
 | [code: :lead] や [code: :"本文の強調"] のような、スタイルや色の名前 | [code: Symbol] |
 | [code: \[1, 2, 3\]] のような配列（[code: \[= …\]] の中） | [code: List Nat] など |
+| [code: \[= my.Rated(3)\]] のような、関数のファイルに [code: pub data] で決めた型の値 | その型 |
 | [code: :] の後の本文 | 最後の [code: Inlines] |
 | 命令の次の行からの本体 | 最後の [code: Blocks] |
 

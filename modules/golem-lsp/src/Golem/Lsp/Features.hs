@@ -1098,6 +1098,9 @@ embedTypeLocations prog path = go
       TyQualCon _ name args -> lookupInScope name <> concatMap go args
       TyList a -> go a
       TyTuple as -> concatMap go as
+      TyData _ name args -> lookupInScope name <> concatMap go args
+      TyArrow a b -> go a <> go b
+      TyVar _ -> []
       TyOther _ -> []
     lookupInScope name =
       case lookupType path name of

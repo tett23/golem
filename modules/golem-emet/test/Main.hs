@@ -5,10 +5,12 @@ import Control.Monad (when)
 import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import DeclarationSpec (declarationTests)
 import EmbedSpec (embedTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
 import HostValuesSpec (hostValuesTests)
+import PublicTypesSpec (publicTypesTests)
 import RecipesSpec (recipesTests)
 import System.Directory (doesFileExist)
 import System.Environment (getExecutablePath, lookupEnv, setEnv)
@@ -24,7 +26,7 @@ main = do
   -- the trees that the user keeps are neither read nor written (root ADR 0860 A4)
   withSystemTempDirectory "golem-emet-test" $ \cache -> do
     setEnv "XDG_CACHE_HOME" cache
-    defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, hostValuesTests, recipesTests]))
+    defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, hostValuesTests, publicTypesTests, declarationTests, recipesTests]))
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do

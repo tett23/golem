@@ -21,7 +21,6 @@ module Golem.Emet.Gm
   )
 where
 
-import Codec.CBOR.Term (Term (..))
 import Control.Applicative ((<|>))
 import Control.Monad.State.Strict (State, evalState, get, modify', put, runState)
 import Data.Bifunctor (first, second)
@@ -37,7 +36,6 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
-import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -47,6 +45,7 @@ import Golem.Doc.Made (settleMade, traverseFormulas)
 import Golem.Doc.Validate (inlineSpan, pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet.Embed hiding (EmbedArg (..), EmbedExport (..))
 import Golem.Emet.Embed qualified as Embed
+import Golem.Emet.Exports
 import Golem.Emet.Host (Handlers (..), Req (..), SourceProblem (..), stepLimit)
 import Golem.Emet.IR
 import Golem.Emet.Path (normalizePath)
@@ -55,7 +54,6 @@ import Golem.Eval.Value (Value (..))
 import Golem.Syntax
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafePerformIO)
-import Text.Read (readMaybe)
 
 {- | A block a block command makes, at the top of its output: a figure
 whose image is an SVG in its source (root ADR 0439), or a block of the
@@ -351,21 +349,11 @@ restoreBlocks placed inputs outputs = restoreRows (evalState (traverse restoreOn
       JoinUp _ -> JoinUp zeroSp
 
 -- | Checked @tett23/emet@ program loaded per root module (root ADR 0732).
-data ExportArg
-  = ArgPositional !ArgType
-  | -- | @Varargs a@: the rest of the positional values
-    ArgVarargs !ArgType
-  | -- | a keyword argument: its name in .gm, its type and its default
-    ArgKeyword !Text !ArgType !Value
-  | -- | a prose slot of an inline command
-    ArgProse
-  | -- | the body of a block command, the document of a filter, and the chapters of a book filter (root ADR 0610)
-    ArgBody
-
 data EmbedProgram = EmbedProgram
   { epEntries :: !(Map FilePath EmbedEntry),
     epExports :: !(Map FilePath [ResolvedExport]),
     epExprExports :: !(Map FilePath [Embed.EmbedExport]),
+    epTypes :: !(Map FilePath PublicTypes),
     epRequirements :: ![(Req, SrcSpan)],
     epFileIds :: !(Map FilePath (FileId, LineIndex)),
     epSources :: !(Map FilePath Text)
@@ -501,12 +489,21 @@ loadEmbedProgram source roots = do
         ExportBlock -> "ブロックコマンド"
         ExportFilter -> "フィルタ"
         ExportBook -> "本のフィルタ"
-  ds <- (<> nameDiags <> commandDiags <> unusedFileInfos) <$> diags
+      -- the declarations of the functions .gm uses (docs/adr/0162, root ADR 0610 and 0613)
+      declarationDiags =
+        [ diagnostic code Error (mkSpan fid from to) message
+        | (root, entry, resolvedList, exprList) <- entriesAndExports,
+          Just (Just (fid, _, txt)) <- [Map.lookup root cache],
+          let exports = sortOn (Embed.exDeclarationLine . fst) ([(reExport r, Just r) | r <- resolvedList] <> [(ex, Nothing) | ex <- exprList]),
+          (code, (from, to), message) <- declarationErrors (publicTypes (entryDataTypes entry)) txt exports <> misplacedAnnotations txt
+        ]
+  ds <- (<> declarationDiags <> nameDiags <> commandDiags <> unusedFileInfos) <$> diags
   let entryMap = Map.fromList [(r, e) | (r, e, _, _) <- entriesAndExports]
       exportMap = Map.fromList [(r, xs) | (r, _, xs, _) <- entriesAndExports]
       exprMap = Map.fromList [(r, exs) | (r, _, _, exs) <- entriesAndExports]
+      typeMap = Map.fromList [(r, publicTypes (entryDataTypes e)) | (r, e, _, _) <- entriesAndExports]
       srcMap = Map.mapMaybe (fmap (\(_, _, txt) -> txt)) cache
-      prog = EmbedProgram entryMap exportMap exprMap reqs fileIdx srcMap
+      prog = EmbedProgram entryMap exportMap exprMap typeMap reqs fileIdx srcMap
   pure (ds, if any isError ds then Nothing else Just prog)
 
 extractImportPaths :: Text -> [Text]
@@ -653,7 +650,10 @@ embedFunctionNamespaces hs prog =
          in FunctionNamespace
               { fnInline = Map.fromList [(rePublicName r, embedInlineFunction hs prog path entry r) | r <- exports, reKind r == ExportInline],
                 fnBlock = Map.fromList [(rePublicName r, embedBlockFunction hs prog path entry r) | r <- exports, reKind r == ExportBlock],
-                fnExpr = Map.fromList [(Embed.exName ex, f) | ex <- exprExports, let r = ResolvedExport (Embed.exName ex) (Embed.exName ex) ExportInline ex, Just f <- [embedExprFunction hs prog path entry r]],
+                fnExpr =
+                  Map.fromList $
+                    [(pcName c, constructorFunction c) | c <- Map.elems constructors, pcFile c == path]
+                      <> [(Embed.exName ex, embedExprFunction hs prog constructors path entry ex) | ex <- exprExports],
                 fnOthers =
                   Map.fromList
                     [ ( rePublicName r,
@@ -668,167 +668,34 @@ embedFunctionNamespaces hs prog =
               }
     )
     (epEntries prog)
-
-embedExportArgs :: ResolvedExport -> [ExportArg]
-embedExportArgs rex =
-  let ex = reExport rex
-      hasVarargs = any (\a -> eaName a == "varargs") (Embed.exAnnotations ex)
-      paramTypes = Embed.exParams ex
-      isSlot t = isProseStruct t || isBodyStruct t
-      (trailingSlotRev, leadingRev) = span isSlot (reverse paramTypes)
-      slotTypes = reverse trailingSlotRev
-      nonSlotTypes = reverse leadingRev
-      defaultPairs =
-        [ (k, v)
-        | a <- Embed.exAnnotations ex,
-          eaName a `elem` ["defaults", "default"],
-          EmbedAnnotationArg (Just k) v <- eaArgs a
-        ]
-      nDefaults = min (length defaultPairs) (length nonSlotTypes)
-      nNonKw = length nonSlotTypes - nDefaults
-      (nonKwTypes, kwTypes) = splitAt nNonKw nonSlotTypes
-      (posTypes, varType) =
-        if hasVarargs && not (null nonKwTypes)
-          then case reverse nonKwTypes of
-            (TyList t : restRev) -> (reverse restRev, Just (tsToArgType t))
-            (TyCon "List" [t] : restRev) -> (reverse restRev, Just (tsToArgType t))
-            _ -> (nonKwTypes, Nothing)
-          else (nonKwTypes, Nothing)
-      kwParams =
-        [ ArgKeyword k (tsToArgType t) (embedArgToValue (termToArg val))
-        | ((k, val), t) <- zip defaultPairs kwTypes
-        ]
-      toExportArg t
-        | isProseStruct t = ArgProse
-        | isBodyStruct t = ArgBody
-        | otherwise = ArgPositional (tsToArgType t)
-   in map toExportArg posTypes <> kwParams <> [ArgVarargs vt | Just vt <- [varType]] <> map toExportArg slotTypes
   where
-    termToArg TNull = Embed.ArgUnit
-    termToArg (TBool b) = Embed.ArgBool b
-    termToArg (TString s) = Embed.ArgString s
-    termToArg (TInt i) = Embed.ArgInt (fromIntegral i)
-    termToArg (TInteger i) = Embed.ArgInt i
-    termToArg (THalf f) = Embed.ArgValue (ValRat (toRational f))
-    termToArg (TFloat f) = Embed.ArgValue (ValRat (toRational f))
-    termToArg (TDouble d) = Embed.ArgValue (ValRat (toRational d))
-    termToArg (TList xs) = Embed.ArgList (map termToArg xs)
-    termToArg (TMap [(TString "$nat", TString s)]) = maybe Embed.ArgUnit Embed.ArgInt (readMaybe (T.unpack s))
-    termToArg (TMap [(TString "$int", TString s)]) = maybe Embed.ArgUnit Embed.ArgInt (readMaybe (T.unpack s))
-    termToArg (TMap [(TString "$rat", TString s)]) = maybe Embed.ArgUnit (Embed.ArgValue . ValRat) (parseRat s)
-    termToArg (TMap [(TString "$symbol", TString s)]) = Embed.ArgSymbol s
-    termToArg _ = Embed.ArgUnit
-    parseRat s = case T.splitOn "/" s of
-      [numT, denT] -> do
-        n <- readMaybe (T.unpack numT)
-        d <- readMaybe (T.unpack denT)
-        if d == 0 then Nothing else Just (n % d)
-      _ -> Nothing
+    -- the entries give one key to a type of a file, so that a value of one is an argument in another
+    constructors = Map.unions (map publicConstructors (Map.elems (epTypes prog)))
 
-embedParamsOf :: ResolvedExport -> Params
-embedParamsOf rex =
-  let args = embedExportArgs rex
-   in Params
-        [t | ArgPositional t <- args]
-        (case [t | ArgVarargs t <- args] of t : _ -> Just t; [] -> Nothing)
-        [KeywordParam n t d | ArgKeyword n t d <- args]
+-- | A constructor of a public data type, called as a function (root ADR 0583).
+constructorFunction :: PublicConstructor -> ExprFunction
+constructorFunction c =
+  ExprConstructor (Params (pcFields c) Nothing []) (ArgAdt (pcType c) (pcTypeArgs c)) (pcName c) (pcKey c)
 
-isProseStruct :: EmbedTypeStruct -> Bool
-isProseStruct = \case
-  TyCon "Inlines" [] -> True
-  TyQualCon ["golem", "types"] "Inlines" [] -> True
-  TyList (TyCon "Inline" []) -> True
-  TyList (TyQualCon ["golem", "types"] "Inline" []) -> True
-  TyCon "List" [TyCon "Inline" []] -> True
-  TyCon "List" [TyQualCon ["golem", "types"] "Inline" []] -> True
-  _ -> False
+typesOf :: EmbedProgram -> FilePath -> PublicTypes
+typesOf prog path = Map.findWithDefault (publicTypes []) path (epTypes prog)
 
-isBodyStruct :: EmbedTypeStruct -> Bool
-isBodyStruct = \case
-  TyCon "Blocks" [] -> True
-  TyQualCon ["golem", "types"] "Blocks" [] -> True
-  TyList (TyCon "Block" []) -> True
-  TyList (TyQualCon ["golem", "types"] "Block" []) -> True
-  TyCon "List" [TyCon "Block" []] -> True
-  TyCon "List" [TyQualCon ["golem", "types"] "Block" []] -> True
-  _ -> False
+paramsOf :: [ExportArg] -> Params
+paramsOf args =
+  Params
+    [t | ArgPositional t <- args]
+    (listToMaybe [t | ArgVarargs t <- args])
+    [KeywordParam n t d | ArgKeyword n t d <- args]
 
-tsToArgType :: EmbedTypeStruct -> ArgType
-tsToArgType = \case
-  TyCon "Nat" [] -> ArgNat
-  TyCon "Int" [] -> ArgInt
-  TyCon "Rat" [] -> ArgRat
-  TyCon "Bool" [] -> ArgBool
-  TyCon "String" [] -> ArgString
-  TyCon "Symbol" [] -> ArgSymbol
-  TyCon "Color" [] -> ArgSymbol
-  TyCon "Path" [] -> ArgString
-  TyList t -> ArgList (tsToArgType t)
-  TyCon "List" [t] -> ArgList (tsToArgType t)
-  _ -> ArgString
-
-embedArgToValue :: Embed.EmbedArg -> Value
-embedArgToValue = \case
-  Embed.ArgUnit -> VNil
-  Embed.ArgBool b -> VBool b
-  Embed.ArgInt i -> if i >= 0 then VNat (fromInteger i) else VInt i
-  Embed.ArgNat n -> VNat n
-  Embed.ArgString s -> VString s
-  Embed.ArgSymbol s -> VSymbol s
-  Embed.ArgList xs -> VArray (map embedArgToValue xs)
-  Embed.ArgValue v -> fromMaybe VNil (embedValueToGolemValue ArgString v)
-
-valueToEmbedArg :: Value -> Embed.EmbedArg
-valueToEmbedArg = \case
-  VNil -> Embed.ArgUnit
-  VBool b -> Embed.ArgBool b
-  VNat n -> Embed.ArgNat n
-  VInt i -> Embed.ArgInt i
-  VRat r -> Embed.ArgValue (ValRat r)
-  VString s -> Embed.ArgString s
-  VSymbol s -> Embed.ArgSymbol s
-  VArray xs -> Embed.ArgList (map valueToEmbedArg xs)
-  VPublicAdt _ _ key fields -> Embed.ArgValue (ValCon key (map valueToEmbedVal fields))
-  _ -> Embed.ArgUnit
-
-valueToEmbedVal :: Value -> EmbedValue
-valueToEmbedVal = \case
-  VNil -> ValUnit
-  VBool b -> ValBool b
-  VNat n -> ValInt (toInteger n)
-  VInt i -> ValInt i
-  VRat r -> ValRat r
-  VString s -> ValString s
-  VSymbol s -> ValSymbol s
-  VArray xs -> ValList (map valueToEmbedVal xs)
-  VPublicAdt _ _ key fields -> ValCon key (map valueToEmbedVal fields)
-  _ -> ValUnit
-
-embedValueToGolemValue :: ArgType -> EmbedValue -> Maybe Value
-embedValueToGolemValue ty val = case (ty, val) of
-  (ArgNat, ValInt i) | i >= 0 -> Just (VNat (fromInteger i))
-  (ArgInt, ValInt i) -> Just (VInt i)
-  (ArgRat, ValRat r) -> Just (VRat r)
-  (ArgRat, ValInt i) -> Just (VRat (fromInteger i))
-  (ArgBool, ValBool b) -> Just (VBool b)
-  (ArgString, ValString s) -> Just (VString s)
-  (ArgSymbol, ValSymbol s) -> Just (VSymbol s)
-  (ArgList t, ValList xs) -> VArray <$> traverse (embedValueToGolemValue t) xs
-  (_, ValString s) -> Just (VString s)
-  (_, ValBool b) -> Just (VBool b)
-  (_, ValInt i) -> Just (if i >= 0 then VNat (fromInteger i) else VInt i)
-  (_, ValRat r) -> Just (VRat r)
-  _ -> Nothing
-
-embedArguments :: ResolvedExport -> [Value] -> [Enc EmbedValue] -> Enc [Embed.EmbedArg]
-embedArguments rex = go (embedExportArgs rex)
+embedArguments :: PublicTypes -> [ExportArg] -> [Value] -> [Enc EmbedValue] -> Enc [Embed.EmbedArg]
+embedArguments types = go
   where
     go [] _ _ = pure []
     go (a : as) vs rs = case a of
       ArgProse -> slot as vs rs
       ArgBody -> slot as vs rs
       _ -> case vs of
-        v : more -> (valueToEmbedArg v :) <$> go as more rs
+        v : more -> (toEmbedArg types v :) <$> go as more rs
         [] -> go as [] rs
     slot as vs = \case
       r : more -> (\v rest -> Embed.ArgValue v : rest) <$> r <*> go as vs more
@@ -840,14 +707,15 @@ embedInvalid sp path rex why =
 
 embedInlineFunction :: Handlers -> EmbedProgram -> FilePath -> EmbedEntry -> ResolvedExport -> InlineFunction
 embedInlineFunction hs prog path entry rex =
-  let params = embedParamsOf rex
-      proseCount = length [() | ArgProse <- embedExportArgs rex]
-   in MeteredInlineFunction params proseCount (Embed.exSignature (reExport rex)) call callMetered
+  MeteredInlineFunction (paramsOf exportArguments) proseCount (Embed.exSignature (reExport rex)) call callMetered
   where
+    types = typesOf prog path
+    exportArguments = exportArgs types (reExport rex)
+    proseCount = length [() | ArgProse <- exportArguments]
     call vals slots sp = let (out, _, _) = callMetered Nothing vals slots sp in out
     callMetered mLimit vals slots sp = unsafePerformIO $ do
       let limit = fromMaybe stepLimit mLimit
-          (args, carried) = runEnc (embedArguments rex vals (map encodeInlinesValue slots))
+          (args, carried) = runEnc (embedArguments types exportArguments vals (map encodeInlinesValue slots))
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just limit) (Just limit) Nothing
       (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) args
       pure $ case res of
@@ -875,10 +743,11 @@ embedBlockFunction hs prog path entry rex
   | otherwise =
       MeteredBlockFunction params hasProse hasBody (Embed.exSignature (reExport rex)) call callMetered
   where
-    params = embedParamsOf rex
-    exportArgs = embedExportArgs rex
-    hasProse = not (null [() | ArgProse <- exportArgs])
-    hasBody = not (null [() | ArgBody <- exportArgs])
+    types = typesOf prog path
+    exportArguments = exportArgs types (reExport rex)
+    params = paramsOf exportArguments
+    hasProse = not (null [() | ArgProse <- exportArguments])
+    hasBody = not (null [() | ArgBody <- exportArguments])
     isDrawingType (TyCon "Drawing" []) = True
     isDrawingType (TyQualCon ["golem", "layout"] "Drawing" []) = True
     isDrawingType _ = False
@@ -886,11 +755,11 @@ embedBlockFunction hs prog path entry rex
     isPdfProgramType (TyQualCon ["golem", "pdf"] "Program" []) = True
     isPdfProgramType _ = False
     slotsFor mProse body =
-      [encodeInlinesValue prose | ArgProse <- exportArgs, Just prose <- [mProse]]
-        <> [encodeBlocksValue body | ArgBody <- exportArgs]
+      [encodeInlinesValue prose | ArgProse <- exportArguments, Just prose <- [mProse]]
+        <> [encodeBlocksValue body | ArgBody <- exportArguments]
     callDrawing decode mLimit vals mProse body sp = unsafePerformIO $ do
       let limit = fromMaybe stepLimit mLimit
-          (args, _) = runEnc (embedArguments rex vals (slotsFor mProse body))
+          (args, _) = runEnc (embedArguments types exportArguments vals (slotsFor mProse body))
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just limit) (Just limit) Nothing
       res <- callEntryWithConfig entry cfg (reSourceName rex) args
       pure $ case res of
@@ -901,7 +770,7 @@ embedBlockFunction hs prog path entry rex
     call vals mProse body sp = let (out, _, _) = callMetered Nothing vals mProse body sp in out
     callMetered mLimit vals mProse body sp = unsafePerformIO $ do
       let limit = fromMaybe stepLimit mLimit
-          (args, carried) = runEnc (embedArguments rex vals (slotsFor mProse body))
+          (args, carried) = runEnc (embedArguments types exportArguments vals (slotsFor mProse body))
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just limit) (Just limit) Nothing
       (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) args
       pure $ case res of
@@ -926,7 +795,7 @@ embedBlockFunction hs prog path entry rex
 
 embedSeparatorFunction :: Handlers -> EmbedProgram -> SrcSpan -> FilePath -> ResolvedExport -> BlockFunction
 embedSeparatorFunction hs prog site path rex =
-  BlockFunction (embedParamsOf rex) False False (Embed.exSignature (reExport rex)) $ \_ _ _ sp ->
+  BlockFunction (paramsOf (exportArgs (typesOf prog path) (reExport rex))) False False (Embed.exSignature (reExport rex)) $ \_ _ _ sp ->
     case Map.lookup path (epEntries prog) of
       Nothing -> Left [embedInvalid sp path rex "モジュールが見つかりません"]
       Just entry -> unsafePerformIO $ do
@@ -960,23 +829,35 @@ embedSeparatorFunction hs prog site path rex =
       TocBlock _ bs -> any hasSeparator bs
       _ -> False
 
-embedExprFunction :: Handlers -> EmbedProgram -> FilePath -> EmbedEntry -> ResolvedExport -> Maybe ExprFunction
-embedExprFunction hs prog path entry rex =
-  let params = embedParamsOf rex
-      retTy = tsToArgType (Embed.exReturnType (reExport rex))
-      sig = Embed.exSignature (reExport rex)
-   in Just (ExprFunction params retTy sig invoke)
+embedExprFunction :: Handlers -> EmbedProgram -> Map Text PublicConstructor -> FilePath -> EmbedEntry -> Embed.EmbedExport -> ExprFunction
+embedExprFunction hs prog constructors path entry ex
+  | null (typeVariables (Embed.exReturnType ex : Embed.exParams ex)) = ExprFunction params result (Embed.exSignature ex) (invoke result)
+  | otherwise = ExprPolymorphic params result (Embed.exSignature ex) invoke
   where
-    invoke values sp = unsafePerformIO $ do
-      let (args, _) = runEnc (embedArguments rex values [])
+    types = typesOf prog path
+    result = exportResult types ex
+    -- the expressions have no slots, so nothing fits an argument that is one
+    arguments =
+      [ case a of
+          ArgProse -> ArgPositional (ArgAdt "Inlines" [])
+          ArgBody -> ArgPositional (ArgAdt "Blocks" [])
+          _ -> a
+      | a <- exportArgs types ex
+      ]
+    params = paramsOf arguments
+    rex = ResolvedExport (Embed.exName ex) (Embed.exName ex) ExportInline ex
+    invoke resultType values sp = unsafePerformIO $ do
+      let (args, _) = runEnc (embedArguments types arguments values [])
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just stepLimit) (Just stepLimit) Nothing
-      res <- callEntryWithConfig entry cfg (reSourceName rex) args
+          failed = fromMaybe (embedInvalid sp path rex "評価に失敗しました") . listToMaybe . embedMapCallError prog path rex stepLimit sp
+      res <- callEntryData entry cfg (Embed.exName ex) args
       pure $ case res of
-        Left err -> Left (fromMaybe (embedInvalid sp path rex "評価に失敗しました") (listToMaybe (embedMapCallError prog path rex stepLimit sp err)))
-        Right (val, _) -> case embedValueToGolemValue (tsToArgType (Embed.exReturnType (reExport rex))) val of
-          Just v -> Right v
-          Nothing ->
-            let d = diagnostic "E06101" Error sp ("関数が .gm の値に写せない値を返しました: " <> reSourceName rex)
+        Left err -> Left (failed err)
+        Right (val, _) -> case (fromEmbedValue constructors types resultType val, foreignData val) of
+          (Just v, _) -> Right v
+          (Nothing, Just (name, m)) -> Left (failed (EmbedUnconvertibleData name (Just m)))
+          (Nothing, Nothing) ->
+            let d = diagnostic "E06101" Error sp ("関数が .gm の値に写せない値を返しました: " <> Embed.exName ex)
              in Left d {diagRelated = [(embedDeclSpan prog path rex sp, "関数の宣言")]}
 
 embedFilterOf ::

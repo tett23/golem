@@ -127,6 +127,7 @@ showEmbedValue = \case
   ValTuple xs -> "(" <> intercalate ", " (map showEmbedValue xs) <> ")"
   ValCon c [] -> T.unpack c
   ValCon c fields -> "(" <> unwords (T.unpack c : map showEmbedValue fields) <> ")"
+  ValData _ _ c fields -> showEmbedValue (ValCon c fields)
   ValSymbol s -> ":" <> T.unpack s
   ValInlines _ -> "<inlines>"
   ValBlocks _ -> "<blocks>"

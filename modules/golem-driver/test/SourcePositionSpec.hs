@@ -215,7 +215,7 @@ sourcePositionTests =
            testCase "root ADR 0609 I10: E06101 of a value .gm cannot have is at the call, and its related place is the declaration"
              $ forM_
                [ ("pub f :: Nat -> Maybe Nat\nf n = Just n\n", "関数が .gm の値に写せない値を返しました: f"),
-                 ("pub data Size = Size Nat\npub f :: Nat -> Size\nf n = Size n\n", "変換できないデータ型です: Size (package)")
+                 ("pub data Size = Size (Maybe Nat)\npub f :: Nat -> Size\nf n = Size (Just n)\n", "変換できないデータ型です: Size (package)")
                ]
              $ \(source, message) ->
                withBook [("a.gm", "@import f.emet * as r\n\n[= r.f(1)]\n")] [("f.emet", source)] "" $ \tmp -> do

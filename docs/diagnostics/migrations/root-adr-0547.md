@@ -94,12 +94,12 @@ v1.0.0 のリリースノートの移行表は、この台帳の「組」の表�
 | E02101 | E02113 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
 | E02101 | E02114 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
 | E02106 | E02115 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06100 | E06107 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06102 | E06108 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06102 | E06109 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06103 | E06108 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06103 | E06110 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
-| E06105 | E06108 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
+| E06100 | E06107 | 使用中 |  |
+| E06102 | E06108 | 使用中 |  |
+| E06102 | E06109 | 使用中 |  |
+| E06103 | E06108 | 使用中 |  |
+| E06103 | E06110 | 使用中 |  |
+| E06105 | E06108 | 使用中 |  |
 | E06105 | E06111 | 廃止 | [root ADR 0734](../../adr/0734-remove-legacy-haskell-emet-interpreter.md) が Haskell 製の Emet とともに廃止した |
 | G01100 | G01103 | 使用中 |  |
 | G02002 | G02100 | 使用中 |  |
