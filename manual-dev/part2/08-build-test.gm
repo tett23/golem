@@ -60,6 +60,19 @@ $ scripts/fetch-sofel.sh
 どちらも絶対パスを [code: cabal.project.local] に書き込むので、以後の [code: cabal] はそれを使ってリンクする。
 [code: third_party/] と [code: cabal.project.local] は [code: .gitignore] に入っている。
 
+[code: golem import latex] の変換は wasm のモジュールの中で動き、その機械語を golem の実行ファイルに入れる。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0883-run-latex-import-in-an-unprivileged-wasm.md]（docs/adr の ADR 0883「LaTeX の取り込みを、権限のない WebAssembly の中で動かす」）]
+golem-cli を組む前に、次のコマンドで用意する。
+
+```sh
+$ sh scripts/latex-import-wasm.sh
+```
+
+初めて動かすときは、wasm の GHC などの道具（展開すると約 4 GB）を取得してから、モジュールを組む。
+道具と組んだモジュールは、[code: ~/.cache/golem-build] に置いて、worktree の間で使い回す。
+置き場所は、環境変数 [code: GOLEM_BUILD_CACHE] で変えられる。
+変換に関わるパッケージを変えたら、もう一度動かす。
+変わっていなければ、数秒で終わる。
+
 固定した wasmtime の版は、上流のアドバイザリと毎日照合する。
 [code: .github/workflows/advisories.yml] が一日に一度、[code: scripts/wasmtime-advisories.sh] で bytecodealliance/wasmtime のリポジトリのアドバイザリを取得し、固定した版がどれかの範囲に入れば失敗する。[index reading="wasmtime-advisories.sh": wasmtime-advisories.sh]
 パッケージの版は [code: licenses/wasmtime-v48.0.12/MANIFEST.tsv] から引くので、[code: wasmtime-wasi] や [code: cranelift-codegen] のアドバイザリも照合できる。
