@@ -70,6 +70,7 @@ import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidt
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
+import Golem.Doc.Unconverted (unconvertedSourceStyle, unconvertedStyle)
 import Golem.Highlight (Token (..), TokenKind, kindName, languageOf, tokenKinds, tokenize)
 import Golem.Highlight qualified as H
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
@@ -1674,6 +1675,11 @@ inlineBody c = \case
   CharStyle _ "code" xs ->
     let code = withFontRole (hcoFont (hcCode (cCfg c))) (styled "code")
      in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}, cEmoji = False} xs)]
+  -- the tag of what an import could not convert, in colours of its own (root ADR 0834)
+  CharStyle _ s xs
+    | s == unconvertedStyle ->
+        [el "span" [("class", "unconverted"), ("style", "background:#000;color:#fff;box-decoration-break:clone;-webkit-box-decoration-break:clone;overflow-wrap:anywhere")] (inlines c xs)]
+    | s == unconvertedSourceStyle -> inlines c xs
   -- superscript and subscript are sup and sub; the built-in ones without a class (docs/adr/0269)
   CharStyle _ s xs
     | Just e <- Map.lookup s (cCharStyles c) >>= hcsElement ->

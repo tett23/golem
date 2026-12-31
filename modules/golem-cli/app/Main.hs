@@ -48,6 +48,7 @@ import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf)
+import Golem.Driver.Unconverted (draftSummary)
 import Golem.Driver.Version (golemVersion)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
 import Golem.Emet.Wasm (compileEmetToWasm)
@@ -863,7 +864,10 @@ report :: Format -> BuildResult -> IO ExitCode
 report fmt r = do
   let ds = brDiagnostics r
   case fmt of
-    Human -> putHuman (brSources r) ds >> pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
+    Human -> do
+      putHuman (brSources r) ds
+      mapM_ (TIO.hPutStrLn stderr) (draftSummary (brWritten r) ds)
+      pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
     Json -> let (code, text) = jsonResult r in TIO.hPutStr stderr text >> pure code
 
 -- | --publication FILE of golem build and golem preflight (root ADR 0664).

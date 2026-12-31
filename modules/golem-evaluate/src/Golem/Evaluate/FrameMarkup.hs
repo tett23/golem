@@ -169,6 +169,7 @@ markupUse = \case
   BEndnote -> NotInMarkup
   BLink -> NotInMarkup
   BMath -> NotInMarkup
+  BUnconverted -> NotInMarkup
   BHide -> NotInMarkup
   BBr -> NotInMarkup
   BJoinLeft -> NotInMarkup

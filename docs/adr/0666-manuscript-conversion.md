@@ -1,6 +1,6 @@
 # ADR 0666: LaTeX と TikZ と Markdown を共通の手順で原稿に変換する
 
-Status: superseded [{"part":"数式と図の書き出し方","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"supplement"}]
+Status: superseded [{"part":"数式と図の書き出し方","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"supplement"},{"part":"アルゴリズム（未対応の記法）","by":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"]},{"part":"LaTeX 本文の変換範囲とプリアンブルの扱い","by":["docs/adr/0835-limit-latex-import-to-counted-commands.md"]}]
 
 ## 文脈
 

@@ -1,8 +1,10 @@
 module Main (main) where
 
 import Control.Monad (forM_, replicateM, unless)
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isDigit)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -12,7 +14,7 @@ import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Markdown
-import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), Dialect (..), MarkdownDialect (..), importManuscript)
+import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), Dialect (..), MarkdownDialect (..), conversionSummary, importManuscript)
 import Golem.Markdown.Import (convertMarkdown)
 import Golem.Markdown.Inline (normalizeLabel)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
@@ -21,6 +23,7 @@ import Golem.Markdown.Tree qualified as P
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (..), diagnostic)
+import Golem.Syntax.Position (LineCol (..), mkLineIndex, offsetToLineCol)
 import Golem.Syntax.Span
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Hedgehog
@@ -46,7 +49,7 @@ latex = converted Latex
 zenn = converted (Markdown Zenn)
 
 converted :: Dialect -> Text -> Text
-converted dialect src = case importManuscript dialect [] (FileId 0) (encodeUtf8 src) of
+converted dialect src = case importManuscript dialect [] "main.tex" (FileId 0) (encodeUtf8 src) of
   (Just out, _, _) -> decodeUtf8 out
   (Nothing, _, ds) -> T.pack (show ds)
 
@@ -63,6 +66,128 @@ foldParagraphs f blocks = concat [concatMap inline is | A.Located _ (A.Paragraph
     inline (A.Located _ i) = case i of
       A.Command _ _ slots -> concatMap (concatMap inline) slots
       _ -> f i
+
+{- | The marks of a source that an import could not convert, each with its
+value and where it was (root ADR 0834).
+-}
+marksOf :: [A.Located A.Block] -> [(Text, Text)]
+marksOf = concatMap (block . A.locValue)
+  where
+    block = \case
+      A.Paragraph is -> inlines is
+      A.Heading _ is -> inlines is
+      A.BulletList items -> marksOf (concat items)
+      A.OrderedList items -> marksOf (concat items)
+      A.Table _ hdr rows -> concatMap inlines (hdr <> concat rows)
+      A.BlockCommand _ _ caption body -> maybe [] (inlines . A.locValue) caption <> marksOf body
+      A.Attributed commands target -> case [args | A.Located _ (A.BlockCommand (A.Located _ "unconverted") args _ _) <- commands] of
+        args : _ | Just (A.Located _ (A.CodeBlock _ _ ls)) <- target -> [(T.intercalate "\n" (map A.locValue ls), source args)]
+        _ -> marksOf commands <> marksOf (maybe [] pure target)
+      A.Fenced _ body -> marksOf body
+      _ -> []
+    inlines = concatMap (inline . A.locValue)
+    inline = \case
+      A.Command (A.Located _ "unconverted") args _ -> [(value, source args) | A.Located _ (A.Positional (A.StringLit value)) <- args]
+      A.Command _ _ slots -> concatMap inlines slots
+      _ -> []
+    source args = T.concat [v | A.Located _ (A.Keyword (A.Located _ "source") (A.StringLit v)) <- args]
+
+{- | The marks read back from the conversion, and those its warnings of G10100
+and G10102 say, in order: the source of each range, and where it is. A line of
+three backquotes in a fence has a space before it (root ADR 0834 I1).
+-}
+readMarks :: Dialect -> Text -> ([(Text, Text)], [(Text, Text)])
+readMarks dialect src = (sort (map (first guarded) (marksOf (A.fileBlocks file))), sort [(guarded (slice (cwSource w)), place (cwSource w)) | w <- ws, cwCode w `elem` ["G10100", "G10102"]])
+  where
+    bytes = encodeUtf8 src
+    (out, ws, _) = importManuscript dialect [] "main.tex" (FileId 0) bytes
+    (file, _, _) = parseAst (FileId 0) (maybe "" decodeUtf8 out)
+    slice (ByteSpan s e) = T.replace "\r" "\n" (T.replace "\r\n" "\n" (decodeUtf8 (BS.take (e - s) (BS.drop s bytes))))
+    place at = let LineCol l c = offsetToLineCol (mkLineIndex src) (byteSpanStart at) in "main.tex:" <> T.pack (show (l + 1)) <> ":" <> T.pack (show (c + 1))
+    guarded = T.intercalate "\n" . map (\l -> if "```" `T.isPrefixOf` l then " " <> l else l) . T.lines . (<> "\n")
+
+-- | The inputs of the table of root ADR 0834, each with the marks it has.
+unconvertedInputs :: [(Text, Int)]
+unconvertedInputs =
+  [ ("", 0),
+    ("\\foo", 1),
+    ("\\foo{甲}\n", 1),
+    ("\\section{方法\\foo{甲}}\n", 1),
+    ("\\emph{前\\foo{乙}後}\n", 1),
+    ("文\\footnote{前\\foo{乙}後}。\n", 1),
+    ("文\\footnote{\\foo{乙}}。\n", 1),
+    ("\\begin{tabular}{ll}甲 & \\foo{a|b]\n\"c\"}\\\\乙 & \\bar\\end{tabular}\n", 2),
+    ("\\begin{itemize}\\item \\foo{甲\n乙}\\item 前\\foo{甲\n\n乙}後\\end{itemize}\n", 2),
+    ("\\begin{description}\\item[甲\\foo] 乙\\end{description}\n", 1),
+    ("\\foo{甲}で始まる文。\n", 1),
+    ("途中に\\foo{甲}がある文。\n", 1),
+    ("終わりは\\foo{甲}\n", 1),
+    ("a \\foo{\"甲\" \\\\ \\\"o\n```\n%% 乙} b\n", 1),
+    ("\\begin{lemma}\r\n```\r\n\"甲\" \\alpha\r\n\r\n\\end{lemma}\r\n", 1),
+    ("前\\foo{甲\r\n乙}後\r\n", 1),
+    ("\\begin{document}\n文。\n\\end{document}\n\n  \n", 0),
+    ("\\begin{document}\n文。\n\\end{document}\nあとがき\n", 1),
+    ("\\documentclass{article}\n\\usepackage{a,b}\n\\begin{document}\n文。\n\\end{document}\n", 1),
+    ("\\begin{theorem}\\label{a}甲\\end{theorem}\n\n定理\\ref{a}。\n", 2),
+    ("\\fig{a.pdf}{fig:a}\n\n図\\ref{fig:a}。\n", 2),
+    ("文。\n\n\\begin{lemma}\n甲\n\n乙 \\bar\n", 1),
+    ("\\foo{甲}\\foo{甲}\n", 2),
+    ("前{\\bf 甲}後\n", 1),
+    ("前{後\n\n次}\n", 1),
+    ("前{後\n", 1),
+    ("前}後\n", 1),
+    ("\\研究室{甲}です\n", 1),
+    ("\\begin{定理}甲\\end{定理}\n", 1),
+    ("\\", 1),
+    ("\\verb|\\foo{| と \\\\[2pt] と \\\"{o}\n", 3),
+    ("\\begin{itemize}\\setlength{\\itemsep}{0pt}\\item 甲\\end{itemize}\n\n次。\n", 1),
+    ("\\emph{\\includegraphics{a.pdf}}\n", 1)
+  ]
+
+-- | A manuscript of LaTeX made of parts that open, close and break its constructs.
+genTex :: Gen Text
+genTex =
+  T.concat
+    <$> Gen.list
+      (Range.linear 0 14)
+      ( Gen.element
+          [ "甲乙。",
+            "a b",
+            " ",
+            "\n",
+            "\r\n",
+            "\n\n",
+            "\\foo",
+            "\\foo{甲|\"]\\\\}",
+            "\\foo[a]{b\n```\nc}",
+            "\\foo{a\r\n\r\nb}",
+            "\\研究室{甲}",
+            "\\emph{",
+            "\\footnote{",
+            "\\section{",
+            "\\begin{x}",
+            "\\end{x}",
+            "\\begin{itemize}",
+            "\\item ",
+            "\\end{itemize}",
+            "\\begin{tabular}{l|p{3cm}}",
+            " & ",
+            "\\\\",
+            "\\end{tabular}",
+            "\\begin{document}",
+            "\\end{document}",
+            "\\label{a}",
+            "\\ref{a}",
+            "\\",
+            "{",
+            "}",
+            "]",
+            "$",
+            "%%",
+            "\"",
+            "\x3000"
+          ]
+      )
 
 -- | The TeX with one spelling for each square bracket, without its spaces.
 sameBrackets :: Text -> Text
@@ -211,7 +336,7 @@ convert md = let (out, ds) = convertMarkdown (FileId 0) md in (out, codesOf ds)
 
 -- | The Golem source of the bytes of a GFM file and its diagnostics.
 importGfm :: BS.ByteString -> (Maybe Text, [Diagnostic])
-importGfm bytes = let (out, _, ds) = importManuscript (Markdown Gfm) [] (FileId 0) bytes in (fmap decodeUtf8 out, ds)
+importGfm bytes = let (out, _, ds) = importManuscript (Markdown Gfm) [] "main.md" (FileId 0) bytes in (fmap decodeUtf8 out, ds)
 
 codesOf :: [Diagnostic] -> [Text]
 codesOf ds = [c | Diagnostic {diagCode = DiagnosticCode c} <- ds]
@@ -556,7 +681,7 @@ tests commonMark gfm =
         one [TheoremBlock (StyleRef "proof" mempty) (TheoremHead Nothing True) [formula, txt "後"]] @?= "$$\na+b\n$$\n\n後\n",
       testCase "root_adr0666_i2_grammar: Zenn extensions do not trigger inside code blocks and 4-colon wraps 3-colon" $ do
         let md = encodeUtf8 "```hs:Main.hs\n:::message\nhi\n:::\n```\n\n::::details 外側\n:::message\n内側\n:::\n::::\n"
-            (mOut, ws, ds) = importManuscript (Markdown Zenn) [] (FileId 0) md
+            (mOut, ws, ds) = importManuscript (Markdown Zenn) [] "main.tex" (FileId 0) md
         ds @?= []
         ws @?= []
         case mOut of
@@ -577,29 +702,32 @@ tests commonMark gfm =
         mapM_
           ( \(d, inp) -> do
               let bs = encodeUtf8 inp
-                  (mOut, ws, _) = importManuscript d [] (FileId 0) bs
+                  (mOut, ws, _) = importManuscript d [] "main.tex" (FileId 0) bs
               case mOut of
                 Nothing -> assertFailure ("expected Just for " <> show d)
                 Just out -> do
                   assertBool "expected warnings" (not (null ws))
-                  mapM_ (\w -> slice out (cwOutput w) @?= slice bs (cwSource w)) ws
+                  let (readBack, reported) = readMarks d inp
+                  readBack @?= reported
+                  -- each warning says where its mark is
+                  mapM_ (\w -> assertBool (show w) ("unconverted " `BS.isInfixOf` slice out (cwOutput w))) ws
           )
           cases,
       testCase "root_adr0666_i2_dialect: same input switches behavior between GFM and Zenn" $ do
         let inp = encodeUtf8 ":::message\nhello\n:::\n\n$x+1$\n"
-            (mGfm, _, _) = importManuscript (Markdown Gfm) [] (FileId 0) inp
-            (mZenn, _, _) = importManuscript (Markdown Zenn) [] (FileId 0) inp
+            (mGfm, _, _) = importManuscript (Markdown Gfm) [] "main.tex" (FileId 0) inp
+            (mZenn, _, _) = importManuscript (Markdown Zenn) [] "main.tex" (FileId 0) inp
         fmap decodeUtf8 mGfm @?= Just ":::message hello :::\n\n$x+1$\n"
         fmap decodeUtf8 mZenn @?= Just "注: hello\n\n[math: x+1]\n",
       testCase "root_adr0666_a1_zenn_footnotes: a footnote is read through the document, whatever stands between its reference and its definition" $ do
         let md = "一[^b]と二[^a]。\n\n[^a]: 甲\n\n:::message\n三[^c]。\n:::\n\n$$\nx\n$$\n\n[^b]: 乙と$y$\n[^c]: 丙\n"
-            (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
+            (out, _, ds) = importManuscript (Markdown Zenn) [] "main.tex" (FileId 0) (encodeUtf8 md)
         ds @?= []
         fmap decodeUtf8 out
           @?= Just "一[note fn-b]と二[note fn-a]。\n\n注: 三[note fn-c]。\n\n@math\n```tex\nx\n```\n\n@note fn-a\n  甲\n\n@note fn-b\n  乙と[math: y]\n\n@note fn-c\n  丙\n",
       testCase "root_adr0666_a1_zenn_note_warnings: a second reference and a definition without a reference are warned about where they stand" $ do
         let md = "$$\nx\n$$\n\n一[^a]と二[^a]。\n\n:::message\n三\n:::\n\n[^a]: 甲\n[^b]: 乙\n"
-            (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
+            (out, _, ds) = importManuscript (Markdown Zenn) [] "main.tex" (FileId 0) (encodeUtf8 md)
             offset needle = BS.length (encodeUtf8 (fst (T.breakOn needle md)))
         fmap decodeUtf8 out @?= Just "@math\n```tex\nx\n```\n\n一[note fn-a]と二。\n\n注: 三\n\n@note fn-a\n  甲\n"
         ds
@@ -609,18 +737,18 @@ tests commonMark gfm =
       testCase "root_adr0666_i2_zenn_is_gfm: Markdown without the notations of Zenn has the source and the diagnostics of GFM" $ do
         let own md = not (any (`T.isInfixOf` md) ["$", ":::", "```", "~~~", "@["])
             inputs = filter own ([md | (_, md, _, _) <- boundaries] <> ["折り返す\n段落\n", "- [x] 済み\n- [ ] まだ\n", "a\r\n\r\n~~b~~\r\n"])
-            converted' dialect md = let (out, _, ds) = importManuscript dialect [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, ds)
+            converted' dialect md = let (out, _, ds) = importManuscript dialect [] "main.tex" (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, ds)
         assertBool "there are inputs" (length inputs > 10)
         mapM_ (\md -> (md, converted' (Markdown Zenn) md) @?= (md, converted' (Markdown Gfm) md)) inputs,
       testCase "root_adr0666_a1_figure_alt: both dialects of Markdown take the alternative texts in the order of the figures" $
         forM_ [Gfm, Zenn] $ \dialect -> do
-          let withAlts alts = let (out, _, ds) = importManuscript (Markdown dialect) alts (FileId 0) "![a](a.png)\n\n- ![b](b.png)\n\n![c](c.png)\n" in (fmap decodeUtf8 out, ds)
+          let withAlts alts = let (out, _, ds) = importManuscript (Markdown dialect) alts "main.md" (FileId 0) "![a](a.png)\n\n- ![b](b.png)\n\n![c](c.png)\n" in (fmap decodeUtf8 out, ds)
               figures = filter ("@figure" `T.isPrefixOf`) . map T.strip . concatMap (T.splitOn "- ") . maybe [] T.lines
           figures (fst (withAlts ["一", "二"])) @?= ["@figure a.png alt=\"一\"", "@figure b.png alt=\"二\"", "@figure c.png alt=\"c\""]
           figures (fst (withAlts [])) @?= ["@figure a.png alt=\"a\"", "@figure b.png alt=\"b\"", "@figure c.png alt=\"c\""],
       testCase "root_adr0666_a1_convert: LaTeX and TikZ convert supported constructs and warn on missing figure alt" $ do
         let tex = encodeUtf8 "\\section{導入}\\label{sec:intro}\n\\textbf{太字}と\\emph{斜体}、\\href{https://example.com}{例}、\\footnote{脚注}。\n\\begin{itemize}\\item 一\\item 二\\end{itemize}\n\\begin{tabular}{lr}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\n\\includegraphics{fig.png}\n"
-            (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) tex
+            (mTexOut, texWs, _) = importManuscript Latex [] "main.tex" (FileId 0) tex
         case mTexOut of
           Nothing -> assertFailure "expected Just for LaTeX"
           Just out -> do
@@ -632,7 +760,7 @@ tests commonMark gfm =
             assertBool (T.unpack t) ("@figure fig.png alt=\"\"" `T.isInfixOf` t)
             assertBool (show texWs) (any (\w -> cwCode w == "G10101") texWs)
         let tikz = encodeUtf8 "\\begin{tikzpicture}[scale=2]\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\n"
-            (mTikzOut, tikzWs, _) = importManuscript Tikz ["矢印の図"] (FileId 0) tikz
+            (mTikzOut, tikzWs, _) = importManuscript Tikz ["矢印の図"] "main.tex" (FileId 0) tikz
         tikzWs @?= []
         case mTikzOut of
           Nothing -> assertFailure "expected Just for TikZ"
@@ -642,7 +770,7 @@ tests commonMark gfm =
             assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t),
       testCase "root ADR 0666: a figure of Markdown with no alternative text is G10101 at the image, in GFM and in Zenn" $
         forM_ [Gfm, Zenn] $ \dialect -> do
-          let converted' md = let (out, _, ds) = importManuscript (Markdown dialect) [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds])
+          let converted' md = let (out, _, ds) = importManuscript (Markdown dialect) [] "main.md" (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds])
           converted' "あ\n\n![](a.png)\n\n- ![](b.png)\n" @?= (Just "あ\n\n@figure a.png alt=\"\"\n\n- \\ \n\n  @figure b.png alt=\"\"\n", [(DiagnosticCode "G10101", Warning, 5), (DiagnosticCode "G10101", Warning, 19)])
           converted' "![図](a.png)\n" @?= (Just "@figure a.png alt=\"図\"\n", [])
           -- an image in a line is no figure
@@ -677,13 +805,13 @@ tests commonMark gfm =
       testCase "root_adr0679_i1_partition: empty and CRLF inputs across all 4 dialects" $ do
         mapM_
           ( \d -> do
-              let (mEmpty, _, dsEmpty) = importManuscript d [] (FileId 0) BS.empty
+              let (mEmpty, _, dsEmpty) = importManuscript d [] "main.tex" (FileId 0) BS.empty
               dsEmpty @?= []
               case mEmpty of
                 Nothing -> assertFailure ("expected Just on empty input for " <> show d)
                 Just out -> out @?= BS.empty
               let crlf = encodeUtf8 "hello\r\nworld\r\n"
-                  (mCrlf, _, _) = importManuscript d [] (FileId 0) crlf
+                  (mCrlf, _, _) = importManuscript d [] "main.tex" (FileId 0) crlf
               case mCrlf of
                 Nothing -> assertFailure ("expected Just on CRLF input for " <> show d)
                 Just out -> assertBool (show d) (not (BS.null out))
@@ -692,39 +820,38 @@ tests commonMark gfm =
       testCase "root_adr0679_i2_raw: astral char adjacent to unknown syntax and unclosed fence preserves bytes at offset" $ do
         let slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
             texIn = encodeUtf8 "𝄞 \\unknowncmd[a]{b}\n"
-            (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) texIn
+            (mTexOut, texWs, _) = importManuscript Latex [] "main.tex" (FileId 0) texIn
         case mTexOut of
           Nothing -> assertFailure "expected Just for LaTeX astral input"
           Just out -> do
             assertBool "expected G10100 warning" (any (\w -> cwCode w == "G10100") texWs)
-            mapM_ (\w -> slice out (cwOutput w) @?= slice texIn (cwSource w)) texWs
+            decodeUtf8 out @?= "𝄞 [unconverted \"\\\\unknowncmd[a\\]{b}\" source=\"main.tex:1:3\"]\n"
+            map (slice texIn . cwSource) texWs @?= [encodeUtf8 "\\unknowncmd[a]{b}"]
         let zennIn = encodeUtf8 "𝄞\n\n:::message\nunclosed"
-            (mZennOut, zennWs, _) = importManuscript (Markdown Zenn) [] (FileId 0) zennIn
+            (mZennOut, zennWs, _) = importManuscript (Markdown Zenn) [] "main.tex" (FileId 0) zennIn
         case mZennOut of
           Nothing -> assertFailure "expected Just for Zenn astral input"
           Just out -> do
             assertBool "expected G10100 warning" (any (\w -> cwCode w == "G10100") zennWs)
-            mapM_ (\w -> slice out (cwOutput w) @?= slice zennIn (cwSource w)) zennWs
+            uncurry (@?=) (readMarks (Markdown Zenn) (decodeUtf8 zennIn))
             assertBool "astral char precedes raw" ("𝄞" `T.isInfixOf` decodeUtf8 out),
       testCase "root_adr0679_i3_preamble: preamble only classified in LaTeX while preserving bytes in all 4 dialects" $ do
         let preBytes = encodeUtf8 "\\documentclass{article}\n\\begin{document}\nhi\n\\end{document}\n"
-            slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
         mapM_
           ( \d -> do
-              let (mOut, ws, _) = importManuscript d [] (FileId 0) preBytes
+              let (mOut, ws, _) = importManuscript d [] "main.tex" (FileId 0) preBytes
               case mOut of
                 Nothing -> assertFailure ("expected Just for " <> show d)
                 Just out -> do
                   case d of
                     Latex -> assertBool "expected G10102 in LaTeX" (any (\w -> cwCode w == "G10102") ws)
                     _ -> assertBool ("unexpected G10102 in " <> show d) (all (\w -> cwCode w /= "G10102") ws)
-                  mapM_ (\w -> slice out (cwOutput w) @?= slice preBytes (cwSource w)) ws
+                  uncurry (@?=) (readMarks d (decodeUtf8 preBytes))
                   assertBool ("preserved in " <> show d) ("\\documentclass{article}" `T.isInfixOf` decodeUtf8 out)
           )
           [Markdown Gfm, Markdown Zenn, Latex, Tikz],
       testCase "root_adr0679_a1_proofs: 4-dialect conversion outputs match raw/preamble spans" $ do
-        let slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
-            cases =
+        let cases =
               [ (Markdown Gfm, encodeUtf8 "# Title\n\nBody text\n"),
                 (Markdown Zenn, encodeUtf8 ":::message\nhi\n:::\n\n@[youtube](dQw4w9WgXcQ)\n"),
                 (Latex, encodeUtf8 "\\documentclass{article}\n\\begin{document}\n\\section{Intro}\n\\begin{customenv}\nx\n\\end{customenv}\n\\end{document}\n"),
@@ -732,13 +859,41 @@ tests commonMark gfm =
               ]
         mapM_
           ( \(d, bs) -> do
-              let (mOut, ws, _) = importManuscript d ["図"] (FileId 0) bs
-              case mOut of
-                Nothing -> assertFailure ("expected Just for " <> show d)
-                Just out ->
-                  mapM_ (\w -> slice out (cwOutput w) @?= slice bs (cwSource w)) ws
+              uncurry (@?=) (readMarks d (decodeUtf8 bs))
           )
-          cases
+          cases,
+      testCase "root ADR 0834 I1, I2: the marks of the table read back as their sources, one for each warning" $
+        forM_ unconvertedInputs $ \(src, n) -> do
+          let (readBack, reported) = readMarks Latex src
+          assertEqual (T.unpack (latex src)) reported readBack
+          assertEqual (T.unpack (latex src)) n (length readBack)
+          assertEqual (T.unpack (latex src)) [] (let (_, _, ds) = parseAst (FileId 0) (latex src) in map diagMessage ds),
+      testProperty "root ADR 0834 I1, I2: every mark of a made manuscript reads back as its source" . withTests 1000 . property $ do
+        src <- forAll genTex
+        annotate (T.unpack (latex src))
+        uncurry (===) (readMarks Latex src),
+      testCase "root ADR 0834 I2: a source without anything unconverted has no mark and no warning" $ do
+        let (_, ws, ds) = importManuscript Latex [] "main.tex" (FileId 0) (encodeUtf8 "\\section{甲}\n乙\\emph{丙}$x$。\n")
+        (ws, ds) @?= ([], []),
+      testCase "root ADR 0834 I4: a command in a sentence does not change the number of paragraphs" $
+        forM_ [("", "で始まる文。"), ("途中に", "がある文。"), ("終わりは", ""), ("前の文。\n", "\n後の文。"), ("\\begin{itemize}\\item 前", "後\\end{itemize}")] $ \(before, following) -> do
+          let paragraphs t = T.count "\n\n" (T.replace "\\\n" "" (latex (before <> t <> following <> "\n")))
+          paragraphs "\\foo{甲\n\n乙}" @?= paragraphs "語",
+      testCase "root ADR 0834: how the conversion writes the marks" $ do
+        latex "これは\\term{ml}の論文です。\n" @?= "これは[unconverted \"\\\\term{ml}\" source=\"main.tex:1:4\"]の論文です。\n"
+        latex "前。\n\n\\begin{lemma}[小さい補題]\n主張です。\n\\end{lemma}\n\n後。\n"
+          @?= "前。\n\n@unconverted source=\"main.tex:3:1\"\n```tex\n\\begin{lemma}[小さい補題]\n主張です。\n\\end{lemma}\n```\n\n後。\n"
+        latex "\\foo{a}\n\n文。\n" @?= "@unconverted source=\"main.tex:1:1\"\n```tex\n\\foo{a}\n```\n\n文。\n",
+      testCase "root ADR 0834: a warning names what is left out of a converted item" $ do
+        let dropped src = let (_, ws, _) = importManuscript Latex ["図"] "main.tex" (FileId 0) (encodeUtf8 src) in [cwReason w | w <- ws, cwCode w == "G10103"]
+        dropped "\\section*{甲}\n" @?= ["`\\section*` の星印を落としました"]
+        dropped "\\includegraphics[width=8cm, angle=90]{a.pdf}\n" @?= ["`\\includegraphics` の指定 `width=8cm`、`angle=90` を落としました"]
+        dropped "\\begin{tabular}{|l|p{3cm}|}甲 & 乙\\\\[2pt]\\end{tabular}\n" @?= ["`tabular` の縦罫 `|l|p{3cm}|`、列の幅 `p{3cm}`、行の間隔 `[2pt]` を落としました"]
+        dropped "\\section{甲}\\includegraphics{a.pdf}\\begin{tabular}{lr}甲 & 乙\\end{tabular}\n" @?= []
+        latex "\\begin{tabular}{|l|p{3cm}|}甲 & $|x|$\\\\\\hline 丙 & \\emph{丁}\\end{tabular}\n" @?= "| 甲 | [math: |x|] |\n|:---|---|\n| 丙 | [italic: 丁] |\n",
+      testCase "root ADR 0834: the summary counts the marks, the kinds of their commands and the items that lost a part" $ do
+        let (_, ws, _) = importManuscript Latex [] "main.tex" (FileId 0) (encodeUtf8 "\\section*{甲}\n\\foo{a}と\\foo{b}と\\bar。\n")
+        conversionSummary ws @?= "変換できなかった箇所: 3 件（命令などの種類: 2）、一部を落とした項目: 1 件"
     ]
 
 checkDestinations :: IO ()

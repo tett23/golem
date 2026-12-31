@@ -6,12 +6,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 check="$root/experiments/line-breaking-proof/check.sh"
 
-# root_adr0679_a1_proofs: all 9 theorems build without sorryAx or unapproved axioms.
+# root_adr0679_a1_proofs: all 12 theorems build without sorryAx or unapproved axioms.
 out=$(sh "$check" --complete "$here")
 echo "$out"
 
 case "$out" in
-  *"summary: 71 declarations, 0 holes in the source, 0 declarations depend on sorryAx"*)
+  *"summary: 82 declarations, 0 holes in the source, 0 declarations depend on sorryAx"*)
     ;;
   *)
     echo "NG: root_adr0679_a1_proofs: unexpected check summary" >&2
@@ -19,11 +19,14 @@ case "$out" in
     ;;
 esac
 
-# Verify all 9 named theorems exist in Conversion.lean.
+# Verify all 12 named theorems exist in Conversion.lean.
 for thm in \
   progress \
   partition \
   preambleOnlyInLatex \
+  escapeReadsBack \
+  dropPrefix \
+  markReadsBack \
   rawAtOffset \
   conversionContract \
   nextConsumes \
@@ -36,6 +39,6 @@ for thm in \
   fi
 done
 
-echo "ok: root_adr0679_a1_proofs: all 9 theorems verified without sorryAx"
+echo "ok: root_adr0679_a1_proofs: all 12 theorems verified without sorryAx"
 
 sh "$here/model.sh"

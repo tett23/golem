@@ -26,6 +26,7 @@ library
     Golem.Doc.Made
     Golem.Doc.Paragraph
     Golem.Doc.Plain
+    Golem.Doc.Unconverted
     Golem.Doc.Url
     Golem.Doc.Validate
   build-depends:
@@ -47,7 +48,7 @@ test-suite golem-doc-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CborDecode CborExprSpec CiteSpec FigureSourceSpec FrameImageSpec IndexSpec LangSpec LinkSpec MathSpec NoteSpec PathBlockSpec ResolvedSpec StyleRefSpec TableSpec
+  other-modules:    CborDecode CborExprSpec CiteSpec FigureSourceSpec FrameImageSpec IndexSpec LangSpec LinkSpec MathSpec NoteSpec PathBlockSpec ResolvedSpec StyleRefSpec TableSpec UnconvertedSpec
   build-depends:
     , base
     , bytestring

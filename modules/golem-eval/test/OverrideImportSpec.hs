@@ -20,9 +20,12 @@ import Support
 import Test.Tasty
 import Test.Tasty.HUnit
 
--- | The inline commands, every one of them overridable (root ADR 0471).
+{- | The inline commands but the fixed ones, every one of them overridable
+(root ADR 0471): @unconverted@ is fixed, or an override would hide a mark
+that must stop a build in prod (root ADR 0834).
+-}
 overridableInline :: [Text]
-overridableInline = filter (`notElem` ["hide", "math"]) (map builtinName allBuiltins)
+overridableInline = filter (`notElem` ["hide", "math", "unconverted"]) (map builtinName allBuiltins)
 
 {- | functions/over.emet: an inline command of each built-in inline name,
 and a block command of each built-in block name. Each puts out a text

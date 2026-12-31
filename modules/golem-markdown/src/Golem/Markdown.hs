@@ -22,6 +22,7 @@ import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
+import Golem.Doc.Plain (unconvertedBracketed, unconvertedStyle)
 import Golem.Numerals (circled)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (numberedTitleText)
@@ -402,6 +403,10 @@ inline c = \case
     | s `elem` ["strong", "bold"] -> around "**" xs
     | s == "italic" -> around "*" xs
     | s == "code" -> codeSpan c (inlines c {cMode = Raw} xs)
+    -- the tag of what an import could not convert, its command as code (root ADR 0834)
+    | s == unconvertedStyle -> case T.splitOn "`" (unconvertedBracketed (inlines c {cMode = Raw} xs)) of
+        [before, command, after] -> esc c before <> codeSpan c command <> esc c after
+        ts -> esc c (T.intercalate "`" ts)
   CharStyle _ _ xs -> inlines c xs
   VariationGlyph _ base selector _ -> esc c (T.pack [base, selector])
   DirectCid _ _ _ _ text -> esc c text

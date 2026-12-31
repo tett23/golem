@@ -1,6 +1,6 @@
 # ADR 0800: 書き出せた PDF を、次の失敗で失わないように `build` の外へ残す
 
-Status: accepted
+Status: superseded [{"part":"残すとき","by":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"],"kind":"supplement"}]
 
 ## 文脈
 

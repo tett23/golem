@@ -86,9 +86,15 @@ def testRaw : IO Unit := do
     | .paragraph => toBytes "OUT_PARA:" ++ p.source
     | _ => p.source
   let out := output enc .zenn ps
-  let expected := (toBytes "OUT_PARA:" ++ prefixBytes) ++ unknownBytes ++ unclosedBytes
-  expect "root_adr0679_i2_raw: astral char + unknown cmd + unclosed fence preserve exact bytes at offset"
+  let expected := (toBytes "OUT_PARA:" ++ prefixBytes) ++ mark unknownBytes ++ mark unclosedBytes
+  expect "root_adr0679_i2_raw, root ADR 0834 I1: astral char + unknown cmd + unclosed fence are marks at offset"
     (ps.length == 3 && sourceOf ps == full && out == expected)
+  -- the values read back with their newlines as LF, whatever the literal escapes
+  let awkward := ["\\foo[a]{b|c}", "\"\\\"", "a\r\nb\rc\n", "```\n", "", "𝄞\\"].map toBytes
+  let values := awkward.map (fun s => readMark (mark s ++ toBytes "後"))
+  expect "root ADR 0834 I1: the value of a mark reads back as its source, newlines as LF"
+    (values == awkward.map (fun s => some (lf s, markClose ++ toBytes "後")) &&
+      lf (toBytes "a\r\nb\rc\n") == toBytes "a\nb\nc\n")
 
 def testPreamble : IO Unit := do
   let inp := toBytes "\\documentclass{article}\n"
@@ -98,9 +104,9 @@ def testPreamble : IO Unit := do
   let results := dialects.map (fun d => (d, scan rPre d inp.length inp, output enc d (scan rPre d inp.length inp)))
   let okLatex := results.all (fun (d, ps, out) =>
     match d with
-    | .latex => ps == [⟨.preamble, inp⟩] && out == inp
-    | _ => ps == [⟨.raw, inp⟩] && out == inp)
-  expect "root_adr0679_i3_preamble: preamble only in latex, bytes preserved in all 4 dialects" okLatex
+    | .latex => ps == [⟨.preamble, inp⟩] && out == mark inp
+    | _ => ps == [⟨.raw, inp⟩] && out == mark inp)
+  expect "root_adr0679_i3_preamble: preamble only in latex, a mark in all 4 dialects" okLatex
 
 def testFourDialects : IO Unit := do
   -- 1. Markdown GFM: heading + paragraph
@@ -150,11 +156,11 @@ def testFourDialects : IO Unit := do
   let okAll :=
     sourceOf psGfm == gfmAll &&
     sourceOf psZenn == zennAll &&
-    output enc .zenn psZenn == (toBytes "[converted]" ++ zennEmbed) &&
+    output enc .zenn psZenn == (toBytes "[converted]" ++ mark zennEmbed) &&
     sourceOf psTex == texAll &&
-    output enc .latex psTex == (texPre ++ toBytes "[converted]" ++ texRaw ++ texPost) &&
+    output enc .latex psTex == (mark texPre ++ toBytes "[converted]" ++ mark texRaw ++ mark texPost) &&
     sourceOf psTikz == tikzAll &&
-    output enc .tikz psTikz == (toBytes "[converted]" ++ tikzRaw)
+    output enc .tikz psTikz == (toBytes "[converted]" ++ mark tikzRaw)
 
   expect "root_adr0679_a1_proofs: 4-dialect model correspondence" okAll
 

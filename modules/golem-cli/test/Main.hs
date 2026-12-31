@@ -73,6 +73,7 @@ import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
 import TimingsSpec (timingsTests)
+import UnconvertedSpec (unconvertedTests)
 import ValidateSpec (validateTests)
 
 main :: IO ()
@@ -297,6 +298,7 @@ tests =
       forcePrintTests,
       conflictTests,
       keptPdfTests,
+      unconvertedTests,
       pdfReplaceTests,
       missingFontTests,
       marksTests,

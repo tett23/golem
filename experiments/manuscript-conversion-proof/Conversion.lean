@@ -23,10 +23,52 @@ abbrev Encoder := Dialect → Piece → Bytes
 def sourceOf (ps : List Piece) : Bytes :=
   ps.bind Piece.source
 
+-- The newlines as LF: CRLF (13 10) and a lone CR (13).
+def lf : Bytes → Bytes
+  | [] => []
+  | b :: r =>
+    if b = 13 then
+      match r with
+      | [] => [10]
+      | c :: r' => if c = 10 then 10 :: lf r' else 10 :: lf (c :: r')
+    else b :: lf r
+
+-- The bytes a string literal writes after a backslash: \ " ] | and LF.
+def special (b : UInt8) : Bool :=
+  b == 92 || b == 34 || b == 93 || b == 124 || b == 10
+
+def escape : Bytes → Bytes
+  | [] => []
+  | b :: r => if special b then 92 :: b :: escape r else b :: escape r
+
+-- The bytes of a literal up to its closing quote, and what follows it; the
+-- flag says whether a backslash is before the first byte.
+def unescape : Bool → Bytes → Option (Bytes × Bytes)
+  | _, [] => none
+  | true, b :: r => (unescape false r).map fun v => (b :: v.1, v.2)
+  | false, b :: r =>
+    if b = 34 then some ([], r)
+    else if b = 92 then unescape true r
+    else (unescape false r).map fun v => (b :: v.1, v.2)
+
+-- [unconverted "
+def markOpen : Bytes := "[unconverted \"".toUTF8.data.toList
+
+-- ]
+def markClose : Bytes := [93]
+
+-- What is not converted is a mark that has its source as a value (root ADR 0834).
+def mark (source : Bytes) : Bytes :=
+  markOpen ++ (escape (lf source) ++ 34 :: markClose)
+
+-- The value of the mark at the start of the bytes, and what follows its literal.
+def readMark (s : Bytes) : Option (Bytes × Bytes) :=
+  unescape false (s.drop markOpen.length)
+
 def emit (encode : Encoder) (d : Dialect) (p : Piece) : Bytes :=
   match p.kind with
-  | .raw => p.source
-  | .preamble => p.source
+  | .raw => mark p.source
+  | .preamble => mark p.source
   | _ => encode d p
 
 def output (encode : Encoder) (d : Dialect) (ps : List Piece) : Bytes :=
@@ -86,10 +128,37 @@ theorem preambleOnlyInLatex {step : Step} (hC : Consumes step) {d s ps}
     · exact (hC d s p rest hStep).2.2 hPre
     · exact ih hIn
 
+theorem escapeReadsBack (t rest : Bytes) :
+    unescape false (escape t ++ 34 :: rest) = some (t, rest) := by
+  induction t with
+  | nil => simp [escape, unescape]
+  | cons b r ih =>
+    by_cases hSp : special b = true
+    · simp [escape, hSp, unescape, ih]
+    · have h34 : b ≠ 34 := by
+        intro h; subst h; exact hSp (by decide)
+      have h92 : b ≠ 92 := by
+        intro h; subst h; exact hSp (by decide)
+      simp [escape, hSp, unescape, h34, h92, ih]
+
+theorem dropPrefix (pre rest : Bytes) : (pre ++ rest).drop pre.length = rest := by
+  induction pre with
+  | nil => rfl
+  | cons _ _ ih => simpa using ih
+
+theorem markReadsBack (source rest : Bytes) :
+    readMark (mark source ++ rest) = some (lf source, markClose ++ rest) := by
+  have hDrop : (mark source ++ rest).drop markOpen.length =
+      escape (lf source) ++ 34 :: (markClose ++ rest) := by
+    simp only [mark, List.append_assoc, List.cons_append]
+    exact dropPrefix markOpen _
+  rw [readMark, hDrop]
+  exact escapeReadsBack (lf source) (markClose ++ rest)
+
 theorem rawAtOffset (encode : Encoder) (d : Dialect) (pre : List Piece)
     (p : Piece) (post : List Piece) (hRaw : p.kind = .raw ∨ p.kind = .preamble) :
     output encode d (pre ++ p :: post) =
-      output encode d pre ++ p.source ++ output encode d post := by
+      output encode d pre ++ mark p.source ++ output encode d post := by
   induction pre with
   | nil =>
     simp only [List.nil_append, output, List.bind, List.map_cons, List.join, List.append_assoc]
@@ -109,13 +178,15 @@ theorem conversionContract {step : Step} {parse : Parser}
     (∀ pre p post, ps = pre ++ p :: post →
       (p.kind = .raw ∨ p.kind = .preamble) →
       output encode d ps =
-        output encode d pre ++ p.source ++ output encode d post) := by
+        output encode d pre ++ mark p.source ++ output encode d post ∧
+      readMark (mark p.source ++ output encode d post) =
+        some (lf p.source, markClose ++ output encode d post)) := by
   have hTr : Trace step d input ps := hR d input ps hOk
   rcases partition hC hTr with ⟨hSrc, hLen⟩
   refine ⟨hSrc, hLen, ?_⟩
   intro pre p post hSplit hRaw
   rw [hSplit]
-  exact rawAtOffset encode d pre p post hRaw
+  exact ⟨rawAtOffset encode d pre p post hRaw, markReadsBack p.source _⟩
 
 -- The recognizer reports a kind and a byte count. The driver owns all slicing.
 abbrev Recognizer := Dialect → Bytes → Option (Kind × Nat)

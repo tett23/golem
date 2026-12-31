@@ -6,6 +6,7 @@ module Golem.Markdown.Import
   ( convertMarkdown,
     convertBlocksOf,
     convertParts,
+    startEscape,
   )
 where
 
@@ -451,11 +452,14 @@ guardLine start ps = guardEnds (if start then lineStart (filter nonEmpty ps) els
     lineStart = \case
       PText t : r -> PText (startEscape t) : r
       r -> r
-    startEscape t
-      | t == ":::" = "\\:::"
-      | Just (c, _) <- T.uncons t, c `elem` ("#-+=@|>" :: String) = "\\" <> t
-      | "```" `T.isPrefixOf` t = "\\" <> t
-      | otherwise = t
+
+-- | The start of a line of text, escaped when it would start a block.
+startEscape :: Text -> Text
+startEscape t
+  | t == ":::" = "\\:::"
+  | Just (c, _) <- T.uncons t, c `elem` ("#-+=@|>" :: String) = "\\" <> t
+  | "```" `T.isPrefixOf` t = "\\" <> t
+  | otherwise = t
 
 -- | Escapes a space or tab at the start and at the end, which Golem would drop.
 guardEnds :: [Piece] -> [Piece]
