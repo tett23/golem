@@ -2897,10 +2897,32 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
 type Sheet = (Insert, Maybe (FilePath, BS.ByteString))
 
 {- | What a PDF for print of the book by its name says of [production], and its
-inserts: the faults of 'readInserts' and the notices of 'edgeNotices'.
+inserts: the faults of 'sameNames' and 'readInserts' and the notices of
+'edgeNotices'.
 -}
 readProduction :: BuildOptions -> Evaluated -> FilePath -> View -> IO ([Diagnostic], [Sheet])
-readProduction opts e book view = first (<> edgeNotices e view) <$> readInserts opts e book view
+readProduction opts e book view = do
+  (faults, sheets) <- readInserts opts e view
+  pure (sameNames e book sheets view <> faults <> edgeNotices e view, sheets)
+
+{- | G08169 for the PDF of the book by its name when a file to write beside it
+has that name: the lines of the die (root ADR 0843) or the copy of the PDF
+of an insert (root ADR 0847). A file system may not tell the cases of the
+letters apart. The PDFs of the plates of finishing are longer than the name
+of the book and end with a role, and so meet none of these.
+-}
+sameNames :: Evaluated -> FilePath -> [Sheet] -> View -> [Diagnostic]
+sameNames e book sheets view =
+  [ diagnostic "G08169" Error (PM.manifestValueAt (projectManifestFile project) (projectManifestText project) (map PM.ValueKey ["metadata", "id"])) ("本の PDF と" <> what <> "が、同じ名前になります: " <> T.pack name)
+  | (what, name) <- [("型の線の PDF", dieFileName) | isJust (vwDiePdf view)] <> [("別紙の PDF の写し", copy) | (_, Just (copy, _)) <- sheets],
+    T.toLower (T.pack name) == T.toLower (T.pack book)
+  ]
+  where
+    project = evProject e
+
+-- | The PDF of the lines of the die beside that of the book (root ADR 0843).
+dieFileName :: FilePath
+dieFileName = "die.pdf"
 
 {- | G08168 for each side of [production.edges] whose colour is not its finish
 alone: a figure or a fill goes on over its trim line on these pages (root
@@ -2932,12 +2954,12 @@ edgeNotices e view =
       | otherwise = T.show from <> "〜" <> T.show to
 
 {- | The inserts of [production] in the order they are bound, with their
-PDFs, and what stops the PDF of the book by its name: G08165 for a place
+PDFs, and what stops the PDF of the book: G08165 for a place
 after the last page, G08166 for a PDF that cannot be read and G08167 for
 one that does not fit its sheets (root ADR 0847).
 -}
-readInserts :: BuildOptions -> Evaluated -> FilePath -> View -> IO ([Diagnostic], [Sheet])
-readInserts opts e book view = first concat . unzip <$> mapM sheet (boundOrder (maybe [] prodInserts (manifestProduction (projectManifest project))))
+readInserts :: BuildOptions -> Evaluated -> View -> IO ([Diagnostic], [Sheet])
+readInserts opts e view = first concat . unzip <$> mapM sheet (boundOrder (maybe [] prodInserts (manifestProduction (projectManifest project))))
   where
     project = evProject e
     pageCount = length (vwPages view)
@@ -2954,7 +2976,6 @@ readInserts opts e book view = first concat . unzip <$> mapM sheet (boundOrder (
         Just (path, copy) -> do
           bytes <- try (readOutputAsset (optFiles opts) path) :: IO (Either IOException BS.ByteString)
           let wrong = case bytes of
-                _ | copy == book -> [artwork "G08166" ("別紙の PDF の写しと本の PDF が、同じ名前になります: " <> T.pack copy)]
                 Left _ -> [artwork "G08166" ("別紙の PDF を読めません: " <> T.pack path)]
                 Right pdf -> either (\why -> [artwork "G08166" ("別紙の PDF を読めません: " <> T.pack path <> "（" <> why <> "）")]) (map (artwork "G08167") . unfit insert) (pageTrimSizes pdf)
           pure (late <> wrong, (insert, (copy,) <$> either (const Nothing) Just bytes))
@@ -2984,11 +3005,10 @@ productionFiles e sheets name bytes view =
   | Just production <- [manifestProduction (projectManifest (evProject e))],
     Rect x y w h : _ <- [map pfTrimBox (vwFrames view)],
     let made = instructionsOf production [BoundInsert insert (bimap T.pack pdfDigestHex <$> printed) | (insert, printed) <- sheets] side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h)
-        told = made {inDie = dieInstructions (x, y) (diePlate (evStyle e)) ((\pdf -> (T.pack dieFile, pdfDigestHex pdf)) <$> vwDiePdf view) <$> die},
-    file <- [("production.json", BL.toStrict (instructionsJson told)), ("production.txt", TE.encodeUtf8 (instructionsText told))] <> [(dieFile, pdf) | Just pdf <- [vwDiePdf view]] <> mapMaybe snd sheets
+        told = made {inDie = dieInstructions (x, y) (diePlate (evStyle e)) ((\pdf -> (T.pack dieFileName, pdfDigestHex pdf)) <$> vwDiePdf view) <$> die},
+    file <- [("production.json", BL.toStrict (instructionsJson told)), ("production.txt", TE.encodeUtf8 (instructionsText told))] <> [(dieFileName, pdf) | Just pdf <- [vwDiePdf view]] <> mapMaybe snd sheets
   ]
   where
-    dieFile = "die.pdf"
     die = styleDie (evStyle e) >>= either (const Nothing) Just
     side =
       stPage (evStyle e) >>= \page -> case pageLayout page of

@@ -267,7 +267,16 @@ dieTests =
           kept <- listDirectory (tmp </> ".golem/kept-pdf/pdf")
           records <- mapM (\folder -> fieldsOf =<< BS.readFile (tmp </> ".golem/kept-pdf/pdf" </> folder </> "kept.json")) kept
           [name | record <- records, Just (Object pdf) <- [KeyMap.lookup "pdf" record], Just name <- [KeyMap.lookup "file" pdf]]
-            @?= ["urn-uuid-11111111-2222-4333-8444-555555555555.pdf"]
+            @?= ["urn-uuid-11111111-2222-4333-8444-555555555555.pdf"],
+      testCase "root ADR 0843: a book whose PDF has the name of die.pdf is refused, and nothing is written" $ do
+        let named name shape = do
+              made <- make id (replaceIn "urn:uuid:11111111-2222-4333-8444-555555555555" name (manifestWith production)) (book "left" (table shape)) (pages 2)
+              assertEqual (show (name, Map.keys (mFiles made))) (null (mErrors made)) (not (Map.null (mFiles made)))
+              pure (mErrors made)
+        -- a file system may take Die.pdf and die.pdf for one file
+        mapM (`named` "windows = [\"moon\"]\n") ["die", "Die", "die-1"] >>= (@?= [["G08169"], ["G08169"], []])
+        -- the round corners alone have no die.pdf
+        named "die" "corner-radius = \"5mm\"\n" >>= (@?= [])
     ]
   where
     isCurve = \case

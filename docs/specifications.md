@@ -482,10 +482,11 @@ artwork = "art/title.pdf"
 | `after-page` が本文のページ数以上 | G08165 |
 | `method` が `"saddle"` で、`after-page` を書いた。番号の検査はしない | G03349 |
 | `method` が `"saddle"` で、前の別紙を逆の順に並べたものが、後ろの別紙と `kind`、`leaves`、`paper`、`color` で一致しない | G03350 |
-| `artwork` を読めないか、写しの名前が本の PDF と重なる | G08166 |
+| `artwork` を読めない | G08166 |
+| 写しの名前が、大文字と小文字を区別せずに本の PDF と重なる | G08169 |
 | `artwork` のページ数が `leaves` の 2 倍でないか、TrimBox が本文の仕上がりと 0.01 mm を超えて違う | G08167 |
 
-G08165 から G08167 は、印刷用 PDF を書くビルドと `golem preflight` で検査し、印刷用 PDF を書かない。
+G08165 から G08167 と G08169 は、印刷用 PDF を書くビルドと `golem preflight` で検査し、印刷用 PDF を書かない。
 TrimBox は、ページの Rotate と UserUnit を当てた寸法で比べる。
 
 `artwork` の PDF は、`production.json` の隣に `insert-1.pdf` のような名前で、バイト列を変えずに写す。
@@ -4464,6 +4465,7 @@ windows = ["moon"]
 
 `die.pdf` は一ページの PDF で、ページボックス、トンボ、出力インテントは本文の 1 ページ目と同じである。
 線は K100% で描く。
+本の PDF の名前が、大文字と小文字を区別せずに `die.pdf` と重なる本では、G08169 のエラーとし、何も書かない。
 本文の PDF のバイト列は、型を書かない本と同じになる。
 ただし、`page` の全体を一つのインラインテーブル `page = { … }` で書いた本では、その中の型が PDF の ID を変える。
 
