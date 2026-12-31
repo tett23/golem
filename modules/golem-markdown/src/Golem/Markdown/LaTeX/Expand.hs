@@ -692,8 +692,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       _ -> Nothing
     beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
 
-    -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
-    taken = Set.fromList [foundAt f | f <- msFound manuscript, usable f]
+    -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes.
+    -- One of a file that a class or a package alone reads for its definitions stays, since no warning tells of it.
+    taken = Set.fromList [foundAt f | f <- msFound manuscript, not (foundInStyle f), usable f]
     usable f
       | foundLocal f = False
       | mapped (nameOf f) = isNothing (defProblem (foundDefinition f)) || storesArguments (foundDefinition f)
