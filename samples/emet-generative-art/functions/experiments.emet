@@ -96,7 +96,11 @@ orbitChord seed x y n = turn (div (n * 360) 100) 300 345 [line (mark seed 46 3 n
 
 -- The moving disc never comes from above, where it would cover a finished stage.
 pub eclipseSteps :: Int -> List DrawingItem
-eclipseSteps seed = List.map (eclipseStep (knob seed 47 1 0 240) (knob seed 47 2 2 9)) (List.range 0 11)
+eclipseSteps seed = List.map (eclipseStep (knob seed 47 1 0 240) (nearStart (knob seed 47 2 2 9))) (List.range 0 11)
+
+-- A start beyond 6 would reach the finished stage on the left.
+nearStart :: Int -> Int
+nearStart first = first > 6 ? 6 : first
 
 eclipseStep :: Int -> Int -> Int -> DrawingItem
 eclipseStep angle first n = move (122 + n % 3 * 164) (126 + div n 3 * 145) [disc (:"ink-e6be83") 0 0 52, turn angle 0 0 [disc (:"ink-212e45") (first + 4 * n) (0 - 3 * n) 52]]
@@ -369,7 +373,7 @@ pub hingedAperture :: Int -> List DrawingItem
 hingedAperture seed = List.map (apertureSlab seed (knob seed 85 1 12 40) (knob seed 85 2 0 7)) (List.range 0 95)
 
 apertureSlab :: Int -> Int -> Int -> Int -> DrawingItem
-apertureSlab seed lean gain n = move (79 + n % 12 * 39) (98 + div n 12 * 65) [
+apertureSlab seed lean gain n = move (62 + n % 12 * 39 + (n % 12 < 6 ? 0 : 48)) (98 + div n 12 * 65) [
   turn ((n % 12 < 6 ? 1 : 0 - 1) * (lean + div n 12 * gain + mark seed 85 3 n 0 12)) 0 0 [
     filled (n % 12 < 6 ? (:"ink-e6be83") : (:"ink-76bbcc")) [m (0 - 12) (0 - 20), l 12 (0 - 20), l 21 23, l (0 - 21) 23, ClosePath]]]
 

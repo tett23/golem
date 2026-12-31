@@ -10,7 +10,7 @@ size = 14
 
 -- 紋章の左上の位置
 left :: Rat
-left = 707
+left = 700
 
 top :: Rat
 top = 150
