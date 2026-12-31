@@ -583,6 +583,8 @@ caption, whether it is a diff, and its lines as the evaluation read them.
 -}
 data Code = Code
   { codeLang :: !(Maybe Text),
+    -- | where the language is written, for the warning of root ADR 0856; Nothing when a function or a filter made the block. The IR of the plugins and of Emet does not have it.
+    codeLangSpan :: !(Maybe SrcSpan),
     codeNumbers :: !(Maybe Bool),
     codeFile :: !(Maybe Text),
     codeCaption :: !(Maybe [Inline]),

@@ -1,0 +1,69 @@
+%module Golem.Highlight.Grammar.Xml
+%import Kinds.hpeg
+
+%{
+import Data.Foldable (fold)
+import Golem.Highlight.Token
+}%
+
+# Extensible Markup Language (XML) 1.0 (Fifth Edition),
+# https://www.w3.org/TR/xml/.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Comment / Cdata / Doctype / Markup / Instruction / Tag / Reference / Pl<(![<&] .)+> / Pl<.>
+
+# 2.5 Comments.
+Comment :: Pieces
+Comment <- Co<'<!--' (!'-->' .)* '-->'?>
+
+# 2.6 Processing Instructions, and the XML declaration of 2.8.
+Instruction :: Pieces
+Instruction <- o:Fu<'<?xml' &White> as:Attribute* c:Fu<'?>'>? { o <> mconcat as <> fold c }
+             / o:Fu<'<?' Name> t:Pl<(!'?>' .)+>? c:Fu<'?>'>? { o <> fold t <> fold c }
+
+# 2.7 CDATA Sections.
+Cdata :: Pieces
+Cdata <- o:Bn<'<![CDATA['> t:Pl<(!']]>' .)+>? c:Bn<']]>'>? { o <> fold t <> fold c }
+
+# 2.8 Prolog and Document Type Declaration.
+Doctype :: Pieces
+Doctype <- o:Dt<'<!DOCTYPE' !NamePart> s:Pl<White+>? n:Dt<Name>? xs:(Literal / Pl<![\[>] .>)* i:Subset? t:Pl<White+>? c:Dt<'>'>? { o <> fold s <> fold n <> mconcat xs <> fold i <> fold t <> fold c }
+Subset :: Pieces
+Subset <- o:Dt<'['> xs:(Comment / Markup / Instruction / ParameterReference / Pl<!']' .>)* c:Dt<']'>? { o <> mconcat xs <> fold c }
+
+# 3.2 Element Type Declarations, 3.3 Attribute-List Declarations, 4.2 Entity
+# Declarations, 4.7 Notation Declarations.
+Markup :: Pieces
+Markup <- o:Dt<'<!' ('ATTLIST' / 'ELEMENT' / 'ENTITY' / 'NOTATION') !NamePart> s:Pl<White+ ('%' White+)?>? n:Dt<Name>? xs:(Literal / ParameterReference / Pl<![>] .>)* c:Dt<'>'>? { o <> fold s <> fold n <> mconcat xs <> fold c }
+
+# 2.3 Common Syntactic Constructs: the literals of the declarations.
+Literal :: Pieces
+Literal <- o:St<'"'> xs:(Reference / ParameterReference / St<(!["&%] .)+ / [&%]>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+         / o:St<"'"> xs:(Reference / ParameterReference / St<(!['&%] .)+ / [&%]>)* c:St<"'">? { o <> mconcat xs <> fold c }
+
+# 3.1 Start-Tags, End-Tags, and Empty-Element Tags. A value holds no "<", so
+# that one that is not closed ends there.
+Tag :: Pieces
+Tag <- o:Pl<'<' '/'?> n:Kw<Name> as:Attribute* c:Pl<'/'? '>'>? { o <> n <> mconcat as <> fold c }
+Attribute :: Pieces
+Attribute <- Pl<White+>
+           / n:Ot<Name> v:Value? { n <> fold v }
+Value :: Pieces
+Value <- s:Pl<White+>? e:Ot<'='> t:Pl<White+>? v:ValueText? { fold s <> e <> fold t <> fold v }
+ValueText :: Pieces
+ValueText <- o:St<'"'> xs:(Reference / St<(!["&<] .)+ / '&'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+           / o:St<"'"> xs:(Reference / St<(!['&<] .)+ / '&'>)* c:St<"'">? { o <> mconcat xs <> fold c }
+
+# 4.1 Character and Entity References.
+Reference :: Pieces
+Reference <- Dv<'&' ('#x' [0-9a-fA-F]+ / '#' [0-9]+ / Name) ';'>
+ParameterReference :: Pieces
+ParameterReference <- Dv<'%' Name ';'>
+
+# 2.3 Common Syntactic Constructs: names. The characters above ASCII are not
+# looked up in NameStartChar.
+Name <- [a-zA-Z_:\u{80}-\u{10FFFF}] NamePart*
+NamePart <- [a-zA-Z0-9_:.\-\u{80}-\u{10FFFF}]
+White <- [ \t\n\r]

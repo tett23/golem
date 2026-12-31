@@ -1,0 +1,168 @@
+%module Golem.Highlight.Grammar.Java
+%import Kinds.hpeg
+
+# Java: The Java Language Specification, Java SE 25 Edition (JLS), chapter 3
+# (https://docs.oracle.com/javase/specs/jls/se25/html/jls-3.html), and the
+# Documentation Comment Specification for the Standard Doclet, JDK 25
+# (https://docs.oracle.com/en/java/javase/25/docs/specs/javadoc/doc-comment-spec.html).
+
+%{
+import Data.Foldable (fold)
+import Golem.Highlight.Token
+}%
+
+Toks :: Pieces
+Toks <- l:ModuleDirective? ts:Tok* { fold l <> mconcat ts }
+
+# A directive of a module begins a line, so the rule for line feeds looks for it. A predicate on _col would
+# count the columns from the start of the line for every token, in a time that is quadratic in a long line.
+LineBreak :: Pieces
+LineBreak <- n:Pl<[\n]+> l:ModuleDirective? { n <> fold l }
+
+Tok :: Pieces
+Tok <- LineBreak
+     / Pl<[ \t\r]+>
+     / DocComment
+     / MarkdownComment
+     / Co<'//' (![\n] .)* / '/*' (!'*/' .)* '*/'?>
+     / TextBlock
+     / String
+     / Ch<'\'' ('\\' ![\n] . / !['\n] .)* '\''?>
+     / Number
+     / PathDeclaration
+     / NewType
+     / Word
+     / At<'@' Name>
+     / Op<(!'//' !'/*' !('.' [0-9]) [\-+*/%&|^!=<>.:?~])+ / [()\[\]{};,]>
+     / Pl<.>
+
+# JLS 3.8: identifiers. Any character beyond ASCII counts as a letter.
+Ident <- IdStart IdPart*
+IdStart <- [A-Za-z_$\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_$\u{80}-\u{10FFFF}]
+Name <- Ident ('.' Ident)*
+Gap <- [ \t\r\n]+
+
+# JLS 3.9: keywords.
+Word :: Pieces
+Word <- Cf<(ControlWord !IdPart / ControlContext)>
+      / Dt<TypeWord !IdPart>
+      / Cn<('true' / 'false' / 'null') !IdPart>
+      / Kw<'@interface' !IdPart / 'non-sealed' &(Gap IdStart) / KeyWord !IdPart / KeyContext>
+      / Fu<Ident &([ \t]* '(')>
+      / Bu<BuiltinType !IdPart>
+      / Pl<Ident>
+
+# JLS 14: the keywords of statements. default is one only in a switch (JLS 14.11.1), not in an
+# interface (JLS 9.4). yield is one only before a value (JLS 14.21).
+ControlWord <- 'break' / 'case' / 'catch' / 'continue' / 'do' / 'else' / 'finally' / 'for' / 'if' / 'return'
+             / 'switch' / 'throw' / 'try' / 'while' / 'goto'
+ControlContext <- 'default' !IdPart &([ \t]* (':' / '->'))
+                / 'yield' !IdPart &([ \t]+ [A-Za-z0-9_$"'(!~\-])
+
+# JLS 4.2: primitive types; JLS 8.4.5: void.
+TypeWord <- 'boolean' / 'byte' / 'char' / 'double' / 'float' / 'int' / 'long' / 'short' / 'void'
+
+# JLS 3.9: the other reserved keywords.
+KeyWord <- 'abstract' / 'assert' / 'class' / 'const' / 'default' / 'enum' / 'extends' / 'final' / 'implements'
+         / 'import' / 'instanceof' / 'interface' / 'native' / 'new' / 'package' / 'private' / 'protected'
+         / 'public' / 'static' / 'strictfp' / 'super' / 'synchronized' / 'this' / 'throws' / 'transient'
+         / 'volatile' / '_'
+
+# JLS 3.9: the contextual keywords, known by what follows them.
+KeyContext <- ('permits' / 'sealed' / 'var') &(Gap IdStart)
+            / 'when' &(Gap [A-Za-z_$(!])
+            / 'record' &(Gap Ident [ \t]* [(<])
+            / 'open' &(Gap 'module' Gap IdStart)
+            / 'module' &(Gap Name [ \t\r\n]* '{')
+
+# JLS 7.7: the directives of a module, one to a line.
+ModuleDirective :: Pieces
+ModuleDirective <- s:Pl<[ \t]+>? k:Kw<('requires' / 'exports' / 'opens' / 'uses' / 'provides') &([ \t]+ IdStart)> ts:ModuleTok* { fold s <> k <> mconcat ts }
+
+ModuleTok :: Pieces
+ModuleTok <- Pl<Gap>
+           / Kw<('transitive' / 'static' / 'to' / 'with') !IdPart>
+           / Pl<Ident>
+           / Op<[.,]>
+
+# JLS 7.4, 7.5: the names of packages and imports.
+PathDeclaration :: Pieces
+PathDeclaration <- k:Kw<('package' / 'import') !IdPart> s:Pl<[ \t]+> m:PathModifier? ns:(Im<Ident> / Op<'.' '*'?>)* { k <> s <> fold m <> mconcat ns }
+
+PathModifier :: Pieces
+PathModifier <- k:Kw<('static' / 'module') &([ \t]+ IdStart)> s:Pl<[ \t]+> { k <> s }
+
+# JLS 15.9: the name after new is of a type, not of a method.
+NewType :: Pieces
+NewType <- k:Kw<'new' !IdPart> s:Pl<Gap> t:(Dt<TypeWord !IdPart> / Bu<BuiltinType !IdPart> / Pl<Name>) { k <> s <> t }
+
+# JLS 7.3: every program sees the types of java.lang. The list is that of the API documentation:
+# https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/package-summary.html
+BuiltinType <- 'AbstractMethodError' / 'Appendable' / 'ArithmeticException'
+               / 'ArrayIndexOutOfBoundsException' / 'ArrayStoreException' / 'AssertionError'
+               / 'AutoCloseable' / 'Boolean' / 'BootstrapMethodError' / 'Byte' / 'CharSequence' / 'Character'
+               / 'ClassCastException' / 'ClassCircularityError' / 'ClassFormatError' / 'ClassLoader'
+               / 'ClassNotFoundException' / 'ClassValue' / 'Class' / 'CloneNotSupportedException'
+               / 'Cloneable' / 'Comparable' / 'Deprecated' / 'Double' / 'EnumConstantNotPresentException'
+               / 'Enum' / 'Error' / 'ExceptionInInitializerError' / 'Exception' / 'Float'
+               / 'FunctionalInterface' / 'IO' / 'IllegalAccessError' / 'IllegalAccessException'
+               / 'IllegalArgumentException' / 'IllegalCallerException' / 'IllegalMonitorStateException'
+               / 'IllegalStateException' / 'IllegalThreadStateException' / 'IncompatibleClassChangeError'
+               / 'IndexOutOfBoundsException' / 'InheritableThreadLocal' / 'InstantiationError'
+               / 'InstantiationException' / 'Integer' / 'InternalError' / 'InterruptedException' / 'Iterable'
+               / 'LayerInstantiationException' / 'LinkageError' / 'Long' / 'MatchException' / 'Math'
+               / 'ModuleLayer' / 'Module' / 'NegativeArraySizeException' / 'NoClassDefFoundError'
+               / 'NoSuchFieldError' / 'NoSuchFieldException' / 'NoSuchMethodError' / 'NoSuchMethodException'
+               / 'NullPointerException' / 'NumberFormatException' / 'Number' / 'Object' / 'OutOfMemoryError'
+               / 'Override' / 'Package' / 'ProcessBuilder' / 'ProcessHandle' / 'Process' / 'Readable'
+               / 'Record' / 'ReflectiveOperationException' / 'Runnable' / 'RuntimeException'
+               / 'RuntimePermission' / 'Runtime' / 'SafeVarargs' / 'ScopedValue' / 'SecurityException'
+               / 'SecurityManager' / 'Short' / 'StableValue' / 'StackOverflowError' / 'StackTraceElement'
+               / 'StackWalker' / 'StrictMath' / 'StringBuffer' / 'StringBuilder'
+               / 'StringIndexOutOfBoundsException' / 'String' / 'SuppressWarnings' / 'System' / 'ThreadDeath'
+               / 'ThreadGroup' / 'ThreadLocal' / 'Thread' / 'Throwable' / 'TypeNotPresentException'
+               / 'UnknownError' / 'UnsatisfiedLinkError' / 'UnsupportedClassVersionError'
+               / 'UnsupportedOperationException' / 'VerifyError' / 'VirtualMachineError' / 'Void'
+               / 'WrongThreadException'
+
+# JLS 3.10.1, 3.10.2: integer and floating-point literals.
+Number :: Pieces
+Number <- Fl<'0' [xX] (Hexes? '.' Hexes / Hexes '.'?) [pP] [+\-]? Digits [fFdD]?
+             / (Digits? '.' Digits / Digits '.' ![.A-Za-z_]) Exponent? [fFdD]?
+             / Digits Exponent [fFdD]?
+             / Digits [fFdD] !IdPart>
+        / Bn<'0' ([xX] Hexes / [bB] [01_]+ / [0-7_]+) [lL]?>
+        / Dv<Digits [lL]?>
+Digits <- [0-9] [0-9_]*
+Hexes <- [0-9A-Fa-f] [0-9A-Fa-f_]*
+Exponent <- [eE] [+\-]? Digits
+
+# JLS 3.10.5: string literals; JLS 3.10.7: escape sequences; JLS 3.3: Unicode escapes.
+String :: Pieces
+String <- o:St<'"'> xs:(St<(!["\\\n] .)+> / Sc<Escape> / St<'\\'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+Escape <- '\\' ('u'+ Hex Hex Hex Hex / [0-3] [0-7] [0-7] / [0-7] [0-7]? / ![\n] .)
+Hex <- [0-9A-Fa-f]
+
+# JLS 3.10.6: text blocks. In them a backslash also takes the end of a line.
+TextBlock :: Pieces
+TextBlock <- o:St<'"""'> xs:(St<(!'"""' !'\\' .)+> / Sc<Escape / '\\' '\n'> / St<'\\'>)* c:St<'"""'>? { o <> mconcat xs <> fold c }
+
+# Documentation comments: traditional ones, with block tags at the start of a line and inline tags.
+DocComment :: Pieces
+DocComment <- o:Do<'/**' !'/' ('*' !'/' / [ \t])*> t:BlockTag? xs:DocPart* c:Do<'*/'>? { o <> fold t <> mconcat xs <> fold c }
+
+DocPart :: Pieces
+DocPart <- s:Do<DocLine> t:BlockTag { s <> t }
+         / An<InlineTag>
+         / Do<(!'*/' !InlineTag !(DocLine '@' [a-zA-Z]) .)+>
+DocLine <- '\n' ('*' !'/' / [ \t])*
+InlineTag <- '{@' [a-zA-Z]+
+
+BlockTag :: Pieces
+BlockTag <- t:An<'@param' !IdPart> s:Do<[ \t]+> n:Cv<Ident / '<' Ident '>'> { t <> s <> n }
+          / An<'@' [a-zA-Z]+>
+
+# Documentation comments: Markdown ones.
+MarkdownComment :: Pieces
+MarkdownComment <- o:Do<'///' !'/' [ \t]*> t:BlockTag? xs:(An<InlineTag> / Do<(!InlineTag ![\n] .)+>)* { o <> fold t <> mconcat xs }

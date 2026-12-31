@@ -1,0 +1,239 @@
+%module Golem.Highlight.Grammar.Sql
+%import Kinds.hpeg
+
+# SQL: the documentation of three systems, since a book does not say which one it means.
+# PostgreSQL 18, 4.1 "Lexical Structure" (https://www.postgresql.org/docs/18/sql-syntax-lexical.html)
+#   and appendix C "SQL Key Words" (https://www.postgresql.org/docs/18/sql-keywords-appendix.html);
+# SQLite, "SQLite Keywords" (https://www.sqlite.org/lang_keywords.html)
+#   and "SQL Language Expressions" (https://www.sqlite.org/lang_expr.html);
+# MySQL 8.4 Reference Manual, chapter 11 "Language Structure"
+#   (https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/language-structure.html).
+
+%{
+import Data.Foldable (fold)
+import Data.Set (Set)
+import qualified Data.Set as Set
+import Data.Text (Text)
+import qualified Data.Text as T
+import Golem.Highlight.Token
+
+words' :: [Text] -> Set Text
+words' = Set.fromList . concatMap T.words
+
+-- The kind of a word. Key words are the same in any case (PostgreSQL 4.1.1).
+word :: Bool -> Text -> Pieces
+word call w = piece (Piece kind w)
+  where
+    l = T.toLower w
+    kind
+      | call && l `Set.member` functionNames = Just Function
+      | l `Set.member` typeNames = Just DataType
+      | l `Set.member` controlWords = Just ControlFlow
+      | l == "true" || l == "false" || l == "null" = Just Constant
+      | l `Set.member` keyWords = Just Keyword
+      | otherwise = Nothing
+
+-- Two words that are one key word together: the test and the constraint of NULL, and IF [NOT] EXISTS.
+starts :: Text -> Bool
+goesOn :: Text -> Text -> Bool
+starts a = T.toLower a `elem` ["is", "not", "if"]
+goesOn a b = (T.toLower a, T.toLower b) `elem` [("is", "null"), ("not", "null"), ("if", "not"), ("if", "exists")]
+
+-- The names of the types: PostgreSQL 18, table 8.1; MySQL 8.4, chapter 13 and its reserved words.
+typeNames :: Set Text
+typeNames = words'
+  [ "bigint bigserial binary bit blob bool boolean bytea char character cidr date datetime dec decimal"
+  , "double enum fixed float float4 float8 geometry inet int int1 int2 int3 int4 int8 integer interval json"
+  , "jsonb longblob longtext macaddr macaddr8 mediumblob mediumint mediumtext middleint money nchar numeric"
+  , "nvarchar pg_lsn pg_snapshot precision real serial serial2 serial4 serial8 smallint smallserial text"
+  , "time timestamp timestamptz timetz tinyblob tinyint tinytext tsquery tsvector uuid varbinary varbit"
+  , "varchar varcharacter varying xml"
+  ]
+
+-- The words of the conditional expressions and of the blocks and loops: PostgreSQL 9.18, MySQL 15.6.
+controlWords :: Set Text
+controlWords = words'
+  [ "begin case else elseif end if iterate leave loop repeat return then when while"
+  ]
+
+-- The key words: those that PostgreSQL 18, appendix C, marks reserved, those that MySQL 8.4, 11.3, marks (R),
+-- and those of the list of SQLite, without the ones above.
+keyWords :: Set Text
+keyWords = words'
+  [ "abort accessible action add after all alter always analyse analyze and any array as asc asensitive asymmetric"
+  , "attach authorization autoincrement before between both by call cascade cast change check collate"
+  , "collation column commit concurrently condition conflict constraint continue convert create cross cube"
+  , "cume_dist current current_catalog current_date current_role current_schema current_time"
+  , "current_timestamp current_user cursor database databases day_hour day_microsecond day_minute day_second"
+  , "declare default deferrable deferred delayed delete dense_rank desc describe detach deterministic"
+  , "distinct distinctrow div do drop dual each empty enclosed escape escaped except exclude exclusive"
+  , "exists exit explain fail fetch filter first first_value following for force foreign freeze from full"
+  , "fulltext function generated get glob grant group grouping groups having high_priority hour_microsecond"
+  , "hour_minute hour_second ignore ilike immediate in index indexed infile initially inner inout"
+  , "insensitive insert instead intersect into io_after_gtids io_before_gtids is isnull join json_table key"
+  , "keys kill lag last last_value lateral lead leading left like limit linear lines load localtime"
+  , "localtimestamp lock long low_priority master_bind master_ssl_verify_server_cert match materialized"
+  , "maxvalue minute_microsecond minute_second mod modifies natural no no_write_to_binlog not nothing"
+  , "notnull nth_value ntile nulls of offset on only optimize optimizer_costs option optionally or order"
+  , "others out outer outfile over overlaps partition percent_rank placing plan pragma preceding primary"
+  , "procedure purge qualify query raise range rank read read_write reads recursive references regexp"
+  , "reindex release rename replace require resignal restrict returning revoke right rlike rollback row"
+  , "row_number rows savepoint schema schemas second_microsecond select sensitive separator session_user set"
+  , "show signal similar some spatial specific sql sql_big_result sql_calc_found_rows sql_small_result"
+  , "sqlexception sqlstate sqlwarning ssl starting stored straight_join symmetric system system_user table"
+  , "tablesample temp temporary terminated ties to trailing transaction trigger unbounded undo union unique"
+  , "unlock unsigned update usage use user using utc_date utc_time utc_timestamp vacuum values variadic"
+  , "verbose view virtual where window with without write xor year_month zerofill"
+  ]
+
+-- The built-in functions: PostgreSQL 18, chapter 9; MySQL 8.4, 14.1; SQLite, "Built-In Scalar SQL Functions",
+-- "Aggregate", "Window", "Date And Time", "Math" and "JSON" functions. Only before a parenthesis.
+functionNames :: Set Text
+functionNames = words'
+  [ "abs acldefault aclexplode acos acosd acosh adddate addtime aes_decrypt aes_encrypt age any_value"
+  , "array_agg array_append array_cat array_dims array_fill array_length array_lower array_ndims"
+  , "array_position array_positions array_prepend array_remove array_replace array_reverse array_sample"
+  , "array_shuffle array_sort array_to_json array_to_string array_upper ascii asin asind asinh atan atan2"
+  , "atan2d atand atanh avg benchmark bin bin_to_uuid bit_and bit_count bit_length bit_or bit_xor bool_and"
+  , "bool_or btrim cardinality casefold cast cbrt ceil ceiling changes char_length character_length charset"
+  , "chr clock_timestamp coalesce coercibility col_description collation compress concat concat_ws"
+  , "connection_id conv convert convert_tz corr cos cosd cosh cot cotd count covar_pop covar_samp crc32"
+  , "cume_dist curdate current_catalog current_database current_date current_query current_role"
+  , "current_schema current_schemas current_time current_timestamp current_user currval curtime database"
+  , "date date_add date_bin date_format date_part date_sub date_subtract date_trunc datediff day dayname"
+  , "dayofmonth dayofweek dayofyear degrees dense_rank elt erf erfc every exp export_set extract factorial"
+  , "field find_in_set first_value floor format format_bytes format_pico_time format_type found_rows"
+  , "from_base64 from_days from_unixtime gamma gcd gen_random_uuid generate_series generate_subscripts"
+  , "get_dd_column_privileges get_dd_create_options get_dd_index_sub_part_length get_format get_lock glob"
+  , "greatest group_concat grouping hex hour icu_unicode_version icu_version if ifnull iif inet_aton"
+  , "inet_client_addr inet_client_port inet_ntoa inet_server_addr inet_server_port initcap insert instr"
+  , "is_free_lock is_used_lock is_uuid isfinite isnull json json_agg json_agg_strict json_array"
+  , "json_array_append json_array_elements json_array_elements_text json_array_insert json_array_length"
+  , "json_arrayagg json_build_array json_build_object json_contains json_contains_path json_depth json_each"
+  , "json_each_text json_error_position json_extract json_extract_path json_extract_path_text"
+  , "json_group_object json_insert json_keys json_length json_merge json_merge_patch json_merge_preserve"
+  , "json_object json_object_agg json_object_agg_strict json_object_agg_unique json_object_agg_unique_strict"
+  , "json_object_keys json_objectagg json_overlaps json_patch json_populate_record json_populate_recordset"
+  , "json_pretty json_quote json_remove json_replace json_scalar json_schema_valid"
+  , "json_schema_validation_report json_search json_serialize json_set json_storage_free json_storage_size"
+  , "json_strip_nulls json_table json_to_record json_to_recordset json_type json_typeof json_unquote"
+  , "json_valid json_value jsonb_agg jsonb_agg_strict jsonb_array_elements jsonb_array_elements_text"
+  , "jsonb_array_length jsonb_build_array jsonb_build_object jsonb_each jsonb_each_text jsonb_extract"
+  , "jsonb_extract_path jsonb_extract_path_text jsonb_insert jsonb_object jsonb_object_agg"
+  , "jsonb_object_agg_strict jsonb_object_agg_unique jsonb_object_agg_unique_strict jsonb_object_keys"
+  , "jsonb_path_exists jsonb_path_exists_tz jsonb_path_match jsonb_path_match_tz jsonb_path_query"
+  , "jsonb_path_query_array jsonb_path_query_array_tz jsonb_path_query_first jsonb_path_query_first_tz"
+  , "jsonb_path_query_tz jsonb_populate_record jsonb_populate_record_valid jsonb_populate_recordset"
+  , "jsonb_pretty jsonb_set jsonb_set_lax jsonb_strip_nulls jsonb_to_record jsonb_to_recordset jsonb_typeof"
+  , "julianday justify_days justify_hours justify_interval lag last_insert_id last_insert_rowid last_value"
+  , "lastval lcase lcm lead least left length lgamma likelihood likely ln load_extension load_file localtime"
+  , "localtimestamp locate log log10 log2 lower lpad ltrim make_date make_interval make_set make_time"
+  , "make_timestamp make_timestamptz makeaclitem makedate maketime max md5 median microsecond mid min"
+  , "min_scale minute mod mode month monthname mxid_age name_const nextval normalize now nth_value ntile"
+  , "nullif num_nonnulls num_nulls obj_description oct octet_length ord overlay parse_ident percent_rank"
+  , "percentile percentile_cont percentile_disc period_add period_diff pi position pow power printf quarter"
+  , "quote quote_ident quote_literal quote_nullable radians rand random random_bytes random_normal"
+  , "randomblob range_agg range_intersect_agg rank readfile regexp_count regexp_instr regexp_like"
+  , "regexp_match regexp_matches regexp_replace regexp_split_to_array regexp_split_to_table regexp_substr"
+  , "regr_avgx regr_avgy regr_count regr_intercept regr_r2 regr_slope regr_sxx regr_sxy regr_syy"
+  , "release_all_locks release_lock repeat replace reverse right roles_graphml round row_count row_number"
+  , "row_security_active row_to_json rpad rtrim scale schema sec_to_time second session_user setseed setval"
+  , "sha sha1 sha2 shobj_description sign sin sind sinh sleep soundex space split_part sprintf sqlite_offset"
+  , "sqlite_source_id sqlite_version sqrt starts_with std stddev stddev_pop stddev_samp str_to_date strcmp"
+  , "strftime string_agg string_to_array string_to_table strpos subdate substr substring substring_index"
+  , "subtime sum switch sysdate system_user tan tand tanh time_format time_to_sec timediff timeofday"
+  , "timestamp timestampadd timestampdiff timezone to_ascii to_base64 to_bin to_char to_date to_days to_hex"
+  , "to_json to_jsonb to_number to_oct to_regclass to_regcollation to_regnamespace to_regoper to_regoperator"
+  , "to_regproc to_regprocedure to_regrole to_regtype to_regtypemod to_seconds to_timestamp total"
+  , "total_changes transaction_timestamp translate trim trim_array trim_scale trunc truncate txid_current"
+  , "txid_current_if_assigned txid_current_snapshot txid_snapshot_xip txid_snapshot_xmax txid_snapshot_xmin"
+  , "txid_status txid_visible_in_snapshot typeof ucase uncompress uncompressed_length unhex unicode"
+  , "unicode_assigned unicode_version unistr unistr_quote unix_timestamp unixepoch unlikely unnest upper"
+  , "user utc_date utc_time utc_timestamp uuid_extract_timestamp uuid_extract_version uuid_short uuid_to_bin"
+  , "uuidv4 uuidv7 validate_password_strength var_pop var_samp variance version version_with_update week"
+  , "weekday weekofyear weight_string width_bucket xmlagg year yearweek zeroblob"
+  ]
+}%
+
+Toks :: Pieces
+Toks <- l:HashLine? ts:Tok* { fold l <> mconcat ts }
+
+# A comment with # and no space after it begins a line, so the rule for line feeds looks for it. A predicate on _col would
+# count the columns from the start of the line for every token, in a time that is quadratic in a long line.
+LineBreak :: Pieces
+LineBreak <- n:Pl<[\n]+> l:HashLine? { n <> fold l }
+
+Tok :: Pieces
+Tok <- LineBreak
+     / Pl<[ \t\r]+>
+     / Co<LineComment / BlockComment>
+     / Vs<DollarString>
+     / EscapeString
+     / UnicodeString
+     / Bn<[xXbB] '\'' (!['\n] .)* '\''?>
+     / String
+     / Ot<'"' ('""' / !'"' .)* '"'? / '`' (![`\n] .)* '`'?>
+     / Number
+     / Pl<'...' / '.' Name>
+     / WordPair
+     / Word
+     / Op<'::' / ':='>
+     / Va<'$' [0-9]+ / [$:] Name / '?' ![|&] [0-9]* / '@' '@'? Name>
+     / Op<(!'--' !'/*' [+\-*/<>=~!@#%^&|?])+>
+     / Pl<.>
+
+# PostgreSQL 4.1.1: identifiers and key words. After a dot there are only names.
+Name <- NameStart NamePart*
+NameStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+NamePart <- [A-Za-z0-9_$\u{80}-\u{10FFFF}]
+
+Word :: Pieces
+Word <- w:$Name &'(' { word True w }
+      / w:$Name { word False w }
+
+WordPair :: Pieces
+WordPair <- a:$Name &{ starts a } s:Pl<[ \t\r\n]+> b:$Name &{ goesOn a b } { piece (Piece (Just Keyword) a) <> s <> piece (Piece (Just Keyword) b) }
+
+# PostgreSQL 4.1.2.6: numeric constants; MySQL 11.1.4: hexadecimal literals.
+Number :: Pieces
+Number <- Fl<(Digits? '.' Digits / Digits '.' !'.') Exponent? / Digits Exponent>
+        / Bn<'0' ([xX] [0-9A-Fa-f_]+ / [oO] [0-7_]+ / [bB] [01_]+)>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+Exponent <- [eE] [+\-]? Digits
+
+# PostgreSQL 4.1.2.1: string constants. A backslash is a character of its own, but MySQL (11.1.1) takes it for the
+# escape of a quote; it is one when a letter follows, where no string could have ended.
+String :: Pieces
+String <- o:St<[nN]? '\''> xs:(Sc<'\'\'' / '\\\'' &[A-Za-z0-9]> / St<(!['\\] .)+ / '\\'>)* c:St<'\''>? { o <> mconcat xs <> fold c }
+
+# PostgreSQL 4.1.2.2: string constants with C-style escapes.
+EscapeString :: Pieces
+EscapeString <- o:St<[eE] '\''> xs:(Sc<'\'\'' / CEscape> / St<(!['\\] .)+ / '\\'>)* c:St<'\''>? { o <> mconcat xs <> fold c }
+CEscape <- '\\' ( 'x' Hex Hex?
+                / 'u' Hex Hex Hex Hex
+                / 'U' Hex Hex Hex Hex Hex Hex Hex Hex
+                / [0-7] [0-7]? [0-7]?
+                / .)
+Hex <- [0-9A-Fa-f]
+
+# PostgreSQL 4.1.2.3: string constants with Unicode escapes, and 4.1.1: identifiers with them.
+UnicodeString :: Pieces
+UnicodeString <- o:St<[uU] '&\''> xs:(Sc<'\'\'' / UnicodeEscape> / St<(!['\\] .)+ / '\\'>)* c:St<'\''>? { o <> mconcat xs <> fold c }
+               / Ot<[uU] '&"' ('""' / !'"' .)* '"'?>
+UnicodeEscape <- '\\' ('\\' / '+' Hex Hex Hex Hex Hex Hex / Hex Hex Hex Hex)
+
+# PostgreSQL 4.1.2.4: dollar-quoted string constants. The tag is an argument, since the same one closes the string.
+DollarString <- '$' t:$Tag? '$' DollarBody(t)
+Tag <- NameStart [A-Za-z0-9_\u{80}-\u{10FFFF}]*
+DollarBody(t :: Text) :: ()
+DollarBody <- (!'$' . / !DollarEnd(t) '$')* DollarEnd(t)?
+DollarEnd(t :: Text) :: ()
+DollarEnd <- '$' x:$Tag? '$' &{ x == t } { () }
+
+# PostgreSQL 4.1.5: comments; those between /* and */ nest. MySQL 11.7: # begins one too, but in PostgreSQL it is
+# an operator (4.1.3), so it does so only at the start of a line or before a space.
+LineComment <- '--' (![\n] .)* / '#' &([ \t\n] / !.) (![\n] .)*
+HashLine :: Pieces
+HashLine <- Co<'#' (![\n] .)*>
+BlockComment <- '/*' (BlockComment / !'*/' .)* '*/'?

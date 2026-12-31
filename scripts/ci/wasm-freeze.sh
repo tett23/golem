@@ -17,9 +17,6 @@
 # Left out of the comparison (docs/adr/0202 section 2):
 #   cborg              the wasm build takes a commit of its upstream, which
 #                      still says 0.2.10.0, not the release of Hackage
-#   skylighting,       the wasm build takes the archives of Hackage with a
-#   skylighting-core   patch: the same version number, other contents, which
-#                      a comparison of versions would hide
 # The boot packages of the wasm GHC (base, text, time and the others of
 # wasm32-wasi-ghc-pkg list --global) are not in cabal.project.wasm.freeze:
 # their versions are those of the wasm GHC (time 1.14 where the native
@@ -36,7 +33,7 @@ if [ -n "$TESTS" ]; then
     grep -qx "import: $i" "$TESTS" || { echo "wasm-freeze: $TESTS does not import $i" >&2; exit 1; }
   done
 fi
-EXCLUDED="cborg skylighting skylighting-core"
+EXCLUDED="cborg"
 # versions FILE: NAME VERSION of each any.NAME ==VERSION, sorted
 versions() {
   sed -n 's/^[a-z:]*[[:space:]]*any\.\([A-Za-z0-9-]*\) ==\([0-9.]*\),\{0,1\}[[:space:]]*$/\1 \2/p' "$1" | LC_ALL=C sort

@@ -62,6 +62,7 @@ library
     , filepath      >=1.4  && <1.6
     , golem-bibliography
     , golem-geometry
+    , golem-highlight
     , golem-length
     , golem-numerals
     , golem-parser

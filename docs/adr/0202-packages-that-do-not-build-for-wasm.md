@@ -1,6 +1,6 @@
 # ADR 0202: wasm で組めなかったパッケージの扱い
 
-Status: superseded [{"by":["docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md"],"part":"golem-driver の Template Haskell の扱い"}]
+Status: superseded [{"by":["docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md"],"part":"golem-driver の Template Haskell の扱い"},{"part":"skylighting と skylighting-core のアーカイブの取得と差分","by":["docs/adr/0856-colour-code-with-peg-hs-grammars.md"]}]
 
 ## 文脈
 

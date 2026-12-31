@@ -443,7 +443,7 @@ encodeBlock (Block sp lbl blang body) = do
             -- the cells in a style with keys (root ADR 0467)
             Just r | hasKeys r -> ("KeyedTableBlock", [table, styleKeysR r])
             _ -> ("TableBlock", [table])
-    CodeBlock (Code lang nums file cap diff ls nonum) -> do
+    CodeBlock (Code lang _ nums file cap diff ls nonum) -> do
       c <- maybeE encodeInlines cap
       cls <- mapM codeLine ls
       pure ("CodeBlock", [con "Code" [maybeR str lang, maybeR bool nums, maybeR str file, c, bool diff, RList cls, bool nonum]])
@@ -1017,7 +1017,7 @@ blockD cx = \case
       RCon "ColumnPercent" [q] -> ColumnPercent <$> ratD q
       r -> bad ("列の幅ではない値です: " <> shown r)
     codeD = \case
-      RCon "Code" [lang, nums, file, cap, diff, ls, nonum] -> Code <$> maybeD strD lang <*> maybeD boolD nums <*> maybeD strD file <*> maybeD inls cap <*> boolD diff <*> listD codeLine ls <*> boolD nonum
+      RCon "Code" [lang, nums, file, cap, diff, ls, nonum] -> (`Code` Nothing) <$> maybeD strD lang <*> maybeD boolD nums <*> maybeD strD file <*> maybeD inls cap <*> boolD diff <*> listD codeLine ls <*> boolD nonum
       r -> bad ("コードではない値です: " <> shown r)
     codeLine = \case
       RCon "CodeLine" fs@(t : n : m : hl : cs : rest) | length rest <= 1 -> CodeLine <$> strD t <*> maybeD natD n <*> maybeD diffMark m <*> boolD hl <*> listD smallD cs <*> pure (carriedSpan fs)

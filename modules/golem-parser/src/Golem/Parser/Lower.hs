@@ -298,7 +298,7 @@ table cs =
 
 codeBlock :: [P] -> Block
 codeBlock cs =
-  let lang = case [t | PT KWord _ t <- cs] of
+  let lang = case [Located sp t | PT KWord sp t <- cs] of
         (t : _) -> Just t
         [] -> Nothing
    in CodeBlock lang (arguments (significant cs)) (codeLines (indentOf cs) KCodeText cs)

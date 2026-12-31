@@ -2004,9 +2004,35 @@ codeTests =
       [t | (t, Just "kw") <- looks] @?= ["where"]
       assertBool (show looks) (all (\(t, col) -> t == "where" || isNothing col) looks)
       plain <- miniPdf fakeProvider True horizontalStyle "```haskell\nf x = y where y = x\n```\n" [] >>= pageContents
-      assertBool "no colour" (not (any (" K\n" `BS.isInfixOf`) plain))
-      r <- buildAll style "```nosuchlanguage\nwhere\n```\n" []
-      [diagCode d | d <- brDiagnostics r, diagSeverity d /= Notice] @?= [],
+      assertBool "no colour" (not (any (" K\n" `BS.isInfixOf`) plain)),
+    testCase "root ADR 0856 I4: a warning at the language of each block without colours, with the name it may be a slip of" $ do
+      uncoloured "```nosuchlanguage\nwhere\n```\n"
+        @?=> [(Warning, 3, 17, "言語 nosuchlanguage の色分けはありません。コードを色なしで組みます")]
+      -- a letter put for another, put in, left out, and two that changed places
+      forM_ ["rsut", "rist", "rrust", "rut", "RSUT"] $ \name ->
+        (map (\(_, _, _, m) -> m) <$> uncoloured ("```" <> name <> "\nx\n```\n"))
+          @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます。rust の書き誤りではありませんか"]
+      -- a name of two characters is near too many
+      forM_ ["zz", "rt", "xyzzy"] $ \name ->
+        (map (\(_, _, _, m) -> m) <$> uncoloured ("```" <> name <> "\nx\n```\n"))
+          @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます"]
+      -- one for each block, those in a list and in a quotation too
+      (map (\(_, s, _, _) -> s) <$> uncoloured "```nope\na\n```\n\n```nope\nb\n```\n\n- x\n\n  ```nope\n  c\n  ```\n")
+        @?=> [3, 18, 40],
+    testCase "root ADR 0856 I4: once for a book made as PDF and as HTML, and as a warning" $ do
+      r <- buildAll colouredStyle "```nope\nx\n```\n" []
+      [diagSeverity d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G04109"] @?= [Warning],
+    testCase "root ADR 0856 I5: no warning for a language with colours, text, plain, a block without a language, plain-languages and a book without colours" $ do
+      forM_ ["rust", "Rust", "RUST", "text", "plain", "Plain", "", "c++"] $ \name ->
+        uncoloured ("```" <> name <> "\nx\n```\n") @?=> []
+      -- the languages inside Markdown
+      uncoloured "````markdown\n```nope\nx\n```\n````\n" @?=> []
+      forM_ ["nope", "NOPE"] $ \name -> do
+        found <- g04108 (colouredStyle <> "\n[code]\nplain-languages = [\"Nope\", \"text\", \"plain\"]\n") ("```" <> name <> "\nx\n```\n")
+        found @?= []
+      forM_ [horizontalStyle, horizontalStyle <> "\n[code]\nline-numbers = true\n"] $ \style -> do
+        found <- g04108 style "```nope\nx\n```\n"
+        found @?= [],
     testCase "callouts: aligned at two spaces after the longest line" $ do
       (_, pl) <- layoutOk horizontalStyle "``` callouts=true\nab <1>\nabcd <2>\n```\n" []
       codeRows pl @?= [[(pad, "ab"), (pad + 30 * pt, "①")], [(pad, "abcd"), (pad + 30 * pt, "②")]],
@@ -2074,6 +2100,12 @@ codeTests =
           other -> assertFailure (show other)
   ]
   where
+    colouredStyle = horizontalStyle <> "\n[color.swatches]\nkw = { cmyk = [100, 50, 0, 0] }\n\n[code.colors]\nkeyword = \"kw\"\n"
+    g04108 style src = do
+      r <- buildAll style src []
+      pure [(diagSeverity d, spanStart (diagSpan d), spanEnd (diagSpan d), diagMessage d) | d <- brDiagnostics r, diagCode d == DiagnosticCode "G04109"]
+    uncoloured = g04108 colouredStyle
+    action @?=> expected = action >>= (@?= expected)
     -- the fake fonts: a space is half an em of 10pt; the padding is 0.5zw
     sp = 5 * pt
     pad = 5 * pt

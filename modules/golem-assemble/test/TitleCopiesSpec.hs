@@ -82,7 +82,7 @@ tests =
               expected = text "題" : copied [text "語"]
               name = what <> " in " <> around
               copiesOf bs = let (book, _) = run (bs <> [reference 90]) in (map teTitle (bookToc book), ltTitle <$> Map.lookup "h" (bookLabels book))
-              code = Code Nothing Nothing Nothing (Just written) False [] False
+              code = Code Nothing Nothing Nothing Nothing (Just written) False [] False
               table = (plainTable [AlignDefault] [[text "頭"]] []) {tableCaption = Just written}
           assertEqual name ([expected], Just expected) (copiesOf [heading 10 noHeadingAttrs written])
           assertEqual (name <> ", @toc-title") ([expected], Just expected) (copiesOf [heading 10 noHeadingAttrs {haTocTitle = Just written} [text "長い題"]])

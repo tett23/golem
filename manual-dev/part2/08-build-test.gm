@@ -161,6 +161,15 @@ golem-parser のテストは、この文法のパーサーと生成したパー�
 CI の [code: build] ジョブは、[code: scripts/gen-parser.sh] を実行し、生成物に差分がないことを [code: git diff --exit-code] で確かめる。
 文法だけを変えて生成し忘れると、CI が止まる。
 
+### コードの色分けの文法
+
+コードの色分けのパーサーも、言語ごとの文法 [code: modules/golem-highlight/grammar/] から同じスクリプトで生成する。
+peg-hs は [code: \[^x\]] を「[code: ^] か [code: x] の一字」と読むので、文法には [code: \[^] で始まる文字クラスを書かない。
+書くと、スクリプトは生成の前に失敗する。
+文法は、言語の公式の仕様だけから書く。
+skylighting、KDE、TextMate、tree-sitter など、ほかの道具の定義は、ライセンスによらず、見ることも写すこともしない。
+プルリクエストの説明には、見た仕様の一覧と、ほかの道具の定義を見ていないことを書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0856-colour-code-with-peg-hs-grammars.md]（root ADR 0856「コードの色分けを peg-hs の文法から生成し、skylighting を外す」）]
+
 ## 埋め込むモジュールを生成する
 
 golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics/] の文書を、生成してコミットしたモジュールで埋め込む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]

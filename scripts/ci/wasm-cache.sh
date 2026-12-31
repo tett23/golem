@@ -8,8 +8,7 @@
 #
 # HIT is true when the cache was restored by its key (cache-hit of
 # actions/cache). TOOLCHAIN is true when scripts/fetch-ghc-wasm.sh is that
-# of main, PROJECT when cabal.project.wasm, its freeze,
-# scripts/fetch-wasm-packages.sh and scripts/wasm/patches/ are those of
+# of main, PROJECT when cabal.project.wasm and its freeze are those of
 # main. Each is true or false.
 #
 #   a hit                        the cache was restored

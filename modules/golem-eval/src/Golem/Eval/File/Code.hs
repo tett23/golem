@@ -33,8 +33,8 @@ data CodeArgs = CodeArgs
     caHighlight :: !(Maybe (SrcSpan, [(Integer, Integer)])),
     caDiff :: !Bool,
     caCallouts :: !Bool,
-    -- | lang=, of @listing only
-    caLang :: !(Maybe Text),
+    -- | lang=, of @listing only, and where the argument is
+    caLang :: !(Maybe (SrcSpan, Text)),
     -- | whether a conflict of Git in the code is an example (root ADR 0853)
     caConflictExample :: !Bool
   }
@@ -73,7 +73,7 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
             scalar asp v >>= \case
               -- the diagnostic of the expression is the one of its cause: no G02166 besides (the audit of 2026-11-04, F-14)
               Nothing -> pure acc
-              Just t -> case t >>= reading k of
+              Just t -> case t >>= reading asp k of
                 Just f -> pure (f acc)
                 Nothing -> err "G02166" asp (k <> " の値が正しくありません: " <> fromMaybe "" t) >> pure acc
         | otherwise -> err "G02069" asp ("コードブロックに書けないキーです: " <> k <> "。numbers、file、highlight、diff、callouts、conflict-example（@listing では lang も）を書けます") >> pure acc
@@ -98,11 +98,11 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
       "true" -> Just True
       "false" -> Just False
       _ -> Nothing
-    reading k t = case k of
+    reading asp k t = case k of
       "file" -> Just (\c -> c {caFile = Just t})
       "diff" -> (\b c -> c {caDiff = b}) <$> bool t
       "callouts" -> (\b c -> c {caCallouts = b}) <$> bool t
-      "lang" | not (T.null t) -> Just (\c -> c {caLang = Just t})
+      "lang" | not (T.null t) -> Just (\c -> c {caLang = Just (asp, t)})
       _ -> Nothing
 
 {- | The code of lines with their spans (golem-driver ADR 0023): the diff
@@ -116,7 +116,7 @@ where its text is: from after the diff mark to the end of the line
 (docs/adr/0218); the text of a line is the end of its line in the
 source, after the indent of the block.
 -}
-codeOf :: SrcSpan -> CodeArgs -> Maybe [Integer] -> Maybe Text -> Bool -> [(SrcSpan, Text)] -> M Code
+codeOf :: SrcSpan -> CodeArgs -> Maybe [Integer] -> Maybe (SrcSpan, Text) -> Bool -> [(SrcSpan, Text)] -> M Code
 codeOf bsp ca0 start lang inSource ls = do
   marked <- mapM diffOf ls
   withCallouts <- mapM calloutsOf marked
@@ -140,7 +140,8 @@ codeOf bsp ca0 start lang inSource ls = do
       pure (Set.filter (\n -> any (\(a, b) -> a <= n && n <= b) rs) present)
   pure
     Code
-      { codeLang = lang,
+      { codeLang = snd <$> lang,
+        codeLangSpan = fst <$> lang,
         codeNumbers = fromLeft True <$> caNumbers ca,
         codeFile = caFile ca,
         codeCaption = Nothing,

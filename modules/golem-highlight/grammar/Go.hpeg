@@ -1,0 +1,83 @@
+%module Golem.Highlight.Grammar.Go
+%import Kinds.hpeg
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+word :: Text -> Pieces
+word w = piece (Piece (Map.lookup w names) w)
+
+names :: Map Text TokenKind
+names = Map.fromList [(w, k) | (k, ws) <- kinds, w <- T.words ws]
+
+kinds :: [(TokenKind, Text)]
+kinds =
+  -- "Keywords": those of the statements that change what runs next ("Statements").
+  [ (ControlFlow, "break case continue default defer else fallthrough for go goto if return select switch"),
+    (Keyword, "chan const func import interface map package range struct type var"),
+    -- "Predeclared identifiers": types, constants with the zero value, functions.
+    ( DataType,
+      "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr"
+    ),
+    (Constant, "true false iota nil"),
+    (BuiltIn, "append cap clear close complex copy delete imag len make max min new panic print println real recover")
+  ]
+}%
+
+# The Go Programming Language Specification, go1.27 (2026-05-26), "Lexical
+# elements". Every alternative of Tok consumes, and the last takes any
+# character, so that no input fails.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[ \t\r\n]+>
+     / Co<'//' (!'\n' .)* / '/*' (!'*/' .)* '*/'?>
+     / String
+     / Rune
+     / Number
+     / Word
+     / Selector
+     / Op<'...' / [-+*/%&|^<>=!:.~]>
+     / Pl<.>
+
+# "String literals": raw strings have no escapes and may have several lines.
+String :: Pieces
+String <- Vs<'`' (!'`' .)* '`'?>
+        / o:St<'"'> xs:StringPart* c:St<'"'>? { o <> mconcat xs <> fold c }
+StringPart :: Pieces
+StringPart <- St<(!["\\\n] .)+> / Sc<'\\' (Escaped / '"')> / St<'\\'>
+
+# "Rune literals".
+Rune :: Pieces
+Rune <- Ch<"'" !['\\\n] . "'">
+      / o:Ch<"'"> e:Sc<'\\' (Escaped / "'")> c:Ch<"'"> { o <> e <> c }
+Escaped <- [abfnrtv\\] / [0-7] [0-7] [0-7] / 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex
+
+# "Integer literals", "Floating-point literals", "Imaginary literals". A 0 before
+# digits is octal, unless a point, an exponent or an i makes it decimal.
+Number :: Pieces
+Number <- Fl<'0' [xX] (HexDigits ('.' HexDigits?)? / '.' HexDigits) [pP] [-+]? Digits 'i'?>
+        / Bn<'0' ([xX] HexDigits / [oO] '_'? [0-7] [0-7_]* / [bB] '_'? [01] [01_]*) 'i'?>
+        / Fl<(Digits ('.' !'.' Digits? Exponent? / Exponent) / '.' Digits Exponent?) 'i'?>
+        / Dv<Digits 'i'>
+        / Bn<'0' [0-7_]+>
+        / Dv<Digits>
+Digits <- [0-9] [0-9_]*
+HexDigits <- '_'? Hex [0-9A-Fa-f_]*
+Hex <- [0-9A-Fa-f]
+Exponent <- [eE] [-+]? Digits
+
+# "Identifiers"; a letter is any letter of Unicode or _.
+Word :: Pieces
+Word <- w:$Ident { word w }
+Ident <- [A-Za-z_\u{80}-\u{10FFFF}] [A-Za-z0-9_\u{80}-\u{10FFFF}]*
+# "Selectors": the name after a point is a field or a method, or it is exported
+# by a package, and never a predeclared one.
+Selector :: Pieces
+Selector <- p:Op<'.'> n:Pl<Ident> { p <> n }

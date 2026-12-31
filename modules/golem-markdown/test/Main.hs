@@ -406,12 +406,12 @@ tests commonMark gfm =
           [P.Table _ _ [_] [[cell]]] -> plainOf cell @?= Just "a|b"
           other -> assertFailure (show other),
       testCase "root ADR 0606 I6: a code block with three backticks has a fence of four, and its content back" $ do
-        let code = CodeBlock (Code (Just "hs") Nothing Nothing Nothing False [CodeLine "```" Nothing Nothing False [] Nothing, CodeLine "x" Nothing Nothing False [] Nothing] False)
+        let code = CodeBlock (Code (Just "hs") Nothing Nothing Nothing Nothing False [CodeLine "```" Nothing Nothing False [] Nothing, CodeLine "x" Nothing Nothing False [] Nothing] False)
         T.lines (one [code]) @?= ["````hs", "```", "x", "````"]
         codeOf (parseMarkdown (one [code])) @?= Just (Just "hs", ["```", "x"]),
       testProperty "root ADR 0606 I6: the lines of a code block read back are the same" $ property $ do
         ls <- forAll (Gen.list (Range.linear 0 5) genCode)
-        let code = CodeBlock (Code (Just "txt") Nothing Nothing Nothing False [CodeLine l Nothing Nothing False [] Nothing | l <- ls] False)
+        let code = CodeBlock (Code (Just "txt") Nothing Nothing Nothing Nothing False [CodeLine l Nothing Nothing False [] Nothing | l <- ls] False)
         codeOf (parseMarkdown (one [code])) === Just (Just "txt", ls),
       testCase "root ADR 0606 I6: inline code with one backtick is in two backticks, and its content back" $ do
         one [para [CharStyle sp "code" [txt "a`b"]]] @?= "``a`b``\n"
@@ -546,7 +546,7 @@ tests commonMark gfm =
           @?= "\\$5 `$TAG` $x+1$\n"
         one [Heading 1 noHeadingAttrs [txt "$h ", MathInline sp "a" (MathAtom "a")]]
           @?= "# \\$h $a$\n"
-        one [CodeBlock (Code (Just "sh") Nothing Nothing Nothing False [CodeLine "echo $HOME" Nothing Nothing False [] Nothing] False)]
+        one [CodeBlock (Code (Just "sh") Nothing Nothing Nothing Nothing False [CodeLine "echo $HOME" Nothing Nothing False [] Nothing] False)]
           @?= "```sh\necho $HOME\n```\n"
         one [MathBlock (MathBlockBody "a+b" "equation" [])]
           @?= "$$\na+b\n$$\n",

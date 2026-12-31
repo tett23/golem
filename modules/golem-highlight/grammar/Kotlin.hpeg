@@ -1,0 +1,181 @@
+%module Golem.Highlight.Grammar.Kotlin
+%import Kinds.hpeg
+
+# Kotlin: the Kotlin language specification, "Syntax and grammar"
+# (https://kotlinlang.org/spec/syntax-and-grammar.html), and the Kotlin documentation:
+# "Keywords and operators" (https://kotlinlang.org/docs/keyword-reference.html),
+# "Strings" (https://kotlinlang.org/docs/strings.html) and
+# "Document Kotlin code: KDoc" (https://kotlinlang.org/docs/kotlin-doc.html).
+
+%{
+import Data.Foldable (fold)
+import Data.Text (Text)
+import qualified Data.Text as T
+import Golem.Highlight.Token
+
+lit :: TokenKind -> Text -> Pieces
+lit kind t = if T.null t then mempty else piece (Piece (Just kind) t)
+}%
+
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[\n]+ / [ \t\r]+>
+     / DocComment
+     / Co<'//' (![\n] .)* / BlockComment>
+     / MultilineString
+     / LineString
+     / Ch<'\'' ('\\' ![\n] . / !['\n] .)* '\''?>
+     / Number
+     / Member
+     / PathDeclaration
+     / FunctionName
+     / VariableName
+     / Accessor
+     / Word
+     / At<'@' (UseSite ':')? Name>
+     / Op<'...' / '..<' / '..' / (!'//' !'/*' [\-+*/%&|!=<>:?])+ / [.()\[\]{};,]>
+     / Co<'#!' (![\n] .)*>
+     / Pl<'$'+>
+     / Pl<.>
+
+# "Identifiers". Any character beyond ASCII counts as a letter.
+Ident <- Plain / '`' (![`\n] .)+ '`'
+Plain <- IdStart IdPart*
+IdStart <- [A-Za-z_\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+Name <- Ident ('.' Ident)*
+Gap <- [ \t\r\n]+
+Blank <- [ \t]*
+
+Word :: Pieces
+Word <- Cf<(ControlWord !IdPart / ControlContext)>
+      / Cn<('true' / 'false' / 'null') !IdPart>
+      / Kw<KeyWord !IdPart / Marker / KeyContext>
+      / Dt<BuiltinType !IdPart>
+      / At<Plain '@' !IdStart>
+      / Pl<Ident>
+
+# "Keywords and operators": the hard and soft keywords that control the flow.
+ControlWord <- 'break' / 'continue' / 'do' / 'else' / 'for' / 'if' / 'return' / 'throw' / 'try' / 'when' / 'while'
+ControlContext <- 'catch' &(Blank '(') / 'finally' &([ \t\r\n]* '{')
+
+# "Keywords and operators": the other hard keywords.
+KeyWord <- 'as' / 'class' / 'fun' / 'interface' / 'in' / 'is' / 'object' / 'package' / 'super' / 'this'
+         / 'typealias' / 'typeof' / 'val' / 'var'
+
+# "Keywords and operators": the soft keywords, known by what follows them.
+KeyContext <- 'by' &(Gap [A-Za-z_(])
+            / 'constructor' &(Blank '(')
+            / 'init' &([ \t\r\n]* '{')
+            / 'where' &(Gap Ident Blank ':')
+            / ('vararg' / 'noinline' / 'crossinline' / 'reified' / 'out') &([ \t]+ IdStart)
+            / 'suspend' &(Blank [({])
+
+# "Keywords and operators": the modifier keywords, known by the modifier or the declaration that follows.
+Marker <- Modifier &(Gap ('@' / (Modifier / Declarator) !IdPart))
+Modifier <- 'abstract' / 'actual' / 'annotation' / 'companion' / 'const' / 'crossinline' / 'data' / 'enum'
+          / 'expect' / 'external' / 'final' / 'infix' / 'inline' / 'inner' / 'internal' / 'lateinit'
+          / 'noinline' / 'open' / 'operator' / 'override' / 'private' / 'protected' / 'public' / 'sealed'
+          / 'suspend' / 'tailrec' / 'value' / 'vararg'
+Declarator <- 'class' / 'constructor' / 'fun' / 'interface' / 'object' / 'typealias' / 'val' / 'var'
+
+# "Keywords and operators": get and set are keywords in the accessors of a property.
+Accessor :: Pieces
+Accessor <- k:Kw<('private' / 'protected' / 'internal' / 'public') !IdPart> s:Pl<[ \t]+> a:Kw<('get' / 'set') !IdPart> { k <> s <> a }
+          / Kw<('get' Blank &('(' Blank ')') / 'set' Blank &('(' Blank Ident? Blank ')')) &('(' (![)\n] .)* ')' Blank [={:])>
+
+# A name after a dot is never a keyword.
+Member :: Pieces
+Member <- o:Op<'.'> n:Pl<Ident> { o <> n }
+
+# "Packages and imports".
+PathDeclaration :: Pieces
+PathDeclaration <- k:Kw<('package' / 'import') &([ \t]+ [A-Za-z_`])> s:Pl<[ \t]+> ns:(Im<Ident> / Op<'.' '*'?>)* { k <> s <> mconcat ns }
+
+# "Function declaration": the name, after the type parameters and the type of the receiver.
+FunctionName :: Pieces
+FunctionName <- k:Kw<'fun' !IdPart> s:Pl<[ \t]+> t:TypeArguments? g:Pl<[ \t]+>? rs:Receiver* n:Fu<Ident &(Blank '(')> { k <> s <> fold t <> fold g <> mconcat rs <> n }
+
+Receiver :: Pieces
+Receiver <- t:TypeName a:TypeArguments? o:Op<'?'? '.'> { t <> fold a <> o }
+
+TypeName :: Pieces
+TypeName <- Dt<BuiltinType !IdPart> / Pl<Ident>
+
+TypeArguments :: Pieces
+TypeArguments <- o:Op<'<'> ts:TypeTok* c:Op<'>'> { o <> mconcat ts <> c }
+
+TypeTok :: Pieces
+TypeTok <- TypeArguments
+         / Kw<('reified' / 'in' / 'out') &([ \t]+ IdStart)>
+         / TypeName
+         / Pl<Gap>
+         / Op<[,:.?*&]>
+
+# "Property declaration": the name, when there is no type of a receiver before it.
+VariableName :: Pieces
+VariableName <- k:Kw<('val' / 'var') !IdPart> s:Pl<[ \t]+> n:Va<Ident ![.<?]> { k <> s <> n }
+
+# "Built-in types and their semantics" (https://kotlinlang.org/spec/built-in-types-and-their-semantics.html).
+BuiltinType <- 'Any' / 'Nothing' / 'Unit' / 'Boolean' ArrayEnd? / 'U'? ('Byte' / 'Short' / 'Int' / 'Long') ArrayEnd?
+             / ('Float' / 'Double' / 'Char') ArrayEnd? / 'String' / 'Array' / 'Enum' / 'Throwable' / 'Comparable'
+             / 'Function' / 'Iterator'
+ArrayEnd <- 'Array' / 'Iterator'
+
+# "Literals": IntegerLiteral, HexLiteral, BinLiteral and RealLiteral.
+Number :: Pieces
+Number <- Fl<(Digits? '.' Digits Exponent? / Digits Exponent) [fF]? / Digits [fF] !IdPart>
+        / Bn<'0' ([xX] [0-9A-Fa-f_]+ / [bB] [01_]+) IntegerEnd>
+        / Dv<Digits IntegerEnd>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+IntegerEnd <- [uU]? 'L'?
+
+# "String mode grammar": strings of one line. The count of $ before the quote, one if there is none, is the
+# argument that says how many of them open an interpolation ("Strings", multi-dollar string interpolation).
+LineString :: Pieces
+LineString <- d:$'$'* '"' xs:LinePart(max 1 (T.length d))* c:St<'"'>? { lit String' (d <> "\"") <> mconcat xs <> fold c }
+
+LinePart(n :: Int) :: Pieces
+LinePart <- Sc<Escape>
+          / Interpolation(n, String')
+          / St<(!["\\$\n] .)+ / '$'+ / '\\'>
+Escape <- '\\' ('u' Hex Hex Hex Hex / ![\n] .)
+Hex <- [0-9A-Fa-f]
+
+# "String mode grammar": multiline strings. They have no escapes.
+MultilineString :: Pieces
+MultilineString <- d:$'$'* '"""' xs:MultilinePart(max 1 (T.length d))* c:Vs<'"""' '"'*>? { lit VerbatimString (d <> "\"\"\"") <> mconcat xs <> fold c }
+
+MultilinePart(n :: Int) :: Pieces
+MultilinePart <- Interpolation(n, VerbatimString)
+               / Vs<(!'"""' !'$' .)+ / '$'+>
+
+Interpolation(n :: Int, kind :: TokenKind) :: Pieces
+Interpolation <- d:$'$'+ &{ T.length d >= n } i:$Ident { lit kind (T.dropEnd n d) <> lit SpecialString (T.takeEnd n d <> i) }
+               / d:$'$'+ &{ T.length d >= n } '{' ts:InnerTok* c:Ss<'}'>? { lit kind (T.dropEnd n d) <> lit SpecialString (T.takeEnd n d <> "{") <> mconcat ts <> fold c }
+
+InnerTok :: Pieces
+InnerTok <- o:Op<'{'> ts:InnerTok* c:Op<'}'>? { o <> mconcat ts <> fold c }
+          / !'}' t:Tok { t }
+
+# "Annotations": the targets of a use-site.
+UseSite <- 'file' / 'property' / 'field' / 'get' / 'setparam' / 'set' / 'receiver' / 'param' / 'delegate'
+
+# "Whitespace and comments": DelimitedComment nests.
+BlockComment <- '/*' (BlockComment / !'*/' .)* '*/'?
+
+# KDoc: block tags at the start of a line.
+DocComment :: Pieces
+DocComment <- o:Do<'/**' !'/' ('*' !'/' / [ \t])*> t:BlockTag? xs:DocPart* c:Do<'*/'>? { o <> fold t <> mconcat xs <> fold c }
+
+DocPart :: Pieces
+DocPart <- s:Do<DocLine> t:BlockTag { s <> t }
+         / Do<(BlockComment / !'*/' !(DocLine '@' [a-z]) .)+>
+DocLine <- '\n' ('*' !'/' / [ \t])*
+
+BlockTag :: Pieces
+BlockTag <- t:An<('@param' / '@property') !IdPart> s:Do<[ \t]+> n:Cv<Ident> { t <> s <> n }
+          / An<'@' [a-z]+>

@@ -12,13 +12,14 @@ import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (decodeTerm)
 import Control.Exception (IOException, try)
 import Control.Monad (replicateM)
-import Control.Monad.State.Strict (evalState, state)
+import Control.Monad.State.Strict (State, evalState, state)
 import Data.Binary (Get, Put, get, getWord8, put, putWord8)
 import Data.Binary.Get (runGetOrFail)
 import Data.Binary.Put (runPut)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Functor.Const (Const (..))
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
@@ -32,8 +33,8 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (encodeDocument, termDocumentE)
 import Golem.Doc.Drawing (Drawing (..), Fill (..), Paint (..), PdfOp (..), PrintInks (..), ProcessColor, ResolvedDrawing, Shading (..), Stroke (..), Transform (..))
 import Golem.Doc.Drawing qualified as Draw
-import Golem.Doc.IR (Block (..), BlockBody (..), BreakKind (..), Document (..), FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), MathExpr (..), NumberStyle (..))
-import Golem.Doc.Made (documentNodeSpans, traverseSpans)
+import Golem.Doc.IR (Block (..), BlockBody (..), BreakKind (..), Code (codeLangSpan), Document (..), FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), MathExpr (..), NumberStyle (..))
+import Golem.Doc.Made (documentNodeSpans, traverseLanguageSpans, traverseSpans)
 import Golem.Eval.Builtin (TableFormat (..))
 import Golem.Eval.File.Context (EvalResult (..), Overrides (..), Space (..), Usage (..), VarImports (..))
 import Golem.Eval.RegexStyle (RegexCandidate (..))
@@ -82,7 +83,7 @@ import System.FilePath ((</>))
 import Toml.Schema.Matcher (Scope (..))
 
 evalMagic :: ByteString
-evalMagic = "GOLEM_GALLEY_EVAL_V9"
+evalMagic = "GOLEM_GALLEY_EVAL_V10"
 
 hexKey :: ByteString -> FilePath
 hexKey = concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack
@@ -285,20 +286,28 @@ putDocument :: Document -> Put
 putDocument doc = do
   putBS (encodeDocument doc)
   putList putSrcSpan (documentNodeSpans doc)
+  putList (putMaybe putSrcSpan) (languageSpans doc)
+
+-- | Where the languages of the code blocks are written, which the CBOR does not have (root ADR 0856).
+languageSpans :: Document -> [Maybe SrcSpan]
+languageSpans = getConst . traverseLanguageSpans (\_ c -> Const [codeLangSpan c])
 
 getDocument :: Get Document
 getDocument = do
   cborBytes <- getBSLen
   spans <- getList getSrcSpan
+  languages <- getList (getMaybe getSrcSpan)
   doc <- case deserialiseFromBytes decodeTerm (BL.fromStrict cborBytes) of
     Left err -> fail ("cbor decode failed: " <> show err)
     Right (_, term) -> case termDocumentE term of
       Left err -> fail ("document decode failed: " <> show err)
       Right d -> pure d
-  let restore = traverseSpans (\_ -> state (\case (s : ss) -> (s, ss); [] -> error "span count mismatch")) doc
-  if length (documentNodeSpans doc) /= length spans
+  let next :: State [s] s
+      next = state (\case (s : ss) -> (s, ss); [] -> error "span count mismatch")
+      withSpans = evalState (traverseSpans (const next) doc) spans
+  if length (documentNodeSpans doc) /= length spans || length (languageSpans doc) /= length languages
     then fail "document span count mismatch"
-    else pure (evalState restore spans)
+    else pure (evalState (traverseLanguageSpans (\_ _ -> next) withSpans) languages)
 
 putBlocks :: [Block] -> Put
 putBlocks bs = putDocument (Document (FileId 0) bs)

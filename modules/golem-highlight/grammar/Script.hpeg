@@ -1,0 +1,213 @@
+%library
+# The tokens that JavaScript and TypeScript share (root ADR 0856).
+#
+# ECMA-262, the draft of https://tc39.es/ecma262/, clause 12 "ECMAScript Language: Lexical Grammar".
+# JSX, the draft of August 4, 2022 of https://github.com/facebook/jsx (index.html).
+# The tags of documentation comments: https://jsdoc.app/.
+#
+# The templates over the tokens take the rules of a language as arguments:
+#   word   its words that no operator follows
+#   value  its words that are operands, and the names with a kind of their own
+#   key    the name of a property after "{" or ","
+#
+# A library calls its own rules only (peg-hs ADR 0092), so that the kinds are
+# given by Is and No and not by the templates of Kinds.hpeg.
+
+Is<p>(k :: TokenKind) :: Pieces
+Is<p> <- t:$p { piece (Piece (Just k) t) }
+
+No<p> :: Pieces
+No<p> <- t:$p { piece (Piece Nothing t) }
+
+# 12 and 12.9.5: "/" is a division after an operand, and starts a regular
+# expression elsewhere. JSX 1.1: an element is a PrimaryExpression, so that
+# "<" is an operator after an operand.
+ScriptTok<word :: a, value :: b, key :: c> :: Pieces
+ScriptTok<word, value, key> <- Space
+                             / w:word { w }
+                             / Is<'...'>(Operator)
+                             / x:Operand<word, value, key> p:Is<'++' / '--'>(Operator)* b:AfterOperand? { x <> mconcat p <> fold b }
+                             / Regex
+                             / Jsx<word, value, key>
+                             / o:No<'{'> k:KeyAfter<key>? { o <> fold k }
+                             / o:Is<','>(Operator) k:KeyAfter<key>? { o <> fold k }
+                             / Is<Punctuator>(Operator)
+                             / No<.>
+
+# 12.8 Punctuators, without the brackets.
+Punctuator <- [;<>=!+\-*%&|^~?:./]
+
+AfterOperand :: Pieces
+AfterOperand <- s:Space* o:Is<'/' '='? / '<'>(Operator) { mconcat s <> o }
+
+KeyAfter<key :: a> :: Pieces
+KeyAfter<key> <- s:Space* k:key { mconcat s <> k }
+
+# 13.3 Left-Hand-Side Expressions: a call, and a property after "." or "?.".
+Operand<word :: a, value :: b, key :: c> :: Pieces
+Operand<word, value, key> <- v:value { v }
+                           / Is<Name &('('  / [ \t]+ '(')>(Function)
+                           / No<Name>
+                           / Number
+                           / Quoted
+                           / Template<word, value, key>
+                           / o:Is<'?.' ![0-9] / '.'>(Operator) s:Space* n:Property { o <> mconcat s <> n }
+                           / No<[)\]]>
+
+Property :: Pieces
+Property <- h:No<'#'>? n:PropertyName { fold h <> n }
+
+PropertyName :: Pieces
+PropertyName <- Is<Name &([ \t]* '(')>(Function) / Is<Name>(Attribute)
+
+# 12.2 White Space, 12.3 Line Terminators, 12.4 Comments.
+Space :: Pieces
+Space <- No<White+>
+       / DocComment
+       / Is<'/*' (!'*/' .)* '*/'?>(Comment)
+       / Is<'//' (![\n\r] .)*>(Comment)
+White <- [ \t\n\r\u{B}\u{C}] / WideSpace
+WideSpace <- [\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]
+
+# JSDoc: a comment that starts with "/**", its block tags at the start of a
+# line, its inline tags after "{", and the type in braces after a tag.
+DocComment :: Pieces
+DocComment <- o:Is<'/**' !'/' [ \t]*>(Comment) t:DocTag? xs:DocPiece* c:Is<'*/'>(Comment)? { o <> fold t <> mconcat xs <> fold c }
+DocPiece :: Pieces
+DocPiece <- s:Is<'\n' [ \t]* (!'*/' '*' [ \t]*)? / '{'>(Comment) t:DocTag? { s <> fold t }
+          / Is<(!'*/' ![\n{] .)+>(Comment)
+DocTag :: Pieces
+DocTag <- t:Is<'@' [a-zA-Z]+>(Annotation) y:DocType? { t <> fold y }
+DocType :: Pieces
+DocType <- s:Is<[ \t]+>(Comment) y:Is<Braced>(CommentVar) { s <> y }
+Braced <- '{' (Braced / !'*/' ![{}\n] .)* '}'
+
+# 12.5 Hashbang Comments.
+Hashbang <- '#!' (![\n\r] .)*
+
+# 12.7 Names and Keywords. The characters above ASCII are not looked up in
+# ID_Start and ID_Continue: all but the spaces are taken.
+Name <- !([0-9]) IdPart+
+IdPart <- [a-zA-Z0-9_$] / !WideSpace [\u{80}-\u{10FFFF}] / '\\u' ('{' Hex+ '}' / Hex Hex Hex Hex)
+Hex <- [0-9a-fA-F]
+
+# 12.7.2: a contextual keyword is one where the name that it changes follows
+# on the line.
+Contextual <- !IdPart &([ \t]+ !(('as' / 'instanceof' / 'in' / 'of') !IdPart) (Name / [\[{*"'`#]))
+
+# 12.7.2 Keywords and Reserved Words. The words of the modules (16.2) are
+# imports, and those of the statements (14) that branch, loop and leave are
+# control flow.
+EcmaWord :: Pieces
+EcmaWord <- &[a-z] w:Reserved { w }
+Reserved :: Pieces
+Reserved <- Is<('await' / 'break' / 'case' / 'catch' / 'continue' / 'debugger' / 'do' / 'else' / 'finally' / 'for' / 'if' / 'return' / 'switch' / 'throw' / 'try' / 'while' / 'with') !IdPart>(ControlFlow)
+          / Is<'default' &([ \t]* ':')>(ControlFlow)
+          / Is<('default' / 'export' / 'import') !IdPart / ('as' / 'from') Contextual>(Import)
+          / Is<('class' / 'const' / 'delete' / 'enum' / 'extends' / 'function' / 'instanceof' / 'in' / 'let' / 'new' / 'typeof' / 'var' / 'void' / 'yield') !IdPart
+               / 'async' !IdPart &([ \t]* [(<])
+               / ('async' / 'get' / 'of' / 'set' / 'static') Contextual>(Keyword)
+
+# 12.9.1 Null Literals, 12.9.2 Boolean Literals, and clause 19 "The Global
+# Object": 19.1 its values, 19.2 its functions, 19.3 its constructors and 19.4
+# its other properties. The first letter decides which list is read.
+EcmaValue :: Pieces
+EcmaValue <- &[A-Z] v:Is<Constructor !IdPart / ('Atomics' / 'JSON' / 'Math' / 'Reflect') !IdPart>(BuiltIn) { v }
+           / &[a-zIN] v:EcmaName { v }
+EcmaName :: Pieces
+EcmaName <- Is<('this' / 'super') !IdPart>(Keyword)
+          / Is<('null' / 'true' / 'false' / 'undefined' / 'NaN' / 'Infinity' / 'globalThis') !IdPart>(Constant)
+          / Is<('eval' / 'isFinite' / 'isNaN' / 'parseFloat' / 'parseInt' / 'decodeURIComponent' / 'decodeURI' / 'encodeURIComponent' / 'encodeURI') !IdPart>(BuiltIn)
+Constructor <- 'AggregateError' / 'ArrayBuffer' / 'Array' / 'AsyncDisposableStack' / 'BigInt64Array' / 'BigInt' / 'BigUint64Array' / 'Boolean' / 'DataView' / 'Date'
+             / 'DisposableStack' / 'Error' / 'EvalError' / 'FinalizationRegistry' / 'Float16Array' / 'Float32Array' / 'Float64Array' / 'Function'
+             / 'Int8Array' / 'Int16Array' / 'Int32Array' / 'Iterator' / 'Map' / 'Number' / 'Object' / 'Promise' / 'Proxy' / 'RangeError' / 'ReferenceError'
+             / 'RegExp' / 'Set' / 'SharedArrayBuffer' / 'String' / 'SuppressedError' / 'Symbol' / 'SyntaxError' / 'TypeError'
+             / 'Uint8Array' / 'Uint8ClampedArray' / 'Uint16Array' / 'Uint32Array' / 'URIError' / 'WeakMap' / 'WeakRef' / 'WeakSet'
+
+# 12.9.3 Numeric Literals.
+Number :: Pieces
+Number <- Is<'0' ([xX] [0-9a-fA-F_]+ / [oO] [0-7_]+ / [bB] [01_]+) 'n'? / '0' [0-7]+ ![0-9.]>(BaseN)
+        / Is<Digits '.' Digits? Exponent? / '.' Digits Exponent? / Digits Exponent>(Float')
+        / Is<Digits 'n'?>(DecVal)
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [-+]? Digits
+
+# 12.9.4 String Literals.
+Quoted :: Pieces
+Quoted <- o:Is<'"'>(String') xs:(Is<(!["\\\n\r] .)+>(String') / Is<Escape>(SpecialChar))* c:Is<'"'>(String')? { o <> mconcat xs <> fold c }
+        / o:Is<"'">(String') xs:(Is<(!['\\\n\r] .)+>(String') / Is<Escape>(SpecialChar))* c:Is<"'">(String')? { o <> mconcat xs <> fold c }
+Escape <- '\\' ('u{' Hex* '}' / 'u' Hex Hex Hex Hex / 'x' Hex Hex / [0-3] [0-7]? [0-7]? / [4-7] [0-7]? / '\r\n' / .)?
+
+# 12.9.6 Template Literal Lexical Components. The braces of a substitution
+# nest, so that its "}" is found.
+Template<word :: a, value :: b, key :: c> :: Pieces
+Template<word, value, key> <- o:Is<'`'>(VerbatimString) xs:TemplatePiece<word, value, key>* c:Is<'`'>(VerbatimString)? { o <> mconcat xs <> fold c }
+TemplatePiece<word :: a, value :: b, key :: c> :: Pieces
+TemplatePiece<word, value, key> <- Is<(![`\\$] . / '$' !'{')+>(VerbatimString)
+                                 / Is<Escape>(SpecialChar)
+                                 / o:Is<'${'>(SpecialChar) xs:Inner<word, value, key>* c:Is<'}'>(SpecialChar)? { o <> mconcat xs <> fold c }
+Inner<word :: a, value :: b, key :: c> :: Pieces
+Inner<word, value, key> <- o:No<'{'> k:KeyAfter<key>? xs:Inner<word, value, key>* c:No<'}'>? { o <> fold k <> mconcat xs <> fold c }
+                         / !'}' t:ScriptTok<word, value, key> { t }
+
+# 12.9.5 Regular Expression Literals. A "/" that is not closed on its line is
+# an operator: ReBody looks for the end, once for each place.
+Regex :: Pieces
+Regex <- &('/' ![/*] ReBody) o:Is<'/'>(SpecialString) xs:RePiece* c:Is<'/' IdPart*>(SpecialString) { o <> mconcat xs <> c }
+RePiece :: Pieces
+RePiece <- Is<(![\\/\[\n\r] .)+>(SpecialString)
+         / ReEscape
+         / o:Is<'['>(SpecialString) xs:(Is<(![\]\\\n\r] .)+>(SpecialString) / ReEscape)* c:Is<']'>(SpecialString) { o <> mconcat xs <> c }
+ReEscape :: Pieces
+ReEscape <- Is<'\\' ![\n\r] .>(SpecialChar)
+ReBody :: ()
+ReBody <- '/' / '[' ReClass ReBody / '\\' ![\n\r] . ReBody / ![\\/\[\n\r] . ReBody
+ReClass :: ()
+ReClass <- ']' / '\\' ![\n\r] . ReClass / ![\]\\\n\r] . ReClass
+
+# JSX 1.2 JSX Elements. The tags of a component (a name with a capital or ".")
+# are functions, and the other tags are keywords.
+#
+# TypeScript writes "<" for a type assertion and for type parameters too, so
+# that it starts an element only if a tag is closed somewhere after it
+# (TypeScript Handbook, JSX, "The as operator").
+Jsx<word :: a, value :: b, key :: c> :: Pieces
+Jsx<word, value, key> <- &('<' !TypeParameters (Name / '>')) &TagClosed e:JsxElement<word, value, key> { e }
+TypeParameters <- [ \t]* Name [ \t\n]* (',' / 'extends' !IdPart) / [A-Z] IdPart* '>' [ \t]* '('
+TagClosed :: ()
+TagClosed <- '</' / '/>' / . TagClosed
+
+JsxElement<word :: a, value :: b, key :: c> :: Pieces
+JsxElement<word, value, key> <- o:Is<'<' ([a-z] JsxPart* !'.' / &'>')>(Keyword) r:JsxRest<word, value, key>(Keyword) { o <> r }
+                              / o:Is<'<' JsxName>(Function) r:JsxRest<word, value, key>(Function) { o <> r }
+JsxRest<word :: a, value :: b, key :: c>(k :: TokenKind) :: Pieces
+JsxRest<word, value, key> <- as:JsxAttribute<word, value, key>* e:JsxEnd<word, value, key>(k)? { mconcat as <> fold e }
+JsxEnd<word :: a, value :: b, key :: c>(k :: TokenKind) :: Pieces
+JsxEnd<word, value, key> <- Is<'/>'>(k)
+                          / o:Is<'>'>(k) xs:JsxChild<word, value, key>* c:Is<'</' JsxName? [ \t\n\r]* '>'?>(k)? { o <> mconcat xs <> fold c }
+JsxName <- !([0-9]) IdPart (JsxPart / '.')*
+JsxPart <- IdPart / [:\-]
+
+# JSX 1.3 JSX Attributes, 1.5 JSX Strings: they have the character references
+# of HTML and no escapes.
+JsxAttribute<word :: a, value :: b, key :: c> :: Pieces
+JsxAttribute<word, value, key> <- Space
+                                / n:Is<JsxName>(Other) v:JsxValue<word, value, key>? { n <> fold v }
+                                / JsxBraces<word, value, key>
+JsxValue<word :: a, value :: b, key :: c> :: Pieces
+JsxValue<word, value, key> <- s:Space* o:Is<'='>(Operator) t:Space* v:(JsxString / JsxBraces<word, value, key> / JsxElement<word, value, key>)? { mconcat s <> o <> mconcat t <> fold v }
+JsxString :: Pieces
+JsxString <- o:Is<'"'>(String') xs:(JsxReference / Is<(!["&] .)+ / '&'>(String'))* c:Is<'"'>(String')? { o <> mconcat xs <> fold c }
+           / o:Is<"'">(String') xs:(JsxReference / Is<(!['&] .)+ / '&'>(String'))* c:Is<"'">(String')? { o <> mconcat xs <> fold c }
+JsxReference :: Pieces
+JsxReference <- Is<'&' ('#' [xX] Hex+ / '#' [0-9]+ / [a-zA-Z] [a-zA-Z0-9]*) ';'>(DecVal)
+JsxBraces<word :: a, value :: b, key :: c> :: Pieces
+JsxBraces<word, value, key> <- o:Is<'{'>(Variable) xs:Inner<word, value, key>* c:Is<'}'>(Variable)? { o <> mconcat xs <> fold c }
+
+# JSX 1.4 JSX Children.
+JsxChild<word :: a, value :: b, key :: c> :: Pieces
+JsxChild<word, value, key> <- !'</' x:JsxElement<word, value, key> { x }
+                            / JsxBraces<word, value, key>
+                            / JsxReference
+                            / No<(![<{&] .)+>
+                            / No<!'</' .>

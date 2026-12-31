@@ -67,7 +67,7 @@ import Golem.Assemble
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.FigureWidth (FigureWidth (..), figureWidthSp, parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
-import Golem.Html (codeTokens)
+import Golem.Highlight (Token (..), kindName, languageOf, tokenize)
 import Golem.Layout.Align qualified as A
 import Golem.Layout.Code
 import Golem.Layout.FreeGeometry (faceOffset, intersects, rowExtent)
@@ -773,11 +773,12 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       swatchOf name = do
         pdfSwatch st name
       -- the tokens of each line in their swatches; the colour of the text without [code.colors]
-      tokens = case codeTokens (codeLang code) (T.intercalate "\n" (map clText ls)) of
-        Just tls
+      tokens = case codeLang code >>= languageOf of
+        Just language
           | not (Map.null (cdColors cs)),
+            tls <- tokenize language (T.intercalate "\n" (map clText ls)),
             length tls == length ls ->
-              [[(kind >>= (`Map.lookup` cdColors cs), t) | (kind, t) <- tl] | tl <- tls]
+              [[(kind >>= (`Map.lookup` cdColors cs) . kindName, t) | Token kind t <- tl] | tl <- tls]
         _ -> [[(Nothing, clText l)] | l <- ls]
       atomsOf = map atomsForTokens tokens
       laid = map (layoutCodeLine s avail) atomsOf

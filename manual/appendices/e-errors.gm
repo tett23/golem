@@ -624,6 +624,10 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
 = [strong: G02169 [code: 注釈の印の番号は 1 から 50 までです: …]]
   注釈の印の番号が、1 から 50 の外にあります。
   50 を超えるときは、コードブロックを分けてください。
+= [strong: G04109 [code: 言語 … の色分けはありません。コードを色なしで組みます]]
+  [code: style.toml] の [code: \[code.colors\]] に色を書いた本で、色分けの無い言語をコードブロックか [code: @listing] に書いています。
+  言語の名前の書き誤りなら、直してください。
+  色なしで組んでよければ、[code: \[code\]] の [code: plain-languages] にその名前を足すと、警告は出なくなります。
 = [strong: G02170 [code: @caption には本文を書きます]]
   コードブロックか表の [code: @caption] に、キャプションを書いていません。
   キャプションを書くか、[code: @caption] を消してください。
@@ -1082,6 +1086,10 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
 = [strong: G03338 [code: box-width は 0 より大きい数です…]]
   正規表現スタイルの箱の幅 [code: box-width] に、0 より大きい数を書いてください。
   箱のない組に [code: box-width] が適用されるときは、組か文字スタイルに [code: box = "fit"] か [code: box = "tcy"] を書くか、[code: box-width] を消します。
+= [strong: G03439 [code: \[code\] の plain-languages に、色分けのある言語は書けません: …]]
+  [code: plain-languages] には、色分けの無い言語の名前だけを書きます。
+  示された名前を [code: plain-languages] から消してください。
+  そのコードを色なしで組むときは、コードブロックの言語に [code: text] を書きます。
 = [strong: G03390]〜[strong: G03394] フレームの続きの誤り
   [code: \[frame-links.名前\]] の名前と [code: next] には [code: \[frames\]] にあるフレームの名前を書きます（G03390）。
   [code: next] をたどって元のフレームに戻らないようにし（G03391）、一つのフレームを二つの [code: next] にしないでください（G03392）。

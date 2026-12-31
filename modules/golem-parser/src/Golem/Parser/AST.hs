@@ -60,7 +60,7 @@ data Block
   | DefList [DefGroup]
   | Table [Alignment] [[Located Inline]] [[[Located Inline]]]
   | -- | the language, the arguments after it and the lines with their spans (golem-driver ADR 0023)
-    CodeBlock (Maybe Text) [Located Argument] [Located Text]
+    CodeBlock (Maybe (Located Text)) [Located Argument] [Located Text]
   | SetVar (Located Name) (Located Expr)
   | BlockCommand (Located Name) [Located Argument] (Maybe (Located [Located Inline])) [Located Block]
   | Attributed [Located Block] (Maybe (Located Block))

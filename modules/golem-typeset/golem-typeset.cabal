@@ -90,6 +90,7 @@ library
     , golem-doc
     , golem-font
     , golem-geometry
+    , golem-highlight
     , golem-html
     , golem-layout
     , golem-layout-spec

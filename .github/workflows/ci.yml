@@ -630,6 +630,8 @@ jobs:
         run: sh scripts/ci/doc-deps.sh dist-newstyle/cache/plan.json
       - name: The color calculation library depends only on base (root ADR 0474)
         run: sh scripts/ci/color-deps.sh dist-newstyle/cache/plan.json
+      - name: The licenses of the packages that golem links are allowed (root ADR 0856)
+        run: sh scripts/release/licenses.sh --terms dist-newstyle/cache/plan.json
       # cabal does not see a new libwasmtime.a under extra-lib-dirs, so a
       # golem of a restored dist-newstyle may keep an old one (docs/adr/0156).
       # Test-only runners do not build or run this executable (docs/adr/0395).
@@ -728,7 +730,7 @@ jobs:
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           scripts/gen-parser.sh
-          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
+          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs modules/golem-highlight/src/Golem/Highlight/Grammar
       # the modules that embed VERSION in golem-driver, docs/diagnostics/*.md in
       # golem-evaluate, the hyphenation patterns in golem-layout and the license
       # document of the output profile in golem-driver in place of
@@ -1329,14 +1331,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/ghc-wasm
-          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze', 'scripts/fetch-wasm-packages.sh', 'scripts/wasm/patches/*') }}
+          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}
           restore-keys: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-
       # nothing is fetched when the cache has the VERSION of the script
       - name: The wasm toolchain (docs/adr/0199)
         run: timeout -k 10 900 sh scripts/fetch-ghc-wasm.sh
-      - name: skylighting 0.15 patched (docs/adr/0202)
-        timeout-minutes: 10
-        run: sh scripts/fetch-wasm-packages.sh
       - name: The versions of Hackage are those of cabal.project.freeze (docs/adr/0199)
         run: sh scripts/ci/wasm-freeze.sh
       - name: The versions of the toolchain and of the boot packages
@@ -1373,6 +1372,12 @@ jobs:
           cp "$(wasm32-wasi-cabal --project-file=cabal.project.wasm --builddir=dist-wasm list-bin -v0 exe:golem-wasm)" golem.wasm
           ls -l golem.wasm
           if grep -qE '^\[ *[0-9]+ of [0-9]+\] Compiling ' "$RUNNER_TEMP/wasm-build.log"; then echo "compiled=true" >> "$GITHUB_OUTPUT"; fi
+      - name: The licenses of the packages that golem.wasm links are allowed (root ADR 0856)
+        run: |
+          . third_party/ghc-wasm/env
+          PACKAGE_DBS=$(wasm32-wasi-ghc --print-libdir)/package.conf.d
+          for d in third_party/ghc-wasm/.cabal/store/ghc-*/package.db; do PACKAGE_DBS=$PACKAGE_DBS:$d; done
+          PACKAGE_DBS=$PACKAGE_DBS sh scripts/release/licenses.sh --wasm --terms dist-wasm/cache/plan.json
       # Node validates golem.wasm with and without the legacy exception
       # handling of V8; browsers and wasmtime read the standard one alone
       # (docs/adr/0238 section 2, I1)
@@ -1438,7 +1443,7 @@ jobs:
           [ "$HIT" = true ] || HIT=false
           if [ -n "$BASE_SHA" ] && git fetch -q --depth=1 origin "$BASE_SHA"; then
             same() { if git diff --quiet FETCH_HEAD HEAD -- "$@"; then echo true; else echo false; fi; }
-            sh scripts/ci/wasm-cache.sh "$HIT" "$(same scripts/fetch-ghc-wasm.sh)" "$(same cabal.project.wasm cabal.project.wasm.freeze scripts/fetch-wasm-packages.sh scripts/wasm/patches)"
+            sh scripts/ci/wasm-cache.sh "$HIT" "$(same scripts/fetch-ghc-wasm.sh)" "$(same cabal.project.wasm cabal.project.wasm.freeze)"
           else
             echo "wasm-cache: the commit of main to compare with cannot be fetched; why the cache missed is not known"
           fi
@@ -1654,6 +1659,7 @@ jobs:
             !modules/golem-markdown/src/Golem/Markdown/Generated.hs
             !modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs
             !modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
+            !modules/golem-highlight/src/Golem/Highlight/Grammar/*.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
             !modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs
             !modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
@@ -1694,7 +1700,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-highlight/src/Golem/Highlight/Grammar/*.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs" --ignore-glob="modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106, root ADR
   # 0604): the tests of the crates, and the committed extensions/*.wasm are

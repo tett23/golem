@@ -301,13 +301,13 @@ cbor =
         decodeDocument (encodeDocument doc) @?= Right doc,
       testCase "a figure and a code block with nonumber survive the CBOR round trip (docs/adr/0200)" $ do
         let fig = Figure (FigureFile "images/a.png") Nothing "alt" Nothing Nothing [] Nothing False True Nothing noPlacement
-            code = Code Nothing Nothing Nothing (Just [Text sp "例"]) False [CodeLine "a" (Just 1) Nothing False [] Nothing] True
+            code = Code Nothing Nothing Nothing Nothing (Just [Text sp "例"]) False [CodeLine "a" (Just 1) Nothing False [] Nothing] True
             doc = Document (FileId 0) [Block sp Nothing Nothing (FigureBlock fig), Block sp Nothing Nothing (CodeBlock code)]
         decodeDocument (encodeDocument doc) @?= Right doc,
       testCase "nonumber on a code block without a caption is invalid (docs/adr/0200)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing
-            code cap nn = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing cap False [] nn))]
+            code cap nn = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing cap False [] nn))]
         map snd (validateDocument size [] (code Nothing True)) @?= ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません"]
         map snd (validateDocument size [] (code (Just [Text sp "例"]) True)) @?= []
         map snd (validateDocument size [] (code Nothing False)) @?= [],
@@ -315,6 +315,7 @@ cbor =
         let code =
               Code
                 { codeLang = Just "haskell",
+                  codeLangSpan = Nothing,
                   codeNumbers = Just True,
                   codeFile = Just "src/Main.hs",
                   codeCaption = Just [Text sp "設定の", CharStyle sp "code" [Text sp "x"]],
@@ -329,7 +330,7 @@ cbor =
             doc = Document (FileId 0) [Block sp (Just "l") Nothing (CodeBlock code)]
         decodeDocument (encodeDocument doc) @?= Right doc,
       testCase "a code line with and without its span survives the CBOR round trip (docs/adr/0218)" $ do
-        let code = Code Nothing Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] (Just (mkSpan (FileId 0) 4 5)), CodeLine "b" (Just 2) Nothing False [] Nothing] False
+        let code = Code Nothing Nothing Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] (Just (mkSpan (FileId 0) 4 5)), CodeLine "b" (Just 2) Nothing False [] Nothing] False
             doc = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock code)]
         decodeDocument (encodeDocument doc) @?= Right doc,
       testCase "a code line of five elements is not of the schema (docs/adr/0218)" $ do
@@ -339,11 +340,11 @@ cbor =
             five = TList [TString "a", TInt 1, TNull, TBool False, TList []]
             six = TList [TString "a", TInt 1, TNull, TBool False, TList [], TNull]
         decodeDocument (toStrictByteString (encodeTerm (docT [five]))) @?= Left "スキーマに合いません: コードの行"
-        decodeDocument (toStrictByteString (encodeTerm (docT [six]))) @?= Right (Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] Nothing] False))]),
+        decodeDocument (toStrictByteString (encodeTerm (docT [six]))) @?= Right (Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] Nothing] False))]),
       testCase "the span of a code line from a plugin is checked as the other spans (docs/adr/0218)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing
-            doc l = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [l] False))]
+            doc l = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [l] False))]
         map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20))))) @?= ["ソース位置がファイルの範囲外です"]
         map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1))))) @?= ["存在しないファイルの位置です"]
         map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3))))) @?= [],
@@ -431,7 +432,7 @@ cbor =
           )
           [ fig [],
             Block sp Nothing Nothing (BulletList [ListItem Nothing [par]]),
-            Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [] False))
+            Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [] False))
           ]
         map snd (validateDocument size [] (Document (FileId 0) [fig [par, par]])) @?= []
         validateBlocks size [] [fig [par]] @?= [],
@@ -526,7 +527,7 @@ cbor =
                 BS.writeFile path bs
                 (code, _, _) <- readProcessWithExitCode exe ["--ci", "validate", "--cddl", "schema/golem-doc.cddl", "--cbor", path] ""
                 pure code
-              codeDoc l = encodeDocument (Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [l] False))])
+              codeDoc l = encodeDocument (Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [l] False))])
               spT = TList [TInt 0, TInt 0, TInt 1]
               five = toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, TList [TInt 6, TList [TNull, TNull, TNull, TNull, TBool False, TList [TList [TString "a", TInt 1, TNull, TBool False, TList []]], TBool False]]]]]))
           validate (codeDoc (CodeLine "a" (Just 1) Nothing False [] (Just sp))) >>= (@?= ExitSuccess)

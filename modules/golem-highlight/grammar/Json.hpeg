@@ -1,0 +1,52 @@
+%module Golem.Highlight.Grammar.Json
+%import Kinds.hpeg
+
+%{
+import Data.Foldable (fold)
+import Golem.Highlight.Token
+}%
+
+# RFC 8259, "The JavaScript Object Notation (JSON) Data Interchange Format",
+# and the comments of JSONC (https://jsonc.org/).
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Value / Fu<[}:,]> / Ot<']'> / Pl<.>
+
+# 2 JSON Grammar: the structural characters have the kind of the object or the
+# array that they are in. The end of the one around ends one that is not closed.
+Value :: Pieces
+Value <- Space
+       / o:Fu<'{'> xs:InObject* c:Fu<'}'>? { o <> mconcat xs <> fold c }
+       / o:Ot<'['> xs:InArray* c:Ot<']'>? { o <> mconcat xs <> fold c }
+       / Dt<Key &(Blank* ':')>
+       / String
+       / Number
+       / Cn<Literal !WordPart>
+       / Pl<!Literal [a-zA-Z_$] WordPart*>
+InObject :: Pieces
+InObject <- Value / Fu<[:,]> / Pl<![}\]] .>
+InArray :: Pieces
+InArray <- Value / Ot<','> / Pl<![}\]] .>
+
+# 2 JSON Grammar: insignificant whitespace. JSONC: the comments.
+Space :: Pieces
+Space <- Pl<Blank+> / Co<'//' (![\n\r] .)*> / Co<'/*' (!'*/' .)* '*/'?>
+Blank <- [ \t\n\r]
+
+# 3 Values: the literal names.
+Literal <- 'true' / 'false' / 'null'
+WordPart <- [a-zA-Z0-9_$]
+
+# 6 Numbers: with a fraction or an exponent, and without.
+Number :: Pieces
+Number <- Fl<Int ('.' [0-9]+ Exp? / Exp)> / Dv<Int>
+Int <- '-'? [0-9]+
+Exp <- [eE] [-+]? [0-9]+
+
+# 7 Strings. 4 Objects: a string before ":" is a name.
+Key <- '"' (![\\"\n\r] . / '\\' ![\n\r] .)* '"'
+String :: Pieces
+String <- o:St<'"'> xs:(St<(![\\"\n\r] .)+> / Sc<'\\' (["\\/bfnrt] / 'u' Hex Hex Hex Hex)> / St<'\\'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+Hex <- [0-9a-fA-F]

@@ -104,7 +104,7 @@ tests =
               [ block (BulletList [ListItem Nothing [paragraph (body 1)]]),
                 block (DefList [DefGroup [body 2] []]),
                 block (TableBlock table),
-                block (CodeBlock (Code Nothing Nothing Nothing (Just (body 6)) False [] False)),
+                block (CodeBlock (Code Nothing Nothing Nothing Nothing (Just (body 6)) False [] False)),
                 block (FrameBlock "frame" [paragraph (body 7)])
               ]
         map (nccNumber . ncoContext) (bibliographyNoteCitations [Document (FileId 1) blocks]) @?= [1 .. 7],

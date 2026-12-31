@@ -1,0 +1,170 @@
+# 色のあるコード
+
+```haskell
+{-# LANGUAGE LambdaCase #-}
+module Main (main) where
+import Data.Char (toUpper)
+-- | 名前を大きくする。
+shout :: String -> String
+shout = map toUpper {- all -}
+main = putStrLn (shout "caf\233" ++ show (0x1F + 2.5e3) ++ ['\n'])
+```
+
+```toml
+# 本の設定
+[book]
+title = "見本\t一"
+pages = 0x40
+ratio = 1.5
+draft = true
+date = 2026-12-31
+```
+
+```sh
+#!/bin/sh
+# 数える
+for f in *.txt; do
+  if [ -f "$f" ]; then echo "${f%.txt}: $(wc -l < "$f")"; fi
+done > 'out file' 2>&1
+```
+
+```rust
+/// 面積
+#[derive(Debug)]
+struct Rect<'a> { w: u32, name: &'a str }
+fn main() { let r = Rect { w: 0xff_u32, name: r#"a"b"# }; println!("{:?} {}", r, 'x'); }
+```
+
+```typescript
+interface Point { x: number; y?: number }
+const f = <T>(p: Point): string => `x=${p.x + 1.5}`; // 点
+export default f;
+```
+
+```json
+{"a": [1, -2.5e3, true, null], "b\n": "文字"}
+```
+
+```lua
+-- 和
+local function add(a, b) return a + b end
+print(add(0x10, 2.5), [[長い
+文字列]], "a\n")
+```
+
+```tex
+\section{見出し} % 注釈
+$x^2 + \alpha$ \textbf{太字}
+```
+
+```markdown
+# 見出し
+
+- *強調* と `code` と [リンク](https://example.com/)
+
+> 引用
+```
+
+```yaml
+# 設定
+name: &a "見本\n"
+list: [1, 0x1F, 2.5, true]
+ref: *a
+text: |
+  そのまま
+```
+
+```diff
+--- a/x
++++ b/x
+@@ -1,2 +1,2 @@
+-古い
++新しい
+ 同じ
+```
+
+```javascript
+import { a } from "./a.js";
+/** @param {number} n */
+async function f(n) { return /a+[/]/g.test(`${n}`) ? 0b11 : n ** 2.5; }
+```
+
+```html
+<!DOCTYPE html>
+<!-- 注釈 -->
+<p class="a" id=b>&amp;</p><style>p { color: #fff }</style><script>let x = 1;</script>
+```
+
+```css
+@import "a.css";
+:root { --main: #1a2b3c; }
+a:hover > b.c { width: calc(1.5em + 2px) !important; } /* 注釈 */
+```
+
+```sql
+-- 集計
+SELECT name, COUNT(*) FROM books WHERE price >= 12.50 AND title = 'it''s' ORDER BY name;
+```
+
+```python
+@cache
+def f(n: int) -> str:
+    """説明"""
+    return f"{n:>4}" + r"\d" if n > 0x1F else str(1.5e3)  # 注釈
+```
+
+```java
+/** @return 数 */
+@Override
+public int size() { return 0x1F + (int) 2.5f + "a\n".length() + 'x'; } // 注釈
+```
+
+```csharp
+/// <summary>数</summary>
+[Obsolete]
+public static string F(int n) => $"{n}" + @"c:\a" + 'x' + 1.5m;
+```
+
+```cpp
+#include <vector>
+template <typename T> auto f(T x) -> decltype(x) { return x + 0b11 + 1.5f; } // 注釈
+auto s = R"(raw)";
+```
+
+```powershell
+# 注釈
+function Get-A([int]$n) { if ($n -gt 1.5) { "x: $n" } else { 'y' } }
+```
+
+```c
+#define N 10 /* 注釈 */
+static unsigned int f(char c) { return c == '\n' ? 0x1Fu : N; }
+```
+
+```php
+<?php
+// 注釈
+function f(int $n): string { return "n: {$n}" . 'x' . 1.5; }
+```
+
+```go
+// 注釈
+func f(n int) (string, error) { return `raw` + "a\n" + string('x'), nil }
+```
+
+```kotlin
+/** @param n 数 */
+@JvmStatic
+fun f(n: Int): String = "n: ${n + 0x1F}" // 注釈
+```
+
+```xml
+<?xml version="1.0"?>
+<!-- 注釈 -->
+<a b="c">&lt;<![CDATA[x < y]]></a>
+```
+
+```ruby
+# 注釈
+def f(n) = "n: #{n + 0x1F}" + %w[a b].join(:c.to_s) + 1.5.to_s if /a+/ =~ @x
+```

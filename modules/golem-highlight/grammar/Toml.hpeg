@@ -1,0 +1,86 @@
+%module Golem.Highlight.Grammar.Toml
+%import Kinds.hpeg
+
+%{
+import Data.Foldable (fold)
+import Golem.Highlight.Token
+}%
+
+# TOML 1.1.0 (https://toml.io/en/v1.1.0). Every alternative of Tok consumes, and
+# the last of Item takes any character, so that no input fails.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[ \t\r\n]+>
+     / Header
+     / Array
+     / Item
+
+Item :: Pieces
+Item <- Co<'#' Line>
+      / Key
+      / Equals
+      / String
+      / Value
+      / Pl<BareChar+>
+      / Pl<.>
+
+Line <- (!'\n' .)*
+Sp <- [ \t]*
+
+# "Table" and "Array of Tables": a header stands alone on its line.
+Header :: Pieces
+Header <- Kw<'[' '['? Sp KeyPart (Sp '.' Sp KeyPart)* Sp ']' ']'? &(Sp ('#' / '\r'? '\n' / !.))>
+
+# "Array": inside one, a [ on a line of its own is an array and not a header.
+Array :: Pieces
+Array <- o:Pl<'['> xs:Element* c:Pl<']'>? { o <> mconcat xs <> fold c }
+Element :: Pieces
+Element <- !']' Inside
+Inside :: Pieces
+Inside <- Pl<[ \t\r\n]+> / Array / Item
+
+# "Key/Value Pair": the value is on the line of the equals sign.
+Equals :: Pieces
+Equals <- e:Op<'='> s:Pl<[ \t]+> a:Array { e <> s <> a }
+        / e:Op<'='> a:Array { e <> a }
+        / Op<'='>
+
+# "Keys": bare, quoted and dotted keys, before an equals sign.
+Key :: Pieces
+Key <- &(KeyPart KeyTail) Dt<KeyPart (Sp '.' Sp KeyPart)*>
+KeyTail <- Sp '=' / Sp '.' Sp KeyPart KeyTail
+KeyPart <- BareChar+ / '"' ('\\' !'\n' . / !["\\\n] .)* '"' / "'" (!['\n] .)* "'"
+BareChar <- [A-Za-z0-9_\-]
+
+# "String": basic strings have escapes, literal strings have none. One or two
+# quotation marks may stand just inside the closing delimiter.
+String :: Pieces
+String <- o:St<'"""'> xs:LongPart* c:St<'"""' '"'? '"'?>? { o <> mconcat xs <> fold c }
+        / o:St<'"'> xs:BasicPart* c:St<'"'>? { o <> mconcat xs <> fold c }
+        / Vs<"'''" (!"'''" .)* ("'''" "'"? "'"?)?>
+        / Vs<"'" (!['\n] .)* "'"?>
+BasicPart :: Pieces
+BasicPart <- St<(!["\\\n] .)+> / Escape
+LongPart :: Pieces
+LongPart <- St<(!('"""' / '\\') .)+> / Sc<'\\' Sp '\r'? '\n' [ \t\r\n]*> / Escape
+# An escape that is not in the list is reserved, and an error.
+Escape :: Pieces
+Escape <- Sc<'\\' ([btnfre"\\] / 'x' Hex Hex / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex)>
+        / Er<'\\' (!'\n' .)?>
+Hex <- [0-9A-Fa-f]
+
+# "Integer", "Float", "Boolean" and the four kinds of dates and times.
+Value :: Pieces
+Value <- Bn<(Date ([Tt ] Time Offset?)? / Time) !BareChar>
+       / Fl<[-+]? (Digits ('.' Digits Exponent? / Exponent) / 'inf' / 'nan') !BareChar>
+       / Bn<'0' ('x' Hex [0-9A-Fa-f_]* / 'o' [0-7] [0-7_]* / 'b' [01] [01_]*) !BareChar>
+       / Dv<[-+]? Digits !BareChar>
+       / Cn<('true' / 'false') !BareChar>
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [-+]? Digits
+Date <- D D D D '-' D D '-' D D
+Time <- D D ':' D D (':' D D ('.' D+)?)?
+Offset <- [Zz] / [-+] D D ':' D D
+D <- [0-9]

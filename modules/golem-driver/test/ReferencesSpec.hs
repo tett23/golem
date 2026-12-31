@@ -385,7 +385,7 @@ bibliographyFormatTests =
                   [ case site of
                       1 -> Block target Nothing Nothing (TableBlock (plainTable [AlignLeft] [] [[content]]))
                       2 -> Block target Nothing Nothing (TableBlock ((plainTable [AlignLeft] [] [[[Text target "cell"]]]) {tableCaption = Just content}))
-                      3 -> Block target Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing (Just content) True [] False))
+                      3 -> Block target Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing (Just content) True [] False))
                       _ -> para content
                   ]
               table = Map.fromList [(NoteCitationContextInDocument target channel 1 0 k, (citation, items, [CiteText text])) | (k, text) <- [(prefixCount, "DOCZERO"), (prefixCount + 1, "DOCONE")]]

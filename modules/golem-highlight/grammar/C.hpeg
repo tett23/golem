@@ -1,0 +1,110 @@
+%module Golem.Highlight.Grammar.C
+%import Kinds.hpeg
+%import CLex.hpeg
+
+# C: ISO/IEC 9899:2024 (C23), working draft N3220
+# (https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf).
+
+%{
+import Data.Foldable (fold)
+import Golem.Highlight.Token
+}%
+
+Toks :: Pieces
+Toks <- l:Directive? ts:Tok* { fold l <> mconcat ts }
+
+# A directive begins a line, so the rule for line feeds looks for it. A predicate on _col would
+# count the columns from the start of the line for every token, in a time that is quadratic in a long line.
+LineBreak :: Pieces
+LineBreak <- n:Pl<[\n]+> l:Directive? { n <> fold l }
+
+Tok :: Pieces
+Tok <- LineBreak
+     / Pl<[ \t\r]+>
+     / Co<CommentText>
+     / String
+     / Character
+     / Attributes
+     / Number
+     / Word
+     / Op<OperatorText>
+     / Pl<.>
+
+# 6.4.1: keywords, and 6.4.2: identifiers.
+Word :: Pieces
+Word <- Cf<ControlWord !IdPart>
+      / Dt<TypeWord !IdPart / LibraryType !IdPart>
+      / Cn<ConstantWord !IdPart>
+      / Kw<KeyWord !IdPart>
+      / Pl<Ident>
+
+# 6.8: the keywords of statements.
+ControlWord <- 'break' / 'case' / 'continue' / 'default' / 'do' / 'else' / 'for' / 'goto' / 'if' / 'return' / 'switch' / 'while'
+
+# 6.7.3: the keywords that name types.
+TypeWord <- 'bool' / 'char' / 'double' / 'float' / 'int' / 'long' / 'short' / 'signed' / 'unsigned' / 'void'
+          / '_BitInt' / '_Bool' / '_Complex' / '_Decimal128' / '_Decimal32' / '_Decimal64' / '_Imaginary'
+
+# 7.21, 7.22.1, 7.30: the types of <stddef.h>, <stdint.h> and <uchar.h>.
+LibraryType <- 'size_t' / 'ptrdiff_t' / 'max_align_t' / 'nullptr_t' / 'wchar_t'
+             / 'u'? 'int' ('_least' / '_fast')? ('8' / '16' / '32' / '64') '_t'
+             / 'u'? 'int' ('ptr' / 'max') '_t'
+             / 'char' ('8' / '16' / '32') '_t'
+
+# 6.4.4.6: predefined constants; 7.21: NULL.
+ConstantWord <- 'true' / 'false' / 'nullptr' / 'NULL'
+
+# 6.4.1: the other keywords and their alternate spellings.
+KeyWord <- 'alignas' / 'alignof' / 'auto' / 'constexpr' / 'const' / 'enum' / 'extern' / 'inline'
+         / 'register' / 'restrict' / 'sizeof' / 'static_assert' / 'static' / 'struct'
+         / 'thread_local' / 'typedef' / 'typeof_unqual' / 'typeof' / 'union' / 'volatile'
+         / '_Alignas' / '_Alignof' / '_Atomic' / '_Generic' / '_Noreturn' / '_Static_assert' / '_Thread_local'
+
+# 6.4.4.2, 6.4.4.3: numbers; 6.4.8: letters that follow belong to the number.
+Number :: Pieces
+Number <- Fl<FloatText IdPart*>
+        / Bn<BasedText IdPart*>
+        / Dv<Digits IdPart*>
+
+# 6.4.5: string literals.
+String :: Pieces
+String <- o:St<EncPrefix? '"'> xs:(St<(!["\\\n] .)+> / Sc<EscapeText> / St<'\\'>)* c:St<'"'>? { o <> mconcat xs <> fold c }
+
+# 6.4.4.5: character constants.
+Character :: Pieces
+Character <- o:Ch<EncPrefix? '\''> xs:(Ch<(!['\\\n] .)+> / Sc<EscapeText> / Ch<'\\'>)* c:Ch<'\''>? { o <> mconcat xs <> fold c }
+
+# 6.7.13: attributes. Two brackets in a row open nothing else. An open one ends with its declaration.
+Attributes :: Pieces
+Attributes <- o:Op<'[['> xs:Attribute* c:Op<']]'>? { o <> mconcat xs <> fold c }
+
+Attribute :: Pieces
+Attribute <- At<Ident>
+           / AttributeArgs
+           / Pl<[ \t\r\n]+>
+           / Co<CommentText>
+           / Op<[:,]>
+
+AttributeArgs :: Pieces
+AttributeArgs <- o:Op<'('> xs:(AttributeArgs / ArgsTok)* c:Op<')'>? { o <> mconcat xs <> fold c }
+
+ArgsTok :: Pieces
+ArgsTok <- ![);{}] Tok
+
+# 6.10: preprocessing directives. The names in them are not looked up as keywords (6.10.1).
+Directive :: Pieces
+Directive <- s:Pl<[ \t]+>? d:DirectiveText { fold s <> d }
+
+DirectiveText :: Pieces
+DirectiveText <- n:Pp<Hash IncludeName [ \t]*> h:Im<HeaderText>? ts:DirectiveTok* { n <> fold h <> mconcat ts }
+               / Pp<Hash MessageText>
+               / n:Pp<Hash Ident?> ts:DirectiveTok* { n <> mconcat ts }
+
+DirectiveTok :: Pieces
+DirectiveTok <- Co<CommentText>
+              / String
+              / Character
+              / Number
+              / Pp<Ident / [ \t\r]+ / Splice>
+              / Op<OperatorText>
+              / Pp<![\n] .>

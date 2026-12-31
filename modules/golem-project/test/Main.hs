@@ -11,6 +11,7 @@ import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
 import Data.ByteString qualified as BS
 import Data.Either (fromLeft)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -2654,7 +2655,7 @@ codeStyleTests =
         isCodeCharStyle u "url" @?= False,
       -- golem-driver ADR 0023
       testCase "[code] and [code.colors]: every key is read" $ do
-        s <- styleOf (swatches <> "\n[code]\nnumber = \"リスト{n}\"\nline-numbers = true\nline-number-color = \"gray\"\nhighlight = \"hl\"\nadded = \"add\"\nremoved = \"del\"\nwrap-mark = \"↩\"\ncontinued = \"（次ページに続く）\"\n\n[code.colors]\nkeyword = \"kw\"\ncomment = \"gray\"\ndata-type = \"kw\"\n")
+        s <- styleOf (swatches <> "\n[code]\nnumber = \"リスト{n}\"\nline-numbers = true\nline-number-color = \"gray\"\nhighlight = \"hl\"\nadded = \"add\"\nremoved = \"del\"\nwrap-mark = \"↩\"\ncontinued = \"（次ページに続く）\"\nplain-languages = [\"golem\", \"text\"]\n\n[code.colors]\nkeyword = \"kw\"\ncomment = \"gray\"\ndata-type = \"kw\"\n")
         stCode s
           @?= CodeStyle
             { cdNumber = "リスト{n}",
@@ -2665,7 +2666,8 @@ codeStyleTests =
               cdRemoved = Just "del",
               cdWrapMark = "↩",
               cdContinued = "（次ページに続く）",
-              cdColors = Map.fromList [("comment", "gray"), ("data-type", "kw"), ("keyword", "kw")]
+              cdColors = Map.fromList [("comment", "gray"), ("data-type", "kw"), ("keyword", "kw")],
+              cdPlainLanguages = ["golem", "text"]
             },
       testCase "[code]: the defaults" $ do
         s <- styleOf ""
@@ -2675,6 +2677,17 @@ codeStyleTests =
         (cdLineNumberColor defaultCodeStyle, cdHighlight defaultCodeStyle, cdAdded defaultCodeStyle, cdRemoved defaultCodeStyle) @?= (Nothing, Nothing, Nothing, Nothing)
         (cdWrapMark defaultCodeStyle, cdContinued defaultCodeStyle) @?= ("", "")
         cdColors defaultCodeStyle @?= Map.empty,
+      testCase "root ADR 0856 I8: the 30 token kinds of [code.colors] are read" $ do
+        let kinds = T.words "keyword data-type dec-val base-n float char string comment other alert function region-marker error constant special-char verbatim-string special-string import documentation annotation comment-var variable control-flow operator built-in extension preprocessor attribute information warning"
+        length kinds @?= 30
+        s <- styleOf (swatches <> "\n[code.colors]\n" <> T.unlines [k <> " = \"kw\"" | k <- kinds])
+        Map.keys (cdColors (stCode s)) @?= sort kinds,
+      testCase "root ADR 0856 I9: a language with colours in plain-languages is G03439, in any case of letters" $ do
+        let of' names = codes (parseStyle (FileId 0) ("[code]\nplain-languages = [" <> T.intercalate ", " ["\"" <> n <> "\"" | n <- names] <> "]\n"))
+        mapM_ (\n -> of' [n] @?= ["G03439"]) ["rust", "Rust", "RUST", "yml", "C++"]
+        of' ["golem", "rust"] @?= ["G03439"]
+        mapM_ (\ns -> of' ns @?= []) [[], ["golem"], ["text"], ["plain", "Text"], ["golem", "cddl"]]
+        codes (parseStyle (FileId 0) "[code]\nplain-languages = \"golem\"\n") @?= ["G03142"],
       testCase "[code]: a wrong line-numbers is G03142, an unknown key and an unknown token kind G03136 (root ADR 0547), a number without a placeholder G03006" $ do
         codes (parseStyle (FileId 0) "[code]\nline-numbers = \"yes\"\n") @?= ["G03142"]
         codes (parseStyle (FileId 0) "[code]\nnumbers = true\n") @?= ["G03136"]

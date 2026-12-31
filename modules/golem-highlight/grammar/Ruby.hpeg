@@ -1,0 +1,263 @@
+%module Golem.Highlight.Grammar.Ruby
+%import Kinds.hpeg
+%language OverloadedStrings
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- Ruby 3.4, syntax/keywords.rdoc. Those after which a value has ended are in
+-- valueWords: a / or a % after them is an operator.
+keywords, valueWords :: Map Text TokenKind
+keywords =
+  Map.fromList $
+    [(w, Keyword) | w <- T.words "BEGIN END alias and class def defined? module not or undef"]
+      <> [(w, ControlFlow) | w <- T.words "begin break case do else elsif ensure for if in next redo rescue retry return then unless until when while yield"]
+valueWords =
+  Map.fromList
+    [ ("end", ControlFlow)
+    , ("self", Keyword)
+    , ("super", Keyword)
+    , ("nil", Constant)
+    , ("true", Constant)
+    , ("false", Constant)
+    , ("__FILE__", Constant)
+    , ("__LINE__", Constant)
+    , ("__ENCODING__", Constant)
+    ]
+
+-- Ruby 3.4, the methods of Kernel and Module that a program calls without a
+-- receiver.
+methods :: Map Text TokenKind
+methods =
+  Map.fromList
+    [ (w, Function)
+    | w <-
+        T.words
+          "Array Complex Float Hash Integer Rational String __callee__ __dir__ __method__ abort at_exit autoload binding \
+          \block_given? caller caller_locations catch eval exec exit exit! fail fork format gets global_variables lambda load \
+          \local_variables loop open p pp print printf proc putc puts raise rand readline readlines require require_relative \
+          \select sleep spawn sprintf srand syscall system test throw trap warn \
+          \alias_method attr attr_accessor attr_reader attr_writer define_method extend include module_function prepend \
+          \private private_class_method private_constant protected public public_class_method public_constant refine \
+          \remove_const remove_method undef_method using"
+    ]
+
+-- The name of a constant: that of a class or a module has small letters.
+constantKind :: Text -> TokenKind
+constantKind name = if T.any (\c -> c >= 'a' && c <= 'z') name then DataType else Constant
+
+-- What a literal between delimiters is made of: the kind of its text, and
+-- whether it has escapes and interpolation.
+type Body = (TokenKind, Bool)
+
+text :: Body -> Text -> Pieces
+text (kind, _) = piece . Piece (Just kind)
+
+closing :: Text -> Text
+closing open = case open of
+  "(" -> ")"
+  "[" -> "]"
+  "{" -> "}"
+  "<" -> ">"
+  _ -> open
+
+-- The body of a percent literal by its letter.
+bodyOf :: Text -> Body
+bodyOf letter
+  | letter `elem` ["q", "w", "i", "s"] = (VerbatimString, False)
+  | letter == "r" = (SpecialString, True)
+  | otherwise = (String', True)
+
+-- A here document: whether its delimiter may be indented, its delimiter, and
+-- its body.
+type Heredoc = (Bool, Text, Body)
+
+heredoc :: Text -> Text -> Heredoc
+heredoc mark name = (mark /= "", T.filter (`notElem` ['"', '\'', '`']) name, if "'" `T.isPrefixOf` name then (VerbatimString, False) else (String', True))
+
+ends :: Heredoc -> Text -> Text -> Bool
+ends (indented, name, _) blanks line = line == name && (indented || T.null blanks)
+
+bodyOfDoc :: Heredoc -> Body
+bodyOfDoc (_, _, body) = body
+
+firstOf :: [Heredoc] -> Heredoc
+firstOf ds = case ds of
+  d : _ -> d
+  [] -> (False, "", (String', True))
+}%
+
+# The specification: the documentation of Ruby 3.4, syntax/*.rdoc; the comments
+# name the file and the section.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[ \t\r\n]+>
+     / BlockComment
+     / EndOfProgram
+     / Co<'#' (!'\n' .)*>
+     / Heredocs
+     / Value
+     / Keyword
+     / Label
+     / Symbol
+     / Character
+     / Regexp
+     / Percent
+     / Call
+     / Op<'->' / '...' / '..' / '&&' / '||' / '::' / '=>' / '<=>' / '===' / '==' / '=~' / '!~' / '!=' / '**' / [+\-*/%&|^~<>=!?:{}]>
+     / Pl<.>
+
+# comments.rdoc; miscellaneous.rdoc for __END__ (also Object, DATA)
+BlockComment :: Pieces
+BlockComment <- &'=begin' &{ _col == 0 } Co<'=begin' &BlankOrEnd (!('\n=end' BlankOrEnd) .)* ('\n=end' (!'\n' .)*)?>
+BlankOrEnd <- [ \t\r\n] / !.
+EndOfProgram :: Pieces
+EndOfProgram <- &'__END__' &{ _col == 0 } Co<'__END__' &('\r'? '\n' / !.) .*>
+
+NameStart <- [a-zA-Z_\u{80}-\u{10FFFF}]
+NamePart <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+Name <- NameStart NamePart*
+
+# A value and, if one follows it, the operator that could otherwise start a
+# regular expression, a percent literal, a here document or a character
+# (literals.rdoc). After a method name with a space before the sign and none
+# after it, the sign starts a literal.
+Value :: Pieces
+Value <- v:Operand o:AfterValue? { v <> fold o }
+       / v:LocalName o:AfterName? { v <> fold o }
+AfterValue :: Pieces
+AfterValue <- s:Pl<[ \t]*> o:Op<'<<' !([~\-] ["'`a-zA-Z_]) / '**' / [/%?]> { s <> o }
+AfterName :: Pieces
+AfterName <- Op<'<<' ![~\-"'`A-Z] / [/%]>
+           / s:Pl<[ \t]+> o:Op<('<<' / [/%?]) &[ \t\r\n=]> { s <> o }
+Operand :: Pieces
+Operand <- Number
+         / w:$Name &{ Map.member w valueWords } !LabelEnd { piece (Piece (Map.lookup w valueWords) w) }
+         / Va<'@@' Name / '@' Name / '$' (Name / [0-9]+ / '-' NamePart / [~*$?!@/\\;,.=:<>"&`'+_])>
+         / c:$([A-Z] NamePart*) &{ Map.notMember c keywords } !LabelEnd !'(' { piece (Piece (Just (constantKind c)) c) }
+         / Pl<[)\]]>
+         / Op<'}'>
+         / Quoted
+LocalName :: Pieces
+LocalName <- d:Pl<'&'? '.' !'.'> n:Fu<MethodName>? { d <> fold n }
+           / w:$MethodName &{ Map.notMember w keywords && Map.notMember w methods } !LabelEnd { piece (Piece Nothing w) }
+MethodName <- Name ([?!] ![=~])?
+
+# keywords.rdoc; methods.rdoc, "Method Names", for the operators after def
+Keyword :: Pieces
+Keyword <- k:Kw<'def' !NamePart> s:Pl<[ \t]+> o:Op<'[]=' / '[]' / '**' / '<=>' / '===' / '==' / '=~' / '!=' / '!~' / '<<' / '>>' / '<=' / '>=' / '+@' / '-@' / [+\-*/%<>!~^&|`]> { k <> s <> o }
+         / w:$(Name '?'?) &{ Map.member w keywords } !LabelEnd { piece (Piece (Map.lookup w keywords) w) }
+# calling_methods.rdoc: a call without a receiver, of a method of Kernel or Module
+Call :: Pieces
+Call <- w:$MethodName &{ Map.member w methods } !LabelEnd { piece (Piece (Just Function) w) }
+
+# literals.rdoc, "Hash Literals": key: value
+LabelEnd <- ':' !':'
+Label :: Pieces
+Label <- Wa<Name [?!]? ':' !':'>
+# literals.rdoc, "Symbol Literals"
+Symbol :: Pieces
+Symbol <- o:Wa<':"'> ps:BodyPart((Warning, True), "\"", "\"")* c:Wa<'"'>? { o <> mconcat ps <> fold c }
+        / Wa<':\'' (!'\'' ('\\' . / .))* '\''?>
+        / Wa<':' (('@@' / '@' / '$')? Name [?!=]? !'>' / '[]=' / '[]' / '**' / '<=>' / '===' / '==' / '=~' / '!=' / '!~' / '<<' / '>>' / '<=' / '>=' / '+@' / '-@' / [+\-*/%<>!~^&|])>
+        / Wa<':' ('@@' / '@' / '$')? Name>
+# literals.rdoc, "Character Literal"
+Character :: Pieces
+Character <- Ch<'?' (Escape / ![ \t\r\n] . !NamePart)>
+
+# literals.rdoc, "Number Literals"
+Number :: Pieces
+Number <- Bn<'0' ([xX] [0-9a-fA-F_]+ / [bB] [01_]+ / [oO] [0-7_]+ / [0-7_]+ ![0-9.eE]) Suffix>
+        / Fl<Digits ('.' Digits ([eE] [+\-]? Digits)? / [eE] [+\-]? Digits) Suffix / Digits ('ri' / 'r' / 'i') !NamePart>
+        / Dv<'0' [dD] [0-9_]+ / Digits>
+Digits <- [0-9] [0-9_]*
+Suffix <- (('ri' / 'r' / 'i') !NamePart)?
+
+# literals.rdoc, "Double-Quoted String Literals", "Single-Quoted String
+# Literals", and Kernel#` for `...`. A string before ":" is a key of a hash.
+Quoted :: Pieces
+Quoted <- o:St<'"'> ps:BodyPart((String', True), "\"", "\"")* c:QuotedEnd? { o <> mconcat ps <> fold c }
+        / o:Vs<'\''> ps:SinglePart* c:Vs<'\''>? { o <> mconcat ps <> fold c }
+        / o:St<'`'> ps:BodyPart((String', True), "`", "`")* c:St<'`'>? { o <> mconcat ps <> fold c }
+QuotedEnd :: Pieces
+QuotedEnd <- c:St<'"'> l:Wa<':' &[ \t\r\n]>? { c <> fold l }
+SinglePart :: Pieces
+SinglePart <- Sc<'\\' ['\\]> / Vs<(!['\\] .)+> / Vs<!'\'' .>
+
+# literals.rdoc, "Escape Sequences"
+Escape <- '\\' ('u{' [0-9a-fA-F \t]* '}' / 'u' Hex Hex Hex Hex / 'x' Hex Hex? / [0-7] [0-7]? [0-7]? / ('c' / 'C-') Escape / 'M-' Escape / 'c' . / 'C-' . / 'M-' . / .)
+Hex <- [0-9a-fA-F]
+Interpolation :: Pieces
+Interpolation <- o:Sc<'#{'> ts:InterpolationTok* c:Sc<'}'>? { o <> mconcat ts <> fold c }
+               / o:Sc<'#' &('@' / '$' NameStart)> v:Va<'@@' Name / '@' Name / '$' Name> { o <> v }
+InterpolationTok :: Pieces
+InterpolationTok <- o:Op<'{'> ts:InterpolationTok* c:Op<'}'>? { o <> mconcat ts <> fold c }
+                  / !'}' Tok
+
+# The text of a literal up to the delimiter close; the delimiter open can be
+# nested if it is another one (literals.rdoc, "Percent Literals").
+BodyPart(body :: Body, open :: Text, close :: Text) :: Pieces
+BodyPart <- &{ snd body } Interpolation
+          / &{ snd body } Sc<Escape>
+          / o:Delimiter &{ o == open && open /= close } ps:BodyPart(body, open, close)* c:Closed(close)?
+            { text body o <> mconcat ps <> foldMap (text body) c }
+          / !Closed(close) t:$('\\' . / (![()\[\]{}<>"'`/\\#] ![!-.:-@^_|~] .)+ / .) { text body t }
+Delimiter :: Text
+Delimiter <- $.
+Closed(close :: Text) :: Text
+Closed <- c:Delimiter &{ c == close } { c }
+
+# literals.rdoc, "Regexp Literals"; Regexp, "Modes"
+Regexp :: Pieces
+Regexp <- o:Ss<'/'> ps:BodyPart((SpecialString, True), "/", "/")* c:Ss<'/' [imxounse]*>? { o <> mconcat ps <> fold c }
+
+# literals.rdoc, "Percent Literals"
+Percent :: Pieces
+Percent <- '%' l:$[qQwWiIsrx] o:PercentOpen r:PercentRest(l, o) { piece (Piece (Just Other) ("%" <> l <> o)) <> r }
+         / '%' o:$[(\[{<|!/] r:PercentRest("Q", o) { piece (Piece (Just Other) ("%" <> o)) <> r }
+PercentOpen :: Text
+PercentOpen <- !NamePart ![ \t\r\n] o:$. { o }
+PercentRest(letter :: Text, open :: Text) :: Pieces
+PercentRest <- ps:BodyPart(bodyOf letter, open, closing open)* c:Closed(closing open)? m:PercentModes(letter)
+               { mconcat ps <> foldMap (piece . Piece (Just Other)) c <> m }
+PercentModes(letter :: Text) :: Pieces
+PercentModes <- &{ letter == "r" } Ot<[imxounse]+> / { mempty }
+
+# literals.rdoc, "Here Document Literals": the rest of the line of the
+# identifier, in which there can be more of them, then the bodies in their order.
+Heredocs :: Pieces
+Heredocs <- h:HeredocStart r:HeredocLine([snd h]) { fst h <> r }
+HeredocStart :: (Pieces, Heredoc)
+HeredocStart <- '<<' m:$[~\-] n:$HeredocName { (piece (Piece (Just Operator) ("<<" <> m <> n)), heredoc m n) }
+              / '<<' n:$('"' (!["\n] .)+ '"' / '\'' (!['\n] .)+ '\'' / '`' (![`\n] .)+ '`' / [A-Z] NamePart*) { (piece (Piece (Just Operator) ("<<" <> n)), heredoc "" n) }
+HeredocName <- '"' (!["\n] .)+ '"' / '\'' (!['\n] .)+ '\'' / '`' (![`\n] .)+ '`' / Name
+HeredocLine(ds :: [Heredoc]) :: Pieces
+HeredocLine <- h:HeredocStart r:HeredocLine(ds <> [snd h]) { fst h <> r }
+             / n:Pl<[ \t\r]* '\n'> bs:HeredocBodies(ds) { n <> bs }
+             / Pl<[ \t]+ !.>
+             / t:HeredocLineTok r:HeredocLine(ds) { t <> r }
+             / { mempty }
+HeredocLineTok :: Pieces
+HeredocLineTok <- Pl<[ \t\r]+> / !'\n' Tok
+HeredocBodies(ds :: [Heredoc]) :: Pieces
+HeredocBodies <- !{ null ds } t:HeredocBody(firstOf ds) n:Pl<'\r'? '\n'> r:HeredocBodies(drop 1 ds) { t <> n <> r }
+               / !{ null ds } HeredocBody(firstOf ds)
+               / { mempty }
+HeredocBody(d :: Heredoc) :: Pieces
+HeredocBody <- ls:HeredocText(d)* e:HeredocEnd(d)? { mconcat ls <> fold e }
+HeredocEnd(d :: Heredoc) :: Pieces
+HeredocEnd <- b:$[ \t]* w:$(![\r\n] .)* &{ ends d b w } { piece (Piece (Just Operator) (b <> w)) }
+HeredocText(d :: Heredoc) :: Pieces
+HeredocText <- !HeredocEnd(d) ps:HeredocPart(bodyOfDoc d)* n:Pl<'\n'> { mconcat ps <> n }
+             / !HeredocEnd(d) ps:HeredocPart(bodyOfDoc d)+ { mconcat ps }
+HeredocPart(body :: Body) :: Pieces
+HeredocPart <- &{ snd body } Interpolation
+             / &{ snd body } Sc<Escape>
+             / t:$((![\n#\\] .)+ / !'\n' .) { text body t }

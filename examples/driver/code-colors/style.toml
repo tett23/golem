@@ -1,0 +1,81 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "8pt"
+characters = 40
+lines = 30
+line-pitch = "12pt"
+columns = 1
+position = { top = "18mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+# 種類ごとに違う色。字句の分け方が変わると、PDF も変わる。
+[color.swatches]
+kind-keyword = { cmyk = [0, 10, 20, 0] }
+kind-data-type = { cmyk = [37, 63, 91, 1] }
+kind-dec-val = { cmyk = [74, 15, 61, 2] }
+kind-base-n = { cmyk = [10, 68, 31, 3] }
+kind-float = { cmyk = [47, 20, 1, 4] }
+kind-char = { cmyk = [84, 73, 72, 5] }
+kind-string = { cmyk = [20, 25, 42, 6] }
+kind-comment = { cmyk = [57, 78, 12, 7] }
+kind-other = { cmyk = [94, 30, 83, 8] }
+kind-alert = { cmyk = [30, 83, 53, 9] }
+kind-function = { cmyk = [67, 35, 23, 10] }
+kind-region-marker = { cmyk = [3, 88, 94, 11] }
+kind-error = { cmyk = [40, 40, 64, 12] }
+kind-constant = { cmyk = [77, 93, 34, 13] }
+kind-special-char = { cmyk = [13, 45, 4, 14] }
+kind-verbatim-string = { cmyk = [50, 98, 75, 15] }
+kind-special-string = { cmyk = [87, 50, 45, 16] }
+kind-import = { cmyk = [23, 2, 15, 17] }
+kind-documentation = { cmyk = [60, 55, 86, 18] }
+kind-annotation = { cmyk = [97, 7, 56, 19] }
+kind-comment-var = { cmyk = [33, 60, 26, 20] }
+kind-variable = { cmyk = [70, 12, 97, 21] }
+kind-control-flow = { cmyk = [6, 65, 67, 22] }
+kind-operator = { cmyk = [43, 17, 37, 23] }
+kind-built-in = { cmyk = [80, 70, 7, 24] }
+kind-extension = { cmyk = [16, 22, 78, 25] }
+kind-preprocessor = { cmyk = [53, 75, 48, 26] }
+kind-attribute = { cmyk = [90, 27, 18, 27] }
+kind-information = { cmyk = [26, 80, 89, 28] }
+kind-warning = { cmyk = [63, 32, 59, 29] }
+
+[code.colors]
+keyword = "kind-keyword"
+data-type = "kind-data-type"
+dec-val = "kind-dec-val"
+base-n = "kind-base-n"
+float = "kind-float"
+char = "kind-char"
+string = "kind-string"
+comment = "kind-comment"
+other = "kind-other"
+alert = "kind-alert"
+function = "kind-function"
+region-marker = "kind-region-marker"
+error = "kind-error"
+constant = "kind-constant"
+special-char = "kind-special-char"
+verbatim-string = "kind-verbatim-string"
+special-string = "kind-special-string"
+import = "kind-import"
+documentation = "kind-documentation"
+annotation = "kind-annotation"
+comment-var = "kind-comment-var"
+variable = "kind-variable"
+control-flow = "kind-control-flow"
+operator = "kind-operator"
+built-in = "kind-built-in"
+extension = "kind-extension"
+preprocessor = "kind-preprocessor"
+attribute = "kind-attribute"
+information = "kind-information"
+warning = "kind-warning"

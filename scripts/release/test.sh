@@ -1263,9 +1263,22 @@ hackage_pkg() { # hackage_pkg NAME VERSION LICENSE-FILE...
   rm -rf "${L:?}/src/$n-$v"
   mkdir -p "$L/packages/$n/$v" "$L/src/$n-$v"
   for f in "$@"; do echo "$n" >"$L/src/$n-$v/$f"; done
-  echo "name: $n" >"$L/src/$n-$v/$n.cabal"
+  printf 'name: %s\nlicense: BSD3\n' "$n" >"$L/src/$n-$v/$n.cabal"
   (cd "$L/src" && tar -czf "$L/packages/$n/$v/$n-$v.tar.gz" "$n-$v")
 }
+# the licenses of the packages as they are installed; bar and the packages
+# of a repository say theirs in their .cabal files only
+DB=$L/package.db
+installed() { # installed ID LICENSE
+  mkdir -p "$DB"
+  printf 'name: any\nlicense:              %s\n' "$2" >"$DB/$1.conf"
+}
+installed foo-1 'MIT AND BSD-3-Clause'
+installed base-1 BSD-3-Clause
+installed rts-1 BSD-3-Clause
+installed cxx-1 BSD-3-Clause
+installed fake-1 BSD-3-Clause
+printf 'name: peg-runtime\nLicense:\n  MIT\n' >"$L/root/dist-newstyle/src/peg-hs-0123/packages/peg-runtime/peg-runtime.cabal"
 hackage_pkg foo 1.0 LICENSE
 hackage_pkg bar 2.1 license.md COPYING
 # the build tools, the dependencies of the tests and of Setup.hs are not
@@ -1344,7 +1357,7 @@ emet_doc_missing() {
   emet_docs
 }
 licenses() {
-  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
+  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" PACKAGE_DBS="$DB" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 \
     LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="${APKDB:-$LC/installed}" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
     WASMTIME_NM="$L/nm" WASMTIME_STRINGS="$L/strings" WASMTIME_AR="$L/ar" \
@@ -1378,6 +1391,35 @@ emet_doc_missing licenses licenses
 for d in golem-cli-0.1.0 golem-driver-0.1.0 happy-2.2 testonly-1.0 setuponly-1.0; do
   if [ -e "$L/out/haskell/$d" ]; then ng "licenses: $d is skipped"; else ok; fi
 done
+
+# the terms of the licenses (root ADR 0856 I7)
+if [ -e "$L/out/haskell/foo-1.0/SOURCE" ]; then ng "root ADR 0856: no SOURCE for a package that does not ask for it"; else ok; fi
+terms() { PACKAGE_DBS=$DB CABAL_PACKAGES=$L/packages GOLEM_ROOT=$L/root sh "$HERE/licenses.sh" --terms "$L/plan.json"; }
+run terms
+expect "root ADR 0856 I7: the terms of the list, those joined by AND and the old names of .cabal are allowed" 0 ""
+for t in GPL-2.0-only 'MIT AND GPL-2.0-only' 'MIT OR GPL-2.0-only' LGPL-2.1-or-later LicenseRef-PublicDomain; do
+  installed foo-1 "$t"
+  run terms
+  if [ "$CODE" = 1 ] && grep -q "foo-1.0: $t" "$WORK/err" && ! grep -q 'bar-2.1' "$WORK/err"; then ok; else ng "root ADR 0856 I7: a package of the license '$t' is named, alone (exit code $CODE)"; fi
+  run licenses
+  if [ "$CODE" = 1 ] && grep -q 'foo-1.0' "$WORK/err"; then ok; else ng "root ADR 0856 I7: a release with a package of the license '$t' fails (exit code $CODE)"; fi
+done
+rm "$DB/base-1.conf"
+installed foo-1 MIT
+run terms
+if [ "$CODE" = 1 ] && grep -q 'base-4.20.2.0: no license field' "$WORK/err"; then ok; else ng "root ADR 0856 I7: a package that does not say its license is named (exit code $CODE)"; fi
+installed base-1 BSD-3-Clause
+# what golem does not link is not looked at
+installed happy-1 GPL-3.0-only
+installed testonly-1 GPL-3.0-only
+installed setuponly-1 GPL-3.0-only
+installed foo-1 MPL-2.0
+run terms
+expect "root ADR 0856 I7: the build tools and the packages of the tests may have any license" 0 ""
+run licenses
+if [ "$(cat "$L/out/haskell/foo-1.0/SOURCE" 2>/dev/null)" = https://hackage.haskell.org/package/foo-1.0/foo-1.0.tar.gz ]; then ok; else ng "root ADR 0856: a package of MPL-2.0 has a SOURCE with its archive of Hackage"; fi
+if grep -q 'haskell/<package>/SOURCE' "$L/out/README"; then ok; else ng "root ADR 0856: the README tells of SOURCE"; fi
+installed foo-1 MIT
 
 # the libffi bundled in GHC: licenses/ghc-libffi/ of the repository, for the
 # version of GHC written in its GHC_VERSION
@@ -1508,19 +1550,17 @@ LINKMAP=$LC/gnu.map
 # ---- licenses.sh --wasm (docs/adr/0199, docs/adr/0202)
 # The plan of cabal.project.wasm: exe:golem-wasm of golem-wasm over
 # golem-driver, a package of Hackage, cborg of a source-repository-package,
-# skylighting patched by fetch-wasm-packages.sh (a local package), and
-# the boot packages of the wasm GHC; the build tools and the tests are not
+# and the boot packages of the wasm GHC; the build tools and the tests are not
 # linked. No link map, no Alpine package, no wasmtime.
 LW=$L/wasm
 mkdir -p "$LW/ghcdoc/ghc-9.10.3.20260731" "$LW/ghcdoc/base-4.20.2.0" \
-  "$L/root/dist-wasm/src/cborg-6ef2/cborg" "$L/root/third_party/wasm-packages/skylighting-0.15" \
-  "$L/root/scripts/wasm/patches" "$L/root/licenses/wasi-sdk/wasi-libc" "$L/root/licenses/wasi-sdk/llvm" \
+  "$L/root/dist-wasm/src/cborg-6ef2/cborg" \
+  "$L/root/licenses/wasi-sdk/wasi-libc" "$L/root/licenses/wasi-sdk/llvm" \
   "$L/root/licenses/wasi-sdk/libffi-wasm"
 echo wasm-ghc >"$LW/ghcdoc/ghc-9.10.3.20260731/LICENSE"
 echo base >"$LW/ghcdoc/base-4.20.2.0/LICENSE"
 echo cborg >"$L/root/dist-wasm/src/cborg-6ef2/cborg/LICENSE.txt"
-echo skylighting >"$L/root/third_party/wasm-packages/skylighting-0.15/LICENSE"
-echo patch >"$L/root/scripts/wasm/patches/skylighting-0.15.patch"
+printf 'name: cborg\nlicense: BSD-3-Clause\n' >"$L/root/dist-wasm/src/cborg-6ef2/cborg/cborg.cabal"
 echo wasi-libc >"$L/root/licenses/wasi-sdk/wasi-libc/LICENSE-MIT"
 echo llvm >"$L/root/licenses/wasi-sdk/llvm/libcxx-LICENSE.TXT"
 echo libffi-wasm >"$L/root/licenses/wasi-sdk/libffi-wasm/LICENSE"
@@ -1532,17 +1572,16 @@ cat >"$LW/plan.json" <<'JSON'
 {"install-plan":[
  {"type":"configured","id":"golem-wasm-exe","pkg-name":"golem-wasm","pkg-version":"0.1.0","pkg-src":{"type":"local"},"style":"local","component-name":"exe:golem-wasm","depends":["golem-driver-lib","golem-wasm-lib","base-1"],"exe-depends":["happy-1"]},
  {"type":"configured","id":"golem-wasm-lib","pkg-name":"golem-wasm","pkg-version":"0.1.0","pkg-src":{"type":"local"},"style":"local","component-name":"lib","depends":["base-1"]},
- {"type":"configured","id":"golem-driver-lib","pkg-name":"golem-driver","pkg-version":"0.1.0","pkg-src":{"type":"local"},"style":"local","component-name":"lib","depends":["foo-1","cborg-1","sky-1"]},
+ {"type":"configured","id":"golem-driver-lib","pkg-name":"golem-driver","pkg-version":"0.1.0","pkg-src":{"type":"local"},"style":"local","component-name":"lib","depends":["foo-1","cborg-1"]},
  {"type":"configured","id":"foo-1","pkg-name":"foo","pkg-version":"1.0","pkg-src":{"type":"repo-tar"},"style":"global","depends":["base-1"]},
  {"type":"configured","id":"cborg-1","pkg-name":"cborg","pkg-version":"0.2.10.0","pkg-src":{"type":"source-repo","source-repo":{"type":"git","location":"https://github.com/well-typed/cborg","tag":"6ef2791ca41b397a3e36c868ad3e66a0d09f19b2","subdir":"cborg"}},"style":"global","depends":["base-1"]},
- {"type":"configured","id":"sky-1","pkg-name":"skylighting","pkg-version":"0.15","pkg-src":{"type":"local","path":"/x/third_party/wasm-packages/skylighting-0.15/."},"style":"local","component-name":"lib","depends":["base-1"]},
  {"type":"configured","id":"happy-1","pkg-name":"happy","pkg-version":"2.2","pkg-src":{"type":"repo-tar"},"style":"global","depends":["base-1"]},
  {"type":"pre-existing","id":"base-1","pkg-name":"base","pkg-version":"4.20.2.0","depends":["rts-1"]},
  {"type":"pre-existing","id":"rts-1","pkg-name":"rts","pkg-version":"1.0.2","depends":[]}
 ]}
 JSON
 licenses_wasm() {
-  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
+  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" PACKAGE_DBS="$DB" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 SOURCE_REPOS="$L/root/dist-wasm/src" \
     sh "$HERE/licenses.sh" --wasm "$LW/plan.json" "$L/out" v0.1.0
 }
@@ -1550,8 +1589,8 @@ rm -rf "${L:?}/out"
 run licenses_wasm
 expect "licenses --wasm: all found" 0
 for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE \
-  haskell/cborg-0.2.10.0/LICENSE.txt haskell/cborg-0.2.10.0/SOURCE haskell/skylighting-0.15/LICENSE \
-  haskell/skylighting-0.15/skylighting-0.15.patch haskell/skylighting-0.15/SOURCE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md emet/LICENSE mimoid/mimoid-LICENSE \
+  haskell/cborg-0.2.10.0/LICENSE.txt haskell/cborg-0.2.10.0/SOURCE \
+  sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md emet/LICENSE mimoid/mimoid-LICENSE \
   golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
   sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt hyph-en-us/LICENSE-hyph-en-us.txt hyph-fr/LICENSE-hyph-fr.txt \
   hyph-de-1996/LICENSE-hyph-de-1996.txt hyph-it/LICENSE-hyph-it.txt gmp/COPYINGv3 gmp/COPYING.LESSERv3 \
@@ -1561,7 +1600,6 @@ done
 if [ "$(cat "$L/out/ghc/LICENSE")" = wasm-ghc ]; then ok; else ng "licenses --wasm: the LICENSE of the wasm GHC"; fi
 if grep -q 'commit: 6ef2791ca41b397a3e36c868ad3e66a0d09f19b2' "$L/out/haskell/cborg-0.2.10.0/SOURCE" &&
   grep -q 'subdirectory: cborg' "$L/out/haskell/cborg-0.2.10.0/SOURCE"; then ok; else ng "licenses --wasm: the commit of cborg"; fi
-if grep -q 'https://hackage.haskell.org/package/skylighting-0.15/skylighting-0.15.tar.gz' "$L/out/haskell/skylighting-0.15/SOURCE"; then ok; else ng "licenses --wasm: the archive of skylighting"; fi
 if grep -q '^golem.wasm is distributed under the MIT License' "$L/out/README" && grep -q 'golem.wasm links GNU MP 6.3.0' "$L/out/README" &&
   grep -q 'wasi-sdk/wasi-libc/' "$L/out/README"; then ok; else ng "licenses --wasm: README"; fi
 for f in emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html emet/rust/licenses/MIT.txt mimoid/mimoid-LICENSE; do
@@ -1580,12 +1618,6 @@ run licenses_wasm
 expect "licenses --wasm: licenses/wasi-sdk of another wasi-sdk" 1
 if grep -q 'licenses/wasi-sdk' "$WORK/err"; then ok; else ng "licenses --wasm: names licenses/wasi-sdk"; fi
 echo 20251219T213239/wasi-sdk.tar.gz >"$L/root/licenses/wasi-sdk/VERSION"
-rm -rf "${L:?}/out"
-mv "$L/root/scripts/wasm/patches/skylighting-0.15.patch" "$L/patch.orig"
-run licenses_wasm
-expect "licenses --wasm: a patched package without its patch" 1
-if grep -q 'skylighting-0.15' "$WORK/err"; then ok; else ng "licenses --wasm: names the package without its patch"; fi
-mv "$L/patch.orig" "$L/root/scripts/wasm/patches/skylighting-0.15.patch"
 rm -rf "${L:?}/out"
 run env GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_VERSION=9.10.3.20260731 GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" \
   GMP_VERSION=6.3.0 SOURCE_REPOS="$L/root/dist-wasm/src" sh "$HERE/licenses.sh" --wasm "$LW/plan.json" "$L/out" v0.1.0

@@ -1,0 +1,95 @@
+%library
+# One template for each token kind of [code.colors] (root ADR 0856): Kw<p> is what p matches, as a keyword.
+
+Pl<p> :: Pieces
+Pl<p> <- t:$p { piece (Piece Nothing t) }
+
+Kw<p> :: Pieces
+Kw<p> <- t:$p { piece (Piece (Just Keyword) t) }
+
+Dt<p> :: Pieces
+Dt<p> <- t:$p { piece (Piece (Just DataType) t) }
+
+Dv<p> :: Pieces
+Dv<p> <- t:$p { piece (Piece (Just DecVal) t) }
+
+Bn<p> :: Pieces
+Bn<p> <- t:$p { piece (Piece (Just BaseN) t) }
+
+Fl<p> :: Pieces
+Fl<p> <- t:$p { piece (Piece (Just Float') t) }
+
+Ch<p> :: Pieces
+Ch<p> <- t:$p { piece (Piece (Just Char') t) }
+
+St<p> :: Pieces
+St<p> <- t:$p { piece (Piece (Just String') t) }
+
+Co<p> :: Pieces
+Co<p> <- t:$p { piece (Piece (Just Comment) t) }
+
+Ot<p> :: Pieces
+Ot<p> <- t:$p { piece (Piece (Just Other) t) }
+
+Al<p> :: Pieces
+Al<p> <- t:$p { piece (Piece (Just Alert) t) }
+
+Fu<p> :: Pieces
+Fu<p> <- t:$p { piece (Piece (Just Function) t) }
+
+Re<p> :: Pieces
+Re<p> <- t:$p { piece (Piece (Just RegionMarker) t) }
+
+Er<p> :: Pieces
+Er<p> <- t:$p { piece (Piece (Just Error') t) }
+
+Cn<p> :: Pieces
+Cn<p> <- t:$p { piece (Piece (Just Constant) t) }
+
+Sc<p> :: Pieces
+Sc<p> <- t:$p { piece (Piece (Just SpecialChar) t) }
+
+Vs<p> :: Pieces
+Vs<p> <- t:$p { piece (Piece (Just VerbatimString) t) }
+
+Ss<p> :: Pieces
+Ss<p> <- t:$p { piece (Piece (Just SpecialString) t) }
+
+Im<p> :: Pieces
+Im<p> <- t:$p { piece (Piece (Just Import) t) }
+
+Do<p> :: Pieces
+Do<p> <- t:$p { piece (Piece (Just Documentation) t) }
+
+An<p> :: Pieces
+An<p> <- t:$p { piece (Piece (Just Annotation) t) }
+
+Cv<p> :: Pieces
+Cv<p> <- t:$p { piece (Piece (Just CommentVar) t) }
+
+Va<p> :: Pieces
+Va<p> <- t:$p { piece (Piece (Just Variable) t) }
+
+Cf<p> :: Pieces
+Cf<p> <- t:$p { piece (Piece (Just ControlFlow) t) }
+
+Op<p> :: Pieces
+Op<p> <- t:$p { piece (Piece (Just Operator) t) }
+
+Bu<p> :: Pieces
+Bu<p> <- t:$p { piece (Piece (Just BuiltIn) t) }
+
+Ex<p> :: Pieces
+Ex<p> <- t:$p { piece (Piece (Just Extension) t) }
+
+Pp<p> :: Pieces
+Pp<p> <- t:$p { piece (Piece (Just Preprocessor) t) }
+
+At<p> :: Pieces
+At<p> <- t:$p { piece (Piece (Just Attribute) t) }
+
+In<p> :: Pieces
+In<p> <- t:$p { piece (Piece (Just Information) t) }
+
+Wa<p> :: Pieces
+Wa<p> <- t:$p { piece (Piece (Just Warning) t) }

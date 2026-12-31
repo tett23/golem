@@ -62,6 +62,7 @@ module Golem.Project.Style.Types
     adjustPlaceNames,
     CodeStyle (..),
     defaultCodeStyle,
+    plainLanguageNames,
     RegexStyleDef (..),
     noCharDef,
     noParaDef,
@@ -223,6 +224,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Geometry (Point, forcePath, parsePathDataAndNodes)
+import Golem.Highlight (kindName, languageOf, tokenKinds)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), Piece (..), Slot (..), defaultMarkFormat, parseFormat, parseMarkFormat, unknownSlot)
@@ -914,48 +916,23 @@ data CodeStyle = CodeStyle
     cdRemoved :: !(Maybe Text),
     cdWrapMark :: !Text,
     cdContinued :: !Text,
-    cdColors :: !(Map Text Text)
+    cdColors :: !(Map Text Text),
+    -- | plain-languages: the names that stay without colours and without a warning (root ADR 0856)
+    cdPlainLanguages :: ![Text]
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
 defaultCodeStyle :: CodeStyle
-defaultCodeStyle = CodeStyle "リスト{chapter}-{n}" False Nothing Nothing Nothing Nothing "" "" Map.empty
+defaultCodeStyle = CodeStyle "リスト{chapter}-{n}" False Nothing Nothing Nothing Nothing "" "" Map.empty []
 
--- | The token kinds of [code.colors]: skylighting's TokenType in kebab-case.
+-- | The token kinds of [code.colors] (golem-driver ADR 0023, root ADR 0856).
 codeTokenKinds :: [Text]
-codeTokenKinds =
-  [ "keyword",
-    "data-type",
-    "dec-val",
-    "base-n",
-    "float",
-    "char",
-    "string",
-    "comment",
-    "other",
-    "alert",
-    "function",
-    "region-marker",
-    "error",
-    "constant",
-    "special-char",
-    "verbatim-string",
-    "special-string",
-    "import",
-    "documentation",
-    "annotation",
-    "comment-var",
-    "variable",
-    "control-flow",
-    "operator",
-    "built-in",
-    "extension",
-    "preprocessor",
-    "attribute",
-    "information",
-    "warning"
-  ]
+codeTokenKinds = map kindName tokenKinds
+
+-- | The names of code without colours that need no setting (root ADR 0856).
+plainLanguageNames :: [Text]
+plainLanguageNames = ["text", "plain"]
 
 {- | A regex style: a pattern and the character style for its matches
 (docs/adr ADR 0015), and the box and its width over those of the
@@ -4151,7 +4128,14 @@ instance FromValue CodeSec where
         case filter (`notElem` codeTokenKinds) (Map.keys cs) of
           (k : _) -> inKey k (failAtCode (keyPosition v k) "G03136" (T.unpack ("[code.colors] に書けない字句の種類です: " <> k <> "。" <> T.intercalate "、" codeTokenKinds <> " を書けます")))
           [] -> pure cs
-    pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors))
+    -- G03439: a name golem has colours for would lose them without a word (root ADR 0856 I9)
+    plain <-
+      fmap (fromMaybe []) . optKeyOf "plain-languages" $ \v -> do
+        names <- fromValue v
+        case filter (isJust . languageOf) names of
+          (n : _) -> failAtCode (valueAnn v) "G03439" (T.unpack ("[code] の plain-languages に、色分けのある言語は書けません: " <> n))
+          [] -> pure names
+    pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors plain))
 
 -- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style, title-style, align, space-before and space-after (root ADR 0509, root ADR 0641).
 data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe ParagraphSpacing) (Maybe ParagraphSpacing)

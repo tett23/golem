@@ -147,7 +147,7 @@ tests =
   where
     figure noNumber = FigureBlock (Figure (FigureFile "a.png") Nothing "alt" Nothing Nothing [] Nothing False noNumber Nothing noPlacement)
     captioned noNumber = TableBlock (plainTable [AlignDefault] [[Text (sp 31) "a"]] []) {tableCaption = Just [Text (sp 32) "表題"], tableNoNumber = noNumber}
-    code noNumber = CodeBlock (Code Nothing Nothing Nothing (Just [Text (sp 31) "例"]) False [] noNumber)
+    code noNumber = CodeBlock (Code Nothing Nothing Nothing Nothing (Just [Text (sp 31) "例"]) False [] noNumber)
     formula numbered = MathBlock (MathBlockBody "x" "equation" [mathRow numbered])
     mathRow numbered = MathRow {mathRowSpan = sp 33, mathRowSource = "x", mathRowCells = [], mathRowNumbered = numbered, mathRowTag = Nothing, mathRowLabel = Nothing}
     text = [Text (sp 34) "文"]

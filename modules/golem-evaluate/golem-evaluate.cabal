@@ -43,6 +43,7 @@ library
                     Golem.Evaluate.Verse
   other-modules:    Golem.Evaluate.BibliographyMarkup
                     Golem.Evaluate.Cache
+                    Golem.Evaluate.CodeLanguages
                     Golem.Evaluate.FrameMarkup
                     Golem.Evaluate.ProjectVars
   build-depends:
@@ -61,6 +62,7 @@ library
     , golem-emet
     , golem-eval
     , golem-geometry
+    , golem-highlight
     , golem-length
     , golem-lint
     , golem-numerals

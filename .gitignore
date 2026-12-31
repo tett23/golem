@@ -19,6 +19,7 @@ cabal.project.wasm-tests.local
 /examples/driver/font-licenses/fonts/
 # Fonts copied from the bundled examples to build the other examples by hand.
 /examples/driver/book-filters/fonts/
+/examples/driver/code-colors/fonts/
 /examples/driver/complex-vertical/fonts/
 /examples/driver/complex-horizontal/fonts/
 /examples/driver/complex-vertical-multicol/fonts/

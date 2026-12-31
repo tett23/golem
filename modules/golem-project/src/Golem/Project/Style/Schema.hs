@@ -274,6 +274,7 @@ styleSchema =
           ("removed", ref Swatches),
           ("wrap-mark", str),
           ("continued", str),
+          ("plain-languages", NArray str),
           -- the kinds are checked by the decoder, with its own message (golem-driver ADR 0023)
           ("colors", NNamed Nothing (ref Swatches))
         ]

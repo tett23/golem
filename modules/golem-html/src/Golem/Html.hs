@@ -25,7 +25,6 @@ module Golem.Html
     anonymousStyleNumbers,
     Face (..),
     HtmlCode (..),
-    codeTokens,
     XhtmlSite (..),
     renderXhtml,
     renderXhtmlWithPageBreaks,
@@ -46,7 +45,7 @@ module Golem.Html
 where
 
 import Control.Applicative ((<|>))
-import Data.Char (isAsciiUpper, isDigit)
+import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.Function (on)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
@@ -71,6 +70,8 @@ import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidt
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
+import Golem.Highlight (Token (..), TokenKind, kindName, languageOf, tokenKinds, tokenize)
+import Golem.Highlight qualified as H
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
@@ -91,7 +92,6 @@ import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn, ipaWords
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showHex)
-import Skylighting qualified as S
 import System.FilePath (dropExtension, makeRelative, splitDirectories, takeDirectory, takeFileName, (<.>), (</>))
 
 type HtmlAxisSetting = (Maybe (SrcSpan, Text), [(SrcSpan, Text, Rational)])
@@ -2101,30 +2101,18 @@ noteList c channel cls title kind idPrefix backPrefix mark ns =
     nl
   ]
 
-{- | Code coloured with skylighting's classes (golem-html ADR 0001), a
-list of nodes for each line. An unknown language, or text the highlighter
-rejects, stays plain.
+{- | Code with the classes of its tokens (golem-html ADR 0001, root ADR
+0856), a node list per line. Code in a language golem has no colours for
+stays plain.
 -}
 highlightedLines :: Maybe Text -> Text -> [[Node]]
-highlightedLines lang code = case lang >>= \l -> S.lookupSyntax l S.defaultSyntaxMap of
-  Nothing -> escaped
-  Just syntax -> case S.tokenize (S.TokenizerConfig S.defaultSyntaxMap False) syntax code of
-    Left _ -> escaped
-    Right ls -> map (map tok) ls
+highlightedLines lang code = case lang >>= languageOf of
+  Nothing -> map (pure . textOf) (T.splitOn "\n" code)
+  Just language -> map (map node) (tokenize language code)
   where
-    escaped = map (pure . textOf) (T.splitOn "\n" code)
-    tok (S.NormalTok, t) = textOf t
-    tok (ty, t) = el "span" [("class", shortClass ty)] [textOf t]
-
-{- | The tokens of each line of code as the HTML colours them, with their
-token kinds (golem-driver ADR 0023): Nothing for a language skylighting
-does not know and for text it rejects. Normal text has no kind.
--}
-codeTokens :: Maybe Text -> Text -> Maybe [[(Maybe Text, Text)]]
-codeTokens lang code = do
-  syntax <- lang >>= \l -> S.lookupSyntax l S.defaultSyntaxMap
-  ls <- either (const Nothing) Just (S.tokenize (S.TokenizerConfig S.defaultSyntaxMap False) syntax code)
-  pure [[(if ty == S.NormalTok then Nothing else Just (tokenKind ty), t) | (ty, t) <- l] | l <- ls]
+    node (Token kind t) = case kind of
+      Nothing -> textOf t
+      Just k -> el "span" [("class", shortClass k)] [textOf t]
 
 -- | The mark of a line of a diff (golem-driver ADR 0023).
 diffMark :: Maybe DiffMark -> Text
@@ -2133,86 +2121,39 @@ diffMark = \case
   Just DiffRemoved -> "-"
   _ -> " "
 
--- | Every token type of skylighting.
-tokenTypes :: [S.TokenType]
-tokenTypes =
-  [ S.KeywordTok,
-    S.DataTypeTok,
-    S.DecValTok,
-    S.BaseNTok,
-    S.FloatTok,
-    S.CharTok,
-    S.StringTok,
-    S.CommentTok,
-    S.OtherTok,
-    S.AlertTok,
-    S.FunctionTok,
-    S.RegionMarkerTok,
-    S.ErrorTok,
-    S.ConstantTok,
-    S.SpecialCharTok,
-    S.VerbatimStringTok,
-    S.SpecialStringTok,
-    S.ImportTok,
-    S.DocumentationTok,
-    S.AnnotationTok,
-    S.CommentVarTok,
-    S.VariableTok,
-    S.ControlFlowTok,
-    S.OperatorTok,
-    S.BuiltInTok,
-    S.ExtensionTok,
-    S.PreprocessorTok,
-    S.AttributeTok,
-    S.InformationTok,
-    S.WarningTok
-  ]
-
-{- | The token kind of [code.colors] (golem-driver ADR 0023): the name of
-skylighting's TokenType in kebab-case, without Tok.
--}
-tokenKind :: S.TokenType -> Text
-tokenKind ty = T.intercalate "-" (map T.toLower (words' (fromMaybe name (T.stripSuffix "Tok" name))))
-  where
-    name = T.pack (show ty)
-    words' t = case T.uncons t of
-      Nothing -> []
-      Just (h, rest) -> let (w, more) = T.break isAsciiUpper rest in T.cons h w : words' more
-
--- | skylighting's short class names.
-shortClass :: S.TokenType -> Text
+-- | The class of a token kind (golem-html ADR 0001).
+shortClass :: TokenKind -> Text
 shortClass = \case
-  S.KeywordTok -> "kw"
-  S.DataTypeTok -> "dt"
-  S.DecValTok -> "dv"
-  S.BaseNTok -> "bn"
-  S.FloatTok -> "fl"
-  S.CharTok -> "ch"
-  S.StringTok -> "st"
-  S.CommentTok -> "co"
-  S.OtherTok -> "ot"
-  S.AlertTok -> "al"
-  S.FunctionTok -> "fu"
-  S.RegionMarkerTok -> "re"
-  S.ErrorTok -> "er"
-  S.ConstantTok -> "cn"
-  S.SpecialCharTok -> "sc"
-  S.VerbatimStringTok -> "vs"
-  S.SpecialStringTok -> "ss"
-  S.ImportTok -> "im"
-  S.DocumentationTok -> "do"
-  S.AnnotationTok -> "an"
-  S.CommentVarTok -> "cv"
-  S.VariableTok -> "va"
-  S.ControlFlowTok -> "cf"
-  S.OperatorTok -> "op"
-  S.BuiltInTok -> "bu"
-  S.ExtensionTok -> "ex"
-  S.PreprocessorTok -> "pp"
-  S.AttributeTok -> "at"
-  S.InformationTok -> "in"
-  S.WarningTok -> "wa"
-  S.NormalTok -> ""
+  H.Keyword -> "kw"
+  H.DataType -> "dt"
+  H.DecVal -> "dv"
+  H.BaseN -> "bn"
+  H.Float' -> "fl"
+  H.Char' -> "ch"
+  H.String' -> "st"
+  H.Comment -> "co"
+  H.Other -> "ot"
+  H.Alert -> "al"
+  H.Function -> "fu"
+  H.RegionMarker -> "re"
+  H.Error' -> "er"
+  H.Constant -> "cn"
+  H.SpecialChar -> "sc"
+  H.VerbatimString -> "vs"
+  H.SpecialString -> "ss"
+  H.Import -> "im"
+  H.Documentation -> "do"
+  H.Annotation -> "an"
+  H.CommentVar -> "cv"
+  H.Variable -> "va"
+  H.ControlFlow -> "cf"
+  H.Operator -> "op"
+  H.BuiltIn -> "bu"
+  H.Extension -> "ex"
+  H.Preprocessor -> "pp"
+  H.Attribute -> "at"
+  H.Information -> "in"
+  H.Warning -> "wa"
 
 {- | The rules of the lines of code blocks and the colours of tokens
 (golem-driver ADR 0023): the line numbers and the diff marks out of a
@@ -2237,8 +2178,8 @@ codeRules cfg book =
           <> ["pre .hl { background-color: " <> fromMaybe (rgb (cmykToRgb (0, 0, 0, 15))) (rgbOf =<< hcoHighlight co) <> "; }"]
   )
     <> [ "code span." <> shortClass ty <> " { color: " <> col <> "; }"
-       | ty <- tokenTypes,
-         Just sw <- [Map.lookup (tokenKind ty) (hcoColors co)],
+       | ty <- tokenKinds,
+         Just sw <- [Map.lookup (kindName ty) (hcoColors co)],
          Just col <- [rgbOf sw]
        ]
   where

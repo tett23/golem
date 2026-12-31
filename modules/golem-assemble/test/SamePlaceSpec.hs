@@ -62,8 +62,8 @@ block (i, (e, s)) = Block (if inParagraph then sp (100 + i) else sp s) Nothing N
   BareHeading -> Heading 1 noHeadingAttrs {haNoNumber = True} [text]
   Fig -> figure False
   BareFig -> figure True
-  Listing -> CodeBlock (Code Nothing Nothing Nothing (Just [text]) False [] False)
-  BareListing -> CodeBlock (Code Nothing Nothing Nothing Nothing False [] False)
+  Listing -> CodeBlock (Code Nothing Nothing Nothing Nothing (Just [text]) False [] False)
+  BareListing -> CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [] False)
   CaptionedTable -> table (Just [text]) False
   PlainTable -> table Nothing False
   BareTable -> table (Just [text]) True

@@ -88,6 +88,7 @@ import Golem.Eval.Value
 import Golem.Evaluate.BibliographyMarkup (LoadedBibliography (..), joinBibliography, markupDocuments, readBibliographyMarkup)
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
 import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
+import Golem.Evaluate.CodeLanguages (uncolouredLanguages)
 import Golem.Evaluate.FrameMarkup (readFrameMarkups)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (DescribedPlugins (..), FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, describePlugins, loadPlugins)
@@ -678,7 +679,9 @@ assembleResults channels handlers program contextOf style styleFid styleText man
           noteStyle = case selectedBibliographyDeclaration style styleFid of
             Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
             _ -> Nothing
-          (book, s1Diags) = assemble cfg evalDeferred (tellApart (maybe id prepareBibliographyNotes noteStyle masteredDocs))
+          (book, assembleDiags) = assemble cfg evalDeferred (tellApart (maybe id prepareBibliographyNotes noteStyle masteredDocs))
+          -- G04109 of the code blocks, once for the book whatever is made of it (root ADR 0856)
+          s1Diags = assembleDiags <> uncolouredLanguages (stCode style) masteredDocs
           -- the separators between numbers and titles, by file: a heading's from
           -- its [headings.<l>], a caption's from the paragraph style caption (Golem ADR 0372)
           separators =
