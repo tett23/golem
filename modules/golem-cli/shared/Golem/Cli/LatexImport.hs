@@ -33,9 +33,11 @@ import System.Directory (canonicalizePath)
 import System.FilePath (splitDirectories, (</>))
 import System.IO (IOMode (ReadMode), withBinaryFile)
 
--- | What golem handed over of the files, by the paths that were asked for.
+-- | What golem handed over of the files, by the bytes of the paths that were asked for.
 data Files = Files
-  { filesAnswers :: !(Map FilePath LatexFile),
+  { filesAnswers :: !(Map ByteString LatexFile),
+    -- | the bytes of those paths together
+    filesPaths :: !Int,
     filesCount :: !Int,
     filesSize :: !Int,
     -- | whether a file was withheld, after which the module has to stop by itself
@@ -54,12 +56,12 @@ error and no source.
 -}
 importLatexUsing :: ByteString -> Limits -> (FilePath -> IO LatexFile) -> [Text] -> Text -> FileId -> ByteString -> IO (LatexImport, Word64)
 importLatexUsing code limits reader figureAlts name fid bytes = do
-  files <- newIORef (Files Map.empty 0 0 False)
+  files <- newIORef (Files Map.empty 0 0 0 False)
   -- a manuscript that is over the limit of a file stops for its first byte over it as for all of them
   let request = Request name figureAlts (BS.take (largestFile + 1) bytes)
   (answer, fuel) <- runImport code limits (encodeRequest request) (hand files)
   after <- readIORef files
-  let given = Map.fromList [(besideInput name path, content) | (path, LatexFile content) <- Map.toList (filesAnswers after)]
+  let given = Map.fromList [(besideInput name (T.unpack (TE.decodeUtf8Lenient path)), content) | (path, LatexFile content) <- Map.toList (filesAnswers after)]
       result = case answer of
         Left OutOfFuel -> overLimit "計算の量"
         Left OutOfMemory -> overLimit "メモリー"
@@ -80,28 +82,30 @@ importLatexUsing code limits reader figureAlts name fid bytes = do
 
     stopsAtLimit r = [c | Diagnostic {diagCode = DiagnosticCode c} <- liDiagnostics r] == ["G10108"]
 
-    -- the paths come from the module, which is not trusted
-    hand files pathBytes = do
+    -- the paths come from the module, which is not trusted: one more is
+    -- counted before it is decoded, whether or not there is a file
+    hand files path = do
       before <- readIORef files
-      case TE.decodeUtf8' pathBytes of
-        Left _ -> pure (Left "頼まれたパスの文字コード")
-        Right text
-          | filesWithheld before -> pure (Left "読むファイルの上限")
-          | Just known <- Map.lookup path (filesAnswers before) -> pure (Right (encodeFile known))
-          | otherwise -> do
-              file <- reader path
-              let size = case file of
-                    LatexFile content -> BS.length content
-                    _ -> 0
-                  isFile = case file of
-                    LatexFile _ -> True
-                    _ -> False
-                  after = before {filesAnswers = Map.insert path file (filesAnswers before), filesCount = filesCount before + fromEnum isFile, filesSize = filesSize before + size}
-              if filesCount after > mostFiles || filesSize after > largestText
-                then Right (encodeFile (LatexFileWithheld size)) <$ writeIORef files before {filesWithheld = True}
-                else Right (encodeFile file) <$ writeIORef files after
-          where
-            path = T.unpack text
+      let paths = filesPaths before + BS.length path
+      case Map.lookup path (filesAnswers before) of
+        _ | filesWithheld before -> pure (Left "読むファイルの上限")
+        Just known -> pure (Right (encodeFile known))
+        Nothing
+          | paths > largestText -> pure (Left "頼まれたパスの長さの上限")
+          | otherwise -> case TE.decodeUtf8' path of
+              Left _ -> pure (Left "頼まれたパスの文字コード")
+              Right text -> do
+                file <- reader (T.unpack text)
+                let size = case file of
+                      LatexFile content -> BS.length content
+                      _ -> 0
+                    isFile = case file of
+                      LatexFile _ -> True
+                      _ -> False
+                    after = before {filesAnswers = Map.insert path file (filesAnswers before), filesPaths = paths, filesCount = filesCount before + fromEnum isFile, filesSize = filesSize before + size}
+                if filesCount after > mostFiles || filesSize after > largestText
+                  then Right (encodeFile (LatexFileWithheld size)) <$ writeIORef files before {filesWithheld = True}
+                  else Right (encodeFile file) <$ writeIORef files after
 
 {- | A file under the folder of the input (root ADR 0835 I3), as the first
 argument has it for its path without links, or as it is on the disk. A link

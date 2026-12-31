@@ -117,6 +117,16 @@ latexImportWasmTests =
         (r', _) <- importLatexUsing same importLimits (const (LatexFile large <$ modifyIORef' reads' (+ 1))) [] "main.tex" (FileId 0) "x"
         liSource r' @?= Just body
         readIORef reads' >>= (@?= 1),
+      needsWat2wasm . testCase "root ADR 0883 I4: no more than 16 MiB of paths are asked for, and one path counts once" $ do
+        let longer n made = made {starts = "(i32.store (i32.const 65536) (i32.const " <> tshow n <> ")) " <> starts made}
+            -- 279 paths of 60,000 bytes are within the limit, and the next one is not
+            cases = [(longer 60000 (asks "00000" 279), True, 279), (longer 60000 (asks "00000" 280), False, 279), (longer 60000 (asks "00000" 1000) {next = ""}, True, 1), (longer (16 * 1024 * 1024 + 1) (asks "a" 1) {pages = 512}, False, 0)]
+        forM_ cases $ \(made, whole, asked) -> do
+          reads' <- newIORef (0 :: Int)
+          code <- moduleOf made
+          (r, _) <- importLatexUsing code importLimits (const (LatexFileMissing <$ modifyIORef' reads' (+ 1))) [] "main.tex" (FileId 0) "x"
+          if whole then liSource r @?= Just body else brokenBy "頼まれたパスの長さの上限" r
+          readIORef reads' >>= (@?= asked),
       testGroup
         "root ADR 0883 I4: an answer that is not one of the module of golem gives no source"
         [ needsWat2wasm . testCase name $ do
