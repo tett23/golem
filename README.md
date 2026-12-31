@@ -324,6 +324,7 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 `%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）も生成し、テストは、二つのパーサーが同じ構文木と構文エラーを返すことを確かめる（[golem-parser ADR 0015](./docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
 
 コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg`）からは、言語ごとのパーサー（`modules/golem-highlight/src/Golem/Highlight/Grammar/`）を生成する（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
+実行時に読む文法（`modules/golem-highlight/grammar/data/*.hpeg`）は、テキストのまま同じ場所のモジュール（`Data<言語>.hs`）に埋め込む（[root ADR 0873](./docs/adr/0873-read-colouring-grammars-at-run-time.md)）。
 
 ```bash
 scripts/gen-parser.sh

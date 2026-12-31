@@ -1654,7 +1654,7 @@ CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`script
 
 golem-project は、プロジェクトのファイルの読み方を表す値 `Files` を持つ（[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
 `Files` は、パスの解決、バイト列の読み込み、バイト数の三つの関数を持つレコードである。
-マニフェスト、章と import のファイル、`style.toml`、`plugins.lock`、図版、表、書誌、関数、フォント、出力インテントは、`Files` を通して読む。
+マニフェスト、章と import のファイル、`style.toml`、`plugins.lock`、`[code.grammars]` の文法のファイル、図版、表、書誌、関数、フォント、出力インテントは、`Files` を通して読む。
 書き込み（`build/` の掃除と書き出し）は `Files` を通さない。
 
 `Files` には、ディスクのルートの下から読む `diskFiles` と、パスとバイト列の表から読む `memoryFiles` がある。
@@ -2706,8 +2706,9 @@ HTML とプレーンテキストにはページ一覧を出さない。
 - **文書 ID**（XMP の DocumentID と PDF のトレーラー `/ID` の第一要素）：マニフェストの `id` から名前ベースの UUID（v5）で導出する。
   文書 ID は同じ文書の版をまたいで変わらない値なので、本の識別子から作る。
 - **インスタンス ID**（XMP の InstanceID と `/ID` の第二要素）：入力全体のハッシュから導出する。
-  入力全体とは、全ソースファイル、マニフェスト、`style.toml`、`plugins.lock`、使ったフォントのバイト列、出力を変える CLI のオプション（`--marks` と `--profile`）、Golem のバージョンである。
+  入力全体とは、全ソースファイル、マニフェスト、`style.toml`、`[code.grammars]` の文法のファイル、`plugins.lock`、使ったフォントのバイト列、出力を変える CLI のオプション（`--marks` と `--profile`）、Golem のバージョンである。
   `style.toml` はマニフェストの直後に置き、ないときは空のバイト列とする。
+  文法のファイルは、`style.toml` の後にパスの順に置く（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
   CLI のオプションは、ソースファイルの後に `options marks=<値> profile=<値>` の形の一つの要素として置き、既定の値も省かない（[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)）。
   Golem の版は `golem-` に `VERSION` の内容を続けた文字列とし、入力の末尾に加える（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
   画面で読む PDF（`pdf-screen`）のインスタンス ID は、CLI のオプションの要素の直後に `target pdf-screen` の一つの要素を足した入力から作る（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。
@@ -5768,6 +5769,7 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 | `wrap-mark` | 文字列 | `""` | 折り返した行の行末に描く印 |
 | `continued` | 文字列 | `""` | 改ページで分かれたコードブロックの、分かれる側の末尾に描く文言 |
 | `plain-languages` | 文字列の配列 | `[]` | 色分けが無くても警告（G04109）を出さない言語の名前（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)） |
+| `grammars` | 表 | なし | 足す言語の名前から、文法のファイルのパスへの表（「足した言語の色分け」、[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)） |
 
 `[code.colors]` は、字句の種類からスウォッチの名前への表であり、PDF と HTML の色分けに使う。
 字句の種類は、`keyword`、`data-type`、`comment`、`string` など 30 種であり、言語ごとの使い方は「コードの色分け」に示す。
@@ -5777,7 +5779,7 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 ただし、強調の網の既定だけは、名前を持たないプロセスカラーの墨 15% とする。
 強調には行番号や印のような別の手がかりがなく、色を設定しない本で強調が見えなくなるのを避けるためである。
 `[code]` の未知のキーは G03136、真偽値でない `line-numbers` は G03142、`[code.colors]` の未知の字句の種類は G03136、差し込みを含まない `number` は G03006、`[color.swatches]` にないスウォッチは G03013 とする。
-文字列の配列でない `plain-languages` は G03142、色分けのある言語を含む `plain-languages` は G03439 とする。
+文字列の配列でない `plain-languages` は G03142、色分けのある言語か `[code.grammars]` の名前を含む `plain-languages` は G03439 とする。
 
 PDF では、コードブロックを次のように組む。
 
@@ -5809,7 +5811,11 @@ PDF では、コードブロックを次のように組む。
 
 #### コードの色分け
 
-コードの色分けは、golem-highlight が、peg-hs の文法から生成したパーサーでコードを字句に分けて行う（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+コードの色分けは、golem-highlight が、peg-hs の文法でコードを字句に分けて行う（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+文法には二つの形がある（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
+生成する文法は、パーサーの Haskell のコードを文法から生成し、`golem` に組み込む。
+データの文法は、文法のテキストを `golem` に埋め込み、その言語を初めて使うときに一度だけ peg-hs のインタプリタで読む。
+表の INI がデータの文法で、ほかは生成する文法である。
 HTML、EPUB、PDF は、同じ字句を使う。
 字句の文字を順につなぐと、元のコードになる。
 どのコードも字句に分けられ、文法に合わない字は、色の無い字句にする。
@@ -5845,21 +5851,90 @@ HTML、EPUB、PDF は、同じ字句を使う。
 | Kotlin | `kotlin`、`kt`、`kts` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`annotation`、`comment-var`、`variable`、`control-flow`、`operator`、`attribute` |
 | XML | `xml`、`svg`、`brd`、`dae`、`daml`、`docbook`、`fb2`、`kcfg`、`page`、`qrc`、`rdf`、`rss`、`sch`、`scxml`、`ui`、`wsdl`、`xbel`、`xsd`、`xspf` | `keyword`、`data-type`、`dec-val`、`base-n`、`string`、`comment`、`other`、`function` |
 | Ruby | `ruby`、`rb`、`gemspec`、`rake`、`rjs`、`rxml` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`operator`、`warning` |
+| INI | `ini` | `keyword`、`data-type`、`string`、`comment`、`operator` |
 
 HTML の中の JavaScript と CSS、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
-Markdown の中のコードの言語が表に無ければ、その部分を色なしとし、diagnostic は出さない。
+Markdown の中のコードの言語が表にも `[code.grammars]` にも無ければ、その部分を色なしとし、diagnostic は出さない。
 
-表に無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04108 を出す。
+表にも `[code.grammars]` にも無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04109 を出す。
 言語が `text` か `plain` のとき、`plain-languages` にある名前のとき、言語を書かないときは、警告を出さない。
 警告の位置は言語の名前であり、コードブロックごとに一つ出す。
-名前が、一字の追加、削除、置き換えか、隣り合う二字の入れ替えで表の名前になれば、その名前をメッセージに添える。
+名前が、一字の追加、削除、置き換えか、隣り合う二字の入れ替えで表か `[code.grammars]` の名前になれば、その名前をメッセージに添える。
 当たる名前が二つ以上あれば、文字の順で最初のものにする。
 ただし、どちらかの名前が二字以下のときは添えない。
+添える名前が無いときは、文法のファイルを `[code.grammars]` に書けば色が付くことをメッセージに続ける。
 この警告は評価の段階で出すので、出力の形によらず、LSP と `golem check` も出す。
 
-文法は `modules/golem-highlight/grammar/` に置き、生成したパーサーをコミットする。
+生成する文法は `modules/golem-highlight/grammar/` に置き、生成したパーサーをコミットする。
+データの文法は `modules/golem-highlight/grammar/data/` に置き、テキストを埋め込んだモジュールをコミットする。
+どちらも `scripts/gen-parser.sh` が作る。
 peg-hs は `[^x]` を「`^` か `x` の一字」と読むので、文法には `[^` で始まる文字クラスを書かない。
 `scripts/gen-parser.sh` は、生成の前に `scripts/ci/negated-classes.sh` でこの形を探し、見つければ失敗する。
+
+##### 足した言語の色分け
+
+golem に色分けの無い言語は、文法のファイルをプロジェクトに置き、`style.toml` に書いて足せる（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
+
+```toml
+[code.grammars]
+nim = "grammars/nim.hpeg"
+```
+
+キーは、コードブロックに書く言語の名前であり、大文字と小文字を区別しない。
+別名は、同じファイルを指すキーをもう一つ書いて付ける。
+値は、プロジェクトのルートからの相対パスである。
+足した言語は、HTML、EPUB、PDF のコードブロックと、Markdown の中のコードに使える。
+ブラウザ版の golem でも同じに読む。
+同梱の言語の名前を書くと、同梱の文法を使い、警告 G03446 を出す。
+
+ファイルは、peg-hs の文法のうち、次の決まりを守るデータの文法である。
+
+- `%module` を持つ。名前は使わない。
+- 取り込めるのは、組み込みの `Kinds.hpeg` だけである。
+- アクションと `%{ … }%` を書けない。
+- 述語は、整数、整数の引数、桁の位置の比較に限る。
+- `%nomemo` と `%nomemo-repeat` を書けない。時間がコードの長さに対して指数的に増えうるからである。
+- 規則に、`Kinds.hpeg` の雛形と同じ名前を付けない。
+
+`Kinds.hpeg` は、字句の種類ごとに一つの雛形を持つ。
+`Kw<p>` は、`p` が読む文字を `keyword` の字句にする。
+雛形が入れ子になれば、最も外の雛形の種類にする。
+雛形の外の文字と、`Pl<p>` の中の文字は、色の無い字句になる。
+`%syntax`、`%token`、`%trivia`、`%inline` を書いても、字句は変わらない。
+
+雛形の名前と字句の種類は、次のとおりである。
+
+| 雛形 | 種類 | 雛形 | 種類 | 雛形 | 種類 |
+| --- | --- | --- | --- | --- | --- |
+| `Kw` | `keyword` | `Fu` | `function` | `Cv` | `comment-var` |
+| `Dt` | `data-type` | `Re` | `region-marker` | `Va` | `variable` |
+| `Dv` | `dec-val` | `Er` | `error` | `Cf` | `control-flow` |
+| `Bn` | `base-n` | `Cn` | `constant` | `Op` | `operator` |
+| `Fl` | `float` | `Sc` | `special-char` | `Bu` | `built-in` |
+| `Ch` | `char` | `Vs` | `verbatim-string` | `Ex` | `extension` |
+| `St` | `string` | `Ss` | `special-string` | `Pp` | `preprocessor` |
+| `Co` | `comment` | `Im` | `import` | `At` | `attribute` |
+| `Ot` | `other` | `Do` | `documentation` | `In` | `information` |
+| `Al` | `alert` | `An` | `annotation` | `Wa` | `warning` |
+
+`[code.grammars]` のファイルは、本で使わないものも含めて、評価の始めにすべて読んで検査する。
+誤りは、次の diagnostic で知らせる。
+
+| 誤り | コード | 重大度 | 位置 |
+| --- | --- | --- | --- |
+| パスの形が違うか、ルートの外を指す | G03003 | エラー | `style.toml` の値 |
+| ファイルが無い | G03448 | エラー | `style.toml` の値 |
+| 同じ名前を大文字と小文字を変えて二度書いたか、`text` か `plain` を書いた | G03445 | エラー | `style.toml` のキー |
+| 同梱の言語の名前を書いた | G03446 | 警告 | `style.toml` のキー |
+| 文法に誤りがあるか、使えない機能を使った | G03447 | エラー | 文法のファイルの行と桁 |
+| 文法がコードを最後まで読めない | G04110 | 警告 | コードブロックの言語の名前 |
+
+G04110 は、G04109 と同じく `[code.colors]` に色を書いた本で、コードブロックごとに一つ出す。
+そのコードブロックは、全体を色なしで組む。
+Markdown の中のコードが読めないときは、その部分だけを色なしとし、警告は出さない。
+
+文法のファイルは本の入力である。
+PDF のインスタンス ID の入力と `layout-map.json` の `inputs` に含め、LSP は、まだ無いものと誤りのあるものも監視して、変われば評価し直す。
 
 #### 本文の中のコード
 
@@ -10403,7 +10478,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 - `version`：1 である。
 - `pdfSha256`：同じディレクトリの PDF のバイト列の SHA-256 を、小文字の十六進で書いたものである。
 - `mode`：本組の組版結果では `final`、[ゲラ](#ゲラ) では `galley` である。
-- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
+- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、`[code.grammars]` の文法のファイルが `grammar:<パス>`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
 - `pages`：PDF の物理ページの順に、白ページと生成物だけのページも含めて、ページごとに一つのオブジェクトを並べる。
 - `runs`：描いたクラスタの列である。後に述べる。
 
@@ -13413,6 +13488,7 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 `[vars]` の値を変えれば、`vars` を使う原稿の diagnostics とホバーが新しい値になる。
 `manifest.toml` はエディタで開いていてもディスクの内容を読み、エディタの未保存の内容は使わない。
 `plugins.lock` も同じに監視し、変わればプロジェクトを読み直す（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
+`[code.grammars]` の文法のファイルも同じに監視する（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
 
 動的な登録を申し出ないクライアントでは監視せず、原稿を編集したときに評価し直す。
 図版と `@listing` のファイルは監視しない。
