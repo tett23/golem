@@ -13,7 +13,7 @@ number = ""
 
 # 色分けの無い言語
 [code]
-plain-languages = ["dockerfile", "emet", "golem", "wat"]
+plain-languages = ["emet", "golem", "wat"]
 
 # コードブロックの字句の色
 [color.swatches]
