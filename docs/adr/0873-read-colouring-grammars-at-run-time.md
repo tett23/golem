@@ -1,6 +1,6 @@
 # ADR 0873: 色分けの文法を実行時に読み、使う人の少ない言語はプロジェクトに足せるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
