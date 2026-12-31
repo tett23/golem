@@ -15929,8 +15929,8 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 | --- | --- | --- | --- |
 | 式の先頭の `\newcommand`（「[`@math` の囲み](#math-の囲み)」の節、[root ADR 0884](adr/0884-keep-math-definitions-in-their-formula.md)） | その式 | 次の `[math: …]` | [G02802](diagnostics/02.md#g02802) |
 | `[math.macros]`（「[`@math` の囲み](#math-の囲み)」の節） | 本の全体の数式と、図の中の数式 | なし | なし |
-| 図の中の `\tikzset`（「[`@math` の囲み](#math-の囲み)」の節） | その図。`scope`、`axis`、`\foreach` の一回の中なら、そこまで | 次の図 | [G08812](diagnostics/08.md#g08812)（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)） |
-| `[tikz.styles]`（「[`@math` の囲み](#math-の囲み)」の節） | 本の全体の図 | なし | なし |
+| 図の中の `\tikzset`（「[TikZ の定義の範囲](#tikz-の定義の範囲)」の節） | その図。`scope`、`axis`、`\foreach` の一回の中なら、そこまで | 次の図 | [G08812](diagnostics/08.md#g08812)（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)） |
+| `[tikz.styles]`（「[TikZ の定義の範囲](#tikz-の定義の範囲)」の節） | 本の全体の図 | なし | なし |
 | 取り込む LaTeX の定義（「[LaTeX の定義とファイル](#latex-の定義とファイル)」の節） | 一回の取り込み | 別に取り込んだ原稿 | 未変換の印（[root ADR 0886](adr/0886-keep-latex-definitions-in-one-import.md)） |
 
 ##### TikZ の定義の範囲
