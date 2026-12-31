@@ -14,7 +14,9 @@ import Data.Foldable (for_)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.String (fromString)
+import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Made (documentFontRoles)
 import Golem.DocGen (genDocument)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Hedgehog
@@ -256,6 +258,13 @@ tests =
         for_ [minBound .. maxBound] $ \k -> cover 1 (fromString ("block " <> show k)) (k `Set.member` bs)
         -- the generators make the IR of the evaluation (S0), which has no resolved reference (docs/adr/0215)
         for_ [k | k <- [minBound .. maxBound], k /= KResolved] $ \k -> cover 1 (fromString ("inline " <> show k)) (k `Set.member` is),
+      testProperty "root ADR 0877 I3: documentFontRoles finds the role of every unit and of every picture drawn with characters, wherever it is" $ withTests 500 $ property $ do
+        d <- forAll genDocument
+        let shown = T.pack (show d)
+            written = sum [T.count (field <> " = Just ") shown | field <- ["unitFont", "taFont"]]
+        -- about 10% of the documents have one (2026-12-31), so a floor of 10 fails by chance
+        cover 4 "with a role" (written > 0)
+        length (documentFontRoles d) === written,
       -- the properties of golem-doc that use the generators (docs/adr/0197)
       CborSpec.tests,
       CborExprSpec.tests

@@ -6,7 +6,10 @@ blocks, which they evaluate in turn.
 module Golem.Eval.File.Functions
   ( functionNamespace,
     outputChecked,
+    fontRolesChecked,
     functionFilterNames,
+    unknownFontRoles,
+    unknownFontRole,
     fillFilterKenten,
     fillKenten,
     fillKentenBlock,
@@ -20,9 +23,11 @@ import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR
+import Golem.Doc.Made (documentFontRoles)
 import Golem.Eval.File.Context
 import Golem.Eval.Functions
 import Golem.Project.Style.Local (paraStyleKeys)
+import Golem.Project.Style.Types (Style (..))
 import Golem.Syntax
 
 {- | The namespace of a command of a .emet (docs/adr/0162): Left with the
@@ -46,14 +51,35 @@ functionNamespace code nsp ns shown = do
 {- | The names a function put in its output, checked as the built-in
 commands check them (docs/adr/0162): a character style (G02018), a
 swatch (G02017), a paragraph style (G02047), a shape of kenten (G02039)
-and a key of the bibliography (G02021), at the call. False after an
-error: the caller drops the output.
+and a key of the bibliography (G02021), at the call, and the font roles
+('fontRolesChecked'). False after an error: the caller drops the output.
 -}
 outputChecked :: EvalContext -> SrcSpan -> [Inline] -> [Block] -> M Bool
 outputChecked ctx sp is bs = do
   let errors = nameErrors ctx is bs
   mapM_ (\(c, m) -> err c sp m) errors
-  pure (null errors)
+  roles <- fontRolesChecked ctx sp is bs
+  pure (null errors && roles)
+
+{- | The font roles of the units and of the pictures drawn with characters
+in the output of a function or of a command of a plugin (root ADR 0877):
+G03008 at the call for each role that [fonts] does not have. False after
+an error: the caller drops the output.
+-}
+fontRolesChecked :: EvalContext -> SrcSpan -> [Inline] -> [Block] -> M Bool
+fontRolesChecked ctx sp is bs = do
+  let made = Document (spanFile sp) (Block sp Nothing Nothing (Paragraph Nothing is) : bs)
+      roles = Set.fromList (map snd (unknownFontRoles (ctxStyle ctx) made))
+  mapM_ (report . unknownFontRole sp) roles
+  pure (null roles)
+
+-- | The font roles of a document that [fonts] does not have, each with the span of the unit or the picture that names it (root ADR 0877).
+unknownFontRoles :: Style -> Document -> [(SrcSpan, Text)]
+unknownFontRoles style d = [(sp, role) | (sp, role) <- documentFontRoles d, Map.notMember role (stFonts style)]
+
+-- | G03008 of a font role that the manuscript, a function or a filter names.
+unknownFontRole :: SrcSpan -> Text -> Diagnostic
+unknownFontRole sp role = diagnostic "G03008" Error sp ("style.toml にないフォントの役割です: " <> role)
 
 -- | The errors of the names of inlines and blocks, each name once.
 nameErrors :: EvalContext -> [Inline] -> [Block] -> [(Text, Text)]

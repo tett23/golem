@@ -60,4 +60,5 @@ test-suite golem-doc-gen-test
     , tasty          >=1.4 && <1.6
     , tasty-hedgehog >=1.4 && <1.5
     , temporary
+    , text
   default-language: GHC2021
