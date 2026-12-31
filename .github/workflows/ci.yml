@@ -243,8 +243,16 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
 
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
   build:
-    needs: [changes, native-deps]
+    needs: [changes, native-deps, latex-import-wasm]
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 30
     # On each architecture seven runners run the tests of the same commit:
@@ -584,6 +592,16 @@ jobs:
       - name: emet C API (root ADR 0659)
         timeout-minutes: 15
         run: sh scripts/fetch-emet.sh
+      # golem and golem-cli-test have the machine code in them
+      - name: Download the module of golem import latex (root ADR 0883)
+        if: matrix.build == 'golem' || matrix.build == 'rest-d'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        if: matrix.build == 'golem' || matrix.build == 'rest-d'
+        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
       - id: cddl
         name: Cache the cddl CLI (docs/adr/0009)
         if: matrix.tests
@@ -1001,7 +1019,7 @@ jobs:
   # outputs (epubcheck, the determinism check, the two manuals); on aarch64
   # outputs makes those of the determinism check (docs/adr/0395)
   build-outputs:
-    needs: [changes, native-deps]
+    needs: [changes, native-deps, latex-import-wasm]
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 30
     strategy:
@@ -1044,7 +1062,7 @@ jobs:
   # pushes to main alone, and does not run for release.yml, which saves
   # nothing (docs/adr/0045, docs/adr/0228, docs/adr/0395, root ADR 0416)
   cache-dist:
-    needs: [changes, native-deps]
+    needs: [changes, native-deps, latex-import-wasm]
     if: needs.changes.outputs.build == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     timeout-minutes: 30
     strategy:
@@ -1214,6 +1232,13 @@ jobs:
       - name: emet C API (root ADR 0659)
         timeout-minutes: 15
         run: sh scripts/fetch-emet.sh
+      - name: Download the module of golem import latex (root ADR 0883)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
       # a push to main saves the archives it fetched (docs/adr/0228, docs/adr/0243)
       - name: Save the archives of the downloads (docs/adr/0243)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
@@ -2077,7 +2102,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, build-outputs, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, wasm-compare, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet, emet-sources]
+    needs: [changes, scripts-linux, build, build-outputs, native-deps, latex-import-wasm, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, wasm-compare, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet, emet-sources]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

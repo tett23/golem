@@ -19,7 +19,15 @@ concurrency:
 permissions: {}
 
 jobs:
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
   compare:
+    needs: latex-import-wasm
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
@@ -60,6 +68,11 @@ jobs:
         with:
           ghc-version: "9.10.3"
           cabal-version: "3.18.2.0"
+      - name: Download the module of golem import latex (root ADR 0883)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
       - name: Build both versions with the same embedded commit
         env:
           BASE_SHA: ${{ inputs.base }}
@@ -76,6 +89,10 @@ jobs:
               sh scripts/fetch-wasmtime.sh
               sh scripts/fetch-sofel.sh
               sh scripts/fetch-emet.sh
+              # the module of this commit in both: the comparison does not import
+              if [ -f scripts/latex-import-wasm.sh ]; then
+                sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
+              fi
               cabal build exe:golem
               cp "$(cabal list-bin -v0 exe:golem)" "$RUNNER_TEMP/$version-golem"
             )

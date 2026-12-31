@@ -30,7 +30,14 @@ env:
   CABAL_VERSION: "3.18.2.0"
 
 jobs:
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
   race:
+    needs: latex-import-wasm
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -119,6 +126,15 @@ jobs:
         if: steps.needed.outputs.run == 'true'
         timeout-minutes: 15
         run: sh scripts/fetch-emet.sh
+      - name: Download the module of golem import latex (root ADR 0883)
+        if: steps.needed.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        if: steps.needed.outputs.run == 'true'
+        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
       # the three suites that look for races, and nothing else: the
       # parallel builds of golem-driver, outline metrics from many threads, and
       # the shaping from many threads of golem-font-test (docs/adr/0075)

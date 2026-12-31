@@ -138,7 +138,14 @@ jobs:
           if-no-files-found: error
 
   # Collect long-paragraph typesetting timings without a token (root ADR 0766).
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
   measure-long-paragraph:
+    needs: latex-import-wasm
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -220,6 +227,13 @@ jobs:
       - name: emet C API (root ADR 0659)
         timeout-minutes: 15
         run: sh scripts/fetch-emet.sh
+      - name: Download the module of golem import latex (root ADR 0883)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
       - name: Build exe:golem (root ADR 0766)
         run: cabal build exe:golem
       - name: Measure long-paragraph timings (root ADR 0766)

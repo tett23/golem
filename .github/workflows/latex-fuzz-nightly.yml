@@ -8,6 +8,9 @@ name: LaTeX fuzz nightly
 # is to be tried again. The pull requests check 500 inputs of each kind with
 # one seed. A failure becomes an issue through ci-failure.yml, and its seed,
 # the folder of its input and its log are the artifact latex-fuzz.
+#
+# Some of the inputs, and the manuscripts near the limits of the wasm module,
+# are then converted in that module too (root ADR 0883).
 on:
   schedule:
     - cron: "23 17 * * *"
@@ -34,9 +37,16 @@ env:
   CABAL_VERSION: "3.18.2.0"
 
 jobs:
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
   fuzz:
+    needs: latex-import-wasm
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,6 +112,32 @@ jobs:
         run: |
           TEST=$(cabal list-bin golem-markdown-test)
           sh scripts/ci/latex-fuzz.sh "$TEST" "$RUNNER_TEMP/latex-fuzz" ${SEED:+"$SEED"}
+      # the conversion in the wasm module says the same as that in the
+      # process, and stays within its limits (root ADR 0883 I5, A2, A3, A6)
+      - name: wasmtime C API (golem-plugin ADR 0001)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: scripts/fetch-wasmtime.sh
+      - name: Download the module of golem import latex (root ADR 0883)
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        if: ${{ !cancelled() }}
+        run: |
+          sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
+          cabal build golem-cli:bench:golem-latex-import-limits
+          echo "LIMITS=$(cabal list-bin -v0 golem-cli:bench:golem-latex-import-limits)" >> "$GITHUB_ENV"
+      - name: The manuscripts near the limits (root ADR 0883 A2, A3)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: '"$LIMITS" limits'
+      - name: Some of the inputs in the module (root ADR 0883 I5, A6)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: '"$LIMITS" compare "$RUNNER_TEMP/latex-fuzz/kept"'
       - name: The seed, the input and the log of the failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
