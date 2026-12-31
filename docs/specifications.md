@@ -1043,6 +1043,7 @@ flowchart TD
     cli["golem-cli<br/>golem コマンド"]
     lsp["golem-lsp<br/>LSP サーバー"]
     wasm["golem-wasm<br/>PDF を組む wasm の reactor モジュール"]
+    latexImport["golem-latex-import<br/>LaTeX を変換する wasm の reactor モジュール"]
     driver["golem-driver<br/>パイプラインの束ねと書き出し"]
     evaluate["golem-evaluate<br/>プロジェクトの評価"]
     lint["golem-lint<br/>lint の規則"]
@@ -1116,6 +1117,7 @@ flowchart TD
     pdf --> geometry
     svg --> geometry
     wasm --> driver
+    latexImport --> markdown
     plugin --> eval
     preflight --> pdf
     preflight --> project
@@ -1146,7 +1148,9 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 - golem-markdown は、Markdown の出力（[root ADR 0606](adr/0606-markdown-output-target.md)）と取り込み（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)）を持つ。
   取り込みは、ソフトな改行を空白にするかを文字クラスで決めるので、golem-unicode に依存する。
   定理の段落スタイルの名前が組み込みの段落スタイルと重ならないように、golem-project にも依存する（[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)）。
-  golem-cli は取り込みのコマンドだけを持ち、解析と変換は golem-markdown にある。
+  golem-cli は取り込みのコマンドを持ち、解析と変換は golem-markdown にある。
+  LaTeX の変換は、golem-markdown を wasm の reactor モジュールに組んだ golem-latex-import を通して呼ぶ（[root ADR 0883](adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
+  モジュールを動かす C のコードは golem-plugin に、モジュールとの受け渡しの形と、答えの検査は golem-markdown の `Golem.Markdown.LaTeX.Exchange` にある。
 - golem-unicode は base、containers、text だけに依存し、golem のどのパッケージにも依存しない（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
   UAX #29 の拡張書記素クラスタの分割（`Golem.Unicode.Grapheme`）と語の境界（`Golem.Unicode.Word`）、一般カテゴリが L か N かの判定（`Golem.Unicode.Category`）、JLReq の文字クラス（`Golem.Unicode.CharClass`）を持つ。
   ラテン文字のソートキーは `Golem.Unicode.Latin` が作り、golem-assemble が名前の並べ替えに使う（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
@@ -1645,11 +1649,27 @@ golem-wasm は、PDF の組版を、ファイルを読まない wasm の reactor
 組むのは golem-driver の `buildPdfInMemory` で、JSON は `renderJson` が書くもの、つまり `golem build --target pdf --format json` が標準エラーに書くものと同じバイト列である。
 入口はプロファイル、トンボ、`--no-notices`、`--verbose` を受け取らず、`golem build --target pdf` の既定と同じに組む。
 
+#### LaTeX の取り込みのモジュールのビルド
+
+golem の実行ファイルは、golem-latex-import を wasm32 に組み、その OS と CPU の種類の機械語に直したもの（cwasm）を持つ（[root ADR 0883](adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
+golem を組む前に、`sh scripts/latex-import-wasm.sh` を動かす。
+動かしていなければ、golem-cli のビルドは、このコマンドを示すエラーで止まる。
+
+スクリプトは、モジュールの元になるファイルの SHA-256 から鍵を作り、鍵が前と同じなら組み直さない。
+初めて動かすときは、wasm のツールチェーン（展開後に約 4 GB）を取る。
+ツールチェーンと組んだ wasm は `GOLEM_BUILD_CACHE`（既定は利用者のキャッシュのフォルダーの `golem-build`）に置き、worktree の間で使い回す。
+cwasm は、golem に入る wasmtime と同じ設定で、同じ種類のどの CPU でも動く命令だけを使って作る。
+決まった 18 個の関数のほかを import する wasm は、ここでエラーになる。
+できたファイルは `third_party/latex-import/` に置き、その場所を `cabal.project.local` に書く。
+
+CI は、wasm を Linux の一つのジョブで組み、golem を組むほかのジョブに渡す。
+
 #### wasm のビルド
 
 wasm のビルドは、別の cabal のプロジェクトのファイル `cabal.project.wasm` で行う。
-`packages:` には golem-wasm と、その依存の golem のパッケージだけを並べ、golem-evaluate と golem-driver のフラグ `plugins` を外し、テストを組まない。
-ツールチェーンは、ghc-wasm-meta（コミット `8079eb96`）の 9.10 の flavour の配布物（GHC `9.10.3.20260731`、wasi-sdk、libffi-wasm、cabal 3.14.2.0、Template Haskell を評価する Node）で、`scripts/fetch-ghc-wasm.sh` が x86-64 の Linux の向けだけを、SHA-256 と `autogen.json` の SRI の値（16 進に直したもの）で確かめて `third_party/ghc-wasm/` に取る。
+`packages:` には golem-wasm、golem-latex-import と、それらの依存の golem のパッケージだけを並べ、golem-evaluate と golem-driver のフラグ `plugins` を外し、テストを組まない。
+ツールチェーンは、ghc-wasm-meta（コミット `8079eb96`）の 9.10 の flavour の配布物（GHC `9.10.3.20260731`、wasi-sdk、libffi-wasm、cabal 3.14.2.0、Template Haskell を評価する Node）で、`scripts/fetch-ghc-wasm.sh` が x86-64 の Linux と arm64 の macOS の向けだけを、SHA-256 と `autogen.json` の SRI の値（16 進に直したもの）で確かめて `third_party/ghc-wasm/` に取る。
+環境変数 `GOLEM_GHC_WASM` で、置き場所を変えられる。
 
 Hackage のパッケージの版は `cabal.project.freeze` と同じにする。
 `cabal.project.wasm.freeze` は、`cabal.project.freeze` から wasm の GHC の boot のパッケージと、cborg を除いたものである。
@@ -17136,7 +17156,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
 | `golem import markdown INPUT --output OUTPUT [--dialect gfm\|zenn] [--figure-alt FILE]` | Markdown（GFM または Zenn）を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)） |
-| `golem import latex INPUT --output OUTPUT [--figure-alt FILE] [--snapshot-stdin --format json [--project DIR]]` | LaTeX を UTF-8 の Golem 原稿に変換し、足りない定理の設定を `style.toml` に足す（[root ADR 0666](adr/0666-manuscript-conversion.md)、[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)） |
+| `golem import latex INPUT --output OUTPUT [--figure-alt FILE] [--no-resource-limits] [--snapshot-stdin --format json [--project DIR]]` | LaTeX を UTF-8 の Golem 原稿に変換し、足りない定理の設定を `style.toml` に足す（[root ADR 0666](adr/0666-manuscript-conversion.md)、[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)） |
 | `golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` | 単体の TikZ を UTF-8 の Golem 原稿に変換する（[root ADR 0666](adr/0666-manuscript-conversion.md)） |
 | `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
@@ -17729,7 +17749,7 @@ G07173 は dev でも prod でも警告であり、PDF を書くかどうかを�
 
 ### golem import markdown / latex / tikz
 
-`golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]`、`golem import latex INPUT --output OUTPUT [--figure-alt FILE]`、`golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` は、Markdown（GFM と Zenn）、LaTeX、単体の TikZ を共通の中間表現と `.gm` 書き出し器で UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)）。
+`golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]`、`golem import latex INPUT --output OUTPUT [--figure-alt FILE] [--no-resource-limits]`、`golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` は、Markdown（GFM と Zenn）、LaTeX、単体の TikZ を共通の中間表現と `.gm` 書き出し器で UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)）。
 `--dialect` の既定は `gfm` である。
 Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは未変換の印にして警告（G10100）を出す。
 LaTeX は、次の節の範囲の命令と環境を変換し、ほかは未変換の印（G10100）にする。
@@ -17781,6 +17801,43 @@ LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上�
 
 ラベルの名前は、英大文字を小文字に、使えない字の続きを一つの `-` に変え、空なら `label` とし、同じ名前には `-2`、`-3` と番号を付ける。
 変えた名前は警告（G10106）に書く。
+
+#### LaTeX の変換の隔離と上限
+
+Golem は、どのコマンドからも TeX の処理系を起動しない（[root ADR 0883](adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
+`golem import latex` の解析、マクロの展開、`.gm` の書き出しは、実行ファイルに入れた wasm のモジュールの中で行う。
+モジュールの実体は、一回の取り込みごとに新しく作る。
+wasm が使えなければエラーで終わり、ネイティブの変換には切り替えない。
+
+モジュールは、ファイル、時刻、環境変数、引数、通信に触れられない。
+WASI の決まった 18 個の関数だけを import でき、ホストは、時刻には 0、ほかには「何もない」と答える。
+`\input` などで要るファイルは、モジュールがパスを答えで返し、golem が読んで渡す。
+golem は、INPUT のフォルダーの外を指すパスとリンクの中身を渡さない。
+渡すのは、1,000 個、一つ 4 MiB、合計 16 MiB までである。
+同じパスには、同じ中身を渡す。
+
+変換の計算とメモリーには、次の上限がある。
+
+| 上限 | 値 | `--no-resource-limits` を付けたとき |
+| --- | --- | --- |
+| 計算の量（wasmtime の fuel。モジュールを実体化した後の分） | 3,000 億 | なし |
+| モジュールの中のヒープ | 896 MiB | 3,584 MiB |
+| wasm のメモリー | 1 GiB | 4 GiB（wasm32 の上限） |
+
+計算の量かヒープの上限で止まれば、G10110 のエラーを一つ書き、終了コード 1 で終わる。
+どの上限で止まるかは、OS、CPU、混み具合によらない。
+経過時間では止めない。
+展開の回数などの上限（G10108）は、`--no-resource-limits` を付けても変わらない。
+
+golem は、モジュールの答えを、書き出す前に確かめる。
+次のどれかに合わなければ、G10111 のエラーで終わる。
+
+- `.gm` は、UTF-8 で 64 MiB 以下であり、構文の解析を通る。
+- `.gm` の命令は、LaTeX の変換が書き出すものだけである。式と変数の宣言はない。
+- 警告とエラーのコードは、LaTeX の取り込みのものである。位置は、渡したファイルと `.gm` の範囲にある。
+- 定理の段落スタイルの名前は、英小文字、数字、`-` だけからなる。
+
+どちらのエラーでも、標準出力は空で、OUTPUT を作らず、`style.toml` を変えない。
 
 #### LaTeX の定理の設定
 
@@ -17924,6 +17981,8 @@ INPUT が `-` なら、ほかのファイルを読まない。
 
 毎晩の `latex-fuzz-nightly.yml` は、日ごとに変わる種で作った入力を、60 分まで変換して調べる。
 一つの入力は、原稿と、原稿が読む `.tex`、`.cls`、`.sty` のファイルの組で、合わせて 20,000 バイト以下である。
+そのうちの一部は wasm のモジュールでも変換し、ネイティブの変換と同じ結果になることと、出力の検査に落ちないことを確かめる（[root ADR 0883](adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
+同じワークフローは、上限の近くまで計算する 13 個の原稿も変換し、それぞれの fuel と CPU 時間を書き出す。
 変換が落ちること、一つの入力が 10 秒か 2,048 MB を超えること、内容が `.gm` にも警告にも現れないことを不合格とする。
 内容とは、原稿と、`\input` か `\include` で読むファイルの文字、ファイルが定義した命令と環境の呼び出し、`.cls` と `.sty` の中の読まなかった命令である。
 プルリクエストの CI は、同じ検査を、決まった種で、入力の作り方ごとに 500 例動かす。
