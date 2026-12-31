@@ -1,5 +1,5 @@
 #!/bin/sh
-# Self-tests for scripts/publication/run.sh (root ADR 0677).
+# Self-tests for scripts/publication/run.sh (root ADRs 0677 and 0848).
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -28,9 +28,25 @@ case "$CMD" in
       printf '{"diagnostics":[{"severity":"error","code":"G03423","file":"publication.lock.json"}]}\n'
       exit 1
     fi
-    mkdir -p build/pdf build/epub
-    printf '%%PDF-1.4\ndeterministic\n' > build/pdf/book.pdf
-    printf 'EPUB-deterministic\n' > build/epub/book.epub
+    pub=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --publication) pub="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    # as golem: a publication with output has a lock and a folder of its own (root ADR 0848)
+    out=build
+    lock=$(dirname "$pub")/publication.lock.json
+    if grep -q '^output' "$pub"; then
+      out=build/editions/$(sed -n 's/^output = "\(.*\)"$/\1/p' "$pub")
+      lock="${pub%.*}.edition.lock.json"
+    fi
+    [ -f "$lock" ] || printf '{"version":1}\n' > "$lock"
+    mkdir -p "$out/pdf" "$out/epub"
+    [ "$out" = build ] || printf '{"version":1,"publication":"%s"}\n' "$pub" > "$out/edition.json"
+    printf '%%PDF-1.4\ndeterministic %s\n' "$out" > "$out/pdf/book.pdf"
+    printf 'EPUB-deterministic\n' > "$out/epub/book.epub"
     printf '{"diagnostics":[]}\n'
     ;;
   preflight)
@@ -145,4 +161,31 @@ rm "$BOOK_FIX/fail-preflight"
 "$RUNNER" --input "$BOOK_FIX" --output "$OUT_PASS" --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini"
 grep -q '"publishable": true' "$OUT_PASS/report.json"
 
-printf 'PASS: root_adr0677_i1_outputs, root_adr0677_i2_inputs, root_adr0677_a1_handoff\n'
+# 4. root_adr0848_i4_lock, root_adr0848_a1_editions: a publication with output is
+# read with its own lock, and its outputs are taken from its folder
+BOOK_ED="$TMP_ROOT/book-editions"
+make_book "$BOOK_ED"
+mkdir -p "$BOOK_ED/editions" "$BOOK_ED/build/editions/stale/pdf"
+printf '{"version":1,"publication":"editions/stale.toml"}\n' > "$BOOK_ED/build/editions/stale/edition.json"
+printf 'version = 1\noutput = "bunko"\n' > "$BOOK_ED/editions/bunko.toml"
+printf '{"version":1}\n' > "$BOOK_ED/editions/publication.lock.json"
+if "$RUNNER" --input "$BOOK_ED" --output "$TMP_ROOT/out-ed-lock" --publication editions/bunko.toml --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini" 2> "$TMP_ROOT/ed-lock.log"; then
+  printf 'FAIL: the lock of another publication was accepted for an edition\n' >&2
+  exit 1
+fi
+grep -q 'missing editions/bunko.edition.lock.json' "$TMP_ROOT/ed-lock.log"
+rm "$BOOK_ED/editions/publication.lock.json"
+printf '{"version":1}\n' > "$BOOK_ED/editions/bunko.edition.lock.json"
+"$RUNNER" --input "$BOOK_ED" --output "$TMP_ROOT/out-ed" --publication editions/bunko.toml --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini"
+grep -q 'build/editions/bunko$' "$TMP_ROOT/out-ed/pdf/book.pdf"
+[ -f "$TMP_ROOT/out-ed/epub/book.epub" ] || { printf 'FAIL: the EPUB of the edition is missing\n' >&2; exit 1; }
+grep -q '"publishable": true' "$TMP_ROOT/out-ed/report.json"
+"$RUNNER" --input "$BOOK_ED" --output "$TMP_ROOT/out-book" --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini"
+grep -q 'deterministic build$' "$TMP_ROOT/out-book/pdf/book.pdf"
+rm "$BOOK_ED/editions/bunko.edition.lock.json" "$BOOK_ED/build/editions/stale/edition.json"
+if "$RUNNER" --input "$BOOK_ED" --output "$TMP_ROOT/out-ed-none" --publication editions/bunko.toml --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini" 2>/dev/null; then
+  printf 'FAIL: an edition without a lock was accepted\n' >&2
+  exit 1
+fi
+
+printf 'PASS: root_adr0677_i1_outputs, root_adr0677_i2_inputs, root_adr0677_a1_handoff, root_adr0848_i4_lock, root_adr0848_a1_editions\n'

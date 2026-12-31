@@ -119,25 +119,29 @@ parseRequest version = J.withObject "file move" $ \o -> do
 movePair :: J.Object -> J.Parser (FilePath, FilePath)
 movePair o = (,) <$> (o J..: "oldUri" >>= parseUri) <*> (o J..: "newUri" >>= parseUri)
 
-planFileMove :: F.Encoding -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
+planFileMove :: F.Encoding -> [(FilePath, FilePath)] -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
 planFileMove = planFileMoveVersion MoveV1
 
-planFileMoveVersion :: MoveVersion -> F.Encoding -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
-planFileMoveVersion version encoding registration params = fmap (first issueJson) $
+{- | The plan of a move. @chosen@ are the files that the publications in use
+read as manifest.toml and as style.toml, each with that name; they are
+rewritten as those of the projects are (root ADR 0848).
+-}
+planFileMoveVersion :: MoveVersion -> F.Encoding -> [(FilePath, FilePath)] -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
+planFileMoveVersion version encoding chosen registration params = fmap (first issueJson) $
   case J.parseEither (parseRequest version) params of
     Left e -> pure (Left (problem root e))
     Right r
       | Just (workspace r) /= registration -> pure (Left (problem (workspace r) "workspace was not registered at initialize"))
-      | otherwise -> planRegistered encoding r
+      | otherwise -> planRegistered encoding chosen r
   where
     root = fromMaybe "/" registration
 
-planRegistered :: F.Encoding -> Request -> IO (Result J.Value)
-planRegistered enc req = do
+planRegistered :: F.Encoding -> [(FilePath, FilePath)] -> Request -> IO (Result J.Value)
+planRegistered enc chosen req = do
   readRoot <- readWorkspace (excluded req) (workspace req)
   case readRoot of
     Left e -> pure (Left e)
-    Right dirs -> planIndexed enc id dirs req dirs
+    Right dirs -> planIndexed enc id chosen dirs req dirs
 
 readWorkspace :: (FilePath -> Bool) -> FilePath -> IO (Result DirectoryIndex)
 readWorkspace skip root = attempt root $ do
@@ -149,15 +153,17 @@ readWorkspace skip root = attempt root $ do
 where the response names it; @shown@ is the index of the disk as it is now,
 which the snapshot reports.
 -}
-planIndexed :: F.Encoding -> (FilePath -> FilePath) -> DirectoryIndex -> Request -> DirectoryIndex -> IO (Result J.Value)
-planIndexed enc locate shown req dirs = case checkInventory req dirs of
+planIndexed :: F.Encoding -> (FilePath -> FilePath) -> [(FilePath, FilePath)] -> DirectoryIndex -> Request -> DirectoryIndex -> IO (Result J.Value)
+planIndexed enc locate used shown req dirs = case checkInventory req dirs of
   Left e -> pure (Left e)
   Right files -> do
-    snapshots <- readDocuments locate req files
+    snapshots <- readDocuments locate (map snd chosen) req files
     -- the syntax of the sources of each project; without a delimiter when its plugins cannot be read (root ADR 0785)
     syntaxes <- forM (map projectPath (projects req)) $ \root ->
       (root,) . fromRight noDelimiters <$> manifestSyntax (diskFiles (locate root)) (locate root)
-    pure (snapshots >>= buildPlan enc locate shown (Map.fromList syntaxes) req files)
+    pure (snapshots >>= buildPlan enc locate chosen shown (Map.fromList syntaxes) req files)
+  where
+    chosen = [c | c@(_, p) <- used, isJust (owner (map projectPath (projects req)) p)]
 
 -- Index physical directories without following symbolic links, including
 -- conventional build directory names that can contain source documents.
@@ -281,10 +287,10 @@ owner roots p = find (`within` p) roots
 extension :: FilePath -> String
 extension = map toLower . takeExtension
 
-readDocuments :: (FilePath -> FilePath) -> Request -> Map.Map FilePath EntryKind -> IO (Result [Document])
-readDocuments locate req files = do
+readDocuments :: (FilePath -> FilePath) -> [FilePath] -> Request -> Map.Map FilePath EntryKind -> IO (Result [Document])
+readDocuments locate chosen req files = do
   let plots = [p | Project _ (Just p) <- projects req]
-      projectFiles = [projectPath p </> name | p <- projects req, name <- ["manifest.toml", "style.toml"], Map.member (projectPath p </> name) files]
+      projectFiles = [projectPath p </> name | p <- projects req, name <- ["manifest.toml", "style.toml"], Map.member (projectPath p </> name) files] <> [p | p <- chosen, Map.member p files]
       sheets = [p | Sheet p _ <- wikiSheets req]
       sources = [p | (p, k) <- Map.toList files, k /= Directory, moveVersion req == MoveV1 || k == File, not (excluded req p), extension p `elem` [".gm", ".emet"]]
       markdown
@@ -309,8 +315,8 @@ readDocuments locate req files = do
                 contents <- BS.readFile (locate path)
                 pure (first (problem path . show) (Document path <$> TE.decodeUtf8' contents <*> pure Nothing))
 
-buildPlan :: F.Encoding -> (FilePath -> FilePath) -> DirectoryIndex -> Map.Map FilePath ParserOptions -> Request -> Map.Map FilePath EntryKind -> [Document] -> Result J.Value
-buildPlan enc locate shown syntaxes req files docs = do
+buildPlan :: F.Encoding -> (FilePath -> FilePath) -> [(FilePath, FilePath)] -> DirectoryIndex -> Map.Map FilePath ParserOptions -> Request -> Map.Map FilePath EntryKind -> [Document] -> Result J.Value
+buildPlan enc locate chosen shown syntaxes req files docs = do
   (chapterEdits, summary) <- chapterPlan req files docs
   editGroups <- foldM (collect chapterEdits) Map.empty docs
   pure
@@ -334,8 +340,8 @@ buildPlan enc locate shown syntaxes req files docs = do
           src = docText doc
           existingOwner = owner roots path
           relativeWiki = makeRelative workspaceRoot path
-          isManifest = path `elem` [p </> "manifest.toml" | p <- roots]
-          isStyle = path `elem` [p </> "style.toml" | p <- roots]
+          isManifest = path `elem` [p </> "manifest.toml" | p <- roots] <> [p | ("manifest.toml", p) <- chosen]
+          isStyle = path `elem` [p </> "style.toml" | p <- roots] <> [p | ("style.toml", p) <- chosen]
           structural = Map.findWithDefault [] path chapterEdits
           rewrite = rewriteRef path existingOwner
           planner
@@ -506,13 +512,13 @@ disk (root ADR 0426). The request names the state after the moves; the
 disk index and the request are mapped back to the state before them, then
 planned as 'planFileMove' plans one move, with the composite mapping.
 -}
-planMovedReferences :: F.Encoding -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
-planMovedReferences encoding registration params = fmap (first issueJson) $
+planMovedReferences :: F.Encoding -> [(FilePath, FilePath)] -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
+planMovedReferences encoding chosen registration params = fmap (first issueJson) $
   case J.parseEither parseMovedRequest params of
     Left e -> pure (Left (problem root e))
     Right r
       | Just (workspace r) /= registration -> pure (Left (problem (workspace r) "workspace was not registered at initialize"))
-      | otherwise -> planMoved encoding r
+      | otherwise -> planMoved encoding chosen r
   where
     root = fromMaybe "/" registration
 
@@ -527,8 +533,8 @@ parseMovedRequest = J.withObject "moved references" $ \o -> do
     <*> (o J..: "wikiSheets" >>= traverse parseSheet)
     <*> (o J..: "documents" >>= traverse parseDocument)
 
-planMoved :: F.Encoding -> Request -> IO (Result J.Value)
-planMoved enc after = do
+planMoved :: F.Encoding -> [(FilePath, FilePath)] -> Request -> IO (Result J.Value)
+planMoved enc chosen after = do
   readRoot <- readWorkspace (const False) root
   case readRoot >>= \dirs -> dirs <$ checkMoved after dirs of
     Left e -> pure (Left e)
@@ -542,7 +548,7 @@ planMoved enc after = do
                 documents = [d {docPath = back (docPath d)} | d <- documents after]
               }
           forward = through pairs
-      first (relocateIssue forward) <$> planIndexed enc forward dirs before (unmoveIndex root pairs dirs)
+      first (relocateIssue forward) <$> planIndexed enc forward chosen dirs before (unmoveIndex root pairs dirs)
   where
     root = workspace after
 

@@ -147,6 +147,8 @@ noticeCodes =
       "G03100", -- a zero indent of caption or sidenote (golem-driver ADR 0043)
       "G03120", -- no paragraph-separator in [source] (docs/adr/0193)
       "G03134", -- golem new kept an existing .gitignore (docs/adr/0273)
+      "G03440", -- the sheets of an edition are not those of manifest.toml (root ADR 0848)
+      "G03441", -- adjustments by hand in a sheet that an edition shares (root ADR 0848)
       "G04007", -- @number equal to the automatic number
       "G04008", -- page breaks at the very end of the book
       "G04009", -- @blank-line at the very end of the book (docs/adr ADR 0046)

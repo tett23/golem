@@ -145,9 +145,10 @@ import Golem.Driver.Unconverted (draftName, isUnconverted, remainingFile, remain
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Eval.File.Block (collapseBlankLines)
-import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides)
+import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides, usageOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
+import Golem.Evaluate.Edition (Edition (..), adjustmentCode, buildDirOf, chapterPaths, decodeEdition, editionFile, editionNotices, encodeEdition)
 import Golem.Evaluate.Lint (checkNotices)
 import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver (..))
 import Golem.Html
@@ -174,6 +175,7 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
+import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
@@ -497,11 +499,13 @@ data BuildOptions = BuildOptions
     -- | what is done with .golem/kept-pdf (root ADR 0800); golem build keeps the PDFs it writes
     optKeptPdfs :: !KeptPdfs,
     -- | the commit of the source of this golem, for kept.json (root ADR 0800)
-    optGolemCommit :: !(Maybe Text)
+    optGolemCommit :: !(Maybe Text),
+    -- | the edition of --publication, whose outputs have folders of their own (root ADR 0848)
+    optEdition :: !(Maybe Edition)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty NoKeptPdfs Nothing
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty NoKeptPdfs Nothing Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -621,8 +625,8 @@ cleanFinderInfo _ _ = pure ()
 #endif
 
 build :: BuildOptions -> IO BuildResult
-build opts | Just request <- optGalley opts = withOutputLock (optRoot opts) (buildGalley request opts)
-build opts = withOutputLock (optRoot opts) . observeSpan (optTimings opts) PhaseBuild [] $ do
+build opts | Just request <- optGalley opts = withOutputLock (optRoot opts) (claimed opts (buildGalley request opts))
+build opts = withOutputLock (optRoot opts) . claimed opts . observeSpan (optTimings opts) PhaseBuild [] $ do
   -- the files are remembered as they are read, for kept.json (root ADR 0800)
   (files, readFiles) <-
     if optKeptPdfs opts == KeepPdfs && not (optCheckOnly opts)
@@ -631,11 +635,56 @@ build opts = withOutputLock (optRoot opts) . observeSpan (optTimings opts) Phase
   (result, selectedTargets) <- buildLocked opts {optFiles = files}
   settleKeptPdfs opts readFiles selectedTargets result
 
+{- | A build of an edition, whose folder takes the name of its publication
+file first: a folder that another publication file has written is refused
+before anything is set (root ADR 0848).
+-}
+claimed :: BuildOptions -> IO BuildResult -> IO BuildResult
+claimed opts run = case optEdition opts of
+  Just edition
+    | not (optCheckOnly opts) ->
+        editionConflict (optRoot opts) edition >>= \case
+          Just refused -> pure refused
+          Nothing -> do
+            unsafe <- unsafeFolders (optRoot opts) [buildDirOf (Just (edName edition)) </> "pdf"]
+            -- the build reports a folder it cannot write to
+            when (null unsafe) (recordEdition (optRoot opts) edition)
+            run
+  _ -> run
+
+-- | The result of a build of an edition whose folder has the outputs of another publication file.
+editionConflict :: FilePath -> Edition -> IO (Maybe BuildResult)
+editionConflict root edition = do
+  let file = editionFile (edName edition)
+      folder = T.pack (buildDirOf (Just (edName edition)))
+      ours = edPublication edition
+      refused why =
+        Just (BuildResult [diagnostic "G03443" Error (mkSpan (FileId 0) 0 0) (why <> "。output を別の名前にするか、出版プロファイルの名前を変えたのなら " <> folder <> " を消します")] (Map.singleton (FileId 0) (SourceInfo ours (mkLineIndex ""))) [])
+  exists <- doesFileExist (root </> file)
+  if not exists
+    then pure Nothing
+    else do
+      bytes <- try (BS.readFile (root </> file)) :: IO (Either IOException BS.ByteString)
+      pure $ case either (const Nothing) decodeEdition bytes of
+        Just theirs
+          | theirs == ours -> Nothing
+          | otherwise -> refused ("二つの出版プロファイルが同じ output " <> pdfOutputNameText (edName edition) <> " を持ちます: " <> T.pack theirs <> "、" <> T.pack ours)
+        Nothing -> refused (T.pack file <> " を読めないので、どの出版プロファイルの出力か分かりません: " <> T.pack ours)
+
+-- | Write edition.json, unless it is there already.
+recordEdition :: FilePath -> Edition -> IO ()
+recordEdition root edition = do
+  let file = root </> editionFile (edName edition)
+  exists <- doesFileExist file
+  unless exists $ do
+    createDirectoryIfMissing True (takeDirectory file)
+    BL.writeFile file (encodeEdition (edPublication edition))
+
 -- | 'build' under the lock, with the targets it selected.
 buildLocked :: BuildOptions -> IO (BuildResult, Maybe [Target])
 buildLocked opts = do
   let forced = not (Set.null (optForcePrint opts) || optCheckOnly opts)
-  when forced (cleanForced (optRoot opts))
+  when forced (cleanForced (optRoot opts) (editionNameOf opts))
   (result, _, _, selectedTargets) <- buildCoreIn Nothing False opts
   let failedNamed name = any (\d -> isError d && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))) (brDiagnostics result)
       cleaned target = case target of
@@ -643,7 +692,7 @@ buildLocked opts = do
         _ -> True
       selectedDirs = maybe [] (map (outputDirOf opts) . filter cleaned) selectedTargets
   unless (optCheckOnly opts || selectedTargets == Just []) $
-    cleanFinderInfo (optRoot opts) ("." : "build" : selectedDirs)
+    cleanFinderInfo (optRoot opts) ("." : nub ["build", buildDirOf (editionNameOf opts)] <> selectedDirs)
   -- the PDF for print and the PDF for the screen of an earlier build (docs/adr/0326, root ADR 0431)
   let staleCandidates = fromMaybe allTargets selectedTargets
       staleEmbedding = any embeddingFailure (brDiagnostics result)
@@ -675,7 +724,7 @@ buildLocked opts = do
   -- a PDF of --force-print is there only when every error left is passed (root ADR 0798)
   (,selectedTargets)
     <$> if forced && hasErrors buildFindings
-      then cleanForced (optRoot opts) >> pure result {brWritten = []}
+      then cleanForced (optRoot opts) (editionNameOf opts) >> pure result {brWritten = []}
       else pure result
 
 {- | Keep the PDFs for print and the named PDFs that a build wrote, and tell
@@ -692,11 +741,11 @@ settleKeptPdfs opts readFiles selectedTargets result
         case writtenOf t of
           [] -> told t <$> readShownKept (optRoot opts) (optFiles opts) output
           names
-            | optKeptPdfs opts == KeepPdfs && targetOutputDir t == outputDirOf opts t ->
+            | optKeptPdfs opts == KeepPdfs && targetOutputDir (editionNameOf opts) t == outputDirOf opts t ->
                 observeSpan (optTimings opts) PhasePdfKeep [TTargetPdf | t == TargetPdf] $ do
                   inputs <- readFiles
                   maybe [] (\why -> [forOutput t (diagnostic "G08158" Warning at ("PDF の控えを残せません: " <> why))])
-                    <$> keepPdf (optRoot opts) (KeptSource output (targetName t) now [optRoot opts </> targetOutputDir t </> name | name <- names] inputs)
+                    <$> keepPdf (optRoot opts) (KeptSource output (targetName t) now [optRoot opts </> outputDirOf opts t </> name | name <- names] inputs)
             | otherwise -> pure []
       pure $ case concat reports of
         [] -> result
@@ -704,9 +753,11 @@ settleKeptPdfs opts readFiles selectedTargets result
   where
     requested = fromMaybe (fromMaybe allTargets selectedTargets) (optTargets opts)
     keptOutput = \case
-      TargetPdf -> Just "pdf"
-      TargetNamedPdf name -> Just ("pdf-outputs/" <> T.unpack (pdfOutputNameText name))
+      TargetPdf -> Just (ofEdition "pdf")
+      TargetNamedPdf name -> Just (ofEdition ("pdf-outputs/" <> T.unpack (pdfOutputNameText name)))
       _ -> Nothing
+    -- each edition has its own (root ADR 0848)
+    ofEdition output = maybe output (\name -> "editions/" <> T.unpack (pdfOutputNameText name) <> "/" <> output) (editionNameOf opts)
     -- written under the root, or named from the stage of a build with font approval
     writtenOf t =
       let dirs = map FilePath.normalise [outputDirOf opts t, optRoot opts </> outputDirOf opts t]
@@ -733,20 +784,23 @@ tellOfKeptPdfs opts result = withOutputLock (optRoot opts) (settleKeptPdfs opts 
 not left by a build that fails (root ADR 0798). A symbolic link on the way
 is not followed; the build reports it.
 -}
-cleanForced :: FilePath -> IO ()
-cleanForced root = do
-  unsafe <- unsafeFolders root [forcedDir]
-  when (null unsafe) (cleanDir (root </> forcedDir))
+cleanForced :: FilePath -> Maybe EditionName -> IO ()
+cleanForced root edition = do
+  unsafe <- unsafeFolders root [forcedDir edition]
+  when (null unsafe) (cleanDir (root </> forcedDir edition))
 
 -- | The output folder of the PDF for print with --force-print (root ADR 0798).
-forcedDir :: FilePath
-forcedDir = "build/pdf-forced"
+forcedDir :: Maybe EditionName -> FilePath
+forcedDir edition = buildDirOf edition </> "pdf-forced"
 
 {- | 'cleanForced' for a build with --force-print that does not start, as a
 publication does not resolve (root ADR 0798).
 -}
-discardForcedPrint :: FilePath -> IO ()
-discardForcedPrint root = withOutputLock root (cleanForced root)
+discardForcedPrint :: FilePath -> Maybe Edition -> IO ()
+discardForcedPrint root edition = withOutputLock root $ do
+  -- the outputs of another publication file stay
+  conflict <- maybe (pure Nothing) (editionConflict root) edition
+  when (isNothing conflict) (cleanForced root (edName <$> edition))
 
 {- | The diagnostics of the build of the PDF for print, set and kept in
 memory: nothing under the root is written or removed, and the output
@@ -774,7 +828,8 @@ after preparation, then calls the prepared publication action.
 buildWithFontApprovalAndPublish :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
 buildWithFontApprovalAndPublish stage reply preparePublish opts = do
   readFiles <- newIORef (pure [])
-  let run = approvedBuild readFiles stage reply preparePublish opts
+  conflict <- maybe (pure Nothing) (editionConflict (optRoot opts)) (optEdition opts)
+  let run = maybe (approvedBuild readFiles stage reply preparePublish opts) pure conflict
   if isJust (optGalley opts)
     then run
     else observeSpan (optTimings opts) PhaseBuild [] $ do
@@ -808,6 +863,7 @@ approvedBuild readFiles stage reply preparePublish opts = do
             unless (null entries && not symlink) (ioError (userError "作業先が変更されました"))
             createDirectory outputDirectory
             writeIORef owned True
+            forM_ (optEdition opts) (recordEdition canonical)
           discard = do
             created <- readIORef owned
             when created (cleanDir outputDirectory)
@@ -817,7 +873,9 @@ approvedBuild readFiles stage reply preparePublish opts = do
               Just req -> buildGalleyWithApproval (Just approval) req opts {optFiles = files}
               Nothing -> (\(r, _, _, _) -> r) <$> buildCoreIn (Just approval) False opts {optFiles = files}
             let slashes = map (\c -> if c == '\\' then '/' else c)
-                staged = result {brWritten = map (slashes . makeRelative canonical) (brWritten result)}
+                -- edition.json goes with the outputs of an edition (root ADR 0848)
+                record = [editionFile (edName edition) | not (null (brWritten result)), Just edition <- [optEdition opts]]
+                staged = result {brWritten = record <> map (slashes . makeRelative canonical) (brWritten result)}
                 stop ds = do
                   discard
                   pure result {brDiagnostics = nub (brDiagnostics result <> ds), brWritten = []}
@@ -867,21 +925,25 @@ unwrittenTargetDiagnostics dirOf at root targets written reported
   where
     isUnder dir path = addTrailingPathSeparator (FilePath.normalise dir) `isPrefixOf` FilePath.normalise path
 
-targetOutputDir :: Target -> FilePath
-targetOutputDir = \case
-  TargetHtml -> "build/html"
-  TargetEpub -> "build/epub"
-  TargetText -> "build/text"
-  TargetMarkdown -> "build/markdown"
-  TargetPdf -> "build/pdf"
-  TargetPdfScreen -> "build/pdf-screen"
-  TargetNamedPdf name -> "build/pdf-outputs" </> T.unpack (pdfOutputNameText name)
+targetOutputDir :: Maybe EditionName -> Target -> FilePath
+targetOutputDir edition target =
+  buildDirOf edition </> case target of
+    TargetHtml -> "html"
+    TargetEpub -> "epub"
+    TargetText -> "text"
+    TargetMarkdown -> "markdown"
+    TargetPdf -> "pdf"
+    TargetPdfScreen -> "pdf-screen"
+    TargetNamedPdf name -> "pdf-outputs" </> T.unpack (pdfOutputNameText name)
+
+editionNameOf :: BuildOptions -> Maybe EditionName
+editionNameOf = fmap edName . optEdition
 
 -- | The output folder of a target in a build: --force-print leaves build/pdf as it is (root ADR 0798).
 outputDirOf :: BuildOptions -> Target -> FilePath
 outputDirOf opts = \case
-  TargetPdf | not (Set.null (optForcePrint opts)) -> forcedDir
-  t -> targetOutputDir t
+  TargetPdf | not (Set.null (optForcePrint opts)) -> forcedDir (editionNameOf opts)
+  t -> targetOutputDir (editionNameOf opts) t
 
 -- | The selected PDF and the view used to check it, with a verified named format.
 type InMemoryPdf = (BS.ByteString, View, Maybe Text)
@@ -1155,6 +1217,7 @@ buildCoreIn approval inMemory opts0 = do
               <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
               <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
               <> maybe [] (unnamedPageDiagnostics targets) (evBook e)
+              <> editionDiagnostics opts0 e
       unless (optCheckOnly opts || inMemory || isJust approval) $
         forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t ->
           unless (any isConcealedSource (Map.elems infos)) $ do
@@ -1245,6 +1308,10 @@ buildCoreIn approval inMemory opts0 = do
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
     finishWith silenced silencedInfo =
       finishDiagnostics (optProfile opts0) (if optNoNotices opts0 then Nothing else Just silenced) silencedInfo (optVerbose opts0)
+
+-- | What the book of an edition and that of manifest.toml have apart (root ADR 0848).
+editionDiagnostics :: BuildOptions -> Evaluated -> [Diagnostic]
+editionDiagnostics opts e = foldMap (\edition -> editionNotices (Map.map (usageOverrides . erUsage) (evResults e)) edition (evProject e)) (optEdition opts)
 
 -- | The sources of the diagnostics; style.toml is one when it exists (golem-project ADR 0004, G07002).
 diagnosticSources :: Bool -> Evaluated -> Map FileId SourceInfo
@@ -1638,11 +1705,13 @@ data PreflightOptions = PreflightOptions
     -- | --publication: the files of the project with the resolved style.toml (root ADR 0664)
     poFiles :: Files -> Files,
     -- | --force-print: as optForcePrint (root ADR 0798)
-    poForcePrint :: !(Set.Set ForceCode)
+    poForcePrint :: !(Set.Set ForceCode),
+    -- | --publication: as optEdition (root ADR 0848)
+    poEdition :: !(Maybe Edition)
   }
 
 defaultPreflightOptions :: FilePath -> PreflightOptions
-defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing id Set.empty
+defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing id Set.empty Nothing
 
 data PreflightResult = PreflightResult
   { prDiagnostics :: ![Diagnostic],
@@ -1687,7 +1756,7 @@ preflight po = do
       let redlinesOn = ruRedlines rules /= LevelOff
       redlinesBefore <- if redlinesOn then readRedlines (poRoot po) else pure []
       manuscripts <- readTargets (poRoot po) (ticketTargets redlinesBefore)
-      let opts = (defaultOptions (poRoot po)) {optFiles = poFiles po (diskFiles (poRoot po)), optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po, optForcePrint = poForcePrint po}
+      let opts = (defaultOptions (poRoot po)) {optFiles = poFiles po (diskFiles (poRoot po)), optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po, optForcePrint = poForcePrint po, optEdition = poEdition po}
       (r, pdf, pageBleedInput, _) <- buildCore Nothing True opts
       -- the files of the fonts embedded, for G09112 (root ADR 0676)
       embeddedFonts <- case pdf of
@@ -1704,9 +1773,24 @@ preflight po = do
                   <> [("bleed-size", "版面設定を読み取れませんでした") | isNothing bleed, ruBleedSize rules /= LevelOff]
               )
       redlinesAfter <- if redlinesOn then readRedlines (poRoot po) else pure []
-      let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter)
-          tagged = maybe (diagnostics <> redlineDs) (\name -> map (forNamedPdf name) (diagnostics <> redlineDs)) (poTarget po)
+      counted <- countedRedlines (optFiles opts) (poEdition po) sources
+      let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (filter counted (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter))
+          reported = filter ((/= DiagnosticCode adjustmentCode) . diagCode) diagnostics <> redlineDs
+          tagged = maybe reported (\name -> map (forNamedPdf name) reported) (poTarget po)
       pure (PreflightResult (sortDiagnostics (map plainRanges tagged)) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+
+{- | Whether a redline is one of the book: with a manifest of its own, an
+edition has those of the sheets of that manifest and of the files they read,
+and those that name no manuscript (root ADR 0848).
+-}
+countedRedlines :: Files -> Maybe Edition -> Map FileId SourceInfo -> IO (Finding -> Bool)
+countedRedlines files edition sources
+  | isNothing (edManifest =<< edition) = pure (const True)
+  | otherwise = do
+      read' <- try (filesRead files "manifest.toml") :: IO (Either IOException BS.ByteString)
+      let manifest = either (const Nothing) (either (const Nothing) Just . PM.parseManifest (FileId 0) . TE.decodeUtf8Lenient) read'
+          book = Set.fromList (map siPath (Map.elems sources) <> maybe [] chapterPaths manifest)
+      pure (\f -> fiPath f == T.pack (fiTicket f) || Set.member (T.unpack (fiPath f)) book)
 
 -- | A font of style.toml with its bytes, or nothing when it cannot be read (root ADR 0676).
 readFontFile :: FilePath -> T.Text -> IO (T.Text, Maybe BS.ByteString)
@@ -2002,7 +2086,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
         r@(written, ds, pdf) <- act
         if any isUnconverted (evDiagnostics e) && not (null written)
           then do
-            let path = root </> targetOutputDir t </> remainingFile
+            let path = root </> outputDirOf opts t </> remainingFile
             hasStyle <- isPresent (optFiles opts) "style.toml"
             writeUtf8File path (remainingText (diagnosticSources hasStyle e) (evDiagnostics e))
             pure (written <> [path], ds, pdf)
@@ -2066,14 +2150,14 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
               then do
                 (written, writeDiags, pdf) <- writeSite hcfg ft (booked hcfg) site
                 pure (written, ds <> writeDiags, pdf)
-              else cleanDir (root </> targetOutputDir t) >> pure ([], ds, Nothing)
+              else cleanDir (root </> outputDirOf opts t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
-        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (listRemaining TargetHtml (web TargetHtml (writeHtmlTarget root (optFiles opts))))
+        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (listRemaining TargetHtml (web TargetHtml (writeHtmlTarget root opts)))
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
-        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft webBase)
+        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root opts e bib ft webBase)
         TargetMarkdown
           | null webDiags && not picturesStop -> listRemaining TargetMarkdown (writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook))
-          | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
+          | otherwise -> cleanDir (root </> outputDirOf opts TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
         TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
         TargetPdfScreen
@@ -2405,9 +2489,10 @@ readWebImages opts book = do
   pure book {bookImages = Map.union existing (Map.fromList (concat images))}
 
 -- | Writes the HTML site to build/html: its pages, its CSS, its index and its images, in the HTML syntax (root ADR 0432).
-writeHtmlTarget :: FilePath -> Files -> HtmlConfig -> FileTable -> Book -> XhtmlSite -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
-writeHtmlTarget root files hcfg ft book site = do
-  let dir = root </> "build" </> "html"
+writeHtmlTarget :: FilePath -> BuildOptions -> HtmlConfig -> FileTable -> Book -> XhtmlSite -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writeHtmlTarget root opts hcfg ft book site = do
+  let dir = root </> outputDirOf opts TargetHtml
+      files = optFiles opts
   cleanDir dir
   forM_ (sitePages site) $ \(p, t) -> writeUtf8File (dir </> p) t
   writeUtf8File (dir </> "style.css") (siteCss site)
@@ -2495,7 +2580,7 @@ writeEpubTarget root opts e hcfg ft book site = do
   let project = evProject e
       manifest = projectManifest project
       style = evStyle e
-      dir = root </> "build" </> "epub"
+      dir = root </> outputDirOf opts TargetEpub
       out = dir </> draftName (evDiagnostics e) "book.epub"
       isbn = fromMaybe Nothing (tgEpub (manifestTargets manifest))
       cfg = epubConfig (manifestMetadata manifest) isbn (maybe False pageVertical (stPage style))
@@ -2539,7 +2624,7 @@ images of the HTML output at their paths there (root ADR 0606).
 writeMarkdownTarget :: FilePath -> BuildOptions -> Evaluated -> Map Text [EntryPart Inline] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeMarkdownTarget root opts e bib ft book = do
   let style = evStyle e
-      dir = root </> targetOutputDir TargetMarkdown
+      dir = root </> outputDirOf opts TargetMarkdown
       aliases = imageAliases book
       imagePath source = T.unpack (webOutput (Map.findWithDefault source source aliases))
       cfg = MarkdownConfig (mdLanguage (manifestMetadata (projectManifest (evProject e)))) (optProfile opts == Dev) (stTableCaption style == CaptionBelow) bib imagePath
@@ -2554,12 +2639,12 @@ writeMarkdownTarget root opts e bib ft book = do
   pure (map ((dir </>) . fst) pages <> copied, [], Nothing)
 
 -- | Writes the plain text of each variant to build/text; @dev@ for the profile dev.
-writeTextTarget :: FilePath -> Bool -> Evaluated -> Map Text [EntryPart Inline] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
-writeTextTarget root dev e bib ft book = do
+writeTextTarget :: FilePath -> BuildOptions -> Evaluated -> Map Text [EntryPart Inline] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writeTextTarget root opts e bib ft book = do
   let manifest = projectManifest (evProject e)
       style = evStyle e
       md = manifestMetadata manifest
-      dir = root </> "build" </> "text"
+      dir = root </> outputDirOf opts TargetText
       -- without [targets.text], both variants, as when variants is omitted (golem-cli ADR 0002)
       variants = case tgText (manifestTargets manifest) of
         [] -> [TextVertical, TextHorizontal]
@@ -2570,7 +2655,7 @@ writeTextTarget root dev e bib ft book = do
           TextVertical -> ("vertical", GT.Vertical)
           TextHorizontal -> ("horizontal", GT.Horizontal)
     -- each document with the indents of its style (docs/adr ADR 0014)
-    let pages = GT.renderText (mdLanguage md) (stNumbersVertical style) dev (textIndents . docStyles e) (textLists style) (stTableCaption style == CaptionBelow) bib (fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames)) gv ft book
+    let pages = GT.renderText (mdLanguage md) (stNumbersVertical style) (optProfile opts == Dev) (textIndents . docStyles e) (textLists style) (stTableCaption style == CaptionBelow) bib (fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames)) gv ft book
     forM pages $ \(p, t) -> do
       let path = dir </> sub </> draftName (evDiagnostics e) p
       writeUtf8File path t
@@ -2588,7 +2673,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
   let project = evProject e
       style = evStyle e
       dir = root </> outputDirOf opts TargetPdf
-      screenDir = root </> targetOutputDir TargetPdfScreen
+      screenDir = root </> outputDirOf opts TargetPdfScreen
       name = draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
       out = dir </> name
       screenOut = screenDir </> name
@@ -2778,13 +2863,14 @@ buildGalleyWithApproval approval request opts = do
           styleFid = evStyleFile e
           infos = diagnosticSources hasStyle e
           diagFid = if hasStyle then styleFid else projectManifestFile project
+          found = evDiagnostics e <> editionDiagnostics opts e
           manifestSpan = mkSpan (projectManifestFile project) 0 0
           stop ds = pure (BuildResult (finish ds) infos [])
           sources = [(T.pack (map (\c -> if c == '\\' then '/' else c) (sfPath sf)), fid) | (fid, sf) <- Map.toList (projectSources project)]
           refused (rid, why) = diagnostic "G07169" Error manifestSpan ("赤字 " <> rid <> " をゲラに載せられません: " <> why)
       case (evBook e, resolveGalley diagFid (evStyleText e)) of
-        (_, Left ds) -> stop (evDiagnostics e <> ds)
-        (Just book, Right galley) | not (hasErrors (evDiagnostics e)) -> do
+        (_, Left ds) -> stop (found <> ds)
+        (Just book, Right galley) | not (hasErrors found) -> do
           manuscripts <- Map.fromList . catMaybes <$> mapM (\(path, fid) -> fmap (\b -> (path, (fid, b))) . either (\(_ :: IOException) -> Nothing) Just <$> try (filesRead (optFiles opts) (T.unpack path))) sources
           -- the redlines to print and the inputs they come from
           chosen <- case request of
@@ -2810,7 +2896,7 @@ buildGalleyWithApproval approval request opts = do
                         [] -> Right (rights (map one ts), [("redlines:" <> T.pack p, b) | (p, EntryBytes b) <- entries])
                         stops -> Left (map refused stops)
           case chosen of
-            Left ds -> stop (evDiagnostics e <> ds)
+            Left ds -> stop (found <> ds)
             Right (tickets, more) -> do
               let area = galleyArea galley
                   styled = galleyStyle galley area (evStyle e)
@@ -2818,15 +2904,15 @@ buildGalleyWithApproval approval request opts = do
                   -- the inputs of the instance ID: those of the final layout, the resolved format and the redlines printed
                   inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book (evBibliography e)) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
                   input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) (evBibliography e)) {piMasters = Map.empty, piInputs = inputs}
-                  dir = maybe (optRoot opts) approvalStage approval </> galleyDir
+                  dir = maybe (optRoot opts) approvalStage approval </> galleyDir (editionNameOf opts)
                   out = dir </> draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
                   confirmApproval handshake pdfFonts =
                     confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] (map unnamedFontUse pdfFonts)
               r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
-                Left ds -> stop (evDiagnostics e <> ds)
+                Left ds -> stop (found <> ds)
                 Right ((output, notices, view, _, _), pdfFonts) -> do
-                  let baseDiags = evDiagnostics e <> notices
+                  let baseDiags = found <> notices
                   if hasErrors (finish baseDiags)
                     then stop baseDiags
                     else do
@@ -3015,7 +3101,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
     PreparedNamedPdf {npName = name, npSetting = setting, npOptions = opts, npEvaluated = e} = p
     project = evProject e
     ds = namedPdfReports p
-    dir = root </> targetOutputDir (TargetNamedPdf name)
+    dir = root </> outputDirOf opts (TargetNamedPdf name)
     filename = draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
 
 {- | Delays in milliseconds between retries when replacing a named PDF

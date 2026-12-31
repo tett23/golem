@@ -50,6 +50,7 @@ import Language.LSP.Test qualified as LT
 import MovedReferencesSpec (movedReferencesTests)
 import MultiRootSpec (multiRootTests)
 import PositionEnumSpec (positionEnumTests)
+import PublicationSpec (publicationTests)
 import PublishSpec (publishTests)
 import SemanticTokensSpec (semanticTokensTests)
 import SetRenameSpec (setRenameTests)
@@ -148,6 +149,7 @@ tests =
       fileMoveTests,
       movedReferencesTests,
       multiRootTests,
+      publicationTests,
       positionEnumTests,
       testCase "no codeDescription for a code outside docs/diagnostics/ (golem-cli ADR 0005)" $
         codeDescriptionUrl (DiagnosticCode "X001") @?= Nothing,

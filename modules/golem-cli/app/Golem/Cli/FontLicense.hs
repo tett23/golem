@@ -31,6 +31,7 @@ import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 import GHC.Foreign (withCString)
 import GHC.IO.Encoding (getFileSystemEncoding)
+import Golem.Evaluate.Edition (Edition (..))
 import Golem.Driver.Galley (galleyDir)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, createDirectoryIfMissing, listDirectory)
 import System.Exit (ExitCode (..))
@@ -49,10 +50,10 @@ data FontLicenseOptions = FontLicenseOptions
     ktavStateDirectory :: !(Maybe FilePath)
   }
 
--- | Whether manifest.toml, as the files of the project are read, asks for the check by ktav.
-fontCheckConfigured :: Files -> IO Bool
-fontCheckConfigured files =
-  filesResolve files "manifest.toml" >>= \case
+-- | Whether a manifest, as the files of the project are read, asks for the check by ktav.
+fontCheckConfigured :: Files -> FilePath -> IO Bool
+fontCheckConfigured files manifest =
+  filesResolve files manifest >>= \case
     Left _ -> pure False
     Right path -> do
       readResult <- Exception.try @Exception.IOException (filesRead files path)
@@ -103,8 +104,9 @@ buildWithKtav ktav opts =
 
     -- the plan of a galley names the PDF for print, which it leaves as it was (root ADR 0777)
     selectedOutputs targets
-      | isJust (optGalley opts) = [galleyDir]
-      | otherwise = map targetOutputDir targets
+      | isJust (optGalley opts) = [galleyDir edition]
+      | otherwise = map (targetOutputDir edition) targets
+    edition = edName <$> optEdition opts
 
 fontMessage :: PlannedFont -> Text -> Text
 fontMessage font why = pfTarget font <> " " <> T.pack (pfPath font) <> "（フェイス " <> T.pack (show (pfFace font)) <> "）: " <> why

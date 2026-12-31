@@ -1,6 +1,6 @@
 # ADR 0800: 書き出せた PDF を、次の失敗で失わないように `build` の外へ残す
 
-Status: superseded [{"part":"残すとき","by":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"],"kind":"supplement"}]
+Status: superseded [{"part":"残すとき","by":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"],"kind":"supplement"},{"part":"実装すること の 置く場所（エディションの控えの場所）","by":["docs/adr/0848-build-editions-from-shared-sheets.md"],"kind":"supplement"}]
 
 ## 文脈
 

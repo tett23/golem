@@ -1,11 +1,14 @@
 -- | The resolution of publication profiles (root ADR 0664).
 module PublicationSpec (tests) where
 
+import Control.Monad (forM_)
+import Data.ByteString qualified as BS
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Project.Manifest (readTomlTable)
 import Golem.Project.Publication
 import Test.Tasty
@@ -146,8 +149,29 @@ tests =
               "  },",
               "  \"version\": 1",
               "}"
-            ]
+            ],
+      testCase "root_adr0848_i4_lock: the lock of an edition is named after its publication file, and never publication.lock.json" $ do
+        let edition = selectedEdition =<< either (const Nothing) Just (parsePublication (profile "output = \"bunko\"\n"))
+        [lockFileNameOf p edition | p <- ["editions/bunko.toml", "editions/kdp.toml", "publication.toml"]]
+          @?= ["bunko.edition.lock.json", "kdp.edition.lock.json", "publication.edition.lock.json"]
+        lockFileNameOf "editions/bunko.toml" Nothing @?= "publication.lock.json",
+      testCase "root_adr0848_i2_i3_isolation: a manifest without output, a name that is not one, and a manifest.toml under the root are refused" $ do
+        resolvedManifest <$> resolve (profile "manifest = \"editions/b.toml\"\noutput = \"bunko\"\n") @?= Right (Just "editions/b.toml")
+        resolvedManifest <$> resolve (profile "manifest = \"./manifest.toml\"\noutput = \"bunko\"\n") @?= Right (Just "manifest.toml")
+        resolvedManifest <$> resolve (profile "output = \"bunko\"\n") @?= Right Nothing
+        refused "G03420" (profile "manifest = \"editions/b.toml\"\n")
+        forM_ ["con", "", "Bunko", "a/b"] $ \name -> refused "G03420" (profile ("output = \"" <> name <> "\"\n"))
+        forM_ ["editions/manifest.toml", "Editions/Manifest.TOML"] $ \path -> refused "G03420" (profile ("manifest = \"" <> path <> "\"\noutput = \"bunko\"\n")),
+      testCase "root_adr0848_i10_positions: a place in the style written with a key over it goes to the same key or value of its file" $ do
+        let file = "# 文庫\n[page]\nsize = \"A5\" # 判型\n\n[\"見出し\"]\n\"色\" = { \"濃さ\" = 7, list = [1, 22] }\n"
+        r <- either (assertFailure . show) pure (parsePublication (profile "trim = { width = \"105mm\", height = \"148mm\" }\n")) >>= either (assertFailure . show) pure . resolvePublication Map.empty (Just (table file))
+        rendered <- maybe (assertFailure "no style") (pure . renderStyle) (resolvedStyle r)
+        let offsetOf needle t = BS.length (TE.encodeUtf8 (fst (T.breakOn needle t)))
+        forM_ ["7", "22", "\"濃さ\""] $ \needle -> styleOrigin file rendered (offsetOf needle rendered) @?= offsetOf needle file
+        -- a key that the publication wrote is at the table around it
+        styleOrigin file rendered (offsetOf "\"105mm\"" rendered) @?= offsetOf "size" file
     ]
   where
+    profile keys = "version = 1\n[selection]\nbook = \"b\"\n[profiles.b]\nkind = \"book\"\n" <> keys
     subsets = foldr (\x acc -> acc <> map (x :) acc) [[]]
     lastMaybe xs = if null xs then Nothing else Just (last xs)

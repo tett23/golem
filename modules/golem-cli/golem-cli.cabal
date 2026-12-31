@@ -142,6 +142,7 @@ test-suite golem-cli-test
                     CoverSpec
                     DetailedTimingsSpec
                     DisplayMathSpec
+                    EditionsSpec
                     EmetCompileSpec
                     Golem.Cli.Cover.Config
                     FmtRubySpec

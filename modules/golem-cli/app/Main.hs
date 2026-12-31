@@ -27,7 +27,7 @@ import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
-import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult, runBuild)
+import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult)
 import Golem.Cli.Commit (golemCommit)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
@@ -46,16 +46,17 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
-import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf)
 import Golem.Driver.Unconverted (draftSummary)
 import Golem.Driver.Version (golemVersion)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
+import Golem.Evaluate.Edition (Edition (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFileIO)
 import Golem.Evaluate.Lint (lintProject)
+import Golem.Evaluate.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, preprocess)
 import Golem.Fmt qualified as Fmt
@@ -71,7 +72,7 @@ import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (describePluginError, loadPlugin, pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
-import Golem.Project.Files (Files, diskFiles)
+import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), PluginSource (..), parseManifest, pdfOutputName, pdfOutputNameText)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
@@ -101,13 +102,13 @@ data Command
   = New FilePath Language Bool Bool
   | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) ([FilePath], [()]) Bool (Set ForceCode)
   | Specimen Bool
-  | Check Profile CropMarks Bool Bool Format
+  | Check Profile CropMarks Bool Bool Format (Maybe FilePath)
   | Stats Integer Integer
   | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath) (Set ForceCode)
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
-  | Lint Profile Bool Bool Format
+  | Lint Profile Bool Bool Format (Maybe FilePath)
   | Fmt Bool [FilePath]
   | Cover FilePath CoverOutput
   | Migrate [T.Text] Bool Bool [FilePath]
@@ -314,7 +315,7 @@ commands =
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面で読む本の雛形を作る（既定は印刷用で、塗り足しと出力インテントを設定する）")) "プロジェクトを作る"
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> ((,) <$> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> many (flag' () (long "timings-detail" <> help "評価と組版の段ごとの時間と CPU 時間も --timings の JSON に書く（ビルドは遅くなる）"))) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）") <*> forcePrintOpt "紙面に影響しないエラーを通し、build/pdf-forced に PDF を書く（G07107、G07120、G08134。複数指定可）") "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
-        <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
+        <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> checkPublicationOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt <*> forcePrintOpt "build の --force-print と同じエラーを通して検査する") "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
@@ -326,7 +327,7 @@ commands =
               )
           )
           "プラグインを管理する"
-        <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
+        <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> checkPublicationOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
         <> cmd "migrate" migrateOptions "原稿の旧記法を今の記法に書き換える"
         <> cmd
@@ -544,15 +545,13 @@ run = \case
       Just why <- forceBuildRefusal forced tgs [("--galley", isGalley), ("--font-approval", approved), ("--check-font-licenses", checkFonts ktav), ("--snapshot-stdin", snapshot)] ->
         refuseOptions ("golem build: " <> why)
     | Just why <- snapshotRefusal snapshot noOutput sourceMap approved stage ktav -> refuseOptions ("golem build: " <> why)
-    | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | otherwise ->
         validateTimings timingsArgs >>= \case
           Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
           Right timings
-            | snapshot -> buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput
+            | snapshot -> buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput publication
             | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
             | otherwise -> withTimings profile timings $ \obs -> do
-                unless (Set.null forced) (discardForcedPrint ".")
                 let (isGalley, shown, file) = galley
                     base =
                       (buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose)
@@ -561,26 +560,35 @@ run = \case
                           optForcePrint = forced,
                           optGolemCommit = golemCommit
                         }
-                withPublication fmt publication (tellOfKeptPdfs base) $ \inputs -> do
-                  let options = base {optFiles = publicationFiles inputs (optFiles base)}
+                    discardForced = unless (Set.null forced) . discardForcedPrint "."
+                    -- the outputs of a book that is not known are left as they are (root ADR 0848)
+                    unresolved failed r = case failureEdition failed of
+                      Nothing -> pure r
+                      Just edition -> discardForced edition >> tellOfKeptPdfs base {optEdition = edition} r
+                withPublication fmt (FixInputs golemVersion) (optFiles base) publication unresolved $ \inputs -> do
+                  let options = ofPublication inputs base
+                  discardForced (optEdition options)
                   -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
                   -- and golem-driver refuses --force-print in a book that asks for that check (root ADR 0798)
-                  checked <- if approved || not (Set.null forced) then pure False else if checkFonts ktav then pure True else fontCheckConfigured (diskFiles ".")
+                  checked <- if approved || not (Set.null forced) then pure False else if checkFonts ktav then pure True else fontCheckConfigured (optFiles options) "manifest.toml"
                   case stage of
-                    Just dir -> runApprovedBuild dir fmt options {optKeptPdfs = TellKeptPdfs}
+                    Just dir -> runApprovedBuild dir fmt inputs options {optKeptPdfs = TellKeptPdfs}
                     Nothing -> do
-                      r <- if checked then buildWithKtav ktav options else build options
+                      r <- atChosen inputs <$> if checked then buildWithKtav ktav options else build options
                       code <- report fmt r
                       case fmt of
                         Human | not (Set.null forced) -> TIO.hPutStr stderr (forcedSummary r)
                         _ -> pure ()
                       pure code
   Specimen capabilities -> Specimen.run capabilities
-  Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
+  Check profile marks quiet verbose fmt publication -> do
+    let base = buildOptions "." CheckOnly profile marks quiet verbose
+    withPublication fmt WithoutLock (optFiles base) publication (const pure) $ \inputs ->
+      report fmt . atChosen inputs =<< build (ofPublication inputs base)
   Preflight rules target marks fmt publication forced
     | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt publication pure $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt forced
+    | otherwise -> withPublication fmt (FixInputs golemVersion) (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -590,9 +598,10 @@ run = \case
       Left (sources, ds) -> putHuman sources ds >> pure (ExitFailure 1)
       Right body -> printStats charsPerLine rows body >> pure ExitSuccess
   Inspect path mode -> inspect path mode
-  Lint profile quiet verbose fmt -> do
-    (infos, ds) <- lintProject profile quiet verbose "."
-    report fmt (BuildResult ds infos [])
+  Lint profile quiet verbose fmt publication ->
+    withPublication fmt WithoutLock (diskFiles ".") publication (const pure) $ \inputs -> do
+      (infos, ds) <- lintProject (publicationFiles inputs (diskFiles ".")) profile quiet verbose "."
+      report fmt (atChosen inputs (BuildResult ds infos []))
   Fmt check files -> formatFiles check files
   Migrate _ _ True _ -> listRules
   Migrate rules check False files -> migrateCommand putHuman rules check files
@@ -617,8 +626,8 @@ run = \case
   PdfReplace opts -> replaceCommand opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
-runApprovedBuild :: FilePath -> Format -> BuildOptions -> IO ExitCode
-runApprovedBuild stage format options = do
+runApprovedBuild :: FilePath -> Format -> PublicationInputs -> BuildOptions -> IO ExitCode
+runApprovedBuild stage format inputs options = do
   planId <- UUID.toText <$> UUID.nextRandom
   acknowledged <- newIORef False
   let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
@@ -631,7 +640,7 @@ runApprovedBuild stage format options = do
               Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
         writeIORef acknowledged accepted
         pure accepted
-  r <- buildWithFontApproval stage verify options
+  r <- atChosen inputs <$> buildWithFontApproval stage verify options
   accepted <- readIORef acknowledged
   code <- report format r
   case (accepted, code) of
@@ -666,9 +675,12 @@ encodeFont f =
 setSheet :: SheetTypesetter
 setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
   where
+    -- a client tells by it an answer of the edition chosen before (root ADR 0848)
+    publication = "publication" J..= saPublication ask
     request =
       SheetRequest
         { srRoot = saRoot ask,
+          srFiles = saFiles ask,
           srTexts = saTexts ask,
           srSheet = saSheet ask,
           srOutputDir = saOutputDir ask,
@@ -676,10 +688,11 @@ setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
           srApproved = Set.fromList (saApprovedFonts ask)
         }
     result = \case
-      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), "fonts" J..= map encodeFont fonts]
+      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), publication, "fonts" J..= map encodeFont fonts]
       SheetBuilt pdf layoutMap (physical, shown) pages placeKnown ->
         J.object
           [ "kind" J..= ("built" :: T.Text),
+            publication,
             "pdf" J..= pdf,
             "layoutMap" J..= layoutMap,
             "firstPage" J..= J.object ["physical" J..= physical, "shown" J..= shown],
@@ -884,18 +897,32 @@ report fmt r = do
 publicationOpt :: Parser (Maybe FilePath)
 publicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> help "出版プロファイルを指定し、固定した入力を照合する"))
 
+-- | --publication FILE of golem check and golem lint, which do not read the fixed inputs (root ADR 0848).
+checkPublicationOpt :: Parser (Maybe FilePath)
+checkPublicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> help "出版プロファイルを指定し、選んだマニフェストと体裁で検査する"))
+
 {- | The inputs of a publication file, or the project's own without one
-(root ADR 0664). A publication that does not resolve, or whose inputs
-differ from publication.lock.json, is reported and nothing is built; the
-third argument adds to that report.
+(root ADR 0664), its files read through @files@. A publication that does
+not resolve, or whose inputs differ from the fixed ones, is reported and
+nothing is built; @refused@ adds to that report.
 -}
-withPublication :: Format -> Maybe FilePath -> (BuildResult -> IO BuildResult) -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
-withPublication fmt publication refused k = case publication of
-  Nothing -> k (PublicationInputs id Nothing)
+withPublication :: Format -> LockUse -> Files -> Maybe FilePath -> (PublicationFailure -> BuildResult -> IO BuildResult) -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
+withPublication fmt lockUse files publication refused k = case publication of
+  Nothing -> k ownInputs
   Just file ->
-    loadPublication "." file >>= \case
-      Left (ds, sources) -> report fmt =<< refused (BuildResult ds sources [])
+    loadPublication lockUse files "." file >>= \case
+      Left failed -> report fmt =<< refused failed (BuildResult (failureDiagnostics failed) (failureSources failed) [])
       Right inputs -> k inputs
+
+-- | The options of a build of a publication.
+ofPublication :: PublicationInputs -> BuildOptions -> BuildOptions
+ofPublication inputs options = options {optFiles = publicationFiles inputs (optFiles options), optEdition = publicationEdition inputs}
+
+-- | A result with its places in the files that the publication chose (root ADR 0848).
+atChosen :: PublicationInputs -> BuildResult -> BuildResult
+atChosen inputs r =
+  let (sources, ds) = publicationSites inputs (brSources r, brDiagnostics r)
+   in r {brSources = sources, brDiagnostics = ds}
 
 refuseOptions :: T.Text -> IO ExitCode
 refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
@@ -903,9 +930,11 @@ refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> (Files -> Files) -> Maybe PdfOutputName -> CropMarks -> Format -> Set ForceCode -> IO ExitCode
-preflightRun rules files target marks fmt forced = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = files, poForcePrint = forced}
+preflightRun :: Maybe FilePath -> PublicationInputs -> Maybe PdfOutputName -> CropMarks -> Format -> Set ForceCode -> IO ExitCode
+preflightRun rules inputs target marks fmt forced = do
+  checked <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = publicationFiles inputs, poForcePrint = forced, poEdition = publicationEdition inputs}
+  let (sources, found) = publicationSites inputs (prSources checked, prDiagnostics checked)
+      r = checked {prSources = sources, prDiagnostics = found}
   let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
       formatSummary = case target of
         Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"
@@ -1110,31 +1139,36 @@ unsaved files; with --no-output its diagnostics alone (root ADR 0776). A
 book that asks for the check by ktav gets no PDF of a trial, which nothing
 checks.
 -}
-buildSnapshot :: Profile -> Maybe (FilePath, TimingsDetail) -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> Bool -> IO ExitCode
-buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput
+buildSnapshot :: Profile -> Maybe (FilePath, TimingsDetail) -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> Bool -> Maybe FilePath -> IO ExitCode
+buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput publication
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
       BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
         Right snap -> withTimings profile timings $ \obs -> do
-          let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-              files = snapshotFiles snap (optFiles base)
-              -- what it writes is not of the saved manuscripts, so it is not kept (root ADR 0800)
-              options = base {optFiles = files, optTimings = obs, optKeptPdfs = TellKeptPdfs, optGolemCommit = golemCommit}
-          -- the manifest of the disk or the unsaved one
-          checked <- if noOutput then pure False else (||) <$> fontCheckConfigured (optFiles base) <*> fontCheckConfigured files
-          r <-
-            if checked
-              then uncheckedTrial snap >>= tellOfKeptPdfs options
-              else (if noOutput then buildWithoutOutput else build) options
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
-          report fmt r {brDiagnostics = map revision (brDiagnostics r)}
+              revised r = r {brDiagnostics = map revision (brDiagnostics r)}
+              disk = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+              -- what it writes is not of the saved manuscripts, so it is not kept (root ADR 0800)
+              base = disk {optFiles = snapshotFiles snap (optFiles disk), optTimings = obs, optKeptPdfs = TellKeptPdfs, optGolemCommit = golemCommit}
+              unresolved failed r = case failureEdition failed of
+                Just edition | not noOutput -> revised <$> tellOfKeptPdfs base {optEdition = edition} r
+                _ -> pure (revised r)
+          withPublication fmt WithoutLock (optFiles base) publication unresolved $ \inputs -> do
+            let options = ofPublication inputs base
+            -- the manifest of the disk or the unsaved one
+            checked <- if noOutput then pure False else (||) <$> fontCheckConfigured (optFiles disk) (fromMaybe "manifest.toml" (edManifest =<< publicationEdition inputs)) <*> fontCheckConfigured (optFiles options) "manifest.toml"
+            r <-
+              if checked
+                then uncheckedTrial (optFiles options) >>= tellOfKeptPdfs options
+                else (if noOutput then buildWithoutOutput else build) options
+            report fmt (revised (atChosen inputs r))
   where
     refuse code why = TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure code)
-    uncheckedTrial snap = do
+    uncheckedTrial files = do
       let why = "フォントの使用を ktav で確かめる本では、試し組みの PDF を書けません。diagnostics だけを出すには --no-output を付けます"
-      text <- maybe "" TE.decodeUtf8Lenient <$> readSnapshotFile (Just snap) "." "manifest.toml"
+      text <- either (\(_ :: IOException) -> "") TE.decodeUtf8Lenient <$> try (filesRead files "manifest.toml")
       pure (BuildResult [diagnostic "G08126" Error (mkSpan (FileId 0) 0 0) why] (Map.singleton (FileId 0) (SourceInfo "manifest.toml" (mkLineIndex text))) [])
 
 {- | Why the options of a trial build are refused before standard input is

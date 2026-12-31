@@ -10,6 +10,9 @@ module Golem.Lsp.Workspace
     updateFile,
     closeFile,
     reloadWorkspace,
+    selectPublication,
+    rootWorkspace,
+    chosenPath,
     renameWorkspace,
     tablesToWatch,
     watchGlob,
@@ -31,6 +34,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
 import Data.ByteString qualified as BS
+import Data.Either (fromRight)
 import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -46,6 +50,7 @@ import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
 import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLooseWith, evaluateProjectWith, keepStyles, manifestSyntax, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
+import Golem.Evaluate.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
 import Golem.Parser (ParserOptions, noDelimiters, parseAstWith)
@@ -102,7 +107,15 @@ data Workspace = Workspace
     -- | the functions of .emet as the last evaluation that checked them had them (docs/adr/0170)
     wsLastFunctions :: !(Maybe EmbedProgram),
     -- | diagnostics of standalone .emet files outside the project (root ADR 0754)
-    wsLooseEmetDiags :: !(Map FilePath [Diagnostic])
+    wsLooseEmetDiags :: !(Map FilePath [Diagnostic]),
+    -- | the publication file that golem/setPublication chose, from the root (root ADR 0848)
+    wsPublication :: !(Maybe FilePath),
+    -- | the files that the publication reads as manifest.toml and as style.toml, by those names and the other way
+    wsChosen :: !(Map FilePath FilePath),
+    -- | the files that the last evaluation read, without the unsaved texts: with a publication its manifest.toml and style.toml
+    wsFiles :: !Files,
+    -- | the places of the diagnostics in the files that the publication chose
+    wsSites :: (Map FileId SourceInfo, [Diagnostic]) -> (Map FileId SourceInfo, [Diagnostic])
   }
 
 {- | What other files depend on: imports, exported variables, headings and
@@ -138,7 +151,7 @@ summaryOf ast res =
 openWorkspace :: FilePath -> IO Workspace
 openWorkspace root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty (diskFiles root) id)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -157,25 +170,61 @@ listSources root = map (makeRelative root) <$> go root
           entries
 
 fullEvaluate :: Workspace -> IO Workspace
-fullEvaluate ws = do
-  let disk = diskFiles (wsRoot ws)
+fullEvaluate ws0 = do
+  let disk = diskFiles (wsRoot ws0)
+      publicationPath p = wsRoot ws0 </> p
+  selected <- traverse (loadPublication WithoutLock disk (wsRoot ws0) . publicationPath) (wsPublication ws0)
+  let inputs = maybe ownInputs (fromRight ownInputs) selected
+      files = publicationFiles inputs disk
+      ws = (placedAs (publicationChosen inputs) ws0) {wsFiles = files, wsSites = publicationSites inputs}
       readSetting path = do
-        resolved <- filesResolve disk path
+        resolved <- filesResolve disk (chosenPath ws path)
         case resolved of
           Left _ -> pure Nothing
           Right p -> do
             readResult <- try (filesRead disk p) :: IO (Either IOException BS.ByteString)
             pure (fmap (path,) (either (const Nothing) (either (const Nothing) Just . TE.decodeUtf8') readResult))
   settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
-  r <- evaluateProjectWith disk (wsOverlay ws) Dev (wsRoot ws)
+  r <- case selected of
+    Just (Left failed) -> pure (Left (ProjectFailure (failureDiagnostics failed) (Map.map (\si -> si {siPath = makeRelative (wsRoot ws) (siPath si)}) (failureSources failed))))
+    _ -> evaluateProjectWith files (wsOverlay ws) Dev (wsRoot ws)
   declared <- case r of
     Right e -> pure (evDeclaredSyntax e)
-    Left _ -> either (const Nothing) Just <$> manifestSyntax disk (wsRoot ws)
+    Left _ -> either (const Nothing) Just <$> manifestSyntax files (wsRoot ws)
   let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings, wsDeclaredSyntax = declared}
       ws'' = rememberFunctions . rebuildLines $ case r of
-        Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
+        Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = snd (wsSites ws (pfSources f, pfDiagnostics f)), wsProjectSources = pfSources f}
         Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
   refreshLooseEmet ws''
+
+{- | The project read by a publication file, from the root, or by its own
+manifest.toml and style.toml again (root ADR 0848).
+-}
+selectPublication :: Maybe FilePath -> Workspace -> IO Workspace
+selectPublication publication ws = fullEvaluate ws {wsPublication = publication}
+
+{- | The project by its own manifest.toml and style.toml, with the unsaved
+texts, when a publication reads others: the other book that a new name has to
+reach (root ADR 0848).
+-}
+rootWorkspace :: Workspace -> IO (Maybe Workspace)
+rootWorkspace ws
+  | Map.null (wsChosen ws) = pure Nothing
+  | otherwise = Just <$> selectPublication Nothing ws
+
+{- | The file of a path of the workspace and the path of a file: a file read
+as manifest.toml or style.toml changes places with it, and every other path
+is itself. A workspace names its settings manifest.toml and style.toml
+whichever files they are (root ADR 0848).
+-}
+chosenPath :: Workspace -> FilePath -> FilePath
+chosenPath ws path = Map.findWithDefault path path (wsChosen ws)
+
+-- | The workspace with other files read as its settings; the unsaved texts stay with their files.
+placedAs :: Map FilePath FilePath -> Workspace -> Workspace
+placedAs chosen ws = placed {wsOverlay = Map.mapKeys (chosenPath placed . chosenPath ws) (wsOverlay ws)}
+  where
+    placed = ws {wsChosen = Map.union chosen (Map.fromList [(file, name) | (name, file) <- Map.toList chosen])}
 
 {- | The project evaluated again, after a table file it reads changed on
 disk (golem-eval ADR 0004).
@@ -230,10 +279,13 @@ settingsFiles = ["manifest.toml", "plugins.lock", "style.toml"]
 ADR 0004) and the settings of the project even if loading failed. The sources
 read manifest variables (root ADR 0185) and PDF checks also depend on the style
 (root ADR 0516), and plugins.lock names the plugins that declare the syntax
-(root ADR 0785).
+(root ADR 0785). A publication and the files it chose are watched too (root
+ADR 0848).
 -}
 tablesToWatch :: Workspace -> Set.Set FilePath
-tablesToWatch = Set.union (Set.fromList settingsFiles) . maybe Set.empty evTableFiles . wsEvaluated
+tablesToWatch ws =
+  Set.map (chosenPath ws) (Set.fromList settingsFiles <> maybe Set.empty evTableFiles (wsEvaluated ws))
+    <> maybe Set.empty Set.singleton (wsPublication ws)
 
 {- | The glob that watches one table file (docs/adr ADR 0042): each
 metacharacter of the glob of LSP ('*', '?', '[', ']', '{', '}') in the
@@ -254,7 +306,7 @@ open, since the editor's text of an open file comes first (golem-eval ADR
 (root ADRs 0185 and 0516).
 -}
 tableFilesChanged :: Workspace -> [FilePath] -> Bool
-tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p `elem` settingsFiles || Map.notMember p (wsOverlay ws)))
+tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (chosenPath ws p `elem` settingsFiles || Just p == wsPublication ws || Map.notMember (chosenPath ws p) (wsOverlay ws)))
 
 -- | The line index of a file; an unknown file has the index of empty text.
 lineIndexOf :: Workspace -> FilePath -> LineIndex
@@ -468,7 +520,8 @@ diagnosticsFor ws =
             pdfDiags =
               [d | isJust (tgPdf declared) || isJust (tgPdfScreen declared), d <- pdfStaticDiagnostics e]
                 <> [d | isJust (tgPdf declared), d <- evPdfaIntentDiagnostics e]
-            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (plainRanges . adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags))
+            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (plainRanges . adjustForProfile Dev) (sited (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags)))
+            sited ds = snd (wsSites ws (Map.singleton (evStyleFile e) (SourceInfo "style.toml" (mkLineIndex "")), ds))
             -- a file read for @table or @listing is where its diagnostics point too (golem-eval ADR 0004)
             pathOf fid = lookupPath fid ft <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)
             byFile = Map.fromListWith (flip (<>)) [(fromMaybe "manifest.toml" (pathOf (spanFile (diagSpan d))), [d]) | d <- all']

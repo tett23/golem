@@ -24,6 +24,7 @@ import Data.Aeson.Types (Parser, parseEither)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Golem.Evaluate (Evaluated)
+import Golem.Project.Files (Files)
 import System.FilePath (isAbsolute)
 
 {- | Sets a sheet and writes it, with the result of the request or why there
@@ -34,6 +35,10 @@ type SheetTypesetter = SheetAsk -> IO (Either [Text] J.Value)
 
 data SheetAsk = SheetAsk
   { saRoot :: !FilePath,
+    -- | the publication file that the project was read by, from the root (root ADR 0848)
+    saPublication :: !(Maybe FilePath),
+    -- | the files that the evaluation read
+    saFiles :: !Files,
     -- | the texts of the open documents
     saTexts :: !(Map FilePath Text),
     saEvaluated :: !Evaluated,

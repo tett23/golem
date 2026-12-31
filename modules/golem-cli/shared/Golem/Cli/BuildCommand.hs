@@ -1,5 +1,5 @@
 -- | The two CLI paths through the build pipeline (Golem ADR 0337).
-module Golem.Cli.BuildCommand (BuildMode (..), runBuild, buildOptions, jsonResult) where
+module Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult) where
 
 import Data.Text (Text)
 import Golem.Driver
@@ -8,9 +8,6 @@ import System.Exit (ExitCode (..))
 
 -- | Check only, or write the targets, with layout-map.json when the flag is set (root ADR 0663).
 data BuildMode = CheckOnly | WriteTargets [Target] Bool
-
-runBuild :: FilePath -> BuildMode -> Profile -> CropMarks -> Bool -> Bool -> IO BuildResult
-runBuild root mode profile marks quiet verbose = build (buildOptions root mode profile marks quiet verbose)
 
 {- | The options of a build from the options of the command line. Every path
 through the build starts from them, whether it checks the fonts or not (root

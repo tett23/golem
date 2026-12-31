@@ -231,14 +231,14 @@ errorTests =
         moveOnDisk root ("p/x.svg", "p/fig/x.svg")
         let params = set "inventoryComplete" (Bool False) (movedRequest root base [("p/x.svg", "p/fig/x.svg")])
         before <- snapshot root Map.empty
-        result <- planMovedReferences F.Utf8 (Just root) params
+        result <- planMovedReferences F.Utf8 [] (Just root) params
         after <- snapshot root Map.empty
         before @?= after
         failed (relativize root result),
     testCase "root ADR 0426 I4: rejects a workspace not registered at initialize" $
       withTree base $ \root -> do
         moveOnDisk root ("p/x.svg", "p/fig/x.svg")
-        result <- planMovedReferences F.Utf8 (Just (root </> "p")) (movedRequest root base [("p/x.svg", "p/fig/x.svg")])
+        result <- planMovedReferences F.Utf8 [] (Just (root </> "p")) (movedRequest root base [("p/x.svg", "p/fig/x.svg")])
         failed (relativize root result)
   ]
   where
@@ -249,7 +249,7 @@ errorTests =
         expectError root moves (case expected of [] -> Nothing; e : _ -> Just e)
     expectError root moves expected = do
       before <- snapshot root Map.empty
-      result <- planMovedReferences F.Utf8 (Just root) (movedRequest root base moves)
+      result <- planMovedReferences F.Utf8 [] (Just root) (movedRequest root base moves)
       after <- snapshot root Map.empty
       before @?= after
       case relativize root result of
@@ -372,7 +372,7 @@ equivalent fx move cleanup = do
 -- Apply planFileMove's edits before the move, then move.
 viaFileMove :: Fixture -> Move -> [FilePath] -> IO Outcome
 viaFileMove fx move cleanup = withTree fx $ \root -> do
-  result <- relativize root <$> planFileMove F.Utf8 (Just root) (fileMoveRequest root fx move)
+  result <- relativize root <$> planFileMove F.Utf8 [] (Just root) (fileMoveRequest root fx move)
   overlay <- either (const (pure (Map.fromList (fxOpen fx)))) (applyPlan root (Map.fromList (fxOpen fx))) result
   moveOnDisk root move
   mapM_ (removeDirectory . (root </>)) cleanup
@@ -385,7 +385,7 @@ viaMoved fx moves cleanup = withTree fx $ \root -> do
   mapM_ (moveOnDisk root) moves
   mapM_ (removeDirectory . (root </>)) cleanup
   before <- snapshot root Map.empty
-  result <- relativize root <$> planMovedReferences F.Utf8 (Just root) (movedRequest root fx moves)
+  result <- relativize root <$> planMovedReferences F.Utf8 [] (Just root) (movedRequest root fx moves)
   after <- snapshot root Map.empty
   -- I5: the request does not change the disk
   after @?= before

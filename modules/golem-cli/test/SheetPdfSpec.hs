@@ -167,7 +167,64 @@ sheetPdfTests =
           inServer root $ \client -> do
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             (textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just "current", Just "provisional")
-            pagesOf (outDir root </> "layout-map.json") >>= (@?= 1) . length
+            pagesOf (outDir root </> "layout-map.json") >>= (@?= 1) . length,
+      testCase "root ADR 0848 I5: after golem/setPublication a sheet is set as in the edition, in its trim and its fonts, and the answer names the publication; null brings the book back" $
+        withBook [("a.gm", linesOf 23), ("b.gm", "# 本\n\n" <> linesOf 5)] $ \root -> do
+          let bunko = "editions/bunko.toml"
+              values = root </> "build/editions/bunko/pdf/page-values.json"
+              trims = map (at ["trimBox"] . fst) <$> pagesOf (outDir root </> "layout-map.json")
+              select client publication = do
+                r <- send client "golem/setPublication" (J.object ["root" J..= uriOf root, "publication" J..= publication]) >>= answer client
+                at ["error"] r @?= Nothing
+                at ["result"] r @?= Just J.Null
+              edited path = BS.writeFile (root </> path) . TE.encodeUtf8
+          manifest <- TE.decodeUtf8 <$> BS.readFile (root </> "manifest.toml")
+          style <- TE.decodeUtf8 <$> BS.readFile (root </> "style.toml")
+          createDirectoryIfMissing True (root </> "editions")
+          copyFile "../golem-font/test/fonts/Andika-Regular.ttf" (root </> "fonts/edition.ttf")
+          edited "essay.gm" ("# 文\n\n" <> linesOf 14)
+          edited "editions/bunko-manifest.toml" (T.replace "b.gm" "essay.gm" manifest)
+          edited "editions/bunko-style.toml" (T.replace "fonts/latin.otf" "fonts/edition.ttf" style)
+          edited bunko . T.unlines $
+            [ "version = 1",
+              "[selection]",
+              "book = \"bunko\"",
+              "[profiles.bunko]",
+              "kind = \"book\"",
+              "manifest = \"editions/bunko-manifest.toml\"",
+              "style = \"editions/bunko-style.toml\"",
+              "trim = { width = \"105mm\", height = \"148mm\" }",
+              "output = \"bunko\""
+            ]
+          (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf", "--source-map", "--publication", bunko]) {cwd = Just root} ""
+          assertEqual err ExitSuccess code
+          whole <- pagesOf (root </> "build/editions/bunko/pdf/layout-map.json")
+          (first, count) <- recorded "essay.gm" <$> readJson values
+          approved <- fontsAt root ["fonts/latin.otf", "fonts/ja.otf", "fonts/edition.ttf"]
+          inServer root $ \client -> do
+            let sheet path = askWith client root path (Just values) (outDir root) approved
+            before <- sheet "b.gm" >>= built
+            at ["publication"] before @?= Just J.Null
+            book <- trims
+            select client (J.toJSON bunko)
+            -- its text is not that of the style resolved
+            open client root "editions/bunko-style.toml"
+            r <- sheet "essay.gm" >>= built
+            (textAt ["publication"] r, textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just (T.pack bunko), Just "current", Just "current")
+            pagesOf (outDir root </> "layout-map.json") >>= samePages "essay.gm" [p | p@(_, runs) <- take count (drop (first - 1) whole), any (ofSheet "essay.gm") runs]
+            edition <- trims
+            assertBool "the trim of the edition" (not (null edition) && all (`notElem` book) edition)
+            layoutMap <- readJson (outDir root </> "layout-map.json")
+            let names = [n | Just (J.Array is) <- [at ["inputs"] layoutMap], i <- toList is, Just (J.String n) <- [at ["name"] i]]
+            assertBool (show names) ("font:fonts/edition.ttf" `elem` names && "font:fonts/latin.otf" `notElem` names)
+            asked <- askWith client root "essay.gm" Nothing (outDir root) []
+            (textAt ["result", "kind"] asked, textAt ["result", "publication"] asked) @?= (Just "font-approval", Just (T.pack bunko))
+            other <- sheet "b.gm"
+            assertBool (show other) (refused other)
+            select client J.Null
+            again <- sheet "b.gm" >>= built
+            at ["publication"] again @?= Just J.Null
+            trims >>= (@?= book)
     ]
   where
     pair pages = [("a.gm", linesOf (10 * (pages - 1) + 5)), ("b.gm", linesOf 3)]
@@ -380,7 +437,10 @@ askWith :: Client -> FilePath -> FilePath -> Maybe FilePath -> FilePath -> [J.Va
 askWith client root sheet values out approved = send client "golem/sheetPdf" (params root sheet values out approved) >>= answer client
 
 approvedFonts :: FilePath -> IO [J.Value]
-approvedFonts root = forM ["fonts/latin.otf", "fonts/ja.otf"] $ \path -> do
+approvedFonts root = fontsAt root ["fonts/latin.otf", "fonts/ja.otf"]
+
+fontsAt :: FilePath -> [FilePath] -> IO [J.Value]
+fontsAt root paths = forM paths $ \path -> do
   bytes <- BS.readFile (root </> path)
   pure (J.object ["path" J..= path, "face" J..= (0 :: Int), "sha256" J..= T.pack (concatMap hex (BS.unpack (sha256 bytes)))])
   where
