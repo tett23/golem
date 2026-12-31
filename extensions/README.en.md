@@ -94,8 +94,8 @@ The arguments, the forms of the data and the diagnostics of each plugin are in t
 ### Using the Emet functions and filters
 
 Copy the `.emet` you use into `functions/` directly under the folder of your project.
-The paths of `import` are relative to the folder of the project, and the files point at each other as in `functions/numbers.emet`.
-Therefore, to put them elsewhere, rewrite the `import` lines too.
+The paths of `import` are relative to the folder of the file that writes them, and the files point at each other as in `./numbers.emet`.
+Therefore, the files work in any folder without a change to the `import` lines, as long as the files used together are in the same folder.
 Copy the files that are imported (`emoji-names.emet`, `numbers.emet`, `dates.emet`, `emoji.emet`) with the files that use them.
 
 A manuscript imports them with `@import`.
@@ -158,7 +158,7 @@ align = "right"
 
 To use a filter, copy its `.emet` into `functions/`, and name it in `[[filters]]` of `manifest.toml` with the manuscripts it applies to.
 When two or more filters are written, they apply in the order they are written.
-`emoji-sugar.emet` imports `functions/emoji.emet`, so copy `emoji.emet` and `emoji-names.emet` with it.
+`emoji-sugar.emet` imports `emoji.emet`, so copy `emoji.emet` and `emoji-names.emet` with it.
 
 ```toml
 [[filters]]
