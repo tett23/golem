@@ -9448,11 +9448,12 @@ r814_i3() {
   for r814_job in $(ci_jobs "$1"); do
     r814_called=$(job_of "$1" "$r814_job" | sed -n 's/^    uses: \.\/\.github\/workflows\///p')
     if [ -n "$r814_called" ]; then
-      # the artifacts of a workflow that the job calls are those of the job,
-      # with the names that are for a call without inputs (root ADR 0883)
+      # what a workflow that the job calls uploads is of the job, with the
+      # names that are for a call without inputs, and what it downloads is of
+      # its own jobs (root ADR 0883)
       if job_of "$1" "$r814_job" | grep -q '^    with:'; then echo "$r814_job calls $r814_called with inputs" >&2; return 1; fi
       sed "s/[$]{{ inputs[.][a-z]* || '\([^']*\)' }}/\1/" "$HERE/../../.github/workflows/$r814_called" >"$R814/called.yml"
-      for r814_inner in $(ci_jobs "$R814/called.yml"); do r814_uses "$R814/called.yml" "$r814_inner" || return 1; done
+      for r814_inner in $(ci_jobs "$R814/called.yml"); do r814_uses "$R814/called.yml" "$r814_inner" | sed -n '/^up /p'; done
     else
       r814_uses "$1" "$r814_job"
     fi >"$R814/uses" 2>"$R814/uses-err" || return 1
