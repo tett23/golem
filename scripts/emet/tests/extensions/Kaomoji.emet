@@ -1,0 +1,14 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../extensions/kaomoji.emet"
+
+kaomojiTests :: TestTree
+kaomojiTests =
+  describe "extensions/kaomoji" [
+    same "the defaults" [Unit Nothing UnitIdeograph UnitSideways Nothing "(´・ω・`)"] (kaomoji "" "sideways" "" [Text "(´・ω・`)"]),
+    same "a font, upright and a reading" [Unit (Just (:kao)) UnitIdeograph UnitUpright (Just "しょんぼり") "(´・ω・`)"]
+      (kaomoji "kao" "upright" "しょんぼり" [Text "(´・ω・`)"]),
+    same "a direction that is not upright is sideways" [Unit Nothing UnitIdeograph UnitSideways Nothing "x"] (kaomoji "" "up" "" [Text "x"]),
+    same "the text of the inlines is one unit" [Unit Nothing UnitIdeograph UnitSideways Nothing "ab"] (kaomoji "" "sideways" "" [Text "a", CharStyle (:bold) [Text "b"]]),
+    same "an empty slot gives nothing" [] (kaomoji "" "sideways" "" [])
+  ]

@@ -1,0 +1,24 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../../../../extensions/kunoji.emet"
+
+kunojiTests :: TestTree
+kunojiTests =
+  describe "extensions/kunoji" [
+    same "no argument" ([Text "〳〵"], []) (warned []),
+    same "voiced" ([Text "〴〵"], []) (warned ["voiced"]),
+    same "another argument gives an error and nothing else" ([], [("G02352", "x")]) (warned ["x"]),
+    same "an argument beside voiced gives one error" ([], [("G02352", "voiced x")]) (warned ["voiced", "x"]),
+    same "voiced twice gives one error" ([], [("G02352", "voiced voiced")]) (warned ["voiced", "voiced"])
+  ]
+
+-- What the command returns, and the diagnostics that it gives.
+warned :: List String -> (Inlines, List (String, String))
+warned args = handle kunoji args with {
+  return xs -> (xs, [])
+  GolemInline.warn code s -> noted (code, s) (resume ())
+}
+
+noted :: (String, String) -> (Inlines, List (String, String)) -> (Inlines, List (String, String))
+noted d (xs, ds) = (xs, d : ds)

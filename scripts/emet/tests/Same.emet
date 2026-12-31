@@ -1,0 +1,10 @@
+-- What the tests of this directory share.
+import std::Test::Spec
+import std::Test::Assert
+
+-- A test that the value is the expected one.
+pub same :: Eq a => Show a => String -> a -> a -> TestTree
+same name expected actual = it name (compared expected actual)
+
+compared :: Eq a => Show a => a -> a -> Unit -> <Fail> Unit
+compared expected actual () = assertEqual "value" expected actual

@@ -1,0 +1,59 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Bare.emet"
+import "../../../../extensions/auto-tcy-digits.emet"
+
+autoTcyDigitsTests :: TestTree
+autoTcyDigitsTests =
+  describe "extensions/auto-tcy-digits" [
+    describe "two digits by themselves" [
+      turned "between kanji" "第12回" [Text "第", tcy "12", Text "回"],
+      turned "twice" "12時30分" [tcy "12", Text "時", tcy "30", Text "分"],
+      turned "the whole text" "12" [tcy "12"],
+      turned "a leading zero stays" "09月" [tcy "09", Text "月"]
+    ],
+    describe "what stays" [
+      untouched "one digit" "1",
+      untouched "three digits" "123",
+      untouched "a decimal" "3.14",
+      untouched "a word with digits" "x86",
+      untouched "a fraction" "2026/12",
+      untouched "a time" "12:30",
+      untouched "digits of full width" "１２",
+      untouched "a percentage" "12%",
+      untouched "a sign" "+12",
+      untouched "no digit" "本文",
+      untouched "nothing" ""
+    ],
+    same "horizontal writing" (block::paragraph [Text "第12回"]) (filtered "Horizontal" (block::paragraph [Text "第12回"])),
+    same "the style and its keys stay" [KeyedParagraph (:memo) [StyleKey "indent" (StyleWord "1zw")] [tcy "12"]]
+      (bareBlocks (filtered "Vertical" [KeyedParagraph (:memo) [StyleKey "indent" (StyleWord "1zw")] [Text "12"]])),
+    same "the new paragraph inherits from the old one" [BlockInherit (Paragraph Nothing [Text "12"]) (Paragraph Nothing [tcy "12"])]
+      (filtered "Vertical" [Paragraph Nothing [Text "12"]]),
+    same "other blocks and paragraphs with inline commands" others (filtered "Vertical" others)
+  ]
+
+tcy :: String -> Inline
+tcy s = Tcy (TcyLiteral s)
+
+turned :: String -> String -> Inlines -> TestTree
+turned name s expected = same name (block::paragraph expected) (bareBlocks (filtered "Vertical" (block::paragraph [Text s])))
+
+untouched :: String -> String -> TestTree
+untouched name s = same name (block::paragraph [Text s]) (filtered "Vertical" (block::paragraph [Text s]))
+
+others :: Blocks
+others = [
+  Heading 1 (HeadingAttrs Nothing Nothing False False) [Text "第12回"],
+  BulletList [ListItem Nothing [Paragraph Nothing [Text "第12回"]]],
+  Paragraph Nothing [Text "第12回", CharStyle (:bold) [Text "12"]],
+  Paragraph Nothing [tcy "12"]
+]
+
+-- The blocks after the filter in a book of the given writing mode.
+filtered :: String -> Blocks -> Blocks
+filtered mode bs = handle autoTcyDigits bs with {
+  GolemSetting.writingMode _ -> resume mode
+  GolemSetting.verticalNumbers _ -> resume "Auto"
+}

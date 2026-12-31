@@ -1,0 +1,55 @@
+-- The blocks and inlines without the marks that a filter adds for the place in
+-- the manuscript (block::at, inline::at) and for the hidden fields that a node
+-- takes over (block::inherit, inline::inherit).
+
+pub bareBlocks :: Blocks -> Blocks
+bareBlocks bs = List.map bareBlock bs
+
+bareBlock :: Block -> Block
+bareBlock (BlockAt _ b) = bareBlock b
+bareBlock (BlockInherit _ b) = bareBlock b
+bareBlock (Paragraph st xs) = Paragraph st (bareInlines xs)
+bareBlock (KeyedParagraph st ks xs) = KeyedParagraph st ks (bareInlines xs)
+bareBlock (Heading n attrs xs) = Heading n attrs (bareInlines xs)
+bareBlock (BulletList items) = BulletList (List.map bareItem items)
+bareBlock (OrderedList items) = OrderedList (List.map bareItem items)
+bareBlock (DefList groups) = DefList (List.map bareGroup groups)
+bareBlock (TableBlock t) = TableBlock (bareTable t)
+bareBlock (KeyedTableBlock t ks) = KeyedTableBlock (bareTable t) ks
+bareBlock (FrameBlock name bs) = FrameBlock name (bareBlocks bs)
+bareBlock (QuoteBlock bs) = QuoteBlock (bareBlocks bs)
+bareBlock (TocBlock depth bs) = TocBlock depth (bareBlocks bs)
+bareBlock b = b
+
+bareItem :: ListItem -> ListItem
+bareItem (ListItem n bs) = ListItem n (bareBlocks bs)
+
+bareGroup :: DefGroup -> DefGroup
+bareGroup (DefGroup terms defs) = DefGroup (List.map bareInlines terms) (List.map bareBlocks defs)
+
+bareTable :: Table -> Table
+bareTable (Table a w caption n st header rows) = Table a w (bareCaption caption) n st (List.map bareInlines header) (List.map bareRow rows)
+
+bareCaption :: Maybe Inlines -> Maybe Inlines
+bareCaption (Just xs) = Just (bareInlines xs)
+bareCaption Nothing = Nothing
+
+bareRow :: List Inlines -> List Inlines
+bareRow cells = List.map bareInlines cells
+
+pub bareInlines :: Inlines -> Inlines
+bareInlines xs = List.map bareInline xs
+
+bareInline :: Inline -> Inline
+bareInline (InlineAt _ x) = bareInline x
+bareInline (InlineInherit _ x) = bareInline x
+bareInline (Ruby (RubyAnnotation base reading left)) = Ruby (RubyAnnotation (bareInlines base) reading left)
+bareInline (CharStyle name xs) = CharStyle name (bareInlines xs)
+bareInline (Color name xs) = Color name (bareInlines xs)
+bareInline (Kenten shape xs) = Kenten shape (bareInlines xs)
+bareInline (Link url xs) = Link url (bareInlines xs)
+bareInline (Lang tag xs) = Lang tag (bareInlines xs)
+bareInline (Note bs) = Note (bareBlocks bs)
+bareInline (Sidenote bs) = Sidenote (bareBlocks bs)
+bareInline (Endnote bs) = Endnote (bareBlocks bs)
+bareInline x = x

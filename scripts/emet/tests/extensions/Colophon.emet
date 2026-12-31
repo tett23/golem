@@ -1,0 +1,60 @@
+import std::Test::Spec
+import std::Test::Prop
+import std::Test::Assert
+import "../Same.emet"
+import "../../../../extensions/colophon.emet"
+
+colophonTests :: TestTree
+colophonTests =
+  describe "extensions/colophon" [
+    describe "isbn" [
+      shown "12 digits get the check digit" "978-4-00-310101" "978-4-00-310101-8",
+      shown "13 digits with the right check digit" "978-4-00-310101-8" "978-4-00-310101-8",
+      shown "13 digits with a wrong check digit" "978-4-00-310101-0" "978-4-00-310101-0〓",
+      shown "the check digit 0" "978-3-16-148410" "978-3-16-148410-0",
+      shown "13 digits without hyphens" "9780306406157" "9780306406157",
+      shown "11 digits" "978-4-00-31010" "978-4-00-31010〓",
+      shown "14 digits" "978-4-00-310101-88" "978-4-00-310101-88〓",
+      shown "an ISBN of 10 digits with X" "4-00-310101-X" "4-00-310101-X〓",
+      shown "digits of full width" "９７８-4-00-310101" "９７８-4-00-310101〓",
+      shown "nothing" "" "〓"
+    ],
+    prop "the check digit makes the weighted sum a multiple of 10" twelveDigits sumsToTen,
+    describe "price" [
+      same "the total with the tax" (inline::text "定価1,980円（本体1,800円＋税10%）") (price 1800 10 True),
+      same "less than one yen is cut off" (inline::text "定価1,098円（本体999円＋税10%）") (price 999 10 True),
+      same "another rate" (inline::text "定価1,080円（本体1,000円＋税8%）") (price 1000 8 True),
+      same "without the total" (inline::text "定価（本体1,800円＋税）") (price 1800 10 False)
+    ],
+    describe "edition" [
+      same "the first edition is 初版" "初版第3刷" (edition 1 3),
+      same "the second edition" "第2版第1刷" (edition 2 1)
+    ],
+    describe "issued" [
+      same "the date of the calendar" (inline::text "2026年11月8日　初版第1刷発行") (issued "2026-11-08" 1 1 False),
+      same "the date of the era" (inline::text "令和9年3月1日　第2版第4刷発行") (issued "2027-03-01" 2 4 True),
+      same "what is no date stays" (inline::text "近刊　初版第1刷発行") (issued "近刊" 1 1 False)
+    ],
+    describe "printings" [
+      same "one line for each printing"
+        (block::paragraph (inline::text "2026年11月8日　初版第1刷発行" ++ [LineBreak] ++ inline::text "2027年1月20日　初版第2刷発行"))
+        (printings ["2026-11-08", "2027-01-20"] 1 False),
+      same "one printing has no line break" (block::paragraph (inline::text "令和8年11月8日　第2版第1刷発行")) (printings ["2026-11-08"] 2 True)
+    ]
+  ]
+
+shown :: String -> String -> String -> TestTree
+shown name given expected = same name (inline::text ("ISBN" ++ expected)) (isbn given)
+
+twelveDigits :: Gen (List Nat)
+twelveDigits = list (linear 12 12) (nat (constantFrom 0 0 9))
+
+-- The rule of ISBN-13: with the weights 1, 3, 1, 3, ... the sum of the 13 digits
+-- is a multiple of 10.
+sumsToTen :: List Nat -> <Fail, Rand, Trace> Unit
+sumsToTen ds = shouldBe (weightedSum (ds ++ [checkDigit ds]) % 10, checkDigit ds < 10) (0, True)
+
+weightedSum :: List Nat -> Nat
+weightedSum (a : b : rest) = a + 3 * b + weightedSum rest
+weightedSum [a] = a
+weightedSum [] = 0

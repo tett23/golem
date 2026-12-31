@@ -1,0 +1,73 @@
+import std::Test::Spec
+import std::Map
+import golem_host
+import "../Same.emet"
+import "../../../../extensions/emoji.emet"
+import "../../../../extensions/emoji-names.emet"
+
+emojiTests :: TestTree
+emojiTests =
+  describe "extensions/emoji" [
+    describe "what is replaced" [
+      becomes "a name" "完成しました :tada:" "完成しました 🎉",
+      becomes "the whole text" ":tada:" "🎉",
+      becomes "two names" ":tada::tada:" "🎉🎉",
+      becomes "a name with a sign" ":+1::-1:" "👍👎",
+      becomes "before a kanji" ":tada:です" "🎉です",
+      becomes "a colon before the name" "::tada:" ":🎉"
+    ],
+    describe "what stays without a warning" [
+      stays "a time" "12:30:00",
+      stays "a letter before the first colon" "a:tada:",
+      stays "a letter after the last colon" ":tada:a",
+      stays "a digit after the last colon" ":tada:1",
+      stays "no last colon" ":tada",
+      stays "two colons" "::",
+      stays "a capital letter" ":Tada:",
+      stays "a space in the name" ":ta da:"
+    ],
+    same "a name that the table lacks stays with one warning" (":nosuch: :nada: 🎉", [("G02348", ":nosuch:"), ("G02348", ":nada:")]) (text (warned [Text ":nosuch: :nada: :tada:"])),
+    same "inside styles, colors, kenten, links and languages" (nested "🎉", []) (warned (nested ":tada:")),
+    same "ruby stays" ([ruby], []) (warned [ruby]),
+    same "the edge of a style is no letter" ([Text "a", CharStyle (:bold) [Text "🎉"], Text "b"], []) (warned [Text "a", CharStyle (:bold) [Text ":tada:"], Text "b"]),
+    describe "the table" [
+      same "the first name" (Just "😀") (emojiOf "grinning"),
+      same "the name is without colons" Nothing (emojiOf ":tada:"),
+      same "every name can be written between colons" [] (List.select unwritable emojiNames),
+      same "no name is there twice" (List.length emojiNames) (Map.size (Map.fromList emojiNames))
+    ]
+  ]
+
+becomes :: String -> String -> String -> TestTree
+becomes name s expected = same name (expected, []) (text (warned [Text s]))
+
+stays :: String -> String -> TestTree
+stays name s = becomes name s s
+
+nested :: String -> Inlines
+nested s = [CharStyle (:bold) [Text s], Color (:red) [Text s], Kenten Nothing [Text s], Link "https://example.com/:tada:" [Text s], Lang "en" [Text s]]
+
+ruby :: Inline
+ruby = Ruby (RubyAnnotation [Text ":tada:"] ":tada:" Nothing)
+
+unwritable :: (String, String) -> Bool
+unwritable (name, e) = name == "" || e == "" || List.any notNameChar (String.chars name)
+
+notNameChar :: Char -> Bool
+notNameChar c = not (String.contains (String.fromChar c) "abcdefghijklmnopqrstuvwxyz0123456789_+-")
+
+not :: Bool -> Bool
+not b = b ? False : True
+
+text :: (Inlines, List (String, String)) -> (String, List (String, String))
+text (xs, ds) = (inline::plain xs, ds)
+
+-- What the command returns, and the diagnostics that it gives.
+warned :: Inlines -> (Inlines, List (String, String))
+warned given = handle emoji given with {
+  return xs -> (xs, [])
+  GolemInline.warn code s -> noted (code, s) (resume ())
+}
+
+noted :: (String, String) -> (Inlines, List (String, String)) -> (Inlines, List (String, String))
+noted d (xs, ds) = (xs, d : ds)
