@@ -47,14 +47,15 @@ greenInksShapeTests =
       sameBox "one digit is 0.6 wide and 1 high" (3, 4, 9, 14) (skeleton (number 10 3 4 8)),
       sameBox "the advance of two digits is 0.85" (3, 4, 17.5, 14) (skeleton (number 10 3 4 88)),
       sameBox "three digits" (3, 4, 26, 14) (skeleton (number 10 3 4 888)),
-      sameInts "the bars of the ten digits" [6, 2, 5, 5, 4, 5, 6, 3, 7, 6] (List.map barCount (List.range 0 9)),
-      sameInt "no two digits look the same" 10 (List.length (List.nub (List.map (number 10 0 0) (List.range 0 9)))),
+      same "the ten digits of a seven-segment display" sevenSegments (List.map face (List.range 0 9)),
+      same "10 has two digits" (number 10 0 0 1 ++ number 10 8.5 0 0) (number 10 0 0 10),
       same "zeros inside a number are written" (number 10 0 0 1 ++ number 10 8.5 0 0 ++ number 10 17 0 0) (number 10 0 0 100),
       prop "the digits follow each other" (int (linear 10 99)) twoDigits
     ],
     describe "centred" [
       sameBox "one digit" (47, 4, 53, 14) (skeleton (centred 10 50 4 8)),
       sameBox "two digits" (42.75, 4, 57.25, 14) (skeleton (centred 10 50 4 88)),
+      same "10 is centred as two digits" (number 10 42.75 4 10) (centred 10 50 4 10),
       sameBox "three digits" (38.5, 4, 61.5, 14) (skeleton (centred 10 50 4 888))
     ]
   ]
@@ -120,8 +121,37 @@ skeleton xs = extent (List.map bare xs)
 bare :: DrawingItem -> DrawingItem
 bare item = Path Nothing Nothing (segments item)
 
-barCount :: Int -> Int
-barCount d = List.length (number 10 0 0 d)
+-- The digits 0 to 9, each as three rows of three characters.
+sevenSegments :: List String
+sevenSegments = [
+  " _ " ++ "| |" ++ "|_|",
+  "   " ++ "  |" ++ "  |",
+  " _ " ++ " _|" ++ "|_ ",
+  " _ " ++ " _|" ++ " _|",
+  "   " ++ "|_|" ++ "  |",
+  " _ " ++ "|_ " ++ " _|",
+  " _ " ++ "|_ " ++ "|_|",
+  " _ " ++ "  |" ++ "  |",
+  " _ " ++ "|_|" ++ "|_|",
+  " _ " ++ "|_|" ++ " _|"
+]
+
+-- The bars that a digit of the height 20 draws, found by their centers.
+face :: Int -> String
+face d = String.concat (List.map (mark (List.map center (number 20 0 0 d))) [
+  (-1, 0), (6, 0), (-1, 0),
+  (0, 5), (6, 10), (12, 5),
+  (0, 15), (6, 20), (12, 15)
+])
+
+mark :: List (Rat, Rat) -> (Rat, Rat) -> String
+mark centers (x, y) = List.elem (x, y) centers ? (x == 6 ? "_" : "|") : " "
+
+center :: DrawingItem -> (Rat, Rat)
+center item = middleOf (extent [bare item])
+
+middleOf :: (Rat, Rat, Rat, Rat) -> (Rat, Rat)
+middleOf (x0, y0, x1, y1) = ((x0 + x1) / 2, (y0 + y1) / 2)
 
 twoDigits :: Int -> <Fail, Rand, Trace> Unit
 twoDigits n = shouldBe (number 10 0 0 (div n 10) ++ number 10 8.5 0 (n % 10)) (number 10 0 0 n)
