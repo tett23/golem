@@ -1208,7 +1208,8 @@ pluginBlock ctx sp pb args body = do
           if b `elem` body'
             then pure b
             else let (tds, b') = tableStylesKnown ctx b in mapM_ report tds >> pure b'
-        concat <$> mapM (memoryFigure ctx sp body' imgs) out'
+        ok <- fontRolesChecked ctx sp [] out'
+        if ok then concat <$> mapM (memoryFigure ctx sp body' imgs) out' else pure []
 
 {- | A figure a block command made, whose image is in memory (docs/adr/0123,
 root ADR 0439), goes through the checks of @figure (checkFigure), its
@@ -3107,13 +3108,13 @@ hardLines ctx sp is = do
 
 {- | The checks and rewrites of a document after its filters, in the
 context of its file: the table styles known (G02318), the kenten of .emet
-filled, and the names and paragraph styles checked (docs/adr/0162). The
-book filters take the same, element by element (root ADR 0610).
+filled, the names and paragraph styles checked (docs/adr/0162), and the
+font roles, of a plugin's filter too (G03008, root ADR 0877). The book filters take the same, element by element (root ADR 0610).
 -}
 afterFilters :: EvalContext -> Document -> (Document, [Diagnostic])
 afterFilters ctx d =
   let (d', tds) = knownTableStyles ctx d
-   in (fillFilterKenten ctx d', unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
+   in (fillFilterKenten ctx d', unknownParaStyles ctx d <> tds <> functionFilterNames ctx d <> [unknownFontRole sp role | (sp, role) <- unknownFontRoles (ctxStyle ctx) d])
 
 {- | Paragraph styles a filter made up (docs/adr ADR 0005), and the keys of
 a style that @style could not take (G02288, root ADR 0467).

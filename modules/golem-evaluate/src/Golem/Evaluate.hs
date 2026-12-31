@@ -81,6 +81,7 @@ import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins, withFileStyles)
 import Golem.Eval.File.Drawing (resolveDrawing)
+import Golem.Eval.File.Functions (unknownFontRole, unknownFontRoles)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), noFunctions)
 import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
@@ -288,19 +289,20 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
         described <- describePlugins root cacheDir mfid mtext (fromMaybe "" lockText) manifest
         pure (fromRight noDelimiters (dpSyntax described), described)
       -- not the plugins as described: they hold the functions of their modules
-      forceLoaded = either rnf (\(project, _, styleBytes, styleText, styled) -> rnf (project, styleBytes, styleText, styled))
+      forceLoaded = either rnf (\(project, filterFileDiags, _, styleBytes, styleText, styled) -> rnf (project, filterFileDiags, styleBytes, styleText, styled))
   lp <- observeStage stages StageLoad forceLoaded (const []) $ do
     loaded <- loadProjectWithImportDeclaration syntaxOf declareBundledImport files overlay root
     case loaded of
       Left f -> pure (Left f)
-      Right (project, describedPlugins) -> do
+      Right (loadedProject, describedPlugins) -> do
+        (filterFileDiags, project) <- resolveFilterFiles files loadedProject
         styleBytes <- readMaybeBytes files "style.toml"
         -- style.toml passes the reading stage too (golem-parser ADR 0009)
         let styleRead = traverse (readTomlFile (styleFileId project) "style.toml") styleBytes
-        pure (Right (project, describedPlugins, styleBytes, fromRight Nothing styleRead, first rfDiagnostics styleRead >>= loadStyle (styleFileId project)))
+        pure (Right (project, filterFileDiags, describedPlugins, styleBytes, fromRight Nothing styleRead, first rfDiagnostics styleRead >>= loadStyle (styleFileId project)))
   case lp of
     Left f -> pure (Left f)
-    Right (project, describedPlugins, styleBytes, styleText, styled) -> do
+    Right (project, filterFileDiags, describedPlugins, styleBytes, styleText, styled) -> do
       let -- G03023: the default style, when there is no style.toml (golem-syntax ADR 0002)
           defaultStyleNotice = [notice "G03023" (mkSpan (projectManifestFile project) 0 0) "style.toml がないので、既定の体裁で組みます" | isNothing styleBytes]
           -- G03120: no paragraph-separator in [source], read in the line style (docs/adr/0193)
@@ -350,7 +352,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
           let declaredSyntax = either (const Nothing) Just (dpSyntax describedPlugins)
               (pluginErrors, hook) = either (,noPlugins {phFailed = True}) ([],) hookE
               -- the warnings of the checks of the data (docs/adr/0120) do not stop the plugins
-              pluginDiags = pluginErrors <> checkWarnings <> rqDiagnostics required <> filterRootDiags <> fnDiags <> filterNameDiags
+              pluginDiags = pluginErrors <> checkWarnings <> rqDiagnostics required <> filterFileDiags <> filterRootDiags <> fnDiags <> filterNameDiags
               functionFiles = Set.fromList [siPath si | si <- Map.elems fnSources]
               pluginCommands = sort (map unPluginCommandName (Map.keys (phCommands hook)))
               -- G03111 and G03112 of {vars.<name>} of the running heads, once for the project (docs/adr/0185)
@@ -434,6 +436,8 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                     sha256 . TE.encodeUtf8 . T.pack . show $
                       ( show profile,
                         projectManifestText project,
+                        -- the chapters each filter is applied to, which links change without the text of the manifest (root ADR 0877)
+                        map fdFiles (manifestFilters manifest),
                         styleText,
                         lockText,
                         projectSyntax project,
@@ -824,7 +828,10 @@ resolveSeparators handlers program style styleFid styleText docs =
                in case filter (null . exParams . reExport) named of
                     e : _ | Just p <- program ->
                       case bfCall (embedSeparatorFunction handlers p site path e) [] Nothing [] sp of
-                        Right blocks' -> (blocks', [])
+                        -- G03008 once for each font role that is not there (root ADR 0877)
+                        Right blocks'
+                          | roles@(_ : _) <- Set.toList (Set.fromList (map snd (unknownFontRoles style (Document (spanFile sp) blocks')))) -> ([], map (Left . unknownFontRole sp) roles)
+                          | otherwise -> (blocks', [])
                         Left ds -> ([], map Left ds)
                     -- a function the .emet does not have G03141, one with arguments G03170 (root ADR 0547)
                     _
@@ -1200,6 +1207,27 @@ assetUsesWith overridesOf project = Map.fromListWith Set.union [(p, Set.singleto
 assetTextPaths :: Project -> [FilePath]
 assetTextPaths project = [p | (p, us) <- Map.toList (assetUses project), any (`Set.member` us) [UseTable, UseListing]]
 
+{- | The project with the paths of files of [[filters]] as the chapters they
+are (root ADR 0877): each is resolved as the path of a chapter is, and
+compared with the chapters of the manifest. One that is no chapter is left
+out, with G03002, G03003 or G03444 at its element of files.
+-}
+resolveFilterFiles :: Files -> Project -> IO ([Diagnostic], Project)
+resolveFilterFiles files project = do
+  resolved <- forM (zip [0 ..] (manifestFilters manifest)) $ \(i, f) -> do
+    checked <- forM (zip [0 ..] (fdFiles f)) $ \(j, p) -> chapterOf (elementAt i j) p <$> filesResolve files p
+    pure (lefts checked, f {fdFiles = rights checked})
+  pure (concatMap fst resolved, project {projectManifest = manifest {manifestFilters = map snd resolved}})
+  where
+    manifest = projectManifest project
+    chapters = Set.fromList [path | (fid, _) <- projectChapters project, Just path <- [lookupPath fid (projectFiles project)]]
+    elementAt i j = manifestValueAt (projectManifestFile project) (projectManifestText project) [ValueKey "filters", ValueIndex i, ValueKey "files", ValueIndex j]
+    chapterOf at p = \case
+      Left e -> Left (pathDiagnostic at p e)
+      Right rel
+        | Set.member rel chapters -> Right rel
+        | otherwise -> Left (diagnostic "G03444" Error at ("[[filters]] の files のファイルが、本の章にありません: " <> T.pack p))
+
 {- | The .emet the project uses (docs/adr/0162), in the order they are met:
 those of @import of the sources, in the order of the files, then those of
 [[filters]], [[book-filters]] (root ADR 0610) and the separators of
@@ -1256,7 +1284,7 @@ calls are G02279 (root ADR 0461).
 -}
 functionTableOf :: Handlers -> Project -> [FilePath] -> LoadedFunctions -> FunctionTable
 functionTableOf hs project roots lf =
-  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
+  let filterFiles = Set.fromList (concat [fs | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project)])
    in case lfProgram lf of
         Just p -> FunctionTable (embedFunctionNamespaces hs p) False filterFiles
         Nothing

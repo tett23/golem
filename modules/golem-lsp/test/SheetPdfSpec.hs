@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE DisambiguateRecordFields #-}
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -98,7 +99,18 @@ sheetPdfTests =
         session dir (Just (\_ -> pure (Right "done"))) $ do
           lid <- LT.sendRequest method (J.object ["textDocument" .= J.object ["uri" .= L.filePathToUri (dir </> "b.gm")], "outputDir" .= ("out" :: Text), "approvedFonts" .= ([] :: [J.Value])])
           r <- answerTo lid
-          liftIO (r @?= Left (L.InR L.ErrorCodes_InvalidParams))
+          liftIO (r @?= Left (L.InR L.ErrorCodes_InvalidParams)),
+      testCase "root ADR 0877 A2, I1: with one of two sheets set, a filter of the other is no error, and a file that is not there is one at its element of manifest.toml" $ inFixture $ \dir -> do
+        manifest <- readFile (dir </> "manifest.toml")
+        length manifest `seq` writeFile (dir </> "manifest.toml") (manifest <> "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"same\"\nfiles = [\"a.gm\", \"none.gm\"]\n")
+        writeFile (dir </> "f.emet") "@filter(\"same\")\npub same :: Blocks -> Blocks\nsame bs = bs\n"
+        let line = fromIntegral (length (lines manifest) + 4)
+            column = fromIntegral (length ("files = [\"a.gm\", " :: String))
+        session dir (Just (\_ -> pure (Right "done"))) $ do
+          _ <- LT.openDoc "b.gm" "golem"
+          _ <- sheet dir "b.gm" >>= answerTo
+          ds <- LT.getCurrentDiagnostics (L.TextDocumentIdentifier (L.filePathToUri (dir </> "manifest.toml")))
+          liftIO ([(code, message, start) | L.Diagnostic {L._severity = Just L.DiagnosticSeverity_Error, L._code = code, L._message = message, L._range = L.Range start _} <- ds] @?= [(Just (L.InR "G03002"), "ファイルがありません: none.gm", L.Position line column)])
     ]
 
 type Answer = Either (L.LSPErrorCodes L.|? L.ErrorCodes) J.Value

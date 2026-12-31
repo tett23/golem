@@ -14,6 +14,7 @@ module Golem.Doc.Made
     documentTexts,
     traverseLanguageSpans,
     documentPictures,
+    documentFontRoles,
     pictureKey,
     inlineTexts,
     traverseInlineSpans,
@@ -47,7 +48,7 @@ traverseSpans f = traverseNodes f (const . f)
 
 -- | 'traverseSpans' with the spans of the texts given with their texts.
 traverseNodes :: (Applicative f) => (SrcSpan -> f SrcSpan) -> (SrcSpan -> Text -> f SrcSpan) -> Document -> f Document
-traverseNodes f g = traverseWith (Visit False f (const f) g (\s body opts -> (,body,opts) <$> f s) (rowSpans f) (const (pure . codeLangSpan)))
+traverseNodes f g = traverseWith (Visit False f (const f) g (\s body opts -> (,body,opts) <$> f s) (rowSpans f) (const pure) (const (pure . codeLangSpan)))
 
 {- | A node the assembled book finds by its place (root ADR 0810): what the
 ids of HTML tell of it.
@@ -64,23 +65,23 @@ data Placed
 
 -- | The spans of the nodes the assembled book finds by their places, in the order of 'traverseSpans' (root ADR 0810).
 traversePlaced :: (Applicative f) => (Placed -> SrcSpan -> f SrcSpan) -> Document -> f Document
-traversePlaced f = traverseWith (Visit True pure f (const . pure) (\s body opts -> pure (s, body, opts)) (rowSpans (f PlacedOther)) (const (pure . codeLangSpan)))
+traversePlaced f = traverseWith (Visit True pure f (const . pure) (\s body opts -> pure (s, body, opts)) (rowSpans (f PlacedOther)) (const pure) (const (pure . codeLangSpan)))
 
 -- | The displayed formulas of a document, in order, in blocks and in paragraphs.
 traverseFormulas :: (Applicative f) => (MathBlockBody -> f MathBlockBody) -> Document -> f Document
-traverseFormulas f = traverseWith (Visit True pure (const pure) (const . pure) (\s body opts -> pure (s, body, opts)) f (const (pure . codeLangSpan)))
+traverseFormulas f = traverseWith (Visit True pure (const pure) (const . pure) (\s body opts -> pure (s, body, opts)) f (const pure) (const (pure . codeLangSpan)))
 
 {- | Where the languages of the code blocks of a document are written, in
 order, each with the span of its block (root ADR 0856). They are no spans
 of nodes: 'traverseSpans' passes them over.
 -}
 traverseLanguageSpans :: (Applicative f) => (SrcSpan -> Code -> f (Maybe SrcSpan)) -> Document -> f Document
-traverseLanguageSpans = traverseWith . Visit True pure (const pure) (const . pure) (\s body opts -> pure (s, body, opts)) pure
+traverseLanguageSpans = traverseWith . Visit True pure (const pure) (const . pure) (\s body opts -> pure (s, body, opts)) pure (const pure)
 
 rowSpans :: (Applicative f) => (SrcSpan -> f SrcSpan) -> MathBlockBody -> f MathBlockBody
 rowSpans f m = (\rows -> m {mathBlockRows = rows}) <$> traverse (\r -> (\s -> r {mathRowSpan = s}) <$> f (mathRowSpan r)) (mathBlockRows m)
 
--- | What is done at the span of each node: of one the book finds by its place, of a text and of a picture of TikZ in a line, with what they hold; at a displayed formula; and at the language of a code block.
+-- | What is done at the span of each node: of one the book finds by its place, of a text and of a picture of TikZ in a line, with what they hold; at a displayed formula; at the font role of a unit or of a picture drawn with characters; and at the language of a code block.
 data Visit f = Visit
   { -- | whether texts are passed over, so that a row of texts alone is not made again (root ADR 0810)
     viPassesTexts :: Bool,
@@ -89,6 +90,8 @@ data Visit f = Visit
     viText :: SrcSpan -> Text -> f SrcSpan,
     viPicture :: SrcSpan -> [LocatedText] -> Maybe LocatedText -> f (SrcSpan, [LocatedText], Maybe LocatedText),
     viFormula :: MathBlockBody -> f MathBlockBody,
+    -- | the font role of a unit or of a picture drawn with characters, at the node of the span
+    viFontRole :: SrcSpan -> Maybe Text -> f (Maybe Text),
     -- | where the language of a code block is written, at the block of the span
     viLanguage :: SrcSpan -> Code -> f (Maybe SrcSpan)
   }
@@ -98,7 +101,14 @@ traverseWith visit (Document file bs) = Document file <$> traverse (blockT visit
 
 -- | The bodies and the options of the pictures of TikZ in the lines of a document, in order (root ADR 0786).
 documentPictures :: Document -> [([LocatedText], Maybe LocatedText)]
-documentPictures = getConst . traverseWith (Visit True (\_ -> Const []) (\_ _ -> Const []) (\_ _ -> Const []) (\_ body opts -> Const [(body, opts)]) (\_ -> Const []) (\_ _ -> Const []))
+documentPictures = getConst . traverseWith (Visit True (\_ -> Const []) (\_ _ -> Const []) (\_ _ -> Const []) (\_ body opts -> Const [(body, opts)]) (\_ -> Const []) (\_ _ -> Const []) (\_ _ -> Const []))
+
+{- | The font roles that the units and the pictures drawn with characters
+(root ADR 0602) of a document name, each with the span of its node, in
+order, wherever they are (root ADR 0877). One that names no role has none.
+-}
+documentFontRoles :: Document -> [(SrcSpan, Text)]
+documentFontRoles = getConst . traverseWith (Visit True (\_ -> Const []) (\_ _ -> Const []) (\_ _ -> Const []) (\_ _ _ -> Const []) (\_ -> Const []) (\s role -> Const [(s, r) | Just r <- [role]]) (\_ _ -> Const []))
 
 {- | The name of a picture of TikZ in a line by what it is drawn from (root
 ADR 0786): two pictures of one body and the same options are one drawing.
@@ -112,7 +122,7 @@ documentTexts = getConst . traverseNodes (\_ -> Const []) (\s t -> Const [(s, t)
 
 -- | The texts of inlines with their spans, in order.
 inlineTexts :: InlineF r -> [(SrcSpan, Text)]
-inlineTexts = getConst . inlineT (Visit False (\_ -> Const []) (\_ _ -> Const []) (\s t -> Const [(s, t)]) (\_ _ _ -> Const []) (\_ -> Const []) (\_ _ -> Const []))
+inlineTexts = getConst . inlineT (Visit False (\_ -> Const []) (\_ _ -> Const []) (\s t -> Const [(s, t)]) (\_ _ _ -> Const []) (\_ -> Const []) (\_ _ -> Const []) (\_ _ -> Const []))
 
 blockT :: (Applicative f) => Visit f -> Block -> f Block
 blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block sp' lbl lang body') <$> at sp <*> bodyT body
@@ -151,6 +161,7 @@ blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block 
       TocBlock depth held -> TocBlock depth <$> traverse (blockT visit) held
       TheoremBlock st hd is -> TheoremBlock st hd <$> inls is
       MathBlock m -> MathBlock <$> viFormula visit m
+      TextArtBlock t -> (\role -> TextArtBlock t {taFont = role}) <$> viFontRole visit sp (taFont t)
       other -> pure other
     -- a table has cells by the million, most of them of texts alone (docs/adr/0224)
     row cells
@@ -197,7 +208,7 @@ inlineT visit@Visit {viNode = f, viPlaced = placed} = \case
   FontFallback s roles xs ->
     FontFallback <$> f s <*> traverse (\(t, at, r) -> (t,,r) <$> f at) roles <*> inls xs
   Outlined s xs -> Outlined <$> f s <*> inls xs
-  InlineUnit s a t -> (\s' -> InlineUnit s' a t) <$> f s
+  InlineUnit s a t -> (\s' role -> InlineUnit s' a {unitFont = role} t) <$> f s <*> viFontRole visit s (unitFont a)
   Fill s -> Fill <$> f s
   Distribute s w xs -> Distribute <$> f s <*> pure w <*> inls xs
   Boxed s b xs -> Boxed <$> f s <*> pure b <*> inls xs
@@ -220,7 +231,7 @@ inlineT visit@Visit {viNode = f, viPlaced = placed} = \case
 
 -- | 'traverseSpans' over one inline.
 traverseInlineSpans :: (Applicative f) => (SrcSpan -> f SrcSpan) -> InlineF r -> f (InlineF r)
-traverseInlineSpans f = inlineT (Visit False f (const f) (const . f) (\s body opts -> (,body,opts) <$> f s) (rowSpans f) (const (pure . codeLangSpan)))
+traverseInlineSpans f = inlineT (Visit False f (const f) (const . f) (\s body opts -> (,body,opts) <$> f s) (rowSpans f) (const pure) (const (pure . codeLangSpan)))
 
 -- | Inlines at the top of the file at every depth, to compare what is written without where (root ADR 0789).
 withoutPlaces :: [InlineF r] -> [InlineF r]
@@ -228,7 +239,7 @@ withoutPlaces = withPlace (mkSpan (FileId 0) 0 0)
 
 -- | Inlines at one place at every depth: those of a text that is in no source of the book (root ADR 0790).
 withPlace :: SrcSpan -> [InlineF r] -> [InlineF r]
-withPlace place = runIdentity . traverse (inlineT (Visit False (Identity . const place) (\_ _ -> Identity place) (\_ _ -> Identity place) (\_ body opts -> Identity (place, map placed body, placed <$> opts)) (rowSpans (Identity . const place)) (const (pure . codeLangSpan))))
+withPlace place = runIdentity . traverse (inlineT (Visit False (Identity . const place) (\_ _ -> Identity place) (\_ _ -> Identity place) (\_ body opts -> Identity (place, map placed body, placed <$> opts)) (rowSpans (Identity . const place)) (const pure) (const (pure . codeLangSpan))))
   where
     placed t = t {locSpan = place}
 

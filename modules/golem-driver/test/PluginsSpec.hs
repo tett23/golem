@@ -13,8 +13,8 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..))
 import Golem.Assemble.Plain (inlineText)
-import Golem.Doc.Cbor (encodeDocument)
-import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), plainTable)
+import Golem.Doc.Cbor (encodeDocument, encodeInlines)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), TextArt (..), UnitAttrs (..), UnitClass (..), UnitVertical (..), plainTable)
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
@@ -398,18 +398,37 @@ tablePluginAt :: FilePath -> (SrcSpan -> Table) -> IO FilePath
 tablePluginAt dir table = do
   let call = mkSpan (FileId 1) 0 (BS.length "@tbl\n")
       blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [Block call Nothing Nothing (TableBlock (table call))]))
-      describe = "\xa1\x66" <> "blocks" <> "\x81\x63" <> "tbl"
-      response = "\x82\x82" <> blocks <> "\x80\x80"
-      escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+  fixedPluginAt dir ("\xa1\x66" <> "blocks" <> "\x81\x63" <> "tbl") ("\x82\x82" <> blocks <> "\x80\x80")
+
+-- | fixed.wat in a directory, with the CBOR of golem_describe and of every response; the path of its wat file.
+fixedPluginAt :: FilePath -> BS.ByteString -> BS.ByteString -> IO FilePath
+fixedPluginAt dir describe response = do
   src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
   TIO.writeFile (dir </> "tb.wat")
     $ T.replace "{{ABI}}" "9"
-      . T.replace "{{DESCRIBE}}" (escape describe)
+      . T.replace "{{DESCRIBE}}" (watBytes describe)
       . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
-      . T.replace "{{RESPONSE}}" (escape response)
+      . T.replace "{{RESPONSE}}" (watBytes response)
       . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
     $ src
   pure (dir </> "tb.wat")
+
+-- | prepend-block.wat in a directory: the filter prepend puts the block of this CBOR first in the file of FileId 2; the path of its wat file.
+prependPluginAt :: FilePath -> BS.ByteString -> IO FilePath
+prependPluginAt dir block = do
+  src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
+  TIO.writeFile (dir </> "prepend.wat")
+    $ T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
+      . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
+      . T.replace "{{BLOCK}}" (watBytes block)
+      . T.replace "{{FILE}}" "2"
+      . T.replace "{{ABI}}" "9"
+    $ src
+  pure (dir </> "prepend.wat")
+
+-- | Bytes as a string of wat.
+watBytes :: BS.ByteString -> T.Text
+watBytes = T.pack . concatMap (printf "\\%02x") . BS.unpack
 
 -- | A cell of more lines than a page of fiveLines holds.
 tallCell :: T.Text
@@ -1504,6 +1523,48 @@ pluginTests =
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             BL.fromStrict <$> BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
           filtered @?= plain,
+        testCase "root ADR 0877 I1, I2: files of a filter of a plugin are resolved as the paths of the chapters, and a name that is no chapter is an error at its element" $
+          withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "" <> "\n[[filters]]\nplugin = \"identity\"\nfilter = \"same\"\nfiles = [\"./chapters/01.gm\", \"chapters/none.gm\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            m <- BS.readFile (tmp </> "manifest.toml")
+            let start = BS.length (fst (BS.breakSubstring "\"chapters/none.gm\"" m))
+            [(diagCode d, diagMessage d, diagSpan d) | d <- brDiagnostics r, isError d]
+              @?= [(DiagnosticCode "G03002", "ファイルがありません: chapters/none.gm", mkSpan fid start start) | Just fid <- [sourceFileId r "manifest.toml"]],
+        testCase "root ADR 0877 I2: a filter of a plugin is applied to a chapter written in another way" $
+          withPlugins [("loop", "loop-filter.wat")] (pluginDeclOf "loop" "" <> "\n[[filters]]\nplugin = \"loop\"\nfilter = \"spin\"\nfiles = [\"./chapters/01.gm\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            [diagCode d | d <- brDiagnostics r, isError d] @?= [DiagnosticCode "G06009"],
+        testCase "root ADR 0877 I3: a unit and pictures drawn with characters of a plugin of a role that is not there are one G03008 at the call" $
+          forM_ [("cmd", "あ[cmd]い\n", "[cmd]"), ("blk", "@blk\n", "@blk\n")] $ \(name, source, call) ->
+            withSystemTempDirectory "golem-plugin-roles" $ \dir -> do
+              let start = BS.length (fst (BS.breakSubstring call (TE.encodeUtf8 source)))
+                  at = mkSpan (FileId 1) start (start + BS.length call)
+                  unit = InlineUnit at (UnitAttrs (Just "nosuch") UnitIdeograph UnitSideways Nothing) "(^_^)"
+                  art = Block at Nothing Nothing (TextArtBlock (TextArt ["(^_^)"] (Just "nosuch") (Just "顔") 1))
+                  paragraph = Block at Nothing Nothing (Paragraph Nothing [unit, unit])
+                  isInline = name == ("cmd" :: T.Text)
+                  -- a map of one field to the one name, and [output, diagnostics]: a block command answers with its images too
+                  describe = "\xa1" <> (if isInline then "\x68" <> "commands" else "\x66" <> "blocks") <> "\x81\x63" <> TE.encodeUtf8 name
+                  response
+                    | isInline = "\x82" <> encodeInlines [unit, unit] <> "\x80"
+                    | otherwise = "\x82\x82" <> BS.drop 3 (encodeDocument (Document (FileId 1) [art, art, paragraph])) <> "\x80\x80"
+              wat <- fixedPluginAt dir describe response
+              withSystemTempDirectory "golem-plugin-roles-project" $ \project -> do
+                BS.writeFile (project </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["text"]}) <> pluginDeclOf "tb" "")
+                BS.writeFile (project </> "style.toml") horizontalStyle
+                TIO.writeFile (project </> "a.gm") source
+                lockIn [("tb", wat)] project $ do
+                  r <- build (defaultOptions project)
+                  [(diagCode d, diagMessage d, Just (diagSpan d)) | d <- brDiagnostics r, isError d]
+                    @?= [(DiagnosticCode "G03008", "style.toml にないフォントの役割です: nosuch", (\fid -> mkSpan fid start (start + BS.length call)) <$> sourceFileId r "a.gm")],
+        testCase "root ADR 0877 I3: a picture a filter of a plugin made of a role that is not there is G03008" $
+          withSystemTempDirectory "golem-prepend" $ \dir -> do
+            let block = BS.drop 4 (encodeDocument (Document (FileId 2) [Block (mkSpan (FileId 2) 0 0) Nothing Nothing (TextArtBlock (TextArt ["(^_^)"] (Just "nosuch") (Just "顔") 1))]))
+            wat <- prependPluginAt dir block
+            withPlugins [("pre", wat)] (pluginDeclOf "pre" "" <> filterDecl "pre" "prepend") $ \tmp -> do
+              r <- build (defaultOptions tmp)
+              [(diagCode d, diagMessage d, Just (spanFile (diagSpan d))) | d <- brDiagnostics r, isError d]
+                @?= [(DiagnosticCode "G03008", "style.toml にないフォントの役割です: nosuch", sourceFileId r "chapters/01.gm")],
         testCase "G06009: a command whose answer is invalid names the command, at the call" $
           withPluginProject pluginDecl $ \tmp -> do
             BS.appendFile (tmp </> "chapters/02.gm") "\n[broken: x]\n"
@@ -1541,17 +1602,8 @@ pluginTests =
                 table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle") False))
                 -- [abi, file, [table]]: the block after the four bytes of the heads
                 block = BS.drop 4 (encodeDocument (Document (FileId 2) [table]))
-                escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
-            src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
-            let filled =
-                  T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
-                    . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
-                    . T.replace "{{BLOCK}}" (escape block)
-                    . T.replace "{{FILE}}" "2"
-                    . T.replace "{{ABI}}" "9"
-                    $ src
-            TIO.writeFile (dir </> "prepend.wat") filled
-            withPlugins [("pre", dir </> "prepend.wat")] (pluginDeclOf "pre" "" <> filterDecl "pre" "prepend") $ \tmp -> do
+            wat <- prependPluginAt dir block
+            withPlugins [("pre", wat)] (pluginDeclOf "pre" "" <> filterDecl "pre" "prepend") $ \tmp -> do
               r <- build (defaultOptions tmp)
               at <- pluginValue r tmp "pre"
               case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G02318"] of

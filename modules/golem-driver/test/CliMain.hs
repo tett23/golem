@@ -20,6 +20,7 @@ import SugarFiltersSpec (sugarFiltersTests)
 #ifdef GOLEM_PLUGINS
 import NewPlanSpec (newPlanTests)
 #endif
+import NamesSpec (namesTests)
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import PublicationSpec (publicationTests)
@@ -66,6 +67,7 @@ tests =
         publicationTests,
         varsTests,
         importGraphTests,
+        namesTests,
         unwritableNumbersTests,
         numberUnitBuildTests,
         functionLibraryTests,

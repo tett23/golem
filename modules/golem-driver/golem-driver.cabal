@@ -396,6 +396,7 @@ test-suite golem-driver-cli-test
     FunctionsSpec
     HalftoneDriverSpec
     ImportGraphSpec
+    NamesSpec
     NumberUnitBuildSpec
     OnlyWithPlugins
     PublicationSpec

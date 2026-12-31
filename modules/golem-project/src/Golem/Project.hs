@@ -13,6 +13,7 @@ module Golem.Project
     sourceInfoOf,
     projectBodyFrames,
     projectChapterSites,
+    pathDiagnostic,
     module Golem.Project.Manifest,
     module Golem.Project.Imports,
   )
@@ -321,6 +322,7 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
                             (Map.insert fid out edges)
                             (rest <> map fst out)
 
+-- | G03002 of a file that is not there, or G03003 of a path that cannot be used.
 pathDiagnostic :: SrcSpan -> FilePath -> PathError -> Diagnostic
 pathDiagnostic sp p e =
   diagnostic code Error sp (T.pack (pathErrorMessage e <> ": " <> p))

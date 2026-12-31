@@ -730,7 +730,10 @@ evalCommand ctx inHeading sp (A.Located nsp name) prose slots
         Right vs | not (pluginArgumentsFitInt64 vs) -> outOfInt64 sp >> pure []
         Right vs -> case pcCall pc vs slots' sp of
           Left ds -> mapM_ report ds >> pure []
-          Right (out, ds) -> mapM_ report ds >> pure out
+          Right (out, ds) -> do
+            mapM_ report ds
+            ok <- fontRolesChecked ctx sp out []
+            pure (if ok then out else [])
 
 {- | A built-in command. A command that takes no prose slot ('takesNoSlot',
 golem-eval ADR 0003) reports a slot as G02038, before the arguments, and
@@ -1345,7 +1348,7 @@ fontControl ctx command sp args slots getValue = do
       case role of
         Just (at, name)
           | Map.notMember name (stFonts (ctxStyle ctx)) ->
-              Left (diagnostic "G03008" Error at ("style.toml にないフォントの役割です: " <> name))
+              Left (unknownFontRole at name)
         _ -> pure ()
       collection <- required "collection" "CID の集合を Registry-Ordering の形式で書きます" readCollection
       pure (makeCid text . (A.locSpan arg,) <$> cid <*> role <*> collection)

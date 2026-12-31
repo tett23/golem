@@ -56,8 +56,8 @@ Noto Emoji は、[link "https://github.com/google/fonts/tree/main/ofl/notoemoji"
 - [code: >] で始まる引用。
 - 途中に命令がある短縮名。
 
-今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
-絵文字にならないときは、まず [code: files] を確かめます。
+[code: files] に、本の章でないファイルを書くと、エラーになります。
+絵文字にならないときは、まず [code: files] に、その原稿があるかを確かめます。
 
 例：「完成しました 👍」と組みます。
 

@@ -23,6 +23,7 @@ library
     Golem.Eval.File.Block
     Golem.Eval.File.Context
     Golem.Eval.File.Drawing
+    Golem.Eval.File.Functions
     Golem.Eval.File.Inline
     Golem.Eval.File.Table
     Golem.Eval.File.Text
@@ -35,7 +36,6 @@ library
     Golem.Eval.Value
   other-modules:
     Golem.Eval.File.Code
-    Golem.Eval.File.Functions
     Golem.Eval.File.PdfProgram
     Golem.Eval.Paths
   build-depends:
