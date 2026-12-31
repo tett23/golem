@@ -499,6 +499,13 @@ latexImportTests fuzzing =
         let files = texFiles [("lab.cls", "\\input{a}\n"), ("a.tex", "\\newtheorem{lemma}{補題}\n")]
             unused source = length (filter ("使っていません（宣言: \\newtheorem{lemma}{補題}）" `T.isInfixOf`) (reasons "G10107" (importWith files (encodeUtf8 source))))
         map unused ["\\documentclass{lab}\n\\input{a}\n", "\\input{a}\n\\documentclass{lab}\n", "\\documentclass{lab}\n"] @?= [1, 1, 0],
+      testCase "root ADR 0886: a declaration in a closed place of the text is a mark, though a class reads its file too" $ do
+        let files = texFiles [("lab.cls", "\\input{a}\n"), ("a.tex", "\\newtheorem{lemma}{補題}\n")]
+            out = gmOf (importWith files (encodeUtf8 "\\documentclass{lab}\n\\begin{center}\\input{a}甲\\end{center}\n"))
+        assertBool (T.unpack out) ("\\\\newtheorem" `T.isInfixOf` out && "甲" `T.isInfixOf` out),
+      testCase "root ADR 0886: an input of a class is not one of the text at the same place of its file" $ do
+        let files = texFiles [("lab.cls", "\\input{b}\n"), ("a.tex", "\\newcommand{\\x}{甲}\n"), ("b.tex", "乙\n")]
+        gmOf (importWith files (encodeUtf8 "\\input{a}\n\\documentclass{lab}\n\\x\n")) @?= "甲\n",
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"

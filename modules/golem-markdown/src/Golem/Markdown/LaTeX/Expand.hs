@@ -156,6 +156,8 @@ data Manuscript = Manuscript
     msSize :: !Int,
     msFound :: ![Found],
     msTheorems :: ![Theorem],
+    -- | where the text has them
+    msDeclarations :: !(Set Point),
     -- | the classes and the packages that are read, and whether only in closed places
     msStyles :: !(Map Int Bool),
     -- | where the commands stand that load classes and packages, those in what is not read as the text left out
@@ -206,7 +208,7 @@ the input is how the files beside it are named too.
 readManuscript :: (Monad m) => Reader m -> Text -> ByteString -> Text -> m (Either (Manuscript, Stop) Manuscript)
 readManuscript reader name bytes text = runExceptT (execStateT (collect (Collecting reader False False Nothing 0) 0 text) start)
   where
-    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Map.empty Set.empty Set.empty Map.empty Map.empty [] [] False
+    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Set.empty Map.empty Set.empty Set.empty Map.empty Map.empty [] [] False
 
 data Collecting m = Collecting
   { collectReader :: Reader m,
@@ -319,6 +321,7 @@ collect env file text = do
           | word == "fi" = go at open {openConditions = max 0 (openConditions open - 1)} unread rest
           | word == "newtheorem",
             Just (name, shown, numbers, end) <- readTheorem rest = do
+              unless (local || collectInStyle env) . modify' $ \m -> m {msDeclarations = Set.insert (collectReading env, offset t) (msDeclarations m)}
               unless local . modify' $ \m -> m {msTheorems = Theorem name shown numbers (oneLine (textUpTo t end)) (file, offset t) (offset end) (collectInStyle env) : msTheorems m}
               same end
           | Just ending <- lookup word loaders,
@@ -334,7 +337,7 @@ collect env file text = do
                 content <- readable own child
                 -- the number of the files read so far is that of this reading
                 reading <- gets msReads
-                modify' $ \m -> m {msInputs = Map.insert (collectReading env, offset t) reading (msInputs m)}
+                unless (collectInStyle env) . modify' $ \m -> m {msInputs = Map.insert (collectReading env, offset t) reading (msInputs m)}
                 collect env {collectLocal = local, collectReading = reading} child content
               passed
               same end
@@ -687,7 +690,6 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       Refuse why | name `Set.notMember` beyond -> Just (Just why)
       _ -> Nothing
     beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
-    theorems = Set.fromList (map theoremAt (msTheorems manuscript))
 
     -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
     taken = Set.fromList [foundAt f | f <- msFound manuscript, usable f]
@@ -753,7 +755,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       | word == "makeatletter" = takenOut rest ReadAsDefinition >>= walk ctx True
       | word == "makeatother" = takenOut rest ReadAsDefinition >>= walk ctx False
       | word == "newtheorem",
-        maybe False (`Set.member` theorems) here,
+        maybe False (`Set.member` msDeclarations manuscript) point,
         Just (_, _, _, end) <- readTheorem rest =
           consume end ReadAsDefinition
       | isJust (lookup word loaders), maybe False (`Set.member` msLoaders manuscript) here, Just (_, _, end) <- readLoader rest = passed >> consume end ReadAsDefinition
