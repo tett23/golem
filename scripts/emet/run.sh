@@ -7,6 +7,8 @@
 #   EMET      the emet command; by default the one of the pinned version,
 #             which scripts/fetch-emet.sh --cli builds once
 #   JOBS      the number of threads (default: 4)
+#   TESTS     the file or directory of the tests to run, by its path from the
+#             root of the repository (default: scripts/emet/tests)
 #
 # A test is a TestTree of a file under scripts/emet/tests/, which imports the
 # file that it checks by its relative path. Golem gives every .emet file the
@@ -116,4 +118,4 @@ while IFS= read -r file; do
 done <"$WORK/files"
 
 cd "$WORK"
-"$EMET" test scripts/emet/tests --seed 1 --no-history -j "${JOBS:-4}" "$@"
+"$EMET" test "${TESTS:-scripts/emet/tests}" --seed 1 --no-history -j "${JOBS:-4}" "$@"

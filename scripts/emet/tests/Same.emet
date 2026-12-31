@@ -6,5 +6,9 @@ import std::Test::Assert
 pub same :: Eq a => Show a => String -> a -> a -> TestTree
 same name expected actual = it name (compared expected actual)
 
+-- assertEqual does not evaluate an element that a where binding left unevaluated and fails with
+-- "values are not comparable", so == compares the values, and the texts show how they differ.
 compared :: Eq a => Show a => a -> a -> Unit -> <Fail> Unit
-compared expected actual () = assertEqual "value" expected actual
+compared expected actual ()
+  | expected == actual = ()
+  | otherwise = assertEqual "value" (show expected) (show actual)
