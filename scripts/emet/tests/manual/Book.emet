@@ -1,0 +1,63 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../manual/functions/book.emet"
+import "../../../../manual/functions/logo.emet"
+
+-- The functions of manual/appendices/j-emet.gm, with what the appendix says of them.
+bookTests :: TestTree
+bookTests =
+  describe "manual/functions/book" [
+    describe "taxIncluded" [
+      same "10 percent" 1980 (taxIncluded 1800 10),
+      same "a fraction of a yen is cut off" 108 (taxIncluded 99 10),
+      same "0 percent" 1800 (taxIncluded 1800 0)
+    ],
+    describe "yen" [
+      reads "0" "0円" (yen 0),
+      reads "three digits have no comma" "999円" (yen 999),
+      reads "zeros after a comma" "1,000円" (yen 1000),
+      reads "a group of one digit" "1,005円" (yen 1005),
+      reads "a group of two digits" "1,050円" (yen 1050),
+      reads "two commas" "1,234,567円" (yen 1234567)
+    ],
+    describe "price" [
+      reads "with tax" "1,800円（税込）" (price 1800 True),
+      reads "without tax" "1,800円（税別）" (price 1800 False)
+    ],
+    same "boxed keeps the inlines" [Text "【", Kenten Nothing [Text "校了"], Text "】"] (boxed [Kenten Nothing [Text "校了"]]),
+    same "checklist"
+      [BulletList [ListItem Nothing (block::paragraph [Text "□ 初校"]), ListItem Nothing (block::paragraph [Text "□ 再校"])]]
+      (checklist ["初校", "再校"]),
+    same "memo changes the paragraphs alone"
+      [Paragraph (Just (:memo)) [Text "a"], Separator (:line), Paragraph (Just (:memo)) [Text "b"]]
+      (memo [Paragraph Nothing [Text "a"], Separator (:line), Paragraph (Just (:lead)) [Text "b"]]),
+    same "unitTable takes the first and the third column of data/units.tsv, without its first line and the lines without three cells"
+      (block::table [[Text "単位"], [Text "ポイント"]] [[[Text "pt"], [Text "1"]], [[Text "Q"], [Text "0.709"]]])
+      (unitsOf "単位\t大きさ\tポイントでの値\npt\t1/72 インチ\t1\nmm\t2.835\n\nQ\t0.25mm\t0.709\n")
+  ]
+
+unitsOf :: String -> Blocks
+unitsOf text = handle evaluatedTable with {
+  GolemFile.read path -> resume (contentOf [("data/units.tsv", text)] path)
+}
+
+-- The rows are a where binding that reads the file, and nothing evaluates it
+-- before the handler ends, so == evaluates it here. They are read once: a
+-- second call gives the rows of the first file.
+evaluatedTable :: <GolemFile> Blocks
+evaluatedTable = evaluated unitTable
+
+evaluated :: Blocks -> Blocks
+evaluated bs = bs == bs ? bs : []
+
+reads :: String -> String -> Inlines -> TestTree
+reads name expected xs = same name [Text expected] xs
+
+logoTests :: TestTree
+logoTests =
+  describe "manual/functions/logo" [
+    same "tex" [CharStyle (:"logo-tex-t") [Text "T"], CharStyle (:"logo-tex-e") [Text "E"], Text "X"] tex,
+    same "latex is L, A and tex" ([CharStyle (:"logo-latex-l") [Text "L"], CharStyle (:"logo-latex-a") [Text "A"]] ++ tex) latex
+  ]
