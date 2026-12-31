@@ -1,6 +1,6 @@
 # ADR 0878: `sist02` と `vancouver` の引用の番号に、文献の中の位置を添える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
