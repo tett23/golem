@@ -401,8 +401,8 @@ expandKVs = go (0 :: Int)
 
 -- | The starts of the errors that a name has where no definition of a style applies; the name follows.
 unknownOption, undefinedStyle :: Text
-unknownOption = "G08812: TikZ のオプションを知りません: "
-undefinedStyle = "G08813: 未定義のスタイルです: "
+unknownOption = "G08812" <> ": TikZ のオプションを知りません: "
+undefinedStyle = "G08813" <> ": 未定義のスタイルです: "
 
 builtinStyles :: Map Text StyleDef
 builtinStyles =
@@ -1136,7 +1136,7 @@ runRecover env place st t0 = case T.stripStart t0 of
       let (own, styled) = partition ((`T.isInfixOf` s) . fst) (reverse (stUnread drawn))
           new = nubBy (\a b -> fst a == fst b) [l | l <- styled, fst l `notElem` stStyleLabels drawn]
        in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn, stOverfull = [], stOverfullAt = map (sp,) (stOverfull drawn) <> stOverfullAt drawn})
-    clipInLoop s = when (cLoop (stCtx s)) (Left "G08823: \\foreach の中の \\clip は、一回ごとに \\begin{scope} と \\end{scope} で囲みます")
+    clipInLoop s = when (cLoop (stCtx s)) (Left ("G08823" <> ": \\foreach の中の \\clip は、一回ごとに \\begin{scope} と \\end{scope} で囲みます"))
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
       found : _ -> Just found
