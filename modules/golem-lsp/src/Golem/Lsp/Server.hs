@@ -934,7 +934,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
               Nothing -> pure (Right Nothing)
               Just source -> case ( case (wikiSource, wiki) of
                                       (Just wikiPath, Just (_, sheets)) -> R.planWiki wikiPairs wikiPath sheets source
-                                      _ -> (if p `elem` manifests then R.planManifest else if p `elem` styles then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then R.planEmetImports else R.planImports (sourceSyntax ws)) pairs source
+                                      _ -> (if p `elem` manifests then R.planManifest else if p `elem` styles then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then (`R.planEmetImports` p) else R.planImports (sourceSyntax ws)) pairs source
                                   ) of
                 Left err -> pure (Left err)
                 Right edits -> do

@@ -145,8 +145,8 @@ planImportsWith opts strict rewrite source = do
     literal _ = Nothing
 
 -- | Emet's parsed import declarations carry the path literal's byte range; @import Golem.X@ names no file (root ADR 0616).
-planEmetImports :: [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
-planEmetImports = runRename (planEmetWith False)
+planEmetImports :: [(FilePath, FilePath)] -> FilePath -> Text -> Either String [(Int, Int, Text)]
+planEmetImports operations _ = runRename (planEmetWith False) operations
 
 planEmetMove :: Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
 planEmetMove = planEmetWith True

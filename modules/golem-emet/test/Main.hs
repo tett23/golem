@@ -10,6 +10,7 @@ import EmbedSpec (embedTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
 import HostValuesSpec (hostValuesTests)
+import ImportPathSpec (importPathTests)
 import PublicTypesSpec (publicTypesTests)
 import RecipesSpec (recipesTests)
 import System.Directory (doesFileExist)
@@ -26,7 +27,7 @@ main = do
   -- the trees that the user keeps are neither read nor written (root ADR 0860 A4)
   withSystemTempDirectory "golem-emet-test" $ \cache -> do
     setEnv "XDG_CACHE_HOME" cache
-    defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, hostValuesTests, publicTypesTests, declarationTests, recipesTests]))
+    defaultMain (watchTests 300 (testGroup "golem-emet" [embedTests, compileTests, hostValuesTests, publicTypesTests, declarationTests, importPathTests, recipesTests]))
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do
