@@ -812,7 +812,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           walk ctx at end
 
         use from d c end = do
-          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), eSize s, callTookDefault c) : eUses s}
+          -- a default value that the text has no place for is not used by the call either
+          let placed = 1 `elem` argumentNumbers (defBody d) || maybe True (T.null . T.strip) (defDefault d)
+          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), eSize s, callTookDefault c && placed) : eUses s}
           let unused = [(k, v) | (k, v) <- zip [1 :: Int ..] (callArguments c), k `notElem` argumentNumbers (defBody d), not (T.null (T.strip v)), k > 1 || not (callTookDefault c)]
           unless (null unused) $ do
             Origin file range <- gets (position ctx from end)
