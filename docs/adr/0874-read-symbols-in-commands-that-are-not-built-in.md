@@ -1,6 +1,6 @@
 # ADR 0874: 組み込みでない命令に `:名前` の位置引数を渡し、散文の `:` と離して整形する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
