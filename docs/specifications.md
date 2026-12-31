@@ -5815,7 +5815,8 @@ PDF では、コードブロックを次のように組む。
 文法には二つの形がある（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
 生成する文法は、パーサーの Haskell のコードを文法から生成し、`golem` に組み込む。
 データの文法は、文法のテキストを `golem` に埋め込み、その言語を初めて使うときに一度だけ peg-hs のインタプリタで読む。
-表の INI がデータの文法で、ほかは生成する文法である。
+表の INI より後の言語のうち、Django のテンプレート、Dockerfile、mdoc と man のマニュアル、OCaml、Perl、roff、Terraform、Vue は生成する文法で、INI とほかはデータの文法である。
+INI より前の言語は、すべて生成する文法である。
 HTML、EPUB、PDF は、同じ字句を使う。
 字句の文字を順につなぐと、元のコードになる。
 どのコードも字句に分けられ、文法に合わない字は、色の無い字句にする。
@@ -5852,9 +5853,66 @@ HTML、EPUB、PDF は、同じ字句を使う。
 | XML | `xml`、`svg`、`brd`、`dae`、`daml`、`docbook`、`fb2`、`kcfg`、`page`、`qrc`、`rdf`、`rss`、`sch`、`scxml`、`ui`、`wsdl`、`xbel`、`xsd`、`xspf` | `keyword`、`data-type`、`dec-val`、`base-n`、`string`、`comment`、`other`、`function` |
 | Ruby | `ruby`、`rb`、`gemspec`、`rake`、`rjs`、`rxml` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`operator`、`warning` |
 | INI | `ini` | `keyword`、`data-type`、`string`、`comment`、`operator` |
+| Ada | `ada`、`adb`、`ads` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`operator`、`preprocessor`、`attribute` |
+| Clojure | `clojure`、`clj`、`cljc`、`cljs`、`edn` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| CMake | `cmake` | `keyword`、`dec-val`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`built-in` |
+| COBOL | `cobol`、`cbl`、`cob` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`variable`、`operator`、`built-in`、`preprocessor` |
+| Common Lisp | `commonlisp`、`common-lisp`、`lisp`、`cl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Dart | `dart` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Django のテンプレート | `djangotemplate`、`django`、`django html template` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`import`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Dockerfile | `dockerfile`、`docker`、`containerfile` | `keyword`、`dec-val`、`string`、`comment`、`special-char`、`comment-var`、`variable`、`operator` |
+| Windows のバッチファイル | `dosbat`、`bat`、`batch`、`cmd` | `keyword`、`dec-val`、`base-n`、`string`、`comment`、`other`、`special-char`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Elixir | `elixir`、`ex`、`exs` | `keyword`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Erlang | `erlang`、`erl`、`hrl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`documentation`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| FASM | `fasm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`control-flow`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Fortran（固定形式） | `fortran-fixed`、`fortranfixed`、`f77` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| Fortran（自由形式） | `fortran-free`、`fortranfree`、`fortran`、`f90`、`f95`、`f03`、`f08` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| F# | `fsharp`、`f#`、`fs`、`fsi`、`fsx` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| GDScript | `gd-script`、`gdscript`、`gd` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`region-marker`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| GLSL | `glsl`、`frag`、`vert` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| GNU アセンブラ | `gnuassembler`、`gas` | `keyword`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`preprocessor`、`attribute` |
+| GraphQL | `graphql`、`gql` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`constant`、`special-char`、`variable`、`attribute` |
+| Groovy | `groovy`、`gradle` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`documentation`、`annotation`、`comment-var`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Jinja | `jinja`、`jinja2`、`j2` | `keyword`、`dec-val`、`float`、`string`、`comment`、`function`、`region-marker`、`constant`、`import`、`control-flow`、`operator`、`built-in` |
+| Julia | `julia`、`jl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`control-flow`、`operator`、`preprocessor` |
+| Makefile | `makefile`、`make`、`mk` | `keyword`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`built-in` |
+| mdoc と man のマニュアル | `mandoc`、`mdoc` | `keyword`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`import`、`variable`、`control-flow`、`operator`、`attribute` |
+| MATLAB | `matlab` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`variable`、`operator` |
+| MIPS のアセンブリ | `mips` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`special-char`、`variable`、`operator`、`built-in`、`preprocessor` |
+| Visual Basic | `monobasic`、`vb`、`vbnet` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`special-string`、`documentation`、`operator`、`preprocessor` |
+| NASM | `nasm`、`asm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`built-in`、`preprocessor` |
+| Nix | `nix` | `keyword`、`dec-val`、`float`、`string`、`comment`、`constant`、`special-char`、`special-string`、`variable`、`operator`、`built-in` |
+| Objective-C | `objectivec`、`objective-c`、`objc` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`import`、`operator`、`preprocessor`、`attribute` |
+| OCaml | `ocaml`、`ml`、`mli` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`documentation`、`annotation`、`operator`、`extension`、`preprocessor`、`attribute` |
+| Octave | `octave` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`control-flow`、`operator` |
+| Pascal | `pascal`、`pas`、`delphi` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`operator`、`preprocessor` |
+| Perl | `perl`、`pl`、`pm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`attribute` |
+| Protocol Buffers | `protobuf`、`proto` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`special-char`、`operator` |
+| R | `r` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`variable`、`control-flow`、`operator`、`attribute` |
+| roff | `roff`、`groff`、`troff` | `keyword`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`import`、`variable`、`control-flow`、`operator` |
+| Scala | `scala`、`sc` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`comment-var`、`control-flow`、`operator`、`built-in`、`attribute` |
+| SCSS | `scss` | `keyword`、`data-type`、`dec-val`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`import`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`built-in`、`extension`、`preprocessor`、`attribute`、`information` |
+| Swift | `swift` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`variable`、`control-flow`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Terraform | `terraform`、`hcl`、`tf`、`tfvars` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Vue | `vue` | `keyword`、`data-type`、`dec-val`、`string`、`comment`、`other`、`special-string`、`operator`、`attribute` |
+| XSLT | `xslt`、`xsl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`variable`、`operator`、`built-in` |
+| Zig | `zig`、`zon` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`documentation`、`control-flow`、`operator`、`built-in` |
 
-HTML の中の JavaScript と CSS、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
+HTML の中の JavaScript と CSS、Vue のブロックの中のコード、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
 Markdown の中のコードの言語が表にも `[code.grammars]` にも無ければ、その部分を色なしとし、diagnostic は出さない。
+
+データの文法は、書き手が決める印の長さを数えられない。
+そのため、次の構文は、表の範囲の長さだけを読む。
+範囲を超えるものは、ほかの文字列や演算子として読む。
+
+| 言語 | 印 | 読む範囲 |
+| --- | --- | --- |
+| CMake | 角括弧の引数と注釈の `=` の数 | 0 から 8 |
+| Erlang | 三重引用符の文字列の引用符の数 | 3 から 8 |
+| F# | 補間する三重引用符の文字列の `$` の数 | 1 から 6 |
+| Fortran | ホレリス定数の文字の数 | 1 から 20 |
+| R | 生の文字列のダッシュの数 | 0 から 10 |
+| Swift | 文字列の `#` の数 | 0 から 6 |
 
 表にも `[code.grammars]` にも無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04109 を出す。
 言語が `text` か `plain` のとき、`plain-languages` にある名前のとき、言語を書かないときは、警告を出さない。
