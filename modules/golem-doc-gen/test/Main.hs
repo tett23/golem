@@ -262,7 +262,8 @@ tests =
         d <- forAll genDocument
         let shown = T.pack (show d)
             written = sum [T.count (field <> " = Just ") shown | field <- ["unitFont", "taFont"]]
-        cover 10 "with a role" (written > 0)
+        -- about 10% of the documents have one (2026-12-31), so a floor of 10 fails by chance
+        cover 4 "with a role" (written > 0)
         length (documentFontRoles d) === written,
       -- the properties of golem-doc that use the generators (docs/adr/0197)
       CborSpec.tests,
