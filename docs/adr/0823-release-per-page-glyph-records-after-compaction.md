@@ -1,6 +1,6 @@
 # ADR 0823: ページを描画したらグリフごとの記録を要約して解放する
 
-Status: accepted
+Status: superseded [{"part":"「実装すること」の、対応表を要求されたときだけ要約する範囲と、既存の描画経路を使う範囲","by":["docs/adr/0868-join-glyph-runs-across-boxes.md"],"kind":"replace"},{"part":"不変条件 I1 のうち、PDF が既存の描画経路の出力とバイト単位で等しいこと","by":["docs/adr/0868-join-glyph-runs-across-boxes.md"],"kind":"replace"},{"part":"不変条件 I4 のうち、対応表が無いときに既存の描画経路を使うこと","by":["docs/adr/0868-join-glyph-runs-across-boxes.md"],"kind":"replace"}]
 
 ## 文脈
 

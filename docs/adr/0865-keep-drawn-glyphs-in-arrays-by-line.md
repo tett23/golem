@@ -1,6 +1,6 @@
 # ADR 0865: 描く字を、行ごとの連続した配列に置く
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"不変条件 I1","by":["docs/adr/0868-join-glyph-runs-across-boxes.md"],"kind":"replace"}]
 
 ## 文脈
 

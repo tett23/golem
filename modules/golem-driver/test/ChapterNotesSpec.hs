@@ -106,7 +106,7 @@ chapterNoteTests =
     testCase "the title is set in the size of headings of level 2" $ do
       content <- miniPdf fakeProvider True (horizontalStyle <> "\n[headings.2]\nsize = \"20pt\"\n\n[notes]\nplacement = \"chapter-end\"\n") "本文[note: 注。]\n" [] >>= fmap BS.concat . inflateAll
       -- the body in 10pt, the note mark in 5pt, the title of the list alone in 20pt
-      tfSizes content @?= ["10", "10", "5", "10", "10", "10", "20"],
+      [(toEnum (dGlyph g), dSize g) | g <- drawnGlyphs content] @?= [('本', "10"), ('文', "10"), ('*', "5"), ('1', "5"), ('*', "10"), ('1', "10"), ('注', "10"), ('。', "10"), ('注', "20")],
     testCase "a long list: the title is never alone at the foot of a page" $ do
       let src = [("a.gm", T.concat ["本文" <> T.pack (show i) <> "[note: " <> T.replicate 30 "注" <> "]\n\n" | i <- [1 :: Int .. 8]])]
       pages <- pagesOf oneFile (replaceIn "lines = 30" "lines = 5" horizontalStyle <> flatHeadings <> "\n[notes]\nplacement = \"chapter-end\"\n") src

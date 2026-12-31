@@ -36,7 +36,7 @@ import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..
 import Golem.Syntax
 import Golem.Typeset (PreparedPdf (..))
 import Golem.Typeset.BookPages (BookPages (..), SheetPages (..), noPages, sheetInput)
-import Golem.Typeset.Draw (preparePdfOutputsWithSourceMapTimed)
+import Golem.Typeset.Draw (SourceMapUse (..), preparePdfOutputsWithSourceMapTimed)
 import System.Directory (createDirectoryIfMissing, doesFileExist, renameFile)
 import System.FilePath ((</>))
 import System.IO.Temp (withTempDirectory)
@@ -104,7 +104,7 @@ buildSheetPdf request e = do
                   | otherwise -> PagesProvisional
               declared = manifestTargets (projectManifest project)
               alone = sheetInput known (plFirstPage place) fid (plDocuments place) input
-          rendered <- preparePdfOutputsWithSourceMapTimed (sourceMapUse project book) Set.empty Nothing Nothing True Nothing (pdfVersionFor declared False, pdfVersionFor declared True) [] golemVersion (optFonts opts) alone
+          rendered <- preparePdfOutputsWithSourceMapTimed WithSourceMap Set.empty Nothing Nothing True Nothing (pdfVersionFor declared False, pdfVersionFor declared True) [] golemVersion (optFonts opts) alone
           case rendered of
             Left ds -> pure (Left (report ds))
             Right ((output, _, view, _, _), uses) -> do

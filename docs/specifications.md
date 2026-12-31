@@ -10114,13 +10114,24 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
 `layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
 画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
-対応表を出す印刷用 PDF では、ページを描くたびに後続処理に必要なグリフの情報を求め、詳しい描画記録への参照を外す。
-描画を隠す指定を含む本、カラーグリフを平坦化する本とゲラでは、既存の描画経路を使う（[root ADR 0823](adr/0823-release-per-page-glyph-records-after-compaction.md)）。
 フォントを確かめてから書くビルドも、`--source-map` に従って同じ `layout-map.json` を書く（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
 `--font-approval --staging-dir DIR` のビルドは作業先の印刷用 PDF の隣に書き、ktav で確かめるビルドはプロジェクトの `build/` の印刷用 PDF の隣に書く。
 どちらのビルドも、フォントの確認を通らずに PDF を書かないときは、`layout-map.json` も書かない。
 
-ファイルは UTF-8 の JSON で、各オブジェクトのキーを UTF-8 のバイト列の昇順に並べ、空白と末尾の改行を置かない。
+印刷用の PDF の描き方は、対応表の有無でも、原稿に黒塗りの構文があるかどうかでも変わらない（[root ADR 0868](adr/0868-join-glyph-runs-across-boxes.md)）。
+字形を並べるだけで描ける文字は、行ごとの配列に置いて描く（[root ADR 0865](adr/0865-keep-drawn-glyphs-in-arrays-by-line.md)）。
+行の中でこの文字が続き、書体、大きさ、変形が同じである間は、PDF に書体を一度だけ指定する。
+ただし、色が変わる所、構造の印が始まるか終わる所、`ActualText` の範囲の端では、書体を指定し直す。
+ページを描くたびに、後続処理に必要なグリフの情報を求め、詳しい描画記録への参照を外す（[root ADR 0823](adr/0823-release-per-page-glyph-records-after-compaction.md)）。
+
+次の PDF は、配列を使わず、一字ずつの描画記録を最後まで残す経路で描く（[root ADR 0868](adr/0868-join-glyph-runs-across-boxes.md)）。
+
+- ページの矩形を隠す指定（`@hide page=…`）がある本の PDF
+- カラーグリフを平坦化する本の PDF
+- ゲラ
+- 画面用の PDF
+
+`layout-map.json` は UTF-8 の JSON で、各オブジェクトのキーを UTF-8 のバイト列の昇順に並べ、空白と末尾の改行を置かない。
 整数は十進で書く。
 版 1 のキーは `inputs`、`mode`、`pages`、`pdfSha256`、`runs`、`version` である。
 
@@ -18706,6 +18717,11 @@ diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線
 - `gvPart`：字の種類（親文字、ルビ、圏点）
 - `gvSpan`：原稿の位置。その字を含む原稿のテキストの位置で、テキストを持たない字（見出しの番号、目次の項目、リストの印、柱、ノンブル）はそれを生んだ要素の位置である。
 - `gvLineSpan`：字を描いた行のブロックの位置
+
+字を配列に置いて描く PDF の写しは、検査が読む字だけを、ページごとに持つ（[root ADR 0868](adr/0868-join-glyph-runs-across-boxes.md)）。
+グリフのない字は、すべて持つ。
+ほかの字は、大きさ、大きさの定義、種類、色が同じもののうち、原稿で最初の一字を持つ。
+図版の字は、原稿の位置が違えば別の字として持つ。
 
 定義と位置は、行分割の箱（`BoxContent` の `bcSource`）に載せて、見た目（`Look`）とは別に字を描く段階まで運ぶ。
 行分割、字形の選択、描画はこれを読まないので、PDF は変わらない。

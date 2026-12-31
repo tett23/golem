@@ -216,11 +216,8 @@ errors of @forced@ are passed as warnings with the notices (root ADR 0798).
 preparePdfOutputsTimed :: Set.Set ForceCode -> Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
 preparePdfOutputsTimed = preparePdfOutputsWithSourceMapTimed NoSourceMap
 
-{- | Whether a source map is made of the print PDF, and whether the glyph
-records of a page are released once it is drawn. A book with concealed
-source keeps them (root ADR 0823).
--}
-data SourceMapUse = NoSourceMap | SourceMapKeeping | SourceMapReleasing
+-- | Whether a source map is made of the print PDF (root ADR 0823). It does not change the PDF (root ADR 0868).
+data SourceMapUse = NoSourceMap | WithSourceMap
   deriving stock (Eq, Show)
 
 -- | Prepare the PDFs whose print output will include a source map (root ADR 0823).
@@ -1124,8 +1121,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
         | otherwise = (concealed, [])
       -- the line numbers and the redlines of the galley over the pages (root ADR 0662)
       (drawnRaw, galleyStops) = maybe (flattened, []) (galleyPages env flattened) galley
-      -- The print source map consumes these runs anyway (root ADR 0823).
-      compactGlyphs = sourceMap == SourceMapReleasing && printed && not screen && null hideSites && not flatten && isNothing galley
+      -- with a source map or without one, so that the bytes of the PDF do not depend on it (root ADR 0868)
+      compactGlyphs = printed && not screen && null hideSites && not flatten && isNothing galley
       pageProducts = P.parPages (zipWith summarize [1 ..] drawnRaw)
       drawn = if compactGlyphs then map fst pageProducts else drawnRaw
       manuscripts = Map.keysSet (projectSources (piProject inp))
@@ -1145,7 +1142,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 (Set.fromList [(guSpan u, issue) | u <- special, ColourFallback issue _ <- [guOutlineStatus u]])
                 (presentationNoticesOf special)
                 missing
-                (packRuns (lineRuns manuscripts (summaryLines pd)))
+                (packRuns (if sourceMap == NoSourceMap then [] else lineRuns manuscripts (summaryLines pd)))
                 (map (uncurry glyphView) (checkedGlyphs (viewedGlyphs pd)))
             page = pd {pdUses = [], pdLines = [(rec, []) | (rec, _) <- pdLines pd], pdFigureUses = []}
          in forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)

@@ -21,7 +21,7 @@ import Golem.Layout.KnuthPlass (Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor)
 import Golem.Length (Sp (..), Unit (..), toSp)
-import Golem.Preflight.View (GlyphView (..), LineView (..), PageView (..), View (..))
+import Golem.Preflight.View (LineView (..), PageView (..), View (..))
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support
@@ -253,8 +253,6 @@ gutterFramesTests =
             length p3 @?= 24
           other -> assertFailure (show (length other) <> " pages")
         (ds, view) <- preflightOf style (longPara 80)
-        -- the glyphs of a page for the checks are those of its own frame
-        [(pvIndex p, length [() | gl <- pvGlyphs p, T.any (frameChar . fromEnum) (gvText gl)]) | p <- vwPages view] @?= [(1, 12), (2, 12), (3, 12)]
         [(pvIndex p, length [() | l <- pvLines p, lvKind l == "フレームの行"]) | p <- vwPages view] @?= [(1, 1), (2, 2), (3, 2)]
         [(pvIndex p, pvSpreadPartner p) | p <- vwPages view] @?= [(1, False), (2, True), (3, True)]
         [c | d <- ds, DiagnosticCode c <- [diagCode d], c `elem` ["G07140", "G07105", "G07122", "G09004", "G09013"]] @?= [],
@@ -265,9 +263,15 @@ gutterFramesTests =
         let style = gutterStyle False [frameDef "title" "x = \"330pt\"\ny = \"0pt\"\nwidth = \"150pt\"\nheight = \"15pt\"\nx-from = \"outside\"\ntext = \"アイウエオカキクケコサシ\"\n"] <> "\n[masters.body]\nframes = [\"title\"]\n"
         (ds, _) <- preflightOf style (longPara 80)
         pagesOfCode "G09012" "天" ds @?= [Just (FactInts [1, 2, 3])],
-      testCase "root ADR 0492 I5, I7: a thin underline across the gutter is G09018 of the page of its frame alone, and no G09012 at the gutter" $ do
-        (ds, _) <- preflightOf (gutterStyle False [titleFrame ""]) (onPage2 "@frame title\n  [style tiny: アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ]\n\n")
+      testCase "root ADR 0492 I5, I7: a thin underline and small glyphs across the gutter are G09018 and G09004 of the page of their frame alone, and no G09012 at the gutter" $ do
+        -- of two inks, as G09004 is of small glyphs of more inks than one
+        let style = gutterStyle False [titleFrame ""] <> "\n[color.swatches]\nmixed = { cmyk = [50, 50, 0, 0] }\n"
+            source = onPage2 ("@frame title\n  [style tiny: [color mixed: " <> T.replicate 2 "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ" <> "]]\n\n")
+        (ds, _) <- preflightOf style source
         pagesOfCode "G09018" "" ds @?= [Just (FactInts [2])]
+        -- the glyphs too small are drawn on both pages, and checked on the page of the frame
+        contentsOf style source >>= (@?= [0, 60, 60]) . map (length . frameGlyphs)
+        pagesOfCode "G09004" "" ds @?= [Just (FactInts [2])]
         [m | (m, _) <- liveArea ds, "のど" `T.isInfixOf` m] @?= [],
       testCase "root ADR 0492 I8: the body of both pages of a spread keeps off a frame of wrap around across the gutter" $ do
         -- 380pt from the fore-edge, 120pt wide, 150pt to 210pt down the page: in the margin of its own page, over the column of the other page
