@@ -61,7 +61,7 @@ compositionParts composed =
     <> [(i, (0, either (const []) table t)) | (i, t) <- Map.toList (cuTables composed)]
     <> [(i, (0, cbRows c <> map ptLine (ciCaption (cbInfo c)) <> concatMap snd (cbNotes c))) | (i, c) <- Map.toList (cuCodeBlocks composed)]
   where
-    text c = (length (cItems c), cLines c <> concatMap snd (cNotes c) <> [ptLine l | (_, _, ls) <- cSidenotes c, l <- ls])
+    text c = (length (cItems c), cLines c <> concat [ls | (_, _, ls) <- cNotes c] <> [ptLine l | (_, _, ls) <- cSidenotes c, l <- ls])
     table (set, notes) =
       concatMap scLines (stHeader set <> concat (stRows set))
         <> concat [concatMap snd footnotes <> [ptLine l | (_, ls) <- sidenotes, l <- ls] | rows <- notes, cells <- rows, (footnotes, sidenotes, _) <- cells]

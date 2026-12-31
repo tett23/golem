@@ -183,7 +183,7 @@ IR の要素は、次の構造の要素にする。
 | 参考文献（`@bibliography`） | `L`（`/ListNumbering /None`）、項目は `LI`、番号は `Lbl`、項目の文は `LBody` の中の `BibEntry` |
 | プラグインのチャネルの一覧 | `Div`、項目は `P` |
 | ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
-| 脚注、傍注、章末の注 | 本文の注の印は `Reference`、その直後に `Note`。`Note` は `ID`（`note-1` から文書の順）、注の側の印の `Lbl`、注の本文の段落ごとの `P` を持つ。脚注と章末の注では、本文の印は `Reference` の中の注の本文への `Link`、注の側の印は `Lbl` の中の本文の印への `Link` である（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
+| 脚注、傍注、章末の注 | 本文の注の印は `Reference`、その直後に `Note`。`Note` は `ID`（`note-1` から文書の順）、注の側の印の `Lbl`、注の本文の段落ごとの `P` を持つ。脚注と章末の注では、本文の印は `Reference` の中の注の本文への `Link`、注の側の印は `Lbl` の中の本文の印への `Link` である。注の本文の中の注の `Note` は、外側の `Note` の `P` の中で、その印の `Reference` の直後に置く（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)、[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)） |
 | 相互参照（`[ref-number]`、`[ref-title]`、`[ref-page]`）、引用の印（`[cite]`） | `Reference`（[docs/adr/0215](adr/0215-ref-number-and-ref-title-as-reference.md)）。相互参照の文字と、`@bibliography` のある本の引用の文献ごとの番号は、その中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 外部のリンク（`[link]`、[docs/adr/0182](adr/0182-external-links.md)） | `Link`。リンクの文字と、行ごとのリンクの注釈の `OBJR` を持つ |
 | 言語の区間（`[lang]`、[docs/adr/0187](adr/0187-inline-language-switch.md)） | `/Lang` を持つ `Span`。`@lang` を付けたブロックは、その要素が `/Lang` を持つ |
@@ -13365,7 +13365,8 @@ S1 は、`"page"` の注に、本の全体の通し番号（`"book"` と同じ�
 - 章末の注（`[endnote]`）のチャネルは、ページごとの番号を取らず、印の幅も予約しない（「章末の注（`[endnote]`）」の節）。
 
 改ページが決まった後、PDF の各物理ページ（ノンブルではなく、白ページを含めて PDF に並ぶページ）で、チャネルごとに、そのページに印を置いた注を原稿の順に 1 から番号を振る。
-印を置いたページは、本文、見出し、表、表とコードブロックのキャプション、図版のキャプションの行のうち、その印を最初に置いたページである。
+印を置いたページは、本文、見出し、表、表とコードブロックのキャプション、図版のキャプション、ページの下の脚注と傍注の本文の行のうち、その印を最初に置いたページである。
+注の本文の中の注の印も、その印を描いたページで、本文の印と合わせて数える（[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)）。
 表の見出しの行を後のページに繰り返しても、その行の印の番号は最初のページのものである。
 注の本文の先頭の印は、本文の印と同じ番号を取る。
 番号の印は予約した幅の箱の行の始まりの側に寄せて描き、短い番号の後ろには予約した幅との差が空く。
@@ -13556,6 +13557,15 @@ PDF では、ページ下（脚注）か章末（章末注）かを `[notes]` �
 一覧の前には見出しを置き、その文言は、マニフェストの `language` の主の副タグが `ja` なら「注」、そうでなければ（空の言語を含む）「Notes」とする（[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)）。
 文言を変える設定はない。
 
+PDF のページの下の脚注と傍注でも、注の本文の中の注は、その注のすぐ後に置く（[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)）。
+本文に印のある脚注か傍注を外の注、注の本文に印のある脚注か傍注を中の注と呼ぶと、順は次のとおりである。
+
+- 中の注は、何段に入れ子にしても、いちばん外の注の印を含む行に付く。順は、注の本文を印の順にたどった順である。外の注の中の注をすべて並べてから、同じ行の次の外の注に進む。
+- 中の脚注は、外の注が脚注でも傍注でも、ページの下に置く。改ページと区切りの領域では、ほかの脚注と同じに数える。外の脚注の本文が次のページに続くと、中の脚注はその続きの後に置くので、中の注の印より後のページに出ることがある。
+- 中の傍注は、傍注の本文の中にだけ置け、外の傍注のすぐ下に置く（「傍注」の節）。
+
+ルビの親文字の中の注は、この順の対象ではない（「[既知の不具合](#既知の不具合)」）。
+
 PDF の章末の注は、次のように組む。
 
 - 本文の印は脚注と同じく組むが、注の本文をページ下に置かず、区切りの領域も取らない。`[notes.rule]` も使わない。
@@ -13723,6 +13733,12 @@ PDF では、傍注を版面の外の傍注の領域に置く。
 傍注はページをまたがない。
 次のページに続くと、どの行の注かが分からなくなるためである。
 
+傍注の本文の中の傍注は、何段に入れ子にしても、いちばん外側の傍注の印を含む行に付き、外側の傍注のすぐ下から積む（[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)）。
+同じ行の次の傍注は、その後に積む。
+重なりを避ける規則、上へ詰め直す規則、収まらない場合のエラーは、ほかの傍注と同じである。
+印なし（`marker = "none"`）では、傍注の中の傍注が外側の傍注の続きに見える。
+傍注の本文の中の脚注は、傍注と同じ行の脚注として、ページの下に置く（「注の配置」の節）。
+
 傍注は横組みに限る。
 縦組みの書籍の傍注は配置の慣習が横組みと異なり、それを決める材料がまだないためである（縦組みの傍注の予定は [docs/roadmap.md](roadmap.md)）。
 縦組みで傍注を使った場合はコンパイルエラー（G07032）とする。
@@ -13731,7 +13747,7 @@ PDF では、傍注を版面の外の傍注の領域に置く。
 PDF では、さらに次の二つをコンパイルエラーとする（[golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)）。
 
 - `[sidenotes]` のない横組みの版面で傍注を使った場合（G07034）。傍注の領域がないのに傍注を黙って捨てたり、脚注に振り替えたりしないためである。
-- 脚注の本文と図版のキャプションの中に傍注を置いた場合（G07035）。これらの行は本文の流れの外に置かれるので、傍注を置く高さを決める行がない。
+- 脚注の本文、章末の注の本文、図版のキャプションの中に傍注を置いた場合（G07035）。傍注の本文の中の脚注に置いた場合も同じである。これらの行は本文の流れの外に置かれるので、傍注を置く高さを決める行がない。
 
 PDF の傍注の本文は、段落スタイル `sidenote` の `font` の役割の書体と `size` の大きさで組み、省略すれば本文の役割と版面の文字の大きさで組む（[golem-driver ADR 0011](golem-driver/adr/0011-sidenote-font.md)）。
 `sidenote` の字下げが傍注の領域の幅を使い切るとき、つまり行の使える幅が 1 字分に満たなくなるときは、G07128 とする（[ADR 0389](adr/0389-diagnose-caption-and-sidenote-indents-that-leave-no-width.md)、「組み込みの段落スタイル」の節）。
@@ -13897,7 +13913,7 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
 - 範囲の終わりの印のページが始めの印のページより前にあれば G07118、始めと終わりがノンブルの別のセクションにあれば G07119 とし、PDF を書かない。位置は範囲の始めの印である。
 - 参照は、ページの列の後（ページがなければ語の後）に括弧に入れて置く。を見よの括弧（`（組版を見よ）`）を先に、をも見よの括弧（`（印刷をも見よ）`）を後に置く。参照先が二つ以上なら `、` で区切って一つの括弧に入れ、参照先の項目の照合の順に一度ずつ並べる。二段の参照先は段を `：` でつなぐ（`（組版：和文組版を見よ）`）。括弧と文言は、縦組みでも同じ字を使う。
 - 表記を決めていないページラベルは数として扱うので、縦組みでは `[numbers]` の `vertical` の表記（既定では漢数字）になる。表記を決めたページラベルは、その表記で書いた文字列になる。チャネルの一覧のページ番号も同じ規則である。
-- 印のページは、印を含む行が置かれたページとする。ページの下の脚注と傍注の本文の中の印は、その注の印を含む本文の行のページ、章末の注（`placement = "chapter-end"`）の本文の中の印は、注の一覧のその注の行のページ、図版のキャプションの中の印は図版を置いたページとする。
+- 印のページは、印を含む行が置かれたページとする。ページの下の脚注と傍注の本文の中の印は、その注の印を含む本文の行のページ（注の本文の中の注では、いちばん外の注の印を含む本文の行のページ）、章末の注（`placement = "chapter-end"`）の本文の中の印は、注の一覧のその注の行のページ、図版のキャプションの中の印は図版を置いたページとする。
 - 印のページは、ページ番号への参照と同じくレイアウトを繰り返して収束させ、上限の回数までに収束しなければ G07021 とする。G07021 は、ページの変わり続けたラベルと索引の語を並べ、最初のものの位置（ラベルを付けたブロックか索引の印）を指す（[golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)）。
 - 周は、組むときに仮定したページの表と組んだ結果の表がすべて一致したときのほか、次の周がどの単位も変えないときにも終える（[ADR 0867](adr/0867-stop-rounds-when-no-unit-changes.md)）。後者は、回り込むフレームの切れ目とマスターページが仮定と等しく、単位の中の `[ref-page]` が指すページ（まだ無いページは 1 とする）がすべて等しく、印のページが等しいか、結果の表から作り直した単位の列とリストの印の幅が前と等しいことで判定する。どの単位からも参照されないラベルのページと、一覧の行を変えない印のページは、動いても次の周を起こさない。終えたときは最後に組んだ結果を使い、ページの表は組んだ結果のものとする。
 - 繰り返しの二周め以降は、前の周と同じ位置にあって値の等しい単位のうち、`[ref-page]` を含まないものを組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)）。`[ref-page]` を含む単位と、索引の行のように前の周と値の異なる単位は毎周組み直す。単位の数か、リストの印の幅が前の周と異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
@@ -15581,7 +15597,7 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
 行の中の TikZ の図も一つの `MathBox`（`MathBoxPicture`）であり、図のキー、幅、高さ、深さを持つ（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 図のキーは中身と引数の文字列から作り、原稿での順番を使わない。
-行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V7` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)、[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V8` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)、[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)、[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、構造要素と字形の `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
@@ -19247,7 +19263,6 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
 直すときは、仕様とコードのどちらに合わせるかを決め、必要なら ADR を作成する。
 
 - **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics/07.md#g07107) と [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する場合もある。この二つのエラーを `--force-print` で通した PDF では、本文にあるはずの注の印が欠けたままになるので、入稿してはならない。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
-- **PDF のページの下の注と傍注の本文の中の脚注**：本文の印は組むが、注の本文を置く場所を仕様と ADR が定めていないので置かず、行先が無いので [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する。`[notes]` の `placement = "chapter-end"` の本の脚注の中の脚注と、HTML、EPUB、プレーンテキスト、Markdown では、一覧に並ぶ。
 - **HTML で本文の段落の前の空きが、すべての段落に当たる**：`style.toml` の本文（`[paragraph-styles.body]`）の `space-before` は、HTML の `style.css` で `p` の規則として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1183-L1192)）。`p` はどの段落スタイルの段落にも当たるので、`space-before = 0` を書いた段落スタイルの段落にも、本文の前の空きが付く。PDF では付かない（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **HTML で本文の段落のあいだの空きが、どのスタイルの段落の後にも当たる**：本文の `space-between` と、前後の空きを 0 に戻す規則は、`p + p` として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1153-L1166)）。この規則は、本文の段落どうしだけでなく、どの段落スタイルの段落の後の段落にも当たる（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **異なる原因を一つにまとめた diagnostic のコードが残っている**：設計原則の「一つのコードに一つの原因」に反し、異なる原因を一つのコードで報告する箇所が 62 件ある。[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) が、コードごとの条件、再現の入力、旧コードを期待する試験、分け方の提案を挙げている。

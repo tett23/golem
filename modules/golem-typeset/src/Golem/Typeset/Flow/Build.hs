@@ -1463,7 +1463,7 @@ numberedLines fe nextId u c indentOf =
       lineOfItem index
         | cReflowed c = min (max 0 (length ls - 1)) (length (takeWhile (< index) (cBreakPositions c)))
         | otherwise = lineIndexOfItems (cItems c) ls index
-      noteLines = Map.fromListWith (flip (<>)) [(lineOfItem (i + cShift c), [(k, nls)]) | ((i, _, _, _), (k, nls)) <- zip (noteAnchors (cAnchors c)) (cNotes c), not (cReflowed c) || i + cShift c >= cItemStart c]
+      noteLines = Map.fromListWith (flip (<>)) [(lineOfItem i, [(k, nls)]) | (i, k, nls) <- cNotes c, not (cReflowed c) || i >= cItemStart c]
       sidenoteLinesOf = Map.fromListWith (flip (<>)) [(lineOfItem i, [(sp, sls)]) | (i, sp, sls) <- cSidenotes c, not (cReflowed c) || i >= cItemStart c]
       marksOf = Map.fromListWith (flip (<>)) [(lineOfItem i, [sp]) | (i, sp) <- cMarks c, not (cReflowed c) || i >= cItemStart c]
       boxes = [LineBox lid [NoteBody key (length nls) | (key, nls) <- Map.findWithDefault [] k noteLines] (if k == 0 && cItemStart c == 0 then unitLabel u else []) (Map.findWithDefault [] k marksOf) (lineReach fe l) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]

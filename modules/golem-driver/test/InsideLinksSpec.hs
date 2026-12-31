@@ -8,7 +8,7 @@ import Data.Bits (shiftL, (.|.))
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (chr, isSpace)
-import Data.List (isSuffixOf)
+import Data.List (isSuffixOf, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
@@ -414,6 +414,26 @@ sourceTests =
           -- the marks as drawn, in the format of [notes] mark-format
           (inContents toBody, inContents back) @?= (Just "*1", Just "*1")
         other -> assertFailure (show other),
+    testCase "root ADR 0875 I4: the mark of a note in a footnote or a sidenote goes to the body of that note, its mark back to the mark" $ do
+      -- the outer body (a sidenote of 8pt, where faceTopOf is of 10pt), whose line has the mark of the inner one, and the inner body, by a character of each
+      forM_
+        [ (horizontalStyle, "本文[note: 外[note: 中]側]の後。\n", Just "*1", "*2", 10),
+          (sidenoteStyle, "本文[sidenote: 外[note: 中]側]の後。\n", Nothing, "*1", 8)
+        ]
+        $ \(style, src, outerMark, innerMark, outerSize) -> do
+          pdf <- pdfOf style src []
+          pages <- pageGlyphs pdf
+          -- the annotations of a page are in the order of its drawing, sidenotes last: here by the height of what they go to
+          let to mark = sortOn inTop [i | i <- insides pdf, inContents i == Just mark]
+          case (glyphsOf '後' pages, glyphsOf '側' pages, glyphsOf '中' pages) of
+            ((_, text) : _, (_, outer) : _, (_, inner) : _) -> do
+              case to innerMark of
+                [toInner, back] -> near (inTop toInner) (faceTopOf inner) >> near (inTop back) (faceTopOf outer - 0.88 * (10 - outerSize))
+                other -> assertFailure (show other)
+              forM_ outerMark $ \mark -> case to mark of
+                [toOuter, back] -> near (inTop toOuter) (faceTopOf outer) >> near (inTop back) (faceTopOf text)
+                other -> assertFailure (show other)
+            other -> assertFailure (show other),
     testCase "I3 the notes at the end of the chapter: the mark goes to the note, its mark back" $ do
       let style = horizontalStyle <> "\n[notes]\nplacement = \"chapter-end\"\n"
           src = "本文[note: 注の本文。]の後。\n"

@@ -40,6 +40,7 @@ library
                     Golem.Typeset.Flow.FrameMarkup
                     Golem.Typeset.Flow.Geometry
                     Golem.Typeset.Flow.Heads
+                    Golem.Typeset.Flow.Notes
                     Golem.Typeset.Flow.Types
                     Golem.Typeset.Flow.Units
                     Golem.Typeset.FoldMarks
@@ -68,7 +69,6 @@ library
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.Flow.Frames
-                    Golem.Typeset.Flow.Notes
                     Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
                     Golem.Typeset.Structure
@@ -116,6 +116,7 @@ test-suite golem-typeset-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:
+    AttachedNotesSpec
     BibliographySpec
     BoxSpec
     CcittEncode

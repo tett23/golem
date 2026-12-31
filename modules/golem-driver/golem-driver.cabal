@@ -285,6 +285,7 @@ test-suite golem-driver-page-test
     LinkSpec
     MasterPagesSpec
     NestedFiguresSpec
+    NestedNotesSpec
     NoteBodyStylesSpec
     NoteRefsSpec
     NotesSpec

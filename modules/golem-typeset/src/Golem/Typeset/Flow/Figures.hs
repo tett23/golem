@@ -670,11 +670,12 @@ captionLinesOf fe u lead number = \case
         -- in the style of the file of the caption (docs/adr/0389)
         ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure (forUnit fe u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
-        notes = unitNotes fe u captionAnchors
+        attached = unitAttached fe u captionAnchors
+        notes = [(key, body) | (_, key, body) <- attachedNotes attached]
         lineOf = lineIndexOfItems [] (map ptLine ls)
-        sidenotes = [(ptRow row, sp, body) | (i, sp, body) <- unitSidenotes fe u 0 captionAnchors, Just row <- [listToMaybe (drop (lineOf i) ls)]]
+        sidenotes = [(ptRow row, sp, body) | (i, sp, body) <- attachedSidenotes attached, Just row <- [listToMaybe (drop (lineOf i) ls)]]
         spanRows = if null ls then 0 else hbSpan cb
-        marks = [sp | AnchorIndex _ sp <- captionAnchors]
+        marks = map snd (attachedMarks attached)
      in if not (null sidenotes)
           then CodeCaptionSidenotes ls cs (hbPitch cb) spanRows marks notes sidenotes
           else if null notes then CodeCaption ls cs (hbPitch cb) spanRows marks else CodeCaptionNotes ls cs (hbPitch cb) spanRows marks notes
