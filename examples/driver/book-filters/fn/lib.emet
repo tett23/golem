@@ -85,16 +85,21 @@ rewrap _ (Nothing, st) = (Nothing, st)
 
 walkBlock :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> Block -> (Maybe Block, s)
 walkBlock f _ st (Paragraph style xs) = rewrap (Paragraph style) (walkInlines f st xs)
+walkBlock f _ st (KeyedParagraph style keys xs) = rewrap (KeyedParagraph style keys) (walkInlines f st xs)
 walkBlock f True st (Heading level attrs xs) = rewrap (Heading level attrs) (walkInlines f st xs)
 walkBlock f headings st (BulletList items) = rewrap BulletList (listGo (walkItem f headings) st items [] False)
 walkBlock f headings st (OrderedList items) = rewrap OrderedList (listGo (walkItem f headings) st items [] False)
 walkBlock f headings st (DefList groups) = rewrap DefList (listGo (walkGroup f headings) st groups [] False)
 walkBlock f _ st (TableBlock (Table aligns widths caption nonumber style header rows)) = walkTable f st (retable aligns widths caption nonumber style) header rows
+walkBlock f _ st (KeyedTableBlock (Table aligns widths caption nonumber style header rows) keys) = walkTable f st (keyedTable aligns widths caption nonumber style keys) header rows
 walkBlock _ _ st _ = (Nothing, st)
 
 -- A table of the same fields but the header row and the body rows.
 retable :: List Alignment -> List ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> Block
 retable aligns widths caption nonumber style header rows = TableBlock (Table aligns widths caption nonumber style header rows)
+
+keyedTable :: List Alignment -> List ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List StyleKey -> List Inlines -> List (List Inlines) -> Block
+keyedTable aligns widths caption nonumber style keys header rows = KeyedTableBlock (Table aligns widths caption nonumber style header rows) keys
 
 walkTable :: (s -> String -> (Maybe Inlines, s)) -> s -> (List Inlines -> List (List Inlines) -> Block) -> List Inlines -> List (List Inlines) -> (Maybe Block, s)
 walkTable f st mk header rows = case listGo (walkInlines f) st header [] False of {
@@ -148,6 +153,7 @@ walkInline f st (Color name xs) = rewrap (one (Color name)) (walkInlines f st xs
 walkInline f st (Kenten shape xs) = rewrap (one (Kenten shape)) (walkInlines f st xs)
 walkInline f st (Note bs) = rewrap (oneNote Note) (listGo (walkBlock f False) st bs [] False)
 walkInline f st (Sidenote bs) = rewrap (oneNote Sidenote) (listGo (walkBlock f False) st bs [] False)
+walkInline f st (Endnote bs) = rewrap (oneNote Endnote) (listGo (walkBlock f False) st bs [] False)
 walkInline f st (Link url xs) = rewrap (one (Link url)) (walkInlines f st xs)
 walkInline _ st _ = (Nothing, st)
 

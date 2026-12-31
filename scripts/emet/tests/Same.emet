@@ -12,3 +12,7 @@ compared :: Eq a => Show a => a -> a -> Unit -> <Fail> Unit
 compared expected actual ()
   | expected == actual = ()
   | otherwise = assertEqual "value" (show expected) (show actual)
+
+-- `same` for Int: a bare number of 0 or more is a Nat.
+pub sameInt :: String -> Int -> Int -> TestTree
+sameInt name expected actual = same name expected actual

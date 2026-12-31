@@ -1,0 +1,40 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../examples/driver/book-filters/fn/book.emet"
+
+bookFiltersTests :: TestTree
+bookFiltersTests =
+  describe "book-filters/fn/book" [
+    describe "firstRuby" [
+      same "the words seen go on from one chapter to the next"
+        [[Paragraph Nothing [ruby "檸檬" "れもん"]], [Paragraph Nothing [Text "檸檬と", ruby "苺" "いちご"]]]
+        (rubied [[Paragraph Nothing [Text "檸檬"]], [Paragraph Nothing [Text "檸檬と苺"]]]),
+      same "headings stay" [[heading "檸檬"], [Paragraph Nothing [ruby "檸檬" "れもん"]]] (rubied [[heading "檸檬"], [Paragraph Nothing [Text "檸檬"]]]),
+      same "a book without a chapter" [] (rubied [])
+    ],
+    describe "glossary" [
+      same "the terms in use, in the order of the file, after the last chapter"
+        [[Paragraph Nothing [Text "校正と"]], [heading "組版", Paragraph Nothing [Text "用語の一覧"], Paragraph Nothing [Text "組版：配置"], Paragraph Nothing [Text "校正：確認"]]]
+        (listed [[Paragraph Nothing [Text "校正と"]], [heading "組版"]]),
+      same "no term in use" [[Paragraph Nothing [Text "印刷"]]] (listed [[Paragraph Nothing [Text "印刷"]]]),
+      same "a book without a chapter" [] (listed [])
+    ]
+  ]
+
+rubied :: List Blocks -> List Blocks
+rubied chapters = handle firstRuby chapters with {
+  GolemFile.read path -> resume (contentOf [("data/words.tsv", "檸檬\tれもん\n苺\tいちご\n")] path)
+}
+
+listed :: List Blocks -> List Blocks
+listed chapters = handle glossary chapters with {
+  GolemFile.read path -> resume (contentOf [("data/terms.tsv", "組版\t配置\n禁則\t規則\n校正\t確認\n")] path)
+}
+
+heading :: String -> Block
+heading s = Heading 1 (HeadingAttrs Nothing Nothing False False) [Text s]
+
+ruby :: String -> String -> Inline
+ruby base reading = Ruby (RubyAnnotation [Text base] reading Nothing)

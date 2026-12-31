@@ -1,0 +1,100 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../examples/driver/emet-samples/fn/blocks.emet"
+import "../../../../examples/driver/emet-samples/fn/text.emet"
+import "../../../../examples/driver/emet-samples/fn/xsampa.emet"
+
+blocksTests :: TestTree
+blocksTests =
+  describe "emet-samples/fn/blocks" [
+    same "box styles the title and the paragraphs alone"
+      [Paragraph (Just (:"box-title")) [Text "【注意】"], Paragraph (Just (:box)) [Text "a"], Separator (:line)]
+      (box "注意" [Paragraph Nothing [Text "a"], Separator (:line)]),
+    same "glossary leaves a row without three cells out"
+      [DefList [DefGroup [[Ruby (RubyAnnotation [Text "組版"] "くみはん" Nothing)]] [[Paragraph Nothing [Text "文字を配置する。"]]]]]
+      (glossaryOf "# word\treading\tdescription\n組版\tくみはん\t文字を配置する。\n禁則\tきんそく\n"),
+    same "priceTable reads data/prices.tsv"
+      (table [AlignDefault, AlignRight] ["品名", "単価"] [["文庫", "880"]])
+      (pricesOf "品名\t単価\n文庫\t880\n"),
+    describe "tsvTable" [
+      same "a column of numbers is aligned right, with commas"
+        (table [AlignDefault, AlignRight] ["品名", "単価"] [["文庫", "880"], ["A5判", "12,800"], ["四六判", "1,980"]])
+        (tsvTable "品名\t単価\n文庫\t880\nA5判\t12800\n四六判\t1,980\n"),
+      same "a column with one cell that is no number stays as it is"
+        (table [AlignDefault] ["単価"] [["12800"], ["未定"]])
+        (tsvTable "単価\n12800\n未定\n"),
+      same "a column without a cell in one row is not of numbers"
+        (table [AlignRight, AlignDefault] ["a", "b"] [["1", "2000"], ["3"]])
+        (tsvTable "a\tb\n1\t2000\n3\n"),
+      same "nothing" [] (tsvTable "")
+    ],
+    same "checklist"
+      [BulletList [ListItem Nothing [Paragraph Nothing [Text "☐ 初校"]], ListItem Nothing [Paragraph Nothing [Text "☐ 再校"]]]]
+      (checklist ["初校", "再校"])
+  ]
+
+table :: List Alignment -> List String -> List (List String) -> Blocks
+table aligns header rows = [TableBlock (Table aligns [] Nothing False Nothing (List.map inline::text header) (List.map cells rows))]
+
+cells :: List String -> List Inlines
+cells row = List.map inline::text row
+
+glossaryOf :: String -> Blocks
+glossaryOf text = handle glossary with {
+  GolemFile.read path -> resume (contentOf [("data/glossary.tsv", text)] path)
+}
+
+pricesOf :: String -> Blocks
+pricesOf text = handle priceTable with {
+  GolemFile.read path -> resume (contentOf [("data/prices.tsv", text)] path)
+}
+
+textTests :: TestTree
+textTests =
+  describe "emet-samples/fn/text" [
+    describe "mono" [
+      same "one ruby for each character" [ruby "漢" "かん", ruby "字" "じ"] (mono "漢字" ["かん", "じ"]),
+      same "a character without a reading" [ruby "漢" "かん", Text "字"] (mono "漢字" ["かん"]),
+      same "a reading without a character is left out" [ruby "漢" "かん"] (mono "漢" ["かん", "じ"])
+    ],
+    describe "charCount" [
+      sameInt "spaces and line breaks are not counted" 4 (charCount "a b　c\nd\t"),
+      sameInt "nothing" 0 (charCount "")
+    ],
+    describe "manuscriptPages" [
+      sameInt "one sheet" 1 (manuscriptPages "吾輩は猫である。"),
+      sameInt "400 characters" 1 (manuscriptPages (times 400)),
+      sameInt "401 characters" 2 (manuscriptPages (times 401)),
+      sameInt "400 characters and a space" 1 (manuscriptPages (times 400 ++ " ")),
+      sameInt "nothing" 0 (manuscriptPages "")
+    ],
+    same "see" [Text "→ p.", Ref RefPage "terms"] (see "terms"),
+    same "term" [Text "組版", IndexMark [[Text "組版"]] ["くみはん"] IndexPoint] (term "組版" "くみはん")
+  ]
+
+times :: Nat -> String
+times n = String.join "" (List.map kana (List.range 1 n))
+
+kana :: Int -> String
+kana _ = "あ"
+
+ruby :: String -> String -> Inline
+ruby base reading = Ruby (RubyAnnotation [Text base] reading Nothing)
+
+xsampaTests :: TestTree
+xsampaTests =
+  describe "emet-samples/fn/xsampa" [
+    same "a word" "ˈhɛloʊ" (convert "\"hEloU"),
+    same "the longest symbol comes first" "ɻɹr" (convert "r\\`r\\r"),
+    same "a click of two symbols" "ǁǀ" (convert "|\\|\\|\\"),
+    same "|| is a break and |\\ is a click" "‖ǀ" (convert "|||\\"),
+    same "an implosive" "ɓb" (convert "b_<b"),
+    same "a diacritic comes after its letter" "tʰ" (convert "t_h"),
+    same "tones of two and three levels" "a᷄a᷈" (convert "a_H_Ta_M_H_L"),
+    same "a tie bar" "t͡s" (convert "t_s"),
+    same "other characters stay" "pa ta." (convert "pa ta."),
+    same "nothing" "" (convert ""),
+    same "ipa" [Text "ʃ"] (ipa "S")
+  ]

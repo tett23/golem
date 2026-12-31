@@ -1,0 +1,6 @@
+-- `same` under another name, for a test of a file that has a `same` of its own.
+import std::Test::Spec
+import "../Same.emet"
+
+pub equals :: Eq a => Show a => String -> a -> a -> TestTree
+equals name expected actual = same name expected actual
