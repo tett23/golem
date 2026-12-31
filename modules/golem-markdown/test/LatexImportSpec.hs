@@ -260,6 +260,10 @@ latexImportTests fuzzing =
       testCase "root ADR 0835: a package after an end of a document that did not begin is in a warning" $
         forM_ [("the input", importText "\\end{document}\n\\usepackage{lab}\n"), ("an input of it", importWith (texFiles [("a.tex", "\\end{document}\n\\usepackage{lab}\n")]) "\\input{a}\n")] $ \(name, r) ->
           assertBool (name <> show (reasons "G10105" r)) (any ("`lab`" `T.isInfixOf`) (reasons "G10105" r)),
+      testCase "root ADR 0835 I1: a command that loads a package, in what is not read for the definitions, is in the mark" $ do
+        let files = texFiles [("lab.sty", "\\newcommand{\\y}{乙}\n")]
+        gmOf (importWith files (encodeUtf8 "前\\input{\\usepackage{lab}}後\n")) @?= "前[unconverted \"\\\\input{\\\\usepackage{lab}}\" source=\"main.tex:1:2\"]後\n"
+        gmOf (importWith files (encodeUtf8 "\\newcommand{\\x}{甲\\usepackage{lab}}\n前\\x 後\\y\n")) @?= "前[unconverted \"\\\\x\" source=\"main.tex:2:2\"] 後[unconverted \"\\\\y\" source=\"main.tex:2:6\"]\n",
       testCase "root ADR 0835: an input file that is not UTF-8 is G10001 in that file" $ do
         let r = importWith (Map.fromList [("a.tex", LatexFile (BS.pack [0x61, 0xff]))]) "\\input{a}\n"
         (liSource r, codes r) @?= (Nothing, ["G10001"])
@@ -292,6 +296,16 @@ latexImportTests fuzzing =
         gm "\\verb|a]b|と\\LaTeX{}と\\LaTeX です。\n" @?= "[code: a\\]b]とLaTeXとLaTeXです。\n"
         gm "甲\\\\乙\\\\\n\n丙\n" @?= "甲\\\n乙\n\n丙\n"
         gm "\\ruby{漢字}{かんじ}\n" @?= "[ruby かんじ: 漢字]\n",
+      testCase "root ADR 0835: percent signs that a dropped command stands between are no comment of Golem" $ do
+        let signs = "\\%\\noindent \\%"
+        gm ("\\chapter{" <> signs <> "}\n\\LaTeX{} 甲乙。\n") @?= "# \\%%\n\nLaTeX 甲乙。\n"
+        gm ("甲" <> signs <> "乙\n") @?= "甲\\%%乙\n"
+        gm ("\\begin{tabular}{l}" <> signs <> "\\end{tabular}\n") @?= "| \\%% |\n|:---|\n"
+        gm ("\\emph{" <> signs <> "}と\\textbf{" <> signs <> "}\n") @?= "[italic: \\%%]と[strong: \\%%]\n"
+        gm ("甲\\footnote{" <> signs <> "}\n") @?= "甲[note fn-1]\n\n@note fn-1\n  \\%%\n"
+        gm ("\\%" <> signs <> "\\noindent \\%\n") @?= "\\%\\%\\%%\n"
+        -- one sign alone, and those of a formula and of code, stay
+        gm "100\\%\\noindent 、$\\%$\\%、\\verb|%%|\n" @?= "100%、[math: \\%]%、[code: \\%%]\n",
       testCase "root ADR 0835: percent signs that a dropped command stands between are no comment of Golem" $ do
         let signs = "\\%\\noindent \\%"
         gm ("\\chapter{" <> signs <> "}\n\\LaTeX{} 甲乙。\n") @?= "# \\%%\n\nLaTeX 甲乙。\n"
@@ -477,6 +491,10 @@ latexImportTests fuzzing =
         [ltName t | t <- liTheorems r, ltUsed t] @?= ["定理"]
         forM_ ["命題", "無名", "図版", "余り"] $ \shown -> length (filter (shown `T.isInfixOf`) (reasons "G10107" r)) @?= 1
         length (reasons "G10107" r) @?= 4,
+      testCase "root ADR 0855: a declaration of a file that the text and a class read is in a warning when nothing uses it" $ do
+        let files = texFiles [("lab.cls", "\\input{a}\n"), ("a.tex", "\\newtheorem{lemma}{補題}\n")]
+            unused source = length (filter ("使っていません（宣言: \\newtheorem{lemma}{補題}）" `T.isInfixOf`) (reasons "G10107" (importWith files (encodeUtf8 source))))
+        map unused ["\\documentclass{lab}\n\\input{a}\n", "\\input{a}\n\\documentclass{lab}\n", "\\documentclass{lab}\n"] @?= [1, 1, 0],
       testCase "root ADR 0855 I6: names in the characters of a style, those that can stay first" $ do
         let styles names = [ltStyle t | t <- liTheorems (importText (T.concat ["\\newtheorem{" <> n <> "}{語}\n" | n <- names]))]
         styles ["Thm", "thm", "定理", "1a", "code", "a \"b'", "thm*", "THM", "a定", "x-定-理", "*"] @?= ["thm-2", "thm", "u5b9a-u7406", "t-1a", "code-2", "a-b-", "thm-", "thm-3", "a-u5b9a", "x-u5b9a-u7406", "t--"]

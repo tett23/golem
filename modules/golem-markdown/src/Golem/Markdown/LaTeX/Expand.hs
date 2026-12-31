@@ -158,6 +158,8 @@ data Manuscript = Manuscript
     msTheorems :: ![Theorem],
     -- | the classes and the packages that are read, and whether only in closed places
     msStyles :: !(Map Int Bool),
+    -- | where the commands stand that load classes and packages, those in what is not read as the text left out
+    msLoaders :: !(Set Place),
     -- | the names that are defined outside of closed places
     msDefined :: !(Set (Bool, Text)),
     -- | these names after each definition, each input and each load
@@ -177,10 +179,14 @@ manuscriptFiles m = [(fileName f, fileBytes f) | f <- IntMap.elems (msFiles m)]
 manuscriptTheorems :: Manuscript -> Map Text Theorem
 manuscriptTheorems m = Map.fromListWith (\_ old -> old) [(theoremName t, t) | t <- theoremDeclarations m, not (T.null (theoremName t) || theoremName t `Set.member` mappedEnvironments)]
 
--- | The declarations of @\\newtheorem@ in their order, a file that is read twice having them once.
+{- | The declarations of @\\newtheorem@ in their order, a file that is read
+twice having them once. One of a file that a class or a package reads is of the
+text when the text reads the file too.
+-}
 theoremDeclarations :: Manuscript -> [Theorem]
-theoremDeclarations m = go Set.empty (reverse (msTheorems m))
+theoremDeclarations m = [t {theoremInStyle = theoremAt t `Set.notMember` inText} | t <- go Set.empty (reverse (msTheorems m))]
   where
+    inText = Set.fromList [theoremAt t | t <- msTheorems m, not (theoremInStyle t)]
     go seen = \case
       t : rest
         | theoremAt t `Set.member` seen -> go seen rest
@@ -200,7 +206,7 @@ the input is how the files beside it are named too.
 readManuscript :: (Monad m) => Reader m -> Text -> ByteString -> Text -> m (Either (Manuscript, Stop) Manuscript)
 readManuscript reader name bytes text = runExceptT (execStateT (collect (Collecting reader False False Nothing 0) 0 text) start)
   where
-    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Map.empty Set.empty Map.empty Map.empty [] [] False
+    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Map.empty Set.empty Set.empty Map.empty Map.empty [] [] False
 
 data Collecting m = Collecting
   { collectReader :: Reader m,
@@ -317,6 +323,7 @@ collect env file text = do
               same end
           | Just ending <- lookup word loaders,
             Just (options, names, end) <- readLoader rest = do
+              modify' $ \m -> m {msLoaders = Set.insert (file, offset t) (msLoaders m)}
               load local word ending (offset t, offset end) options names
               passed
               same end
@@ -749,7 +756,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
         maybe False (`Set.member` theorems) here,
         Just (_, _, _, end) <- readTheorem rest =
           consume end ReadAsDefinition
-      | isJust (lookup word loaders), Just (_, _, end) <- readLoader rest = passed >> consume end ReadAsDefinition
+      | isJust (lookup word loaders), maybe False (`Set.member` msLoaders manuscript) here, Just (_, _, end) <- readLoader rest = passed >> consume end ReadAsDefinition
       | word `elem` ["title", "author", "date"], Just (values, end) <- readGroups 1 rest = value values end
       | word `elem` ["input", "include"], isNothing refusedHere, Just (path, end) <- readPath rest = include path end
       -- an input that stays as it is has its definitions still
