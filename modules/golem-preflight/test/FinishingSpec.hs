@@ -18,6 +18,7 @@ import Golem.Length (Sp (..))
 import Golem.Pdf (DrawItem (..), Drawing (..), FigureContent (..), Overprint (..), Paint (..), PaintArea (..), PaintSource (..), PaintSpace (..), PathSeg (..), SpotInk (..), Swatch (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight
+import Golem.Preflight.PageRuns (packRuns)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Syntax
@@ -59,7 +60,7 @@ painting areas =
     }
 
 frame :: Maybe Folds -> PageFrame
-frame = PageFrame (Rect 0 0 102000 102000) (Rect 1000 1000 100000 100000) False [] []
+frame = PageFrame (Rect 0 0 102000 102000) (Rect 1000 1000 100000 100000) False [] (packRuns [])
 
 onlyRules :: Rules -> Rules
 onlyRules r = noneRules {ruFinishingPlates = ruFinishingPlates r, ruFinishingLimits = ruFinishingLimits r, ruFinishingRoles = ruFinishingRoles r}

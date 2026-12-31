@@ -1981,9 +1981,12 @@ TikZ の図の塗り、線、文字も、スウォッチに指定した版に出
 ```toml
 [finishing-limits]
 severity = "warning"
-roles = [
-  { role = "foil", min-line = "0.5mm", edge-clearance = "3mm", fold-clearance = "5mm" },
-]
+
+[[finishing-limits.roles]]
+role = "foil"
+min-line = "0.5mm"
+edge-clearance = "3mm"
+fold-clearance = "5mm"
 ```
 
 値より細い線と、近すぎる加工版は、警告（G09121）になります。

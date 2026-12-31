@@ -29,7 +29,7 @@ bufOf :: [(BufRun, [Text])] -> GlyphBuf
 bufOf runs = glyphBuf (T.concat (concatMap snd runs)) (map fst runs)
 
 written :: [Mark] -> BS.ByteString
-written = BS.toStrict . B.toLazyByteString . foldMap (markWithCarrier names Map.empty Map.empty Map.empty Map.empty)
+written = BS.toStrict . B.toLazyByteString . foldMap (markWithCarrier Written names Map.empty Map.empty Map.empty Map.empty)
   where
     names = Map.fromList [(FontRef f, f + 1) | f <- [0 .. 5]]
 
