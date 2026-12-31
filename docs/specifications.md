@@ -7226,7 +7226,8 @@ finishing-plates = "separate"
 - 塗らない版は、`file` と `sha256` を `null`、`pages` を空にする。
 
 `plates.json` には、印刷用 PDF に残った版だけを書き、残った版が無ければ書かない。
-`plates.json` の `version` は、残った版だけでなく、本に宣言したすべての版で決める。
+`plates.json` の `version` も、残った版だけで決める。
+箔だけに `material` があり、特色だけが残る本では、`version` は 1 である。
 
 `build/pdf` のファイルは、前のビルドの分をまとめて取り除いてから、隣の一時フォルダにすべてを書き終えて移す。
 途中で失敗すれば、`build/pdf` には前の分も新しい分も残らない。

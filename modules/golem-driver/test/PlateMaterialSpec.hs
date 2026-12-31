@@ -117,10 +117,13 @@ plateMaterialTests =
         Map.keys apart @?= [".01-foil.pdf", ".02-deboss.pdf"]
         record <- maybe (assertFailure "no record") pure (Map.lookup "finishing-plates.json" (bFiles b))
         materials record @?= [Just (String "金 \"No.8\""), Just Null]
-        -- the version is of the book, though the plates left in the PDF have neither
+        -- the version is of the plates left in the PDF for print (root ADR 0840)
         json <- platesJson b
-        assertBool "version 2" ("{\"version\":2," `BS.isPrefixOf` json)
-        materials json @?= [Just Null],
+        assertBool "version 1" ("{\"version\":1," `BS.isPrefixOf` json)
+        materials json @?= [Nothing]
+        left <- platesJson =<< built Separate [plate "Foil" "foil" "", plate "P red" "spot" (material "DIC 1"), swatch "gold" "Foil"] "[color gold: 箔]\n"
+        assertBool "version 2" ("{\"version\":2," `BS.isPrefixOf` left)
+        materials left @?= [Just (String "DIC 1")],
       testCase "root ADR 0839 I2: a swatch of a deboss needs its overprints as one of an emboss does" $ do
         let stops role = do
               b <- stopped [plate "Type" role "", "\n[color.swatches.type]\nplates = { Type = 65535 }\n"]
