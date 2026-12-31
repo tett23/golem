@@ -71,7 +71,7 @@ runningHeadTests =
   where
     short title = linesOf (Nothing, Nothing) ([PartRef (RefHeading 1 HeadShort PickFirst) False] :| []) [heading 1 Nothing title]
     linesOf titleStyle content = runningHeadLinesWith False (const titleStyle) (Map.fromList [("language", "ja")]) Map.empty Map.empty (RunningLines content) Map.empty
-    heading l number title = HeadingInfo l ([1] <$ number) number title "anchor" (FileId 0)
+    heading l number title = HeadingInfo l ([Just 1] <$ number) number title "anchor" (FileId 0)
     -- the text of a running head before the ADR: that of its inlines without the spaces at the ends
     textBefore = T.dropAround (`elem` [' ', '\x3000']) . T.concat . map text
 

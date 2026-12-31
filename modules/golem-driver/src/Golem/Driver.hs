@@ -505,11 +505,13 @@ data BuildOptions = BuildOptions
     -- | the commit of the source of this golem, for kept.json (root ADR 0800)
     optGolemCommit :: !(Maybe Text),
     -- | the edition of --publication, whose outputs have folders of their own (root ADR 0848)
-    optEdition :: !(Maybe Edition)
+    optEdition :: !(Maybe Edition),
+    -- | the file of --publication from the root, for page-values.json (root ADR 0872)
+    optPublication :: !(Maybe FilePath)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty NoKeptPdfs Nothing Nothing
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty NoKeptPdfs Nothing Nothing Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -2911,7 +2913,7 @@ sourceMapArtifact opts e pdf view pages
       let paths = Map.map (slashedPath . sfPath) (projectSources (evProject e))
       pure $
         ("layout-map.json", layoutMapFrom "final" e pdf view inputs)
-          : [("page-values.json", pageValuesJson inputs paths book known) | Just known <- [pages], Just book <- [evBook e]]
+          : [("page-values.json", pageValuesJson (optPublication opts) inputs paths book known) | Just known <- [pages], Just book <- [evBook e]]
 
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
 layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString

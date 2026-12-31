@@ -4,7 +4,7 @@
 {- | golem/setPublication (root ADR 0848): a project read by the manifest and
 the style of an edition, and a new name in the book of manifest.toml too.
 -}
-module PublicationSpec (publicationTests) where
+module PublicationSpec (publicationTests, labelOf) where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent (forkIO)
@@ -26,6 +26,7 @@ import Golem.Syntax qualified as S
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import SheetPdfSpec (setter)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (makeRelative, takeDirectory, (</>))
 import System.IO (hClose)
@@ -89,7 +90,7 @@ publicationTests =
           reloadWorkspace ws >>= (@?= ["editions/bunko.toml"]) . Map.keys . codes
           selectPublication Nothing ws >>= (@?= []) . Map.keys . codes,
       testCase "root ADR 0848: golem/sheetPdf is given the publication and the settings that it was evaluated by, and null after null" $ withBook [] $ \dir -> do
-        let typesetter ask = do
+        let typesetter = setter $ \ask -> do
               manifest <- filesRead (saFiles ask) "manifest.toml"
               pure (Right (object ["publication" .= saPublication ask, "manifest" .= TE.decodeUtf8 manifest]))
             given publication own = Right (object ["publication" .= (publication :: Maybe Text), "manifest" .= manifestOf own])
@@ -104,7 +105,7 @@ publicationTests =
       testCase "root ADR 0848: a sheet that is being set when another publication is chosen is answered with the one it was asked under" $ withBook [] $ \dir -> do
         started <- newEmptyMVar
         release <- newEmptyMVar
-        let typesetter ask = putMVar started () >> takeMVar release >> pure (Right (object ["publication" .= saPublication ask]))
+        let typesetter = setter $ \ask -> putMVar started () >> takeMVar release >> pure (Right (object ["publication" .= saPublication ask]))
         r <- sessionWith (Just typesetter) dir $ do
           setPublication dir (String "editions/bunko.toml") >>= succeeded
           lid <- sheet dir "one.gm"

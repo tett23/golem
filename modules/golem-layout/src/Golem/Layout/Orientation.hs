@@ -12,6 +12,7 @@ where
 
 import Data.Map.Strict qualified as Map
 import Golem.Layout.Orientation.Table
+import Golem.Unicode.Undecided (withQuestionMark)
 
 -- | Vertical_Orientation of UAX #50.
 data Orientation = Upright | Rotated | TransformedUpright | TransformedRotated
@@ -37,7 +38,7 @@ of its @missing line.
 -}
 verticalOrientation :: Char -> Orientation
 verticalOrientation c =
-  let cp = fromEnum c
+  let cp = fromEnum (withQuestionMark c)
    in case Map.lookupLE cp table of
         Just (_, (hi, o)) | cp <= hi -> o
         _ -> fromVo missingValue

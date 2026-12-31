@@ -7,6 +7,7 @@ module Golem.Driver.SheetPdf
     SheetOutcome (..),
     PagesAre (..),
     buildSheetPdf,
+    loadPageValues,
   )
 where
 
@@ -37,6 +38,7 @@ import Golem.Syntax
 import Golem.Typeset (PreparedPdf (..))
 import Golem.Typeset.BookPages (BookPages (..), SheetPages (..), noPages, sheetInput)
 import Golem.Typeset.Draw (SourceMapUse (..), preparePdfOutputsWithSourceMapTimed)
+import Golem.Unicode.Undecided (withQuestionMarks)
 import System.Directory (createDirectoryIfMissing, doesFileExist, renameFile)
 import System.FilePath ((</>))
 import System.IO.Temp (withTempDirectory)
@@ -52,8 +54,8 @@ data SheetRequest = SheetRequest
     srSheet :: !FilePath,
     -- | where the PDF and its layout map go
     srOutputDir :: !FilePath,
-    -- | the page-values.json of the last build of the whole book
-    srPageValues :: !(Maybe FilePath),
+    -- | what the last build of the whole book recorded
+    srPageValues :: !(Maybe PageValues),
     -- | the fonts that may be used, by their SHA-256 and their faces
     srApproved :: !(Set.Set (Text, Int))
   }
@@ -92,9 +94,9 @@ buildSheetPdf request e = do
       case asked >>= \fid -> (fid,) <$> elemIndex fid documents of
         Nothing -> pure (Left ["原稿の一覧にないファイルです: " <> T.pack (srSheet request)])
         Just (fid, at) -> do
-          recorded <- maybe (pure Nothing) (fmap (either (const Nothing) readPageValues) . readBytes) (srPageValues request)
           inputs <- layoutInputs opts e (styleFonts (evStyle e))
-          let (fonts, others) = (filter (isFont . fst) inputs, filter (not . isFont . fst) inputs)
+          let recorded = srPageValues request
+              (fonts, others) = (filter (isFont . fst) inputs, filter (not . isFont . fst) inputs)
               known = maybe noPages (pagesInBook paths book) recorded
               place = sheetPlace known documents at
               pagesAre = case recorded of
@@ -119,13 +121,18 @@ buildSheetPdf request e = do
                   let layoutMap = layoutMapFrom "final" e pdf view used
                   _ <- evaluate layoutMap
                   (pdfPath, mapPath) <- replaceBoth (srOutputDir request) ("sheet.pdf", pdf) ("layout-map.json", layoutMap)
-                  pure (Right (SheetBuilt pdfPath mapPath (plIndex firstPage, pageLabelText firstPage) pagesAre (plKnown place)))
+                  pure (Right (SheetBuilt pdfPath mapPath (plIndex firstPage, withQuestionMarks (pageLabelText firstPage)) pagesAre (plKnown place)))
   where
     isFont = ("font:" `T.isPrefixOf`)
-    readBytes path = try (BS.readFile path) :: IO (Either IOException BS.ByteString)
     messageOf paths d =
       let DiagnosticCode code = diagCode d
        in code <> maybe "" (" " <>) (Map.lookup (spanFile (diagSpan d)) paths) <> ": " <> diagMessage d
+
+-- | What a page-values.json records; Nothing when it cannot be read.
+loadPageValues :: FilePath -> IO (Maybe PageValues)
+loadPageValues path = do
+  bytes <- try (BS.readFile path) :: IO (Either IOException BS.ByteString)
+  pure (either (const Nothing) readPageValues bytes)
 
 -- | The files of the project with the texts of the editor in place of theirs.
 withTexts :: Map FilePath Text -> Files -> Files

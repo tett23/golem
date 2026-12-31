@@ -69,6 +69,7 @@ bookOf bs =
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookLinePictures = Map.empty,
+      bookNumbering = Nothing,
       bookSeparators = Map.empty
     }
 
@@ -324,7 +325,7 @@ tests =
       only (horizontal (bookOf [Block (at 0) Nothing Nothing (CodeBlock (Code (Just "haskell") Nothing Nothing Nothing Nothing False [CodeLine "main = pure ()" (Just 1) Nothing False [] Nothing] False))])) @?= "main = pure ()\n",
     testCase "a heading is its number, an ideographic space and its title" $
       let attrs = HeadingAttrs Nothing Nothing False False
-          info = HeadingInfo 1 (Just [1]) (Just "第一章") [txt "はじめに"] "h-0-0" fid
+          info = HeadingInfo 1 (Just [Just 1]) (Just "第一章") [txt "はじめに"] "h-0-0" fid
           book = (bookOf [Block (at 0) Nothing Nothing (Heading 1 attrs [txt "はじめに"])]) {bookHeadings = Map.fromList [(at 0, info)]}
        in only (horizontal book) @?= "第一章　はじめに\n",
     testCase "the table of contents lists number and title" $

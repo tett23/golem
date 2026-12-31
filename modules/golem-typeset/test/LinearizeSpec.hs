@@ -81,7 +81,8 @@ bookWithFormat pieces =
       bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
-      bookLinePictures = Map.empty
+      bookLinePictures = Map.empty,
+      bookNumbering = Nothing
     }
 
 genFeatureToken :: Gen Text

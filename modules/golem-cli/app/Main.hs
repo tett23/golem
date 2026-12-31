@@ -46,7 +46,8 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
-import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf)
+import Golem.Driver.PageValues (documentsTogether, recordedNumbering)
+import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf, loadPageValues)
 import Golem.Driver.Unconverted (draftSummary)
 import Golem.Driver.Version (golemVersion)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
@@ -63,7 +64,7 @@ import Golem.Fmt qualified as Fmt
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
-import Golem.Lsp.SheetPdf (SheetAsk (..), SheetTypesetter)
+import Golem.Lsp.SheetPdf (NumbersAre (..), SheetAnswer (..), SheetAsk (..), SheetSetter (..), SheetTypesetter)
 import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..))
 import Golem.Parser (ParserOptions, parseAst, parseAstWith, parseFile, parseFileWith)
 import Golem.Parser.CST (pretty)
@@ -673,35 +674,47 @@ encodeFont f =
 
 -- | The PDF of a sheet for golem/sheetPdf of the language server (root ADR 0830).
 setSheet :: SheetTypesetter
-setSheet ask = fmap result <$> buildSheetPdf request (saEvaluated ask)
+setSheet recorded = do
+  values <- maybe (pure Nothing) loadPageValues recorded
+  pure
+    SheetSetter
+      { ssTogether = documentsTogether values,
+        ssNumbering = (values >>=) . recordedNumbering,
+        ssSet = \ask -> fmap (result ask) <$> buildSheetPdf (request values ask) (saEvaluated ask)
+      }
   where
     -- a client tells by it an answer of the edition chosen before (root ADR 0848)
-    publication = "publication" J..= saPublication ask
-    request =
+    publication ask = "publication" J..= saPublication ask
+    request values ask =
       SheetRequest
         { srRoot = saRoot ask,
           srFiles = saFiles ask,
           srTexts = saTexts ask,
           srSheet = saSheet ask,
           srOutputDir = saOutputDir ask,
-          srPageValues = saPageValues ask,
+          srPageValues = values,
           srApproved = Set.fromList (saApprovedFonts ask)
         }
-    result = \case
-      SheetNeedsFonts fonts -> J.object ["kind" J..= ("font-approval" :: T.Text), publication, "fonts" J..= map encodeFont fonts]
+    result ask = \case
+      SheetNeedsFonts fonts -> SheetAnswer False $ J.object ["kind" J..= ("font-approval" :: T.Text), publication ask, "fonts" J..= map encodeFont fonts]
       SheetBuilt pdf layoutMap (physical, shown) pages placeKnown ->
-        J.object
-          [ "kind" J..= ("built" :: T.Text),
-            publication,
-            "pdf" J..= pdf,
-            "layoutMap" J..= layoutMap,
-            "firstPage" J..= J.object ["physical" J..= physical, "shown" J..= shown],
-            "pageNumbers" J..= case pages of
-              PagesCurrent -> "current" :: T.Text
-              PagesProvisional -> "provisional"
-              PagesNone -> "none",
-            "position" J..= (if placeKnown then "current" else "provisional" :: T.Text)
-          ]
+        SheetAnswer True $
+          J.object
+            [ "kind" J..= ("built" :: T.Text),
+              publication ask,
+              "pdf" J..= pdf,
+              "layoutMap" J..= layoutMap,
+              "firstPage" J..= J.object ["physical" J..= physical, "shown" J..= shown],
+              "pageNumbers" J..= case pages of
+                PagesCurrent -> "current" :: T.Text
+                PagesProvisional -> "provisional"
+                PagesNone -> "none",
+              "position" J..= (if placeKnown then "current" else "provisional" :: T.Text),
+              "numbers" J..= case saNumbers ask of
+                NumbersCurrent -> "current" :: T.Text
+                NumbersProvisional -> "provisional"
+                NumbersNone -> "none"
+            ]
 
 svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
 svgRun input mode fmt = case mode of
@@ -916,7 +929,7 @@ withPublication fmt lockUse files publication refused k = case publication of
 
 -- | The options of a build of a publication.
 ofPublication :: PublicationInputs -> BuildOptions -> BuildOptions
-ofPublication inputs options = options {optFiles = publicationFiles inputs (optFiles options), optEdition = publicationEdition inputs}
+ofPublication inputs options = options {optFiles = publicationFiles inputs (optFiles options), optEdition = publicationEdition inputs, optPublication = publicationSource inputs}
 
 -- | A result with its places in the files that the publication chose (root ADR 0848).
 atChosen :: PublicationInputs -> BuildResult -> BuildResult

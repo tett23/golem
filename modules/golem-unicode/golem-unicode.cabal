@@ -29,6 +29,7 @@ library
     Golem.Unicode.Kana
     Golem.Unicode.Latin
     Golem.Unicode.Script
+    Golem.Unicode.Undecided
     Golem.Unicode.Grapheme
     Golem.Unicode.Word
   other-modules:

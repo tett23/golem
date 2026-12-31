@@ -123,7 +123,7 @@ import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..),
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.GlyphUse
 import Golem.Typeset.Label (Placed (..))
-import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf)
+import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf, undecidedGlyphs)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.PageSummary
 import Golem.Typeset.PdfColor (repaintPlates)
@@ -139,6 +139,7 @@ import Golem.Typeset.Timings (StageRunner (..), TimingsObserver, TimingsPhase (.
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Undecided (isUndecided, withQuestionMarks)
 import Text.Printf (printf)
 
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
@@ -634,7 +635,7 @@ notation, and a range of the prefix alone for each page of another notation.
 pdfPageLabels :: PdfInput -> PdfLayout -> [P.PageLabelRange]
 pdfPageLabels inp layout
   -- the pages of a sheet drawn alone need not follow each other (root ADR 0830)
-  | isJust (piScope inp) = [P.PageLabelRange i st prefix number | (i, l) <- zip [0 ..] (mapMaybe (`Map.lookup` labels) (shownPages inp layout)), let (st, prefix, number) = maybe (Nothing, pageLabelText l, 1) (,"",plNumber l) (styleOf l)]
+  | isJust (piScope inp) = [P.PageLabelRange i st prefix number | (i, l) <- zip [0 ..] (mapMaybe (`Map.lookup` labels) (shownPages inp layout)), let (st, prefix, number) = maybe (Nothing, withQuestionMarks (pageLabelText l), 1) (,"",plNumber l) (styleOf l)]
   | and [isNothing (plNotation l) && plNumber l == toInteger p | (p, l) <- Map.toList labels] = []
   | otherwise = go Nothing (Map.elems labels)
   where
@@ -1633,7 +1634,7 @@ the table of contents, its number, the separator and its short title, as
 plain text, ruby its base alone.
 -}
 outlineTitle :: PdfInput -> TocEntry -> Text
-outlineTitle inp e = T.filter (/= '\xAD') (T.concat (map inlineText (bookNumberedTitle (piBook inp) (Just (teLevel e)) (bookLanguage inp) (teSpan e) (teNumber e) (teTitle e))))
+outlineTitle inp e = withQuestionMarks . T.filter (/= '\xAD') $ T.concat (map inlineText (bookNumberedTitle (piBook inp) (Just (teLevel e)) (bookLanguage inp) (teSpan e) (teNumber e) (teTitle e)))
 
 {- | G08103 (docs/adr/0268): an OpenType feature that a run turns on and
 that none of the faces of its characters has, once for each font file and
@@ -1699,7 +1700,7 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
         d = toSp size (ML.bD box)
         shift = lkBaselineShift look
         baselineX = mathBaselineX look ox
-        (marks, uses) = mathMarks fonts size (if vertical then (0, d) else (ox, oy + shift)) box
+        (marks, uses) = mathMarks fonts size (if vertical then (0, d) else (ox, oy + shift)) (undecidedGlyphs mf mathPayload) box
         missingUses =
           [ (ref (ML.mfFace mf) False, 0, T.singleton c, ClusterWhole, RegularGlyph, Rect ox oy size size)
           | c <- ML.missingChars box
@@ -1717,8 +1718,9 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
   where
     fonts = deFonts env
 
-mathMarks :: LoadedFonts -> Sp -> (Sp, Sp) -> ML.Box -> ([P.Mark], [RunGlyph])
-mathMarks fonts size (ox, oy) box =
+-- | The items of a box, in the colours of what is not decided those that have an advance (root ADR 0872).
+mathMarks :: LoadedFonts -> Sp -> (Sp, Sp) -> [Maybe Rational] -> ML.Box -> ([P.Mark], [RunGlyph])
+mathMarks fonts size (ox, oy) undecided box =
   let at = toSp size
       mark = \case
         ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face g, ox + at x, oy + at y)])
@@ -1729,7 +1731,15 @@ mathMarks fonts size (ox, oy) box =
         [ (ref face False, g, t, ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
         | (x, y, s, face, g, t) <- mathGlyphs box
         ]
-   in (mapMaybe mark (ML.bItems box), uses)
+      -- over the box of its advance by its size, as in the text
+      drawn advance item = case (advance, itemX item, mark item) of
+        (Just w, Just x, Just m) -> Just (P.Saved [P.SetColor undecidedGround, P.Rule (Rect (ox + at x) (oy - toSp size (1 - baselineRatio)) (at w) size), P.SetColor undecidedInk, m])
+        (_, _, m) -> m
+      itemX = \case
+        ML.IGlyph x _ _ _ _ -> Just x
+        ML.INotdef x _ _ _ _ -> Just x
+        _ -> Nothing
+   in (catMaybes (zipWith drawn (undecided <> repeat Nothing) (ML.bItems box)), uses)
 
 toSp :: Sp -> Rational -> Sp
 toSp = zwToSp
@@ -1910,17 +1920,29 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       classified = [(occ, fromMaybe (RegularGlyph, []) (colour occ <|> outline occ)) | occ <- occurrences placed]
       segments = \case
         [] -> []
-        (_, (status, ms)) : rest | drawnAsMarks status -> ms <> segments rest
+        (occ, (status, ms)) : rest | drawnAsMarks status -> (if isUndecided (sourceOf occ) then [undecided occ ms] else ms) <> segments rest
         (occ, _) : rest
           | deConcealment env ->
-              let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
+              let visible = if isUndecided (sourceOf occ) then [undecided occ (withText occ)] else withText occ
                   keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _, _, _) <- occ]
                   bounds = foldl1 unionRect <$> traverse glyphBounds occ
                in P.ConcealableGlyphs bounds keys visible : segments rest
+          | isUndecided (sourceOf occ) -> undecided occ (withText occ) : segments rest
           | Just t <- replacement occ -> [P.ActualText t (marksOf occ)] <> segments rest
           | otherwise ->
-              let (plain, rest') = break (\(xs, (status, _)) -> drawnAsMarks status || isJust (replacement xs)) rest
+              let (plain, rest') = break (\(xs, (status, _)) -> drawnAsMarks status || isUndecided (sourceOf xs) || isJust (replacement xs)) rest
                in marksOf (concat (occ : map fst plain)) <> segments rest'
+      {- what stands for a number that is not decided (root ADR 0872): in a
+      colour of its own over a ground, the box of its advance by its size -}
+      undecided occ ms =
+        P.Saved
+          ( [P.SetColor undecidedGround]
+              <> [P.Rule (across box) | ((_, _, _, _, _, off, _, _, _, _), box) <- zip placed emBoxes, off `elem` [o | (_, _, _, _, _, o, _, _, _, _) <- occ]]
+              <> (P.SetColor undecidedInk : ms)
+          )
+      withText occ = maybe id (\t ms -> [P.ActualText t ms]) (replacement occ) (marksOf occ)
+      -- the baseline of text turned in vertical text is left of the centre of its line
+      across box = if v && rotated then box {rectX = rectX box + toSp size (baselineRatio - 1 / 2)} else box
       -- each glyph moved by its GPOS offset, by how it is drawn (golem-driver ADR 0020)
       frameOf turned
         | v && (rotated || turned) = FrameTurned
@@ -1978,7 +2000,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       unless a concealment or an outline applies to it: those keep the
       glyph-by-glyph path, so that no glyph escapes them -}
       draws
-        | not v, T.any phoneticCharacter txt, not (deConcealment env), all ((== RegularGlyph) . fst . snd) classified, Just group <- phoneticGroup = Positioned.positionedMarks (\(P.FontRef k) -> code (k `div` 2)) (x0, y0) group
+        | not v, T.any phoneticCharacter txt, not (isUndecided txt), not (deConcealment env), all ((== RegularGlyph) . fst . snd) classified, Just group <- phoneticGroup = Positioned.positionedMarks (\(P.FontRef k) -> code (k `div` 2)) (x0, y0) group
         | otherwise = segments classified
       phoneticGroup = do
         let (bases, ornaments) = partition ((/= 0) . snd) (zip placed [a | (_, _, a, _, _, _, _, _, _, _, _) <- gs])
@@ -2018,6 +2040,11 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
   where
     fonts = deFonts env
     textEntries = deTextEntries env
+
+-- | The colours of a number that is not decided (root ADR 0872), those of Golem whatever the style has.
+undecidedInk, undecidedGround :: P.Swatch
+undecidedInk = P.Swatch 0 100 100 20
+undecidedGround = P.Swatch 0 5 30 0
 
 {- | The glyph matrix is the text matrix of the original mark, followed
 by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.

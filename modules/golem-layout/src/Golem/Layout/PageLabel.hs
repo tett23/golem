@@ -25,6 +25,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR (Inline, InlineF (..))
 import Golem.Numerals.Notation (Notation, writeNumber)
 import Golem.Syntax (SrcSpan)
+import Golem.Unicode.Undecided (undecidedText)
 
 data PageLabel = PageLabel
   { -- | the place of the page in the book, from 1: its place in the PDF
@@ -98,10 +99,10 @@ pageLabelInlines sp l = case plNotation l of
   _ -> [Text sp (pageLabelText l)]
 
 {- | The text of a label: its number in its notation, Arabic numerals
-without one, or for a number the notation cannot write; @?@ for a page
-that is not known.
+without one, or for a number the notation cannot write; for a page that
+is not known, the mark of what is not decided (root ADR 0872).
 -}
 pageLabelText :: PageLabel -> Text
 pageLabelText l
-  | l == unknownPage = "?"
+  | l == unknownPage = undecidedText
   | otherwise = fromMaybe (T.pack (show (plNumber l))) (plNotation l >>= (`writeNumber` plNumber l))

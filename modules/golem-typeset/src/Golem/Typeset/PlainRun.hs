@@ -55,6 +55,7 @@ import Golem.Typeset.GlyphUse
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster)
 import Golem.Unicode.CharClass (CharClass (..), charClass)
 import Golem.Unicode.Grapheme (isTieBar)
+import Golem.Unicode.Undecided (undecidedMark)
 
 data PlainGlyph = PlainGlyph
   { -- | the number of the font reference
@@ -196,7 +197,7 @@ plainBox fonts (source, sp, at) look v rotated scale (bx, by) txt = do
         && unstyled (lkSynthetic look)
         && unstyled (lkLatinSynthetic look)
     unstyled s = not (synSlant s || synBold s)
-    plainCharacter c = c /= '\xFE0E' && (v || not (phoneticCharacter c))
+    plainCharacter c = c /= '\xFE0E' && c /= undecidedMark && (v || not (phoneticCharacter c))
     shapedRun role r =
       let shaped = lfShape fonts ((shapingForFonts fonts vv look (T.head r)) {shRole = role, shVertical = vv}) r
        in if lkTracking look == 0 then map (,0) shaped else zip shaped (map (unSp . fst) (trackingAfter (lookTracking look) (T.length r) shaped))

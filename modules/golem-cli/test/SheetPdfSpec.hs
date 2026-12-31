@@ -4,7 +4,27 @@ layout maps. Each test builds a small book in a temporary directory and
 speaks to golem lsp as a process. The test font has few characters, so that
 the text is of those it has.
 -}
-module SheetPdfSpec (sheetPdfTests) where
+module SheetPdfSpec
+  ( sheetPdfTests,
+    severalSheets,
+    withBook,
+    inServerWith,
+    ask,
+    built,
+    refused,
+    refreshes,
+    nextRefresh,
+    buildWhole,
+    pagesOf,
+    samePages,
+    recorded,
+    valuesOf,
+    valuesPath,
+    outDir,
+    textAt,
+    uriOf,
+  )
+where
 
 import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson qualified as J
@@ -358,16 +378,23 @@ tree dir = do
           if isDir then tree p else Map.singleton p <$> BS.readFile p
       )
 
--- | A client of golem lsp: its two pipes, the number of requests sent and the answers read before they were asked for.
-data Client = Client Handle Handle (IORef Int) (IORef (Map.Map Int J.Value))
+{- | A client of golem lsp: its two pipes, the number of requests sent, the
+answers read before they were asked for, and what the notifications
+golem/sheetPdfRefresh read so far say, the latest first.
+-}
+data Client = Client Handle Handle (IORef Int) (IORef (Map.Map Int J.Value)) (IORef [J.Value])
 
 inServer :: FilePath -> (Client -> IO a) -> IO a
-inServer root act = withSystemTempDirectory "golem-sheet-log" $ \logs -> withFile (logs </> "log") WriteMode $ \errors ->
+inServer = inServerWith (J.object [])
+
+-- | A session of a client with the capabilities given.
+inServerWith :: J.Value -> FilePath -> (Client -> IO a) -> IO a
+inServerWith capabilities root act = withSystemTempDirectory "golem-sheet-log" $ \logs -> withFile (logs </> "log") WriteMode $ \errors ->
   withCreateProcess (proc "golem" ["lsp"]) {cwd = Just root, std_in = CreatePipe, std_out = CreatePipe, std_err = UseHandle errors} $ \i o _ process -> case (i, o) of
     (Just hin, Just hout) -> do
       mapM_ (`hSetBinaryMode` True) [hin, hout]
-      client <- Client hin hout <$> newIORef 0 <*> newIORef Map.empty
-      started <- send client "initialize" (J.object ["processId" J..= J.Null, "rootUri" J..= uriOf root, "capabilities" J..= J.object []]) >>= answer client
+      client <- Client hin hout <$> newIORef 0 <*> newIORef Map.empty <*> newIORef []
+      started <- send client "initialize" (J.object ["processId" J..= J.Null, "rootUri" J..= uriOf root, "capabilities" J..= capabilities]) >>= answer client
       at ["result", "capabilities", "experimental", "golem", "sheetPdf"] started @?= Just (J.Number 1)
       notify client "initialized" (J.object [])
       act client <* terminateProcess process
@@ -379,7 +406,7 @@ uriOf p = "file://" <> (if "/" `T.isPrefixOf` slashed then "" else "/") <> slash
     slashed = T.map (\c -> if c == '\\' then '/' else c) (T.pack p)
 
 writeTo :: Client -> J.Value -> IO ()
-writeTo (Client hin _ _ _) message = do
+writeTo (Client hin _ _ _ _) message = do
   let bytes = BL.toStrict (J.encode message)
   BS.hPut hin ("Content-Length: " <> B8.pack (show (BS.length bytes)) <> "\r\n\r\n" <> bytes)
   hFlush hin
@@ -388,7 +415,7 @@ notify :: Client -> Text -> J.Value -> IO ()
 notify client method ps = writeTo client (J.object ["jsonrpc" J..= ("2.0" :: Text), "method" J..= method, "params" J..= ps])
 
 send :: Client -> Text -> J.Value -> IO Int
-send client@(Client _ _ count _) method ps = do
+send client@(Client _ _ count _ _) method ps = do
   modifyIORef' count (+ 1)
   n <- readIORef count
   writeTo client (J.object ["jsonrpc" J..= ("2.0" :: Text), "id" J..= n, "method" J..= method, "params" J..= ps])
@@ -396,15 +423,30 @@ send client@(Client _ _ count _) method ps = do
 
 -- | The response to a request, among whatever the server sends.
 answer :: Client -> Int -> IO J.Value
-answer client@(Client _ hout _ others) n = do
+answer client@(Client _ _ _ others _) n = do
   known <- Map.lookup n <$> readIORef others
-  maybe (timeout 300000000 receive >>= maybe (assertFailure "no answer in 5 minutes") keep) pure known
+  maybe (next client >> answer client n) pure known
+
+-- | What the notifications golem/sheetPdfRefresh say that came before the answers read so far.
+refreshes :: Client -> IO [J.Value]
+refreshes (Client _ _ _ _ told) = readIORef told
+
+-- | Reads what the server sends until there are as many notifications golem/sheetPdfRefresh since the start.
+nextRefresh :: Client -> Int -> IO J.Value
+nextRefresh client n = do
+  told <- refreshes client
+  case drop (length told - n) told of
+    params' : _ | length told >= n -> pure params'
+    _ -> next client >> nextRefresh client n
+
+-- | Reads one message of the server.
+next :: Client -> IO ()
+next (Client _ hout _ others told) = timeout 300000000 receive >>= maybe (assertFailure "nothing in 5 minutes") keep
   where
-    keep message = do
-      case (at ["method"] message, J.fromJSON <$> at ["id"] message) of
-        (Nothing, Just (J.Success i)) -> modifyIORef' others (Map.insert i message)
-        _ -> pure ()
-      answer client n
+    keep message = case (at ["method"] message, J.fromJSON <$> at ["id"] message) of
+      (Nothing, Just (J.Success i)) -> modifyIORef' others (Map.insert i message)
+      (Just (J.String "golem/sheetPdfRefresh"), _) -> modifyIORef' told (fromMaybe J.Null (at ["params"] message) :)
+      _ -> pure ()
     receive = do
       size <- header 0
       BS.hGet hout size >>= either assertFailure pure . J.eitherDecodeStrict'

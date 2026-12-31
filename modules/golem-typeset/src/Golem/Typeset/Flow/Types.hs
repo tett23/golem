@@ -708,7 +708,7 @@ ADR 0018).
 withNoteMark :: Style -> Bool -> SrcSpan -> Int -> [Inline] -> [Inline]
 withNoteMark style vertical sp n body = styled mark <> (Aki sp (AkiZw (1 / 4)) : body)
   where
-    parts = markPartsShaped vertical (stNotesMarkFlat style) pre notation (toInteger n) suf
+    parts = noteMarkParts vertical (stNotesMarkFlat style) pre notation n suf
     {- numbered per page, the mark is one text, which 'markLabelBox' makes one
     box of the reserved width (docs/adr/0383); a mark whose number is set
     flat too, which the box sets flat (docs/adr/0381) -}
@@ -726,7 +726,7 @@ number in kanji set flat in vertical text (docs/adr/0381).
 noteMarkBoxed :: Style -> Bool -> Int -> Bool
 noteMarkBoxed style vertical n =
   stNotesNumbering style == NumberPerPage
-    || any (\case MarkFlat _ -> True; _ -> False) (markPartsShaped vertical (stNotesMarkFlat style) pre notation (toInteger n) suf)
+    || any (\case MarkFlat _ -> True; _ -> False) (noteMarkParts vertical (stNotesMarkFlat style) pre notation n suf)
   where
     MarkFormat pre notation suf = stNotesMarkFormat style
 

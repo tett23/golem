@@ -148,6 +148,13 @@ LSP は保存していない本文も含めて評価し、書き出し先に [co
 章の番号や参照の文字には今の値を使うが、ほかのシートのページ番号は、本の全体を組まなければ決まらない。
 そこで、[code: golem build --source-map] が [code: layout-map.json] の隣に書く [code: page-values.json] のパスを [code: pageValues] で渡すと、前に全体を組んだときのページ番号を使う。
 その後に入力が変わっていれば、応答の [code: pageNumbers] は [code: provisional] になる。
+
+大きな本では、サーバーを起動してから本の全体の評価が終わるまでに時間がかかる。
+クライアントが初期化で [code: capabilities.experimental.golem.provisionalNumbers] に [code: true] を書くと、LSP は全体の評価を待たずに、頼まれたシートを先に組んで返す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md]（root ADR 0872「本の全体の評価を待たずに、開いているシートの PDF を返す」）]
+このとき、ほかのシートの番号は [code: page-values.json] か前の評価の値から補い、決まらない番号は赤い [code: ?] にする。
+応答の [code: numbers] が [code: current] でなければ、紙面の番号は仮のものである。
+ほかのシートのエラーはまだ分からないので、PDF を返した後の要求でエラーを返すことがある。
+全体の評価が終わると LSP は通知 [code: golem/sheetPdfRefresh] を送るので、クライアントはもう一度シートを要求して、番号の決まった紙面に替える。
 クライアントは、これを見て、ページ番号が仮の値であることを示す。
 
 一つのプロジェクトで同時に組むシートは、多くて一つである。

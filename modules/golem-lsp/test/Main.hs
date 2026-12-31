@@ -52,8 +52,10 @@ import MultiRootSpec (multiRootTests)
 import PositionEnumSpec (positionEnumTests)
 import PublicationSpec (publicationTests)
 import PublishSpec (publishTests)
+import ScheduleSpec (scheduleTests)
 import SemanticTokensSpec (semanticTokensTests)
 import SetRenameSpec (setRenameTests)
+import SheetFirstSpec (sheetFirstTests)
 import SheetPdfSpec (sheetPdfTests)
 import StaleS1Spec (staleS1Tests)
 import StandaloneEmetSpec (standaloneEmetTests)
@@ -890,6 +892,8 @@ tests =
       tableWatchTests,
       conflictTests,
       sheetPdfTests,
+      scheduleTests,
+      sheetFirstTests,
       staleS1Tests,
       standaloneEmetTests,
       publishTests,

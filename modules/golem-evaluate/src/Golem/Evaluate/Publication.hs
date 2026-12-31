@@ -46,6 +46,8 @@ data PublicationInputs = PublicationInputs
     publicationFiles :: Files -> Files,
     -- | the preflight.toml a layer chose, from the working directory
     publicationPreflight :: !(Maybe FilePath),
+    -- | the publication file, from the root (root ADR 0872)
+    publicationSource :: !(Maybe FilePath),
     -- | the edition, when a layer gives output (root ADR 0848)
     publicationEdition :: !(Maybe Edition),
     -- | the files read as manifest.toml and as style.toml, when others are, by those names (root ADR 0848)
@@ -56,7 +58,7 @@ data PublicationInputs = PublicationInputs
 
 -- | The project's own files, without a publication.
 ownInputs :: PublicationInputs
-ownInputs = PublicationInputs id Nothing Nothing Map.empty id
+ownInputs = PublicationInputs id Nothing Nothing Nothing Map.empty id
 
 -- | Why a publication does not resolve.
 data PublicationFailure = PublicationFailure
@@ -197,6 +199,7 @@ loadPublication lockUse files root file = do
             publicationPreflight = case Map.lookup KeyPreflight (resolvedResources r) of
               Just (File p) -> Just (root </> p)
               _ -> Nothing,
+            publicationSource = Just publication,
             publicationEdition = (\name -> Edition name publication chosen rootManifest) <$> edition,
             publicationChosen = Map.fromList [(name, p) | (name, p) <- [("manifest.toml", fromMaybe "manifest.toml" chosen), ("style.toml", stylePath)], name /= p],
             publicationSites = if sited then atChosenFiles (fromMaybe "manifest.toml" chosen) stylePath (if rewritten then (original,) <$> style else Nothing) else id

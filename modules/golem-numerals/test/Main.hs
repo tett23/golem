@@ -164,13 +164,18 @@ tests =
             formatNumber "{n:circled}" [50] Nothing @?= Right "㊿"
             -- a slot without its number writes nothing and is never unwritable
             formatNumber "{chapter:circled}{n}" [3] Nothing @?= Right "3",
-          testCase "root ADR 0641 I4: formatRefNumber and formatTagNumber" $ do
-            formatRefNumber "図{chapter}-{n}" [1] (Just 3) @?= Right "3-1"
-            formatRefNumber "図{chapter}.{n}" [1] (Just 3) @?= Right "3.1"
-            formatRefNumber "({chapter}.{n})" [1] (Just 3) @?= Right "3.1"
-            formatRefNumber "図{n}" [1] Nothing @?= Right "1"
-            formatRefNumber "{n}番" [1] Nothing @?= Right "1"
-            formatRefNumber "{chapter:kanji}-{n}" [1] (Just 3) @?= Right "三-1"
+          testCase "root ADR 0872 I9: a count that is not known is the text given for it in its slot alone, whatever its notation" $ do
+            formatCounts "?" "図{chapter}-{n}" [Just 1] (Just Nothing) @?= Right "図?-1"
+            formatCounts "?" "第{n:kanji}章" [Nothing] Nothing @?= Right "第?章"
+            formatCounts "?" "{1}.{2:kanji}" [Just 2, Nothing] Nothing @?= Right "2.?"
+            formatRefCounts "?" "({chapter}.{n})" [Nothing] (Just Nothing) @?= Right "?.?",
+          testCase "root ADR 0641 I4: formatRefCounts and formatTagNumber" $ do
+            formatRefCounts "?" "図{chapter}-{n}" [Just 1] (Just (Just 3)) @?= Right "3-1"
+            formatRefCounts "?" "図{chapter}.{n}" [Just 1] (Just (Just 3)) @?= Right "3.1"
+            formatRefCounts "?" "({chapter}.{n})" [Just 1] (Just (Just 3)) @?= Right "3.1"
+            formatRefCounts "?" "図{n}" [Just 1] Nothing @?= Right "1"
+            formatRefCounts "?" "{n}番" [Just 1] Nothing @?= Right "1"
+            formatRefCounts "?" "{chapter:kanji}-{n}" [Just 1] (Just (Just 3)) @?= Right "三-1"
             formatTagNumber "({chapter}.{n})" "A" @?= "(A)"
             formatTagNumber "[{chapter}.{n}]" "A" @?= "[A]"
         ],

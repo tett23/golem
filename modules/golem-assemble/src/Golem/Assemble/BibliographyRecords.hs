@@ -19,6 +19,7 @@ import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR (Inline, Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Syntax.Span (SrcSpan)
+import Golem.Unicode.Undecided (undecidedText)
 
 {- | Why a record or a citation does not format: the code of the cause and
 the message (root ADR 0547). Each cause has the code of the same cause
@@ -151,11 +152,12 @@ recordFragmentsDeferring defer suffix shortAuthor firstNote style number locatio
     _ -> pure Nothing
   author <- names fields "author"
   editor <- names fields "editor"
-  let editorLabel = do
+  let -- a number that is not known is given as 0 (root ADR 0872)
+      editorLabel = do
         options <- Map.lookup "editor" (bsNames style)
         labels <- bnLabel options
         Names.bibliographyEditorLabel labels (people "editor")
-      derived = Map.fromList [("author", author), ("editor", editor), ("editor-label", editorLabel), ("number", Just (tshow number)), ("year", year), ("month", month), ("day", day), ("page", page), ("locator", located), ("first-note", tshow <$> firstNote)]
+      derived = Map.fromList [("author", author), ("editor", editor), ("editor-label", editorLabel), ("number", Just (if number < 1 then undecidedText else tshow number)), ("year", year), ("month", month), ("day", day), ("page", page), ("locator", located), ("first-note", tshow <$> firstNote)]
       value key notation
         | key == "month", Just _ <- notation = numericMonth
         | otherwise = fromMaybe (raw key) (Map.lookup key derived)

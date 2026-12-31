@@ -32,6 +32,7 @@ module Golem.Layout.Japanese
     shapedWrapMark,
     MarkPart (..),
     markParts,
+    noteMarkParts,
     markPartsShaped,
     markInlines,
     markPartsText,
@@ -103,6 +104,7 @@ import Golem.Syntax.Span (Segment (..), SegmentKind (..), joinOrigins, sliceOrig
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
+import Golem.Unicode.Undecided (undecidedMark, undecidedText, withQuestionMark)
 
 {- | The class of a character in a look: of the language of its span
 (docs/adr ADR 0187), 'charClass' outside one.
@@ -150,6 +152,7 @@ protrusionRatio = \case
   ':' -> (0, 500)
   '!' -> (0, 200)
   '?' -> (0, 200)
+  c | c == undecidedMark -> protrusionRatio '?'
   '“' -> (700, 0)
   '‘' -> (700, 0)
   '”' -> (0, 700)
@@ -1067,7 +1070,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
         st1 = LeafState (next + 1) cur (Map.insert sp (k + 1) seen)
         (st2, after) = freshLeaf st1
         MarkFormat pre notation suf = ceNoteMarkFormat env
-        markText = [Text sp (markPartsText (markParts (ceVertical env) pre notation (toInteger num) suf))]
+        markText = [Text sp (markPartsText (noteMarkParts (ceVertical env) False pre notation num suf))]
      in (st2, [NodeElem RoleReference (linkedNodes link markText [NodeLeaf next]), NodeNote sp k num (noteParagraphsIn lk sp body), after], [(cur, src, p) | (src, p) <- anchor] <> [(next, src, p) | (src, p) <- mark])
   -- the mark of an endnote, a link to its body in the list at the end of the chapter (root ADR 0412)
   Endnote sp num _ _ ->
@@ -1077,7 +1080,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
         st1 = LeafState (next + 1) cur (Map.insert sp (k + 1) seen)
         (st2, after) = freshLeaf st1
         MarkFormat pre notation suf = ceEndnoteMarkFormat env
-        markText = [Text sp (markPartsText (markParts (ceVertical env) pre notation (toInteger num) suf))]
+        markText = [Text sp (markPartsText (noteMarkParts (ceVertical env) False pre notation num suf))]
      in (st2, [NodeElem RoleReference (linkedNodes link markText [NodeLeaf next]), NodeEndnote sp k, after], [(next, src, p) | (src, p) <- mark])
   Sidenote sp n _ body ->
     let (anchor, mark) = splitAt 1 (piecesOf env inl)
@@ -1440,16 +1443,16 @@ piecesOf env inl = case inl of
   -- a mark is set in the character style of [notes] mark-style (docs/adr/0177)
   Note sp n lbl body ->
     let MarkFormat pre notation suf = ceNoteMarkFormat env
-     in [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorNote i n sp (noteParagraphsIn lk sp body))), (((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelNote n) (markPartsShaped (ceVertical env) (ceNoteMarkFlat env) pre notation (toInteger n) suf))] <> labelled sp lbl
+     in [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorNote i n sp (noteParagraphsIn lk sp body))), (((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelNote n) (noteMarkParts (ceVertical env) (ceNoteMarkFlat env) pre notation n suf))] <> labelled sp lbl
   -- the mark of an endnote in the character style of [endnotes] mark-style; its body is in the list (root ADR 0412)
   Endnote sp n lbl _ ->
     let MarkFormat pre notation suf = ceEndnoteMarkFormat env
-     in [(((ceEndnoteMarkSource env (ceSizeSource env), sp), const (spanStart sp), const sp), PMark lk (ceEndnoteMarkLook env lk) (markPartsShaped (ceVertical env) (ceEndnoteMarkFlat env) pre notation (toInteger n) suf) 0 0 Nothing)] <> labelled sp lbl
+     in [(((ceEndnoteMarkSource env (ceSizeSource env), sp), const (spanStart sp), const sp), PMark lk (ceEndnoteMarkLook env lk) (noteMarkParts (ceVertical env) (ceEndnoteMarkFlat env) pre notation n suf) 0 0 Nothing)] <> labelled sp lbl
   Sidenote sp n lbl body ->
     (((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorSidenote i n sp (noteParagraphsIn lk sp body)))
       : labelled sp lbl <> case ceSidenoteMarker env of
         -- the number alone, neither the format nor the notation of [notes] (docs/adr/0177)
-        MarkerNumber -> [(((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelSidenote n) (markParts (ceVertical env) "" arabic (toInteger n) ""))]
+        MarkerNumber -> [(((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelSidenote n) (noteMarkParts (ceVertical env) False "" arabic n ""))]
         {- ※ in the look of its place, or in that of marker-style, measured
         in it; the body of the sidenote does not take it (docs/adr/0371) -}
         MarkerSymbol -> case ceSidenoteMarkStyle env of
@@ -1596,6 +1599,14 @@ markPartsShaped vertical flat pre notation n suf
     Just written <- writeNumber notation n =
       [MarkText pre | not (T.null pre)] <> [MarkFlat written] <> [MarkText suf | not (T.null suf)]
   | otherwise = markParts vertical pre notation n suf
+
+{- | The parts of the mark of a note, 'markPartsShaped' with @?@ for a number
+that is not known, which S1 gives as 0 (root ADR 0872).
+-}
+noteMarkParts :: Bool -> Bool -> Text -> Notation -> Int -> Text -> [MarkPart]
+noteMarkParts vertical flat pre notation n suf
+  | n < 1 = [MarkText (pre <> undecidedText <> suf)]
+  | otherwise = markPartsShaped vertical flat pre notation (toInteger n) suf
 
 {- | The parts of a mark as inlines: text, and tate-chu-yoko (docs/adr/0177).
 A number set flat is text here: only the box of a mark sets it flat
@@ -2318,7 +2329,7 @@ punctuation (P), a separator (Z) or a control or format character (Cc,
 Cf), as CSS text-emphasis has it.
 -}
 takesKenten :: Char -> Bool
-takesKenten c = case generalCategory c of
+takesKenten c = case generalCategory (withQuestionMark c) of
   ConnectorPunctuation -> False
   DashPunctuation -> False
   OpenPunctuation -> False
@@ -2702,9 +2713,9 @@ in [notes] mark-format, a sidenote its number alone in Arabic numerals.
 -}
 channelMarkParts :: ComposeEnv -> NoteChannel -> Int -> [MarkPart]
 channelMarkParts env ch n = case ch of
-  ChannelNote -> let MarkFormat pre notation suf = ceNoteMarkFormat env in markPartsShaped (ceVertical env) (ceNoteMarkFlat env) pre notation (toInteger n) suf
-  ChannelSidenote -> markParts (ceVertical env) "" arabic (toInteger n) ""
-  ChannelEndnote -> let MarkFormat pre notation suf = ceEndnoteMarkFormat env in markPartsShaped (ceVertical env) (ceEndnoteMarkFlat env) pre notation (toInteger n) suf
+  ChannelNote -> let MarkFormat pre notation suf = ceNoteMarkFormat env in noteMarkParts (ceVertical env) (ceNoteMarkFlat env) pre notation n suf
+  ChannelSidenote -> noteMarkParts (ceVertical env) False "" arabic n ""
+  ChannelEndnote -> let MarkFormat pre notation suf = ceEndnoteMarkFormat env in noteMarkParts (ceVertical env) (ceEndnoteMarkFlat env) pre notation n suf
 
 {- | The width a mark of a channel reserves when notes are numbered per
 page (docs/adr/0383): the widest of the marks of the numbers from 1 to

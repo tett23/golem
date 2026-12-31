@@ -1,8 +1,8 @@
 {- | page-values.json, the pages of a layout of the whole book that
 @golem build --source-map@ writes next to layout-map.json (root ADR 0830):
 the inputs of the build with their SHA-256, and the pages of the labels,
-the marks, the headings and the sheets. The language server lays out one
-sheet with them.
+the marks, the headings and the sheets; and the numbers of the book (root
+ADR 0872). The language server lays out one sheet with them.
 -}
 module Golem.Driver.PageValues
   ( PageValues,
@@ -12,10 +12,14 @@ module Golem.Driver.PageValues
     sameInputs,
     SheetPlace (..),
     sheetPlace,
+    documentsTogether,
+    recordedNumbering,
     pageJson,
   )
 where
 
+import Control.Applicative ((<|>))
+import Control.Monad (guard)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
 import Data.Aeson.Key qualified as Key
@@ -34,11 +38,13 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
 import Golem.Assemble (Book (..))
+import Golem.Assemble.Numbering
 import Golem.Driver.FontApproval (digest)
 import Golem.Layout.PageLabel (PageLabel (..), pageLabelText)
 import Golem.Numerals.Notation (notationName, notationNamed)
-import Golem.Syntax (FileId, SrcSpan (..), spanNth)
-import Golem.Typeset.BookPages (BookPages (..), SheetPages (..))
+import Golem.Syntax (FileId (..), SrcSpan (..), spanNth)
+import Golem.Typeset.BookPages (BookPages (..), SheetPages (..), noPages)
+import Golem.Unicode.Undecided (withQuestionMarks)
 
 -- | What page-values.json records: the sheets by their paths, the headings by their places in their sheets.
 data PageValues = PageValues
@@ -46,8 +52,13 @@ data PageValues = PageValues
     pvLabels :: !(Map Text PageLabel),
     pvMarks :: !(Map Text PageLabel),
     pvHeadings :: !(Map (Text, Int) PageLabel),
-    pvSheets :: ![(Text, SheetRecord)]
+    pvSheets :: ![(Text, SheetRecord)],
+    -- | the numbers of the book by the paths of its sheets; Nothing in the file of a golem that did not write them
+    pvNumbering :: !(Maybe Recorded)
   }
+
+-- | The numbers, and the publication file that the book was read by, from the root (root ADR 0848).
+data Recorded = Recorded !(Maybe Text) !(Numbering Text)
 
 -- | The first page of a sheet, whether it starts at the top of it, and its pages.
 data SheetRecord = SheetRecord !PageLabel !Bool !Int
@@ -91,9 +102,12 @@ markSpan files name = do
       Right (n, "") -> Just n
       _ -> Nothing
 
--- | The bytes of page-values.json: the inputs of layout-map.json, the paths of the sheets, the book and its pages.
-pageValuesJson :: [(Text, ByteString)] -> Map FileId Text -> Book -> BookPages -> ByteString
-pageValuesJson inputs paths book pages =
+{- | The bytes of page-values.json: the publication file that the book was
+read by, the inputs of layout-map.json, the paths of the sheets, the book and
+its pages.
+-}
+pageValuesJson :: Maybe FilePath -> [(Text, ByteString)] -> Map FileId Text -> Book -> BookPages -> ByteString
+pageValuesJson publication inputs paths book pages =
   BL.toStrict . Json.encodingToLazyByteString . Json.pairs $
     "version" Aeson..= (1 :: Int)
       <> Json.pair "inputs" (record Json.text (map inputValue inputs))
@@ -118,6 +132,7 @@ pageValuesJson inputs paths book pages =
               Just path <- [Map.lookup (spFile s) paths]
             ]
         )
+      <> foldMap (Json.pair "numbering" . numberingJson (slashed <$> publication) . onSheets (`Map.lookup` paths)) (bookNumbering book)
   where
     record value entries = Json.pairs (foldMap (\(k, v) -> Json.pair (Key.fromText k) (value v)) (Map.toAscList (Map.fromList entries)))
 
@@ -129,7 +144,7 @@ pageJson :: PageLabel -> Json.Encoding
 pageJson l =
   Json.pairs $
     "physical" Aeson..= plIndex l
-      <> "shown" Aeson..= pageLabelText l
+      <> "shown" Aeson..= withQuestionMarks (pageLabelText l)
       <> "number" Aeson..= plNumber l
       <> foldMap (("notation" Aeson..=) . notationName) (plNotation l)
       <> "sectionFirst" Aeson..= plSectionFirst l
@@ -149,6 +164,7 @@ readPageValues bytes = Aeson.decodeStrict' bytes >>= parseMaybe parser
             <*> (o Aeson..: "marks" >>= pages)
             <*> (Map.fromList <$> (o Aeson..: "headings" >>= traverse heading))
             <*> (o Aeson..: "sheets" >>= traverse sheet)
+            <*> (o Aeson..:? "numbering" >>= traverse numberingOf)
     pages :: Aeson.Object -> Parser (Map Text PageLabel)
     pages o = Map.fromList <$> traverse (\(k, v) -> (Key.toText k,) <$> page v) (KeyMap.toList o)
     heading = Aeson.withObject "heading" $ \o -> do
@@ -170,7 +186,7 @@ pagesInBook paths book values =
     { bpLabels = pvLabels values,
       bpMarks = Map.fromList [(sp, l) | (name, l) <- Map.toList (pvMarks values), Just sp <- [markSpan files name]],
       bpHeadings = Map.fromList [(sp, l) | (sp, (fid, n)) <- headingPlaces book, Just path <- [Map.lookup fid paths], Just l <- [Map.lookup (path, n) (pvHeadings values)]],
-      bpSheets = [SheetPages fid first top count | (path, SheetRecord first top count) <- pvSheets values, Just fid <- [Map.lookup path files]]
+      bpSheets = sheetsOf files values
     }
   where
     files = Map.fromList [(path, fid) | (fid, path) <- Map.toList paths]
@@ -184,6 +200,32 @@ sameInputs inputs fonts values =
   others == Map.fromList (map inputValue inputs) && recordedFonts `Map.isSubmapOf` Map.fromList (map inputValue fonts)
   where
     (recordedFonts, others) = Map.partitionWithKey (\name _ -> "font:" `T.isPrefixOf` name) (pvInputs values)
+
+-- | The recorded pages of the sheets that the book still has.
+sheetsOf :: Map Text FileId -> PageValues -> [SheetPages]
+sheetsOf files values = [SheetPages fid first top count | (path, SheetRecord first top count) <- pvSheets values, Just fid <- [Map.lookup path files]]
+
+{- | The numbers of the book that the file has (root ADR 0872), when the book
+was read by the publication given: another edition has other numbers (root
+ADR 0848).
+-}
+recordedNumbering :: Maybe FilePath -> PageValues -> Maybe (Numbering Text)
+recordedNumbering publication values = do
+  Recorded by numbering <- pvNumbering values
+  numbering <$ guard (by == (slashed <$> publication))
+
+-- | A path with the separators of a manuscript's name.
+slashed :: FilePath -> Text
+slashed = T.map (\c -> if c == '\\' then '/' else c) . T.pack
+
+{- | The places among the documents of a book, given by their paths, of those
+laid out together with the one at a place ('sheetPlace'), before the book is
+assembled (root ADR 0872).
+-}
+documentsTogether :: Maybe PageValues -> [Text] -> Int -> Set Int
+documentsTogether values paths at = plDocuments (sheetPlace noPages {bpSheets = foldMap (sheetsOf files) values} (map (files Map.!) paths) at)
+  where
+    files = Map.fromList (zip paths (map FileId [0 ..]))
 
 -- | Where a sheet is laid out in the book.
 data SheetPlace = SheetPlace
@@ -229,3 +271,109 @@ sheetPlace pages documents at = case recorded =<< lookup at (zip [0 ..] document
       [] -> Nothing
     -- the page after the last of a sheet, for a sheet that the last layout did not have
     after s = (spFirst s) {plIndex = plIndex (spFirst s) + spPages s, plNumber = plNumber (spFirst s) + toInteger (spPages s)}
+
+{- | The numbers of the book (root ADR 0872), by the names that root ADR 0872
+gives them, and for a label the forms of its number and the place of the
+mark of a note.
+-}
+numberingJson :: Maybe Text -> Numbering Text -> Json.Encoding
+numberingJson publication n =
+  Json.pairs $
+    foldMap ("publication" Aeson..=) publication
+      <> "chapters" Aeson..= nmChapters n
+      <> Json.pair "labels" (Json.pairs (foldMap (\(name, l) -> Json.pair (Key.fromText name) (label l)) (Map.toAscList (nmLabels n))))
+      <> "bibliographies" Aeson..= nmBibliographies n
+      <> Json.pair "sheets" (Json.list sheet (nmSheets n))
+  where
+    label l =
+      Json.pairs $
+        "sheet" Aeson..= lnSheet l
+          <> foldMap (Json.pair "number" . Json.pairs . written) (lnNumber l)
+          <> foldMap (\(full, bare) -> "full" Aeson..= full <> "bare" Aeson..= bare) (lnForms l)
+          <> "title" Aeson..= lnTitle l
+          <> foldMap (("note" Aeson..=) . noteName) (lnNote l)
+          <> foldMap ("mark" Aeson..=) (lnMark l)
+    written = \case
+      NumberValue v -> "value" Aeson..= v
+      NumberText t -> "text" Aeson..= t
+    sheet s =
+      Json.pairs $
+        "path" Aeson..= snSheet s
+          <> Json.pair "before" (counters (snBefore s))
+          <> "bibliography" Aeson..= snBibliography s
+          <> Json.pair "headings" (Json.list heading (snHeadings s))
+          <> foldMap ("master" Aeson..=) (snMaster s)
+    heading h =
+      Json.pairs $
+        "level" Aeson..= hnLevel h
+          <> foldMap ("numbers" Aeson..=) (hnNumbers h)
+          <> foldMap ("number" Aeson..=) (hnNumber h)
+          <> "title" Aeson..= hnTitle h
+    -- a whole book has every count
+    counters c =
+      Json.pairs $
+        "headings" Aeson..= coHeadings c
+          <> foldMap ("unnumberedLevel" Aeson..=) (coUnnumbered c)
+          <> foldMap ("chapter" Aeson..=) (coChapter c)
+          <> "figure" Aeson..= coFigure c
+          <> "listing" Aeson..= coListing c
+          <> "table" Aeson..= coTable c
+          <> "theorems" Aeson..= coTheorems c
+          <> "math" Aeson..= coMath c
+          <> "footnote" Aeson..= coFootnote c
+          <> "sidenote" Aeson..= coSidenote c
+          <> "endnote" Aeson..= coEndnote c
+
+noteName :: NoteChannelKind -> Text
+noteName = \case
+  FootnoteChannel -> "footnote"
+  SidenoteChannel -> "sidenote"
+  EndnoteChannel -> "endnote"
+
+numberingOf :: Aeson.Value -> Parser Recorded
+numberingOf = Aeson.withObject "numbering" $ \o ->
+  Recorded
+    <$> o Aeson..:? "publication"
+    <*> ( Numbering
+            <$> o Aeson..: "chapters"
+            <*> (o Aeson..: "labels" >>= traverse label)
+            <*> o Aeson..: "bibliographies"
+            <*> (o Aeson..: "sheets" >>= traverse sheet)
+        )
+  where
+    label = Aeson.withObject "label" $ \o ->
+      LabelNumber
+        <$> o Aeson..: "sheet"
+        <*> (o Aeson..:? "number" >>= traverse written)
+        <*> (liftA2 (,) <$> o Aeson..:? "full" <*> o Aeson..:? "bare")
+        <*> o Aeson..: "title"
+        <*> (o Aeson..:? "note" >>= traverse noteNamed)
+        <*> o Aeson..:? "mark"
+    written = Aeson.withObject "number" $ \o ->
+      (NumberValue <$> o Aeson..: "value") <|> (NumberText <$> o Aeson..: "text")
+    noteNamed name = maybe (fail "note") pure (lookup (name :: Text) [(noteName k, k) | k <- [FootnoteChannel, SidenoteChannel, EndnoteChannel]])
+    sheet = Aeson.withObject "sheet" $ \o ->
+      SheetNumbering
+        <$> o Aeson..: "path"
+        <*> (o Aeson..: "before" >>= counters)
+        <*> o Aeson..: "bibliography"
+        <*> (o Aeson..: "headings" >>= traverse heading)
+        <*> o Aeson..:? "master"
+    heading = Aeson.withObject "heading" $ \o ->
+      HeadingNumber <$> o Aeson..: "level" <*> o Aeson..:? "numbers" <*> o Aeson..:? "number" <*> o Aeson..: "title"
+    counters = Aeson.withObject "before" $ \o ->
+      Counters . map Just
+        <$> o Aeson..: "headings"
+        <*> o Aeson..:? "unnumberedLevel"
+        <*> (fmap Just <$> o Aeson..:? "chapter")
+        <*> count o "figure"
+        <*> count o "listing"
+        <*> count o "table"
+        <*> (Map.map Just <$> o Aeson..: "theorems")
+        -- a counter that the book has not counted yet
+        <*> pure (Just 0)
+        <*> count o "math"
+        <*> count o "footnote"
+        <*> count o "sidenote"
+        <*> count o "endnote"
+    count o key = Just <$> o Aeson..: key

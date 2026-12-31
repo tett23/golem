@@ -75,6 +75,7 @@ renderWithToc entries bib cites listings bodies =
             bookImages = Map.empty,
             bookDrawings = Map.empty,
             bookLinePictures = Map.empty,
+            bookNumbering = Nothing,
             bookSeparators = Map.empty
           }
    in renderText "ja" "kanji" False (const (const (0, 0))) lists False bib RubyAdjacentJukugo Horizontal ft book

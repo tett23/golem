@@ -21,11 +21,11 @@ where
 import Colog.Core (LogAction, WithSeverity (..))
 import Colog.Core qualified as L
 import Control.Applicative ((<|>))
-import Control.Concurrent (forkIO, threadDelay)
-import Control.Concurrent.MVar (MVar, newEmptyMVar, newMVar, putMVar, takeMVar, withMVar)
+import Control.Concurrent (forkIO, forkIOWithUnmask, threadDelay)
+import Control.Concurrent.MVar (MVar, newMVar, putMVar, takeMVar, withMVar)
 import Control.Concurrent.STM
-import Control.Exception (AsyncException (ThreadKilled), IOException, displayException, evaluate, finally, fromException, try)
-import Control.Monad (filterM, foldM, forM, forM_, guard, join, unless, void, when)
+import Control.Exception (AsyncException (ThreadKilled), IOException, SomeException, displayException, evaluate, finally, fromException, mask_, try)
+import Control.Monad (filterM, foldM, forM, forM_, forever, guard, join, unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
@@ -43,6 +43,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Assemble.Numbering (Numbering)
 import Golem.Emet.Embed
   ( EmbedIdeDocSymbol (..),
     EmbedIdeInlayHint (..),
@@ -56,6 +57,8 @@ import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.Projects qualified as P
+import Golem.Lsp.Schedule (Asked, newAsked, noneAsked, whileAsked)
+import Golem.Lsp.SheetFirst
 import Golem.Lsp.SheetPdf
 import Golem.Lsp.Workspace
 import Golem.Parser (noDelimiters)
@@ -65,11 +68,11 @@ import Language.LSP.Logging (defaultClientLogger)
 import Language.LSP.Protocol.Message
 import Language.LSP.Protocol.Types
 import Language.LSP.Server
-import Language.LSP.VFS (VirtualFile (_lsp_version), virtualFileText)
+import Language.LSP.VFS (VFS (..), VirtualFile (_lsp_version), virtualFileText)
 import Prettyprinter (pretty, viaShow)
 import System.Directory (canonicalizePath, doesFileExist, doesPathExist, makeAbsolute)
 import System.FilePath (dropTrailingPathSeparator, makeRelative, normalise, takeDirectory, takeExtension, takeFileName, (</>))
-import System.IO (BufferMode (..), Handle, hFlush, hSetBuffering, hSetEncoding, stdin, stdout, utf8)
+import System.IO (BufferMode (..), Handle, hFlush, hPutStrLn, hSetBuffering, hSetEncoding, stderr, stdin, stdout, utf8)
 
 newtype State = State {stRoot :: FilePath}
 
@@ -172,7 +175,17 @@ data Proj = Proj
     pjPlot :: !(TVar (Maybe FilePath)),
     pjWiki :: !(TVar (Maybe (FilePath, [(FilePath, Maybe Text)]))),
     -- | the PDF of a sheet that is being made, by its request (root ADR 0830)
-    pjSheets :: !(Jobs J.Value)
+    pjSheets :: !(Jobs J.Value),
+    -- | the requests that evaluate their sheets before the whole book (root ADR 0872)
+    pjAsked :: !Asked,
+    -- | the evaluation of the whole book that goes on, once S0 of it can start
+    pjRun :: !(TVar (Maybe Run)),
+    -- | whether a PDF whose numbers are not of the whole book was given since the evaluation that goes on started
+    pjOwed :: !(TVar Bool),
+    -- | the publication that the client chose last, also before the project is evaluated by it (root ADR 0848)
+    pjChosen :: !(TVar (Maybe FilePath)),
+    -- | the numbers of the last evaluation of the whole book that made one, by the publications
+    pjRecord :: !(TVar (Map.Map (Maybe FilePath) (Numbering T.Text)))
   }
 
 newProj :: Maybe P.Owner -> Int -> FilePath -> Maybe J.Value -> IO Proj
@@ -187,6 +200,11 @@ newProj owner epoch root options =
     <*> newTVarIO (options >>= alephPlot root)
     <*> newTVarIO (options >>= alephWiki root)
     <*> newJobs
+    <*> newAsked
+    <*> newTVarIO Nothing
+    <*> newTVarIO False
+    <*> newTVarIO Nothing
+    <*> newTVarIO Map.empty
 
 {- | The connection: whether the client registers workspace folders, the
 single project otherwise, the registry and the projects by owner, and the
@@ -201,12 +219,16 @@ data Conn = Conn
     cnOptions :: !(TVar (Maybe J.Value)),
     cnLock :: !(MVar ()),
     cnWatch :: !(TVar (Maybe WatchToken, [FileSystemWatcher])),
-    cnWatchLock :: !(MVar ())
+    cnWatchLock :: !(MVar ()),
+    -- | whether the client takes the PDF of a sheet before the whole book is evaluated (root ADR 0872)
+    cnFirst :: !(TVar Bool),
+    -- | the messages of such a client that wait for the whole book, in their order
+    cnWork :: !(TQueue (IO ()))
   }
 
 serverDefinition :: F.FontMetadataReader -> Maybe SheetTypesetter -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
 serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace = do
-  conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar ()
+  conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar () <*> newTVarIO False <*> newTQueueIO
   pure $
     ServerDefinition
       { parseConfig = const (const (Right ())),
@@ -217,7 +239,10 @@ serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace = do
         doInitialize = \env (TRequestMessage _ lid _ params) -> do
           let options = initializationOptions params
               multi = registersFolders params
+              first = takesProvisionalNumbers params
+          when first (void (forkIO (runWork (cnWork conn))))
           atomically $ do
+            writeTVar (cnFirst conn) first
             writeTVar moveWorkspace (Move.fileMoveRegistration (J.toJSON params))
             writeTVar encVar (F.chooseEncoding (offeredEncodings params))
             writeTVar initIdVar (Just lid)
@@ -249,6 +274,24 @@ renameFilter = FileOperationRegistrationOptions [FileOperationFilter (Just "file
 
 initializationOptions :: InitializeParams -> Maybe J.Value
 initializationOptions InitializeParams {_initializationOptions = o} = o
+
+{- | Whether the client declares
+@capabilities.experimental.golem.provisionalNumbers@ (root ADR 0872).
+-}
+takesProvisionalNumbers :: InitializeParams -> Bool
+takesProvisionalNumbers InitializeParams {_capabilities = ClientCapabilities {_experimental = given}} = declared == Just (J.Bool True)
+  where
+    declared = do
+      J.Object experimental <- given
+      J.Object golem <- KM.lookup "golem" experimental
+      KM.lookup "provisionalNumbers" golem
+
+-- | Handles the messages that wait for the whole book, one after another.
+runWork :: TQueue (IO ()) -> IO ()
+runWork queue = forever $ do
+  act <- atomically (readTQueue queue)
+  ended <- try act :: IO (Either SomeException ())
+  either (hPutStrLn stderr . displayException) pure ended
 
 -- | The root and the publication file of golem/setPublication; null is Nothing (root ADR 0848).
 publicationParams :: J.Value -> Maybe (FilePath, Maybe FilePath)
@@ -382,9 +425,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
         multi <- liftIO (readTVarIO (cnMulti conn))
         if multi
           then reconcileNow >> void refreshWatch
-          else withSingle $ \proj -> serially proj $ do
-            ws <- liftIO (openWorkspace (pjRoot proj))
-            commit proj Set.empty ws,
+          else withSingle opening,
       -- removals, then additions; the owners are decided again (root ADR 0595)
       notificationHandler SMethod_WorkspaceDidChangeWorkspaceFolders $ \(TNotificationMessage _ _ (DidChangeWorkspaceFoldersParams (WorkspaceFoldersChangeEvent added removed))) -> do
         multi <- liftIO (readTVarIO (cnMulti conn))
@@ -422,78 +463,17 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
               Nothing -> refuse (InR ErrorCodes_InvalidRequest) "プロジェクトのファイルではありません"
               Just (proj, sheet) -> liftIO $ replaceJob (pjSheets proj) (J.toJSON lid) (sheetJob env setSheet proj sheet ask) $ \ended ->
                 runLspT env $ case ended of
-                  Right (Right result) -> respond (Right result)
+                  Right (Right (answer, early)) -> do
+                    respond (Right (anResult answer))
+                    when (anWritten answer) (forM_ early (oweRefresh proj))
                   Right (Left reasons) -> respond (Left (TResponseError (InL LSPErrorCodes_RequestFailed) (T.intercalate "\n" reasons) (Just (J.toJSON reasons))))
                   Left failure -> case fromException failure of
                     Just ThreadKilled -> refuse (InL LSPErrorCodes_RequestCancelled) "取り消しました"
                     _ -> refuse (InR ErrorCodes_InternalError) (T.pack (displayException failure)),
-      {- the editor's text now, parsed on a thread of its own (golem-lsp ADR
-      0006); the workspace's CST when it has the same text -}
-      requestHandler SMethod_TextDocumentSemanticTokensFull $ \(TRequestMessage _ _ _ (SemanticTokensParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        enc <- encoding
-        routed <- route docUri
-        mvf <- getVirtualFile (toNormalizedUri docUri)
-        env <- getLspEnv
-        let version = _lsp_version <$> mvf
-            empty = SemanticTokens Nothing []
-            {- every number computed here: a thunk in the response would be
-            computed by the thread that sends the responses, and hold up
-            the responses after it -}
-            answer proj toks = do
-              let r = fromRight empty (makeSemanticTokens defaultSemanticTokensLegend toks)
-                  SemanticTokens _ ds = r
-              _ <- evaluate (foldl' (+) 0 ds)
-              -- no answer from a project that is no longer the document's (root ADR 0595 I4)
-              ok <- runLspT env $ do
-                owned <- documentCurrent proj docUri
-                -- with folders, also the version the tokens were computed for
-                now <- fmap _lsp_version <$> getVirtualFile (toNormalizedUri docUri)
-                pure (owned && (isNothing (pjOwner proj) || now == version))
-              runLspT env (respond (Right (InL (if ok then r else empty))))
-        case (routed, virtualFileText <$> mvf) of
-          (Just (proj, p), Just text)
-            | takeExtension p == ".gm" -> do
-                mws <- liftIO (readTVarIO (pjWs proj))
-                void . liftIO . forkIO $ do
-                  let cached = do
-                        src <- mws >>= (`sourceOf` p)
-                        guard (srcText src == text)
-                        pure (srcCst src)
-                      toks = maybe (F.semanticTokens enc (maybe noDelimiters sourceSyntax mws) text) (F.semanticTokensOf enc text) cached
-                  answer proj toks
-            -- a .emet, from tett23/emet (docs/adr/0170, root ADR 0733)
-            | isEmet p -> void . liftIO . forkIO $ do
-                toks <- F.emetSemanticTokens enc text
-                answer proj toks
-          _ -> respond (Right (InL empty)),
-      notificationHandler SMethod_TextDocumentDidClose $ \(TNotificationMessage _ _ (DidCloseTextDocumentParams (TextDocumentIdentifier uri))) -> do
-        routed <- routeFile uri
-        forM_ routed $ \(proj, p) -> serially proj $ withWs proj $ \ws -> do
-          ws' <- liftIO (closeFile ws (chosenPath ws p))
-          commit proj Set.empty ws'
-        multi <- liftIO (readTVarIO (cnMulti conn))
-        when multi $ forM_ (uriToFilePath uri) $ \raw -> do
-          d <- liftIO (normalPath raw)
-          liftIO (atomically (modifyTVar' (cnRegistry conn) (P.closeDocument d)))
-          reconcileNow,
-      requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
-        enc <- encoding
-        registration <- liftIO (readTVarIO moveWorkspace)
-        chosen <- chosenSettings
-        result <- liftIO $ case registration of
-          Just (Move.MoveV2, root) -> Move.planFileMoveVersion Move.MoveV2 enc chosen (Just root) params
-          _ -> Move.planFileMove enc chosen (snd <$> registration) params
-        respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan file move" . Just) Right result),
-      requestHandler (SMethod_CustomMethod (Proxy @"golem/planMovedReferences")) $ \(TRequestMessage _ _ _ params) respond -> do
-        enc <- encoding
-        registration <- liftIO (readTVarIO moveWorkspace)
-        let legacy = do
-              (Move.MoveV1, root) <- registration
-              pure root
-        chosen <- chosenSettings
-        result <- liftIO (Move.planMovedReferences enc chosen legacy params)
-        respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan moved references" . Just) Right result),
-      -- the publication that a project is read by, until the next one or null (root ADR 0848)
+      {- the publication that a project is read by, until the next one or null
+      (root ADR 0848). From the request on, a sheet is not set before the
+      whole book from an evaluation by another; the evaluation itself is in
+      turn (root ADR 0872) -}
       requestHandler (SMethod_CustomMethod (Proxy @"golem/setPublication")) $ \(TRequestMessage _ _ _ params) respond -> do
         let invalid why = respond (Left (TResponseError (InR ErrorCodes_InvalidParams) why Nothing))
         case publicationParams params of
@@ -505,210 +485,316 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
               (Nothing, _) -> invalid "root is not a project of this connection"
               (_, Left e) -> invalid ("publication: " <> T.pack (pathErrorMessage e))
               (Just proj, Right publication) -> do
-                serially proj $ do
-                  flushChanges proj
-                  withWs proj $ \ws -> do
-                    ws' <- liftIO (selectPublication publication ws)
-                    commit proj Set.empty ws'
-                respond (Right J.Null),
-      requestHandler SMethod_WorkspaceWillRenameFiles $ \(TRequestMessage _ _ _ (RenameFilesParams renames)) respond -> do
-        enc <- encoding
-        grouped <- renameGroups renames
-        case grouped of
-          Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
-          Right groups -> do
-            safeRenames <- liftIO (and <$> sequence [safeRenamePair (pjRoot proj) pair | (proj, pairs) <- groups, pair <- pairs])
-            planned <- forM groups $ \(proj, pairs) -> do
-              mws <- liftIO (readTVarIO (pjWs proj))
-              case mws of
-                Nothing -> pure Nothing
-                Just ws -> Just <$> planRenames enc proj ws pairs
-            case (sequence planned, safeRenames) of
-              (Nothing, _) -> respond (Right (InR Null))
-              (_, False) -> respond (Right (InR Null))
-              (Just results, True) -> case sequence results of
-                Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
-                Right docs -> case [InL doc | Just doc <- concat docs] of
-                  [] -> respond (Right (InR Null))
-                  edits -> respond (Right (InL (WorkspaceEdit Nothing (Just edits) Nothing))),
-      notificationHandler SMethod_WorkspaceDidRenameFiles $ \(TNotificationMessage _ _ (RenameFilesParams renames)) -> do
-        grouped <- renameGroups renames
-        forM_ (fromRight [] grouped) $ \(proj, pairs) ->
-          serially proj $ withWs proj $ \ws -> do
-            ws' <- liftIO (renameWorkspace ws pairs)
-            commit proj Set.empty ws',
-      requestHandler SMethod_TextDocumentDefinition $ \(TRequestMessage _ _ _ (DefinitionParams doc pos _ _)) respond -> do
-        enc <- encoding
-        r <- atPosition doc pos $ \ws p off ->
-          map (toLocation ws) <$> liftIO (F.definitionIO ws p off)
-        respond (Right (InR (InL (maybe [] (map (toLink enc)) r)))),
-      requestHandler SMethod_TextDocumentTypeDefinition $ \(TRequestMessage _ _ _ (TypeDefinitionParams (TextDocumentIdentifier uri) pos _ _)) respond -> do
-        enc <- encoding
-        routed <- route uri
-        locations <- case routed of
-          Just (proj, p) -> do
-            mws <- liftIO (readTVarIO (pjWs proj))
-            case mws of
-              Nothing -> pure []
-              Just ws -> do
-                let st = State (pjRoot proj)
-                -- The editor can be ahead of the debounced evaluator, including
-                -- in a type's declaring file. Do not use the old ranges then.
-                current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
-                if not current
-                  then pure []
-                  else case navigationText ws p >>= \text -> F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos) of
-                    Nothing -> pure []
-                    Just off -> do
-                      locs <- liftIO (F.typeDefinitionIO ws p off)
-                      pure
-                        [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
-                        | F.Location target start end <- locs,
-                          Just targetText <- [navigationText ws target]
-                        ]
-          _ -> pure []
-        respond (Right (InL (Definition (InR locations)))),
-      requestHandler SMethod_TextDocumentReferences $ \(TRequestMessage _ _ _ (ReferenceParams doc pos _ _ _)) respond -> do
-        enc <- encoding
-        r <- atPosition doc pos $ \ws p off -> map (toLspLocation enc . toLocation ws) <$> liftIO (F.referencesIO ws p off)
-        respond (Right (InL (fromMaybe [] r))),
-      if prepareSupported then prepareRenameHandler else mempty,
-      requestHandler SMethod_TextDocumentRename $ \(TRequestMessage _ _ _ (RenameParams _ doc pos newName)) respond -> do
-        r <- withRenameTarget doc pos $ \enc wsAt target -> do
-          renamed <- liftIO $ case target of
-            Left err -> pure (Left err)
-            Right t -> F.runRenameIO t newName
-          case renamed of
-            Left err -> pure (Left err)
-            Right edits -> fmap (toEditWith . (renameEdits enc wsAt edits <>)) <$> renameInRoot enc (fst wsAt) newName edits
-        case r of
-          Just (Right edit) -> respond (Right (InL edit))
-          Just (Left e) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (F.renameMessage e) Nothing))
-          Nothing -> respond (Right (InR Null)),
-      requestHandler SMethod_TextDocumentCompletion $ \(TRequestMessage _ _ _ (CompletionParams doc pos _ _ _)) respond -> do
-        let TextDocumentIdentifier docUri = doc
-        routed <- route docUri
-        r <- case routed of
-          {- style.toml and preflight.toml (docs/adr ADR 0169): the text the
-          editor has now, which the workspace gets only after the pause -}
-          Just (_, p) | F.isSettingsFile p -> do
-            enc <- encoding
-            mvf <- getVirtualFile (toNormalizedUri docUri)
-            pure $ do
-              text <- virtualFileText <$> mvf
-              off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
-              pure (F.tomlFileCompletions p text off)
-          _ -> atPosition doc pos $ \ws p off -> do
-            cs <- liftIO (F.completionsIO ws p off)
-            fontCandidates <- liftIO (F.fontMetadataCompletions readMetadata ws p off)
-            pure (cs <> fontCandidates)
-        caps <- getClientCapabilities
-        respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
-      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
-        enc <- encoding
-        mvf <- getVirtualFile (toNormalizedUri uri)
-        routed <- route uri
-        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
-        let kind = CodeActionKind_RefactorRewrite
-            action = do
-              guard (maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_Refactor, kind])) only)
-              guard (S.lcLine (fromPosition a) == S.lcLine (fromPosition b))
-              ws <- mws
-              (_, path) <- routed
-              src <- sourceOf ws path
-              let text = maybe (srcText src) virtualFileText mvf
-                  li = S.mkLineIndex text
-              start <- exactOffset enc li a
-              end <- exactOffset enc li b
-              replacement <- F.rubyEdit (sourceSyntax ws) src text start end
-              let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
-              pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
-        case (routed >>= \(proj, p) -> (proj,) <$> either (const Nothing) Just (normalizeRelative p), mvf) of
-          (Just (proj, path), Just vf)
-            | isEmet path,
-              maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_QuickFix])) only -> do
-                env <- getLspEnv
-                void . liftIO . forkIO . runLspT env $ do
-                  actions <- emetActions mws enc uri path vf selection diagnostics
-                  ok <- documentCurrent proj uri
-                  respond (Right (InL (if ok then map InR actions else [])))
-          _ -> respond (Right (InL (maybe [] pure action))),
-      requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
-        r <- atPosition doc pos $ \ws p off -> liftIO (F.hoverIO ws p off)
-        respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
-      requestHandler SMethod_TextDocumentFormatting $ \(TRequestMessage _ _ _ (DocumentFormattingParams _ (TextDocumentIdentifier docUri) _)) respond -> do
-        enc <- encoding
-        routed <- route docUri
-        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
-        edits <- case (mws, routed) of
-          (Just ws, Just (_, p)) -> do
-            mNew <- liftIO (F.formattingIO ws p)
-            pure $ fromMaybe [] $ do
-              text <- (srcText <$> sourceOf ws p) <|> emetText ws p
-              new <- mNew
-              let end = F.toLineCol enc (lineIndexOf ws p) (byteLength text)
-              pure [TextEdit (Range (Position 0 0) (toPosition end)) new]
-          _ -> pure []
-        respond (Right (InL edits)),
-      requestHandler SMethod_TextDocumentDocumentSymbol $ \(TRequestMessage _ _ _ (DocumentSymbolParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        enc <- encoding
-        routed <- route docUri
-        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
-        mvf <- getVirtualFile (toNormalizedUri docUri)
-        syms <- case routed of
-          Just (_, p)
-            | isEmet p -> do
-                let mText = (virtualFileText <$> mvf) <|> (mws >>= (`emetText` p))
-                case mText of
-                  Nothing -> pure []
-                  Just text -> do
-                    res <- liftIO (ideDocumentSymbols (Map.singleton p text) p)
-                    pure $ case res of
-                      Right ds -> map (emetSymbol enc (S.mkLineIndex text)) ds
-                      Left _ -> []
-            | otherwise -> pure $ fromMaybe [] $ do
-                ws <- mws
-                _ <- sourceOf ws p
-                pure (map (symbol enc (lineIndexOf ws p)) (F.outline ws p))
-          _ -> pure []
-        respond (Right (InR (InL syms))),
-      requestHandler SMethod_TextDocumentInlayHint $ \(TRequestMessage _ _ _ (InlayHintParams _ (TextDocumentIdentifier docUri) (Range startPos endPos))) respond -> do
-        enc <- encoding
-        routed <- route docUri
-        hints <- case routed of
-          Just (proj, p)
-            | isEmet p -> do
-                mws <- liftIO (readTVarIO (pjWs proj))
-                mvf <- getVirtualFile (toNormalizedUri docUri)
-                let baseFiles = maybe Map.empty F.emetProjectFiles mws
-                    mText = (virtualFileText <$> mvf) <|> Map.lookup p baseFiles
-                case mText of
-                  Nothing -> pure []
-                  Just text -> do
-                    let files = Map.insert p text baseFiles
-                        li = S.mkLineIndex text
-                        (sl, sc) = emetPosFromLsp enc li startPos
-                        (el, ec) = emetPosFromLsp enc li endPos
-                    res <- liftIO (ideInlayHints files p sl sc el ec)
-                    pure $ case res of
-                      Right hs -> map (emetInlayHint enc li) hs
-                      Left _ -> []
-          _ -> pure []
-        respond (Right (InL hints)),
-      -- the bodies between ::: lines (root ADR 0459)
-      requestHandler SMethod_TextDocumentFoldingRange $ \(TRequestMessage _ _ _ (FoldingRangeParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        routed <- route docUri
-        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
-        let ranges = fromMaybe [] $ do
-              (_, p) <- routed
-              ws <- mws
-              src <- sourceOf ws p
-              pure [FoldingRange (fromIntegral a) Nothing (fromIntegral b) Nothing (Just FoldingRangeKind_Region) Nothing | (a, b) <- F.foldingRanges (srcCst src)]
-        respond (Right (InL ranges))
+                liftIO (atomically (writeTVar (pjChosen proj) publication))
+                inTurn $ do
+                  serially proj $ do
+                    flushChanges proj
+                    withWs proj $ \ws -> do
+                      ws' <- liftIO (selectPublication publication ws)
+                      commit proj Set.empty ws'
+                  respond (Right J.Null)
     ]
+    -- what a client that takes a sheet before the whole book sends else waits for it on a thread of its own, in order (root ADR 0872)
+    <> mapHandlers
+      (\handle message respond -> inTurn (handle message respond))
+      (\handle message -> inTurn (handle message))
+      ( mconcat
+          [ {- the editor's text now, parsed on a thread of its own (golem-lsp ADR
+            0006); the workspace's CST when it has the same text -}
+            requestHandler SMethod_TextDocumentSemanticTokensFull $ \(TRequestMessage _ _ _ (SemanticTokensParams _ _ (TextDocumentIdentifier docUri))) respond -> do
+              enc <- encoding
+              routed <- route docUri
+              mvf <- getVirtualFile (toNormalizedUri docUri)
+              env <- getLspEnv
+              let version = _lsp_version <$> mvf
+                  empty = SemanticTokens Nothing []
+                  {- every number computed here: a thunk in the response would be
+                  computed by the thread that sends the responses, and hold up
+                  the responses after it -}
+                  answer proj toks = do
+                    let r = fromRight empty (makeSemanticTokens defaultSemanticTokensLegend toks)
+                        SemanticTokens _ ds = r
+                    _ <- evaluate (foldl' (+) 0 ds)
+                    -- no answer from a project that is no longer the document's (root ADR 0595 I4)
+                    ok <- runLspT env $ do
+                      owned <- documentCurrent proj docUri
+                      -- with folders, also the version the tokens were computed for
+                      now <- fmap _lsp_version <$> getVirtualFile (toNormalizedUri docUri)
+                      pure (owned && (isNothing (pjOwner proj) || now == version))
+                    runLspT env (respond (Right (InL (if ok then r else empty))))
+              case (routed, virtualFileText <$> mvf) of
+                (Just (proj, p), Just text)
+                  | takeExtension p == ".gm" -> do
+                      mws <- liftIO (readTVarIO (pjWs proj))
+                      void . liftIO . forkIO $ do
+                        let cached = do
+                              src <- mws >>= (`sourceOf` p)
+                              guard (srcText src == text)
+                              pure (srcCst src)
+                            toks = maybe (F.semanticTokens enc (maybe noDelimiters sourceSyntax mws) text) (F.semanticTokensOf enc text) cached
+                        answer proj toks
+                  -- a .emet, from tett23/emet (docs/adr/0170, root ADR 0733)
+                  | isEmet p -> void . liftIO . forkIO $ do
+                      toks <- F.emetSemanticTokens enc text
+                      answer proj toks
+                _ -> respond (Right (InL empty)),
+            notificationHandler SMethod_TextDocumentDidClose $ \(TNotificationMessage _ _ (DidCloseTextDocumentParams (TextDocumentIdentifier uri))) -> unlessReopened uri $ do
+              routed <- routeFile uri
+              -- it can be opened again while this waits for the lock, and what was typed since is evaluated then
+              forM_ routed $ \(proj, p) -> serially proj $ unlessReopened uri $ withWs proj $ \ws -> do
+                ws' <- liftIO (closeFile ws (chosenPath ws p))
+                commit proj Set.empty ws'
+              multi <- liftIO (readTVarIO (cnMulti conn))
+              when multi $ forM_ (uriToFilePath uri) $ \raw -> do
+                d <- liftIO (normalPath raw)
+                liftIO (atomically (modifyTVar' (cnRegistry conn) (P.closeDocument d)))
+                reconcileNow,
+            requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
+              enc <- encoding
+              registration <- liftIO (readTVarIO moveWorkspace)
+              chosen <- chosenSettings
+              result <- liftIO $ case registration of
+                Just (Move.MoveV2, root) -> Move.planFileMoveVersion Move.MoveV2 enc chosen (Just root) params
+                _ -> Move.planFileMove enc chosen (snd <$> registration) params
+              respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan file move" . Just) Right result),
+            requestHandler (SMethod_CustomMethod (Proxy @"golem/planMovedReferences")) $ \(TRequestMessage _ _ _ params) respond -> do
+              enc <- encoding
+              registration <- liftIO (readTVarIO moveWorkspace)
+              let legacy = do
+                    (Move.MoveV1, root) <- registration
+                    pure root
+              chosen <- chosenSettings
+              result <- liftIO (Move.planMovedReferences enc chosen legacy params)
+              respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan moved references" . Just) Right result),
+            requestHandler SMethod_WorkspaceWillRenameFiles $ \(TRequestMessage _ _ _ (RenameFilesParams renames)) respond -> do
+              enc <- encoding
+              grouped <- renameGroups renames
+              case grouped of
+                Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
+                Right groups -> do
+                  safeRenames <- liftIO (and <$> sequence [safeRenamePair (pjRoot proj) pair | (proj, pairs) <- groups, pair <- pairs])
+                  planned <- forM groups $ \(proj, pairs) -> do
+                    mws <- liftIO (readTVarIO (pjWs proj))
+                    case mws of
+                      Nothing -> pure Nothing
+                      Just ws -> Just <$> planRenames enc proj ws pairs
+                  case (sequence planned, safeRenames) of
+                    (Nothing, _) -> respond (Right (InR Null))
+                    (_, False) -> respond (Right (InR Null))
+                    (Just results, True) -> case sequence results of
+                      Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
+                      Right docs -> case [InL doc | Just doc <- concat docs] of
+                        [] -> respond (Right (InR Null))
+                        edits -> respond (Right (InL (WorkspaceEdit Nothing (Just edits) Nothing))),
+            notificationHandler SMethod_WorkspaceDidRenameFiles $ \(TNotificationMessage _ _ (RenameFilesParams renames)) -> do
+              grouped <- renameGroups renames
+              forM_ (fromRight [] grouped) $ \(proj, pairs) ->
+                serially proj $ withWs proj $ \ws -> do
+                  ws' <- liftIO (renameWorkspace ws pairs)
+                  commit proj Set.empty ws',
+            requestHandler SMethod_TextDocumentDefinition $ \(TRequestMessage _ _ _ (DefinitionParams doc pos _ _)) respond -> do
+              enc <- encoding
+              r <- atPosition doc pos $ \ws p off ->
+                map (toLocation ws) <$> liftIO (F.definitionIO ws p off)
+              respond (Right (InR (InL (maybe [] (map (toLink enc)) r)))),
+            requestHandler SMethod_TextDocumentTypeDefinition $ \(TRequestMessage _ _ _ (TypeDefinitionParams (TextDocumentIdentifier uri) pos _ _)) respond -> do
+              enc <- encoding
+              routed <- route uri
+              locations <- case routed of
+                Just (proj, p) -> do
+                  mws <- liftIO (readTVarIO (pjWs proj))
+                  case mws of
+                    Nothing -> pure []
+                    Just ws -> do
+                      let st = State (pjRoot proj)
+                      -- The editor can be ahead of the debounced evaluator, including
+                      -- in a type's declaring file. Do not use the old ranges then.
+                      current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
+                      if not current
+                        then pure []
+                        else case navigationText ws p >>= \text -> F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos) of
+                          Nothing -> pure []
+                          Just off -> do
+                            locs <- liftIO (F.typeDefinitionIO ws p off)
+                            pure
+                              [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
+                              | F.Location target start end <- locs,
+                                Just targetText <- [navigationText ws target]
+                              ]
+                _ -> pure []
+              respond (Right (InL (Definition (InR locations)))),
+            requestHandler SMethod_TextDocumentReferences $ \(TRequestMessage _ _ _ (ReferenceParams doc pos _ _ _)) respond -> do
+              enc <- encoding
+              r <- atPosition doc pos $ \ws p off -> map (toLspLocation enc . toLocation ws) <$> liftIO (F.referencesIO ws p off)
+              respond (Right (InL (fromMaybe [] r))),
+            if prepareSupported then prepareRenameHandler else mempty,
+            requestHandler SMethod_TextDocumentRename $ \(TRequestMessage _ _ _ (RenameParams _ doc pos newName)) respond -> do
+              r <- withRenameTarget doc pos $ \enc wsAt target -> do
+                renamed <- liftIO $ case target of
+                  Left err -> pure (Left err)
+                  Right t -> F.runRenameIO t newName
+                case renamed of
+                  Left err -> pure (Left err)
+                  Right edits -> fmap (toEditWith . (renameEdits enc wsAt edits <>)) <$> renameInRoot enc (fst wsAt) newName edits
+              case r of
+                Just (Right edit) -> respond (Right (InL edit))
+                Just (Left e) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (F.renameMessage e) Nothing))
+                Nothing -> respond (Right (InR Null)),
+            requestHandler SMethod_TextDocumentCompletion $ \(TRequestMessage _ _ _ (CompletionParams doc pos _ _ _)) respond -> do
+              let TextDocumentIdentifier docUri = doc
+              routed <- route docUri
+              r <- case routed of
+                {- style.toml and preflight.toml (docs/adr ADR 0169): the text the
+                editor has now, which the workspace gets only after the pause -}
+                Just (_, p) | F.isSettingsFile p -> do
+                  enc <- encoding
+                  mvf <- getVirtualFile (toNormalizedUri docUri)
+                  pure $ do
+                    text <- virtualFileText <$> mvf
+                    off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
+                    pure (F.tomlFileCompletions p text off)
+                _ -> atPosition doc pos $ \ws p off -> do
+                  cs <- liftIO (F.completionsIO ws p off)
+                  fontCandidates <- liftIO (F.fontMetadataCompletions readMetadata ws p off)
+                  pure (cs <> fontCandidates)
+              caps <- getClientCapabilities
+              respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
+            requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
+              enc <- encoding
+              mvf <- getVirtualFile (toNormalizedUri uri)
+              routed <- route uri
+              mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
+              let kind = CodeActionKind_RefactorRewrite
+                  action = do
+                    guard (maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_Refactor, kind])) only)
+                    guard (S.lcLine (fromPosition a) == S.lcLine (fromPosition b))
+                    ws <- mws
+                    (_, path) <- routed
+                    src <- sourceOf ws path
+                    let text = maybe (srcText src) virtualFileText mvf
+                        li = S.mkLineIndex text
+                    start <- exactOffset enc li a
+                    end <- exactOffset enc li b
+                    replacement <- F.rubyEdit (sourceSyntax ws) src text start end
+                    let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
+                    pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
+              case (routed >>= \(proj, p) -> (proj,) <$> either (const Nothing) Just (normalizeRelative p), mvf) of
+                (Just (proj, path), Just vf)
+                  | isEmet path,
+                    maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_QuickFix])) only -> do
+                      env <- getLspEnv
+                      void . liftIO . forkIO . runLspT env $ do
+                        actions <- emetActions mws enc uri path vf selection diagnostics
+                        ok <- documentCurrent proj uri
+                        respond (Right (InL (if ok then map InR actions else [])))
+                _ -> respond (Right (InL (maybe [] pure action))),
+            requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
+              r <- atPosition doc pos $ \ws p off -> liftIO (F.hoverIO ws p off)
+              respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
+            requestHandler SMethod_TextDocumentFormatting $ \(TRequestMessage _ _ _ (DocumentFormattingParams _ (TextDocumentIdentifier docUri) _)) respond -> do
+              enc <- encoding
+              routed <- route docUri
+              mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
+              edits <- case (mws, routed) of
+                (Just ws, Just (_, p)) -> do
+                  mNew <- liftIO (F.formattingIO ws p)
+                  pure $ fromMaybe [] $ do
+                    text <- (srcText <$> sourceOf ws p) <|> emetText ws p
+                    new <- mNew
+                    let end = F.toLineCol enc (lineIndexOf ws p) (byteLength text)
+                    pure [TextEdit (Range (Position 0 0) (toPosition end)) new]
+                _ -> pure []
+              respond (Right (InL edits)),
+            requestHandler SMethod_TextDocumentDocumentSymbol $ \(TRequestMessage _ _ _ (DocumentSymbolParams _ _ (TextDocumentIdentifier docUri))) respond -> do
+              enc <- encoding
+              routed <- route docUri
+              mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
+              mvf <- getVirtualFile (toNormalizedUri docUri)
+              syms <- case routed of
+                Just (_, p)
+                  | isEmet p -> do
+                      let mText = (virtualFileText <$> mvf) <|> (mws >>= (`emetText` p))
+                      case mText of
+                        Nothing -> pure []
+                        Just text -> do
+                          res <- liftIO (ideDocumentSymbols (Map.singleton p text) p)
+                          pure $ case res of
+                            Right ds -> map (emetSymbol enc (S.mkLineIndex text)) ds
+                            Left _ -> []
+                  | otherwise -> pure $ fromMaybe [] $ do
+                      ws <- mws
+                      _ <- sourceOf ws p
+                      pure (map (symbol enc (lineIndexOf ws p)) (F.outline ws p))
+                _ -> pure []
+              respond (Right (InR (InL syms))),
+            requestHandler SMethod_TextDocumentInlayHint $ \(TRequestMessage _ _ _ (InlayHintParams _ (TextDocumentIdentifier docUri) (Range startPos endPos))) respond -> do
+              enc <- encoding
+              routed <- route docUri
+              hints <- case routed of
+                Just (proj, p)
+                  | isEmet p -> do
+                      mws <- liftIO (readTVarIO (pjWs proj))
+                      mvf <- getVirtualFile (toNormalizedUri docUri)
+                      let baseFiles = maybe Map.empty F.emetProjectFiles mws
+                          mText = (virtualFileText <$> mvf) <|> Map.lookup p baseFiles
+                      case mText of
+                        Nothing -> pure []
+                        Just text -> do
+                          let files = Map.insert p text baseFiles
+                              li = S.mkLineIndex text
+                              (sl, sc) = emetPosFromLsp enc li startPos
+                              (el, ec) = emetPosFromLsp enc li endPos
+                          res <- liftIO (ideInlayHints files p sl sc el ec)
+                          pure $ case res of
+                            Right hs -> map (emetInlayHint enc li) hs
+                            Left _ -> []
+                _ -> pure []
+              respond (Right (InL hints)),
+            -- the bodies between ::: lines (root ADR 0459)
+            requestHandler SMethod_TextDocumentFoldingRange $ \(TRequestMessage _ _ _ (FoldingRangeParams _ _ (TextDocumentIdentifier docUri))) respond -> do
+              routed <- route docUri
+              mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
+              let ranges = fromMaybe [] $ do
+                    (_, p) <- routed
+                    ws <- mws
+                    src <- sourceOf ws p
+                    pure [FoldingRange (fromIntegral a) Nothing (fromIntegral b) Nothing (Just FoldingRangeKind_Region) Nothing | (a, b) <- F.foldingRanges (srcCst src)]
+              respond (Right (InL ranges))
+          ]
+      )
   where
     encoding = liftIO (readTVarIO encVar)
     withSingle k = liftIO (readTVarIO (cnSingle conn)) >>= maybe (pure ()) k
+    -- at once, or for a client that takes a sheet before the whole book when what came before is done (root ADR 0872)
+    inTurn act = do
+      first <- liftIO (readTVarIO (cnFirst conn))
+      env <- getLspEnv
+      if first then liftIO (atomically (writeTQueue (cnWork conn) (runLspT env act))) else act
+    -- a document that was opened again while its closing waited stays open
+    unlessReopened uri act = do
+      again <- isJust <$> getVirtualFile (toNormalizedUri uri)
+      unless again act
+    {- the first evaluation of a project: of a client that takes a sheet
+    before the whole book on a thread of its own, which has the lock of the
+    project from now on (root ADR 0872) -}
+    opening proj = do
+      first <- liftIO (readTVarIO (cnFirst conn))
+      env <- getLspEnv
+      let open runner = do
+            ws <- liftIO (maybe openWorkspace openWorkspaceWith runner (pjRoot proj))
+            commit proj Set.empty ws
+          publish = atomically . writeTVar (pjRun proj) . Just
+      if first
+        then liftIO . mask_ $ do
+          takeMVar (pjLock proj)
+          void (forkIOWithUnmask (\unmask -> unmask (runLspT env (open (Just (startRun (mayGoOn proj) publish (openSheets env proj))))) `finally` putMVar (pjLock proj) ()))
+        else serially proj (open Nothing)
+    -- S0 of the whole book lets the requests go first, but for those that wait for the evaluation by another publication
+    mayGoOn proj publication = noneAsked (pjAsked proj) `orElse` (readTVar (pjChosen proj) >>= check . (/= publication))
+    -- the paths of the documents open in the editor, relative to the root of a project
+    openSheets env proj = do
+      VFS files <- runLspT env getVirtualFiles
+      pure (Set.fromList [makeRelative (pjRoot proj) p | Just p <- map (uriToFilePath . fromNormalizedUri) (Map.keys files)])
     withWs proj k = liftIO (readTVarIO (pjWs proj)) >>= maybe (pure ()) k
 
     {- the project that answers for a URI and the path in its workspace,
@@ -820,31 +906,63 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
                   forM_ (alephWiki root value) (writeTVar (pjWiki proj) . Just)
                 _ -> pure ()
         _ -> pure ()
-      serially proj $ do
-        ws <- liftIO (openWorkspace (pjRoot proj))
-        commit proj Set.empty ws
+      opening proj
       pure proj
 
     {- the changes not yet evaluated are evaluated first, in a thread of
     their own, since stopping the job must not lose them; then the sheet is
-    set from the result as it is, without the lock (root ADR 0830) -}
+    set from the result as it is, without the lock (root ADR 0830). When the
+    whole book is evaluated meanwhile, a client that takes it gets the sheet
+    before that ends, with the run it did not wait for (root ADR 0872) -}
     sheetJob env setSheet proj sheet ask = do
-      evaluated <- newEmptyMVar
-      _ <- forkIO (runLspT env (serially proj (flushChanges proj)) `finally` putMVar evaluated ())
-      takeMVar evaluated
-      workspace <- readTVarIO (pjWs proj)
-      case workspace of
-        Just ws | Just e <- wsEvaluated ws -> setSheet (SheetAsk (pjRoot proj) (wsPublication ws) (wsFiles ws) (texts ws) e sheet (spOutputDir ask) (spPageValues ask) (spApprovedFonts ask))
-        _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
-      where
-        -- the settings that a publication resolved are not the texts of its files (root ADR 0848)
-        texts ws = if isJust (wsPublication ws) then Map.withoutKeys (wsOverlay ws) (Set.fromList ["manifest.toml", "style.toml"]) else wsOverlay ws
+      first <- readTVarIO (cnFirst conn)
+      evaluated <- newTVarIO False
+      let flush = runLspT env (serially proj (flushChanges proj)) `finally` atomically (writeTVar evaluated True)
+          waitWhole = readTVar evaluated >>= check
+          textInEditor p = fmap virtualFileText <$> runLspT env (getVirtualFile (toNormalizedUri (filePathToUri (pjRoot proj </> p))))
+          -- the evaluation that goes on, by the publication chosen last (root ADR 0848)
+          runOfChosen = do
+            chosen <- readTVar (pjChosen proj)
+            readTVar (pjRun proj) >>= maybe retry (\run -> run <$ check (runPublication run == chosen))
+          asked ws = SheetAsk (pjRoot proj) (wsPublication ws) (wsFiles ws)
+      _ <- if first then Nothing <$ atomically (writeTQueue (cnWork conn) flush) else Just <$> forkIO flush
+      setter <- setSheet (spPageValues ask)
+      early <-
+        if not first
+          then pure Nothing
+          else whileAsked (pjAsked proj) $ do
+            run <- atomically ((Nothing <$ waitWhole) `orElse` (Just <$> runOfChosen))
+            fmap join . forM run $ \it -> do
+              remembered <- Map.lookup (runPublication it) <$> readTVarIO (pjRecord proj)
+              fmap (it,) <$> evaluateEarly textInEditor setter (remembered <|> ssNumbering setter (runPublication it)) it sheet
+      case early of
+        Just (run, e) -> fmap (,Just run) <$> ssSet setter (asked (eaWorkspace e) (eaTexts e) (eaEvaluated e) sheet (spOutputDir ask) (spApprovedFonts ask) (eaNumbers e))
+        Nothing -> do
+          atomically waitWhole
+          workspace <- readTVarIO (pjWs proj)
+          case workspace of
+            Just ws | Just e <- wsEvaluated ws -> fmap (,Nothing) <$> ssSet setter (asked ws (sheetTexts ws) e sheet (spOutputDir ask) (spApprovedFonts ask) NumbersCurrent)
+            _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
+
+    {- after a PDF whose numbers are not of the whole book: the client is told
+    when the evaluation that it was set before ends, or now when it has ended
+    (root ADR 0872) -}
+    oweRefresh proj run = do
+      ended <- liftIO . atomically $ do
+        now <- readTVar (pjRun proj)
+        if maybe False (sameRun run) now then False <$ writeTVar (pjOwed proj) True else pure True
+      when ended (refreshSheet proj)
+
+    refreshSheet proj = do
+      live <- isCurrent proj
+      when live $ sendNotification (SMethod_CustomMethod (Proxy @"golem/sheetPdfRefresh")) (J.object ["rootUri" J..= filePathToUri (pjRoot proj)])
 
     dropProject proj = do
       liftIO (stopJobs (pjSheets proj) (const True))
       serially proj $ do
         old <- liftIO $ atomically $ do
           writeTVar (pjWs proj) Nothing
+          writeTVar (pjRun proj) Nothing
           writeTVar (pjDirty proj) Set.empty
           writeTVar (pjWant proj) Set.empty
           readTVar (pjPub proj) <* writeTVar (pjPub proj) Map.empty
@@ -993,8 +1111,13 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
       live <- isCurrent proj
       when live $ do
         ws' <- syncWatches proj ws
-        liftIO (atomically (writeTVar (pjWs proj) (Just ws')))
+        owed <- liftIO . atomically $ do
+          writeTVar (pjWs proj) (Just ws')
+          writeTVar (pjRun proj) Nothing
+          forM_ (wsEvaluated ws' >>= recordOf) (modifyTVar' (pjRecord proj) . Map.insert (wsPublication ws'))
+          swapTVar (pjOwed proj) False
         publishAll proj edited ws'
+        when owed (refreshSheet proj)
     {- asks the client to watch the table files the evaluation read, when
     they changed; a client without dynamic registration watches nothing -}
     syncWatches proj ws
@@ -1032,7 +1155,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
         then Map.elems <$> readTVarIO (cnProjects conn)
         else maybe [] pure <$> readTVarIO (cnSingle conn)
     -- a watched file changed on disk: the projects that read it are evaluated again
-    watchedChanged (TNotificationMessage _ _ (DidChangeWatchedFilesParams events)) = do
+    watchedChanged (TNotificationMessage _ _ (DidChangeWatchedFilesParams events)) = inTurn $ do
       multi <- liftIO (readTVarIO (cnMulti conn))
       paths <- liftIO (mapM normalPath [p | FileEvent u _ <- events, Just p <- [uriToFilePath u]])
       when (multi && any ((== "manifest.toml") . takeFileName) paths) reconcileNow
