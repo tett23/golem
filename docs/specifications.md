@@ -15952,7 +15952,8 @@ TikZ の図の中に書いた定義は、書いた所を囲む範囲の中だけ
 `\tikzset` には、スタイルの定義のほかの引数も書ける。
 `\tikzset{line width=3pt}` は、書いた所から同じ範囲の終わりまで、`scope` の引数に書いたのと同じように適用される。
 `scope` に書けない引数と `clip` は、G08812 とする。
-`axis` の中に書いた引数は、同じ `axis` の `\addplot` には適用されない。
+`axis` の中に書いたスタイルと引数は、同じ `axis` の、後に書いた `\addplot` にも適用される。
+ただし、`xshift` や `scale` のような変換は `\addplot` に適用できないので、G08812 とする。
 
 `\pgfmathsetmacro{\名前}{式}` は、式の値に名前を付ける。
 `\pgfmathparse{式}` は、式の値を `\pgfmathresult` にする。

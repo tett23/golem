@@ -1139,6 +1139,34 @@ scopedDefinitions =
         codes "\\pgfmathsetmacro{\\a}" @?= ["G08810"]
         codes "\\pgfmathparse 1" @?= ["G08810"]
         codes "\\pgfmathsetlength{\\a}{1};" @?= ["G08811"],
+      testCase "root ADR 0885 I2: tikzset in an axis applies to the plots after it, to the end of the axis" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            axis env' body = "\\begin{" <> env' <> "}[domain=1:10, samples=3]" <> body <> "\\end{" <> env' <> "}"
+            plot o = "\\addplot[" <> o <> "] {x};"
+        sequence_
+          [ do
+              same (axis env' ("\\tikzset{" <> o <> "};" <> plot "" <> plot "mark=*")) (axis env' (plot o <> plot (o <> ", mark=*")))
+              same (axis env' (plot "" <> "\\tikzset{" <> o <> "}" <> plot "blue")) (axis env' (plot "" <> plot (o <> ", blue")))
+              same (axis env' ("\\tikzset{e/.style={" <> o <> "}}" <> plot "e, mark=o")) (axis env' (plot (o <> ", mark=o")))
+              same (axis env' ("\\tikzstyle{e}=[" <> o <> "]" <> plot "e")) (axis env' (plot o))
+              same ("\\tikzset{e/.style={" <> o <> "}}" <> axis env' (plot "e, mark=*")) (axis env' (plot (o <> ", mark=*")))
+          | env' <- ["axis", "semilogxaxis", "loglogaxis"],
+            o <- ["line width=3pt", "red, dashed", "color=blue"]
+          ]
+        same (axis "axis" ("\\tikzset{red}\\tikzset{line width=2pt}" <> plot "thick" <> "\\legend{a}")) (axis "axis" (plot "red, thick" <> "\\legend{a}"))
+        same (axis "axis" ("\\tikzset{e/.style=red}\\tikzset{e/.append style={mark=*, samples=5}}" <> plot "e")) (axis "axis" (plot "red, mark=*, samples=5"))
+        -- every path of the axis is that of its plots
+        let dashes src = either (Left . map tdCode) (\f -> Right [lsDash (tpLineStyle p) | PathItem p <- tfItems f, tpWidth p == 2]) (compile src)
+        dashes (axis "axis" ("\\tikzset{every path/.style=dashed};" <> plot "line width=2pt")) @?= Right [[3, 3]]
+        dashes (axis "axis" (plot "line width=2pt" <> "\\tikzset{every path/.style=dashed};")) @?= Right [[]]
+        -- neither the axis nor what follows it has them
+        same (axis "axis" ("\\tikzset{line width=3pt};" <> plot "thin") <> "\\draw (0,0) -- (1,1);") (axis "axis" (plot "thin") <> "\\draw (0,0) -- (1,1);")
+        -- one that a plot does not take is an error, and what tikzset does not take is one error
+        codes (axis "axis" ("\\tikzset{xshift=1cm};" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{e/.style={scale=2}};" <> plot "e")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{badkey};" <> plot "" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{label=a};" <> plot "" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{e/.style=red};" <> plot "") <> "\\draw[e] (0,0) -- (1,1);") @?= ["G08812"],
       testCase "root ADR 0885: an option of tikzset that does not apply is an error" $ do
         codes "\\tikzset{badkey=1} \\draw (0,0) -- (1,0);" @?= ["G08812"]
         codes "\\tikzset{line width=no}" @?= ["G08810"]

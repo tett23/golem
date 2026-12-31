@@ -1009,7 +1009,7 @@ runRecover env place st t0 = case T.stripStart t0 of
         let (own, r1) = bracket (T.stripStart rest)
             (body, r2) = environment name r1
             o = modes <> own
-         in case axisSource (teFontSize env) (\txt -> let nb = nodeBox (nodeText env (opts0 env) (readLabel 1 [] txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
+         in case axisSource (teFontSize env) (\txt -> let nb = nodeBox (nodeText env (opts0 env) (readLabel 1 [] txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) (plotOptions env st) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
@@ -1145,6 +1145,20 @@ runRecover env place st t0 = case T.stripStart t0 of
     hasClipOpt s =
       let (o, _) = bracket (T.stripStart (T.dropWhile isAlpha (T.drop 1 s)))
        in any ((== "clip") . fst) (parseKVs o)
+
+{- | The options of a plot, without its styles: those of each @\\tikzset@ that
+its axis has before it, its own, and the definitions of styles that hold
+there. A @\\tikzset@ with an error has it where it is written, and not again
+in each plot.
+-}
+plotOptions :: TikzEnv -> St -> [Text] -> [KV] -> Either Text ([KV], [KV], Text)
+plotOptions env st settings own = do
+  let known = snd (foldl' keep (st, []) settings)
+      keep (s, ts) t = either (const (s, ts)) (,ts <> [t]) (scopeIn env "\\tikzset " (beside <> ["clip"]) s t)
+      written = concatMap parseKVs known
+  (before, styles) <- expandKVs (cStyles (stCtx st)) written
+  (after, _) <- expandKVs styles (map (first normKey) own)
+  pure (before, after, T.intercalate ", " [k <> maybe "" ("=" <>) v | (k, v) <- written, isJust (definedStyle k)])
 
 -- | The name of the style that a key defines, or changes.
 definedStyle :: Text -> Maybe Text
