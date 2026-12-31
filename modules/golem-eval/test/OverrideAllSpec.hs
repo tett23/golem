@@ -139,7 +139,7 @@ tests =
       testCase "root ADR 0471 I2: each overridable block name listed is the function's, with no G02270 and no diagnostics of the built-in one" $
         mapM_ (\n -> (n, texts blockOnly (listed n ("@" <> n <> "\n")), codes blockOnly (listed n ("@" <> n <> "\n"))) @?= (n, ["F:" <> n], [])) overridableBlock,
       testCase "root ADR 0471 I2: each inline name listed is the function's, with no G02270 and no diagnostics of the built-in one" $
-        mapM_ (\n -> (n, texts inlineOnly (listed n ("[" <> n <> ": a]\n")), codes inlineOnly (listed n ("[" <> n <> ": a]\n"))) @?= (n, ["F:" <> n <> "a"], [])) (filter (`notElem` ["hide", "math"]) builtinInlineCommands),
+        mapM_ (\n -> (n, texts inlineOnly (listed n ("[" <> n <> ": a]\n")), codes inlineOnly (listed n ("[" <> n <> ": a]\n"))) @?= (n, ["F:" <> n <> "a"], [])) (filter (`notElem` ["hide", "math", "unconverted"]) builtinInlineCommands),
       testCase "root ADR 0471 I2: the overridable block names are the page breaks, blank-line, figure, table, listing, style, lang, note, endnote, the five of root ADR 0453, master (root ADR 0530), path (root ADR 0525) and columns (root ADR 0717)" $
         sort overridableBlock
           @?= sort ["toc", "index", "bibliography", "printings", "separator", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "columns", "blank-line", "figure", "table", "listing", "style", "lang", "note", "endnote", "master", "path"],

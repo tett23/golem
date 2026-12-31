@@ -336,7 +336,7 @@ convert md = let (out, ds) = convertMarkdown (FileId 0) md in (out, codesOf ds)
 
 -- | The Golem source of the bytes of a GFM file and its diagnostics.
 importGfm :: BS.ByteString -> (Maybe Text, [Diagnostic])
-importGfm bytes = let (out, _, ds) = importManuscript (Markdown Gfm) [] (FileId 0) bytes in (fmap decodeUtf8 out, ds)
+importGfm bytes = let (out, _, ds) = importManuscript (Markdown Gfm) [] "main.md" (FileId 0) bytes in (fmap decodeUtf8 out, ds)
 
 codesOf :: [Diagnostic] -> [Text]
 codesOf ds = [c | Diagnostic {diagCode = DiagnosticCode c} <- ds]
@@ -770,7 +770,7 @@ tests commonMark gfm =
             assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t),
       testCase "root ADR 0666: a figure of Markdown with no alternative text is G10101 at the image, in GFM and in Zenn" $
         forM_ [Gfm, Zenn] $ \dialect -> do
-          let converted' md = let (out, _, ds) = importManuscript (Markdown dialect) [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds])
+          let converted' md = let (out, _, ds) = importManuscript (Markdown dialect) [] "main.md" (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds])
           converted' "あ\n\n![](a.png)\n\n- ![](b.png)\n" @?= (Just "あ\n\n@figure a.png alt=\"\"\n\n- \\ \n\n  @figure b.png alt=\"\"\n", [(DiagnosticCode "G10101", Warning, 5), (DiagnosticCode "G10101", Warning, 19)])
           converted' "![図](a.png)\n" @?= (Just "@figure a.png alt=\"図\"\n", [])
           -- an image in a line is no figure
