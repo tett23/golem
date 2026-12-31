@@ -199,7 +199,7 @@ int main(int argc, char **argv) {
   uint8_t *src = slurp(argv[4], &n); if (!src) die(argv[4], NULL, NULL);
   uint32_t a[3]; a[0] = put(src, n); a[1] = (uint32_t)n;
   uint32_t status = call("import_start", a, 2, 1), len; int files = 0;
-  char dir[1024]; snprintf(dir, sizeof dir, "%s", argv[4]); char *s = strrchr(dir, '/'); if (s) *s = 0; else strcpy(dir, ".");
+  char dir[1024]; snprintf(dir, sizeof dir, "%s", argv[4]); char *s = strrchr(dir, '/'); for (char *b = dir; *b; b++) if (*b == 92) s = b > s ? b : s; if (s) *s = 0; else strcpy(dir, ".");
   while (status == 1) { /* the trial checks no path: the host of golem does (readBeside) */
     uint8_t *path = got(&len); char full[4096]; snprintf(full, sizeof full, "%s/%s", dir, path); struct stat st;
     uint8_t *b = NULL; size_t bn = 0; a[0] = 1; files++;

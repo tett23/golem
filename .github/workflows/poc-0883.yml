@@ -113,8 +113,8 @@ jobs:
         shell: bash
         run: |
           python3 "$T/gen.py" cases
-          python3 "$T/measure.py" ./host out/import.wasm cases work --native ./native 2>&1 | tee out/measure.log
-          python3 "$T/measure.py" ./host out/import-10000.wasm cases work10000 --native ./native-10000 --limits 2>&1 | tee out/measure-10000.log
+          python3 "$T/measure.py" ./host out/import.wasm cases work --native ./native --chosen 2>&1 | tee out/measure.log
+          python3 "$T/measure.py" ./host out/import-10000.wasm cases work10000 --native ./native-10000 --chosen 2>&1 | tee out/measure-10000.log
           test "${PIPESTATUS[0]}" = 0
       - if: always()
         run: |
@@ -167,8 +167,8 @@ jobs:
           PY=python3; [ "$RUNNER_OS" = Windows ] && PY=python
           HOST=./host; [ "$RUNNER_OS" = Windows ] && HOST=./host.exe
           $PY "$T/gen.py" cases
-          $PY "$T/measure.py" $HOST linux/import.wasm cases work --expected linux/work-expected 2>&1 | tee out/measure.log
-          $PY "$T/measure.py" $HOST linux/import-10000.wasm cases work10000 --expected linux/work10000-expected --limits 2>&1 | tee out/measure-10000.log
+          $PY "$T/measure.py" $HOST linux/import.wasm cases work --expected linux/work-expected --chosen 2>&1 | tee out/measure.log
+          $PY "$T/measure.py" $HOST linux/import-10000.wasm cases work10000 --expected linux/work10000-expected --chosen 2>&1 | tee out/measure-10000.log
           test "${PIPESTATUS[0]}" = 0
       - name: Under the Hardened Runtime
         if: runner.os == 'macOS'

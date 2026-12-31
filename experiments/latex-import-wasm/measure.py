@@ -8,6 +8,7 @@ import argparse, json, os, platform, re, subprocess, time
 a = argparse.ArgumentParser()
 for n in ('host', 'wasm', 'cases', 'work'): a.add_argument(n)
 a.add_argument('--expected'); a.add_argument('--native')
+a.add_argument('--chosen', action='store_true', help='only the limits that the ADR chooses')
 a.add_argument('--limits', action='store_true', help='only the manuscripts that reach a limit')
 o = a.parse_args()
 os.makedirs(o.work, exist_ok=True)
@@ -32,7 +33,7 @@ if o.native:
         R['native'][c] = {'exit': r, 'wall': round(wall, 2), 'cpu': float(stats.get('total_cpu_seconds', stats.get('mutator_cpu_seconds', 0))), 'rss_mb': int(stats.get('peak_megabytes_allocated', 0)), 'said': text[:200]}
         if r != 0 and os.path.exists(out): os.remove(out)
         said('native', c, R['native'][c])
-for name, flags in (('fuel', 'f'),) if o.limits else (('fuel', 'f'), ('fuel+epoch', 'fe'), ('fuel, small', 'fs'), ('none', '-'), ('fuel, parallel', 'fj'), ('fuel, pulley', 'fp')):
+for name, flags in (('fuel', 'f'),) if o.limits or o.chosen else (('fuel', 'f'), ('fuel+epoch', 'fe'), ('fuel, small', 'fs'), ('none', '-'), ('fuel, parallel', 'fj'), ('fuel, pulley', 'fp')):
     out = at('m-%s.cwasm' % flags)
     r, text, wall = sh([o.host, 'compile', flags, o.wasm, out])
     R['compile'][name] = {'exit': r, 'wall': round(wall, 2), 'bytes': os.path.getsize(out) if r == 0 else 0, 'said': text[:1500]}
@@ -54,6 +55,10 @@ def run(case, flags, *opts, env=None, module=None):
 said('== every manuscript, 4 GiB')
 for c in cases:
     if c not in heavy: run(c, 'f')
+if o.chosen:
+    said('== the limits of the ADR')
+    for c in heavy: run(c, 'f', 'memory=1024', 'fuel=300000000000')
+    raise SystemExit
 said('== variants')
 for c in () if o.limits else ('thesis', 'thesis4'):
     for v in ('-', 'fe', 'fs', 'fp'): run(c, v)

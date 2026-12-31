@@ -1,6 +1,6 @@
 # hardened.sh CWASM WASM MANUSCRIPT: the host ./host, signed ad hoc with the Hardened Runtime and each entitlement
 set -u
-D=$(mktemp -d)
+D=$(mktemp -d "${TMPDIR:-/tmp}/h.XXXXXX") || exit 1; csrutil status || true
 for k in none allow-jit allow-unsigned-executable-memory; do
   cp host "$D/h"
   if [ $k = none ]; then codesign -f -s - -o runtime "$D/h"
