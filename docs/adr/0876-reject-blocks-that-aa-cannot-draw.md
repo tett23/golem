@@ -1,6 +1,6 @@
 # ADR 0876: `@aa` の本体の、絵の行にできないブロックをエラーにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
