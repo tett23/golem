@@ -28,12 +28,18 @@ native=$(sh scripts/fetch-emet.sh --path) || fail "--path failed"
 wasi=$(sh scripts/fetch-emet.sh --path --wasm) || fail "--path --wasm failed"
 [ "$wasi" = "$TMP/third_party/emet/wasm32-wasip1" ] || fail "--path --wasm printed $wasi"
 [ "$native" != "$wasi" ] || fail "the native and the WASI packages share $native"
+cli=$(sh scripts/fetch-emet.sh --path --cli) || fail "--path --cli failed"
+[ "$cli" = "$TMP/third_party/emet-cli/${native##*/}" ] || fail "--path --cli printed $cli"
 [ ! -e third_party ] || fail "--path wrote third_party"
 if sh scripts/fetch-emet.sh --target ../unexpected 2>/dev/null; then
   fail "a target outside the list was accepted"
 fi
 if sh scripts/fetch-emet.sh --wasm extra 2>/dev/null; then
   fail "an extra argument was accepted"
+fi
+
+if sh scripts/fetch-emet.sh --cli --wasm 2>/dev/null; then
+  fail "--cli and --wasm together were accepted"
 fi
 
 # A changed upstream archive is rejected before the build starts.

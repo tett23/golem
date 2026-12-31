@@ -1587,6 +1587,25 @@ jobs:
         timeout-minutes: 30
         run: sh scripts/test-fetch-emet.sh
 
+  # The tests of the .emet files of extensions/, manual/, samples/ and
+  # examples/, which the emet command of the pinned version runs. A job of its
+  # own, as building the command takes minutes and no other job needs it.
+  emet-sources:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the emet command of the pinned version
+        timeout-minutes: 15
+        run: sh scripts/fetch-emet.sh --cli
+      - name: Tests of the .emet files
+        timeout-minutes: 5
+        run: sh scripts/emet/run.sh
+
   release-scripts:
     needs: changes
     if: needs.changes.outputs.build == 'true'
@@ -2033,7 +2052,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, build-outputs, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, wasm-compare, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
+    needs: [changes, scripts-linux, build, build-outputs, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, wasm-compare, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet, emet-sources]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

@@ -285,6 +285,12 @@ CI の `scripts-macos` ジョブが、`PATH` をシステムの道具だけに�
 テストの総数は `linux` と `macos` の和で全項目を覆う。
 手元で `GOLEM_SCRIPT_TEST_SCOPE` を省くと `all` になり、全項目を対象にする。
 
+`extensions/`、`manual/functions/`、`samples/`、`examples/driver/` の `.emet` のテストは、`scripts/emet/tests/` の下に、テストするファイルと同じ並びで置く。
+`sh scripts/emet/run.sh` が、固定した版の `emet` コマンドの `emet test` でこれを走らせる。
+初回は `emet` コマンドのビルドに時間がかかる。
+手元にある別の `emet` で走らせるときは、環境変数 `EMET` にそのコマンドを指定する。
+一部だけを走らせるときは、環境変数 `TESTS` にテストのファイルかディレクトリを指定する。
+
 ライセンスに問題がなく、再実装がやさしいものは、依存に加えずに再実装する。
 その場合は、本家のテストを参考にして、テストを十分に厚く書く。
 必要な機能が限られているなら、その機能だけを実装してよい。
