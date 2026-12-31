@@ -485,6 +485,7 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 たとえば、行の中の図は `caption="矢印 [math alt=\"右向き\": \tikz \draw[->] (0,0) -- (0.3,0);] の図"`、リンクは `caption="出典は [link \"https://example.com\": 例]"` と書く。
 引用符で囲んだ引数の中では、字の `"` を `\\\"`、字の `\` を `\\\\` と書く。
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
+図の中の `\tikzset` のスタイルは、書いた所から、それを囲む `\foreach` の一回、`scope`、`axis`、図の終わりまで適用される（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)）。
 小さい図は、囲みを使わずに行の中にも置ける（「行の中の図」の項）。
 
 ````

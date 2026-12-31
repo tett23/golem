@@ -15933,6 +15933,63 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 | `[tikz.styles]`（「[`@math` の囲み](#math-の囲み)」の節） | 本の全体の図 | なし | なし |
 | 取り込む LaTeX の定義（「[LaTeX の定義とファイル](#latex-の定義とファイル)」の節） | 一回の取り込み | 別に取り込んだ原稿 | 未変換の印（[root ADR 0886](adr/0886-keep-latex-definitions-in-one-import.md)） |
 
+##### TikZ の定義の範囲
+
+TikZ の図の中に書いた定義は、書いた所を囲む範囲の中だけで適用され、どれも図の外へは出ない（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)）。
+図の範囲は、`@math` の `tikz` の囲み一つか、行の中の `\tikz` 一つである。
+
+| 定義 | 範囲 |
+| --- | --- |
+| `\tikzset`、`\tikzstyle` | 書いた所から、囲む `\foreach` の一回、`scope`、`axis`、図のうち、最も内側のものの終わりまで |
+| `scope` などの環境の引数のスタイル | その環境 |
+| 文の引数のスタイル | その文 |
+| `\foreach` の変数、`count`、`evaluate`、`remember` の名前 | その一回。内側が同じ名前を宣言すれば、内側の本体では内側の値 |
+| `remember` の値 | 同じループの次の一回 |
+| ノードと座標の名前 | 図の終わりまで。`scope` と `\foreach` の外でも使える |
+| `[tikz.styles]` | 本のすべての図 |
+
+`\foreach` の各回は、ループの前と同じスタイルで始まる。
+次の図では、ループの中の線は 3pt になり、ループの後の線は 1pt になる。
+
+```tex
+\tikzset{edge/.style={line width=1pt}}
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+範囲の終わったスタイルの名前を使うと、知らない引数の G08812 になり、`append style` で足すと、未定義のスタイルの G08813 になる。
+どちらも、同じ図の中で前に `\tikzset`、`\tikzstyle`、環境の引数のどれかでその名前を定義していれば、最も近い定義の位置を関連情報に付ける。
+次の図は、最後の行が G08812 になり、関連情報は 2 行目を指す。
+
+```tex
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+内側の `\foreach` が外側と同じ名前を宣言したとき、外側の値は、内側の値の並び、`remember` の初めの値、`evaluate` の `using` の式だけで使う。
+`using` の式の中でも、その式より前に値の決まる内側の名前は、内側の値になる。
+値は、変数、`count`、`remember`、`evaluate` を書いた順に決まる。
+たとえば外側の `\y` が 3 のとき、内側の `[evaluate=\x as \y using \x+\y]` の式は `\x+3` になる。
+
+`\foreach` の本体の `\clip` と、パスの引数の `clip` は、その本体の中の `scope` か `axis` で囲む。
+囲まなければ G08823 とする。
+次の図の `scope` を外すと、G08823 になる。
+
+```tex
+\foreach \x in {0,2} {
+  \begin{scope}
+    \clip (\x,0) circle (0.5);
+    \fill (\x,0) rectangle (3,1);
+  \end{scope}
+}
+```
+
 ##### TikZ の色と版
 
 版を持つスウォッチの色は、印刷用 PDF では版の濃度で塗り、画面用 PDF、HTML、EPUB では代替色で描く（[root ADR 0837](adr/0837-paint-figures-on-their-plates.md)）。
@@ -15957,7 +16014,7 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 TikZ の diagnostic コードは、構文エラーに G08810、未対応の命令とライブラリに G08811、未対応キーおよび組み合わせに G08812 を割り当てる。
 未定義スタイルは G08813、未定義色は G08814、未対応色模型は G08815、計算と範囲外寸法は G08816 とする。
 未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
-三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
+三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822、`scope` で囲まない `\foreach` の中の `\clip` は G08823 とする。
 
 PDF では、版を持たない色のパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
 HTML と EPUB では、`golem-typeset` が文字と数式を、PDF と同じ色、不透明度、向きの字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。

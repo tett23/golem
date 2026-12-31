@@ -179,6 +179,16 @@ tikzTests =
           assertBool ("expected G08815 in " <> show codes) (DiagnosticCode "G08815" `elem` codes)
           pdfExists <- doesFileExist (dir </> "build/pdf/book.pdf")
           assertBool "PDF should not be published on error" (not pdfExists),
+      testCase "root ADR 0885 I2: a style that has ended is an error with the place of its definition"
+        $ withTikzBook
+          []
+          (T.unlines ["# 誤り", "", "@math", "```tikz alt=\"誤り\"", "\\foreach \\x in {1,2} {", "  \\tikzset{edge/.style={line width=3pt}}", "  \\draw[edge] (\\x,0) -- (\\x,1);", "}", "\\draw[edge] (3,0) -- (3,1);", "```"])
+        $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          source <- BS.readFile (dir </> "ch01.gm")
+          let at (SrcSpan _ s e) = T.strip (TE.decodeUtf8 (BS.take (e - s) (BS.drop s source)))
+          [(diagCode d, at (diagSpan d), [(at sp, what) | (sp, what) <- diagRelated d]) | d <- brDiagnostics r, diagSeverity d == Error]
+            @?= [(DiagnosticCode "G08812", "\\draw[edge] (3,0) -- (3,1);", [("\\tikzset{edge/.style={line width=3pt}}", "この定義は、書いた \\foreach の一回、scope、axis の中だけで適用されます")])],
       testCase "root ADR 0639: an error of a formula in a node is the error of a formula, where it is written, once in a loop"
         $ withTikzBook
           []
