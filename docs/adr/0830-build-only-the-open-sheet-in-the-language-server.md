@@ -1,6 +1,6 @@
 # ADR 0830: 開いているシートだけの PDF を、`golem lsp` が組む
 
-Status: accepted
+Status: superseded [{"part":"全体の評価が終わる前の、S1 で決まるチャネルにいつも今の値を使うこと","by":["docs/adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md"]},{"part":"全体の評価が終わる前の、ほかのシートの評価のエラーで PDF を書かないこと","by":["docs/adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md"]},{"part":"決まらないページ番号の ? の色","by":["docs/adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md"],"kind":"supplement"}]
 
 ## 文脈
 
