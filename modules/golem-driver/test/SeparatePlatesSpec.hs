@@ -128,7 +128,7 @@ separatePlatesTests =
           Map.keys (bFiles apart) @?= Map.keys (bFiles whole)
           sameButInstance (bFiles apart) (bFiles whole)
           assertBool "no record" (Map.notMember "finishing-plates.json" (bFiles apart)),
-      -- the digests are of the files Golem wrote before finishing-plates was a key (v0.1.0-rc4)
+      -- the digests are of the files Golem wrote before finishing-plates was a key (v0.1.0-rc4), with the glyphs in the runs of root ADR 0868
       testCase "root ADR 0840 I1: in-pdf writes the same files" $ do
         project <- buildFiles "test/fixtures/finishing-in-pdf"
         fonts <- forM [("fonts/latin.otf", "SourceSansPro-Regular.otf"), ("fonts/ja.otf", "SourceHanSans-Regular_subset.otf")] $ \(to, from) -> (to,) <$> BS.readFile ("../golem-font/test/fonts/" <> from)
@@ -142,9 +142,9 @@ separatePlatesTests =
         omitted <- filesOf ""
         Map.map hex omitted
           @?= Map.fromList
-            [ ("novel.pdf", "e1e208490b5a9547944bbcd9e9892c5095c46e83c4e6dd9102ef67a41bad7b11"),
+            [ ("novel.pdf", "936584b0c8b49069e82048f2e9722b75ae34c0181d1e73c203b31678e0915334"),
               ("pages.json", "d10b7ea3e0731319d0e35978b62ac4c1d418e928bc1e8bc8fb7534ceb292fe4f"),
-              ("plates.json", "e3426b8a4ae89bc5d54dca4cdd70248557df85a779b19be9293c3786202eea20")
+              ("plates.json", "2cd7f6c3910e06e3b9096661da9bc53d98040ad29550db05488c15645b80c060")
             ]
         written <- filesOf "finishing-plates = \"in-pdf\"\n"
         Map.keys written @?= Map.keys omitted

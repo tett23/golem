@@ -76,7 +76,6 @@ module Golem.Driver
     unapprovedFonts,
     layoutInputs,
     layoutMapFrom,
-    sourceMapUse,
     platformRetryDelays,
     renameWithRetry,
     module Golem.Typeset.Timings,
@@ -2701,7 +2700,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
       serialize pdfTargets prepared = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (pdfCounts prepared) (void (Exception.evaluate (pdfBytes prepared))))
       writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
-  r <- preparePdfOutputsWithSourceMapTimed (if printed && not inMemory && optSourceMap opts then sourceMapUse project book else NoSourceMap) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  r <- preparePdfOutputsWithSourceMapTimed (if printed && not inMemory && optSourceMap opts then WithSourceMap else NoSourceMap) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
@@ -3059,7 +3058,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
   zipWith prepared group <$> renderGroup (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
     renderGroup
-      | not inMemory && optSourceMap opts && not (hasPdfConcealment project book) = renderNamedPdfOutputsWithSourceMap SourceMapReleasing
+      | not inMemory && optSourceMap opts = renderNamedPdfOutputsWithSourceMap WithSourceMap
       | otherwise = renderNamedPdfOutputs
     project = evProject e
     style = evStyle e
@@ -3317,13 +3316,9 @@ textIndents style st = case paraStyle style st of
      in (firstLine, if lb == Just KeepLines then firstLine else max 0 (truncate a))
   _ -> (0, 0)
 
--- | Whether the PDF needs to preserve its existing draw or publication path for concealed source.
+-- | Whether the PDF needs to preserve its existing publication path for concealed source.
 hasPdfConcealment :: Project -> Book -> Bool
 hasPdfConcealment project book = any (hasConcealmentSyntax . sfText) (projectSources project) || not (null (pageHides book))
-
--- | How the source map of a book is made: with concealed source, without releasing the glyph records (root ADR 0823).
-sourceMapUse :: Project -> Book -> SourceMapUse
-sourceMapUse project book = if hasPdfConcealment project book then SourceMapKeeping else SourceMapReleasing
 
 pageHides :: Book -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
 pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs
