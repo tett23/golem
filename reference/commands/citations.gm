@@ -63,12 +63,11 @@
 | スタイル | 印に出る位置 |
 |---|---|
 | [code: ieee] | [code: page]、[code: chapter]、[code: section] |
-| [code: unified-linguistics] | [code: page]、[code: chapter] |
+| [code: unified-linguistics]、[code: vancouver]、[code: sist02] | [code: page]、[code: chapter] |
 | [code: apa]、[code: chicago-author-date]、[code: chicago-notes-bibliography] | [code: page] |
 
 ほかの位置を使うには、その位置の書き方を持つスタイルを自分で作ります。
 書き方の無い位置を書くと、エラーになります。
-[code: vancouver] と [code: sist02] を選んだ本では、位置を書いても印に出ません。
 
 例：一つの文献のページを示し、別の文では二つの文献を並べます。
 

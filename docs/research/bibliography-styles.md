@@ -114,6 +114,21 @@ NLM の案内（`https://www.nlm.nih.gov/bsd/uniform_requirements.html`、2026-0
 これは *Citing Medicine* の Box 21（`https://ncbi.nlm.nih.gov/books/NBK7282`）の検索の要約によるもので、Box 21 自体は読めなかった。
 中国語、日本語、韓国語の題の例外の有無は未確認である。
 
+本文の番号に文献の中の位置を添える書き方は、読めた資料には定めが無い（2026-12-31、[root ADR 0878](../adr/0878-write-locators-in-sist02-and-vancouver-citations.md)）。
+
+- ICMJE の推奨（`https://www.icmje.org/recommendations/browse/manuscript-preparation/preparing-for-submission.html`）は、本文の引用を「Arabic numerals in parentheses」で示すとだけ書き、位置には触れない。
+- NLM の見本のページには、一覧の例だけがあり、本文の番号の例は無い。
+- *Citing Medicine* は、このときも読めなかったので、定めの有無は未確認である。
+
+位置を組む形の例は、文献管理ソフトが共有する CSL の様式にある（コミット `aacbd108c`）。
+名前に NLM か Vancouver を含む様式を十個読むと、位置を組むのは次の二つだった。
+どちらも、番号、コンマ、位置の順に組む。
+
+- [UCL University College](https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/ucl-university-college-vancouver.csl)
+- [Universitat Oberta de Catalunya](https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/universitat-oberta-de-catalunya-vancouver.csl)：直接の引用の例として `(1, p. 260)` を示す。
+
+ほかの八つは、位置を組まない。
+
 ### ISO 690
 
 ISO 690:2021（第 4 版、2021 年 6 月、ISO/TC 46）が定める（`https://www.iso.org/standard/72642.html`）。
@@ -145,6 +160,14 @@ SIST の事業は 2011 年度の末に終わり、サイトは更新されてい
 
 日本語と英語の項目は同じ区切りを使い、ピリオドで欄を区切り、『』と「」を使わない。
 著者の区切りは、欧米の共著者が「;」、日本の共著者が「,」である。
+
+本文の番号に文献の中の位置を添える書き方は、読んだ SIST の資料には定めが無い（2026-12-31、[root ADR 0878](../adr/0878-write-locators-in-sist02-and-vancouver-citations.md)）。
+
+- SIST 08（`https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist08_2010/sist08.htm`）の 5.9 (a) は、本文中では「参照文献の一連番号又は参照文献の著者名等を用いた参照記号を該当箇所に記載する」とだけ書く。
+- SIST の質問と回答（`https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/qa/answer.html`）の Q31 は、雑誌の記事の一部を特に指定して参照する表記法を、SIST 02 では規定していないと書く。単行本では、一覧の総ページ数の代わりに、参照したページを書くと答える。
+- CSL の [SIST 02 の様式](https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/sist02.csl)（コミット `aacbd108c`）は、位置を組まない。
+
+一覧のページは、SIST 02 の 4.3.12（`https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist02_2007/sist02.htm`）が、数字の前に `p.` を付け、範囲も `p. 1231-1243` とすると定める。
 
 ## 見本の論文の投稿先
 

@@ -22,7 +22,7 @@ sourceText =
       "style = 'vancouver'",
       "[bibliography.styles.vancouver]",
       "citation-mode = 'numeric'",
-      "citation = ['[{number}]']",
+      "citation = ['[{number}', ', {locator}', ']']",
       "sort = ['citation']",
       "label = '{number}.'",
       "page-range = 'minimal'",
