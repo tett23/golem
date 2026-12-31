@@ -2044,7 +2044,7 @@ ideTypeDefinition sources path line char =
 
 ideReferences :: Map FilePath Text -> FilePath -> Int -> Int -> Bool -> IO (Either EmbedError [EmbedIdeLocation])
 ideReferences sources path line char includeDecl =
-  runIdeQuery sources path "references" [("line", TInt line), ("character", TInt char), ("include_declaration", TBool includeDecl)] >>= \case
+  runProjectIdeQuery sources path "references" [("line", TInt line), ("character", TInt char), ("include_declaration", TBool includeDecl)] >>= \case
     Left err -> pure (Left err)
     Right (TList items, _) -> pure (Right [loc | loc <- mapMaybe parseIdeLocation items, isUserVirtualFile (eilFile loc)])
     Right _ -> pure (Right [])
@@ -2063,7 +2063,7 @@ ideCompletions sources path line char =
 
 ideRename :: Map FilePath Text -> FilePath -> Int -> Int -> Text -> IO (Either EmbedError (Map FilePath [EmbedIdeTextEdit]))
 ideRename sources path line char newName =
-  runIdeQuery sources path "rename" [("line", TInt line), ("character", TInt char), ("new_name", TString newName)] >>= \case
+  runProjectIdeQuery sources path "rename" [("line", TInt line), ("character", TInt char), ("new_name", TString newName)] >>= \case
     Left err -> pure (Left err)
     Right (TMap kvs, _) ->
       let pairs =

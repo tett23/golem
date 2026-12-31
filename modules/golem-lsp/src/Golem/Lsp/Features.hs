@@ -1240,16 +1240,28 @@ referencesIO ws path off
           let emetRefs = case res of
                 Right locs -> mapMaybe (\(EmbedIdeLocation f r) -> emetRangeToLocation files f r) locs
                 _ -> []
-              gmCalls =
-                [ l
-                | Just prog <- [programOf ws],
-                  e <- Map.findWithDefault [] path (programExports prog),
-                  let Location _ s eOff = exLocation e,
-                  s <= off && off <= eOff,
-                  l <- callsOf ws e
-                ]
-          pure (nub (emetRefs <> gmCalls))
+          exports <- maybe (pure []) (exportsAt files path line col) (programOf ws)
+          pure (nub (emetRefs <> concatMap (callsOf ws) exports))
   | otherwise = pure (references ws path off)
+
+-- | The exports that the name at a position of a .emet declares or uses: those of the file that declares it.
+exportsAt :: Map.Map FilePath Text -> FilePath -> Int -> Int -> EmbedProgram -> IO [Export]
+exportsAt files path line col prog =
+  ideDefinition files path line col >>= \case
+    Right (Just (EmbedIdeLocation f r))
+      | Just (Location _ s _) <- emetRangeToLocation files f r,
+        Just text <- Map.lookup f files ->
+          let (before, rest) = BS.splitAt s (TE.encodeUtf8 text)
+              lead = BS.takeWhileEnd (/= 10) before
+              -- a local name of the same spelling is not at the head of a line
+              declares e = lead `elem` ["", "pub "] && startsWithName (TE.encodeUtf8 (exFunction e)) rest
+           in pure (filter declares (Map.findWithDefault [] f (programExports prog)))
+    _ -> pure []
+  where
+    startsWithName name rest = case BS.stripPrefix name rest of
+      Just after -> not (maybe False (isEmetNameByte . fst) (BS.uncons after))
+      Nothing -> False
+    isEmetNameByte b = b == 95 || b == 39 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
 
 -- ------------------------------------------------------------------ rename
 
@@ -1494,6 +1506,7 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
                       (Location path start end)
                       name
                       ( \new -> do
+                          exports <- maybe (pure []) (exportsAt files path line col) (lastProgramOf ws)
                           rnRes <- ideRename files path line col new
                           pure $ case rnRes of
                             Left err -> Left (EmetRename (RenameFailed (T.pack (show err))))
@@ -1504,33 +1517,19 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
                                       ed <- eds,
                                       Just l <- [emetRangeToLocation files fp (eiteRange ed)]
                                     ]
-                                  gmEdits = case lastProgramOf ws of
-                                    Nothing -> []
-                                    Just prog ->
-                                      [ (l, new)
-                                      | e <- Map.findWithDefault [] path (programExports prog),
-                                        exFunction e == name,
-                                        exKind e `elem` [KindFn, KindInline, KindBlock],
-                                        new /= name,
-                                        Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))
-                                      ]
-                                        <> [ (l, new)
-                                           | e <- Map.findWithDefault [] path (programExports prog),
-                                             exFunction e == name,
-                                             exKind e == KindFilter,
-                                             l <- filterNames "[[filters]]" manifest path name
-                                           ]
-                                        <> [ (l, new)
-                                           | e <- Map.findWithDefault [] path (programExports prog),
-                                             exFunction e == name,
-                                             exKind e == KindBook,
-                                             l <- filterNames "[[book-filters]]" manifest path name
-                                           ]
-                               in Right (emetEdits <> gmEdits)
+                               in Right (emetEdits <> [(l, new) | new /= name, l <- concatMap (gmNames name) exports])
                       )
                   )
         _ -> pure (Left (EmetRename RenameNotAName))
   where
+    -- a function whose name .gm writes: not one with a name of its own in a string
+    named name e = exFunction e == name && exName e == name
+    gmNames name e
+      | not (named name e) = []
+      | otherwise = case exKind e of
+          KindFilter -> filterNames "[[filters]]" manifest (exPath e) name
+          KindBook -> filterNames "[[book-filters]]" manifest (exPath e) name
+          _ -> [l | Just prog <- [lastProgramOf ws], Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))]
     identifierAtByte text bOff =
       let bytes = TE.encodeUtf8 text
           isIdByte b = b == 95 || b == 45 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)

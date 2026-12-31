@@ -8,7 +8,7 @@ import Control.Monad (forM_, void)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString qualified as BS
 import Data.Either (isRight)
-import Data.List (sortOn)
+import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
@@ -376,6 +376,19 @@ renameTests =
         withFunctions $ \_ ws -> do
           edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double" >>= either (assertFailure . show) pure
           assertBool "edits include fn/book.emet" ("fn/book.emet" `elem` map (locPath . fst) edits),
+      testCase "root ADR 0170: from the declaration, the uses in the files that import it" $
+        withFunctions $ \_ ws -> do
+          let decl = offsetIn libEmet "twice ::" 1
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws (Just manifestText) Nothing "fn/lib.emet" decl "double"
+          applyAll edits [("fn/book.emet", bookEmet), ("fn/lib.emet", libEmet)] @?= [("fn/book.emet", T.replace "twice" "double" bookEmet), ("fn/lib.emet", T.replace "twice" "double" libEmet)]
+          found <- referencesIO ws "fn/lib.emet" decl
+          sortOn locStart (filter ((== "fn/book.emet") . locPath) found) @?= [Location "fn/book.emet" s (s + 5) | s <- [offsetIn bookEmet "twice n" 0]],
+      testCase "root ADR 0170: from a use in another file, the declaration and the calls of .gm" $
+        withTwoFiles $ \ws use _ -> do
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "= base" 2) "ground"
+          lookup "a.gm" (applyAll edits [("a.gm", twoFilesChapter)]) @?= Just (T.replace "[= dep.base()" "[= dep.ground()" twoFilesChapter)
+          calls <- referencesIO ws "fn/use.emet" (offsetIn use "= base" 2)
+          assertBool (show calls) ("a.gm" `elem` map locPath calls),
       testCase "root ADR 0162: completion in a row of requirements gives the requirements, and only there" $
         withTwoFiles $ \ws use _ -> do
           let at w = map cmpLabel <$> completionsIO w "fn/use.emet" (offsetIn use "Nat -> Nat\nlocal" 7)
@@ -393,6 +406,10 @@ renameTests =
           assertBool (show shown) ("keep :: a -> " `T.isInfixOf` shown && not ("__" `T.isInfixOf` shown))
           nameTypeVariables "f :: __g0 -> ?t3 -> <|__re0> __g0" @?= "f :: a -> b -> <|c> a"
           nameTypeVariables "f :: a -> ?t3 -> my__g0 -> x?t1" @?= "f :: a -> b -> my__g0 -> x?t1",
+      testCase "root ADR 0170: a local name of the spelling of a function leaves the calls of .gm" $
+        withTwoFiles $ \ws use _ -> do
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "local cost" 7) "price"
+          nub (map (locPath . fst) edits) @?= ["fn/use.emet"],
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"
