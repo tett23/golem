@@ -1,6 +1,6 @@
 # ADR 0877: フィルタの `files` と、絵と顔文字のフォントの役割の、名前の誤りをエラーにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
