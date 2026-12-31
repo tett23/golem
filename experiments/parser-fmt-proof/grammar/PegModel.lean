@@ -312,7 +312,7 @@ def walkScope (read : Params → Expr → List Char → ParseResult)
 
 def symCheck (read : Read) (fuel : Nat) : Params → Expr → List Char → Except String (Option Nat)
   | _, .bind (some "symbols") (.ref "BlockSymbolCommand" []), before =>
-    match read [] fuel (.choice [[.andPred (.choice [[.ref "SymbolBlockName" [], .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")]])]]) before with
+    match read [] fuel (.choice [[.notPred (.choice [[.notPred (.choice [[.ref "SymbolBlockName" [], .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")]]), .ref "BuiltinBlockName" [], .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")]])]]) before with
     | .error reason => .error reason
     | .ok none => .ok (some 0)
     | .ok (some _) => .ok (some 1)

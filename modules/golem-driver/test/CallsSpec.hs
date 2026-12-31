@@ -239,6 +239,31 @@ callsTests =
         withBook [("a.gm", bad)] [("functions/book.emet", library)] "" $ \tmp -> do
           e <- evaluated tmp
           sort (codesIn e) @?= ["G02121", "G02121", "G02121"],
+      testCase "root ADR 0874 I1: a function of .emet takes :name and the prose after it, by a namespace and by a listed name" $ do
+        let library =
+              T.unlines
+                [ "import golem_host",
+                  "@inline\npub m :: Symbol -> Inlines",
+                  "m role = inline::text (tell role)",
+                  "@inline\npub p :: Symbol -> Inlines -> Inlines",
+                  "p role text = inline::text (tell role) ++ text",
+                  "@inline\npub o :: Inlines -> Inlines",
+                  "o text = text",
+                  "@block\npub b :: Symbol -> Blocks",
+                  "b role = block::paragraph (inline::text (tell role))",
+                  "@block\npub lead :: Symbol -> Inlines -> Blocks",
+                  "lead role text = block::paragraph (inline::text (tell role) ++ text)",
+                  "tell :: Symbol -> String",
+                  "tell role = \"<\" ++ Symbol.name role ++ \">\""
+                ]
+            run source check = withBook [("a.gm", "@import functions/my.emet * as my\n@import functions/my.emet { m, p, o, b, lead }\n\n" <> source)] [("functions/my.emet", library)] "" $ \tmp -> evaluated tmp >>= check
+            gives source expected = run source $ \e -> do
+              assertEqual (T.unpack source <> show (evDiagnostics e)) [] (codesIn e)
+              assertEqual (T.unpack source) expected (map T.concat (texts e "a.gm"))
+        forM_ ["my.", ""] $ \ns -> do
+          gives (T.concat ["[" <> ns <> s <> "]\n\n" | s <- ["m :em", "p :em : 本文", "p :em: 本文", "p [= :em]: 本文", "p :\"文\" : 本文", "o: em"]]) ["<em>", "<em>本文", "<em>本文", "<em>本文", "<文>本文", "em"]
+          gives (T.concat ["@" <> ns <> s <> "\n\n" | s <- ["b :em", "lead :em : 散文", "lead :em: 散文", "lead [= :em]: 散文"]]) ["<em>", "<em>散文", "<em>散文", "<em>散文"]
+          run ("[" <> ns <> "o :em]\n") $ \e -> sort (codesIn e) @?= ["G02120", "G02122"],
       testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
         withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "import golem_host\n@block\npub two :: Blocks\ntwo = block::separator :scene ++ block::separator :rule\n")] "" $ \tmp -> do
           e <- evaluated tmp

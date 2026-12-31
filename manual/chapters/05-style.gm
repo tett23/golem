@@ -816,10 +816,10 @@ CSS では内側の要素の値が外側の値を置き換えるので、文字�
 上付きと下付きの文字[index reading=うわつき: 上付き][index reading=したつき: 下付き]は、はじめから定義されている文字スタイル [code: superscript] と [code: subscript] で組みます。
 
 ```
-1m[style :superscript: 2]、H[style :subscript: 2]O
+1m[style :superscript : 2]、H[style :subscript : 2]O
 ```
 
-これは「1m[style :superscript: 2]、H[style :subscript: 2]O」のように組まれます。
+これは「1m[style :superscript : 2]、H[style :subscript : 2]O」のように組まれます。
 
 文字スタイルの [code: position] に [code: "superscript"] か [code: "subscript"] を書けば、ほかの名前の文字スタイルでも同じになります。
 InDesign の文字パネルの「位置」の上付き文字と下付き文字に当たります。
@@ -862,7 +862,7 @@ weight = "0.08zw"
 offset = "0.05zw"
 ```
 
-この設定で、[style :emphasis-line: 下線を引いた字]、[style :deleted: 打ち消した字]、[style :wavy: 波線の下線] のように組まれます。
+この設定で、[style :emphasis-line : 下線を引いた字]、[style :deleted : 打ち消した字]、[style :wavy : 波線の下線] のように組まれます。
 
 表のキーは、罫線の表と同じ [code: weight]、[code: style]、[code: dash]、[code: gap]、[code: color] と、線の位置をずらす [code: offset] です。
 [code: weight] の既定は [code: "0.05zw"] で、[code: zw] は線を引く文字の大きさを一字とします。
@@ -897,7 +897,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 @style-def character :sender font=:heading
 
 @style :letter
-拝啓[style :sender: 浅川]殿
+拝啓[style :sender : 浅川]殿
 ```
 
 最初の語は種類で、[code: paragraph]（段落スタイル）か [code: character]（文字スタイル）です。

@@ -109,6 +109,7 @@ taxIncluded n = inline::text (String.fromNat (div (n * 110) 100) ++ "円")
 | [code: 1800] のような数 | [code: Nat]、[code: Int]、[code: Rat] |
 | [code: 青葉書房] や [code: "青葉 書房"] のような文字列 | [code: String] |
 | [code: true] か [code: false] | [code: Bool] |
+| [code: :lead] や [code: :"本文の強調"] のような、スタイルや色の名前 | [code: Symbol] |
 | [code: \[1, 2, 3\]] のような配列（[code: \[= …\]] の中） | [code: List Nat] など |
 | [code: :] の後の本文 | 最後の [code: Inlines] |
 | 命令の次の行からの本体 | 最後の [code: Blocks] |
@@ -179,26 +180,23 @@ memo title body = block::paragraph (inline::kenten title) ++ body
 :::
 ```
 
-### 渡せない値
+### スタイルや色の名前
 
-今の Golem には、次の値を原稿から渡せない不具合があります。
-
-- [code: \[my.名前 :lead\]] や [code: @my.名前 :lead] のように、[code: :] を付けた名前。[code: \[= …\]] の中なら渡せます。[code: @defaults] で名前を付けた引数には、[code: 名前=:lead] の形でも渡せます。
-- 自分で [code: data] を使って決めた型の値。
-
-スタイルや色の名前は、[code: String] で受け取って [code: Symbol.fromString] で替えます。
+スタイルや色の名前は、[code: Symbol] の引数で受け取ります。
+原稿では、名前の前に [code: :] を付け、その前を空けて書きます。
+英字か [code: _] で始まり、英字、数字、[code: _]、[code: -] だけが続く名前のほかは、[code: :"本文の強調"] のように引用符で囲みます。
 
 例：文字を、引数に書いた名前の色で組みます。
 
 ```emet
-pub paint :: String -> Inlines -> Inlines
-paint name xs = inline::color (Symbol.fromString name) xs
+pub paint :: Symbol -> Inlines -> Inlines
+paint name xs = inline::color name xs
 ```
 
 ```golem
 @import functions/my.emet * as my
 
-[my.paint ai: 青い字]
+[my.paint :ai : 青い字]
 ```
 
 色は、[code: style.toml] に書きます。
@@ -207,6 +205,21 @@ paint name xs = inline::color (Symbol.fromString name) xs
 [color.swatches]
 ai = { cmyk = [90, 60, 0, 20] }
 ```
+
+[code: :ai] の後に本文を書くときは、本文の前の [code: :] との間も空けます。
+[code: \[my.paint :ai: 青い字\]] と詰めて書いても同じに読みます。
+
+[code: :] の前を空けないか、[code: :] の後を空けると、その [code: :] から後は本文になります。
+たとえば [code: @my.memo: ai] と [code: @my.memo : ai] の [code: ai] は、本文です。
+
+次の書き方では、[code: :] から後が本文になるので、代わりに [code: \[= :ai\]] と書きます。
+
+- [code: strong] のような組み込みの命令と同じ名前を付けて、[code: { }] に並べて取り込んだ関数。
+- [code: style] と [code: color] のほかの、組み込みの文章の命令。
+
+### 渡せない値
+
+今の Golem には、自分で [code: data] を使って決めた型の値を原稿から渡せない不具合があります。
 
 @label functions-language
 ## 関数の中の書き方

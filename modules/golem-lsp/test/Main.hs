@@ -211,7 +211,7 @@ tests =
         assertBool "paths" ("common/values.gm" `elem` names (offsetIn src "@import " 8)),
       testCase "root ADR 0583 I2, I3, A2: Symbol navigation and rename keep the name and its namespace" $ do
         let styleText = "[character-styles.shared]\nsize = \"1zw\"\n[paragraph-styles.shared]\nindent = \"0zw\"\n[color.swatches]\nshared = { cmyk = [0,0,0,100] }\n\"潮 影\" = { cmyk = [0,0,0,50] }\n[fonts.shared]\nja = \"font.otf\"\n"
-            src = "@style :shared\nParagraph [style :shared: character] [color :shared: swatch] [color :\"潮 影\": quoted] [cid 1234 font=:shared collection=\"Adobe-Japan1\": 葛].\n"
+            src = "@style :shared\nParagraph [style :shared : character] [color :shared : swatch] [color :\"潮 影\": quoted] [cid 1234 font=:shared collection=\"Adobe-Japan1\": 葛].\n"
             sourceCases = [("@style :shared", 9, "paragraph-styles.shared", 18, "段落スタイル"), ("[style :shared", 9, "character-styles.shared", 18, "文字スタイル"), ("[color :shared", 9, "shared = {", 1, "色見本"), ("font=:shared", 7, "fonts.shared", 7, "フォント役割")]
             bytes p = TE.encodeUtf8 (if p == "style.toml" then styleText else src)
             selected (Location p a b) = TE.decodeUtf8 (BS.take (b - a) (BS.drop a (bytes p)))
@@ -260,7 +260,7 @@ tests =
           renameAt ws Nothing Nothing "a.gm" reference "dawn" @?= Right [(location declaration, "dawn"), (location reference, "dawn")],
       testCase "root ADR 0787 A4: a name in the caption of a tikz fence is renamed with its quotes" $ do
         let styleText = "[character-styles.strong]\nsize = \"1zw\"\n[color.swatches]\nshared = { cmyk = [0,0,0,100] }\n\"潮 影\" = { cmyk = [0,0,0,50] }\n[fonts.headline]\nja = \"font.otf\"\n"
-            src = "@math\n```tikz alt=\"a\" caption=\"[color :\\\"潮 影\\\": あ] [color :shared: い] [cid 1 font=\\\"headline\\\" collection=\\\"Adobe-Japan1\\\": 葛] [cid 1 font=headline collection=\\\"Adobe-Japan1\\\": 葛]\"\n\\draw (0,0);\n```\n"
+            src = "@math\n```tikz alt=\"a\" caption=\"[color :\\\"潮 影\\\": あ] [color :shared : い] [cid 1 font=\\\"headline\\\" collection=\\\"Adobe-Japan1\\\": 葛] [cid 1 font=headline collection=\\\"Adobe-Japan1\\\": 葛]\"\n\\draw (0,0);\n```\n"
             sliceOf (Location _ a b) = TE.decodeUtf8 (BS.take (b - a) (BS.drop a (TE.encodeUtf8 src)))
             apply edits = TE.decodeUtf8 (foldr (\(Location _ a b, new) t -> BS.take a t <> TE.encodeUtf8 new <> BS.drop b t) (TE.encodeUtf8 src) (sortOn (locStart . fst) edits))
             renamed ws needle inner new = case renameAt ws Nothing Nothing "a.gm" (offsetIn src needle inner) new of

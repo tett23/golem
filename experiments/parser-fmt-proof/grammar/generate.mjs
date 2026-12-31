@@ -566,21 +566,29 @@ function paramAlternativesMatch(r, param, expected) {
 const symbolLitProved = stringSupported &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'SymbolLit'), "':' (StringLit / [a-zA-Z_] [a-zA-Z0-9_\\-]*)");
 const symbolCommandRule = ast?.rules.find(r => r.name === 'SymbolCommand');
-const symbolCommandProved = symbolCommandRule?.params.length === 0 && symbolCommandRule.templateParams.length === 0 &&
+// The names are only literals: which ones is of the grammar, and a new built-in
+// command does not change the shape (root ADR 0874).
+const nameListProved = name => {
+  const r = ast?.rules.find(r => r.name === name);
+  return r?.params.length === 0 && r.templateParams.length === 0 && r.type.trim() === '()' &&
+    r.alts.length === 1 && r.alts[0].action?.trim() === '()' && r.alts[0].constructor === null &&
+    /^\('[a-z\-]+'( \/ '[a-z\-]+')*\)$/.test(describeItems(r.alts[0].items));
+};
+const symbolCommandProved = nameListProved('SymbolInlineName') && nameListProved('BuiltinInlineName') &&
+  symbolCommandRule?.params.length === 0 && symbolCommandRule.templateParams.length === 0 &&
   symbolCommandRule.type.trim() === 'Bool' && symbolCommandRule.alts.length === 2 &&
   symbolCommandRule.alts.every(alt => alt.constructor === null) &&
   symbolCommandRule.alts[0].action?.trim() === 'True' &&
-  describeItems(symbolCommandRule.alts[0].items) === "&('style' / 'color') !(('style' / 'color') [a-z0-9.\\-])" &&
+  describeItems(symbolCommandRule.alts[0].items) === '!(!(SymbolInlineName ![a-z0-9.\\-]) BuiltinInlineName ![a-z0-9.\\-])' &&
   symbolCommandRule.alts[1].action?.trim() === 'False' &&
   describeItems(symbolCommandRule.alts[1].items) === '';
-const symbolBlockNameProved = singleUnitRuleMatches(ast?.rules.find(r => r.name === 'SymbolBlockName'),
-  "('style-def' / 'style' / 'master' / 'frame' / 'separator')");
 const blockSymbolCommandRule = ast?.rules.find(r => r.name === 'BlockSymbolCommand');
-const blockSymbolCommandProved = symbolBlockNameProved && blockSymbolCommandRule?.params.length === 0 &&
+const blockSymbolCommandProved = nameListProved('SymbolBlockName') && nameListProved('BuiltinBlockName') &&
+  blockSymbolCommandRule?.params.length === 0 &&
   blockSymbolCommandRule.templateParams.length === 0 && blockSymbolCommandRule.type.trim() === 'Bool' &&
   blockSymbolCommandRule.alts.length === 2 && blockSymbolCommandRule.alts.every(alt => alt.constructor === null) &&
   blockSymbolCommandRule.alts[0].action?.trim() === 'True' &&
-  describeItems(blockSymbolCommandRule.alts[0].items) === '&(SymbolBlockName ![a-z0-9.\\-])' &&
+  describeItems(blockSymbolCommandRule.alts[0].items) === '!(!(SymbolBlockName ![a-z0-9.\\-]) BuiltinBlockName ![a-z0-9.\\-])' &&
   blockSymbolCommandRule.alts[1].action?.trim() === 'False' &&
   describeItems(blockSymbolCommandRule.alts[1].items) === '';
 const positionalProved = wordFullyProved && symbolLitProved &&
@@ -710,8 +718,8 @@ if (!fragment && ast) {
     if (positionalProved && (rule.name === 'PosArg' || rule.name === 'ArgValue' || rule.name === 'Argument')) continue;
     if (argumentListProved && (rule.name === 'Arguments' || rule.name === 'KeywordArgument')) continue;
     if (symbolLitProved && rule.name === 'SymbolLit') continue;
-    if (symbolCommandProved && rule.name === 'SymbolCommand') continue;
-    if (blockSymbolCommandProved && (rule.name === 'BlockSymbolCommand' || rule.name === 'SymbolBlockName')) continue;
+    if (symbolCommandProved && ['SymbolCommand', 'SymbolInlineName', 'BuiltinInlineName'].includes(rule.name)) continue;
+    if (blockSymbolCommandProved && ['BlockSymbolCommand', 'SymbolBlockName', 'BuiltinBlockName'].includes(rule.name)) continue;
     if (inlineCommandProved && (rule.name === 'NamedCommand' || rule.name === 'CodeCommand')) continue;
     if (callProved && (rule.name === 'CallExpr' || rule.name === 'CallArgs' || rule.name === 'CallPosArgs' ||
         rule.name === 'CallPosArg' || rule.name === 'CallKwArgs' || rule.name === 'CallKwHead' || rule.name === 'CallKwArg')) continue;

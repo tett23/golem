@@ -461,7 +461,7 @@ embeddingTests =
         assertBool (show entries) ("OEBPS/fonts/ebook.otf" `elem` entries && "OEBPS/fonts/print.ttf" `notElem` entries && "OEBPS/fonts/web.otf" `notElem` entries),
     testCase "root ADR 0587 I2, A2: the innermost HTML fallback does not change the EPUB face" $
       withEmbeddingProject rules $ \tmp -> do
-        BS.writeFile (tmp </> "a.gm") "before [font-fallback html=:alternate: outer [font-fallback html=:web: inner] outer] after\n"
+        BS.writeFile (tmp </> "a.gm") "before [font-fallback html=:alternate : outer [font-fallback html=:web : inner] outer] after\n"
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
         map diagCode (filter isError (brDiagnostics r)) @?= []
         html <- TIO.readFile (tmp </> "build/html/a.html")
@@ -496,7 +496,7 @@ embeddingTests =
         doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "EPUB still written",
     testCase "root ADR 0587 I2, I4: an unusable scoped candidate identifies its argument" $
       withEmbeddingProject noFallback $ \tmp -> do
-        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:ebook: Scoped.]\n"
+        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:ebook : Scoped.]\n"
         checked <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optCheckOnly = True}
         let errors = filter isError (brDiagnostics checked)
         map diagCode errors @?= [DiagnosticCode "G08124"]
@@ -504,7 +504,7 @@ embeddingTests =
         map (spanStart . diagSpan) errors @?= [20],
     testCase "root ADR 0587 I2, A2: a permitted scope can supply the face for all of the manuscript" $
       withEmbeddingProject noFallback $ \tmp -> do
-        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:alternate: Scoped.]\n"
+        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:alternate : Scoped.]\n"
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         filter isError (brDiagnostics r) @?= []
         doesFileExist (tmp </> "build/html/fonts/alternate.otf") >>= assertBool "scoped face copied"

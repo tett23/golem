@@ -180,7 +180,10 @@ nested (_, _, inString) = inString
 %inline ArgValue
 %inline SymbolCommand
 %inline BlockSymbolCommand
+%inline SymbolInlineName
 %inline SymbolBlockName
+%inline BuiltinInlineName
+%inline BuiltinBlockName
 %inline Primary
 %inline ParaEnd
 %inline BlockStart
@@ -579,18 +582,44 @@ RBr <- ']' { () }
 Ident :: ()
 Ident <- [a-z] [a-z0-9\-]* ('.' [a-z] [a-z0-9\-]*)? !('.' [a-z]) { () }
 
-# Direct positional symbols initially belong to style and color. In other
-# commands the same colon can start ordinary prose without a space.
+# Whether :name after a space is a positional argument, not the start of the
+# prose (root ADR 0874): in every command but the built-in ones, of which only
+# those that name a declaration of a style or a color read it. The others
+# would drop the argument, and the characters of the manuscript with it.
 SymbolCommand :: Bool
-SymbolCommand <- &('style' / 'color') !(('style' / 'color') [a-z0-9.\-]) { True }
+SymbolCommand <- !(!(SymbolInlineName ![a-z0-9.\-]) BuiltinInlineName ![a-z0-9.\-]) { True }
                / { False }
 
-# Only commands whose positional values name style declarations.
 BlockSymbolCommand :: Bool
-BlockSymbolCommand <- &(SymbolBlockName ![a-z0-9.\-]) { True } / { False }
+BlockSymbolCommand <- !(!(SymbolBlockName ![a-z0-9.\-]) BuiltinBlockName ![a-z0-9.\-]) { True }
+                    / { False }
+
+SymbolInlineName :: ()
+SymbolInlineName <- ('style' / 'color') { () }
 
 SymbolBlockName :: ()
 SymbolBlockName <- ('style-def' / 'style' / 'master' / 'frame' / 'separator') { () }
+
+# The names of the built-in commands, those of Golem.Eval.Builtin; a test of
+# golem-eval compares them (root ADR 0874 I6). A name stands before its
+# beginnings: the first literal that matches is taken.
+BuiltinInlineName :: ()
+BuiltinInlineName <- ('aki' / 'bold' / 'br' / 'cid' / 'cites' / 'cite' / 'code' / 'color' /
+                      'dakuten' / 'distribute' / 'endnote' / 'fill' / 'font-axes' /
+                      'font-fallback' / 'hide' / 'index' / 'italic' / 'ivs' / 'join-left' /
+                      'join-up' / 'kenten' / 'kern' / 'lang' / 'link' / 'math' / 'note' /
+                      'number-text' / 'ot-features' / 'outline' / 'q' / 'ref-number' /
+                      'ref-page' / 'ref-title' / 'ruby' / 'shy' / 'sidenote' / 'strong' /
+                      'style' / 'tcy' / 'unconverted' / 'upright' / 'warichu') { () }
+
+BuiltinBlockName :: ()
+BuiltinBlockName <- ('bibliography' / 'blank-line' / 'caption' / 'channel' / 'column-break' /
+                     'column-widths' / 'columns' / 'endnote' / 'figure' / 'frame' / 'hide' /
+                     'hyphenation-exceptions' / 'import' / 'index' / 'label' / 'lang' /
+                     'listing' / 'manifest' / 'master' / 'math' / 'need-lines' /
+                     'no-page-break' / 'nonumber' / 'note' / 'notoc' / 'number' / 'page-break' /
+                     'page-lines' / 'path' / 'printings' / 'separator' / 'set' / 'style-def' /
+                     'style' / 'table' / 'toc-title' / 'toc' / 'unconverted') { () }
 
 # The parameter ind of the arguments is the delimiters alone (root ADR 0785),
 # for the commands in them.

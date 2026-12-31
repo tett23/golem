@@ -1186,10 +1186,10 @@ PDF では、版面の行長を超えた行を折り返し、折り返した部�
 @toc depth=2
 :::
 @style contents-chapter
-第1章　[ref-title c1][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page c1]
+第1章　[ref-title c1][style :leader : [aki 0.2zw][fill][aki 0.2zw]][ref-page c1]
 
 @style contents-section
-[ref-title c1s1][style :leader: [aki 0.2zw][fill][aki 0.2zw]][ref-page c1s1]
+[ref-title c1s1][style :leader : [aki 0.2zw][fill][aki 0.2zw]][ref-page c1s1]
 :::
 ```
 
@@ -1828,6 +1828,7 @@ HTML と EPUB では、ファイルの中のスタイルを持つ章の `<body>`
 - 位置引数と `*[式]` をすべて書いてから、キーワード引数と `**[式]` を書く。順序が混ざると構文エラー（G01019）になる。二つの並びの中では、どの順に書いてもよい。
 - 同じキーのキーワード引数を二度書くと、エラー（G02077）になる。
 - 空白を含む値は `"..."` で囲む。その中の `"` は `\"` と書く。
+- スタイルや色の名前は `:em` のような `Symbol` のリテラルで書ける。位置引数の `:名前` を読むのは、`style` と `color` などの一部の組み込みの命令と、組み込みでない命令である。ほかの組み込みの命令では、`[= :名前]` と書く（[root ADR 0874](adr/0874-read-symbols-in-commands-that-are-not-built-in.md)、[仕様書の「Symbol と選択肢」](specifications.md#symbol-と選択肢)）。
 - 可変長の引数は、位置引数の残りとして受け取る。
 - `*[式]` は配列を位置引数に、`**[式]` は連想配列をキーワード引数に展開する。連想配列の要素は、キーのコードポイントの順に並べる。展開した要素は、その値をリテラルで書いた引数と同じに読む。文字列は文字列リテラル（`"..."`）、ほかの値は `[= 値]` と書いたのと同じである（[ADR 0112](adr/0112-spread-arguments.md)）。
 - 名前や決まった語（`@page-break` の `recto`、`@label` のラベルなど）を受け取る位置では、語と同じ字の文字列リテラルも受け取る。展開した文字列がそこに入れるのはこのためである。
