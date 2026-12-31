@@ -1,0 +1,98 @@
+%library
+# One template for each token kind of [code.colors], for the grammars that are
+# read at run time (root ADR 0873): Kw<p> is what p matches, as a keyword.
+# The names are those of ../Kinds.hpeg; these have no value, and the kind of a
+# token is the outermost template around it. Pl<p> is text without a kind.
+
+Pl<p> :: ()
+Pl<p> <- p
+
+Kw<p> :: ()
+Kw<p> <- p
+
+Dt<p> :: ()
+Dt<p> <- p
+
+Dv<p> :: ()
+Dv<p> <- p
+
+Bn<p> :: ()
+Bn<p> <- p
+
+Fl<p> :: ()
+Fl<p> <- p
+
+Ch<p> :: ()
+Ch<p> <- p
+
+St<p> :: ()
+St<p> <- p
+
+Co<p> :: ()
+Co<p> <- p
+
+Ot<p> :: ()
+Ot<p> <- p
+
+Al<p> :: ()
+Al<p> <- p
+
+Fu<p> :: ()
+Fu<p> <- p
+
+Re<p> :: ()
+Re<p> <- p
+
+Er<p> :: ()
+Er<p> <- p
+
+Cn<p> :: ()
+Cn<p> <- p
+
+Sc<p> :: ()
+Sc<p> <- p
+
+Vs<p> :: ()
+Vs<p> <- p
+
+Ss<p> :: ()
+Ss<p> <- p
+
+Im<p> :: ()
+Im<p> <- p
+
+Do<p> :: ()
+Do<p> <- p
+
+An<p> :: ()
+An<p> <- p
+
+Cv<p> :: ()
+Cv<p> <- p
+
+Va<p> :: ()
+Va<p> <- p
+
+Cf<p> :: ()
+Cf<p> <- p
+
+Op<p> :: ()
+Op<p> <- p
+
+Bu<p> :: ()
+Bu<p> <- p
+
+Ex<p> :: ()
+Ex<p> <- p
+
+Pp<p> :: ()
+Pp<p> <- p
+
+At<p> :: ()
+At<p> <- p
+
+In<p> :: ()
+In<p> <- p
+
+Wa<p> :: ()
+Wa<p> <- p

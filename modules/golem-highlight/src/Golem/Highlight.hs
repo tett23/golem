@@ -1,26 +1,41 @@
-{- | The colours of code (root ADR 0856): the tokens of a text in a language,
-from the grammars in grammar/, which peg-hs turns into parsers.
+{- | The colours of code (root ADR 0856): the tokens of a text in a language.
+The grammars in grammar/ are turned into parsers by peg-hs; those in
+grammar/data/, and those that a project adds, are run by its interpreter
+(root ADR 0873).
 -}
 module Golem.Highlight
-  ( Language (..),
+  ( Bundled (..),
+    Language (..),
+    Languages,
+    builtIn,
+    addGrammar,
+    GrammarError (..),
+    GrammarProblem (..),
     Token (..),
     TokenKind (..),
     languageOf,
+    bundledNames,
     languageNames,
+    Unread (..),
     tokenize,
     tokenKinds,
     kindName,
   )
 where
 
+import Control.DeepSeq (NFData (..))
+import Control.Monad (void)
+import Data.Bifunctor (first)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Highlight.Data
 import Golem.Highlight.Grammar.C qualified as C
 import Golem.Highlight.Grammar.CSharp qualified as CSharp
 import Golem.Highlight.Grammar.Cpp qualified as Cpp
 import Golem.Highlight.Grammar.Css qualified as Css
+import Golem.Highlight.Grammar.DataIni qualified as DataIni
 import Golem.Highlight.Grammar.Diff qualified as Diff
 import Golem.Highlight.Grammar.Go qualified as Go
 import Golem.Highlight.Grammar.Haskell qualified as Haskell
@@ -44,10 +59,10 @@ import Golem.Highlight.Grammar.TypeScript qualified as TypeScript
 import Golem.Highlight.Grammar.Xml qualified as Xml
 import Golem.Highlight.Grammar.Yaml qualified as Yaml
 import Golem.Highlight.Token
-import Peg.Runtime (ParseError)
+import Peg.Runtime (ParseError (..), Pos (..))
 
 -- | The languages whose grammars golem has.
-data Language
+data Bundled
   = Haskell
   | Toml
   | Shell
@@ -74,17 +89,41 @@ data Language
   | Kotlin
   | Xml
   | Ruby
+  | Ini
   deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | A language golem has a grammar for, or one a project added.
+data Language
+  = Bundled !Bundled
+  | Added !Grammar
+  deriving stock (Eq, Show)
+
+-- | The languages of a book: those golem has, and those added, by their names in lower case.
+newtype Languages = Languages (Map Text Grammar)
+  deriving stock (Eq, Show)
+
+instance NFData Languages where
+  rnf (Languages added) = rnf (Map.map grammarSource added)
+
+-- | The languages golem has.
+builtIn :: Languages
+builtIn = Languages Map.empty
+
+{- | Adds the grammar of a text to the languages, for a name in any case of
+letters. A name golem has keeps the grammar of golem.
+-}
+addGrammar :: Text -> Text -> Languages -> Either [GrammarError] Languages
+addGrammar name source (Languages added) = (\grammar -> Languages (Map.insert (T.toLower name) grammar added)) <$> readGrammar source
 
 -- | Text of one kind; Nothing is text without a kind.
 data Token = Token !(Maybe TokenKind) !Text
   deriving stock (Eq, Show)
 
-{- | The names of a language, in lower case: the usual ones first, then every
+{- | The names of a language of golem, in lower case: the usual ones first, then every
 name that skylighting 0.15 took for it, its file name extensions among them.
 -}
-languageNames :: Language -> [Text]
-languageNames = \case
+bundledNames :: Bundled -> [Text]
+bundledNames = \case
   Haskell -> ["haskell", "hs", "chs", "hs-boot"]
   Toml -> ["toml", "cf", "cnf", "conf", "rc"]
   Shell -> ["sh", "bash", "zsh", "ebuild", "eclass", "exheres-0", "exlib"]
@@ -111,62 +150,92 @@ languageNames = \case
   Kotlin -> ["kotlin", "kt", "kts"]
   Xml -> ["xml", "svg", "brd", "dae", "daml", "docbook", "fb2", "kcfg", "page", "qrc", "rdf", "rss", "sch", "scxml", "ui", "wsdl", "xbel", "xsd", "xspf"]
   Ruby -> ["ruby", "rb", "gemspec", "rake", "rjs", "rxml"]
+  Ini -> ["ini"]
 
 -- | The language of a name, in any case of letters.
-languageOf :: Text -> Maybe Language
-languageOf name = Map.lookup (T.toLower name) byName
+languageOf :: Languages -> Text -> Maybe Language
+languageOf (Languages added) name = maybe (Added <$> Map.lookup key added) (Just . Bundled) (Map.lookup key byName)
+  where
+    key = T.toLower name
 
-byName :: Map Text Language
-byName = Map.fromList [(n, l) | l <- [minBound .. maxBound], n <- languageNames l]
+byName :: Map Text Bundled
+byName = Map.fromList [(n, l) | l <- [minBound .. maxBound], n <- bundledNames l]
 
-grammarOf :: Language -> Text -> Either ParseError Pieces
-grammarOf = \case
-  Haskell -> Haskell.parse
-  Toml -> Toml.parse
-  Shell -> Shell.parse
-  Rust -> Rust.parse
-  TypeScript -> TypeScript.parse
-  Json -> Json.parse
-  Lua -> Lua.parse
-  Tex -> Tex.parse
-  Markdown -> Markdown.parse
-  Yaml -> Yaml.parse
-  Diff -> Diff.parse
-  JavaScript -> JavaScript.parse
-  Html -> Html.parse
-  Css -> Css.parse
-  Sql -> Sql.parse
-  Python -> Python.parse
-  Java -> Java.parse
-  CSharp -> CSharp.parse
-  Cpp -> Cpp.parse
-  PowerShell -> PowerShell.parse
-  C -> C.parse
-  Php -> Php.parse
-  Go -> Go.parse
-  Kotlin -> Kotlin.parse
-  Xml -> Xml.parse
-  Ruby -> Ruby.parse
+-- | Every name of a language, in lower case and in the order of characters.
+languageNames :: Languages -> [Text]
+languageNames (Languages added) = Map.keys (Map.union (void byName) (void added))
+
+-- | How golem reads a language: a parser made of its grammar, or a grammar of data.
+data Reader = Parser (Text -> Either ParseError Pieces) | Data (Either [GrammarError] Grammar)
+
+-- | Read once, when its language is first used.
+ini :: Either [GrammarError] Grammar
+ini = readGrammar DataIni.sourceText
+
+{- | The pieces of a code, or how far its grammar read it. No grammar of golem
+fails (root ADR 0856 I2, root ADR 0873 I2).
+-}
+piecesOf :: Language -> Text -> Either Unread [Piece]
+piecesOf language code = case language of
+  Added grammar -> run grammar
+  Bundled bundled -> case readerOf bundled of
+    Parser parse -> first unread (pieces <$> parse code)
+    Data grammar -> either (const (Left (Unread 1 1))) run grammar
+  where
+    run grammar = first unread (runGrammar grammar code)
+    unread e = let p = parseErrorPos e in Unread (posLine p) (posColumn p)
+
+readerOf :: Bundled -> Reader
+readerOf = \case
+  Haskell -> Parser Haskell.parse
+  Toml -> Parser Toml.parse
+  Shell -> Parser Shell.parse
+  Rust -> Parser Rust.parse
+  TypeScript -> Parser TypeScript.parse
+  Json -> Parser Json.parse
+  Lua -> Parser Lua.parse
+  Tex -> Parser Tex.parse
+  Markdown -> Parser Markdown.parse
+  Yaml -> Parser Yaml.parse
+  Diff -> Parser Diff.parse
+  JavaScript -> Parser JavaScript.parse
+  Html -> Parser Html.parse
+  Css -> Parser Css.parse
+  Sql -> Parser Sql.parse
+  Python -> Parser Python.parse
+  Java -> Parser Java.parse
+  CSharp -> Parser CSharp.parse
+  Cpp -> Parser Cpp.parse
+  PowerShell -> Parser PowerShell.parse
+  C -> Parser C.parse
+  Php -> Parser Php.parse
+  Go -> Parser Go.parse
+  Kotlin -> Parser Kotlin.parse
+  Xml -> Parser Xml.parse
+  Ruby -> Parser Ruby.parse
+  Ini -> Data ini
+
+-- | The line and the column of a code, from 1, that its grammar did not get over.
+data Unread = Unread
+  { unreadLine :: !Int,
+    unreadColumn :: !Int
+  }
+  deriving stock (Eq, Show)
 
 {- | The tokens of each line of the code. The lines are those between the
 line feeds of the code, and the texts of a line joined are the line (I1).
-A comment or a string over several lines has its kind on each of them.
+A comment or a string over several lines has its kind on each of them. Left
+when the grammar does not read the code to its end.
 -}
-tokenize :: Language -> Text -> [[Token]]
-tokenize language code = linesOf (tokensOf language code)
-
-{- | The tokens of the code, those of the languages inside it in their place.
-The code of a language inside is shorter than the code around it, so this
-ends. No grammar fails (I2); if one did, the code would have no kinds.
--}
-tokensOf :: Language -> Text -> [Token]
-tokensOf language code = case grammarOf language code of
-  Left _ -> [Token Nothing code]
-  Right ps -> concatMap resolve (pieces ps)
+tokenize :: Languages -> Language -> Text -> Either Unread [[Token]]
+tokenize languages language code = linesOf . concatMap resolve <$> piecesOf language code
   where
+    {- the tokens of the languages inside in their place: the code of one is
+    shorter than the code around it, so this ends; one that is not read to
+    its end has no kinds -}
     resolve = \case
       Piece kind t -> [Token kind t]
-      Embedded name t -> maybe [Token Nothing t] (`tokensOf` t) (languageOf name)
+      Embedded name t -> either (const [Token Nothing t]) (concatMap resolve) (maybe (Right [Piece Nothing t]) (`piecesOf` t) (languageOf languages name))
 
 -- | The tokens cut at the line feeds, neighbours of the same kind joined.
 linesOf :: [Token] -> [[Token]]
@@ -175,7 +244,7 @@ linesOf = finish . foldl' step ([], [])
     finish (done, line) = reverse (close line : done)
     step acc (Token kind t) = case T.splitOn "\n" t of
       [] -> acc
-      first : rest -> foldl' (\(done, line) l -> (close line : done, [(kind, [l])])) (add kind first acc) rest
+      start : rest -> foldl' (\(done, line) l -> (close line : done, [(kind, [l])])) (add kind start acc) rest
     add kind t (done, line) = case line of
       (k, ts) : more | k == kind -> (done, (k, t : ts) : more)
       _ -> (done, (kind, [t]) : line)

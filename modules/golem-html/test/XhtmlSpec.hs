@@ -16,6 +16,7 @@ import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
+import Golem.Highlight (builtIn)
 import Golem.Html
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Notation (arabic, kanjiNotation)
@@ -88,7 +89,7 @@ cfg0 =
       hcBreakKinds = Set.empty,
       hcNoBreak = False,
       hcLists = Nothing,
-      hcCode = HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty,
+      hcCode = HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty builtIn,
       hcHeadingRules = Map.empty,
       hcHeadingBoxes = Map.empty,
       hcHeadingStyles = Map.empty,

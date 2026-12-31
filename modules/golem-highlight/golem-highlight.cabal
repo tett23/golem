@@ -19,10 +19,13 @@ library
   ghc-options:      -O0
   hs-source-dirs:   src
   exposed-modules:  Golem.Highlight
-  other-modules:    Golem.Highlight.Grammar.C
+  other-modules:    Golem.Highlight.Data
+                    Golem.Highlight.Grammar.C
                     Golem.Highlight.Grammar.CSharp
                     Golem.Highlight.Grammar.Cpp
                     Golem.Highlight.Grammar.Css
+                    Golem.Highlight.Grammar.DataIni
+                    Golem.Highlight.Grammar.DataKinds
                     Golem.Highlight.Grammar.Diff
                     Golem.Highlight.Grammar.Go
                     Golem.Highlight.Grammar.Haskell
@@ -49,15 +52,15 @@ library
   build-depends:
     , base          >=4.20 && <4.21
     , containers    >=0.6  && <0.8
+    , deepseq       >=1.5  && <1.6
+    , peg-grammar
     , peg-runtime
     , text          >=2.0  && <2.2
   default-language: GHC2021
 
-test-suite golem-highlight-test
-  import:           warnings
-  type:             exitcode-stdio-1.0
+-- the languages are shared between two suites, for the limit of their time (root ADR 0873)
+common tests
   hs-source-dirs:   test
-  main-is:          Main.hs
   -- the tests of the depth keep long lists alive: a large nursery takes most of the time of the garbage collector off, and the tests run side by side
   ghc-options:      -threaded "-with-rtsopts=-N -qg -A64m"
   other-modules:
@@ -69,11 +72,13 @@ test-suite golem-highlight-test
     GoSpec
     HaskellSpec
     HtmlSpec
+    IniSpec
     InvariantsSpec
     JavaScriptSpec
     JavaSpec
     JsonSpec
     KotlinSpec
+    Languages
     LuaSpec
     MarkdownSpec
     PhpSpec
@@ -98,3 +103,16 @@ test-suite golem-highlight-test
     , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021
+
+test-suite golem-highlight-test
+  import:           warnings, tests
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  other-modules:
+    DataSpec
+    NamesSpec
+
+test-suite golem-highlight-second-test
+  import:           warnings, tests
+  type:             exitcode-stdio-1.0
+  main-is:          SecondMain.hs

@@ -5,6 +5,7 @@ module Main (main) where
 import BookFiltersSpec (bookFiltersTests)
 import CallsSpec (callsTests)
 import CliSpec
+import CodeGrammarsSpec (codeGrammarTests)
 import DiagnosticSitesSpec
 import DiagnosticsSpec
 import ExceptionsSpec (exceptionsTests)
@@ -74,6 +75,7 @@ tests =
         testGroup "output and layout diagnostic codes (golem-driver ADR 0016)" outputDiagnosticTests,
         securityTests,
         settingTests,
+        codeGrammarTests,
         exceptionsTests
       ]
         <> newTests
