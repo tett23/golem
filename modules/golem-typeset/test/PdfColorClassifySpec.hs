@@ -159,7 +159,7 @@ tinted expected p = case recolor p of
   other -> assertFailure (show other)
 
 page :: ByteString -> P.ImportedPage
-page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0
+page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0 Nothing
 
 states :: ByteString -> [(T.Text, [(T.Text, P.ObjOf P.ObjNum)])] -> P.ImportedPage
 states content named = (page content) {P.ipResources = P.ODict [("ExtGState", P.ODict [(name, P.ODict fields) | (name, fields) <- named])]}

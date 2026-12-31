@@ -33,6 +33,7 @@ import OutputGoldenSpec
 import ReferenceTablesSpec (referenceTablesTests)
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
+import SeparatePlatesSpec (separatePlatesTests)
 import StyleTablesSpec
 import TableCaptionsSpec (tableCaptionsTests)
 import TableFilesSpec
@@ -86,7 +87,7 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, figurePlatesTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
+        <> [outputGoldenTests, figurePlatesTests, separatePlatesTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
              unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,

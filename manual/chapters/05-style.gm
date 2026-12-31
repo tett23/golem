@@ -1992,6 +1992,21 @@ fold-clearance = "5mm"
 値より細い線と、近すぎる加工版は、警告（G09121）になります。
 値を書いていない用途は、お知らせ（G09122）が足りない項目を示します。
 
+箔やニスのデータを、印刷用とは別のファイルで求める印刷所もあります。
+そのときは、[code: manifest.toml] に次のように書きます。
+
+```toml
+[targets.pdf]
+finishing-plates = "separate"
+```
+
+[code: golem build --target pdf] は、加工版を印刷用 PDF から除き、[code: novel.01-foil.pdf] のような加工版ごとの PDF を隣に書き出します。
+加工版の PDF は、その版を塗るページだけを墨一色で描いたもので、トンボの位置は印刷用 PDF と同じです。
+どの PDF がどの版の何ページめに当たるかは、一緒に書き出される [code: finishing-plates.json] で確かめられます。
+箔などの濃度は 100%（65535）だけを使います。
+途中の濃度を墨の濃淡で渡してよい印刷所なら、[code: finishing-plate-tints = "any"] も書きます。
+下の印刷を抜く加工版のように分けられない塗りがあると、エラー（G08163）になり、PDF は書き出されません。
+
 @label composition
 ## 行分割と和文組版
 

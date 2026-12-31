@@ -2736,6 +2736,8 @@ data Style = Style
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
     stPlates :: !(Map Text PrintPlate),
+    -- | the names of the plates as style.toml declares them, which number the PDFs of the plates of finishing (root ADR 0840)
+    stPlateOrder :: ![Text],
     stPrintPaints :: !(Map Text PrintPaint),
     -- | the master pages with what they take over from their parents (root ADR 0530, 'resolveMasters')
     stMasters :: !(Map Text MasterDef),
@@ -2838,6 +2840,7 @@ defaultStyle =
       stIntent = Nothing,
       stSwatches = Map.empty,
       stPlates = Map.empty,
+      stPlateOrder = [],
       stPrintPaints = Map.empty,
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
@@ -4659,6 +4662,7 @@ instance FromValue Style where
           stIntent = T.unpack <$> intent,
           stSwatches = Map.map fst swatches,
           stPlates = plates,
+          stPlateOrder = map plateName plateDeclarations,
           stPrintPaints = Map.mapMaybe snd swatches,
           stMasters = resolveMasters masters,
           stMasterDefs = masters,

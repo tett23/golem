@@ -1,6 +1,6 @@
 # ADR 0799: 完成した PDF のページを、組版を通さずに差し替える
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"golem pdf replace が拒む条件への、加工版を分けた印刷用 PDF の追加","by":["docs/adr/0840-write-finishing-plates-as-separate-pdfs.md"],"kind":"supplement"}]
 
 ## 文脈
 

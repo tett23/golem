@@ -1,7 +1,7 @@
 {-# LANGUAGE MultiWayIf #-}
 
 -- | Conversion of imported figures to one process colour (root ADR 0403), or to the plates of one swatch (root ADR 0837).
-module Golem.Typeset.PdfColor (recolorImportedPage, PlatedPage (..), plateImportedPage, maskCoverage) where
+module Golem.Typeset.PdfColor (recolorImportedPage, PlatedPage (..), plateImportedPage, repaintPlates, maskCoverage) where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData)
@@ -81,14 +81,15 @@ data Scan = Scan !Graphics ![Graphics] !RasterKind ![ByteString] !(Maybe Int)
 {- | What the operators of a converted figure paint with (root ADR 0837): the
 tint, its colour space as an object, and the names of the colour space and
 of the graphics state of overprint in the resources of a scope. A process
-colour has no names, as k and K need none.
+colour has no names, as k and K need none; the black of a plate has only
+that of the graphics state (root ADR 0840).
 -}
 data Painter = Painter
   { painterTint :: !FigureTint,
     painterSpace :: !(P.ObjOf P.ObjNum),
     -- | the objects of the colour space and the graphics state of plates
-    painterObjects :: !(Maybe (P.ObjNum, P.ObjNum)),
-    painterNames :: !(Maybe (ByteString, ByteString))
+    painterObjects :: !(Maybe (Maybe P.ObjNum, P.ObjNum)),
+    painterNames :: !(Maybe (Maybe ByteString, ByteString))
   }
 
 {- | Nothing means that actual painting uses multiple colours, or paints nothing.
@@ -106,8 +107,25 @@ data PlatedPage
   | OnPlates !P.ImportedPage
 
 plateImportedPage :: D.PrintInks -> P.ImportedPage -> Either Text PlatedPage
-plateImportedPage inks page = do
-  (unfit, converted) <- recolorPage (Plates inks) (tintRaster (Plates inks)) page
+plateImportedPage inks = platePage (Plates inks)
+
+{- | A figure that 'plateImportedPage' put on plates, put on fewer of them, or
+in the black that stands for one of them (root ADR 0840).
+-}
+repaintPlates :: P.Swatch -> P.ImportedPage -> Either Text P.ImportedPage
+repaintPlates swatch page = do
+  tint <- case swatch of
+    P.PrintSwatch _ inks (P.Overprint stroke fill mode) -> Right (Plates (D.PrintInks [(name, alternate, amount) | (P.SpotInk name alternate, amount) <- inks] stroke fill mode))
+    P.BlackTint amount -> Right (PlateBlack amount)
+    P.Swatch {} -> Left "版の無い色には分けられません"
+  platePage tint page >>= \case
+    OnPlates plated -> Right plated
+    PlatesUnfit why -> Left why
+    PlatesUnused -> Right page
+
+platePage :: FigureTint -> P.ImportedPage -> Either Text PlatedPage
+platePage tint page = do
+  (unfit, converted) <- recolorPage tint (tintRaster tint) page
   Right $ case (unfit, converted) of
     (Just why, _) -> PlatesUnfit why
     (_, Nothing) -> PlatesUnused
@@ -128,7 +146,7 @@ recolorPage tint analyze page = do
   case kind of
     Multicolor -> Right (Nothing, Nothing)
     Unpainted -> Right (Nothing, Nothing)
-    _ | Plates _ <- tint, Just why <- unplated analyzed -> Right (Just why, Nothing)
+    _ | isPlated tint, Just why <- unplated analyzed -> Right (Just why, Nothing)
     _ -> do
       (painter, named) <- scopePainter swatch scope (P.ipResources page) analyzed
       let prefix = BC.unlines (overprintLines painter <> [paint painter (Gray 0) False, paint painter (Gray 0) True])
@@ -139,15 +157,22 @@ recolorPage tint analyze page = do
       let scopes = Map.union (fontScopes rendered) (Map.fromList [(clone, childScope) | ((_, childScope), clone) <- Map.toList (convertedForms rendered)])
       objects <- traverse (finalizeClone scopes finalized) (Map.toAscList (convertedObjects finalized))
       let result = prefix <> content
-          identity = P.sha256 (P.ipFile page <> BC.pack (either (\cmyk -> show (P.ipPage page, cmyk)) (\inks -> show (P.ipPage page, inks)) (case tint of Process cmyk -> Left cmyk; Plates inks -> Right inks)) <> P.sha256 result)
-      Right (Nothing, Just page {P.ipContent = result, P.ipResources = resources, P.ipObjects = P.ipObjects page <> objects, P.ipFile = identity, P.ipColors = [P.UseCmyk | Process _ <- [tint]], P.ipDecodedBytes = P.maxDecodedBytes - remainingBytes rendered})
+          identity = P.sha256 (P.ipFile page <> BC.pack (case tint of Process cmyk -> show (P.ipPage page, cmyk); Plates inks -> show (P.ipPage page, inks); PlateBlack amount -> show (P.ipPage page, amount)) <> P.sha256 result)
+      Right (Nothing, Just page {P.ipContent = result, P.ipResources = resources, P.ipObjects = P.ipObjects page <> objects, P.ipFile = identity, P.ipColors = [P.UseCmyk | tintColor tint == P.CsCmyk], P.ipDecodedBytes = P.maxDecodedBytes - remainingBytes rendered})
   where
     initial = initialGraphics
+
+-- | Whether a tint is of plates, whose figures have no transparency and none of their own overprint.
+isPlated :: FigureTint -> Bool
+isPlated = \case
+  Process _ -> False
+  _ -> True
 
 -- | The painter of a tint without the names of a scope, and the objects it needs, numbered down from the lowest number in use.
 newPainter :: FigureTint -> P.ObjNum -> (Painter, [(P.ObjNum, P.ObjOf P.ObjNum)])
 newPainter tint lowest = case tint of
   Process _ -> (Painter tint (P.OName "DeviceCMYK") Nothing Nothing, [])
+  PlateBlack _ -> let state = lowest - 1 in (Painter tint (P.OName "DeviceCMYK") (Just (Nothing, state)) Nothing, [(state, P.overprintState P.knockout)])
   Plates inks ->
     let spots = tintSpots inks
         separations = zip spots (map (lowest -) [3 ..])
@@ -157,7 +182,7 @@ newPainter tint lowest = case tint of
           [ink] -> [(space, P.separationSpace ink)]
           _ -> (space, P.deviceNSpace reference (P.ORef calculator) spots) : (calculator, P.tintCalculator spots) : [(number, P.separationSpace ink) | (ink, number) <- separations]
         overprint = P.Overprint (D.piOverprintStroke inks) (D.piOverprintFill inks) (D.piOverprintMode inks)
-     in (Painter tint (P.ORef space) (Just (space, state)) Nothing, (state, P.overprintState overprint) : spaceObjects)
+     in (Painter tint (P.ORef space) (Just (Just space, state)) Nothing, (state, P.overprintState overprint) : spaceObjects)
 
 -- | The painter with its names in a scope, which are bound there once.
 scopePainter :: Painter -> Scope -> P.ObjOf P.ObjNum -> Resources -> Either Text (Painter, Resources)
@@ -165,9 +190,9 @@ scopePainter painter scope resources state = case (painterObjects painter, Map.l
   (Nothing, _) -> Right (painter, state)
   (_, Just names) -> Right (painter {painterNames = Just names}, state)
   (Just (space, overprint), Nothing) -> do
-    (spaceName, spaced) <- bindCategory "ColorSpace" scope resources space state
+    (spaceName, spaced) <- maybe (Right (Nothing, state)) (\number -> first Just <$> bindCategory "ColorSpace" scope resources number state) space
     (stateName, bound) <- bindCategory "ExtGState" scope resources overprint spaced
-    let names = ("/" <> TE.encodeUtf8 spaceName, "/" <> TE.encodeUtf8 stateName)
+    let names = (("/" <>) . TE.encodeUtf8 <$> spaceName, "/" <> TE.encodeUtf8 stateName)
     Right (painter {painterNames = Just names}, bound {scopeNames = Map.insert scope names (scopeNames bound)})
 
 -- | The overprint of the swatch, which the overprint of the figure does not change.
@@ -225,7 +250,7 @@ data Resources = Resources
     -- The painter, for images classified from exact values (root ADR 0425).
     figurePainter :: !Painter,
     -- The names of the colour space and the graphics state of the plates in each scope.
-    scopeNames :: !(Map.Map Scope (ByteString, ByteString)),
+    scopeNames :: !(Map.Map Scope (Maybe ByteString, ByteString)),
     -- What plates cannot have, met in the scan (root ADR 0837).
     unplated :: !(Maybe Text),
     -- The mapped Matte of each converted image with one (root ADR 0425).
@@ -432,8 +457,8 @@ applyExtGState current selected state = do
   -- functions are not, and are not recolored per object.
   -- Plates cannot have them in a figure of one colour, which is judged after the scan (root ADR 0837).
   blended <- case painterTint (figurePainter state) of
-    Process _ -> Nothing <$ traverse (named "BM" ["Normal", "Compatible"]) (lookup "BM" selected)
-    Plates _ -> maybe (Right (blendMode current)) blend (lookup "BM" selected)
+    tint | not (isPlated tint) -> Nothing <$ traverse (named "BM" ["Normal", "Compatible"]) (lookup "BM" selected)
+    _ -> maybe (Right (blendMode current)) blend (lookup "BM" selected)
   masked <- maybe (Right (softMasked current)) (\value -> (`notElem` [P.OName "None", P.ONull]) <$> dereference Set.empty value state) (lookup "SMask" selected)
   mapM_ (\key -> traverse (named key ["Identity", "Default"]) (lookup key selected)) ["TR", "TR2"]
   -- OP sets both overprints unless op is in the same dictionary (root ADR 0425).
@@ -1618,7 +1643,7 @@ convertedImageMask _ image fields state
   -- on plates a stencil, as a soft mask is transparency (root ADR 0837)
   | Just _ <- lookup "Mask" fields,
     Just alpha <- P.imgAlpha image,
-    Plates _ <- painterTint (figurePainter state) = do
+    isPlated (painterTint (figurePainter state)) = do
       fresh <- freshObject state
       let (width, height) = (P.imgWidth image, P.imgHeight image)
           rowBytes = (width + 7) `div` 8
@@ -1960,8 +1985,8 @@ mergeKind _ _ = Multicolor
 
 paint :: Painter -> Color -> Bool -> ByteString
 paint painter source isStroke = case painterNames painter of
-  Just (space, _) -> BC.unwords ([space, if isStroke then "CS" else "cs"] <> values <> [if isStroke then "SCN" else "scn"])
-  Nothing -> BC.unwords (values <> [if isStroke then "K" else "k"])
+  Just (Just space, _) -> BC.unwords ([space, if isStroke then "CS" else "cs"] <> values <> [if isStroke then "SCN" else "scn"])
+  _ -> BC.unwords (values <> [if isStroke then "K" else "k"])
   where
     values = map (TE.encodeUtf8 . P.showRationalDigits 8) (inkValues painter source)
 
@@ -2168,7 +2193,7 @@ convertPattern swatch active scope resources colour state = do
         new <- freshObject materialized
         states <- case (painterTint swatch, lookup "ExtGState" fields) of
           -- the overprint is that of the swatch
-          (Plates _, Just value) -> (\entries -> [("ExtGState", P.ODict [(name', v) | (name', v) <- entries, name' `notElem` ["OP", "op", "OPM"]])]) <$> dictionary value found
+          (tint, Just value) | isPlated tint -> (\entries -> [("ExtGState", P.ODict [(name', v) | (name', v) <- entries, name' `notElem` ["OP", "op", "OPM"]])]) <$> dictionary value found
           (_, value) -> Right [("ExtGState", v) | Just v <- [value]]
         let dictionaryOut = P.ODict ([(name', v) | (name', v) <- fields, name' `notElem` ("Shading" : map fst states)] <> states <> [("Shading", object)])
             cached = maybe id (\k -> Map.insert (k, scope) new) key
@@ -2340,7 +2365,7 @@ convertShading painter shading =
     inks = tintInks (painterTint painter) 0
     tintMaps alpha beta = case painterTint painter of
       Process swatch -> Color.shadingTintMap swatch alpha beta
-      Plates _ -> [(negate (s * alpha), s * (1 - beta)) | s <- inks]
+      _ -> [(negate (s * alpha), s * (1 - beta)) | s <- inks]
     apply = Color.affine
     grayMaps = case shadingGray shading of
       Just (S.Gray output alpha beta) | allGray shading -> Just (output, tintMaps alpha beta)

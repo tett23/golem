@@ -277,6 +277,7 @@ golem pdf replace book.pdf \
 
 特色や加工版を使う本では、PDF と一緒に書き出された [code: plates.json] も渡します。
 新しい PDF に合わせた [code: plates.json] が [code: out.pdf] の隣にできるので、元の [code: plates.json] とは別のディレクトリに出力します。
+加工版を別の PDF に分けて書き出した本では、加工版の PDF と合わなくなるので差し替えられません（G08164 になります）。
 
 ```sh
 mkdir submit

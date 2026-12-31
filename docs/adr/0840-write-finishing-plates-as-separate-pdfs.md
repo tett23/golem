@@ -1,6 +1,6 @@
 # ADR 0840: 加工版を別の PDF に書き出す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

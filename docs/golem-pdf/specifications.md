@@ -308,6 +308,14 @@ BleedBox の辺も同じ丸めで書くので、sp で BleedBox に接するだ�
 `foldCollides` は、折りの線がトンボの線に重なるかを判定する。
 センタートンボの、縁に直角の線との重なりは数えない。
 
+加工版を分ける PDF は、一つの `Document` から `Golem.Pdf.Split` が作る（[root ADR 0840](../adr/0840-write-finishing-plates-as-separate-pdfs.md)）。
+`withoutPlates` は加工版の塗りを除いた `Document` を、`onePlate` は一つの版を DeviceCMYK の墨で塗る `Document` を返す。
+どちらも、行列、切り抜き、パスを元のまま残し、残す塗りの順を変えない。
+除いた色の後に続くプロセスカラーが元と同じオーバープリントで塗られるように、`withoutPlates` は除く色のグラフィックス状態だけを残す。
+`onePlate` は、`RegistrationRules` を、同じ丸めで辺を書く `EdgeRules` と墨 100% に替え、注釈、しおり、ページラベル、構造の木を外す。
+版に塗り替えた PDF の図版は、塗り替える前のページ（`ipBeforePlates`）から、残る版か墨で塗り替え直す。
+分けられない塗りの検査は、呼ぶ側が `Golem.Preflight.splitFaults` で先に済ませる。
+
 グリフの符号（`Tj` の `<...>` と `ToUnicode` の CMap の `beginbfchar` の左の値）は、大文字の 16 進 4 桁で書く。
 xref の表の各行のオフセットは、0 で左から埋めた 10 桁の 10 進で書く。
 どちらも `Text.Printf` を使わず、`Golem.Pdf.Number` の `hex4` と `decimal10` が `Builder` で直接に書く。

@@ -174,7 +174,7 @@ figureColorTests =
         result <- guardColorConversion forceRasterAnalysis (Right (RasterAnalysis (SolidRgb (error "deferred tone", 0, 0)) Nothing))
         assertBool "synchronous classification failure returned" (isLeft result),
       testCase "root ADR 0403 I2: PDF conversion boundary forces deferred resource streams" $ do
-        let page = P.ImportedPage "hash" 1 (0, 0, 1, 1) 0 (1, 1) (ODict []) Nothing "content" [(1, ODict [("nested", OArr [OStream [] (error "deferred stream")])])] [] 0
+        let page = P.ImportedPage "hash" 1 (0, 0, 1, 1) 0 (1, 1) (ODict []) Nothing "content" [(1, ODict [("nested", OArr [OStream [] (error "deferred stream")])])] [] 0 Nothing
         result <- guardColorConversion (maybe () forceImportedPage) (Right (Just page))
         assertBool "synchronous PDF stream failure returned" (isLeft result),
       testCase "root ADR 0403 I2: cancellation is rethrown by the codec boundary" $ do

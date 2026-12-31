@@ -110,7 +110,7 @@ convertedImages :: P.ImportedPage -> [([(T.Text, P.ObjOf P.ObjNum)], ByteString)
 convertedImages p = [(fields, bytes) | (key, P.OStream fields bytes) <- P.ipObjects p, key < 0, lookup "Subtype" fields == Just (P.OName "Image")]
 
 page :: ByteString -> P.ImportedPage
-page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0
+page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0 Nothing
 
 withImage :: ByteString -> [(T.Text, P.ObjOf P.ObjNum)] -> ByteString -> P.ImportedPage
 withImage content fields bytes = (page content) {P.ipResources = P.ODict [("XObject", P.ODict [("Im", P.ORef 1)])], P.ipObjects = [(1, P.OStream fields bytes)]}

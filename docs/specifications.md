@@ -6859,6 +6859,73 @@ PDF の規格では、`overprint-mode = 1` の働きがシェーディングに�
 JSON に空白と末尾改行は加えない。
 特色と加工版の分版には、同じハッシュの PDF とこの JSON を Shem に渡す。
 
+#### 加工版を別の PDF に書く
+
+`manifest.toml` の `[targets.pdf]` の `finishing-plates` を `"separate"` にすると、`golem build --target pdf` は、加工版を印刷用 PDF から除き、加工版ごとの PDF に書く（[root ADR 0840](adr/0840-write-finishing-plates-as-separate-pdfs.md)）。
+加工版とは、`role` が `spot` でも `white` でもない版である。
+
+```toml
+[targets.pdf]
+finishing-plates = "separate"
+```
+
+| キー | 値 | 意味 |
+| --- | --- | --- |
+| `finishing-plates` | `"in-pdf"`（既定） | 加工版を、印刷用 PDF の中の特色として書く |
+| `finishing-plates` | `"separate"` | 加工版ごとの PDF に分ける |
+| `finishing-plate-tints` | `"solid"`（既定） | 分ける版の濃度を 0 と 65535 に限る |
+| `finishing-plate-tints` | `"any"` | 途中の濃度も許し、墨の濃度として書く |
+
+ほかの値と文字列でない値は G03137 とする。
+`finishing-plates` が `"separate"` でないのに `finishing-plate-tints` を書けば、G03344 とする。
+加工版を宣言していない本では、`"separate"` の出力は `"in-pdf"` と変わらない。
+この設定は、`[pdf-outputs]` の名前付きの PDF、画面用 PDF、ゲラ、シートのプレビュー、`golem cover` の PDF には当てはめない。
+
+加工版の PDF は、`build/pdf` に、`<本の PDF の名前>.<番号>-<用途>.pdf`（`novel.01-foil.pdf` など）の名前で書く。
+番号は、`style.toml` に宣言した加工版に、書いた順で 01 から付ける。
+0 でない濃度で塗るページの無い加工版は、ファイルを書かず、番号は欠番とし、G08162 で知らせる。
+
+加工版の PDF には、その版を 0 でない濃度で塗るページだけを、元の順で入れる。
+
+- 塗りは、位置、形、順を変えずに、濃度 t を DeviceCMYK の墨だけの濃度 t で描く。濃度 0 の塗りも、前の塗りを消すので描く。
+- トンボと折りトンボは、同じ位置に、`Separation All` でなく墨 100% で描く。
+- `MediaBox`、`BleedBox`、`TrimBox`、出力インテントは、印刷用 PDF の同じページと同じにする。
+- 注釈、しおり、ページラベルと、PDF/A と PDF/UA の宣言は持たない。
+
+印刷用 PDF には、加工版の塗りも色空間も残さない。
+加工版とほかの色材を持つ `DeviceN` は、残った色材だけの `DeviceN`、一つなら `Separation` で書き、`Cyan` などのプロセスの成分は濃度 0 も残す。
+指定した一色で描き直した図版も、残った版と墨で描き直す。
+
+次のどれかに当たれば、版と理由ごとに一つ、版の名前の順に G08163 のエラーを出し、印刷用 PDF も加工版の PDF も書かない。
+`preflight.toml` の重大度にはよらない。
+
+- 加工版を、オーバープリントを切って塗る。加工版の色材だけの塗りは、濃度 0 でも下の印刷を抜くので含む。
+- 加工版を、透明にして塗る。
+- 加工版の塗りの後に、範囲の重なる印刷内容を塗る（「[加工版の検査](#加工版の検査)」の G09120 と同じ判定）。
+- 加工版を、ほかの色材と一つのシェーディングか画像に持つ。
+- `finishing-plate-tints` が `"solid"` で、濃度が 0 でも 65535 でもない塗りがある。シェーディングと画像では、濃度の一部でも当たれば含む。
+- `role` が `height` の版を塗る。墨の濃度では高さを伝えられない。
+
+印刷用 PDF の隣の `finishing-plates.json` は、`version`、`printPdfSha256`、`plates` の順を持つ。
+
+```json
+{"version":1,"printPdfSha256":"…","plates":[{"name":"Foil Gold","role":"foil","material":null,"file":"novel.01-foil.pdf","sha256":"…","pages":[1,3]}]}
+```
+
+- `plates` には、塗らない版も含めて、宣言した加工版を載せる。順、ハッシュ、空白の規則は `plates.json` と同じである。
+- `material` は、いつも `null` である。
+- `pages` は、加工版の PDF の各ページに当たる、印刷用 PDF のページの番号（1 から）である。
+- 塗らない版は、`file` と `sha256` を `null`、`pages` を空にする。
+
+`plates.json` には、印刷用 PDF に残った版だけを書き、残った版が無ければ書かない。
+
+`build/pdf` のファイルは、前のビルドの分をまとめて取り除いてから、隣の一時フォルダにすべてを書き終えて移す。
+途中で失敗すれば、`build/pdf` には前の分も新しい分も残らない。
+`--force-print` を付けたビルドは、`build/pdf-forced` に同じように書く。
+
+`golem preflight` は、版の検査（G09117 から G09122）を分ける前の塗りに当て、PDF/X-4 と色の検査（G09014、G09020、G09021 など）を書き出すそれぞれの PDF に当てる。
+分けた版は印刷用 PDF に残らないので、`[spot-colors]` の `allowed` に書かなくてよい。
+
 ## フォント
 
 フォントはプロジェクトの中のファイルだけから読み込み、システムにインストールされたフォントは探さない。
@@ -16640,7 +16707,7 @@ G07107 と G07120 には、ルビの親文字の中に注を書いた本では�
 
 PDF は `build/pdf-forced/` に、`build/pdf/` に書くときと同じファイル名で書く。
 通すエラーが無かったときは、PDF のバイト列も `build/pdf/` に書くものと等しい。
-`pages.json` と、`[plates]` のある本の `plates.json`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
+`pages.json` と、`[[plate]]` のある本の `plates.json`、加工版を分けた本の加工版の PDF と `finishing-plates.json`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
 `build/pdf/` は、成功でも失敗でも変えない。
 `build/pdf-forced/` はビルドの始めに片付けるので、失敗した後に前の強制出力は残らない。
 
@@ -16719,6 +16786,7 @@ Golem は Shem を呼ばないので、通した PDF が刷れるとは言わな
 ```
 
 フォルダーの名前は、出力ごとに増える四桁以上の番号とプロファイルである。
+加工版の PDF も隣のファイルとして残し、`kept.json` の `pdf` には本の PDF を書く。
 PDF と隣のファイルの名前は `build` の中と同じなので、`plates.json` のある控えは、そのまま `shem rip` に渡せる。
 `.gitignore` は、無いときだけ Golem が書く。
 
@@ -17526,6 +17594,7 @@ PDF の全体を書き直すので、元の PDF のオブジェクトストリ�
 | ページの番号 | 元の PDF と差し替え用の PDF にあること | G08154 で拒む |
 | PDF/A と PDF/UA | 元の PDF の XMP が宣言していないこと | G08155 で拒む |
 | `plates.json` | `pdfSha256` が元の PDF の SHA-256 と等しいこと | 違うか、特色があるのに `--plates` が無ければ G08156 で拒む |
+| 分けた加工版 | 元の PDF と差し替え用の PDF のそれぞれで、同じフォルダーの `finishing-plates.json` の `printPdfSha256` が、その PDF の SHA-256 と違うこと（[root ADR 0840](adr/0840-write-finishing-plates-as-separate-pdfs.md)） | 等しければ G08164 で拒む |
 
 `All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` は特色に数えない。
 `DeviceN` は、元の PDF に同じものがあるか、`Colorants` に書いた特色がどれも元の PDF のものと等しいときに使える。

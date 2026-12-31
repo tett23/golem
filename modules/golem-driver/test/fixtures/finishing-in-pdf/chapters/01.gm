@@ -1,0 +1,13 @@
+# 章
+
+[color navy: 紺の文字]と[color leaf: 葉]と[color foil: 箔の文字]と[color mix: 混ぜた文字]。
+
+@style edge
+@path d="M 20 40 L 60 40 L 60 70" unit=mm
+
+@style rule
+@path d="M 10 80 C 20 90 30 70 60 80" unit=mm
+
+@page-break
+
+二つめのページの[color foil: 箔]。

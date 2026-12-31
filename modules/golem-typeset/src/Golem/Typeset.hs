@@ -67,6 +67,8 @@ module Golem.Typeset
     fitFigure,
     renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
+    PlatePdf (..),
+    finishingPlatesOf,
     preparePdfOutputsTimed,
     PdfFontUse (..),
     RenderedPdf,

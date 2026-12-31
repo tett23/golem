@@ -130,6 +130,10 @@ data PaintArea = PaintArea
     parColorants :: Maybe [Text],
     -- | those with an amount that is not 0
     parInked :: [Text],
+    -- | those with an amount between none and all of it, somewhere in the paint (root ADR 0840)
+    parPartial :: [Text],
+    -- | an image or a shading, whose colour is not one of the operators (root ADR 0840)
+    parSampled :: Bool,
     -- | the overprint of its operator: @OP@ for a stroke, else @op@
     parOverprint :: Bool,
     -- | an opacity below 1, a soft mask or a blend mode other than Normal
@@ -140,7 +144,11 @@ data PaintArea = PaintArea
   deriving stock (Eq, Show)
 
 -- | What the reading of the content streams finds, in the order painted.
-data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency | EvPlates ![Text] | EvArea !PaintArea
+data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency | EvPlates ![(Text, Amount)] | EvArea !PaintArea
+
+-- | How much of a plate a paint has, when it has some: all of it everywhere it has any, or a part.
+data Amount = Whole | Part
+  deriving stock (Eq, Show)
 
 -- ------------------------------------------------------------------ objects
 
@@ -313,7 +321,7 @@ the pages and the Form XObjects they call. What cannot be read counts as
 painted.
 -}
 paintedPlates :: PdfObjects -> Set Text
-paintedPlates pdf = Set.fromList (concat [names | EvPlates names <- eventsOf pdf])
+paintedPlates pdf = Set.fromList [name | EvPlates plates <- eventsOf pdf, (name, _) <- plates]
 
 {- | Every paint of the pages with its place, in the order painted (root ADR
 0838): the fills, the strokes, the texts, the shadings and the images, of
@@ -361,7 +369,7 @@ eventsIn placing pdf =
               Just name <- nameOperand (TE.encodeUtf8 n),
               Just pattern' <- look os "Pattern" res >>= look os name ->
                 patternPlates gs pattern'
-          _ -> inksOf space (map (T.any (`elem` ['1' .. '9'])) components)
+          _ -> inksOf space (map (\c -> if T.any (`elem` ['1' .. '9']) c then Just (if numeral (TE.encodeUtf8 c) == Just 1 then Whole else Part) else Nothing) components)
         patternPlates gs pattern' = case look os "PatternType" pattern' of
           Just (OInt 2) -> maybe [] shadingPlates (look os "Shading" pattern')
           _
@@ -372,7 +380,7 @@ eventsIn placing pdf =
             | otherwise -> []
         shadingPlates shading = case look os "ColorSpace" shading of
           Nothing -> []
-          Just space -> let (sp, initial) = spaceOf os res space in inksOf sp (fromMaybe (map (const True) initial) (look os "Function" shading >>= functionInks os))
+          Just space -> let (sp, initial) = spaceOf os res space in inksOf sp (fromMaybe (map (const (Just Part)) initial) (look os "Function" shading >>= functionInks os))
         imagePlates x = case look os "ColorSpace" x of
           Nothing -> []
           Just space -> case space of
@@ -430,13 +438,13 @@ eventsIn placing pdf =
                       | m `elem` [2, 6] -> [fillArea (colourOf gs (gsFill gs)) inside, strokeArea (colourOf gs (gsStroke gs)) outline]
                     _ -> []
                in (areas, after {plCanvas = shownOn})
-          | op == "sh", Just n <- named, Just shading <- look os "Shading" res >>= look os n = ([fillArea (shadingColour shading) (wholeClip here)], place)
+          | op == "sh", Just n <- named, Just shading <- look os "Shading" res >>= look os n = ([(fillArea (shadingColour shading) (wholeClip here)) {parSampled = True}], place)
           | op == "gs", Just n <- named, Just state <- look os "ExtGState" res >>= look os n = ([], stated state place)
           | op == "Do",
             Just n <- named,
             Just x <- look os "XObject" res >>= look os n,
             look os "Subtype" x == Just (OName "Image") =
-              ([(fillArea (if look os "ImageMask" x == Just (OBool True) then colourOf gs (gsFill gs) else (colorantsOf (imageSpace x), imagePlates x)) (unitSquare here)) {parTransparent = faint plFillAlpha || isJust (look os "SMask" x)}], place)
+              ([(fillArea (if look os "ImageMask" x == Just (OBool True) then colourOf gs (gsFill gs) else (colorantsOf (imageSpace x), imagePlates x)) (unitSquare here)) {parTransparent = faint plFillAlpha || isJust (look os "SMask" x), parSampled = look os "ImageMask" x /= Just (OBool True)}], place)
           | op == "BI",
             [inline] <- args =
               let mask = maybe False ((== Just (OBool True)) . lookup "ImageMask" . fst) (inlineImageParts inline)
@@ -449,11 +457,13 @@ eventsIn placing pdf =
             -- s, b and b* close the path first
             shape = if op `elem` ["s", "b", "b*"] then setState "h" [] here else here
             path = map ($ shape)
-            filling rule canvas = area plFillOverprint plFillAlpha (colourOf gs (gsFill gs)) (painted (Filling rule) canvas)
-            stroking canvas = area plStrokeOverprint plStrokeAlpha (colourOf gs (gsStroke gs)) (painted Stroking canvas)
+            filling rule canvas = area plFillOverprint plFillAlpha (colourOf gs (gsFill gs)) (painted (Filling rule) canvas) `sampledBy` gsFill gs
+            stroking canvas = area plStrokeOverprint plStrokeAlpha (colourOf gs (gsStroke gs)) (painted Stroking canvas) `sampledBy` gsStroke gs
+            sampledBy a (space, _) = a {parSampled = isPattern space && isJust (parColorants a)}
+            isPattern = \case PsPattern -> True; _ -> False
             fillArea = area plFillOverprint plFillAlpha
             strokeArea = area plStrokeOverprint plStrokeAlpha
-            area overprint alpha (colorants, inkedPlates) = PaintArea page colorants inkedPlates (overprint place) (faint alpha)
+            area overprint alpha (colorants, inkedPlates) = PaintArea page colorants (map fst inkedPlates) [plate | (plate, Part) <- inkedPlates] False (overprint place) (faint alpha)
             faint alpha = alpha place < 1 || plSoftMask place || plBlended place || plInTransparent place
         -- the colorants of a colour and those with ink
         colourOf gs (space, components) = (colorants, colourPlates gs space components)
@@ -620,15 +630,15 @@ typeFaceOf os font = case look os "DescendantFonts" font of
           (own, rest) | length own == n -> own : chunks rest
           _ -> []
 
--- | The colorants of a colour space of plates whose components have ink.
-inksOf :: PaintSpace -> [Bool] -> [Text]
+-- | The colorants of a colour space of plates whose components have ink, with how much.
+inksOf :: PaintSpace -> [Maybe Amount] -> [(Text, Amount)]
 inksOf space inks = case space of
-  PsSeparation name -> [name | or inks]
-  PsDeviceN names -> [name | (name, True) <- zip names inks]
+  PsSeparation name -> take 1 [(name, amount) | Just amount <- inks]
+  PsDeviceN names -> [(name, amount) | (name, Just amount) <- zip names inks]
   _ -> []
 
--- | Which components of a shading function have ink; nothing for a function that is not read.
-functionInks :: Objs -> Obj -> Maybe [Bool]
+-- | How much ink the components of a shading function have; nothing for a function that is not read.
+functionInks :: Objs -> Obj -> Maybe [Maybe Amount]
 functionInks os = go (0 :: Int)
   where
     go depth function
@@ -636,27 +646,34 @@ functionInks os = go (0 :: Int)
       | otherwise = case deref os function of
           OArr fs -> concat <$> mapM (go (depth + 1)) fs
           o -> case look os "FunctionType" o of
-            Just (OInt 2) -> Just (zipWith (||) (ends [False] "C0" o) (ends [True] "C1" o))
+            Just (OInt 2) -> Just (zipWith both (ends [Nothing] "C0" o) (ends [Just Whole] "C1" o))
             Just (OInt 3) | Just (OArr fs) <- look os "Functions" o -> mapM (go (depth + 1)) fs >>= union
             _ -> Nothing
     ends absent key o = case look os key o of
       Just (OArr values) -> map (inked . deref os) values
       _ -> absent
     inked = \case
-      OInt v -> v /= 0
-      OReal t -> T.any (`elem` ['1' .. '9']) t
-      _ -> True
+      OInt v -> if v == 0 then Nothing else Just (if v == 1 then Whole else Part)
+      OReal t | T.all (`notElem` ['1' .. '9']) t -> Nothing
+      OReal t | numeral (TE.encodeUtf8 t) == Just 1 -> Just Whole
+      _ -> Just Part
+    -- from one to the other a shading paints all there is between
+    both a b = if a == b then a else Just Part
     union = \case
       [] -> Nothing
-      first : rest -> Just (foldl' (zipWith (||)) first rest)
+      first : rest -> Just (foldl' (zipWith both) first rest)
 
--- | Which channels of samples of 8 or 16 bits are not all 0; every one when the samples are not read.
-samplesInks :: Int -> Int -> Maybe ByteString -> [Bool]
+-- | How much ink the channels of samples of 8 or 16 bits have; a part in every one when the samples are not read.
+samplesInks :: Int -> Int -> Maybe ByteString -> [Maybe Amount]
 samplesInks channels bits samples = case samples of
-  Just bytes | channels > 0, bits `elem` [8, 16] -> [not (BS.null (BS.dropWhile (== 0) (channel bytes i))) | i <- [0 .. channels - 1]]
-  _ -> replicate channels True
+  Just bytes | channels > 0, bits `elem` [8, 16] -> [amountOf (channel bytes i) | i <- [0 .. channels - 1]]
+  _ -> replicate channels (Just Part)
   where
     width = bits `div` 8
+    amountOf samples'
+      | BS.all (== 0) samples' = Nothing
+      | BS.all (`elem` [0, 255]) samples', width == 1 || and [BS.index samples' k == BS.index samples' (k + 1) | k <- [0, 2 .. BS.length samples' - 2]] = Just Whole
+      | otherwise = Just Part
     channel bytes i
       | channels == 1 = bytes
       | otherwise = fst (BS.unfoldrN (BS.length bytes `div` channels) (\k -> let (at, byte) = k `divMod` width in (,k + 1) <$> bytes BS.!? ((at * channels + i) * width + byte)) 0)

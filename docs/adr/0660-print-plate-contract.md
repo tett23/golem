@@ -1,6 +1,6 @@
 # ADR 0660: 印刷用 PDF の色材と加工指示を対応付ける
 
-Status: accepted
+Status: superseded [{"part":"I1 のうち、宣言の順によらないことの、加工版の PDF のファイル名と finishing-plates.json の file への当てはめ","by":["docs/adr/0840-write-finishing-plates-as-separate-pdfs.md"],"kind":"replace"}]
 
 ## 文脈
 

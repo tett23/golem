@@ -1,0 +1,10 @@
+chapters = ["chapters/01.gm"]
+
+[metadata]
+id = "novel"
+title = "本"
+
+language = "ja"
+date = 2026-12-30
+
+[targets.pdf]

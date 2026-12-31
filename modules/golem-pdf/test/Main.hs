@@ -40,6 +40,7 @@ import PaintSpec qualified
 import RegistrationReader (PtRect (..), checkRegistration, pdfRegistration)
 import ReplaceSpec qualified
 import SecuritySpec qualified
+import SplitSpec qualified
 import StructureReader (pdfStructureText)
 import System.Directory (findExecutable)
 import System.Exit (ExitCode (..))
@@ -1292,6 +1293,7 @@ tests tinyJpeg =
       FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,
       PaintAreaSpec.tests,
+      SplitSpec.tests,
       PaintSpec.tests,
       ReplaceSpec.tests,
       testGroup "exact widths and vertical metrics (golem-pdf ADR 0019)" (metricTests tinyJpeg),
