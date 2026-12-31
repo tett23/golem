@@ -719,7 +719,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
                         Just text -> do
                           res <- liftIO (ideDocumentSymbols (Map.singleton p text) p)
                           pure $ case res of
-                            Right ds -> map (emetSymbol enc (S.mkLineIndex text)) ds
+                            Right ds -> map (emetSymbol enc (S.mkLineIndex text)) (filter (F.writtenIn text) ds)
                             Left _ -> []
                   | otherwise -> pure $ fromMaybe [] $ do
                       ws <- mws
@@ -1452,7 +1452,8 @@ emetSymbol enc li o =
         23 -> SymbolKind_Struct
         22 -> SymbolKind_EnumMember
         8 -> SymbolKind_Field
-        26 -> SymbolKind_TypeParameter
+        -- an alias of a type; emet gives an instance the same kind
+        5 | not ("instance " `T.isPrefixOf` eidsName o) -> SymbolKind_TypeParameter
         2 -> SymbolKind_Module
         _ -> SymbolKind_Variable
    in DocumentSymbol (eidsName o) (eidsDetail o) kind Nothing Nothing (range (eidsRange o)) (range (eidsSelectionRange o)) (Just (map (emetSymbol enc li) (eidsChildren o)))

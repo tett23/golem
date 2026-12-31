@@ -468,7 +468,10 @@ tokenTests :: TestTree
 tokenTests =
   testGroup
     "semantic tokens of a .emet (docs/adr/0170)"
-    [ testCase "columns after Japanese text in the negotiated unit" $ do
+    [ testCase "root ADR 0170: the names of declarations have the modifier declaration" $ do
+        toks <- emetSemanticTokens Utf8 "f :: Nat\nf = g\n"
+        [(l, c, m) | L.SemanticTokenAbsolute l c _ _ m <- toks, c == 0 || l == 1] @?= [(0, 0, [L.SemanticTokenModifiers_Declaration]), (1, 0, [L.SemanticTokenModifiers_Declaration]), (1, 2, []), (1, 4, [])],
+      testCase "columns after Japanese text in the negotiated unit" $ do
         let src = "f :: String\nf = \"あ😀\" ++ g\n"
             toks enc = do
               allToks <- emetSemanticTokens enc src
@@ -569,12 +572,12 @@ withTypes act = withSystemTempDirectory "golem-type-definition" $ \tmp -> do
 -- | A client session against the server over pipes, in the project of the functions.
 sessionTests :: TestTree
 sessionTests =
-  testCase "a session: semantic tokens, symbols, hover and renaming of a .emet" $
+  testCase "root ADR 0170: a session: semantic tokens, symbols, hover and renaming of a .emet" $
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
       void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
-      (tokens, names, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
+      (tokens, names, kinds, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
         doc <- LT.openDoc "fn/book.emet" "emet"
         rsp <- LT.request M.SMethod_TextDocumentSemanticTokensFull (L.SemanticTokensParams Nothing Nothing doc)
         let tokens = case rsp of
@@ -592,14 +595,18 @@ sessionTests =
         let renamedFiles = case edit of
               M.TResponseMessage _ _ (Right (L.InL (L.WorkspaceEdit (Just changes) _ _))) -> [drop (length dir + 1) p | u <- Map.keys changes, Just p <- [L.uriToFilePath u]]
               _ -> []
+        alias <- LT.createDoc "fn/alias.emet" "emet" "type Price = Nat\ndata K = A | B\nf :: Price -> Nat\nf x = x"
+        kinds <- either (const []) (\ds -> [(n, d, k) | L.DocumentSymbol n d k _ _ _ _ _ <- ds]) <$> LT.getDocumentSymbols alias
         gm <- LT.openDoc "a.gm" "golem"
         items <- LT.getCompletions gm (L.Position 6 8)
         let details = [(n, d) | L.CompletionItem n _ _ _ _ d _ _ _ _ _ _ _ _ _ _ _ _ _ <- items]
         liftIO (pure ())
-        pure (tokens, names, hovered, sortOn id renamedFiles, details)
+        pure (tokens, names, kinds, hovered, sortOn id renamedFiles, details)
       hClose clientOut
       assertBool "tokens" (tokens > 10)
-      assertBool "symbols include taxIncluded and total" (all (`elem` names) ["taxIncluded", "rule", "total"])
+      -- the declarations that the file writes, and no import that Golem adds (root ADR 0170)
+      names @?= ["golem_host", "lib.emet", "taxIncluded", "rule", "total", "tidy", "pages"]
+      kinds @?= [("Price", Just "Nat", L.SymbolKind_TypeParameter), ("K", Nothing, L.SymbolKind_Enum), ("f", Just "Price -> Nat", L.SymbolKind_Function)]
       assertBool "completion includes total" (any ((== "total") . fst) details)
       assertBool "hover non-empty" (isJust hovered)
       renamedFiles @?= ["a.gm", "fn/book.emet"]

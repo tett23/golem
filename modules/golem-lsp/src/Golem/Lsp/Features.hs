@@ -54,6 +54,7 @@ module Golem.Lsp.Features
     semanticTokens,
     semanticTokensOf,
     emetSemanticTokens,
+    writtenIn,
   )
 where
 
@@ -75,6 +76,7 @@ import Golem.Emet.Embed
   ( EmbedDiagnostic (..),
     EmbedExportKind (..),
     EmbedIdeCompletion (..),
+    EmbedIdeDocSymbol (..),
     EmbedIdeHover (..),
     EmbedIdeLocation (..),
     EmbedIdePosition (..),
@@ -2788,10 +2790,11 @@ emetSemanticTokens enc text = do
   res <- ideSemanticTokens (Map.singleton "main.emet" text) "main.emet"
   pure $ case res of
     Left _ -> []
-    Right raw -> decodeDeltas raw 0 0
+    Right raw -> filter ((< fromIntegral (writtenLines text)) . tokenLine) (decodeDeltas raw 0 0)
   where
+    tokenLine (SemanticTokenAbsolute l _ _ _ _) = l
     li = mkLineIndex text
-    decodeDeltas (dl : dc : len : tyIdx : _mods : rest) prevL prevC =
+    decodeDeltas (dl : dc : len : tyIdx : mods : rest) prevL prevC =
       let line = prevL + dl
           char = if dl == 0 then prevC + dc else dc
           col = case enc of
@@ -2806,9 +2809,18 @@ emetSemanticTokens enc text = do
               _ -> len
           tok = do
             t <- emetTokenType tyIdx
-            pure (SemanticTokenAbsolute (fromIntegral line) (fromIntegral col) (fromIntegral tokLen) t [])
+            pure (SemanticTokenAbsolute (fromIntegral line) (fromIntegral col) (fromIntegral tokLen) t [SemanticTokenModifiers_Declaration | odd mods])
        in maybe id (:) tok (decodeDeltas rest line char)
     decodeDeltas _ _ _ = []
+
+{- | Whether a declaration is one of the text itself, and not of the imports of
+the Golem library that are added after its end (root ADR 0733 I2).
+-}
+writtenIn :: Text -> EmbedIdeDocSymbol -> Bool
+writtenIn text o = eipLine (eirStart (eidsRange o)) < writtenLines text
+
+writtenLines :: Text -> Int
+writtenLines = length . T.lines
 
 emetTokenType :: Int -> Maybe SemanticTokenTypes
 emetTokenType = \case

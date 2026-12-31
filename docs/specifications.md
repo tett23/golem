@@ -15332,8 +15332,8 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - 整形：`.emet` を `golem fmt` と同じ規則で整形する。
-- 色付け：`textDocument/semanticTokens/full` で `.emet` のトークンを返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
-- アウトライン：`textDocument/documentSymbol` で `.emet` の最上位の宣言の木を返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+- 色付け：`textDocument/semanticTokens/full` で `.emet` のトークンを返し、宣言の名前に修飾子 `declaration` を付ける（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+- アウトライン：`textDocument/documentSymbol` で `.emet` の最上位の宣言の木を返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。型の別名の種類は `TypeParameter` である。Golem がファイルの末尾に足す取り込みは、含めない。
 - 名前の変更：`textDocument/rename` で `.emet` の名前を変える（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - インレイヒント：`textDocument/inlayHint` で `tett23/emet` の型ヒントを中継し、種別を `Type`、ラベルと（ある場合のみ）ツールチップを返す（[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。開いている仮想ファイルの内容を優先して計算し、ネゴシエーションした位置の単位（UTF-8 または UTF-16）で範囲とヒントの列位置を変換する。末尾に注入した prelude 行の範囲外にあるヒントは除外し、非 `.emet` 文書、未登録の URI、および構文エラーなどの失敗時には空配列を返す。
 
