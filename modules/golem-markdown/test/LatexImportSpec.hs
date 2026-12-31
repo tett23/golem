@@ -264,6 +264,10 @@ latexImportTests fuzzing =
         let files = texFiles [("lab.sty", "\\newcommand{\\y}{乙}\n")]
         gmOf (importWith files (encodeUtf8 "前\\input{\\usepackage{lab}}後\n")) @?= "前[unconverted \"\\\\input{\\\\usepackage{lab}}\" source=\"main.tex:1:2\"]後\n"
         gmOf (importWith files (encodeUtf8 "\\newcommand{\\x}{甲\\usepackage{lab}}\n前\\x 後\\y\n")) @?= "前[unconverted \"\\\\x\" source=\"main.tex:2:2\"] 後[unconverted \"\\\\y\" source=\"main.tex:2:6\"]\n",
+      testCase "root ADR 0835: a comment in the parameters of a definition is none of them" $ do
+        gm "\\def\\x%{乙}\n  {甲}\\x、丙\n" @?= "甲、丙\n"
+        gm "\\def\\x#1% \n{甲#1}\\x{乙}\n" @?= "甲乙\n"
+        gmOf (importWith (texFiles [("a.tex", "\\def\\x%\\end{document}")]) "\\input{a} QQ\n") @?= "[unconverted \"\\\\def\" source=\"a.tex:1:1\"][unconverted \"\\\\x\" source=\"a.tex:1:5\"] QQ\n",
       testCase "root ADR 0835: an input file that is not UTF-8 is G10001 in that file" $ do
         let r = importWith (Map.fromList [("a.tex", LatexFile (BS.pack [0x61, 0xff]))]) "\\input{a}\n"
         (liSource r, codes r) @?= (Nothing, ["G10001"])
