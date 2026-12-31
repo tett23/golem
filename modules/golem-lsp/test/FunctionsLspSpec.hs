@@ -376,6 +376,23 @@ renameTests =
         withFunctions $ \_ ws -> do
           edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double" >>= either (assertFailure . show) pure
           assertBool "edits include fn/book.emet" ("fn/book.emet" `elem` map (locPath . fst) edits),
+      testCase "root ADR 0162: completion in a row of requirements gives the requirements, and only there" $
+        withTwoFiles $ \ws use _ -> do
+          let at w = map cmpLabel <$> completionsIO w "fn/use.emet" (offsetIn use "Nat -> Nat\nlocal" 7)
+              typed row = updateFile ws "fn/use.emet" (T.replace "local :: Nat -> Nat" ("local :: Nat -> " <> row) use)
+          inRow <- typed "<" >>= \w -> map cmpLabel <$> completionsIO w "fn/use.emet" (offsetIn use "Nat -> Nat\nlocal" 8)
+          assertBool (show inRow) (all ("Golem" `T.isPrefixOf`) inRow && all (`elem` inRow) ["GolemCommand", "GolemFile", "GolemSetting"])
+          outside <- at ws
+          assertBool (show outside) (all (`elem` outside) ["Nat", "cost", "base"]),
+      testCase "root ADR 0170: the variables of a type have names in the order a, b" $
+        withTwoFiles $ \ws _ _ -> do
+          let text = "pub use :: Nat\nuse = keep 1\n  where {\n    keep y = y\n  }\n"
+          ws' <- updateFile ws "fn/free.emet" text
+          let shownAt needle = fromMaybe "" <$> hoverIO ws' "fn/free.emet" (offsetIn text needle 0)
+          shown <- shownAt "keep y"
+          assertBool (show shown) ("keep :: a -> " `T.isInfixOf` shown && not ("__" `T.isInfixOf` shown))
+          nameTypeVariables "f :: __g0 -> ?t3 -> <|__re0> __g0" @?= "f :: a -> b -> <|c> a"
+          nameTypeVariables "f :: a -> ?t3 -> my__g0 -> x?t1" @?= "f :: a -> b -> my__g0 -> x?t1",
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"

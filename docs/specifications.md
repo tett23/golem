@@ -15327,10 +15327,10 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
   - 組み込みのモジュールの名前と `.` の後ろでは、そのモジュールの名前。
   - 要求の列の中では、要求の種類。
 
-  Golem のライブラリのモジュールの名前と `::` の後ろ（`inline::`）では、そのモジュールの関数を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で `Golem` まで書けば、`GolemFile`、`GolemCommand`、`GolemSetting` などのエフェクトの名前を出す（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式の関数（`[= book.`）を出す。コマンドの引数の値と、式の関数のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
+  Golem のライブラリのモジュールの名前と `::` の後ろ（`inline::`）では、そのモジュールの関数を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中では、`GolemFile`、`GolemCommand`、`GolemSetting` などのエフェクトの名前だけを出す（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式の関数（`[= book.`）を出す。コマンドの引数の値と、式の関数のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
-- ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+- ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する。名前の無い型の変数は、`a`、`b` の順に名付けて表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - 整形：`.emet` を `golem fmt` と同じ規則で整形する。
 - 色付け：`textDocument/semanticTokens/full` で `.emet` のトークンを返し、宣言の名前に修飾子 `declaration` を付ける（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - アウトライン：`textDocument/documentSymbol` で `.emet` の最上位の宣言の木を返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。型の別名の種類は `TypeParameter` である。Golem がファイルの末尾に足す取り込みは、含めない。

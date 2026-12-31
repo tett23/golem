@@ -55,6 +55,7 @@ module Golem.Lsp.Features
     semanticTokensOf,
     emetSemanticTokens,
     writtenIn,
+    nameTypeVariables,
   )
 where
 
@@ -95,6 +96,7 @@ import Golem.Emet.Embed
     ideTypeDefinition,
   )
 import Golem.Emet.Embed qualified as Embed
+import Golem.Emet.Embed.Prelude (golemAllowedEffects)
 import Golem.Emet.Gm (EmbedProgram (..), embedFunctionNamespaces)
 import Golem.Emet.Host (noHandlers)
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
@@ -2340,17 +2342,28 @@ completionsIO :: Workspace -> FilePath -> Int -> IO [Completion]
 completionsIO ws path off
   | isEmet path = case emetText ws path of
       Nothing -> pure []
+      Just text | inRequirements text off -> pure (map (`Completion` CkStyleKind) golemAllowedEffects)
       Just text -> case emetByteToPos text off of
         Nothing -> pure []
         Just (line, col) -> do
           res <- ideCompletions (emetProjectFiles ws) path line col
           pure $ case res of
             Right items ->
-              [ maybe (Completion (eicLabel it) (emetKind (eicKind it))) (Described (eicLabel it) (emetKind (eicKind it))) (eicDetail it)
+              [ maybe (Completion (eicLabel it) (emetKind (eicKind it))) (Described (eicLabel it) (emetKind (eicKind it)) . nameTypeVariables) (eicDetail it)
               | it <- items
               ]
             _ -> []
   | otherwise = pure (completions ws path off)
+
+{- | Whether a position of a .emet is in a row of requirements that its line
+opens after ::, as in @f :: Nat -> <@ (docs/adr/0162).
+-}
+inRequirements :: Text -> Int -> Bool
+inRequirements text off = "::" `T.isInfixOf` line && "<" `T.isInfixOf` signature && not (">" `T.isInfixOf` row)
+  where
+    line = T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 text)))
+    signature = T.replace "->" "" (snd (T.breakOnEnd "::" line))
+    row = snd (T.breakOnEnd "<" signature)
 
 {- | The functions of a namespace of a .emet after its name and a dot
 (docs/adr/0162): the block commands after @ at the start of a line, the
@@ -2675,9 +2688,24 @@ hoverIO ws path off
         Just (line, col) -> do
           res <- ideHover (emetProjectFiles ws) path line col
           pure $ case res of
-            Right (Just h) -> Just (eihContents h)
+            Right (Just h) -> Just (nameTypeVariables (eihContents h))
             _ -> Nothing
   | otherwise = pure (hover ws path off)
+
+{- | A text of a type of emet with the names a, b and so on for the variables
+that emet names inside (@__g0@, @?t0@), in the order of the text and without a
+name that the text has (docs/adr/0170).
+-}
+nameTypeVariables :: Text -> Text
+nameTypeVariables shown = T.concat (map (\w -> Map.findWithDefault w w names) ws)
+  where
+    ws = T.groupBy (\x y -> isWordChar x && isWordChar y) shown
+    names = Map.fromList (zip (nub (filter internal ws)) (filter (`notElem` ws) letters))
+    letters = map T.singleton ['a' .. 'z'] <> [T.pack ('t' : show n) | n <- [1 :: Int ..]]
+    isWordChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c `elem` ['_', '?', '\'']
+    internal w =
+      let (name, digits) = T.span (not . isDigit) w
+       in not (T.null digits) && T.all isDigit digits && name `elem` ["__g", "__re", "?t", "?e"]
 
 -- ------------------------------------------------------------------ formatting
 
