@@ -23,7 +23,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, decodeUtf8Lenient, encodeUtf8)
 import Data.Word (Word64)
-import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), LatexFile (..), LatexImport (..), Treatment (..), importLatex)
+import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), LatexFile (..), LatexImport (..), LatexTheorem (..), Treatment (..), importLatex)
 import Golem.Parser (parseAst)
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Golem.Syntax.Span (FileId (..))
@@ -387,8 +387,86 @@ latexImportTests fuzzing =
           treatmentOf command command @?= [Marked],
       testCase "root ADR 0835: an environment of newtheorem is a paragraph of its style" $ do
         let src = "\\newtheorem{lemma}{補題}\n\n\\begin{lemma}\\label{lem:a}\n甲。\n\n乙。\n\\end{lemma}\n補題\\ref{lem:a}。\n"
-        gm src @?= "@label lem-a\n@style lemma\n  甲。\n\n  乙。\n\n補題[ref-number lem-a]。\n"
-        assertBool (show (reasons "G10107" (importText src))) (any (\w -> "`lemma`" `T.isInfixOf` w && "補題" `T.isInfixOf` w) (reasons "G10107" (importText src))),
+        gm src @?= "@label lem-a\n@style lemma\n  甲。\n\n乙。\n\n補題[ref-number lem-a]。\n"
+        [(ltEnvironment t, ltStyle t, ltName t, ltUsed t) | t <- liTheorems (importText src)] @?= [("lemma", "lemma", "補題", True)],
+      testCase "root ADR 0855 I9: the style of a theorem is on its first paragraph or formula alone" $ do
+        let theorem inner = gm ("\\newtheorem{thm}{定理}\n\\begin{thm}" <> inner <> "\\end{thm}\n")
+        theorem "甲。\n\n乙。\n\\begin{itemize}\\item 丙\\end{itemize}\n丁" @?= "@style thm\n  甲。\n\n乙。\n\n- 丙\n\n丁\n"
+        -- a formula takes no paragraph style by itself
+        theorem "\\[x\\]である。" @?= "@style thm\n  \\ \n  @math\n  ```tex\n  \\begin{equation*}x\\end{equation*}\n  ```\n\nである。\n"
+        theorem "\\label{t}\\begin{equation}\\label{e}x\\end{equation}" @?= "@label t\n@style thm\n  \\ \n  @label e\n  @math\n  ```tex\n  x\n  ```\n"
+        gm "\\newtheorem{thm}{定理}\n\\begin{center}\\begin{thm}甲\\end{thm}\\end{center}\n" @?= "@style thm\n  甲\n",
+      testCase "root ADR 0855 I9, root ADR 0835 A1: the formula that a theorem starts with has the labels of its rows, and the theorem its own" $ do
+        let theorem inner = importText ("\\newtheorem{thm}{定理}[section]\n\\begin{thm}" <> inner <> "\\end{thm}\\ref{t}\\ref{x:1}\\ref{x_2}\n")
+            rows = "\\begin{align}a \\label{x:1}\\\\ b \\label{x_2}\\end{align}"
+            written = "@label t\n@style thm\n  \\ \n  @math\n  ```tex\n  \\begin{align}a \\label{x-1}\\\\ b \\label{x_2}\\end{align}\n  ```\n\n乙\n\n[ref-number t][ref-number x-1][ref-number x_2]\n"
+        gmOf (theorem ("\\label{t}" <> rows <> "乙")) @?= written
+        gmOf (theorem (rows <> "\\label{t}乙")) @?= written
+        -- a label of a row is not that of the theorem
+        gmOf (theorem (rows <> "乙")) @?= T.replace "@label t\n" "" written
+        -- a row without a number loses its label there too
+        let r = theorem "\\label{t}\\begin{align}a \\label{x:1}\\\\ b \\label{x_2}\\notag\\end{align}乙"
+        assertBool (T.unpack (gmOf r)) ("  \\begin{align}a \\label{x-1}\\\\ b \\notag\\end{align}\n" `T.isInfixOf` gmOf r)
+        length (filter ("`x_2` を落としました" `T.isInfixOf`) (reasons "G10106" r)) @?= 1
+        length (reasons "G10100" r) @?= 1,
+      testCase "root ADR 0855 I9, root ADR 0835 A1: a theorem that starts with a formula that Golem cannot read is a mark that says so" $ do
+        let theorem inner = importText ("\\newtheorem{thm}{定理}[section]\n\\begin{thm}" <> inner <> "\\end{thm}\n")
+        forM_ ["\\[\\qty{1}\\]乙", "\\label{t}\\noindent\\begin{align}\\qty{1}\\label{e}\\end{align}"] $ \inner ->
+          reasons "G10100" (theorem inner) @?= ["`\\begin{thm}` を変換できなかったので、未変換の印にしました（定理の先頭の数式を写せません。Golem の数式では組めません: 未知の数式命令です: \\qty）"]
+        -- in a line, and after the first paragraph, the formula alone is the mark
+        gmOf (theorem "$\\qty{1}$である。\\[\\qty{2}\\]") @?= "@style thm\n  [unconverted \"$\\\\qty{1}$\" source=\"main.tex:2:12\"]である。\n\n@unconverted source=\"main.tex:2:25\"\n```tex\n\\[\\qty{2}\\]\n```\n",
+      testCase "root ADR 0855 I9, root ADR 0835 A1: a list in a theorem has what stands before its items before it" $
+        gm "\\newtheorem{thm}{定理}[section]\n\\begin{thm}甲\\begin{itemize}\\foo\\item 乙\\end{itemize}丙\\end{thm}\n"
+          @?= "@style thm\n  甲\n\n[unconverted \"\\\\foo\" source=\"main.tex:2:28\"]\n\n- 乙\n\n丙\n",
+      testCase "root ADR 0855, root ADR 0835 A2: no mark says that nothing defines a declared environment" $ do
+        let whys source = reasons "G10100" (importText ("\\newtheorem{thm}{定理}[section]\n\\newtheorem*{rem*}{注}\n" <> source <> "\n"))
+        forM_ ["thm", "rem*"] $ \name ->
+          whys ("\\emph{\\begin{" <> name <> "}乙\\end{" <> name <> "}}") @?= ["`\\begin{" <> name <> "}` を変換できなかったので、未変換の印にしました（対応していません）"]
+        whys "\\begin{other}乙\\end{other}" @?= ["`\\begin{other}` を変換できなかったので、未変換の印にしました（対応していません。読んだファイルに定義がありません）"],
+      testCase "root ADR 0855 I9: a theorem in a list or a note, where Golem writes no head, is a mark" $
+        forM_ ["\\begin{itemize}\\item 甲\\begin{thm}乙\\end{thm}\\end{itemize}", "甲\\footnote{\\begin{thm}乙\\end{thm}}"] $ \src -> do
+          let r = importText ("\\newtheorem{thm}{定理}\n" <> src <> "\n")
+          assertBool (T.unpack (gmOf r)) (not ("@style" `T.isInfixOf` gmOf r))
+          length (reasons "G10100" r) @?= 1
+          map ltUsed (liTheorems r) @?= [True],
+      testCase "root ADR 0855 I9: a theorem that starts with another block, or is empty, is a mark, and its label is lost" $
+        forM_ ["", "\\noindent", "\\begin{itemize}\\item 甲\\end{itemize}乙", "\\begin{tabular}{l}甲\\end{tabular}", "\\begin{thm}甲\\end{thm}", "\\begin{foo}甲\\end{foo}", "\\begin{center}甲\\end{center}", "\\section{甲}"] $ \inner -> do
+          let environment = "\\begin{thm}\\label{t}" <> inner <> "\\end{thm}"
+              r = importText ("\\newtheorem{thm}{定理}\n" <> environment <> "\n\n\\ref{t}\n")
+          gmOf r @?= "@unconverted source=\"main.tex:2:1\"\n```tex\n" <> environment <> "\n```\n\n[unconverted \"\\\\ref{t}\" source=\"main.tex:4:1\"]\n"
+          map ltUsed (liTheorems r) @?= [True],
+      testCase "root ADR 0855: a theorem with a title is a mark, and is used" $ do
+        let r = importText "\\newtheorem{thm}{定理}\n\\begin{thm}[題]甲\\end{thm}\n"
+        map ltUsed (liTheorems r) @?= [True]
+        length (reasons "G10100" r) @?= 1,
+      testCase "root ADR 0855: the numbers and the words of the declarations" $ do
+        let of' src = [(ltEnvironment t, ltName t, ltNumbered t, ltGroup t, length (ltRemarks t)) | t <- liTheorems (importText src)]
+        of' "\\newtheorem*{rem}{注}\n\\newtheorem{thm}{定理}[section]\n\\newtheorem{lem}[thm]{補題}\n\\newtheorem{cor}[lem]{系}\n" @?= [("rem", "注", False, "rem", 0), ("thm", "定理", True, "thm", 0), ("lem", "補題", True, "thm", 0), ("cor", "系", True, "thm", 0)]
+        -- the first level is that of the chapters where there are any
+        of' "\\newtheorem{a}{甲}[chapter]\n\\newtheorem{b}{乙}[section]\n\\chapter{章}\n" @?= [("a", "甲", True, "a", 0), ("b", "乙", True, "b", 1)]
+        of' "\\newtheorem{a}{甲}[chapter]\n\\section{節}\n" @?= [("a", "甲", True, "a", 1)]
+        of' "\\newtheorem{a}{甲}\n\\newtheorem{b}[equation]{乙}\n\\newtheorem{c}[later]{丙}\n\\newtheorem{later}{丁}[section]\n" @?= [("a", "甲", True, "a", 1), ("b", "乙", True, "b", 1), ("c", "丙", True, "c", 1), ("later", "丁", True, "later", 0)]
+        -- a word with a command left in it, or none, is the name
+        of' "\\newtheorem{a}{\\textbf{甲}}[section]\n\\newtheorem{b}{ }[section]\n\\newtheorem{c}{甲\n\\#乙}[section]\n" @?= [("a", "a", True, "a", 1), ("b", "b", True, "b", 1), ("c", "甲 #乙", True, "c", 0)],
+      testCase "root ADR 0855: declarations that nothing comes of are in a warning, and the first of a name is used" $ do
+        let r = importText "\\newtheorem{thm}{定理}[section]\n\\newtheorem{thm}{命題}\n\\newtheorem{}{無名}\n\\newtheorem{figure}{図版}\n\\newtheorem{x}{余り}\n\\begin{thm}甲\\end{thm}\n"
+        [ltName t | t <- liTheorems r, ltUsed t] @?= ["定理"]
+        forM_ ["命題", "無名", "図版", "余り"] $ \shown -> length (filter (shown `T.isInfixOf`) (reasons "G10107" r)) @?= 1
+        length (reasons "G10107" r) @?= 4,
+      testCase "root ADR 0855 I6: names in the characters of a style, those that can stay first" $ do
+        let styles names = [ltStyle t | t <- liTheorems (importText (T.concat ["\\newtheorem{" <> n <> "}{語}\n" | n <- names]))]
+        styles ["Thm", "thm", "定理", "1a", "code", "a \"b'", "thm*", "THM", "a定", "x-定-理", "*"] @?= ["thm-2", "thm", "u5b9a-u7406", "t-1a", "code-2", "a-b-", "thm-", "thm-3", "a-u5b9a", "x-u5b9a-u7406", "t--"]
+        reasons "G10107" (importText "\\newtheorem{Thm}{語}\n\\begin{Thm}甲\\end{Thm}\n") @?= ["定理の環境 `Thm` の段落スタイルの名前を `thm` にしました"]
+        gm "\\newtheorem{Thm}{語}\n\\begin{Thm}甲\\end{Thm}\n" @?= "@style thm\n  甲\n",
+      testProperty "root ADR 0855 I6: made names are styles, each its own, and no style of Golem" . withTests 500 . property $ do
+        names <- forAll (Gen.list (Range.linear 1 12) (Gen.choice [Gen.element ["body", "code", "toc-1", "Body", "thm", "thm-2", "Thm", "THM"], T.strip . T.pack <$> Gen.list (Range.linear 1 5) (Gen.choice [Gen.element ("aA1-*. '\"[定理" :: String), Gen.filter (`notElem` ("\\{}%\r\n" :: String)) Gen.unicode])]))
+        let theorems = liTheorems (importText (T.concat ["\\newtheorem{" <> n <> "}{語}\n" | n <- names]))
+            styles = map ltStyle theorems
+        annotateShow styles
+        sortOn id (map ltEnvironment theorems) === dedupe (filter (not . T.null) names)
+        length (dedupe styles) === length styles
+        Hedgehog.assert (all (\s -> isAsciiLower (T.head s) && T.all (\c -> isAsciiLower c || isDigit c || c == '-') s) styles)
+        Hedgehog.assert (not (any (`elem` ["body", "verse", "caption", "sidenote", "table", "code", "display-math", "toc-1"]) styles)),
       testCase "root ADR 0835 I4: labels that differ have names that differ" $ do
         let src = T.concat ["\\section{甲}\\label{" <> l <> "}\n" | l <- ["fig:a", "fig-a", "Fig:A"]] <> "\\ref{fig:a}、\\ref{fig-a}、\\ref{Fig:A}\n"
         [l | l <- T.lines (gm src), "@label" `T.isPrefixOf` l] @?= ["@label fig-a", "@label fig-a-2", "@label fig-a-3"]
@@ -445,7 +523,7 @@ fuzz (Fuzzing seed tests file) kind name gen =
   where
     summary bytes =
       let r = importWith fuzzFiles bytes
-       in (maybe "" decodeUtf8 (liSource r), map cwReason (liWarnings r), partitioned bytes r)
+       in (maybe "" decodeUtf8 (liSource r), map cwReason (liWarnings r) <> concat [ltName t : ltRemarks t | t <- liTheorems r, ltUsed t], partitioned bytes r)
 
 -- | The files that the made manuscripts read.
 fuzzFiles :: Map FilePath LatexFile

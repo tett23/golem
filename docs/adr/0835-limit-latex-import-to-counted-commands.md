@@ -1,6 +1,6 @@
 # ADR 0835: LaTeX の本文から取り込む命令とマクロの範囲を、使われている数で決める
 
-Status: accepted
+Status: superseded [{"part":"名前で写す表","by":["docs/adr/0855-add-theorem-styles-on-latex-import.md"],"kind":"supplement"}]
 
 ## 文脈
 

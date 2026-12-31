@@ -72,6 +72,7 @@ import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
+import TheoremImportSpec (theoremImportTests)
 import TimingsSpec (timingsTests)
 import UnconvertedSpec (unconvertedTests)
 import ValidateSpec (validateTests)
@@ -318,6 +319,7 @@ tests =
       displayMathTests,
       emetCompileTests,
       markdownImportTests,
+      theoremImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,
       noOutputTests,
