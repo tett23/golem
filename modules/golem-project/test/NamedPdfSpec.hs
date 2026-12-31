@@ -5,7 +5,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project.Manifest
-import Golem.Syntax (FileId (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit
 
@@ -60,10 +60,36 @@ tests =
               Right m -> do
                 let found name = pdfOutputName name >>= (`Map.lookup` manifestPdfOutputs m)
                     resolve = resolvePdfOutput (manifestTargets m) (Just "press.icc")
-                fmap resolve (found "press") @?= Just (Right (ResolvedPdfOutput PdfBasePrint Pdf16 (Just PdfA2a) (Just PdfUa1) (Just "press.icc")))
-                fmap resolve (found "exchange") @?= Just (Right (ResolvedPdfOutput PdfBasePrint Pdf20 Nothing Nothing Nothing))
-                fmap resolve (found "reader") @?= Just (Right (ResolvedPdfOutput PdfBaseScreen Pdf17 Nothing (Just PdfUa1) Nothing))
+                fmap resolve (found "press") @?= Just (Right (ResolvedPdfOutput PdfBasePrint Pdf16 (Just PdfA2a) (Just PdfUa1) (Just "press.icc") SpeakRubyBoth))
+                fmap resolve (found "exchange") @?= Just (Right (ResolvedPdfOutput PdfBasePrint Pdf20 Nothing Nothing Nothing SpeakRubyBase))
+                fmap resolve (found "reader") @?= Just (Right (ResolvedPdfOutput PdfBaseScreen Pdf17 Nothing (Just PdfUa1) Nothing SpeakRubyBoth))
                 fmap (isLeft . resolve) (found "conflict") @?= Just True,
+      testCase "root ADR 0888 I5: ruby-speech of a named PDF is its own, then that of its target, then what its declarations give" $ do
+        let written value = if T.null value then "" else "ruby-speech = \"" <> value <> "\"\n"
+            names = [("", SpeakRubyBase), ("base", SpeakRubyBase), ("both", SpeakRubyBoth)]
+            cases =
+              [ (from, target, own, declared, if not (T.null own) then ownSpeech else if not (T.null target) then targetSpeech else if declared then SpeakRubyBoth else SpeakRubyBase)
+              | from <- ["pdf", "pdf-screen"],
+                (target, targetSpeech) <- names,
+                (own, ownSpeech) <- names,
+                declared <- [False, True]
+              ]
+        mapM_
+          ( \(from, target, own, declared, expected) ->
+              let source =
+                    T.replace "[targets.pdf]\n" (if from == "pdf" then "[targets.pdf]\npdfua = \"1\"\n" <> written target else "[targets.pdf]\n") manifest
+                      <> (if from == "pdf-screen" then written target else "")
+                      <> entry "press" ("from = \"" <> from <> "\"\n" <> written own <> (if declared then "" else "pdfua = \"none\"\n"))
+               in case parseManifest (FileId 0) source of
+                    Left ds -> assertFailure (show ds)
+                    Right m -> [resolvedPdfRubySpeech r | output <- Map.elems (manifestPdfOutputs m), Right r <- [resolvePdfOutput (manifestTargets m) Nothing output]] @?= [expected]
+          )
+          cases
+        manifestChoiceValues ["pdf-outputs", "press", "ruby-speech"] False @?= ["base", "both"],
+      testCase "root ADR 0888: any other ruby-speech of a named PDF is G03137" $
+        mapM_
+          (\value -> either (map diagCode) (const []) (parseManifest (FileId 0) (manifest <> entry "press" ("from = \"pdf\"\nruby-speech = " <> value <> "\n"))) @?= [DiagnosticCode "G03137"])
+          ["\"none\"", "1"],
       testCase "root_adr0689_i1_legacy: the ID input preserves all other TOML bytes" $ do
         let before = manifest <> "\n# 脚注\n\n"
             suffix = "\n# 既存の注記\n\n[source]\nparagraph-separator = \"blank-line\"\n"

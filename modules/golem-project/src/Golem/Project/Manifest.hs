@@ -24,6 +24,8 @@ module Golem.Project.Manifest
     PdfAPart (..),
     PdfUaPart (..),
     ColorGlyphs (..),
+    RubySpeech (..),
+    rubySpeechFor,
     FinishingOutput (..),
     PlateTints (..),
     PdfVersionSetting (..),
@@ -75,6 +77,7 @@ module Golem.Project.Manifest
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData)
 import Control.Monad (join, unless, when, zipWithM, zipWithM_)
 import Data.ByteString qualified as BS
@@ -331,9 +334,13 @@ data Targets = Targets
     tgPdfColorGlyphs :: !ColorGlyphs,
     -- | [targets.pdf] finishing-plates and finishing-plate-tints: where the PDF for print has its plates of finishing (root ADR 0840)
     tgPdfFinishing :: !FinishingOutput,
+    -- | [targets.pdf] ruby-speech as written: what of ruby the PDF gives to readers aloud (root ADR 0888)
+    tgPdfRubySpeech :: !(Maybe RubySpeech),
     {- | [targets.pdf-screen]: the PDF for the screen is configured, with the
     PDF/UA it declares (root ADR 0431); it is built only when chosen
     -} tgPdfScreen :: !(Maybe (Maybe PdfUaPart)),
+    -- | [targets.pdf-screen] ruby-speech as written (root ADR 0888)
+    tgPdfScreenRubySpeech :: !(Maybe RubySpeech),
     tgPdfVersion :: !PdfVersionSetting,
     tgPdfScreenVersion :: !PdfVersionSetting,
     tgEpubPageMap :: !(Maybe FilePath),
@@ -356,6 +363,27 @@ data ColorGlyphs = ColorGlyphsKeep | ColorGlyphsFlatten
 -- | The values of color-glyphs in [targets.pdf] (root ADR 0644).
 colorGlyphsValues :: [(Text, ColorGlyphs)]
 colorGlyphsValues = [("keep", ColorGlyphsKeep), ("flatten", ColorGlyphsFlatten)]
+
+-- | What of ruby a PDF gives to software that reads it aloud: the base alone, or the base and the reading (root ADR 0888).
+data RubySpeech = SpeakRubyBase | SpeakRubyBoth
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The values of ruby-speech in the tables of the PDFs (root ADR 0888).
+rubySpeechValues :: [(Text, RubySpeech)]
+rubySpeechValues = [("base", SpeakRubyBase), ("both", SpeakRubyBoth)]
+
+-- | The ruby-speech of the print or screen output, with screen true (root ADR 0888).
+rubySpeechFor :: Targets -> Bool -> RubySpeech
+rubySpeechFor targets screen
+  | screen = fromMaybe (declaredSpeech Nothing (join (tgPdfScreen targets))) (tgPdfScreenRubySpeech targets)
+  | otherwise = fromMaybe (declaredSpeech (tgPdfA targets) (tgPdfUa targets)) (tgPdfRubySpeech targets)
+
+-- | The value of an omitted ruby-speech: a PDF that declares PDF/A or PDF/UA keeps the readings in its text.
+declaredSpeech :: Maybe PdfAPart -> Maybe PdfUaPart -> RubySpeech
+declaredSpeech partA partUa
+  | isJust partA || isJust partUa = SpeakRubyBoth
+  | otherwise = SpeakRubyBase
 
 -- | The plates of finishing in the PDF for print, or each in a PDF of its own (root ADR 0840).
 data FinishingOutput = FinishingInPdf | FinishingSeparate !PlateTints
@@ -447,7 +475,8 @@ data PdfOutput = PdfOutput
     pdfOutputVersion :: !(Maybe PdfVersionSetting),
     pdfOutputA :: !(Maybe (Maybe PdfAPart)),
     pdfOutputUa :: !(Maybe (Maybe PdfUaPart)),
-    pdfOutputRemoveIntent :: !Bool
+    pdfOutputRemoveIntent :: !Bool,
+    pdfOutputRubySpeech :: !(Maybe RubySpeech)
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
@@ -457,7 +486,8 @@ data ResolvedPdfOutput = ResolvedPdfOutput
     resolvedPdfVersion :: !PdfVersion,
     resolvedPdfA :: !(Maybe PdfAPart),
     resolvedPdfUa :: !(Maybe PdfUaPart),
-    resolvedPdfIntent :: !(Maybe FilePath)
+    resolvedPdfIntent :: !(Maybe FilePath),
+    resolvedPdfRubySpeech :: !RubySpeech
   }
   deriving stock (Eq, Show)
 
@@ -466,7 +496,7 @@ resolvePdfOutput :: Targets -> Maybe FilePath -> PdfOutput -> Either Text Resolv
 resolvePdfOutput targets intent output
   | version == Pdf20 && (isJust partA || isJust partUa || isJust outputIntent) =
       Left "PDF 2.0 では PDF/A、PDF/UA、PDF/X-4 の適合宣言を選べません"
-  | otherwise = Right (ResolvedPdfOutput base version partA partUa outputIntent)
+  | otherwise = Right (ResolvedPdfOutput base version partA partUa outputIntent speech)
   where
     base = pdfOutputBase output
     screen = base == PdfBaseScreen
@@ -477,6 +507,8 @@ resolvePdfOutput targets intent output
     partA = fromMaybe (if screen then Nothing else tgPdfA targets) (pdfOutputA output)
     partUa = fromMaybe (if screen then join (tgPdfScreen targets) else tgPdfUa targets) (pdfOutputUa output)
     outputIntent = if screen || pdfOutputRemoveIntent output then Nothing else intent
+    -- its own value, that of its target, or the value of its declarations as resolved (root ADR 0888)
+    speech = fromMaybe (declaredSpeech partA partUa) (pdfOutputRubySpeech output <|> (if screen then tgPdfScreenRubySpeech targets else tgPdfRubySpeech targets))
 
 instance FromValue PdfOutput where
   fromValue = parseTableFromValue $ do
@@ -485,7 +517,7 @@ instance FromValue PdfOutput where
     partA <- optKeyOf "pdfa" (pdfOutputChoice "pdfa" (("none", Nothing) : [("2a", Just PdfA2a) | base == PdfBasePrint]))
     partUa <- optKeyOf "pdfua" (pdfOutputChoice "pdfua" [("none", Nothing), ("1", Just PdfUa1)])
     intent <- optKeyOf "intent" (pdfOutputChoice "intent" [("none", ()) | base == PdfBasePrint])
-    pure (PdfOutput base version partA partUa (isJust intent))
+    PdfOutput base version partA partUa (isJust intent) <$> optKeyOf "ruby-speech" rubySpeechValue
 
 pdfOutputChoice :: Text -> [(Text, a)] -> Value' l -> Matcher l a
 pdfOutputChoice key choices = \case
@@ -1079,7 +1111,7 @@ manifestCode = \case
   _ -> "G03001"
 
 defaultTargets :: Targets
-defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
+defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Nothing Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
 
 instance FromValue Metadata where
   fromValue = parseTableFromValue $ do
@@ -1203,7 +1235,9 @@ instance FromValue Targets where
           tgPdfUa = pdf >>= ptPdfUa,
           tgPdfColorGlyphs = maybe ColorGlyphsKeep ptColorGlyphs pdf,
           tgPdfFinishing = maybe FinishingInPdf ptFinishing pdf,
+          tgPdfRubySpeech = pdf >>= ptRubySpeech,
           tgPdfScreen = fmap screenPdfUa screen,
+          tgPdfScreenRubySpeech = screen >>= screenRubySpeech,
           tgPdfVersion = maybe Default ptVersion pdf,
           tgPdfScreenVersion = maybe Default screenVersion screen,
           tgEpubPageMap = T.unpack <$> (epub >>= epubPageMap),
@@ -1212,8 +1246,9 @@ instance FromValue Targets where
         }
 
 {- | [targets.pdf]: the ISBN, the PDF/A and PDF/UA it declares (docs/adr ADR
-0183), how it draws the colour glyphs of emoji (root ADR 0644), and where
-its plates of finishing are (root ADR 0840).
+0183), how it draws the colour glyphs of emoji (root ADR 0644), where its
+plates of finishing are (root ADR 0840), and what of ruby it gives to
+readers aloud (root ADR 0888).
 -}
 data PdfTable = PdfTable
   { ptIsbn :: Maybe Text,
@@ -1221,7 +1256,8 @@ data PdfTable = PdfTable
     ptPdfUa :: Maybe PdfUaPart,
     ptColorGlyphs :: ColorGlyphs,
     ptFinishing :: FinishingOutput,
-    ptVersion :: PdfVersionSetting
+    ptVersion :: PdfVersionSetting,
+    ptRubySpeech :: Maybe RubySpeech
   }
 
 {- | pdfa takes "2a" alone and pdfua "1" alone; any other value, and a
@@ -1250,6 +1286,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", "pdf", "finishing-plates"], False) -> map fst finishingPlatesValues
   (["targets", "pdf", "finishing-plate-tints"], False) -> map fst plateTintsValues
   (["targets", "pdf-screen", "pdfua"], False) -> map fst pdfUaValues
+  (["targets", target, "ruby-speech"], False) | target `elem` ["pdf", "pdf-screen"] -> map fst rubySpeechValues
   (pathKeys, False) | pdfVersionKey pathKeys -> map fst pdfVersionValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
@@ -1263,6 +1300,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["pdf-outputs", _, "pdfa"], False) -> ["none", "2a"]
   (["pdf-outputs", _, "pdfua"], False) -> ["none", "1"]
   (["pdf-outputs", _, "intent"], False) -> ["none"]
+  (["pdf-outputs", _, "ruby-speech"], False) -> map fst rubySpeechValues
   (["diagnostics", "silence-notices"], True) -> [n | DiagnosticCode n <- noticeCodes]
   (["diagnostics", "silence-info"], True) -> [n | DiagnosticCode n <- infoCodes]
   _ -> []
@@ -1270,7 +1308,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
     separators = map fst paragraphSeparators
 
 instance FromValue PdfTable where
-  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs) <*> finishing <*> pdfVersionSetting)
+  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs) <*> finishing <*> pdfVersionSetting <*> optKeyOf "ruby-speech" rubySpeechValue)
     where
       pdfa = \case
         Text' _ v | Just part <- lookup v pdfAValues -> pure part
@@ -1294,16 +1332,24 @@ instance FromValue PdfTable where
         Text' l v -> failAtCode l "G03137" (T.unpack (key <> " に書けるのは " <> known <> " です: " <> v))
         v -> typeError "string" v
 
-{- | [targets.pdf-screen] has its own PDF/UA and version (root ADRs 0431,
-0686); any other key, pdfa among them, is unknown (G03136, root ADR 0547).
+{- | [targets.pdf-screen] has its own PDF/UA, version and ruby-speech (root
+ADRs 0431, 0686, 0888); any other key, pdfa among them, is unknown (G03136, root ADR 0547).
 -}
 data ScreenTable = ScreenTable
   { screenPdfUa :: Maybe PdfUaPart,
-    screenVersion :: PdfVersionSetting
+    screenVersion :: PdfVersionSetting,
+    screenRubySpeech :: Maybe RubySpeech
   }
 
 instance FromValue ScreenTable where
-  fromValue = parseTableFromValue (ScreenTable <$> optKeyOf "pdfua" pdfUaValue <*> pdfVersionSetting)
+  fromValue = parseTableFromValue (ScreenTable <$> optKeyOf "pdfua" pdfUaValue <*> pdfVersionSetting <*> optKeyOf "ruby-speech" rubySpeechValue)
+
+-- | A value of ruby-speech: "base" or "both"; any other string is G03137 at the value (root ADR 0888).
+rubySpeechValue :: Value' l -> Matcher l RubySpeech
+rubySpeechValue = \case
+  Text' _ v | Just speech <- lookup v rubySpeechValues -> pure speech
+  Text' l v -> failAtCode l "G03137" (T.unpack ("ruby-speech に書けるのは \"base\" か \"both\" です: " <> v))
+  v -> typeError "string" v
 
 pdfVersionSetting :: ParseTable l PdfVersionSetting
 pdfVersionSetting = fmap (fromMaybe Default) (optKeyOf "pdf-version" value)
