@@ -1,9 +1,9 @@
 -- Chemical formulas are typed with the Unicode superscript and subscript
 -- characters (H₂O, SO₄²⁻, ⁴⁸Ca). This filter turns every run of them into the
 -- character styles sup and sub, so that the digits come from the font of the
--- surrounding text. It reaches headings, tables and notes. A filter may not
--- return a changed figure (E06104), so the captions of figures use the styles
--- by hand.
+-- surrounding text. It reaches headings, tables and footnotes, but not
+-- sidenotes, endnotes or emphasis dots. A filter may not return a changed figure
+-- (E06104), so the captions of figures use the styles by hand.
 import golem_host
 
 @filter("formula")
