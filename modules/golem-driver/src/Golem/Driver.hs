@@ -3004,7 +3004,8 @@ buildGalleyWithApproval approval request opts = do
           styleFid = evStyleFile e
           infos = diagnosticSources hasStyle e
           diagFid = if hasStyle then styleFid else projectManifestFile project
-          found = evDiagnostics e <> maybeToList (rubySpeechConflict e TargetPdf) <> editionDiagnostics opts e
+          errors = evDiagnostics e <> maybeToList (rubySpeechConflict e TargetPdf)
+          found = errors <> editionDiagnostics opts e
           manifestSpan = mkSpan (projectManifestFile project) 0 0
           stop ds = pure (BuildResult (finish ds) infos [])
           sources = [(T.pack (map (\c -> if c == '\\' then '/' else c) (sfPath sf)), fid) | (fid, sf) <- Map.toList (projectSources project)]
@@ -3069,7 +3070,7 @@ buildGalleyWithApproval approval request opts = do
                           BS.writeFile (dir </> "layout-map.json") json
                           BS.writeFile out bytes
                           pure (BuildResult (finish baseDiags) infos [out, dir </> "layout-map.json"])
-        _ -> stop (evDiagnostics e)
+        _ -> stop errors
   where
     finish = finishDiagnostics (optProfile opts) (if optNoNotices opts then Nothing else Just Set.empty) Set.empty (optVerbose opts)
 

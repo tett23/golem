@@ -11,10 +11,15 @@ import Data.Char (toUpper)
 import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
+import Golem.Driver.Galley (GalleyRequest (..))
+import Golem.Driver.SheetPdf (SheetOutcome (..), SheetRequest (..), buildSheetPdf)
+import Golem.Pdf.Sha256 (sha256)
 import Golem.Project (pdfOutputName)
+import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Support
@@ -24,6 +29,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
+import Text.Printf (printf)
 
 -- | The manifest without a target, and a table of it.
 manifestOf :: [BS.ByteString] -> BS.ByteString
@@ -217,6 +223,7 @@ rubySpeechTests =
         <> refusedTests
         <> [otherTargetsTest]
         <> concealedTests
+        <> partialTests
     )
   where
     sameCharacters a b = assertEqual "characters" (T.unpack (T.concat (map T.singleton (sortText a)))) (sortText b)
@@ -358,3 +365,40 @@ concealedTests =
              assertBool "the base stays" (any ("\"漢字\"" `T.isInfixOf`) tree)
              assertBool "one ruby" (isJust (listToMaybe [() | l <- tree, T.strip l == "Ruby"]))
        ]
+
+{- | The PDFs that do not go through the targets of a build: a sheet set
+alone (root ADR 0830) and the galley (root ADR 0662).
+-}
+partialTests :: [TestTree]
+partialTests =
+  [ testCase "root ADR 0888 I1, I2, root ADR 0830: a sheet set alone has the RT of its own rubies, and their readings are artifacts" $ do
+      made <- sheet (speech "base")
+      case made of
+        Right (Just pdf) -> do
+          map summary (rubyElements pdf) @?= [Just ("漢字", ["RT ActualText=\"かんじ\""]), Just ("後", ["RT ActualText=\"あと\""])]
+          contents <- pageContents pdf
+          assertBool "a reading in the RT" (not (any ("/RT <<" `BS.isInfixOf`) contents))
+        other -> assertFailure (either show (const "no PDF") other),
+    testCase "root ADR 0888 I6, root ADR 0830: a sheet of a PDF with a declaration and \"base\" is refused with G03448 and not written" $ do
+      made <- sheet ("pdfua = \"1\"\n" <> speech "base")
+      case made of
+        Left why -> assertBool (show why) (any ("G03448" `T.isPrefixOf`) why)
+        Right _ -> assertFailure "the sheet is made",
+    testCase "root ADR 0888 I6, root ADR 0662: a galley of a PDF with a declaration and \"base\" is refused with G03448 and not written" $ do
+      (errs, written) <- buildFiles' (manifestOf [pdfTable ("pdfua = \"1\"\n" <> speech "base")]) horizontalStyle rubySource [] (\o -> o {optGalley = Just (GalleyRequest False Nothing)})
+      map diagCode errs @?= [DiagnosticCode "G03448"]
+      Map.keys written @?= []
+  ]
+  where
+    -- the sheet b.gm of a book of two, with its font approved: why it is refused, or its PDF
+    sheet keys = withSystemTempDirectory "golem-ruby-sheet" $ \tmp -> do
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      let manifest = TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = []}) <> pdfTable keys
+          request = SheetRequest {srRoot = tmp, srFiles = diskFiles tmp, srTexts = Map.empty, srSheet = "b.gm", srOutputDir = tmp </> "sheet", srPageValues = Nothing, srApproved = Set.singleton (T.pack (concatMap (printf "%02x") (BS.unpack (sha256 noto))), 0)}
+      writeProject tmp manifest (horizontalStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n") "前[ruby まえ: 前]後。\n" [("b.gm", TE.encodeUtf8 "# 二章\n\n前[ruby かんじ: 漢字]後[ruby あと: 後]。\n"), ("fonts/ja.otf", noto)]
+      evaluated <- evaluateProject Dev tmp >>= either (\_ -> fail "the project is not read") pure
+      outcome <- buildSheetPdf request evaluated
+      case outcome of
+        Left why -> pure (Left why)
+        Right SheetBuilt {soPdf = path} -> Right . Just <$> BS.readFile path
+        Right (SheetNeedsFonts _) -> pure (Right Nothing)
