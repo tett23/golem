@@ -127,6 +127,7 @@ test-suite golem-typeset-test
     DrawingLabelSpec
     FigureColorSpec
     FlattenSpec
+    FlowSequenceSpec
     HalftoneSpec
     FigureCaptionSpec
     FitFigureSpec
@@ -185,6 +186,7 @@ test-suite golem-typeset-test
     , golem-layout-spec
     , golem-math
     , golem-numerals
+    , golem-parser
     , golem-pdf
     , golem-preflight
     , golem-project

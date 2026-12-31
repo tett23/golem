@@ -32,6 +32,8 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
+import Data.Sequence (Seq)
+import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -1529,14 +1531,14 @@ numberUnit fe cu nb (i, u) = case uKind u of
 numberTable :: FlowEnv -> Unit -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]]) -> Numbered -> Numbered
 numberTable fe u tbl r nb = case r of
   Left (TooManyCells n) ->
-    nb {nuErrors = nuErrors nb <> [diagnostic "G07108" Error (uSpan u) ("表のセルが多すぎて PDF に組めません（" <> T.pack (show n) <> " 個、上限は " <> T.pack (show maxTableCells) <> " 個）")]}
-  Left (LayoutRefused errs) -> nb {nuErrors = nuErrors nb <> map layoutError errs}
+    nb {nuErrors = nuErrors nb |<> [diagnostic "G07108" Error (uSpan u) ("表のセルが多すぎて PDF に組めません（" <> T.pack (show n) <> " 個、上限は " <> T.pack (show maxTableCells) <> " 個）")]}
+  Left (LayoutRefused errs) -> nb {nuErrors = nuErrors nb |<> map layoutError errs}
   Right (t, atts)
     | not (null tall && null captionTall) ->
         nb
           { nuErrors =
               nuErrors nb
-                <> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show (row + rowsBefore)) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
+                |<> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show (row + rowsBefore)) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
                 <> captionTall
           }
     | otherwise ->
@@ -1584,14 +1586,14 @@ numberTable fe u tbl r nb = case r of
             {- a grid line of space before and after a table; none
             after a heading, one between two tables (golem-driver ADR 0031) -}
             spaceBefore :: Int
-            spaceBefore = case reverse (nuFlow nb) of
-              (FHeading {} : _) -> 0
-              (FRuled {frBody = RuledHeading {}} : _) -> 0
-              (FSpace _ : FTable {} : _) -> 0
+            spaceBefore = case Seq.viewr (nuFlow nb) of
+              _ Seq.:> FHeading {} -> 0
+              _ Seq.:> FRuled {frBody = RuledHeading {}} -> 0
+              earlier Seq.:> FSpace _ | _ Seq.:> FTable {} <- Seq.viewr earlier -> 0
               _ -> 1
          in nb
               { nuNext = nextId + capN + sum heights,
-                nuFlow = nuFlow nb <> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
+                nuFlow = nuFlow nb |<> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
                 nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing 0) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
                 nuTableLines = Map.unions (nuTableLines nb : [m | (_, _, m) <- rowsOut]),
                 nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds hiddenDowns hiddenAcross) (nuTables nb),
@@ -1719,11 +1721,11 @@ numberOther fe cu nb (i, u)
   | otherwise = case uKind u of
       UHide width height -> numberHide fe u width height nb
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
-      UGap n -> nb {nuFlow = nuFlow nb <> [FSpace n]}
+      UGap n -> nb {nuFlow = nuFlow nb |<> [FSpace n]}
       UCode {} -> maybe nb (\cb -> numberCode (pgLinePitch (feGeom fe)) u cb nb) (Map.lookup i (cuCodeBlocks cu))
-      UBreak k -> nb {nuFlow = nuFlow nb <> [FBreak k]}
+      UBreak k -> nb {nuFlow = nuFlow nb |<> [FBreak k]}
       -- Facing pages align start parity; single pages start normally (root ADR 0400).
-      USection k start -> nb {nuFlow = nuFlow nb <> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage && (piScope (feInput fe) >>= Set.lookupMin . scDocuments) /= Just k then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
+      USection k start -> nb {nuFlow = nuFlow nb |<> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage && (piScope (feInput fe) >>= Set.lookupMin . scDocuments) /= Just k then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
       UPageControl c ->
         let control = case c of
               NoBreak -> [FNoBreak (uSpan u)]
@@ -1732,13 +1734,13 @@ numberOther fe cu nb (i, u)
               AdjustLines k -> [FAdjustLines (uSpan u) k]
               -- made USetColumns by flowUnits, or nothing (root ADR 0717)
               ColumnSwitch _ -> []
-         in nb {nuFlow = nuFlow nb <> control}
-      UColumns set -> nb {nuFlow = nuFlow nb <> [maybe FRestoreColumns (FSwitchColumns . fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe))) set]}
-      USetColumns same set -> nb {nuFlow = nuFlow nb <> [FSetColumns same (fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe)) set)]}
-      UBlank k -> nb {nuFlow = nuFlow nb <> [FBlank (uSpan u) (fromIntegral k)]}
-      UKeepNext k -> nb {nuFlow = nuFlow nb <> [FKeepNext (uSpan u) k]}
+         in nb {nuFlow = nuFlow nb |<> control}
+      UColumns set -> nb {nuFlow = nuFlow nb |<> [maybe FRestoreColumns (FSwitchColumns . fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe))) set]}
+      USetColumns same set -> nb {nuFlow = nuFlow nb |<> [FSetColumns same (fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe)) set)]}
+      UBlank k -> nb {nuFlow = nuFlow nb |<> [FBlank (uSpan u) (fromIntegral k)]}
+      UKeepNext k -> nb {nuFlow = nuFlow nb |<> [FKeepNext (uSpan u) k]}
       UHeldNeedLines {} -> nb
-      UMaster k -> nb {nuFlow = nuFlow nb <> [FMaster k]}
+      UMaster k -> nb {nuFlow = nuFlow nb |<> [FMaster k]}
       _ -> numberText fe (partsAround cu i u) u (cuSingles cu Map.! i) nb
 
 numberHide :: FlowEnv -> Unit -> Maybe AkiAmount -> AkiAmount -> Numbered -> Numbered
@@ -1757,9 +1759,9 @@ numberHide fe u width height nb =
       placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
-          nuFlow = nuFlow nb <> [FFigure ident h (unitLabel u) []],
+          nuFlow = nuFlow nb |<> [FFigure ident h (unitLabel u) []],
           nuFigures = Map.insert ident placed (nuFigures nb),
-          nuErrors = nuErrors nb <> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
+          nuErrors = nuErrors nb |<> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
         }
 
 {- | Numbers a figure; a wrapped figure with the lines beside it, and the
@@ -1770,7 +1772,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
   -- a figure of no rows does not reach the pagination; it has its error (root ADR 0440 I1)
   _
     | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfLines pf == 0) ->
-        nb {nuErrors = nuErrors nb <> ferrs}
+        nb {nuErrors = nuErrors nb |<> ferrs}
   Just ex
     | null ferrs ->
         let besides = cuBesides cu
@@ -1809,10 +1811,10 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
             extent = if free then pfExclusionLength pf else fromIntegral (exLines ex) * pagePitch
          in nb
               { nuNext = nextId',
-                nuFlow = nuFlow nb <> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
+                nuFlow = nuFlow nb |<> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
                 nuLines = Map.union (nuLines nb) sets,
                 nuFigures = Map.insert nextId pf (nuFigures nb),
-                nuErrors = nuErrors nb <> tooNarrow,
+                nuErrors = nuErrors nb |<> tooNarrow,
                 nuWrappedBefore = Map.union (nuWrappedBefore nb) wrappedBefore
               }
   -- a figure across a spread: its halves on the even page and the page after it, the caption above on the first and below on the second (root ADR 0509)
@@ -1820,7 +1822,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | Just pgf <- pfPageFigure pf,
       pgfSpread pgf ->
         let half k = pf {pfPageFigure = Just pgf {pgfHalf = k}, pfCaption = if (k == 0) == (pfCaptionAt pf == FigCaptionAbove) then pfCaption pf else []}
-         in nb {nuNext = nextId + 2, nuFlow = nuFlow nb <> [FSpreadFigure nextId (unitLabel u) fmarks], nuFigures = Map.insert (nextId + 1) (half 1) (Map.insert nextId (half 0) (nuFigures nb)), nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + 2, nuFlow = nuFlow nb |<> [FSpreadFigure nextId (unitLabel u) fmarks], nuFigures = Map.insert (nextId + 1) (half 1) (Map.insert nextId (half 0) (nuFigures nb)), nuErrors = nuErrors nb |<> ferrs}
   -- a figure that covers a page takes a page of its own, as a turned figure (root ADR 0509)
   _ | isJust (pfPageFigure pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
   -- a turned figure takes a page of its own (golem-driver ADR 0034)
@@ -1832,11 +1834,11 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | pfSplit pf > 1 ->
         let parts = zip [nextId ..] [p {pfPart = (\fp -> fp {fprBase = nextId}) <$> pfPart p} | p <- figureParts (pgLinePitch (feGeom fe)) pf]
             flows = [FFigure j (fromIntegral (pfLines p) * pgLinePitch (feGeom fe)) (if j == nextId then unitLabel u else []) (if null (pfCaption p) then [] else fmarks) | (j, p) <- parts]
-         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb |<> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb |<> ferrs}
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
   where
     nextId = nuNext nb
-    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
+    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb |<> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb |<> ferrs}
 
 {- | The rows of the parts of a code block (root ADR 0811): two rows of code
 on each side of a break, the first part with the rows of the file name too.
@@ -1853,7 +1855,7 @@ numberCode pitch u cb nb =
       boxes = [LineBox lid [NoteBody key (length body) | k == 0, (key, body) <- cbNotes cb] (if k == 0 then unitLabel u else []) (if k == 0 then cbMarks cb else []) 0 | (k, lid) <- zip [0 :: Int ..] ids]
       set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing 0) | (lid, l) <- zip ids (cbRows cb)]
       info = cbInfo cb
-   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
+   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb |<> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
 
 {- | Numbers the lines of a unit of text: a paragraph, a heading, the title
 of the notes, a term, an entry; a heading too large for the type area is
@@ -1965,14 +1967,14 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
         Nothing -> fs'
       lastLine = maybe nextId (lbId . snd) (unsnoc boxes)
       -- a verse line after the first joins the stanza of the lines before it (docs/adr/0180)
-      flow' = case (uStanza u, unsnoc (nuFlow nb)) of
-        (Just i, Just (earlier, FStanza k' vs)) | i > 0 -> earlier <> [FStanza k' (vs <> [boxes])] <> after
+      flow' = case (uStanza u, Seq.viewr (nuFlow nb)) of
+        (Just i, earlier Seq.:> FStanza k' vs) | i > 0 -> earlier |<> [FStanza k' (vs <> [boxes])] <> after
         -- in a box (docs/adr/0271)
-        (Just i, Just (earlier, FBoxed bid kb ka [FStanza k' vs])) | i > 0 -> earlier <> [FBoxed bid kb ka [FStanza k' (vs <> [boxes])]] <> after
-        (Just _, _) -> nuFlow nb <> before <> boxed [FStanza kp [boxes]] <> after
-        _ -> nuFlow nb <> before <> boxed flowOf <> after
-      boxes' = case (uBox u, uStanza u, unsnoc (nuFlow nb)) of
-        (Just _, Just i, Just (_, FBoxed {fbId = bid})) | i > 0 -> Map.adjust (\(bi, ub) -> (bi {bxLast = lastLine}, ub)) bid (nuBoxes nb)
+        (Just i, earlier Seq.:> FBoxed bid kb ka [FStanza k' vs]) | i > 0 -> earlier |<> [FBoxed bid kb ka [FStanza k' (vs <> [boxes])]] <> after
+        (Just _, _) -> nuFlow nb |<> before <> boxed [FStanza kp [boxes]] <> after
+        _ -> nuFlow nb |<> before <> boxed flowOf <> after
+      boxes' = case (uBox u, uStanza u, Seq.viewr (nuFlow nb)) of
+        (Just _, Just i, _ Seq.:> FBoxed {fbId = bid}) | i > 0 -> Map.adjust (\(bi, ub) -> (bi {bxLast = lastLine}, ub)) bid (nuBoxes nb)
         (Just ub, _, _) -> Map.insert nextId (boxInfoOf (uStyle u) (fromMaybe "body" (ownerStyle u)) ub nextId lastLine, ub) (nuBoxes nb)
         _ -> nuBoxes nb
       (headAcc', errs') = case uKind u of
@@ -1980,7 +1982,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
         k
           | Just name <- headingName k ->
               ( Map.insert nextId hb (nuHeadings nb),
-                nuErrors nb <> [diagnostic "G07024" Error (uSpan u) ("見出しが版面に入りません（" <> name <> "）") | hbSpan hb > capacity]
+                nuErrors nb |<> [diagnostic "G07024" Error (uSpan u) ("見出しが版面に入りません（" <> name <> "）") | hbSpan hb > capacity]
               )
         _ -> (nuHeadings nb, nuErrors nb)
    in nb {nuNext = nextId + length boxes, nuFlow = flow', nuLines = Map.union (nuLines nb) set, nuHeadings = headAcc', nuErrors = errs', nuBoxes = boxes'}
@@ -2276,7 +2278,7 @@ numberComposedFlow inp geom fe units widths composed =
             let ls = maybe [] cLines (Map.lookup i (cuSingles composed)),
             USeparator appearance <- [uKind u]
           ]
-      start = Numbered 0 [] Map.empty Map.empty Map.empty (deepListErrors fe widths units <> codeErrors <> internalSpacingErrors <> tocLineErrors fe units <> boxErrors fe units <> separatorErrors) Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
+      start = Numbered 0 Seq.empty Map.empty Map.empty Map.empty (Seq.fromList (deepListErrors fe widths units <> codeErrors <> internalSpacingErrors <> tocLineErrors fe units <> boxErrors fe units <> separatorErrors)) Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
       (numbered, baseSpans, baseFirsts) = foldl stepFiles (start, Map.empty, Map.empty) units
       free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
       besideFirsts =
@@ -2290,7 +2292,7 @@ numberComposedFlow inp geom fe units widths composed =
               ]
       unitFirsts = Map.union (Map.fromList besideFirsts) baseFirsts
       lineSpans = Map.union (Map.fromList [(ident, uSpan (unitAt Map.! i)) | (i, ident) <- besideFirsts]) baseSpans
-      flow = nuFlow numbered
+      flow = toList (nuFlow numbered)
       -- the code blocks of the flow are those of the units, in order
       codeInfos = Map.fromList [(lbId b, (cbInfo cb) {ciFirst = lbId b0}) | (bs@(b0 : _), cb) <- zip [fcRows f | f@FCode {} <- flow] (Map.elems codeBlocks), b <- bs]
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
@@ -2385,7 +2387,7 @@ numberComposedFlow inp geom fe units widths composed =
           Just sl <- [Map.lookup (firstId + max 0 (m - 1)) (nuLines numbered)],
           not (headingBoxInArea (negate gridLead, fromIntegral (hbSpan hb) * pgLinePitch geom) (headingBoxAcross (hbOffset hb) (hbPitch hb) m (slSize sl) pad))
         ]
-   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (nuErrors numbered) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices <> headingBoxNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes headingBoxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty Map.empty []
+   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (toList (nuErrors numbered)) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices <> headingBoxNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes headingBoxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty Map.empty []
 
 {- | Rebreak only unconsumed original items. The positions returned by the
 breaker stay in the original item coordinate system, so discarded glue,
@@ -2914,3 +2916,9 @@ marginAcross geom before =
         | pgVertical geom = if before then pw - x - w else x
         | otherwise = if before then ph - y - h else y
    in min (side (pgTypeArea geom)) (side (pgTypeAreaEven geom))
+
+-- | The items after those of the sequence, without walking it again.
+(|<>) :: Seq a -> [a] -> Seq a
+(|<>) = foldl' (Seq.|>)
+
+infixr 6 |<>
