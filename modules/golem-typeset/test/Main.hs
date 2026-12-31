@@ -14,6 +14,7 @@ import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
 import FlattenSpec (flattenTests)
+import FlowSequenceSpec (flowSequenceTests)
 import FontMetricsSpec (fontMetricsTests)
 import FrameAlignSpec (frameAlignTests)
 import FrameMarkupSpec (frameMarkupTests)
@@ -106,6 +107,7 @@ tests =
       fontMetricsTests,
       colourGlyphTests,
       flattenTests,
+      flowSequenceTests,
       galleyTests,
       runAtSqueezedTests,
       testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadTests,

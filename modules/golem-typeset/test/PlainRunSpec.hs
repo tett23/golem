@@ -1,5 +1,5 @@
 -- | The places in the source of the characters of a line in arrays, against the table of each span.
-module PlainRunSpec (plainRunTests) where
+module PlainRunSpec (plainRunTests, testFonts) where
 
 import Data.ByteString qualified as BS
 import Data.Maybe (fromMaybe, isJust)
