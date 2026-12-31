@@ -265,7 +265,7 @@ coverTests =
                   other -> assertFailure (show other)
           mapM spineOf [(160, "first"), (162, "second")] >>= (@?= [Just (Number 8.3), Just (Number 8.4)])
           -- root ADR 0847 A3: two flyleaves widen the spine by their thickness
-          appendFile (root </> "manifest.toml") (concat ["\n[[production.inserts]]\nkind = \"flyleaf\"\nposition = \"" <> place <> "\"\npaper = { name = \"iro\", grammage-gsm = 80, thickness-mm = 0.15 }\n" | place <- ["front", "back"]])
+          BS.appendFile (root </> "manifest.toml") (BS.concat ["\n[[production.inserts]]\nkind = \"flyleaf\"\nposition = \"" <> place <> "\"\npaper = { name = \"iro\", grammage-gsm = 80, thickness-mm = 0.15 }\n" | place <- ["front", "back"]])
           spineOf (160, "third") >>= (@?= Just (Number 8.6)),
       needsTool "qpdf" (findExecutable "qpdf") $ \locateQpdf ->
         testCase "root ADR 0697 A2: qpdf --check and --json verify cover PDF boxes" $
