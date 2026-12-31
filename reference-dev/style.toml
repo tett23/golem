@@ -11,6 +11,10 @@ number = ""
 [headings.2]
 number = ""
 
+# 色分けの無い言語
+[code]
+plain-languages = ["dockerfile", "emet", "golem", "wat"]
+
 # コードブロックの字句の色
 [color.swatches]
 code-keyword = { cmyk = [90, 70, 0, 20] }
