@@ -1956,6 +1956,22 @@ overprint-mode = 1
 原稿で [code: \[color finish: 加工する文字\]] と書くと、OP ニス版を最大濃度で重ね刷りします。
 加工版を使うときは、線と塗りの両方について、下の版に重ねるかどうかを書きます。
 高さ版は [code: role = "height"] とし、最大高さを [code: maxUm] に µm 単位の正の整数で書きます。
+型押しは、紙を浮き出させるなら [code: role = "emboss"]、沈めるなら [code: role = "deboss"] とします。
+どちらも、読む面から見た向きです。
+
+箔の色名や品番は、[code: material] に書きます。
+
+```toml
+[[plate]]
+name = "Foil Gold"
+role = "foil"
+cmyk = [0, 19660, 52428, 0]
+material = "ツヤ消し金 No.8"
+```
+
+書いた文字列はそのまま [code: plates.json] に入り、紙面の見え方は変わりません。
+二種類の箔を使うときは、版を二つ宣言します。
+
 Emet で描く図版（第[ref-number emet-intro]章）の塗りと線も、スウォッチに指定した版に出ます。
 グラデーションも、停止点のスウォッチに指定した版に出ます。
 停止点のスウォッチの [code: overprint-fill] と [code: overprint-mode] は、同じ値にそろえてください（違うと G03435 になります）。
@@ -2002,7 +2018,7 @@ finishing-plates = "separate"
 
 [code: golem build --target pdf] は、加工版を印刷用 PDF から除き、[code: novel.01-foil.pdf] のような加工版ごとの PDF を隣に書き出します。
 加工版の PDF は、その版を塗るページだけを墨一色で描いたもので、トンボの位置は印刷用 PDF と同じです。
-どの PDF がどの版の何ページめに当たるかは、一緒に書き出される [code: finishing-plates.json] で確かめられます。
+どの PDF がどの版の何ページめに当たるかと、版の [code: material] は、一緒に書き出される [code: finishing-plates.json] で確かめられます。
 箔などの濃度は 100%（65535）だけを使います。
 途中の濃度を墨の濃淡で渡してよい印刷所なら、[code: finishing-plate-tints = "any"] も書きます。
 下の印刷を抜く加工版のように分けられない塗りがあると、エラー（G08163）になり、PDF は書き出されません。

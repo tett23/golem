@@ -1,7 +1,7 @@
 {- | The plates of finishing in PDFs of their own (root ADR 0840), as a build
 writes them. What each PDF paints point by point is tested in golem-pdf.
 -}
-module SeparatePlatesSpec (separatePlatesTests) where
+module SeparatePlatesSpec (separatePlatesTests, Parted (..), Setting (..), buildAt, codes, hex, manifestOf, parted, pdfsOf) where
 
 import Codec.Picture qualified as Image
 import Control.Exception (SomeException, try)

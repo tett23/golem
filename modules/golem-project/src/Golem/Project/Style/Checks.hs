@@ -25,7 +25,7 @@ import Control.Monad (join)
 import Data.Char (isLetter)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.List (nub, nubBy, sortOn)
+import Data.List (intercalate, nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
@@ -216,14 +216,21 @@ checkPosition top path = valueAt path <|> (case reverse path of _ : parent@(_ : 
       _ -> Nothing
 
 {- | The text hashed into the PDF instance ID when a project declares plates.
-TOML array order is otherwise part of the source fingerprint.
+TOML array order is otherwise part of the source fingerprint. The materials of
+the plates are left out, as nothing of the PDF has them (root ADR 0839 I4),
+and a plate is written as before it had the field, so that the ID of a book
+without one stays (I1).
 -}
 styleWithoutPlateOrder :: Style -> Text -> Text
 styleWithoutPlateOrder style source = case Toml.parse source of
   Right (MkTable entries)
     | not (Map.null (stPlates style)) ->
-        T.pack (show (prettyToml (MkTable (Map.delete "plate" entries))) <> show (Map.elems (stPlates style)))
+        T.pack (show (prettyToml (MkTable (Map.delete "plate" entries))) <> plates)
   _ -> source
+  where
+    plates = "[" <> intercalate "," (map plateText (Map.elems (stPlates style))) <> "]"
+    plateText (PrintPlate name role cmyk height _) =
+      "PrintPlate {plateName = " <> show name <> ", plateRole = " <> show role <> ", plateCmyk = " <> show cmyk <> ", plateMaxUm = " <> show height <> "}"
 
 {- | Parses style.toml and checks what can be checked without the
 filesystem.

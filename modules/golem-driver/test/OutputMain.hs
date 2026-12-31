@@ -32,6 +32,7 @@ import ManualEmetSpec (manualEmetTests)
 import MarkdownTargetSpec (markdownTargetTests)
 import OutputFormatsSpec (outputFormatsTests)
 import OutputGoldenSpec
+import PlateMaterialSpec (plateMaterialTests)
 import ProductionSpec (productionTests)
 import ReferenceTablesSpec (referenceTablesTests)
 import ReferencesSpec
@@ -93,6 +94,7 @@ tests skips =
         <> [ outputGoldenTests,
              figurePlatesTests,
              separatePlatesTests,
+             plateMaterialTests,
              productionTests,
              edgesTests,
              insertsTests,

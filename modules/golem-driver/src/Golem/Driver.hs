@@ -3042,23 +3042,29 @@ buildGalleyWithApproval approval request opts = do
   where
     finish = finishDiagnostics (optProfile opts) (if optNoNotices opts then Nothing else Just Set.empty) Set.empty (optVerbose opts)
 
--- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
+{- | plates.json, of the plates in the PDF. It is of version 1 (root ADR 0660)
+unless one of them has a material or a role that version 1 does not know,
+and then of version 2 (root ADR 0839); a plate that went to a PDF of its own
+does not count (root ADR 0840). Encoding pairs preserve key order.
+-}
 printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString
 printPlatesJson pdf plates =
   Json.encodingToLazyByteString
     ( Json.pairs
-        ( "version" Aeson..= (1 :: Int)
+        ( "version" Aeson..= (if second then 2 else 1 :: Int)
             <> "pdfSha256" Aeson..= pdfDigestHex pdf
             <> Json.pair "plates" (Json.list plateEntry plates)
         )
     )
   where
-    plateEntry (PrintPlate name role (c, m, y, k) maxHeight) =
+    second = any (\plate -> isJust (plateMaterial plate) || plateRole plate == "deboss") plates
+    plateEntry (PrintPlate name role (c, m, y, k) maxHeight material) =
       Json.pairs
         ( "name" Aeson..= name
             <> "role" Aeson..= role
             <> "cmyk" Aeson..= [c, m, y, k]
             <> "maxUm" Aeson..= maxHeight
+            <> (if second then "material" Aeson..= material else mempty)
         )
 
 -- | The name of the PDF of a plate of finishing next to the PDF for print, @novel.01-foil.pdf@ (root ADR 0840).
@@ -3068,7 +3074,7 @@ plateFileName pdf plate = dropExtension pdf <> "." <> printf "%02d" (ppNumber pl
 {- | finishing-plates.json (root ADR 0840): every plate of finishing in the
 order of plates.json, with the file of its PDF and the pages of the PDF for
 print that the pages of the file are of; without a file when no page paints
-it. The material is null until plates have one (root ADR 0839).
+it. The material is that of the plate (root ADR 0839).
 -}
 finishingPlatesJson :: BS.ByteString -> [PrintPlate] -> [(PlatePdf, FilePath, BS.ByteString)] -> BL.ByteString
 finishingPlatesJson pdf plates files =
@@ -3082,7 +3088,7 @@ finishingPlatesJson pdf plates files =
        in Json.pairs $
             "name" Aeson..= plateName plate
               <> "role" Aeson..= plateRole plate
-              <> "material" Aeson..= (Nothing :: Maybe Text)
+              <> "material" Aeson..= plateMaterial plate
               <> "file" Aeson..= ((\(file, _, _) -> file) <$> written)
               <> "sha256" Aeson..= ((\(_, bytes, _) -> pdfDigestHex bytes) <$> written)
               <> "pages" Aeson..= maybe [] (\(_, _, pages) -> pages) written

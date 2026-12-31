@@ -7099,9 +7099,16 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 
 特色と加工版の名前、用途、代替色は、`style.toml` の `[[plate]]` に宣言する。 [root ADR 0660](adr/0660-print-plate-contract.md)
 `name` は発注先と合意した名前を使い、空白と大文字小文字を含めて照合する。
-`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`pseudo-emboss`、`foil`、`height` のいずれかとする。
+`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height` のいずれかとする。
+`emboss` は塗った場所を読む面から見て浮き出させる型押しで、`deboss` は沈める型押しである。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
+向きは用途だけで表し、濃度や `maxUm` では表さない。
 `cmyk` は 0 から 65535 の整数を 4 成分並べる。
 `role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
+`material` には、箔の色名、品番、インキの名前など、印刷所に伝える文字列を書ける。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
+どの用途にも書け、省ける。
+Golem は `material` を解釈も正規化もせず、書いたとおりに `plates.json` と `finishing-plates.json` に渡す。
+`material` だけを変えても、PDF のバイト列と diagnostic は変わらない。
+空の文字列と、改行を含む制御文字は、`style.toml` のエラーとする。
 
 スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
 特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Drawing` と `Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
@@ -7148,6 +7155,14 @@ PDF の規格では、`overprint-mode = 1` の働きがシェーディングに�
 
 印刷用 PDF と同じフォルダーに書く `plates.json` は、`version`、`pdfSha256`、`plates` の順を持つ。
 版の項目は `name`、`role`、`cmyk`、`maxUm` の順で、`maxUm` は高さ版以外では `null` とする。
+`material` を書いた版か `deboss` の版を宣言した本では、`version` を 2 とし、どの版の項目にも `maxUm` の後に `material` を書く。 [root ADR 0839](adr/0839-name-foils-and-debossing-on-plates.md)
+`material` を書かない版の値は `null` とする。
+ほかの本では、`version` を 1 とし、`material` の欄を書かない。
+
+```json
+{"version":2,"pdfSha256":"…","plates":[{"name":"Foil Gold","role":"foil","cmyk":[0,19660,52428,0],"maxUm":null,"material":"ツヤ消し金 No.8"}]}
+```
+
 版の配列は名前の UTF-8 のバイト順で、SHA-256 は小文字の十六進数で書く。
 JSON に空白と末尾改行は加えない。
 特色と加工版の分版には、同じハッシュの PDF とこの JSON を Shem に渡す。
@@ -7202,15 +7217,17 @@ finishing-plates = "separate"
 印刷用 PDF の隣の `finishing-plates.json` は、`version`、`printPdfSha256`、`plates` の順を持つ。
 
 ```json
-{"version":1,"printPdfSha256":"…","plates":[{"name":"Foil Gold","role":"foil","material":null,"file":"novel.01-foil.pdf","sha256":"…","pages":[1,3]}]}
+{"version":1,"printPdfSha256":"…","plates":[{"name":"Foil Gold","role":"foil","material":"ツヤ消し金 No.8","file":"novel.01-foil.pdf","sha256":"…","pages":[1,3]}]}
 ```
 
 - `plates` には、塗らない版も含めて、宣言した加工版を載せる。順、ハッシュ、空白の規則は `plates.json` と同じである。
-- `material` は、いつも `null` である。
+- `material` は、`[[plate]]` の `material` の値で、書かない版では `null` とする。この欄があっても `version` は 1 である。
 - `pages` は、加工版の PDF の各ページに当たる、印刷用 PDF のページの番号（1 から）である。
 - 塗らない版は、`file` と `sha256` を `null`、`pages` を空にする。
 
 `plates.json` には、印刷用 PDF に残った版だけを書き、残った版が無ければ書かない。
+`plates.json` の `version` も、残った版だけで決める。
+箔だけに `material` があり、特色だけが残る本では、`version` は 1 である。
 
 `build/pdf` のファイルは、前のビルドの分をまとめて取り除いてから、隣の一時フォルダにすべてを書き終えて移す。
 途中で失敗すれば、`build/pdf` には前の分も新しい分も残らない。
@@ -18839,7 +18856,7 @@ allowed = [{ name = "OP Varnish", role = "op-varnish" }]
 
 #### 加工版の検査
 
-加工版とは、`[[plate]]` の `role` が `spot` でも `white` でもない版（`varnish`、`op-varnish`、`high-uv`、`emboss`、`pseudo-emboss`、`foil`、`height`）である。
+加工版とは、`[[plate]]` の `role` が `spot` でも `white` でもない版（`varnish`、`op-varnish`、`high-uv`、`emboss`、`deboss`、`pseudo-emboss`、`foil`、`height`）である。
 加工版の代替色は刷らないので、インキの量として数えない（[root ADR 0838](adr/0838-check-finishing-plates-by-role.md)）。
 
 | 検査 | `plates` のスウォッチの扱い |

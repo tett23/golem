@@ -2499,7 +2499,9 @@ data PrintPlate = PrintPlate
   { plateName :: !Text,
     plateRole :: !Text,
     plateCmyk :: !(Int, Int, Int, Int),
-    plateMaxUm :: !(Maybe Integer)
+    plateMaxUm :: !(Maybe Integer),
+    -- | What the printer is told of the foil or the ink, as written; Golem does not read it (root ADR 0839).
+    plateMaterial :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
@@ -2514,7 +2516,7 @@ data PrintPaint = PrintPaint
   deriving anyclass (NFData)
 
 printPlateRoles :: [Text]
-printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "pseudo-emboss", "foil", "height"]
+printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "deboss", "pseudo-emboss", "foil", "height"]
 
 -- | The alternate process color and graphics state for one swatch.
 data SwatchInput = SwatchInput !(Maybe Swatch) !(Maybe (Map Text Int)) !(Maybe Bool) !(Maybe Bool) !Int
@@ -4437,9 +4439,9 @@ instance FromValue ColorSec where
 
 instance FromValue PrintPlate where
   fromValue v = do
-    plate@(PrintPlate name role _ height) <-
+    plate@(PrintPlate name role _ height material) <-
       parseTableFromValue
-        (PrintPlate <$> reqKey "name" <*> reqKey "role" <*> reqKeyOf "cmyk" (cmykOf 65535) <*> optKey "maxUm")
+        (PrintPlate <$> reqKey "name" <*> reqKey "role" <*> reqKeyOf "cmyk" (cmykOf 65535) <*> optKey "maxUm" <*> optKey "material")
         v
     let invalidName = T.null name || T.any (== '\0') name || name `elem` ["C", "M", "Y", "K", "Cyan", "Magenta", "Yellow", "Black", "All", "None"]
     when invalidName (inKey "name" (failAt (keyPosition v "name") "版名が空か、予約された色材名です"))
@@ -4448,6 +4450,7 @@ instance FromValue PrintPlate where
       (True, Just h) | h > 0 -> pure ()
       (False, Nothing) -> pure ()
       _ -> inKey "maxUm" (failAt (keyPosition v "maxUm") "maxUm は高さ版だけに正の整数で指定します")
+    when (any (\m -> T.null m || T.any isControl m) material) (inKey "material" (failAt (keyPosition v "material") "material が空か、改行などの制御文字を含みます"))
     pure plate
 
 instance FromValue SwatchInput where
