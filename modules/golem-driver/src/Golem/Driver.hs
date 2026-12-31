@@ -2768,7 +2768,10 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         let instructions = productionFiles e name bytes view
                         forM_ instructions $ \(file, content) -> BS.writeFile (dir </> file) content
                         unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
-                        if null plates && null instructions then writePrepared output out else BS.writeFile out bytes
+                        -- the bytes made for a file next to the PDF are written as they are: writePrepared would make the PDF again (root ADR 0881)
+                        if optSourceMap opts || forced || not (null plates && null instructions)
+                          then BS.writeFile out bytes
+                          else writePrepared output out
                         pure ([out, pagesOut] <> [dir </> file | (file, _) <- instructions] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
                       else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)

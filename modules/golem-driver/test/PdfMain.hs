@@ -47,6 +47,7 @@ import Test.Tasty
 import Test.Tasty.Runners (NumThreads (..))
 import TikzSpec (tikzTests)
 import VisualSubsetSpec (visualSubsetTests)
+import WritePdfOnceSpec (writePdfOnceTests)
 
 -- under the watchdog of golem-test-support: a test that runs for more than
 -- 300 seconds of wall-clock time aborts the suite with its name (root ADR
@@ -107,6 +108,7 @@ tests =
       pdfScreenTests,
       pdfX4FontsTests,
       forcePrintTests,
+      writePdfOnceTests,
       keptPdfTests,
       testGroup "ruby placement (golem-layout ADR 0009)" rubyTests,
       testGroup "vertical glyphs turned without a vertical form (ADR 0015)" turnedTests,
