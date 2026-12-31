@@ -193,6 +193,49 @@ HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文
 [code: tikzcd] の矢印のラベルに [code: ""\{name=U, below\}] のように名前（ASCII 英字始まり、英数字、ハイフン、アンダースコア、[code: r]/[code: l]/[code: u]/[code: d] のみは不可）を付け、別の矢印から [code: from=U] や [code: to=D] で接続できます。
 二重線の制約違反や [code: from]/[code: to] と相対方向の併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814、未定義ラベル参照は G08817、重複ラベル名は G08822 となります。
 
+図の中で同じ見た目を何度も使うときは、[code: \\tikzset] でスタイルに名前を付けます。
+ループの前で定義したスタイルは、ループの中でも、図の終わりまでの後の線でも使えます。
+
+```tex
+\tikzset{edge/.style={line width=1pt}}
+\foreach \x in {1,2} { \draw[edge] (\x,0) -- (\x,1); }
+\draw[edge] (3,0) -- (3,1);
+```
+
+[code: \\foreach] の中で定義したスタイルは、ループの一回ごとに元に戻ります。
+次の図では、ループの中の線だけが 3pt になり、最後の線は 1pt のままです。
+
+```tex
+\tikzset{edge/.style={line width=1pt}}
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+ループの中だけで定義した名前をループの後で使うと、G08812 のエラーになり、定義した行も示されます。
+
+```tex
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+[code: scope] と [code: axis] の中の定義も、その環境の終わりで元に戻ります。
+図の中の定義は、ほかの図には適用されません。
+本のすべての図で使うスタイルは、[code: style.toml] に書きます。
+
+```toml
+[tikz.styles]
+edge = "line width=1pt"
+```
+
+[code: \\foreach] の中の [code: \\clip] は、[code: \\begin\{scope\}] と [code: \\end\{scope\}] で一回ごとに囲みます。
+囲まないと、G08823 のエラーになります。
+
 @label metadata
 ## 本の情報を書く
 

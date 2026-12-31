@@ -7,7 +7,7 @@ What it reads (no TeX macro expansion, no packages besides those below):
   @\\path@, @\\clip@, @\\node@, @\\coordinate@, @\\matrix@,
   @\\useasboundingbox@, @\\foreach@ (with @count@, @evaluate@ and
   @remember@), @\\begin{scope}[...]@, @\\tikzset@, @\\tikzstyle@,
-  @\\usetikzlibrary@ (accepted, everything here is built in);
+  @\\pgfmathsetmacro@, @\\pgfmathparse@, @\\usetikzlibrary@ (accepted, everything here is built in);
 * path operations: @--@, @-|@, @|-@, @to[...]@ (bend left/right, in, out,
   looseness, min and max distance, loops: @loop above@ and the others,
   a target @()@ that is the start), @edge@, @..controls .. and ..@, @rectangle@, @circle@,
@@ -52,6 +52,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM, unless, when)
+import Data.Bifunctor (first)
 import Data.Char (isAlpha, isAsciiLower, isAsciiUpper, isSpace)
 import Data.Either (fromRight)
 import Data.Foldable (traverse_)
@@ -73,6 +74,7 @@ import Golem.Tikz.Label
 import Golem.Tikz.Math (atan2D, piD, sqrtD)
 import Golem.Tikz.Plot (AxisPiece (..), Direction (..), axisSource, notPositive)
 import Golem.Tikz.Text
+import Numeric (showFFloat)
 
 type Color = TikzColor
 
@@ -378,7 +380,7 @@ expandKVs = go (0 :: Int)
             | Just name <- T.stripSuffix "/.append style" k ->
                 let n = normKey name
                  in case Map.lookup n styles of
-                      Nothing -> Left ("G08813" <> ": 未定義のスタイルです: " <> name)
+                      Nothing -> Left (undefinedStyle <> name)
                       Just (StyleDef old d) -> go depth (Map.insert n (StyleDef (old <> "," <> unbrace (fromMaybe "" v)) d) styles) rest
             | Just name <- T.stripSuffix "/.default" k ->
                 let n = normKey name
@@ -396,6 +398,11 @@ expandKVs = go (0 :: Int)
     defaultOf n styles = case Map.lookup n styles of
       Just (StyleDef _ d) -> d
       Nothing -> Nothing
+
+-- | The starts of the errors that a name has where no definition of a style applies; the name follows.
+unknownOption, undefinedStyle :: Text
+unknownOption = "G08812" <> ": TikZ のオプションを知りません: "
+undefinedStyle = "G08813" <> ": 未定義のスタイルです: "
 
 builtinStyles :: Map Text StyleDef
 builtinStyles =
@@ -614,7 +621,7 @@ applyKV env o (k, mv) = case k of
     | Just d <- placement k -> placeKey d
     | not hasV, Right c <- color k -> pure o {oColor = c, oTextColor = Nothing}
     | not hasV, Left (code, msg) <- resolveColor (teColor env) k, code `elem` ["G08160", "G08815"] -> Left (code <> ": " <> msg)
-    | otherwise -> Left ("G08812" <> ": TikZ のオプションを知りません: " <> k <> maybe "" ("=" <>) mv)
+    | otherwise -> Left (unknownOption <> k <> maybe "" ("=" <>) mv)
   where
     v = fromMaybe "" mv
     hasV = isJust mv
@@ -711,7 +718,9 @@ data Ctx = Ctx
     cKVs :: ![KV],
     cStyles :: !(Map Text StyleDef),
     -- | in an axis with a logarithmic scale: for x and for y, the place of a value on the scale, or nothing for an even one
-    cAxis :: !(Maybe (Maybe (Double -> Double), Maybe (Double -> Double)))
+    cAxis :: !(Maybe (Maybe (Double -> Double), Maybe (Double -> Double))),
+    -- | in a pass of a loop, with no scope in between, where a clip is an error (root ADR 0885)
+    cLoop :: !Bool
   }
 
 data St = St
@@ -726,7 +735,17 @@ data St = St
     -- | by how much the lines of the nodes of the statement are longer than their @text width@, the last first
     stOverfull :: ![Double],
     -- | those of the statements before it, the last first
-    stOverfullAt :: ![(SrcSpan, Double)]
+    stOverfullAt :: ![(SrcSpan, Double)],
+    -- | the styles that the picture has defined so far and their places, the last first: also those that no longer apply, for the errors of their names
+    stDefined :: ![(Text, SrcSpan)]
+  }
+
+{- | The places of what starts so many characters before the end of a text.
+In a pass of a loop an error is at the loop, and a definition on its line.
+-}
+data Places = Places
+  { plError :: Int -> SrcSpan,
+    plDefinition :: Int -> SrcSpan
   }
 
 -- | A picture that stands as a figure: its box has a margin, and its baseline is not read.
@@ -746,8 +765,8 @@ compileAs inline env mOpts bodyLines =
         (LocatedText sp _ : _) -> sp
         [] -> maybe (SrcSpan (FileId 0) 0 0) locSpan mOpts
       envStyles = Map.map (`StyleDef` Nothing) (teStyles env)
-      ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles) Nothing
-      st0 = St Map.empty [] ctx0 Nothing [] [] [] []
+      ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles) Nothing False
+      st0 = St Map.empty [] ctx0 Nothing [] [] [] [] []
       bodyTrimmed = T.strip src1
       -- the line of the source that the last n characters of the body start on
       placeOf n = lineAt (T.length (T.stripEnd src1) - n) kept
@@ -767,10 +786,10 @@ compileAs inline env mOpts bodyLines =
            in case bodyResult of
                 Left why -> Left [toDiag defaultSpan why]
                 Right body ->
-                  let (optErrs, st1) = case scopeIn env st0 optTxt of
+                  let (optErrs, st1) = case scopeIn env "scope " beside st0 optTxt of
                         Left why -> ([toDiag (maybe defaultSpan locSpan mOpts) why], st0)
                         Right s -> ([], s)
-                      (runErrs, stFinal) = runRecover env (if isCd then const defaultSpan else placeOf) st1 body
+                      (runErrs, stFinal) = runRecover env (if isCd then Places (const defaultSpan) (const defaultSpan) else Places placeOf placeOf) st1 body
                       allErrs = optErrs <> runErrs
                    in if not (null allErrs)
                         then Left allErrs
@@ -936,55 +955,61 @@ toFigureItems out clipSegs = \case
 
 -- ------------------------------------------------------------------ statements
 
--- | Enter a scope: its options folded into the context.
-scopeIn :: TikzEnv -> St -> Text -> Either Text St
-scopeIn env st o = do
+{- | Enter a scope: its options folded into the context. The options of
+@\\tikzset@ are those of a scope from there to the end of the one around it;
+the errors name which of the two it is.
+-}
+scopeIn :: TikzEnv -> Text -> [Text] -> St -> Text -> Either Text St
+scopeIn env what undrawn st o = do
   let ctx = stCtx st
   (kvs, styles) <- expandKVs (cStyles ctx) (parseKVs o)
   opts <- foldM (applyKV env) (opts0 env) kvs
-  traverse_ (undrawnKey "scope " beside . fst) kvs
+  traverse_ (undrawnKey what undrawn . fst) kvs
   traverse_ (logTransform st) kvs
   let m = mulM (cM ctx) (oM opts)
       ctx' = ctx {cM = m, cX = fromMaybe (cX ctx) (oX opts), cY = fromMaybe (cY ctx) (oY opts), cKVs = cKVs ctx <> filter (not . isTransformKey . fst) kvs, cStyles = styles}
   pure st {stCtx = ctx'}
 
 {- | The statements run one after another, an error of one not stopping the
-next. The place is that of the statement which starts so many characters
-before the end of the text.
+next. The styles that a pass of a loop defines end with the pass (root ADR
+0885), and so do those of a scope and of an axis with it.
 -}
-runRecover :: TikzEnv -> (Int -> SrcSpan) -> St -> Text -> ([TikzDiagnostic], St)
+runRecover :: TikzEnv -> Places -> St -> Text -> ([TikzDiagnostic], St)
 runRecover env place st t0 = case T.stripStart t0 of
   t
     | T.null t -> ([], st)
     | Just rest <- T.stripPrefix "\\foreach" t ->
-        case foreachParts rest of
+        case loopOf rest >>= \loop -> (loop,) <$> (traverse (traverse (fmap round . evalNumber Map.empty)) =<< foreachOpts (loopOpts loop)) of
           Left why -> ([toDiag sp why], st)
-          Right (vars, fopts, list, body, r3) ->
-            case expandList list >>= \values -> foreachBindings (map T.strip (T.splitOn "/" vars)) fopts values of
-              Left why ->
-                let (errs', st') = runRecover env place st r3
-                 in (toDiag sp why : errs', st')
-              Right binds ->
-                let (st1, passes) = mapAccumL (\s b -> let (e, s') = runRecover env (const sp) s (substAll b body) in (s', passErrors sp (map T.strip (T.splitOn "/" vars)) body s b e)) st binds
-                    e1 = onceEach sp passes
-                    (e2, st2) = runRecover env place st1 r3
-                 in (e1 <> e2, st2)
+          Right (loop, fopts) ->
+            let names = loopNames loop
+             in case expandList (loList loop) >>= foreachBindings names fopts of
+                  Left why ->
+                    let (errs', st') = runRecover env place st (loAfter loop)
+                     in (toDiag sp why : errs', st')
+                  Right binds ->
+                    let inside s b = let src = replaceIn b (loBody loop) in runRecover env (inPass loop src) s {stCtx = (stCtx s) {cLoop = True}} src
+                        pass s b = let (e, s') = inside s b in (s' {stCtx = stCtx s}, passErrors sp names (fst . inside s) b e)
+                        (st1, passes) = mapAccumL pass st binds
+                        (e2, st2) = runRecover env place st1 (loAfter loop)
+                     in (onceEach sp passes <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{scope}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "scope" r1
-         in case scopeIn env st o of
+         in case scopeIn env "scope " beside st o of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
-                 in (toDiag sp why : e2, st2)
+                 in (problem st why : e2, st2)
               Right inner ->
-                let (e1, st1) = runRecover env (\n -> place (n + T.length r1 - T.length body)) inner body
+                let further = (+ (T.length r1 - T.length body))
+                    (e1, st1) = runRecover env (Places (plError place . further) (plDefinition place . further)) (define (T.length r1) o inner {stCtx = (stCtx inner) {cLoop = False}}) body
                     (e2, st2) = runRecover env place st1 {stCtx = stCtx st} r2
                  in (e1 <> e2, st2)
     | (name, modes, rest) : _ <- [(n, m, r) | (n, m) <- axisNames, Just r <- [T.stripPrefix ("\\begin{" <> n <> "}") t]] ->
         let (own, r1) = bracket (T.stripStart rest)
             (body, r2) = environment name r1
             o = modes <> own
-         in case axisSource (teFontSize env) (\txt -> let nb = nodeBox (nodeText env (opts0 env) (readLabel 1 [] txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
+         in case axisSource (teFontSize env) (\txt -> let nb = nodeBox (nodeText env (opts0 env) (readLabel 1 [] txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) (plotOptions env st) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
@@ -1001,22 +1026,40 @@ runRecover env place st t0 = case T.stripStart t0 of
         case braced (T.stripStart rest) of
           Left why -> ([toDiag sp why], st)
           Right (inside, r1) ->
-            case expandKVs (cStyles (stCtx st)) (filter (isDef . fst) (parseKVs inside)) of
+            case scopeIn env "\\tikzset " (beside <> ["clip"]) st inside of
               Left why ->
-                let (e2, st2) = runRecover env place st (dropSemicolon r1)
-                 in (toDiag sp why : e2, st2)
-              Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r1)
+                -- the styles that it defines do not have a second error where they are used
+                let defined = case expandKVs (cStyles (stCtx st)) (filter (isJust . definedStyle . fst) (parseKVs inside)) of
+                      Right (_, styles) -> define (T.length r1) inside st {stCtx = (stCtx st) {cStyles = styles}}
+                      Left _ -> st
+                    (e2, st2) = runRecover env place defined (dropSemicolon r1)
+                 in (problem st why : e2, st2)
+              Right st1 -> runRecover env place (define (T.length r1) inside st1) (dropSemicolon r1)
     | Just rest <- T.stripPrefix "\\tikzstyle" t ->
         case braced (T.stripStart rest) of
           Left why -> ([toDiag sp why], st)
           Right (name, r1) ->
             let r2 = T.stripStart (fromMaybe r1 (T.stripPrefix "=" (T.stripStart r1)))
                 (o, r3) = bracket r2
-             in case expandKVs (cStyles (stCtx st)) [(normKey name <> "/.style", Just ("{" <> o <> "}"))] of
+                style = (normKey name, plDefinition place (T.length t))
+             in case expandKVs (cStyles (stCtx st)) [(fst style <> "/.style", Just ("{" <> o <> "}"))] of
                   Left why ->
                     let (e2, st2) = runRecover env place st (dropSemicolon r3)
                      in (toDiag sp why : e2, st2)
-                  Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r3)
+                  Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}, stDefined = style : stDefined st} (dropSemicolon r3)
+    | Just found <- namedValueOf t ->
+        case found of
+          Left why -> ([toDiag sp why], st)
+          Right named ->
+            let after = dropSemicolon (nvAfter named)
+             in case evalNumber Map.empty (nvExpr named) of
+                  Left why ->
+                    let (e2, st2) = runRecover env place st after
+                     in (toDiag sp why : e2, st2)
+                  Right v ->
+                    let src = replaceIn [(nvName named, decimal v)] after
+                        back = max 1 . sameLine src after
+                     in runRecover env (Places (plError place . back) (plDefinition place . back)) st src
     | Just _ <- T.stripPrefix "\\usetikzlibrary" t ->
         let (_, rest) = statement t
             (e2, st2) = runRecover env place st rest
@@ -1028,9 +1071,9 @@ runRecover env place st t0 = case T.stripStart t0 of
         let (s, rest) = statement t
             failed why =
               let (e2, st2) = runRecover env place st rest
-               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1 []) (writtenLabels (T.strip s))) <> e2, st2)
-         in if isClip (T.strip s)
-              then case clipCommand env st (T.strip s) >>= \(st0, segs) -> (,segs) <$> opaquePlates env st st0 of
+               in (problem st why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1 []) (writtenLabels (T.strip s))) <> e2, st2)
+         in if isClip st (T.strip s)
+              then case clipInLoop st >> clipCommand env st (T.strip s) >>= \(st0, segs) -> (,segs) <$> opaquePlates env st st0 of
                 Left why -> failed why
                 Right (st0, segs) ->
                   let (e1, st1) = unreadLabels sp s st0
@@ -1043,7 +1086,22 @@ runRecover env place st t0 = case T.stripStart t0 of
                       (e2, st2) = runRecover env place st1 rest
                    in (e1 <> e2, st2)
     where
-      sp = place (T.length t)
+      sp = plError place (T.length t)
+      -- an error, with where the style of its name was defined when that no longer applies
+      problem s why =
+        (toDiag sp why)
+          { tdRelated =
+              [ (at, "この定義は、書いた \\foreach の一回、scope、axis の中だけで適用されます")
+              | Just name <- [missingStyle why],
+                Map.notMember name (cStyles (stCtx s)),
+                Just at <- [lookup name (stDefined s)]
+              ]
+          }
+      -- the definitions of a list of options in brackets, which so many characters follow
+      define after o s = s {stDefined = reverse (definitions (plDefinition place . (+ (after + 1))) o) <> stDefined s}
+      inPass loop src =
+        let closing = if loBraced loop then 1 else 0
+         in Places (const sp) (\n -> plDefinition place (T.length (loAfter loop) + max 1 (closing + sameLine src (loBody loop) n)))
   where
     -- the environments of an axis, and the options that each writes first
     axisNames = [("axis", ""), ("semilogxaxis", "xmode=log,"), ("semilogyaxis", "ymode=log,"), ("loglogaxis", "xmode=log,ymode=log,")]
@@ -1056,18 +1114,18 @@ runRecover env place st t0 = case T.stripStart t0 of
               let (ux, x0, fx) = axisUnits dx
                   (uy, y0, fy) = axisUnits dy
                in (ctx {cM = mulM (cM ctx) (translateM (x0, y0)), cX = (ux, 0), cY = (0, uy), cAxis = Just (fx, fy)}, t)
-          (es, s') = runRecover env (const sp) s {stCtx = inner} src
+          (es, s') = runRecover env (Places (const sp) (const sp)) s {stCtx = inner {cLoop = False}} src
        in (s' {stCtx = ctx}, es)
     axisUnits = \case
       Even unit origin -> (unit, origin, Nothing)
       Logarithmic f -> (1, 0, Just f)
     -- the errors of a pass of a loop, those of the commands in the values of its variables apart: the ones that the pass without these commands does not have
-    passErrors sp names body s b e
+    passErrors sp names inside b e
       | null e || null inValues = (e, [])
       | otherwise = (own, [c | c <- inValues, tdMessage (unreadCommand sp c) `elem` map tdMessage (e \\ own)])
       where
         inValues = concat [fst (labelCommands v) | (n, v) <- b, n `elem` names]
-        (own, _) = runRecover env (const sp) s (substAll [(n, snd (labelCommands v)) | (n, v) <- b] body)
+        own = inside [(n, snd (labelCommands v)) | (n, v) <- b]
     -- what is written once is one error: those of the first pass that has some, and the commands that only later ones have
     onceEach sp passes = foldl' more [] (map fst passes) <> map (unreadCommand sp) (concatMap snd passes)
       where
@@ -1078,26 +1136,59 @@ runRecover env place st t0 = case T.stripStart t0 of
       let (own, styled) = partition ((`T.isInfixOf` s) . fst) (reverse (stUnread drawn))
           new = nubBy (\a b -> fst a == fst b) [l | l <- styled, fst l `notElem` stStyleLabels drawn]
        in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn, stOverfull = [], stOverfullAt = map (sp,) (stOverfull drawn) <> stOverfullAt drawn})
-    isDef k = any (`T.isSuffixOf` k) ["/.style", "/.append style", "/.default"]
+    clipInLoop s = when (cLoop (stCtx s)) (Left ("G08823" <> ": \\foreach の中の \\clip は、一回ごとに \\begin{scope} と \\end{scope} で囲みます"))
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
       found : _ -> Just found
       [] -> Nothing
-    isClip s = "\\clip" `T.isPrefixOf` s || (any (`T.isPrefixOf` s) ["\\path", "\\draw", "\\fill", "\\filldraw"] && hasClipOpt s)
-    hasClipOpt s =
+    isClip s0 s = "\\clip" `T.isPrefixOf` s || (any (`T.isPrefixOf` s) ["\\path", "\\draw", "\\fill", "\\filldraw"] && hasClipOpt s0 s)
+    -- the options of a path clip also by a style, and those of its scope do not
+    hasClipOpt s0 s =
       let (o, _) = bracket (T.stripStart (T.dropWhile isAlpha (T.drop 1 s)))
-       in any ((== "clip") . fst) (parseKVs o)
-    foreachParts rest = do
-      let r0 = T.stripStart rest
-          (vars, r0') = T.break (\c -> c == '[' || isSpace c) r0
-          (o, r0'') = bracket (T.stripStart r0')
-      r1 <- maybe (Left ("\\foreach の in がありません: " <> T.take 30 r0)) pure (T.stripPrefix "in" (T.stripStart r0''))
-      fopts <- foreachOpts o
-      (list, r2) <- braced (T.stripStart r1)
-      (body, r3) <- case T.uncons (T.stripStart r2) of
-        Just ('{', _) -> braced (T.stripStart r2)
-        _ -> let (s, after) = statement (T.stripStart r2) in pure (s <> ";", after)
-      pure (T.strip vars, fopts, list, body, r3)
+       in either (const False) (any ((== "clip") . fst) . fst) (expandKVs (cStyles (stCtx s0)) (("every path", Nothing) : parseKVs o))
+
+{- | The options of a plot, without its styles: those of each @\\tikzset@ that
+its axis has before it, its own, and the definitions of styles that hold
+there. A @\\tikzset@ with an error has it where it is written, and not again
+in each plot.
+-}
+plotOptions :: TikzEnv -> St -> [Text] -> [KV] -> Either Text ([KV], [KV], Text)
+plotOptions env st settings own = do
+  let known = snd (foldl' keep (st, []) settings)
+      keep (s, ts) t = either (const (s, ts)) (,ts <> [t]) (scopeIn env "\\tikzset " (beside <> ["clip"]) s t)
+      written = concatMap parseKVs known
+  (before, styles) <- expandKVs (cStyles (stCtx st)) written
+  (after, _) <- expandKVs styles (map (first normKey) own)
+  pure (before, after, T.intercalate ", " [k <> maybe "" ("=" <>) v | (k, v) <- written, isJust (definedStyle k)])
+
+-- | The name of the style that a key defines, or changes.
+definedStyle :: Text -> Maybe Text
+definedStyle k = normKey <$> listToMaybe (mapMaybe (`T.stripSuffix` k) ["/.style", "/.append style", "/.default"])
+
+-- | The styles that a list of options defines, with the places of what starts so many characters before its end.
+definitions :: (Int -> SrcSpan) -> Text -> [(Text, SrcSpan)]
+definitions at o =
+  [ (name, at (n - T.length (T.takeWhile isSpace item)))
+  | (item, n) <- zip items (scanr (\i after -> T.length i + 1 + after) (-1) items),
+    (k, _) <- parseKVs item,
+    Just name <- [definedStyle k]
+  ]
+  where
+    items = topSplit ',' o
+
+-- | The name in the error of an option or of a style that is not known.
+missingStyle :: Text -> Maybe Text
+missingStyle why = normKey <$> ((option <$> T.stripPrefix unknownOption why) <|> T.stripPrefix undefinedStyle why)
+  where
+    option o = maybe o fst (topBreak '=' o)
+
+{- | How many characters before the end of the second text the line ends that
+in the first starts so many before its end: the texts have the same lines.
+-}
+sameLine :: Text -> Text -> Int -> Int
+sameLine src body n = case T.count "\n" (T.takeEnd n src) of
+  0 -> 0
+  below -> sum (map ((+ 1) . T.length) (take below (reverse (T.splitOn "\n" body))))
 
 -- | The error of a command that a label does not have.
 unreadCommand :: SrcSpan -> Text -> TikzDiagnostic
@@ -1129,19 +1220,148 @@ writtenLabels s0 = case T.stripPrefix "\\matrix" s0 of
       | otherwise = Nothing
     labelWords v = let rest = snd (bracket (unbrace v)) in unbrace (maybe rest snd (topBreak ':' rest))
 
--- | The options of \\foreach: count, evaluate and remember.
-data ForeachOpt
-  = FCount !Text !Int
+-- | A loop as it is written after @\\foreach@, in the order of its parts.
+data Loop = Loop
+  { -- | the variables, with the spaces around them
+    loVars :: !Text,
+    loOpts :: !(Maybe Text),
+    -- | the @in@, with the spaces around it
+    loIn :: !Text,
+    loList :: !Text,
+    loGap :: !Text,
+    loBody :: !Text,
+    -- | whether the body is in braces; else it is one statement or one loop
+    loBraced :: !Bool,
+    loAfter :: !Text
+  }
+
+loopOf :: Text -> Either Text Loop
+loopOf rest = do
+  let (lead, r0) = T.span isSpace rest
+      (vars, r1) = T.break (\c -> c == '[' || isSpace c) r0
+      (gap, r2) = T.span isSpace r1
+      (opts, r3) = if "[" `T.isPrefixOf` r2 then first Just (bracket r2) else (Nothing, r2)
+      (gapIn, r4) = T.span isSpace r3
+  r5 <- maybe (Left ("\\foreach の in がありません: " <> T.take 30 r0)) pure (T.stripPrefix "in" r4)
+  let (gapList, r6) = T.span isSpace r5
+  (list, r7) <- braced r6
+  let (gapBody, r8) = T.span isSpace r7
+      loop = Loop (lead <> vars <> gap) opts (gapIn <> "in" <> gapList) list gapBody
+  if "{" `T.isPrefixOf` r8
+    then (\(body, after) -> loop body True after) <$> braced r8
+    else pure $ case loopOf <$> T.stripPrefix "\\foreach" r8 of
+      Just (Right inner) -> loop (loopText inner) False (loAfter inner)
+      _ -> let (s, after) = statement r8 in loop (s <> ";") False after
+
+-- | The text of a loop, without what follows it.
+loopText :: Loop -> Text
+loopText loop = "\\foreach" <> loVars loop <> maybe "" (\o -> "[" <> o <> "]") (loOpts loop) <> loIn loop <> "{" <> loList loop <> "}" <> loGap loop <> (if loBraced loop then "{" <> loBody loop <> "}" else loBody loop)
+
+loopOpts :: Loop -> Text
+loopOpts = fromMaybe "" . loOpts
+
+-- | The variables of a loop.
+loopNames :: Loop -> [Text]
+loopNames loop = map T.strip (T.splitOn "/" (T.strip (loVars loop)))
+
+{- | A command that gives the value of an expression a name (root ADR 0642):
+@\\pgfmathsetmacro@ that of its first argument, and @\\pgfmathparse@
+@\\pgfmathresult@.
+-}
+data NamedValue = NamedValue
+  { -- | the command as it is written, up to the expression
+    nvHead :: !Text,
+    nvName :: !Text,
+    nvExpr :: !Text,
+    nvAfter :: !Text
+  }
+
+-- | A number as a node can have it in its text, without an exponent.
+decimal :: Double -> Text
+decimal v = if T.any (== 'e') (showNum v) then T.pack (showFFloat Nothing v "") else showNum v
+
+-- | The command that a text starts with, 'Nothing' when it is another one.
+namedValueOf :: Text -> Maybe (Either Text NamedValue)
+namedValueOf t
+  | Just rest <- after "\\pgfmathsetmacro" = Just $ do
+      let r0 = T.stripStart rest
+      (name, r1) <- if "{" `T.isPrefixOf` r0 then first T.strip <$> braced r0 else pure (T.splitAt (1 + T.length (T.takeWhile isLetter (T.drop 1 r0))) r0)
+      unless (isName name) (Left ("\\pgfmathsetmacro は \\pgfmathsetmacro{\\名前}{式} と書きます: " <> T.take 30 r0))
+      valued name (T.stripStart r1)
+  | Just rest <- after "\\pgfmathparse" = Just (valued "\\pgfmathresult" (T.stripStart rest))
+  | otherwise = Nothing
+  where
+    after name = case T.stripPrefix name t of
+      Just rest | not (T.any isLetter (T.take 1 rest)) -> Just rest
+      _ -> Nothing
+    valued name r = uncurry (NamedValue (T.dropEnd (T.length r) t) name) <$> braced r
+    isName n = T.take 1 n == "\\" && T.length n > 1 && T.all isLetter (T.drop 1 n)
+    isLetter c = isAsciiLower c || isAsciiUpper c
+
+{- | The values of names put in a text: those of the variables of a loop, or
+one of a command. An inner loop that declares a name keeps it: there the
+value is only in what is read before the name has its own, its list, the
+first value of @remember@ and the expression of @using@ (root ADR 0885). A
+command in the text that gives the name another value does so up to the end
+of its environment or of its loop.
+-}
+replaceIn :: [(Text, Text)] -> Text -> Text
+replaceIn [] = id
+replaceIn vs = go []
+  where
+    go seen t = case T.breakOn "\\" t of
+      (a, b)
+        | T.null b -> done (a : seen)
+        | Just (Right loop) <- loopOf <$> T.stripPrefix "\\foreach" b -> done (a : seen) <> loopText (inLoop loop) <> go [] (loAfter loop)
+        | Just rest <- T.stripPrefix "\\begin{" b,
+          (name, r1) <- T.breakOn "}" rest,
+          (body, after) <- environment name (T.drop 1 r1) ->
+            done (a : seen) <> "\\begin{" <> name <> "}" <> replaceIn vs body <> "\\end{" <> name <> "}" <> go [] after
+        | Just (Right named) <- namedValueOf b ->
+            done (a : seen) <> nvHead named <> "{" <> substAll vs (nvExpr named) <> "}" <> replaceIn (filter ((/= nvName named) . fst) vs) (nvAfter named)
+        | otherwise -> go (T.take 2 b : a : seen) (T.drop 2 b)
+    done = substAll vs . T.concat . reverse
+    inLoop loop =
+      loop
+        { loOpts = T.intercalate "," . snd . mapAccumL (option own) known . topSplit ',' . substAll free <$> loOpts loop,
+          loList = substAll vs (loList loop),
+          loBody = replaceIn free (loBody loop)
+        }
+      where
+        opts = fromRight [] (foreachOpts (loopOpts loop))
+        names = loopNames loop
+        (own, free) = partition ((`elem` names <> map declared opts) . fst) vs
+        -- the names that have their values before the first evaluate
+        known = names <> [declared o | o <- opts, not (isEvaluate o)]
+    option own known item = case foreachOpts item of
+      Right [FEvaluate _ name _] | (a, b) <- T.breakOn " using " item -> (name : known, a <> substAll (filter ((`notElem` known) . fst) own) b)
+      Right [FRemember {}] | (a, b) <- T.breakOn "(initially" item -> (known, a <> substAll own b)
+      _ -> (known, item)
+    isEvaluate = \case
+      FEvaluate {} -> True
+      _ -> False
+
+-- | The options of \\foreach: count, with its first number, evaluate and remember.
+data ForeachOpt n
+  = FCount !Text !n
   | FEvaluate !Text !Text !Text
   | FRemember !Text !Text !Text
+  deriving stock (Functor, Foldable, Traversable)
 
-foreachOpts :: Text -> Either Text [ForeachOpt]
+-- | The name that an option gives a value.
+declared :: ForeachOpt n -> Text
+declared = \case
+  FCount v _ -> v
+  FEvaluate _ t _ -> t
+  FRemember _ t _ -> t
+
+foreachOpts :: Text -> Either Text [ForeachOpt Text]
 foreachOpts o = traverse one (parseKVs o)
   where
     one = \case
       ("count", Just c) -> case T.words (T.replace "from" " from " c) of
-        [v] -> pure (FCount (cs v) 1)
-        [v, "from", n] -> FCount (cs v) . round <$> evalNumber Map.empty n
+        [v] -> pure (FCount (cs v) "1")
+        [v, "from", n] -> pure (FCount (cs v) n)
         _ -> Left ("\\foreach の count を読めません: " <> c)
       ("evaluate", Just e) -> case T.breakOn " as " e of
         (v, rest) | not (T.null rest) -> case T.breakOn " using " (T.drop 4 rest) of
@@ -1162,7 +1382,7 @@ foreachOpts o = traverse one (parseKVs o)
 count, its evaluated variables (an expression of the values) and the
 values it remembers from the pass before.
 -}
-foreachBindings :: [Text] -> [ForeachOpt] -> [Text] -> Either Text [[(Text, Text)]]
+foreachBindings :: [Text] -> [ForeachOpt Int] -> [Text] -> Either Text [[(Text, Text)]]
 foreachBindings names fopts values = sequence (snd (mapAccumLE step [] (zip [0 :: Int ..] values)))
   where
     mapAccumLE f acc xs = case xs of

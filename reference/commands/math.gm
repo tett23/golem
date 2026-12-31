@@ -108,6 +108,11 @@ PDF では、[code: style.toml] に数式用のフォントの設定が要りま
 TikZ の図では、コードブロックの初めの行に、図の内容を説明する [code: alt] を必ず書きます。
 [code: caption] を書くと、キャプションが付きます。
 
+図の中の [code: \\tikzset] で名前を付けたスタイルは、書いた所から後で使えます。
+[code: \\foreach] の一回、[code: scope]、[code: axis] の中に書いたスタイルは、その終わりで元に戻ります。
+ほかの図には適用されません。
+すべての図で使うスタイルは、[code: style.toml] の [code: \[tikz.styles\]] に書きます。
+
 例：式に名前を付け、本文から番号で指します。
 
 @listing examples/math-number.gm lang=golem

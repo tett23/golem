@@ -45,7 +45,7 @@ import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, mathExprToTex, n
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style (..), Swatch (..))
-import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), SrcSpan (..), diagnostic, mkSpan)
+import Golem.Syntax (Diagnostic (..), FileId (..), Severity (Error), SrcSpan (..), diagnostic, mkSpan)
 import Golem.Tikz
 import Golem.Tikz.IR
 import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), bodyRole, docStyle, loadPdfFonts)
@@ -186,7 +186,7 @@ tikzBook printed inp geom fonts book =
           Right tf -> (Map.insert key tf done, es <> formulaErrors macros body tf)
       where
         key = pictureKey body opts
-    tikzDiagnostic d = diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)
+    tikzDiagnostic d = (diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)) {diagRelated = tdRelated d}
     (docs, figs, errors) = unzip3 (snd (mapAccumL doc 1 (bookDocs book)))
     doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks (tikzEnv printed inp geom fonts fid) k bs in (k', (Document fid bs', fs, es))
     blocks env k bs =

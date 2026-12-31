@@ -15732,7 +15732,7 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 
 | 対象 | 受け付ける構文 |
 | --- | --- |
-| 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle`、`scope` 環境、列挙した有限の値に対する `\foreach` |
+| 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle \pgfmathsetmacro \pgfmathparse`、`scope` 環境、列挙した有限の値に対する `\foreach` |
 | 座標 | 直交座標、極座標、名前とアンカー、相対座標 `+` と `++`、calc の加減算と内分 |
 | パス | 線分、水平と垂直の折れ線、`to edge controls rectangle circle ellipse arc grid plot cycle` |
 | 色と線 | `draw`、`fill`、`color`、`line width`、`ultra thin`、`very thin`、`thin`、`semithick`、`thick`、`very thick`、`ultra thick`、`line cap`、`line join`、`rounded corners`、`sharp corners`、`double`、`double=<スウォッチ名>`、`double distance=<長さ>`、`double equal sign distance`、`preaction`、`clip`、`use as bounding box`、色名 |
@@ -15929,9 +15929,89 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 | --- | --- | --- | --- |
 | 式の先頭の `\newcommand`（「[`@math` の囲み](#math-の囲み)」の節、[root ADR 0884](adr/0884-keep-math-definitions-in-their-formula.md)） | その式 | 次の `[math: …]` | [G02802](diagnostics/02.md#g02802) |
 | `[math.macros]`（「[`@math` の囲み](#math-の囲み)」の節） | 本の全体の数式と、図の中の数式 | なし | なし |
-| 図の中の `\tikzset`（「[`@math` の囲み](#math-の囲み)」の節） | その図。`scope`、`axis`、`\foreach` の一回の中なら、そこまで | 次の図 | [G08812](diagnostics/08.md#g08812)（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)） |
-| `[tikz.styles]`（「[`@math` の囲み](#math-の囲み)」の節） | 本の全体の図 | なし | なし |
+| 図の中の `\tikzset`（「[TikZ の定義の範囲](#tikz-の定義の範囲)」の節） | その図。`scope`、`axis`、`\foreach` の一回の中なら、そこまで | 次の図 | [G08812](diagnostics/08.md#g08812)（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)） |
+| `[tikz.styles]`（「[TikZ の定義の範囲](#tikz-の定義の範囲)」の節） | 本の全体の図 | なし | なし |
 | 取り込む LaTeX の定義（「[LaTeX の定義とファイル](#latex-の定義とファイル)」の節） | 一回の取り込み | 別に取り込んだ原稿 | 未変換の印（[root ADR 0886](adr/0886-keep-latex-definitions-in-one-import.md)） |
+
+##### TikZ の定義の範囲
+
+TikZ の図の中に書いた定義は、書いた所を囲む範囲の中だけで適用され、どれも図の外へは出ない（[root ADR 0885](adr/0885-close-tikz-definitions-at-each-loop-pass.md)）。
+図の範囲は、`@math` の `tikz` の囲み一つか、行の中の `\tikz` 一つである。
+
+| 定義 | 範囲 |
+| --- | --- |
+| `\tikzset`、`\tikzstyle` | 書いた所から、囲む `\foreach` の一回、`scope`、`axis`、図のうち、最も内側のものの終わりまで |
+| `scope` などの環境の引数のスタイル | その環境 |
+| 文の引数のスタイル | その文 |
+| `\pgfmathsetmacro` の名前、`\pgfmathparse` の `\pgfmathresult` | `\tikzset` と同じ |
+| `\foreach` の変数、`count`、`evaluate`、`remember` の名前 | その一回。内側が同じ名前を宣言すれば、内側の本体では内側の値 |
+| `remember` の値 | 同じループの次の一回 |
+| ノードと座標の名前 | 図の終わりまで。`scope` と `\foreach` の外でも使える |
+| `[tikz.styles]` | 本のすべての図 |
+
+`\tikzset` には、スタイルの定義のほかの引数も書ける。
+`\tikzset{line width=3pt}` は、書いた所から同じ範囲の終わりまで、`scope` の引数に書いたのと同じように適用される。
+`scope` に書けない引数と `clip` は、G08812 とする。
+`axis` の中に書いたスタイルと引数は、同じ `axis` の、後に書いた `\addplot` にも適用される。
+ただし、`xshift` や `scale` のような変換は `\addplot` に適用できないので、G08812 とする。
+
+`\pgfmathsetmacro{\名前}{式}` は、式の値に名前を付ける。
+`\pgfmathparse{式}` は、式の値を `\pgfmathresult` にする。
+名前は、後の文の座標、引数、ノードの字、ほかの式で、単位の無い数になる。
+同じ名前にもう一度値を付けると、そこから後は新しい値になる。
+スタイルの定義の中の名前は、スタイルを使う所ではなく、定義を書いた所の値になる。
+`axis` の中で付けた名前は、同じ `axis` の `\addplot` では使えないので、`axis` の前で付ける。
+名前と式の書き方の誤りは G08810、計算できない値は G08816 とする。
+次の図は、右の端が 4cm の線と 6cm の線になる。
+
+```tex
+\pgfmathsetmacro{\w}{2*sqrt(4)}
+\draw (0,0) -- (\w,0);
+\draw (0,1) -- (\w+2,1);
+```
+
+`\foreach` の各回は、ループの前と同じスタイルで始まる。
+次の図では、ループの中の線は 3pt になり、ループの後の線は 1pt になる。
+
+```tex
+\tikzset{edge/.style={line width=1pt}}
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+範囲の終わったスタイルの名前を使うと、知らない引数の G08812 になり、`append style` で足すと、未定義のスタイルの G08813 になる。
+どちらも、同じ図の中で前に `\tikzset`、`\tikzstyle`、環境の引数のどれかでその名前を定義していれば、最も近い定義の位置を関連情報に付ける。
+次の図は、最後の行が G08812 になり、関連情報は 2 行目を指す。
+
+```tex
+\foreach \x in {1,2} {
+  \tikzset{edge/.style={line width=3pt}}
+  \draw[edge] (\x,0) -- (\x,1);
+}
+\draw[edge] (3,0) -- (3,1);
+```
+
+内側の `\foreach` が外側と同じ名前を宣言したとき、外側の値は、内側の値の並び、`remember` の初めの値、`evaluate` の `using` の式だけで使う。
+`using` の式の中でも、その式より前に値の決まる内側の名前は、内側の値になる。
+値は、変数、`count`、`remember`、`evaluate` を書いた順に決まる。
+たとえば外側の `\y` が 3 のとき、内側の `[evaluate=\x as \y using \x+\y]` の式は `\x+3` になる。
+
+`\foreach` の本体の `\clip` と、パスの引数の `clip` は、その本体の中の `scope` か `axis` で囲む。
+スタイルを経由した `clip` も、引数に直に書いた `clip` と同じに扱う。
+囲まなければ G08823 とする。
+次の図の `scope` を外すと、G08823 になる。
+
+```tex
+\foreach \x in {0,2} {
+  \begin{scope}
+    \clip (\x,0) circle (0.5);
+    \fill (\x,0) rectangle (3,1);
+  \end{scope}
+}
+```
 
 ##### TikZ の色と版
 
@@ -15957,7 +16037,7 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 TikZ の diagnostic コードは、構文エラーに G08810、未対応の命令とライブラリに G08811、未対応キーおよび組み合わせに G08812 を割り当てる。
 未定義スタイルは G08813、未定義色は G08814、未対応色模型は G08815、計算と範囲外寸法は G08816 とする。
 未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
-三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
+三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822、`scope` で囲まない `\foreach` の中の `\clip` は G08823 とする。
 
 PDF では、版を持たない色のパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
 HTML と EPUB では、`golem-typeset` が文字と数式を、PDF と同じ色、不透明度、向きの字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。

@@ -36,6 +36,8 @@ import Numeric (floatToDigits)
 
 data Plot = Plot
   { plStyle :: ![(Text, Maybe Text)],
+    -- | the styles that the body of the axis defines before it, as @\\tikzset@ takes them
+    plDefined :: !Text,
     plRuns :: ![[(Double, Double)]],
     plMarks :: !(Maybe Text),
     plColor :: !Text,
@@ -91,17 +93,19 @@ notPositive :: Double -> Text
 notPositive v = "G08816: 対数目盛りの軸に 0 以下の値は置けません: " <> if abs v < 1e-6 && v /= 0 then T.pack (show v) else showNum v
 
 {- | The TikZ statements of an axis: its options and its body, given the
-size of the type and the width of a node's text as set.
+size of the type, the width of a node's text as set, and what the options of
+a plot are after those of the @\\tikzset@ before it in the body: without its
+styles, and with the definitions of the styles that hold there.
 -}
-axisSource :: Double -> (Text -> (Double, Double)) -> Text -> Text -> Either Text [AxisPiece]
-axisSource fs sizeOf o body = do
+axisSource :: Double -> (Text -> (Double, Double)) -> ([Text] -> [(Text, Maybe Text)] -> Either Text ([(Text, Maybe Text)], [(Text, Maybe Text)], Text)) -> Text -> Text -> Either Text [AxisPiece]
+axisSource fs sizeOf styled o body = do
   ax <- foldM axisKey defaults (kvs o)
   let xLog = axXScale ax == Log10
       yLog = axYScale ax == Log10
   when ((xLog || yLog) && axEqual ax) (Left "G08812: 対数目盛りの軸では pgfplots の axis equal は使えません")
   when xLog (traverse_ positive (catMaybes [axXMin ax, axXMax ax] <> concat (axXTick ax)))
   when yLog (traverse_ positive (catMaybes [axYMin ax, axYMax ax] <> concat (axYTick ax)))
-  (plots, legend0, others) <- foldM (statementOf ax) ([], [], []) (statements body)
+  (plots, legend0, others, _) <- foldM (statementOf ax) ([], [], [], []) (statements body)
   let legend = if null legend0 then axLegend ax else legend0
       allPts = concat (concatMap plRuns plots)
       finite = filter (\(x, y) -> not (isNaN x || isNaN y || isInfinite x || isInfinite y)) allPts
@@ -205,7 +209,8 @@ axisSource fs sizeOf o body = do
             marks = case plMarks pl of
               Nothing -> ""
               Just m -> T.concat [markAt m (plColor pl) (px x) (py y) | (x, y) <- concat (plRuns pl), within xLog xa xb x, within yLog ya yb y]
-         in line <> marks
+         in withDefined pl (line <> marks)
+      withDefined pl src = if T.null (plDefined pl) then src else "\\begin{scope}\\tikzset{" <> plDefined pl <> "}\n" <> src <> "\\end{scope}\n"
       plotsSrc = T.concat (map plotSrc (reverse plots))
       clipped =
         if axClip ax
@@ -241,11 +246,12 @@ axisSource fs sizeOf o body = do
                 cells = T.concat ["|[minimum width=0.6cm, minimum height=0.8em, inner sep=0pt]| & {" <> e <> "} \\\\ " | (_, e) <- rows]
                 samples =
                   T.concat
-                    [ ( if plOnlyMarks pl
-                          then ""
-                          else "\\draw[" <> T.intercalate ", " (map kvText (filter (not . isPlotOnly . fst) (plStyle pl))) <> "] (golemlegend-" <> T.pack (show i) <> "-1.west) -- (golemlegend-" <> T.pack (show i) <> "-1.east);\n"
-                      )
-                        <> maybe "" (\m -> "\\path (golemlegend-" <> T.pack (show i) <> "-1.center) coordinate (golemlegendmark" <> T.pack (show i) <> ");\n" <> markAtName m (plColor pl) ("golemlegendmark" <> T.pack (show i))) (plMarks pl)
+                    [ withDefined pl $
+                        ( if plOnlyMarks pl
+                            then ""
+                            else "\\draw[" <> T.intercalate ", " (map kvText (filter (not . isPlotOnly . fst) (plStyle pl))) <> "] (golemlegend-" <> T.pack (show i) <> "-1.west) -- (golemlegend-" <> T.pack (show i) <> "-1.east);\n"
+                        )
+                          <> maybe "" (\m -> "\\path (golemlegend-" <> T.pack (show i) <> "-1.center) coordinate (golemlegendmark" <> T.pack (show i) <> ");\n" <> markAtName m (plColor pl) ("golemlegendmark" <> T.pack (show i))) (plMarks pl)
                     | ((i, _), pl) <- zip rows legendPlots
                     ]
              in "\\matrix[matrix of nodes, draw, fill=white, line width=0.4pt, inner sep=2pt, column sep=3pt, row sep=1pt, nodes={anchor=base west, inner sep=1.5pt}, anchor="
@@ -376,30 +382,38 @@ axisSource fs sizeOf o body = do
           c : more | c `elem` ("{[(" :: String) -> go' (c : acc) more (depth + 1)
           c : more | c `elem` ("}])" :: String) -> go' (c : acc) more (depth - 1)
           c : more -> go' (c : acc) more depth
-    statementOf ax (plots, legend, others) s
+    statementOf ax (plots, legend, others, settings) s
       | Just _ <- T.stripPrefix "\\addplot3" s =
           Left ("G08820" <> ": 三次元プロットは範囲外です")
       | Just rest <- T.stripPrefix "\\addplot" s = do
-          pl <- addplot ax (length plots) rest
-          pure (pl : plots, legend, others)
+          pl <- addplot ax (reverse settings) (length plots) rest
+          pure (pl : plots, legend, others, settings)
+      -- \\tikzset and \\tikzstyle end at their argument too, and hold for the plots and for the other statements after them
+      | Just rest <- T.stripPrefix "\\tikzset" s,
+        Right (inside, after) <- braced (T.stripStart rest) =
+          foldM (statementOf ax) (plots, legend, T.dropEnd (T.length after) s : others, inside : settings) (statements after)
+      | Just rest <- T.stripPrefix "\\tikzstyle" s,
+        Right (name, r1) <- braced (T.stripStart rest),
+        (inside, after) <- bracket (T.stripStart (fromMaybe r1 (T.stripPrefix "=" (T.stripStart r1)))) =
+          foldM (statementOf ax) (plots, legend, T.dropEnd (T.length after) s : others, (name <> "/.style={" <> inside <> "}") : settings) (statements after)
       -- \\addlegendentry and \\legend are macros: they end at their argument, a ; after them is not needed
       | Just rest <- T.stripPrefix "\\addlegendentry" s = do
           let (o', named) = bracket (T.stripStart rest)
           unless (T.null (T.strip o')) (Left ("G08812: pgfplots の \\addlegendentry のオプションは使えません: " <> o'))
           (e, after) <- braced (T.stripStart named)
-          foldM (statementOf ax) (plots, legend <> [e], others) (statements after)
+          foldM (statementOf ax) (plots, legend <> [e], others, settings) (statements after)
       | Just rest <- T.stripPrefix "\\legend" s = do
           (e, after) <- braced (T.stripStart rest)
-          foldM (statementOf ax) (plots, legend <> map T.strip (topSplit ',' e), others) (statements after)
-      | otherwise = pure (plots, legend, s : others)
-    addplot ax n rest0 = do
+          foldM (statementOf ax) (plots, legend <> map T.strip (topSplit ',' e), others, settings) (statements after)
+      | otherwise = pure (plots, legend, s : others, settings)
+    addplot ax settings n rest0 = do
       let (plus, rest1) = case T.stripPrefix "+" (T.stripStart rest0) of
             Just r -> (True, T.stripStart r)
             Nothing -> (False, T.stripStart rest0)
           (po, rest2) = bracket rest1
-          own = kvs po
-          cycleStyle = if plus then cycleList !! (n `mod` length cycleList) else []
-          style0 = cycleStyle <> own
+      (before, own, defined) <- styled settings (kvs po)
+      let cycleStyle = if plus then cycleList !! (n `mod` length cycleList) else []
+          style0 = before <> cycleStyle <> own
           onlyMarks = style0 `hasKey` "only marks"
           markOf = case [m | ("mark", Just m) <- style0] of
             [] -> if onlyMarks then Just "*" else Nothing
@@ -469,7 +483,7 @@ axisSource fs sizeOf o body = do
             Nothing -> pts
           bad (x, y) = isNaN x || isNaN y || isInfinite x || isInfinite y
           runs = if breaks then splitRuns bad restricted else [filter (not . bad) restricted]
-      pure (Plot lineStyle runs (if noMarks then Nothing else markOf) colorOf' (any ((== "forget plot") . fst) style0) onlyMarks)
+      pure (Plot lineStyle defined runs (if noMarks then Nothing else markOf) colorOf' (any ((== "forget plot") . fst) style0) onlyMarks)
     splitRuns bad ps = filter (not . null) (go' ps)
       where
         go' xs = case break bad xs of

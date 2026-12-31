@@ -133,6 +133,7 @@ main =
     testGroup
       "root ADR 0642 golem-tikz"
       [ logarithmicAxes,
+        scopedDefinitions,
         testCase "root ADR 0642 I1: empty tikz fence gives zero-sized figure with no errors" $ do
           case compile "" of
             Right fig -> do
@@ -1002,3 +1003,195 @@ logarithmicAxes =
       [m, p] -> read (T.unpack (m <> "e" <> power p))
       _ -> read (T.unpack ("1e" <> power t))
     power p = T.dropEnd 1 (T.drop 4 p)
+
+{- | Where the definitions of a picture apply (root ADR 0885): the pictures
+of a row are the same, and an error has the places that go with it.
+-}
+scopedDefinitions :: TestTree
+scopedDefinitions =
+  testGroup
+    "root ADR 0885: definitions and their scopes"
+    [ testCase "root ADR 0885 I1: a picture does not depend on the others" $ do
+        let one = "\\tikzset{edge/.style={line width=3pt}} \\draw[edge] (0,0) -- (1,0);"
+            other = "\\draw[edge] (0,0) -- (1,0);"
+        reverse (map compile [other, one]) @?= map compile [one, other]
+        widths one @?= Right [3]
+        related other @?= [("G08812", [])],
+      testCase "root ADR 0885 I2: a style after a loop is the one before it" $ do
+        let edge w = "\\tikzset{edge/.style={line width=" <> w <> "pt}} "
+        widths (edge "1" <> "\\foreach \\x in {} { " <> edge "3" <> "} \\draw[edge] (0,0) -- (1,0);") @?= Right [1]
+        widths (edge "1" <> "\\foreach \\x in {1,2} { \\draw[edge] (\\x,0) -- (\\x,1); " <> edge "3" <> "} \\draw[edge] (3,0) -- (3,1);") @?= Right [1, 1, 1]
+        widths (edge "1" <> "\\foreach \\x in {1} { \\tikzstyle{edge}=[line width=3pt] \\draw[edge] (\\x,0) -- (\\x,1); } \\draw[edge] (3,0) -- (3,1);") @?= Right [3, 1]
+        widths (edge "1" <> "\\foreach \\x in {1} { \\begin{scope} " <> edge "3" <> "\\draw[edge] (0,0) -- (0,1); \\end{scope} \\draw[edge] (\\x,0) -- (\\x,1); }") @?= Right [3, 1]
+        -- the statement after a loop whose body is a loop is not in it
+        widths ("\\foreach \\x in {1,2} \\foreach \\y in {1,2} { \\draw (\\x,\\y) -- (3,3); } " <> edge "2" <> "\\draw[edge] (0,0) -- (1,0); \\draw[edge] (0,0) -- (0,1);") @?= Right [0.4, 0.4, 0.4, 0.4, 2, 2],
+      testCase "root ADR 0885 I2: the error of a style that has ended says where it was defined" $ do
+        let applies = "この定義は、書いた \\foreach の一回、scope、axis の中だけで適用されます"
+            at src piece = let start = T.length (fst (T.breakOn piece src)); from = T.length (T.takeWhileEnd (/= '\n') (T.take start src)) in (SrcSpan (FileId 0) (start - from) (start - from + T.length (T.takeWhile (/= '\n') (T.drop (start - from) src))), applies)
+            check what want src pieces = (what, related src) @?= (what :: String, [(want, map (at src) pieces)])
+        check "a loop" "G08812" "\\foreach \\x in {1} { \\tikzset{edge/.style={line width=3pt}} \\draw[edge] (\\x,0) -- (\\x,1); }\n\\draw[edge] (3,0) -- (3,1);" ["\\foreach"]
+        check "the line in a loop" "G08812" "\\foreach \\y in {1}\n{\n  \\foreach \\x in {1,2} {\n    \\tikzset{pale/.style={dotted},\n      edge/.style={line width=3pt}}\n    \\draw[edge] (\\x,0) -- (\\x,1);\n  }\n}\n\\draw[edge] (3,0) -- (3,1);" ["edge/"]
+        check "a scope" "G08812" "\\begin{scope}\n\\tikzstyle{edge}=[thick]\n\\end{scope}\n\\draw[edge] (3,0) -- (3,1);" ["\\tikzstyle"]
+        check "the options of a scope" "G08812" "\\begin{scope}[\n edge/.style=thick]\n\\end{scope}\n\\draw[edge=2] (3,0) -- (3,1);" [" edge/"]
+        check "the last one" "G08812" "\\begin{scope}\n\\tikzset{edge/.style=thick}\n\\end{scope}\n\\begin{scope}\n\\tikzset{edge/.style=thin}\n\\end{scope}\n\\draw[edge] (3,0) -- (3,1);" ["\\tikzset{edge/.style=thin"]
+        check "append" "G08813" "\\begin{scope}\n\\tikzset{edge/.style=thick}\n\\end{scope}\n\\tikzset{edge/.append style=thin}" ["\\tikzset{edge/.style"]
+        check "in the options of a scope" "G08812" "\\begin{scope}\n\\tikzset{edge/.style=thick}\n\\end{scope}\n\\begin{scope}[edge]\\end{scope}" ["\\tikzset"]
+        check "a name that no style has" "G08812" "\\begin{scope}\n\\tikzset{edge/.style=thick}\n\\end{scope}\n\\draw[egde] (3,0) -- (3,1);" []
+        check "before its definition" "G08812" "\\draw[edge] (3,0) -- (3,1);\n\\tikzset{edge/.style=thick}" []
+        -- a style that applies is not explained by its scope
+        check "where a style is not read" "G08812" "\\tikzset{edge/.style=thick}\n\\draw[preaction={edge}] (3,0) -- (3,1);" [],
+      testCase "root ADR 0885 I3: each pass of a loop starts with the same styles" $
+        compile "\\tikzset{edge/.style=thick} \\foreach \\x in {1,2,3} { \\tikzset{edge/.append style={xshift=1cm}} \\draw[edge] (\\x,0) -- (\\x,1); }"
+          @?= compile "\\foreach \\x in {1,2,3} { \\draw[thick, xshift=1cm] (\\x,0) -- (\\x,1); }",
+      testCase "root ADR 0885 I4: an inner loop has its own names" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            lines' xs = T.concat ["\\draw (" <> x <> ",0) -- (" <> x <> ",1);" | x <- xs] <> "\\draw (0,0) -- (0,2);"
+            at0 body = body <> "\\draw (0,0) -- (0,2);"
+        same (at0 "\\foreach \\x in {1,2} { \\foreach \\x in {5,6} { \\draw (\\x,0) -- (\\x,1); } }") (lines' ["5", "6", "5", "6"])
+        same (at0 "\\foreach \\y in {3} { \\foreach \\x [evaluate=\\x as \\y using \\x+\\y] in {1,2} { \\draw (\\y,0) -- (\\y,1); } }") (lines' ["4", "5"])
+        same (at0 "\\foreach \\x [count=\\i] in {7,8} { \\foreach \\y [count=\\i] in {7,8,9} { \\draw (\\i,0) -- (\\i,1); } }") (lines' ["1", "2", "3", "1", "2", "3"])
+        -- the list and the first value of remember are read before the names have values
+        same (at0 "\\foreach \\x in {1,2} { \\foreach \\x in {\\x,...,3} { \\draw (\\x,0) -- (\\x,1); } }") (lines' ["1", "2", "3", "2", "3"])
+        same (at0 "\\foreach \\y in {5} { \\foreach \\x [remember=\\x as \\y (initially \\y)] in {1,2} { \\draw (\\y,0) -- (\\y,1); } }") (lines' ["5", "1"])
+        -- a name whose value comes before the expression is the inner one
+        same (at0 "\\foreach \\i/\\z in {9/3} { \\foreach \\x [count=\\i, evaluate=\\x as \\z using \\i+\\z, evaluate=\\x as \\w using 2*\\z] in {7,8} { \\draw (\\w,0) -- (\\w,1); } }") (lines' ["8", "10"])
+        -- the outer value comes back, and goes through the loops that do not take its name
+        same (at0 "\\foreach \\x in {1,2} { \\foreach \\x in {5} { \\draw (\\x,0) -- (\\x,1); } \\draw (\\x,0) -- (\\x,1); }") (lines' ["5", "1", "5", "2"])
+        same (at0 "\\foreach \\x/\\c in {1/a,2/b} \\foreach \\y in {\\x} \\foreach \\c in {\\y,4} \\draw (\\c,0) -- (\\c,1);") (lines' ["1", "4", "2", "4"])
+        -- the same loops with a name of their own
+        sequence_
+          [ same (at0 (loop "\\x")) (at0 (loop "\\q"))
+          | loop <-
+              [ \v -> "\\foreach \\x in {1,2} { \\foreach " <> v <> " in {5,...,7} { \\draw (" <> v <> ",0) -- (" <> v <> ",1); } }",
+                \v -> "\\foreach \\x in {1,2} { \\foreach " <> v <> "/\\y in {5/1,6/2} { \\draw (" <> v <> ",0) -- (" <> v <> ",\\y); } }",
+                \v -> "\\foreach \\x in {1,2} { \\foreach \\y [count=" <> v <> " from 4] in {5,6} { \\draw (" <> v <> ",0) -- (\\y,1); } }",
+                \v -> "\\foreach \\x in {1,2} { \\foreach \\y [evaluate=\\y as " <> v <> " using 2*\\y] in {5,6} { \\draw (" <> v <> ",0) -- (\\y,1); } }",
+                \v -> "\\foreach \\x in {1,2} { \\foreach \\y [remember=\\y as " <> v <> " (initially 3)] in {5,6} { \\draw (" <> v <> ",0) -- (\\y,1); } }",
+                \v -> "\\foreach \\x in {1,2} { \\foreach \\z in {1,2} { \\foreach " <> v <> " in {5,6} { \\draw (" <> v <> ",\\z) -- (0,1); } } }"
+              ]
+          ],
+      testCase "root ADR 0885 I5: the names of nodes and coordinates last to the end of the picture" $ do
+        compile "\\foreach \\x in {1,2} { \\begin{scope} \\coordinate (p\\x) at (\\x,\\x); \\end{scope} } \\draw (p1) -- (p2);" @?= compile "\\draw (1,1) -- (2,2);"
+        codes "\\foreach \\x in {1,2} { \\node (p\\x) at (\\x,\\x) {a}; } \\draw (p1) -- (p2);" @?= [],
+      testCase "root ADR 0885 I6: a clip in a loop is in a scope of its body" $ do
+        let circle = "\\clip (\\x,0) circle (0.4); "
+            square = "\\fill (\\x,0) rectangle (3,1); "
+            loop body = "\\foreach \\x in {1,2} { " <> body <> "}"
+            scope body = "\\begin{scope} " <> body <> "\\end{scope} "
+            clips = either (Left . map tdCode) (\f -> Right [length (filter (== Close) (tpClip p)) | PathItem p <- tfItems f]) . compile
+        fmap (map (\d -> (tdCode d, tdMessage d, tdRelated d))) (either Just (const Nothing) (compile (loop (circle <> square))))
+          @?= Just [("G08823", "\\foreach の中の \\clip は、一回ごとに \\begin{scope} と \\end{scope} で囲みます", [])]
+        codes (loop ("\\path[clip] (0,0) circle (1); " <> square)) @?= ["G08823"]
+        codes (scope (loop (circle <> square))) @?= ["G08823"]
+        codes "\\foreach \\l in {\\textsf{A}} { \\clip (0,0) circle (1); \\node {\\l}; }" @?= ["G08823", "G08811"]
+        codes (loop (scope ("\\foreach \\y in {1} { " <> circle <> square <> "}"))) @?= ["G08823"]
+        clips (loop (scope (circle <> square))) @?= Right [1, 1]
+        clips (loop (scope (circle <> "\\foreach \\y in {1,2} { " <> square <> "}"))) @?= Right [1, 1, 1, 1]
+        clips ("\\clip (0,0) circle (3); " <> loop square) @?= Right [1, 1]
+        -- the area of a graph has its own scope
+        codes (loop "\\begin{axis}[xmin=0, xmax=1, ymin=0, ymax=1] \\addplot {x}; \\end{axis} ") @?= [],
+      testCase "root ADR 0885 I2: an option of tikzset applies as one of a scope, from there to the end of its scope" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line = "\\draw (0,0) -- (1,2);"
+            scoped o body = "\\begin{scope}[" <> o <> "]" <> body <> "\\end{scope}"
+        sequence_
+          [ same (line <> "\\tikzset{" <> o <> "}" <> line <> "\\node {a};") (line <> scoped o (line <> "\\node {a};"))
+          | o <- ["line width=3pt", "red, dashed", "xshift=1cm, scale=2", "y=2cm", "font=\\small", "every node/.style=draw, thick", "e/.style={line width=2pt}, e", "every path/.style={dotted}"]
+          ]
+        widths "\\tikzset{edge/.style=thick} \\tikzset{edge} \\draw (0,0) -- (1,0);" @?= Right [0.8]
+        widths ("\\begin{scope} \\tikzset{line width=3pt} " <> line <> "\\end{scope} " <> line) @?= Right [3, 0.4]
+        widths ("\\foreach \\x in {1,2} { " <> line <> " \\tikzset{line width=3pt} " <> line <> " } " <> line) @?= Right [0.4, 3, 0.4, 3, 0.4]
+        -- the last one is the one, also after the options of the picture
+        widths ("\\begin{scope}[thin] \\tikzset{line width=3pt} \\tikzset{line width=2pt} " <> line <> "\\end{scope}") @?= Right [2]
+        codes ("\\foreach \\x in {1} { \\tikzset{thick} \\clip (0,0) circle (1); }" <> line) @?= ["G08823"],
+      testCase "root ADR 0642: pgfmathsetmacro names the value of an expression" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line x = "\\draw (0,0) -- (" <> x <> ",1);"
+        same ("\\pgfmathsetmacro{\\a}{2*sqrt(4)} " <> line "\\a") (line "4")
+        same ("\\pgfmathsetmacro\\a{1+1}\n" <> line "\\a") (line "2")
+        same ("\\pgfmathsetmacro{\\a}{2}; \\pgfmathsetmacro{\\b}{\\a^2} " <> line "\\b+\\a") (line "6")
+        same "\\pgfmathsetmacro{\\w}{3} \\tikzset{edge/.style={line width=\\w pt}} \\draw[edge] (0,0) -- (\\w cm,1);" "\\draw[line width=3pt] (0,0) -- (3,1);"
+        same "\\pgfmathsetmacro{\\n}{1+2} \\node (n\\n) {\\n}; \\draw (n3) -- (2,2);" "\\node (a) {3}; \\draw (a) -- (2,2);"
+        same ("\\pgfmathsetmacro{\\m}{3} \\foreach \\x in {1,...,\\m} { \\pgfmathsetmacro{\\y}{\\x*\\m} " <> line "\\y" <> " }") (line "3" <> line "6" <> line "9")
+        same "\\pgfmathsetmacro{\\m}{3} \\begin{axis}[xmin=0, xmax=\\m]\\addplot {\\m*x};\\end{axis}" "\\begin{axis}[xmin=0, xmax=3]\\addplot {3*x};\\end{axis}"
+        same "\\pgfmathsetmacro{\\s}{1/100} \\node {\\s};" "\\node {0.01};"
+        -- pgfmathparse gives its value to pgfmathresult
+        same ("\\pgfmathparse{2+1} " <> line "\\pgfmathresult") (line "3")
+        same ("\\pgfmathparse{2+1} \\pgfmathsetmacro{\\a}{\\pgfmathresult*2} \\pgfmathparse{1} " <> line "\\a+\\pgfmathresult") (line "7"),
+      testCase "root ADR 0885 I2: the value of pgfmathsetmacro applies from there to the end of its scope" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line x = "\\draw (0,0) -- (" <> x <> ",1);"
+            set n v = "\\pgfmathsetmacro{" <> n <> "}{" <> v <> "} "
+        same (set "\\a" "1" <> line "\\a" <> set "\\a" "\\a+1" <> line "\\a") (line "1" <> line "2")
+        same (set "\\a" "1" <> "\\begin{scope}[yshift=\\a cm] " <> set "\\a" "2" <> line "\\a" <> "\\end{scope} " <> line "\\a") ("\\begin{scope}[yshift=1cm] " <> line "2" <> "\\end{scope} " <> line "1")
+        same (set "\\a" "1" <> "\\foreach \\x in {5,6} { " <> line "\\a" <> set "\\a" "\\x" <> line "\\a" <> "} " <> line "\\a") (T.concat (map line ["1", "5", "1", "6", "1"]))
+        -- a loop has its own names, and a value of the name of its variable is the later one
+        same (set "\\x" "9" <> "\\foreach \\x in {1,2} { " <> line "\\x" <> "} " <> line "\\x") (T.concat (map line ["1", "2", "9"]))
+        same ("\\foreach \\x in {1,2} { " <> line "\\x" <> set "\\x" "\\x*3" <> line "\\x" <> "}") (T.concat (map line ["1", "3", "2", "6"]))
+        -- out of its scope the name is not known, and the error is on its line
+        codes ("\\foreach \\x in {1} { " <> set "\\a" "\\x" <> "} " <> line "\\a") @?= ["G08810"]
+        codes (line "\\a" <> set "\\a" "1") @?= ["G08810"]
+        either (map tdSpan) (const []) (compile "\\pgfmathsetmacro{\\long}{1}\n\\draw (0,0) -- (\\long,\\long);\n\\begin{scope}\n\\draw[bad] (0,0) -- (1,0);\n\\end{scope}\n\\draw[bad] (\\long,0) -- (1,0);") @?= [SrcSpan (FileId 0) 71 97, SrcSpan (FileId 0) 110 140],
+      testCase "root ADR 0642: a pgfmathsetmacro that is not read is an error" $ do
+        codes "\\pgfmathsetmacro{\\a}{1/0}" @?= ["G08816"]
+        codes "\\pgfmathsetmacro{\\a}{b} \\draw (0,0) -- (1,0);" @?= ["G08810"]
+        codes "\\pgfmathsetmacro{a}{1}" @?= ["G08810"]
+        codes "\\pgfmathsetmacro{\\a}" @?= ["G08810"]
+        codes "\\pgfmathparse 1" @?= ["G08810"]
+        codes "\\pgfmathsetlength{\\a}{1};" @?= ["G08811"],
+      testCase "root ADR 0885 I2: tikzset in an axis applies to the plots after it, to the end of the axis" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            axis env' body = "\\begin{" <> env' <> "}[domain=1:10, samples=3]" <> body <> "\\end{" <> env' <> "}"
+            plot o = "\\addplot[" <> o <> "] {x};"
+        sequence_
+          [ do
+              same (axis env' ("\\tikzset{" <> o <> "};" <> plot "" <> plot "mark=*")) (axis env' (plot o <> plot (o <> ", mark=*")))
+              same (axis env' (plot "" <> "\\tikzset{" <> o <> "}" <> plot "blue")) (axis env' (plot "" <> plot (o <> ", blue")))
+              same (axis env' ("\\tikzset{e/.style={" <> o <> "}}" <> plot "e, mark=o")) (axis env' (plot (o <> ", mark=o")))
+              same (axis env' ("\\tikzstyle{e}=[" <> o <> "]" <> plot "e")) (axis env' (plot o))
+              same ("\\tikzset{e/.style={" <> o <> "}}" <> axis env' (plot "e, mark=*")) (axis env' (plot (o <> ", mark=*")))
+          | env' <- ["axis", "semilogxaxis", "loglogaxis"],
+            o <- ["line width=3pt", "red, dashed", "color=blue"]
+          ]
+        same (axis "axis" ("\\tikzset{red}\\tikzset{line width=2pt}" <> plot "thick" <> "\\legend{a}")) (axis "axis" (plot "red, thick" <> "\\legend{a}"))
+        same (axis "axis" ("\\tikzset{e/.style=red}\\tikzset{e/.append style={mark=*, samples=5}}" <> plot "e")) (axis "axis" (plot "red, mark=*, samples=5"))
+        -- every path of the axis is that of its plots
+        let dashes src = either (Left . map tdCode) (\f -> Right [lsDash (tpLineStyle p) | PathItem p <- tfItems f, tpWidth p == 2]) (compile src)
+        dashes (axis "axis" ("\\tikzset{every path/.style=dashed};" <> plot "line width=2pt")) @?= Right [[3, 3]]
+        dashes (axis "axis" (plot "line width=2pt" <> "\\tikzset{every path/.style=dashed};")) @?= Right [[]]
+        -- neither the axis nor what follows it has them
+        same (axis "axis" ("\\tikzset{line width=3pt};" <> plot "thin") <> "\\draw (0,0) -- (1,1);") (axis "axis" (plot "thin") <> "\\draw (0,0) -- (1,1);")
+        -- one that a plot does not take is an error, and what tikzset does not take is one error
+        codes (axis "axis" ("\\tikzset{xshift=1cm};" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{e/.style={scale=2}};" <> plot "e")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{badkey};" <> plot "" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{label=a};" <> plot "" <> plot "")) @?= ["G08812"]
+        codes (axis "axis" ("\\tikzset{e/.style=red};" <> plot "") <> "\\draw[e] (0,0) -- (1,1);") @?= ["G08812"],
+      testCase "root ADR 0885 I6: a clip of a style is the clip of the options of a path" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            square = "\\fill (0,0) rectangle (3,1);"
+            c = "\\tikzset{c/.style={clip}, d/.style={draw, c}} "
+        sequence_
+          [ do
+              same (c <> cmd <> "[c] (0,0) circle (0.4); " <> square) (cmd <> "[clip] (0,0) circle (0.4); " <> square)
+              same (c <> cmd <> "[d] (0,0) circle (0.4); " <> square) (cmd <> "[draw, clip] (0,0) circle (0.4); " <> square)
+              same (c <> "\\begin{scope} " <> cmd <> "[c] (0,0) circle (0.4); " <> square <> "\\end{scope}" <> square) ("\\begin{scope} " <> cmd <> "[clip] (0,0) circle (0.4); " <> square <> "\\end{scope}" <> square)
+              codes (c <> "\\foreach \\x in {1,2} { " <> cmd <> "[c] (0,0) circle (0.4); " <> square <> "}") @?= ["G08823"]
+              codes (c <> "\\foreach \\x in {1,2} { \\begin{scope} " <> cmd <> "[d] (0,0) circle (0.4); " <> square <> "\\end{scope} }") @?= []
+          | cmd <- ["\\path", "\\draw", "\\fill", "\\filldraw"]
+          ]
+        -- the options of a scope do not clip, as in TikZ
+        same ("\\begin{scope}[clip]" <> square <> "\\end{scope}") square
+        -- a style that no longer applies clips nothing
+        codes ("\\begin{scope}" <> c <> "\\end{scope} \\path[c] (0,0) circle (0.4);") @?= ["G08812"],
+      testCase "root ADR 0885: an option of tikzset that does not apply is an error" $ do
+        codes "\\tikzset{badkey=1} \\draw (0,0) -- (1,0);" @?= ["G08812"]
+        codes "\\tikzset{line width=no}" @?= ["G08810"]
+        codes "\\tikzset{label=a}" @?= ["G08812"]
+        codes "\\tikzset{clip} \\draw (0,0) -- (1,0);" @?= ["G08812"]
+        -- the styles beside it are defined
+        codes "\\tikzset{edge/.style=thick, badkey} \\draw[edge] (0,0) -- (1,0);" @?= ["G08812"]
+    ]
+  where
+    widths = either (Left . map tdCode) (\f -> Right [tpWidth p | PathItem p <- tfItems f]) . compile
+    related = either (map (\d -> (tdCode d, tdRelated d))) (const []) . compile
