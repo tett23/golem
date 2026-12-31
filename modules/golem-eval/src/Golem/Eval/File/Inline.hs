@@ -646,12 +646,10 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []
   A.ErrorInline -> pure []
   A.MathInline src -> do
-    macros <- gets stFileMathMacros
-    let localMacros = MS.newCommandsWithSpan sp src
-        (nodes, diags) = MS.parseMathWithDiags macros src
-        ds = map (MS.mathDiagnostic sp) diags
-    mapM_ report ds
-    when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+    macros <- gets stBookMathMacros
+    let (nodes, diags) = MS.parseMathWithDiags macros src
+    mapM_ (report . MS.mathDiagnostic sp) diags
+    modify' (\st -> st {stFormulas = (sp, src) : stFormulas st})
     pure [MathInline sp src (MS.nodesToMathExpr nodes)]
   -- a picture of TikZ in the line (root ADR 0786)
   A.TikzInline alt body opts -> case alt of

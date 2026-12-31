@@ -233,7 +233,7 @@ formulaErrors macros body tf =
       let (_, diags) = parseMathWithDiags macros tex,
       not (null diags),
       let (place, exact) = placeOf tex,
-      found <- if exact then diags else [d {mdSpan = (0, spanEnd place - spanStart place)} | d <- diags]
+      found <- if exact then diags else [d {mdSpan = (0, spanEnd place - spanStart place), mdDefSpan = Nothing} | d <- diags]
     ]
   where
     formulaIn = \case

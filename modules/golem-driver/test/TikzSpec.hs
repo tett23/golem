@@ -189,6 +189,16 @@ tikzTests =
           let at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s source))
           [(diagCode d, at (diagSpan d)) | d <- brDiagnostics r, diagSeverity d == Error]
             @?= [(DiagnosticCode "G02802", "\\node {$x$ $\\nosuch$};"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02803", "\\color")],
+      testCase "root ADR 0884 I1: a definition in a node is for its own formula, and a macro of [math.macros] with arguments is for all of them"
+        $ withTikzBook
+          ["[math.macros]", "pair = \"\\\\langle #1,#2\\\\rangle\""]
+          (T.unlines ["# 範囲", "", "[math: \\newcommand{\\b}{x}\\b]", "", "@math", "```tikz alt=\"範囲\"", "\\node {$\\newcommand{\\a}{x}\\a$ $\\pair{a}{b}$};", "\\node at (1,0) {$\\a$};", "\\node at (2,0) {$\\b$};", "\\node at (3,0) {$y {\\newcommand{\\c}{x}\\c}$};", "```"])
+        $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          source <- BS.readFile (dir </> "ch01.gm")
+          let at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s source))
+          [(diagCode d, at (diagSpan d), length (diagRelated d)) | d <- brDiagnostics r, diagSeverity d == Error]
+            @?= [(DiagnosticCode "G02802", "\\a", 0), (DiagnosticCode "G02802", "\\b", 0), (DiagnosticCode "G02829", "\\newcommand", 0)],
       testCase "root ADR 0806 I4: \\ce in a node is the formula it is elsewhere, and what it cannot read is G02826 there" $ do
         let page node para = withTikzBook [] (T.unlines ["# 化学式", "", "@math", "```tikz alt=\"化学式\"", "\\node {$" <> node <> "$};", "```", "", para]) $ \dir -> do
               r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}

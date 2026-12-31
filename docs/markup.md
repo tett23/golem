@@ -2103,7 +2103,8 @@ $$a^2 + b^2 = c^2$$
 | `$…$`、`\` で始まる命令、`&`、`\\` | `\ce` の外に書く |
 | `\bond{…}`、`<-->`、`<=>>`、`<<=>`、`<=>[…]` | なし |
 
-`\newcommand` か `[math.macros]` で `\ce` を定義した本では、その定義を使う。
+式の先頭の `\newcommand` で `\ce` を定義した式では、その式だけが化学式の代わりに定義を使う（[root ADR 0884](adr/0884-keep-math-definitions-in-their-formula.md)）。
+`style.toml` の `[math.macros]` で `\ce` を定義した本では、本の全体の数式が定義を使う。
 
 ### ルビ
 

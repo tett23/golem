@@ -154,7 +154,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erExports = stVars st,
                 -- the use of the names after the filters, which may call the functions of @import (root ADR 0608)
                 erUsage = Usage (stDefined st) (chRefs commands) (chNsRefs commands) (stImports st) (stListedSites st) (chListedRefs commands) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> theoremDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
+                erDiagnostics = reconcileStatic staticCommands (withDefinitionPlaces (stFormulas st) (stDiags st) <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> theoremDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
                 erSource = ctxSource ctx,
                 erStyles = local,
                 erNumberSites = stNumberSites st,
@@ -264,10 +264,29 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing (fst (MS.parseStyleMacros (stMathMacros (ctxStyle ctx)))) Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing (fst (MS.parseStyleMacros (stMathMacros (ctxStyle ctx)))) [] Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
+
+{- | Give each G02802 the place of the first definition of its command in the
+formulas of the file, which is for the formula that has it only (root ADR 0884).
+-}
+withDefinitionPlaces :: [(SrcSpan, Text)] -> [Diagnostic] -> [Diagnostic]
+withDefinitionPlaces formulas = map withPlace
+  where
+    withPlace d
+      | diagCode d == DiagnosticCode "G02802",
+        Just at <- Map.lookup (diagMessage d) places =
+          d {diagRelated = diagRelated d <> [(at, "この定義は、書いた式の中だけで適用されます")]}
+      | otherwise = d
+    places =
+      Map.fromListWith
+        min
+        [ (MS.unknownCommandMessage name, mkSpan (spanFile sp) (spanStart sp + s) (spanStart sp + e))
+        | (sp, src) <- formulas,
+          (name, (s, e)) <- Map.toList (MS.formulaDefinitions src)
+        ]
 
 {- | Keep the order of diagnostics from checks the evaluation used to reach.
 Add the static findings that an intervening error kept it from reaching.
@@ -769,12 +788,10 @@ mathFence ctx sp lang args0 ls = case A.locValue <$> lang of
         bodySpan = case ls of
           (l : _) -> mkSpan (spanFile sp) (spanStart (A.locSpan l)) (spanEnd (A.locSpan (foldl (\_ x -> x) l ls)))
           [] -> sp
-    macros <- gets stFileMathMacros
-    let localMacros = MS.newCommandsWithSpan bodySpan src
-        (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
-        ds = map (MS.mathDiagnostic bodySpan) diags
-    mapM_ report ds
-    when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+    macros <- gets stBookMathMacros
+    let (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
+    mapM_ (report . MS.mathDiagnostic bodySpan) diags
+    modify' (\st -> st {stFormulas = (bodySpan, src) : stFormulas st})
     let irRows =
           [ MathRow
               (mkSpan (spanFile bodySpan) (spanStart bodySpan + s) (spanStart bodySpan + e))

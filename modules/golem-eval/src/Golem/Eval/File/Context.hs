@@ -328,8 +328,10 @@ data St = St
     stQuoteDepth :: !Int,
     -- | the span of the command at the top of a table cell being evaluated, where [br], [join-left] and [join-up] are written (root ADR 0636)
     stCellCommand :: !(Maybe SrcSpan),
-    -- | TeX math macros defined earlier in the current file (root ADR 0703)
-    stFileMathMacros :: !(Map Text MS.Macro),
+    -- | the macros of [math.macros], read once for the file (root ADR 0703)
+    stBookMathMacros :: !(Map Text MS.Macro),
+    -- | the formulas of the file so far, the last first, each at its place (root ADR 0884)
+    stFormulas :: ![(SrcSpan, Text)],
     -- | the @style of the source that made a theorem paragraph, by the span of the paragraph (root ADR 0783)
     stStyleOwners :: !(Map SrcSpan SrcSpan)
   }

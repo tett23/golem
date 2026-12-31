@@ -37,6 +37,7 @@ test-suite golem-math-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  other-modules:    DefinitionSpec
   build-depends:
     , base
     , bytestring
