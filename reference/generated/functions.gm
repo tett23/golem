@@ -11,6 +11,7 @@
 @set block_definitions = "definitions :: List (Inlines, Blocks) -> Blocks"
 @set block_group = "group :: (Inlines, Blocks) -> DefGroup"
 @set block_keep = "keep :: Blocks -> Blocks -> Blocks"
+@set block_unsupportedTextArtLines = "unsupportedTextArtLines :: String -> <GolemInline> Blocks"
 @set block_walkBlocks = "walkBlocks :: forall e. (Inline -> String -> <| e> (Maybe Inlines)) -> Blocks -> <| e> Blocks"
 @set file_read = "read :: String -> <GolemFile> String"
 @set inline_text = "text :: String -> List Inline"

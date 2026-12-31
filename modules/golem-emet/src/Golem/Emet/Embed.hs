@@ -1023,14 +1023,15 @@ handlersHostEffectHandler handlersRef warningsRef refusedRef _ effPtr effLen opP
       _ -> answer (TMap [(TString "$nat", TString "0")])
     ("GolemInline", "warn") -> case argsTerm of
       TList [TString code, TString text] -> do
-        let prefix = case code of
-              "G02348" -> "表に無い絵文字の短縮名です: "
-              "G02350" -> "数の糖衣構文の形が合いません: "
-              "G02351" -> "ルビの糖衣構文に親文字か読みがありません: "
-              "G02352" -> "kunoji の引数が不正です: "
-              _ -> ""
-            sev = if code == "G02352" then Error else Warning
-            d = diagnostic code sev callerSp (prefix <> text)
+        let message = case code of
+              "G02348" -> "表に無い絵文字の短縮名です: " <> text
+              "G02350" -> "数の糖衣構文の形が合いません: " <> text
+              "G02351" -> "ルビの糖衣構文に親文字か読みがありません: " <> text
+              "G02352" -> "kunoji の引数が不正です: " <> text
+              "G02831" -> "@aa の本体に、絵の行にできないものがあります: " <> text <> "。絵の全体を ``` で囲んで書きます"
+              _ -> text
+            sev = if code `elem` ["G02352", "G02831"] then Error else Warning
+            d = diagnostic code sev callerSp message
         atomicModifyIORef' warningsRef (\ds -> (d : ds, ()))
         answer TNull
       _ -> answer TNull
