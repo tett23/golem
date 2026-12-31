@@ -5,7 +5,8 @@
 #
 #   ARGUMENT  passed to `emet test`, such as -p numbers or --format ai
 #   EMET      the emet command; by default the one of the pinned version,
-#             which scripts/fetch-emet.sh --cli builds once
+#             which scripts/fetch-emet.sh --cli builds once with peg-hs,
+#             its parser. Another command finds its parser by itself
 #   JOBS      the number of threads (default: 4)
 #   TESTS     the file or directory of the tests to run, by its path from the
 #             root of the repository (default: scripts/emet/tests)
@@ -32,7 +33,10 @@ fail() {
 
 if [ -z "${EMET:-}" ]; then
   sh "$ROOT/scripts/fetch-emet.sh" --cli
-  EMET=$(sh "$ROOT/scripts/fetch-emet.sh" --path --cli)/bin/emet
+  bin=$(sh "$ROOT/scripts/fetch-emet.sh" --path --cli)/bin
+  EMET=$bin/emet
+  PEG_HS=$bin/peg-hs
+  export PEG_HS
 fi
 command -v "$EMET" >/dev/null 2>&1 || fail "$EMET is not a command"
 

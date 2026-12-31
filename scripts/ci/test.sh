@@ -5965,13 +5965,15 @@ CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
       -e '/^build:/s/$/ native-deps/' -e '/^cache-dist:/s/$/ native-deps/' \
-      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
+      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/' \
       -e '/^ci:/s/$/ build-outputs wasm-compare/' -e 's/^determinism: build$/determinism: changes build-outputs/' \
       -e '/^editors-lsp:/s/$/ build-outputs/' -e '/^verapdf:/s/$/ build-outputs/' -e '/^visual:/s/$/ build-outputs/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build-outputs' 'parser-fmt-proofs: changes' 'sample-papers: changes build-outputs' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
     # Root ADR 0659 A2 adds the job that builds emet.
     printf '%s\n' 'emet: changes'
+    # The job of the tests of the .emet files, which fetches emet (root ADR 0815, I2).
+    printf '%s\n' 'emet-sources: changes native-deps'
     # Root ADR 0749 adds native-deps.
     printf '%s\n' 'native-deps: changes'
     # Root ADR 0814 adds build-outputs and wasm-compare.
@@ -6659,7 +6661,7 @@ CC=$HERE/testdata/ci-checks
   # Root ADR 0659 A2 adds the job that builds emet.
   # root ADR 0814 adds the job of the outputs and that of the comparison
   # with golem.wasm
-  printf 'needs\t%s\n' build-outputs wasm-compare native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
+  printf 'needs\t%s\n' build-outputs wasm-compare native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet emet-sources
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -9665,7 +9667,7 @@ r815_i2() {
 }
 run r815_i2 "$CI_YML"
 expect "root ADR 0815 I2: the jobs that use emet and sofel take them from native-deps" 0
-if [ "$(LC_ALL=C sort "$R815/users" | tr '\n' ' ')" = "build build-outputs cache-dist native-deps " ]; then ok; else ng "root ADR 0815 I2: the jobs that run fetch-sofel.sh or fetch-emet.sh"; sed 's/^/  /' "$R815/users"; fi
+if [ "$(LC_ALL=C sort "$R815/users" | tr '\n' ' ')" = "build build-outputs cache-dist emet-sources native-deps " ]; then ok; else ng "root ADR 0815 I2: the jobs that run fetch-sofel.sh or fetch-emet.sh"; sed 's/^/  /' "$R815/users"; fi
 awk '/^  cache-dist:$/ { on = 1 } on && /^    needs:/ { print "    needs: changes"; on = 0; next } { print }' "$CI_YML" >"$R815/i2.yml"
 run r815_i2 "$R815/i2.yml"
 if [ "$CODE" = 1 ] && grep -qx 'cache-dist builds emet or sofel without needing native-deps' "$WORK/err"; then ok; else ng "root ADR 0815 I2: cache-dist that does not need native-deps is found"; fi

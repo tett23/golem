@@ -12,8 +12,11 @@
 #   --wasm            wasm32-wasip1 instead of the native target
 #   --target T        an alternate Rust target of the list below
 #   --cli             the emet command of the native target, from the same
-#                     sources, for scripts/emet/run.sh: bin/emet of its own
-#                     directory, third_party/emet-cli, and no library
+#                     sources, for scripts/emet/run.sh: bin/emet and
+#                     bin/peg-hs, its parser, of a directory of their own
+#                     under third_party/hosttools, and no library. peg-hs
+#                     is built at the commit that emet pins, which takes
+#                     git, cabal and the GHC of the cabal.project of peg-hs
 #   GOLEM_DOWNLOADS   the directory of the source archives
 #                     (default: third_party/downloads)
 #   LLVM_OBJCOPY      the llvm-objcopy that renames the Rust personality
@@ -67,7 +70,7 @@ case "$TARGET" in
 esac
 
 BASE=$ROOT/third_party/emet
-if [ "$CLI" = true ]; then BASE=$ROOT/third_party/emet-cli; fi
+if [ "$CLI" = true ]; then BASE=$ROOT/third_party/hosttools/emet; fi
 DEST=$BASE/$TARGET
 if [ "$PATH_ONLY" = true ]; then printf '%s\n' "$DEST"; exit 0; fi
 ID="$EMET_COMMIT $EMET_SHA $MIMOID_COMMIT $MIMOID_SHA $RUST_VERSION $TARGET private-runtime-v1"
@@ -138,7 +141,7 @@ keep_rust_licenses() {
 }
 
 if [ "$CLI" = true ] && [ -r "$DEST/VERSION" ] &&
-   [ "$(cat "$DEST/VERSION")" = "$ID" ] && [ -x "$DEST/bin/emet" ]; then
+   [ "$(cat "$DEST/VERSION")" = "$ID" ] && [ -x "$DEST/bin/emet" ] && [ -x "$DEST/bin/peg-hs" ]; then
   exit 0
 fi
 if [ "$CLI" = false ] && [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
@@ -232,12 +235,14 @@ directory = "../vendor"
 EOF_CONFIG
 
 if [ "$CLI" = true ]; then
+  EMET_PEG_HS_CLI_ONLY=1 sh "$SRC/scripts/setup-peg-hs.sh" "$TMP/peg-hs"
   (
     cd "$SRC"
     cargo +"$RUST_VERSION" build --offline --locked --release --target-dir "$TMP/rust" \
       --target "$TARGET" --bin emet
   )
   mkdir -p "$TMP/package/bin"
+  cp "$TMP/peg-hs/bin/peg-hs" "$TMP/package/bin/peg-hs"
   bin=emet
   case "$TARGET" in *-windows-*) bin=emet.exe ;; esac
   cp "$TMP/rust/$TARGET/release/$bin" "$TMP/package/bin/emet"

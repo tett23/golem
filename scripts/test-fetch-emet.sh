@@ -29,7 +29,7 @@ wasi=$(sh scripts/fetch-emet.sh --path --wasm) || fail "--path --wasm failed"
 [ "$wasi" = "$TMP/third_party/emet/wasm32-wasip1" ] || fail "--path --wasm printed $wasi"
 [ "$native" != "$wasi" ] || fail "the native and the WASI packages share $native"
 cli=$(sh scripts/fetch-emet.sh --path --cli) || fail "--path --cli failed"
-[ "$cli" = "$TMP/third_party/emet-cli/${native##*/}" ] || fail "--path --cli printed $cli"
+[ "$cli" = "$TMP/third_party/hosttools/emet/${native##*/}" ] || fail "--path --cli printed $cli"
 [ ! -e third_party ] || fail "--path wrote third_party"
 if sh scripts/fetch-emet.sh --target ../unexpected 2>/dev/null; then
   fail "a target outside the list was accepted"
