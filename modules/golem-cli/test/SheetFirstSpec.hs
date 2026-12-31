@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import SheetPdfSpec
+import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>))
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -104,7 +105,31 @@ sheetFirstTests =
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             textAt ["numbers"] r @?= Just "current"
             _ <- ask client root "b.gm" (Just (valuesPath root)) >>= built
-            refreshes client >>= (@?= [])
+            refreshes client >>= (@?= []),
+      testCase "root ADR 0872 I1, I3, I5; root ADR 0848 I5: right after an edition is chosen, its sheet is drawn as in the whole edition with the numbers that the edition recorded, and without a number from those of the book" $
+        numberedBook $ \root -> do
+          let bunko = "editions/bunko.toml"
+              dir = "build/editions/bunko/pdf"
+              values = root </> dir </> "page-values.json"
+              chosen client = send client "golem/setPublication" (J.object ["root" J..= uriOf root, "publication" J..= bunko])
+          -- one more chapter before those of the book
+          manifest <- TE.decodeUtf8 <$> BS.readFile (root </> "manifest.toml")
+          write root "e.gm" "@page-break recto\n\n# 本\n"
+          createDirectoryIfMissing True (root </> "editions")
+          write root "editions/bunko-manifest.toml" (T.replace "{ file = \"a.gm\"" "{ file = \"e.gm\", master = \"body\" }, { file = \"a.gm\"" manifest)
+          write root bunko "version = 1\n[selection]\nbook = \"bunko\"\n[profiles.bunko]\nkind = \"book\"\nmanifest = \"editions/bunko-manifest.toml\"\noutput = \"bunko\"\n"
+          _ <- buildWhole root
+          whole <- buildWith root ["--publication", bunko] dir
+          (first, count) <- recorded "b.gm" <$> readJson values
+          firstServer root $ \client asks -> do
+            _ <- chosen client
+            r <- asks "b.gm" (Just values) >>= built
+            (textAt ["publication"] r, textAt ["numbers"] r, textAt ["pageNumbers"] r) @?= (Just (T.pack bunko), Just "provisional", Just "current")
+            pagesOf (outDir root </> "layout-map.json") >>= samePages "b.gm" (take count (drop (first - 1) whole))
+          firstServer root $ \client asks -> do
+            _ <- chosen client
+            r <- asks "b.gm" (Just (valuesPath root)) >>= built
+            (textAt ["publication"] r, textAt ["numbers"] r) @?= (Just (T.pack bunko), Just "none")
     ]
   where
     -- the approval of the fonts takes their hashes, before the start, so that the first request is sent right after it

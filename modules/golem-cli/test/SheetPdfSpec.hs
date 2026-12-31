@@ -17,6 +17,9 @@ module SheetPdfSpec
     refreshes,
     nextRefresh,
     buildWhole,
+    buildWith,
+    readJson,
+    send,
     pagesOf,
     samePages,
     recorded,
@@ -309,10 +312,14 @@ valuesPath root = root </> "build/pdf/page-values.json"
 
 -- | The whole book with its page values: its pages.
 buildWhole :: FilePath -> IO [(J.Value, [J.Value])]
-buildWhole root = do
-  (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf", "--source-map"]) {cwd = Just root} ""
+buildWhole root = buildWith root [] "build/pdf"
+
+-- | The same with more options, and the folder that they write to.
+buildWith :: FilePath -> [String] -> FilePath -> IO [(J.Value, [J.Value])]
+buildWith root options dir = do
+  (code, _, err) <- readCreateProcessWithExitCode (proc "golem" (["build", "--target", "pdf", "--source-map"] <> options)) {cwd = Just root} ""
   assertEqual err ExitSuccess code
-  pagesOf (root </> "build/pdf/layout-map.json")
+  pagesOf (root </> dir </> "layout-map.json")
 
 {- | The pages of a layout map, each with its runs, without what counts them:
 their places in the PDF, their ids and those of their lines.
