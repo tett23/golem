@@ -37,8 +37,12 @@ esac
 PACKAGES="golem-assemble golem-bibliography golem-doc golem-geometry golem-highlight golem-latex-import golem-length golem-markdown golem-math golem-numerals golem-parser golem-project golem-regex golem-syntax golem-unicode"
 OUT=$ROOT/third_party/latex-import
 
-sha256() { # FILE...: the hex digests, one per line
-  openssl dgst -sha256 "$@" | sed 's/^.*= *//'
+# the hex digests of files or of the input, one per line: Alpine has no
+# shasum, macOS may have no sha256sum
+if command -v sha256sum >/dev/null 2>&1; then DIGEST=sha256sum; else DIGEST="shasum -a 256"; fi
+sha256() { # [FILE...]
+  # \ starts the line of a name with a backslash
+  $DIGEST "$@" | sed 's/^\\//; s/ .*$//'
 }
 
 key() {
@@ -52,8 +56,9 @@ key() {
     } | LC_ALL=C sort >"$TMP/files"
     # the names too, since a module can move
     cat "$TMP/files"
-    tr '\n' '\0' <"$TMP/files" | xargs -0 openssl dgst -sha256 | sed 's/^.*= *//'
-  ) | openssl dgst -sha256 | sed 's/^.*= *//'
+    # shellcheck disable=SC2086
+    tr '\n' '\0' <"$TMP/files" | xargs -0 $DIGEST | sed 's/^\\//; s/ .*$//'
+  ) | sha256
 }
 TMP=$(mktemp -d)
 trap 'rm -rf "${TMP:?}"' EXIT

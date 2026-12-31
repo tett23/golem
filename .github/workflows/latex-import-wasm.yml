@@ -1,0 +1,161 @@
+# The module that golem import latex runs (root ADR 0883): one wasm of the
+# commit, for the jobs that build golem, on every system. They download it
+# and make the machine code of their own system from it with
+# scripts/latex-import-wasm.sh --module.
+#
+# Its key is the SHA-256 of what it is built from, so most runs take it from
+# the cache. A run that changed one of its packages builds it, with the
+# toolchain, the store and the dist-wasm of the job wasm of ci.yml.
+name: latex-import-wasm
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The name of the artifact, one for each call in a run
+        type: string
+        default: latex-import-wasm
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GHC_VERSION: "9.10.3"
+  CABAL_VERSION: "3.14.2.0"
+
+jobs:
+  module:
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    env:
+      HOSTTOOLS: ${{ github.workspace }}/third_party/hosttools
+      # the templates of the native alex and happy (see the job wasm of ci.yml)
+      alex_datadir: ${{ github.workspace }}/third_party/hosttools/alex-data
+      happy_lib_datadir: ${{ github.workspace }}/third_party/hosttools/happy-lib-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: key
+        name: The SHA-256 of what the module is built from
+        run: |
+          key=$(sh scripts/latex-import-wasm.sh --key)
+          test "${#key}" = 64
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - id: module
+        name: Restore the module
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/latex-import
+          key: latex-import-wasm-${{ steps.key.outputs.key }}
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: Image for the cache keys
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+      # alex 3.5.4.2 and happy 2.2 (the versions of cabal.project.freeze),
+      # built with the native GHC: cabal finds them on the PATH when it
+      # builds toml-parser for wasm (docs/adr/0202 section 2). A hit needs
+      # no native GHC at all
+      - if: steps.module.outputs.cache-hit != 'true'
+        id: hosttools
+        name: Restore the native alex and happy (docs/adr/0202)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/hosttools
+          key: hosttools-alex-3.5.4.2-happy-2.2-data-ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      - if: steps.module.outputs.cache-hit != 'true' && steps.hosttools.outputs.cache-hit != 'true'
+        name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - if: steps.module.outputs.cache-hit != 'true' && steps.hosttools.outputs.cache-hit != 'true'
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: true
+      - if: steps.module.outputs.cache-hit != 'true' && steps.hosttools.outputs.cache-hit != 'true'
+        name: The native alex and happy (docs/adr/0202)
+        run: |
+          mkdir -p "$HOSTTOOLS" "$RUNNER_TEMP/hosttools-src"
+          cd "$RUNNER_TEMP/hosttools-src"
+          cabal install alex-3.5.4.2 happy-2.2 --installdir="$HOSTTOOLS" --install-method=copy --overwrite-policy=always
+          t=$(find "$HOME/.cabal/store" -path '*/alex-3.5.4.2-*/AlexTemplate.hs' | head -n 1)
+          test -n "$t"
+          cp -R "$(dirname "$t")" "$alex_datadir"
+          t=$(find "$HOME/.cabal/store" -path '*/happy-lib-2.2-*/HappyTemplate.hs' | head -n 1)
+          test -n "$t"
+          cp -R "$(dirname "$t")" "$happy_lib_datadir"
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: The native alex and happy are those versions
+        run: |
+          "$HOSTTOOLS/alex" --version | grep -F 'Alex version 3.5.4.2'
+          "$HOSTTOOLS/happy" --version | grep -F 'Happy Version 2.2'
+          test -f "$alex_datadir/AlexTemplate.hs"
+          test -f "$happy_lib_datadir/HappyTemplate.hs"
+      - if: steps.module.outputs.cache-hit != 'true' && steps.hosttools.outputs.cache-hit != 'true'
+        name: Save the native alex and happy
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/hosttools
+          key: ${{ steps.hosttools.outputs.cache-primary-key }}
+      # the toolchain (scripts/fetch-ghc-wasm.sh), with the cabal store and
+      # the index of the wasm build in third_party/ghc-wasm/.cabal; a
+      # change of the project or its freeze restores the store of the same
+      # toolchain and saves a new one, after the build, whether or not it
+      # succeeded, so that a failure of golem-wasm does not build the store
+      # again
+      - if: steps.module.outputs.cache-hit != 'true'
+        id: ghcwasm
+        name: Restore the wasm toolchain and its cabal store (docs/adr/0199)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/ghc-wasm
+          key: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}
+          restore-keys: ghc-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-
+      # nothing is fetched when the cache has the VERSION of the script
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: The wasm toolchain (docs/adr/0199)
+        run: timeout -k 10 900 sh scripts/fetch-ghc-wasm.sh
+      - if: steps.module.outputs.cache-hit != 'true' && steps.ghcwasm.outputs.cache-hit != 'true'
+        name: The Hackage index of the wasm build
+        run: |
+          . third_party/ghc-wasm/env
+          wasm32-wasi-cabal update
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: Restore dist-wasm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-wasm
+          key: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-${{ github.sha }}
+          restore-keys: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: The setup-config of dist-wasm newer than the .cabal files (docs/adr/0147)
+        run: |
+          if [ -d dist-wasm ]; then find dist-wasm -name setup-config -exec touch {} +; fi
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: The module
+        run: |
+          s=$(date +%s)
+          sh scripts/latex-import-wasm.sh --wasm
+          echo "the build of the module: $(( $(date +%s) - s )) s"
+      # as the job wasm of ci.yml does for golem.wasm (root ADR 0856)
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: The licenses of the packages that the module links are allowed (root ADR 0883)
+        run: |
+          . third_party/ghc-wasm/env
+          PACKAGE_DBS=$(wasm32-wasi-ghc --print-libdir)/package.conf.d
+          for d in third_party/ghc-wasm/.cabal/store/ghc-*/package.db; do PACKAGE_DBS=$PACKAGE_DBS:$d; done
+          PACKAGE_DBS=$PACKAGE_DBS sh scripts/release/licenses.sh --wasm --terms dist-wasm/cache/plan.json
+      - if: steps.module.outputs.cache-hit != 'true'
+        name: Save the module
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/latex-import
+          key: ${{ steps.module.outputs.cache-primary-key }}
+      - run: ls -l third_party/latex-import
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact || 'latex-import-wasm' }}
+          path: third_party/latex-import/latex-import.wasm
+          if-no-files-found: error

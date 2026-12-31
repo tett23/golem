@@ -8,13 +8,13 @@ limits converts made manuscripts, first a paper of 300,000 characters, which
 has to be done within 10 seconds of the processor and 512 MB (A2), then those
 that go near the limits or over them, each within 60 seconds (A3). It writes
 the end and the fuel of each, which are the same on every system. compare
-converts each .tex file of a directory in the module and in the process, which
-have to say the same (I5, A1, A6).
+converts each .tex file of a directory, and main.tex of each directory in it, in
+the module and in the process, which have to say the same (I5, A1, A6).
 -}
 module Main (main) where
 
 import Control.Exception (evaluate)
-import Control.Monad (forM, unless)
+import Control.Monad (filterM, forM, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (sort)
@@ -24,14 +24,14 @@ import Data.Text.Encoding qualified as TE
 import Foreign.C.Types (CLong (..))
 import Golem.Cli.LatexImport
 import Golem.Cli.LatexImport.Module (latexImportModule)
-import Golem.Markdown.Convert (LatexFile (..), LatexImport (..), importLatex)
+import Golem.Markdown.Convert (ConversionWarning, LatexFile (..), LatexImport (..), LatexTheorem, importLatex)
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..))
 import Golem.Syntax.Span (FileId (..))
 import System.CPUTime (getCPUTime)
-import System.Directory (listDirectory)
+import System.Directory (doesFileExist, listDirectory)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
-import System.FilePath (takeExtension, takeFileName, (</>))
+import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO (hPutStrLn, hSetEncoding, stderr, stdout, utf8)
 
 -- | The most memory that this process has had, in MB.
@@ -67,19 +67,24 @@ measured seconds memory (name, text) = do
 
 compareAll :: FilePath -> IO ()
 compareAll directory = do
-  names <- filter ((== ".tex") . takeExtension) . sort <$> listDirectory directory
-  results <- forM names $ \name -> do
-    bytes <- BS.readFile (directory </> name)
-    let reader = readBeside (const Nothing) directory
-    native <- importLatex reader [] (T.pack (takeFileName name)) (FileId 0) bytes
-    inModule <- importLatexWith importLimits reader [] (T.pack (takeFileName name)) (FileId 0) bytes
-    let same = seen native == seen inModule
-    unless same (putStrLn (name <> ": the module says something else\n" <> unlines (map show (liDiagnostics inModule))))
+  entries <- map (directory </>) . sort <$> listDirectory directory
+  names <- filterM doesFileExist (concatMap (\e -> if takeExtension e == ".tex" then [e] else [e </> "main.tex"]) entries)
+  results <- forM names $ \path -> do
+    bytes <- BS.readFile path
+    let reader = readBeside (const Nothing) (takeDirectory path)
+        name = T.pack (takeFileName path)
+    native <- importLatex reader [] name (FileId 0) bytes
+    inModule <- importLatexWith importLimits reader [] name (FileId 0) bytes
+    -- the module has a limit of its fuel and of its memory, which the process has not
+    let stopped = [() | Diagnostic {diagCode = DiagnosticCode "G10110"} <- liDiagnostics inModule]
+        same = not (null stopped) || seen native == seen inModule
+    unless (null stopped) (putStrLn (path <> ": over the limits of the module"))
+    unless same (putStrLn (path <> ": the module says something else\n" <> unlines (map show (liDiagnostics inModule))))
     pure same
   putStrLn (show (length (filter id results)) <> " of " <> show (length results) <> " the same")
   unless (and results && not (null results)) exitFailure
   where
-    seen r = (liSource r, liWarnings r, liDiagnostics r, liFiles r, liTheorems r) :: (Maybe ByteString, _, _, _, _)
+    seen r = (liSource r, liWarnings r, liDiagnostics r, liFiles r, liTheorems r) :: (Maybe ByteString, [ConversionWarning], [Diagnostic], [(Text, ByteString)], [LatexTheorem])
 
 -- | A paper of n paragraphs of 350 characters, with sections, macros, formulas, notes and citations.
 paperOf :: Int -> Text

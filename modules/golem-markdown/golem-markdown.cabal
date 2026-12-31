@@ -63,6 +63,7 @@ test-suite golem-markdown-test
   ghc-options:      -rtsopts
   other-modules:
     Html
+    KeptInput
     LatexImportSpec
     SpecExamples
   build-depends:
@@ -70,6 +71,8 @@ test-suite golem-markdown-test
     , bytestring
     , containers
     , deepseq        >=1.5 && <1.6
+    , directory
+    , filepath
     , golem-assemble
     , golem-doc
     , golem-markdown

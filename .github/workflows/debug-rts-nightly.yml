@@ -65,8 +65,16 @@ jobs:
           if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" debug-rts-nightly.yml); fi
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
-  suites:
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
     needs: prepare
+    if: needs.prepare.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+
+  suites:
+    needs: [prepare, latex-import-wasm]
     if: needs.prepare.outputs.run == 'true'
     # the four packages are built again with the flag, and the suites take
     # about twice their time of ci.yml (root ADR 0523); the step of the
@@ -193,6 +201,13 @@ jobs:
       - name: emet C API (root ADR 0659)
         timeout-minutes: 15
         run: sh scripts/fetch-emet.sh
+      - name: Download the module of golem import latex (root ADR 0883)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm
+          path: ${{ runner.temp }}/latex-import-wasm
+      - name: The machine code of the module of golem import latex (root ADR 0883)
+        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
       # the suites of debug-rts.sh alone: the other suites that link
       # golem-test-support would not link without -debug (root ADR 0523)
       - name: cabal build of the suites (root ADR 0523)

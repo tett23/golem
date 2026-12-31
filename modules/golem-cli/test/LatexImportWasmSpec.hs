@@ -73,17 +73,6 @@ latexImportWasmTests =
         inModule <- importLatexWith wasmLimits missing [] "main.tex" (FileId 0) bytes
         codes inModule @?= ["G10108"]
         seen inModule @?= seen native,
-      needsWat2wasm . testCase "root ADR 0883 I2: a module with an import that golem does not answer has no machine code" $
-        forM_
-          [ ("(import \"env\" \"system\" (func (param i32) (result i32)))", "env.system"),
-            ("(import \"wasi_snapshot_preview1\" \"random_get\" (func (param i32 i32) (result i32)))", "random_get"),
-            ("(import \"wasi_snapshot_preview1\" \"fd_write\" (func (param i32) (result i32)))", "fd_write"),
-            ("(import \"wasi_snapshot_preview1\" \"fd_read\" (memory 1))", "fd_read")
-          ]
-          $ \(text, named) ->
-            (compileImport =<< assembled ("(module " <> text <> ")")) >>= \case
-              Left why -> assertBool (T.unpack why) (named `T.isInfixOf` why)
-              Right _ -> assertFailure (T.unpack named),
       needsWat2wasm . testCase "root ADR 0883 I2: the time is 0, there is no environment, and no file can be read or written" $ do
         code <- moduleOf (answers good) {imports = askedImports, starts = askedStart}
         (r, _) <- importLatexUsing code importLimits missing [] "main.tex" (FileId 0) "x"

@@ -21,6 +21,10 @@
 #
 # golem import latex DIRECTORY/failed/main.tex --output - converts one again.
 #
+# The first batch keeps one in ten of its inputs in DIRECTORY/kept, a folder
+# for each, for the comparison with the conversion in the wasm module (root
+# ADR 0883).
+#
 # SECONDS_FOR_BATCHES and TESTS set the time and the inputs of each kind in a
 # batch, for a run by hand. Exit code 0: every batch passed; 1: one did not;
 # 2: a usage error.
@@ -46,7 +50,9 @@ while [ $(($(date +%s) - START)) -lt "$SECONDS_FOR_BATCHES" ]; do
   echo "latex-fuzz: seed $SEED, $TESTS inputs of each kind"
   echo "$SEED" >"$DIRECTORY/seed.txt"
   CODE=0
-  LATEX_FUZZ_SEED=$SEED LATEX_FUZZ_TESTS=$TESTS LATEX_FUZZ_INPUT="$DIRECTORY" \
+  KEEP=
+  if [ "$BATCHES" -eq 0 ]; then KEEP=$DIRECTORY/kept; fi
+  env ${KEEP:+"LATEX_FUZZ_KEEP=$KEEP"} LATEX_FUZZ_SEED=$SEED LATEX_FUZZ_TESTS=$TESTS LATEX_FUZZ_INPUT="$DIRECTORY" \
     timeout -k 10 600 "$TEST" -p '/fuzzing/' -j 1 +RTS -M2048m -RTS >"$DIRECTORY/log.txt" 2>&1 || CODE=$?
   if [ "$CODE" -ne 0 ]; then
     cat "$DIRECTORY/log.txt"
