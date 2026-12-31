@@ -1,6 +1,6 @@
 # ADR 0880: 対応表の部分を並列に作る
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

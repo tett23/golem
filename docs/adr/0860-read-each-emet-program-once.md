@@ -1,6 +1,6 @@
 # ADR 0860: Emet の関数のファイルを一度だけ読み込み、文法は要るときに準備する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
