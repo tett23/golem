@@ -1851,8 +1851,26 @@ data EmbedIdeInlayHint = EmbedIdeInlayHint
   }
   deriving stock (Eq, Show)
 
+-- | A query on a file and the files that it imports.
 runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
-runIdeQuery sources entryPath kind extraFields = do
+runIdeQuery sources path = runIdeQueryFrom path Map.empty sources path
+
+{- | A query that needs every file of the project: the uses of a name are in
+the files that import the one that declares it (docs/adr/0170). emet reads the
+files that the entry reaches, so the entry imports them all, and none of their
+names.
+-}
+runProjectIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
+runProjectIdeQuery sources = runIdeQueryFrom projectEntry (Map.singleton (T.pack projectEntry) entry) sources
+  where
+    entry = T.concat ["import " <> quoteToml (T.pack p) <> " ()\n" | p <- Map.keys sources]
+
+-- | The entry of 'runProjectIdeQuery', a name that no file of a project has.
+projectEntry :: FilePath
+projectEntry = "<project>.emet"
+
+runIdeQueryFrom :: FilePath -> Map Text Text -> Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
+runIdeQueryFrom entryPath entrySources sources path kind extraFields = do
   ensurePegHsEnv
   bracket c_engineNew (\e -> unless (e == nullPtr) (c_engineFree e)) $ \engine ->
     if engine == nullPtr
@@ -1882,11 +1900,11 @@ runIdeQuery sources entryPath kind extraFields = do
                       ]
                   allFiles =
                     Map.insert "emet.toml" manifest $
-                      Map.union userMap golemPreludeFiles
+                      Map.unions [userMap, entrySources, golemPreludeFiles]
                   reqTerm =
                     TMap $
                       [ (TString "kind", TString kind),
-                        (TString "file", TString (T.pack entryPath)),
+                        (TString "file", TString (T.pack path)),
                         (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
                         (TString "closure_only", TBool True),
                         (TString "allowed_effects", TList (map TString golemAllowedEffects))
@@ -1908,7 +1926,7 @@ runIdeQuery sources entryPath kind extraFields = do
 
 isUserVirtualFile :: FilePath -> Bool
 isUserVirtualFile p =
-  p /= "emet.toml" && not ("deps/golem/" `isPrefixOf` p) && not ("golem:" `isPrefixOf` p)
+  p `notElem` ["emet.toml", projectEntry] && not ("deps/golem/" `isPrefixOf` p) && not ("golem:" `isPrefixOf` p)
 
 parseIdePosition :: Term -> Maybe EmbedIdePosition
 parseIdePosition t = do
@@ -1946,11 +1964,12 @@ parseIdeTextEdit t = do
   txt <- lookupString "new_text" t
   pure (EmbedIdeTextEdit r txt)
 
+-- | The findings of emet in every file, whether or not another imports it.
 ideLint :: Map FilePath Text -> IO (Either EmbedError [EmbedDiagnostic])
 ideLint sources = case Map.keys sources of
   [] -> pure (Right [])
-  (entry : _) ->
-    runIdeQuery sources entry "lint" [] >>= \case
+  _ ->
+    runProjectIdeQuery sources projectEntry "lint" [] >>= \case
       Left err -> pure (Left err)
       Right (TList items, preparedByFile) ->
         let origByFile = Map.mapKeys T.pack sources

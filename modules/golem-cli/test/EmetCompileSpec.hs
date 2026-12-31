@@ -210,5 +210,23 @@ emetCompileTests =
           createDirectoryIfMissing True (tmp </> "fn")
           writeUtf8Lf (tmp </> "fn/helper.emet") "pub twice :: Nat -> Nat -> Nat\ntwice n unused = n * 2\n"
           (cLint, outLint, errLint) <- golemAt tmp ["lint"]
-          assertBool ("expected emet lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess && "emet/" `isInfixOf` errLint)
+          assertBool ("expected emet lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess && "emet/" `isInfixOf` errLint),
+      testCase "root ADR 0162, ADR 0733 I3: golem lint gives each finding of each .emet once" $
+        withSystemTempDirectory "golem-0162-lint" $ \tmp -> do
+          let manifest = manifestToml testManifest {tmChapters = ["a.gm"]}
+              unusedBinding = "\npub f :: Nat -> Nat\nf n = n\n  where {\n    left = 1\n  }\n"
+              lint = readCreateProcessWithExitCode (proc "golem" ["lint"]) {cwd = Just tmp} ""
+              count code err = length [() | l <- lines err, code `isInfixOf` l]
+          writeUtf8Lf (tmp </> "manifest.toml") manifest
+          writeUtf8Lf (tmp </> "a.gm") "@import a.emet * as a\n@import b.emet * as b\n@import lib.emet * as lib\n\n[= a.f(1) + b.g(1) + lib.f(1)]\n"
+          writeUtf8Lf (tmp </> "lib.emet") ("pub one :: Nat\none = 1\n" <> unusedBinding)
+          writeUtf8Lf (tmp </> "a.emet") "pub f :: Nat -> Nat\nf n = n\n"
+          writeUtf8Lf (tmp </> "b.emet") "import \"lib.emet\"\n\npub g :: Nat -> Nat\ng n = n + one\n\nhidden :: Nat\nhidden = 1\n"
+          (_, _, err) <- lint
+          count "notice[E02109]" err @?= 1
+          -- a finding of a file that is not the first of the project
+          assertBool err (count "b.emet:6:" err == 1 && count "emet/E07103" err == 1)
+          writeUtf8Lf (tmp </> "manifest.toml") (manifest <> "\n[diagnostics]\nsilence-notices = [\"E02109\"]\n")
+          (_, _, silenced) <- lint
+          count "notice[E02109]" silenced @?= 0
     ]
