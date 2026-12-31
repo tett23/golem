@@ -269,6 +269,9 @@ HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` �
 `"both"` の PDF を macOS のプレビュー.app で開き、VoiceOver で聞くと、ルビのある語は親文字と読みで二回読まれる。
 プレビュー.app が使う PDFKit が、`RB` と `RT` を区別せずに渡すためである。
 `"base"` の PDF でも、`RT` の `/ActualText` を読むソフトでは二回読まれうる。
+PDFKit は、親文字が一字のルビの一部で、親文字を渡さない。
+`"both"` では読みが残るが、`"base"` ではその語が読み上げから抜けうる。
+『蟹工船』では、814 個のルビのうち一つだった（[調査の記録](research/ruby-speech-pdfkit.md)）。
 
 `pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03449 とし、その PDF を書かない。
 読みの字形をアーティファクトにした PDF が PDF/A と PDF/UA に適合すると確かめていないためである。
