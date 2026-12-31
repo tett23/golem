@@ -22506,7 +22506,7 @@ documentTexts =
           "### 意味",
           "",
           "`golem pdf replace` の元の PDF か差し替え用の PDF が、加工版を別の PDF に分けて書いた印刷用 PDF である。",
-          "同じフォルダーの `finishing-plates.json` の `printPdfSha256` が、その PDF の SHA-256 と等しいことで見分ける。",
+          "同じフォルダの `finishing-plates.json` の `printPdfSha256` が、その PDF の SHA-256 と等しいことで見分ける。",
           "ページを替えると加工版の PDF と合わなくなるので、何も書き出さない。",
           "",
           "- メッセージ: `加工版を分けて書いた PDF は、ページを差し替えると加工版の PDF と合わなくなります: <パス>`",
