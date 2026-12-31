@@ -147,7 +147,7 @@ relay =
   [ring (:"ink-669abf") 1 299 345 262, ring (:"ink-4f7d9e") 0.7 299 345 276,
    disc (:"ink-0b253a") 299 345 34, ring (:"ink-a6d9bb") 1.5 299 345 27, disc (:"ink-a6d9bb") 299 345 4]
 
--- 08: city blocks give way to thick transit routes and hollow transfer markers.
+-- 08: city blocks give way to thick transit routes and hollow station markers.
 cityBlock :: Int -> Int -> DrawingItem
 cityBlock seed n =
   (box (choose (roll seed n 1) [(:"ink-293c59"), (:"ink-304861"), (:"ink-263752"), (:"ink-3c5369")])

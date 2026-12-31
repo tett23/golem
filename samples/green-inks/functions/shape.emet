@@ -43,7 +43,7 @@ circle x y a =
    CurveTo (x + 0.5522847498 * a) (y - a) (x + a) (y - 0.5522847498 * a) (x + a) y,
    ClosePath]
 
--- 葉の輪郭。(x, y) を付け根とし、上へ長さ h、幅 w で伸びる。
+-- 葉の輪郭。(x, y) を付け根とし、上へ長さ h で伸びる。幅は w の約 92% になる。
 pub leaf :: Rat -> Rat -> Rat -> Rat -> List Segment
 leaf x y w h =
   [MoveTo x y,

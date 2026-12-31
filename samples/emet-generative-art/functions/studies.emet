@@ -266,7 +266,7 @@ colonyOffset seed variant n channel = mark seed (70 + variant) channel n (0 - 46
 bowedRow :: Int -> Int -> (Int, Int)
 bowedRow bow n = (118 + n % 8 * 48, 124 + div n 8 * 20 + (n % 8 - 4) * (n % 8 - 4) * bow - (bow > 0 ? 0 : 16 * bow))
 
--- Thirteen seeds a row, and every row is wider than the one above it.
+-- Thirteen seeds a row, in rows that widen downwards. The last row has only eleven.
 fanSeat :: Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int)
 fanSeat hub spread bow driftX driftY n =
   (300 + driftX + div ((n % 13 - 6) * (hub + spread * div n 13)) 7, 142 + driftY + div n 13 * 33 - (n % 13 - 6) * (n % 13 - 6) * bow)

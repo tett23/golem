@@ -59,7 +59,7 @@ glyph 1 ink x y = [lambda ink x y]
 glyph 2 ink x y = [dot ink x y]
 glyph _ ink x y = [frame ink x y]
 
--- 大きな λ の二画。点が画の線分から 30 pt 以内にあれば λ の内側とする。
+-- 大きな λ の二画。点と画の線分の距離の二乗が 1800 以下、つまり約 42 pt 以内なら λ の内側とする。
 inLambda :: Rat -> Rat -> Bool
 inLambda x y = near x y 894 70 1184 400 || near x y 1044 220 904 400
 
