@@ -53,7 +53,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V7"
+flowMagic = "GOLEM_GALLEY_FLOW_V8"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -243,7 +243,7 @@ getChapterFlowCache =
 putComposed :: Composed -> Put
 putComposed c = do
   putList putLine (cLines c)
-  putList (putPair putNoteId (putList putLine)) (cNotes c)
+  putList (\(i, key, ls) -> putInt i >> putNoteId key >> putList putLine ls) (cNotes c)
   putList (\(i, sp, pls) -> putInt i >> putSrcSpan sp >> putList putPartLine pls) (cSidenotes c)
   putList (putPair putInt putSrcSpan) (cMarks c)
   putList putAnchor (cAnchors c)
@@ -261,7 +261,7 @@ getComposed :: Get Composed
 getComposed =
   Composed
     <$> getList getLine
-    <*> getList (getPair getNoteId (getList getLine))
+    <*> getList ((,,) <$> getInt <*> getNoteId <*> getList getLine)
     <*> getList ((,,) <$> getInt <*> getSrcSpan <*> getList getPartLine)
     <*> getList (getPair getInt getSrcSpan)
     <*> getList getAnchor

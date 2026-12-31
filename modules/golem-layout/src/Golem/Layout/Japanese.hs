@@ -886,7 +886,7 @@ data InlineNode
   = NodeLeaf !Int
   | NodeElem !InlineRole ![InlineNode]
   | {- | the body of a note marked here: its span, its place among the notes
-    of that span ('noteAnchors' of golem-driver), its number and its body
+    of that span ('attachedTo' of golem-typeset), its number and its body
     -}
     NodeNote !SrcSpan !Int !Int [[Inline]]
   | -- | the body of a sidenote marked here: its span, its number and the paragraphs of its body

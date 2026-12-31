@@ -226,7 +226,8 @@ composeUnit fe widths lineWidth lineStart u =
       items = marker <> textItems
       breaks = breakUnit env u (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) actualWidth items
       lines' = padDropLines (maybe 0 fst inset) actualWidth (brLines breaks)
-   in Composed lines' (unitNotes fe u anchors) (unitSidenotes fe u shift anchors) (unitMarks fe u shift anchors) anchors items shift (brPositions breaks) 0 False Nothing inset (maybe 0 (\(_, _, its, _) -> length (takeWhile (\case Box 0 _ -> True; _ -> False) its)) capComposition) corrections
+      attached = [(i + shift, a) | (i, a) <- unitAttached fe u anchors]
+   in Composed lines' (attachedNotes attached) (attachedSidenotes attached) (attachedMarks attached) anchors items shift (brPositions breaks) 0 False Nothing inset (maybe 0 (\(_, _, its, _) -> length (takeWhile (\case Box 0 _ -> True; _ -> False) its)) capComposition) corrections
 
 {- | The environment the text of a unit is composed in: a unit in a box
 with hanging-punctuation = false (docs/adr/0279).

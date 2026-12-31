@@ -34,6 +34,7 @@ import LayoutMapJsonSpec (layoutMapJsonTests)
 import LineAdjustmentSpec (lineAdjustmentTests)
 import MasterPagesSpec (masterPagesTests)
 import NestedFiguresSpec qualified
+import NestedNotesSpec (nestedNotesTests)
 import NoteBodyStylesSpec (noteBodyStylesTests)
 import NoteRefsSpec (noteRefTests)
 import NotesSpec (notesTests)
@@ -155,6 +156,7 @@ tests =
       testGroup "references to notes (root ADR 0422)" noteRefTests,
       testGroup "the paragraph styles of notes (docs/adr/0366)" noteBodyStylesTests,
       testGroup "notes numbered per page (docs/adr/0383)" pageNoteNumbersTests,
+      testGroup "notes in the bodies of notes (root ADR 0875)" nestedNotesTests,
       testGroup "the kanji numbers of note marks set flat (docs/adr/0381)" compressedNoteMarksTests,
       testGroup "the paragraphs of captions and sidenotes (docs/adr/0367)" captionSidenoteParagraphsTests,
       testGroup "the paragraph style controls (docs/adr/0374)" paragraphStyleControlsTests,

@@ -1,5 +1,6 @@
 module Main (main) where
 
+import AttachedNotesSpec (attachedNotesTests)
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
@@ -60,7 +61,8 @@ tests :: TestTree
 tests =
   testGroup
     "golem-typeset"
-    [ bibliographyTests,
+    [ attachedNotesTests,
+      bibliographyTests,
       drawingLabelTests,
       pdfDctTests,
       plainRunTests,

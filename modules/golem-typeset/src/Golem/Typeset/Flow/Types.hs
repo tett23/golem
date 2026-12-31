@@ -26,7 +26,6 @@ module Golem.Typeset.Flow.Types
     composeEnv,
     akiSetOf,
     kinsokuSetOf,
-    noteAnchors,
     withNoteMark,
     noteMarkBoxed,
     noteMarkCount,
@@ -699,17 +698,6 @@ body.
 kinsokuSetOf :: Style -> Maybe Text -> KinsokuSet
 kinsokuSetOf style st = resolveKinsokuSet style (maybe InheritKinsoku psKinsokuSet (paraStyle style st))
 
-{- | The notes among the anchors of composed inlines (golem-driver ADR
-0018): the item index of the mark, the key, the number and the body. The
-key is the span of the note and its place among the notes of that span.
--}
-noteAnchors :: [Golem.Layout.Japanese.Anchor] -> [(Int, NoteId, Int, [[Inline]])]
-noteAnchors anchors = snd (mapAccumL key Map.empty [(i, n, sp, b) | AnchorNote i n sp b <- anchors])
-  where
-    key seen (i, n, sp, b) =
-      let k = Map.findWithDefault 0 sp seen
-       in (Map.insert sp (k + 1) seen, (i, NoteId sp k, n, b))
-
 {- | The body of a footnote after the mark of its number (golem-driver ADR
 0018), as a sidenote has its mark (ADR 0006); the mark in the format of
 [notes] mark-format (golem-driver ADR 0025). A quarter em [aki] keeps the
@@ -1189,8 +1177,9 @@ listMarker style vertical depth = \case
 -- | A unit composed and broken into lines.
 data Composed = Composed
   { cLines :: [Line],
-    cNotes :: [(NoteId, [Line])],
-    -- | sidenote bodies: the item index of the marker, the span and the lines
+    -- | the footnotes in the order they are set, with those in the bodies of notes (root ADR 0875): the item index of the mark in the text, the key and the lines
+    cNotes :: [(Int, NoteId, [Line])],
+    -- | sidenote bodies, as the footnotes: the item index of the marker in the text, the span and the lines
     cSidenotes :: [(Int, SrcSpan, [PartLine])],
     -- | index marks: the item index they belong to (a note's marks go with the note) and the mark
     cMarks :: [(Int, SrcSpan)],

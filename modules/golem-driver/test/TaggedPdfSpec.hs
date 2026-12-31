@@ -291,6 +291,14 @@ structureTests =
       length refs @?= 2
       [n > r | (r, n) <- zip refs notes] @?= [True, True]
       [l | l <- t, "Note" `T.isPrefixOf` l] @?= ["Note ID=note-1", "Note ID=note-2"],
+    testCase "root ADR 0875 I5: the Note of a note in a note is after its mark in the P of the outer one, with its text in its Lbl and its P" $ do
+      let fromNote = dropWhile (/= "    Note ID=note-1") . T.lines
+      foot <- fromNote <$> miniStructure horizontalStyle "前[note: 外[note: 中]側]後。\n"
+      foot
+        @?= ["    Note ID=note-1", "      Lbl", "        Link", "          \"*1\"", "          OBJR 1", "      P", "        \"外\"", "        Reference", "          Link", "            \"*2\"", "            OBJR 1", "        Note ID=note-2", "          Lbl", "            Link", "              \"*2\"", "              OBJR 1", "          P", "            \"中\"", "        \"側\"", "    \"後。\""]
+      side <- fromNote <$> miniStructure sidenoteStyle "前[sidenote: 外[sidenote: 中]側]後。\n"
+      side
+        @?= ["    Note ID=note-1", "      Lbl", "        \"1\"", "      P", "        \"外\"", "        Reference", "          \"2\"", "        Note ID=note-2", "          Lbl", "            \"2\"", "          P", "            \"中\"", "        \"側\"", "    \"後。\""],
     testCase "root ADR 0495 I4: running heads, folios, rules and the marks of kenten are not leaves" $ do
       -- the running head of the conformance fixture is the short title of its chapter, a heading once in the tree
       t <- T.lines <$> fixtureStructure "conformance" Nothing Nothing

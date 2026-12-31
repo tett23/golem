@@ -20,9 +20,13 @@ module Golem.Typeset.Flow.Notes
     noteBodyLook,
     noteBodySource,
     notesTitleLook,
-    unitNotes,
-    unitSidenotes,
-    unitMarks,
+    Attached (..),
+    NoteBodies (..),
+    attachedTo,
+    attachedNotes,
+    attachedSidenotes,
+    attachedMarks,
+    unitAttached,
     sidenoteEnv,
     sidenotePrefix,
     anchoredByLine,
@@ -32,7 +36,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrdOn)
-import Data.List (sortOn)
+import Data.List (mapAccumL, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing, mapMaybe)
@@ -140,11 +144,13 @@ citationNoteNumberDiagnostics styleFile built =
     setLines set = slLine set : concatMap snd (slNotes set) <> concatMap (map ptLine . snd) (slSidenotes set)
 
 {- | The number each note and sidenote takes on its page (docs/adr/0383),
-by its channel and its number in the book: its place among the marks in
-the text of its channel on the page where its mark is first set (a
-header row of a table is set again on later pages), in the order of the
-book. The marks are those of the lines of the text, the headings, the
-tables and their captions, the captions of figures and code blocks.
+by its channel and its number in the book: its place among the marks of
+its channel on the page where its mark is first set (a header row of a
+table is set again on later pages), in the order of the book. The marks are
+those of the lines of the text, the headings, the tables and their
+captions, the captions of figures and code blocks, and those of the lines
+of the bodies of the footnotes and the sidenotes on the page (root ADR
+0875).
 -}
 pageNoteNumbers :: [PageOutAt Sp] -> Built -> Map (NoteChannel, Int) Int
 pageNoteNumbers pages built =
@@ -156,21 +162,25 @@ pageNoteNumbers pages built =
     ]
   where
     -- the first page of each call, then the calls of each page
-    firstPages = Map.fromListWith min [(call, poNumber p) | p <- pages, l <- columnLines p, call <- callsIn l]
+    firstPages = Map.fromListWith min [(call, poNumber p) | p <- pages, l <- columnLines p <> footnoteLinesOn p, call <- callsIn l]
     byPage = Map.fromListWith (<>) [(pg, [call]) | (call, pg) <- Map.toList firstPages]
     callsIn l = [(mnChannel mn, mnNumber mn) | Box _ c <- lineItems l, Just mb <- [bcMark c], Just mn <- [mbNumber mb], mnCall mn]
-    lineAt lid = slLine <$> Map.lookup lid (bLines built)
+    bodies = Map.fromList (concatMap slNotes (Map.elems (bLines built)))
+    footnoteLinesOn p = concat [take count (drop from (Map.findWithDefault [] key bodies)) | (key, from, count) <- poFootnotes p]
+    -- a line and the sidenotes set beside it
+    linesAt lid = maybe [] (\sl -> slLine sl : concatMap (map ptLine . snd) (slSidenotes sl)) (Map.lookup lid (bLines built))
+    captionBodies notes = [ptLine pl | (_, _, ls) <- notes, pl <- ls]
     columnLines p =
       concat
         [ case s of
             SLine lid ->
-              maybe [] pure (lineAt lid)
+              linesAt lid
                 <> map (slLine . snd) (Map.findWithDefault [] lid (bTableLines built))
-                <> maybe [] (map ptLine . ccLines) (Map.lookup lid (bTableCaptions built))
-            SHeading lid m -> mapMaybe lineAt [lid .. lid + m - 1]
+                <> maybe [] (\cc -> map ptLine (ccLines cc) <> captionBodies (captionSidenotes cc)) (Map.lookup lid (bTableCaptions built))
+            SHeading lid m -> concatMap linesAt [lid .. lid + m - 1]
             SCode lid k _ ->
-              mapMaybe lineAt [lid .. lid + k - 1]
-                <> [ptLine pl | Just ci <- [Map.lookup lid (bCodes built)], lid == ciFirst ci, pl <- ciCaption ci]
+              concatMap linesAt [lid .. lid + k - 1]
+                <> concat [map ptLine (ciCaption ci) <> captionBodies (ciCaptionSidenotes ci) | Just ci <- [Map.lookup lid (bCodes built)], lid == ciFirst ci]
             SFigure fid -> figureCaption fid
             SWrapped fid -> figureCaption fid
             SPageFigure fid -> figureCaption fid
@@ -414,13 +424,69 @@ notesTitleLook lang st geom = case stNotesHeadingStyle st of
   Nothing -> (uncurry (styleLook st Nothing) (headingFace lang st geom 2), SourceHeading 2)
   Just n -> (uncurry (styleLook st (Just n)) (paraFace st geom n), paraSizeSource st (Just n))
 
--- | The footnotes of a unit, each a paragraph of its own; none when the notes are at the end of the chapter (golem-driver ADR 0026).
-unitNotes :: FlowEnv -> Unit -> [Golem.Layout.Japanese.Anchor] -> [(NoteId, [Line])]
-unitNotes fe u anchors =
-  [ (k, footnoteLines fe {feDocumentIndex = uDocumentIndex u} (withFileExceptions fe (spanFile (noteIdSpan k)) (noteEnv fe (uStyle u))) (uStyle u) k n nbody)
-  | not (feNotesAtEnd fe),
-    (_, k, n, nbody) <- noteAnchors anchors
-  ]
+-- | What a mark in the text brings with it: the body of a footnote, the body of a sidenote, or an index mark.
+data Attached
+  = AttachedNote !NoteId [Line]
+  | AttachedSidenote !SrcSpan [PartLine]
+  | AttachedMark !SrcSpan
+
+-- | How the bodies of notes are set.
+data NoteBodies = NoteBodies
+  { -- | the lines of a footnote, by its key, its number and its paragraphs; Nothing when the notes are at the end of the chapter (golem-driver ADR 0026)
+    nbFootnote :: Maybe (NoteId -> Int -> [[Inline]] -> [Line]),
+    -- | the lines of a sidenote, by its span, its number and its paragraphs
+    nbSidenote :: SrcSpan -> Int -> [[Inline]] -> [PartLine],
+    -- | the marks in the paragraphs of a body
+    nbAnchors :: [[Inline]] -> [Golem.Layout.Japanese.Anchor]
+  }
+
+{- | What the marks of composed inlines bring, each with the item index of
+its mark. The body of a note is followed by what its own marks bring, to
+any depth and in the order of the marks, all at the index of the mark in
+the text, before what the next mark in the text brings (root ADR 0875). The
+key of a footnote is its span, told apart through the whole book with the
+notes in notes (root ADR 0810), and its place among the footnotes of that
+span in its own inlines (golem-driver ADR 0018).
+-}
+attachedTo :: NoteBodies -> [Golem.Layout.Japanese.Anchor] -> [(Int, Attached)]
+attachedTo bodies = concat . snd . mapAccumL attach Map.empty
+  where
+    attach :: Map SrcSpan Int -> Golem.Layout.Japanese.Anchor -> (Map SrcSpan Int, [(Int, Attached)])
+    attach seen = \case
+      AnchorNote i n sp body ->
+        let k = Map.findWithDefault 0 sp seen
+            key = NoteId sp k
+         in (Map.insert sp (k + 1) seen, concat [(i, AttachedNote key (footnote key n body)) : inside i body | Just footnote <- [nbFootnote bodies]])
+      AnchorSidenote i n sp body -> (seen, (i, AttachedSidenote sp (nbSidenote bodies sp n body)) : inside i body)
+      AnchorIndex i sp -> (seen, [(i, AttachedMark sp)])
+      _ -> (seen, [])
+    inside i body = [(i, a) | (_, a) <- attachedTo bodies (nbAnchors bodies body)]
+
+-- | The footnotes among what the marks bring.
+attachedNotes :: [(Int, Attached)] -> [(Int, NoteId, [Line])]
+attachedNotes as = [(i, key, ls) | (i, AttachedNote key ls) <- as]
+
+-- | The sidenotes among what the marks bring.
+attachedSidenotes :: [(Int, Attached)] -> [(Int, SrcSpan, [PartLine])]
+attachedSidenotes as = [(i, sp, ls) | (i, AttachedSidenote sp ls) <- as]
+
+-- | The index marks among what the marks bring.
+attachedMarks :: [(Int, Attached)] -> [(Int, SrcSpan)]
+attachedMarks as = [(i, sp) | (i, AttachedMark sp) <- as]
+
+-- | What the marks of a unit bring, by the item indices of its anchors.
+unitAttached :: FlowEnv -> Unit -> [Golem.Layout.Japanese.Anchor] -> [(Int, Attached)]
+unitAttached fe u =
+  attachedTo
+    NoteBodies
+      { nbFootnote = if feNotesAtEnd fe then Nothing else Just (\key -> footnoteLines feHere (withFileExceptions fe (spanFile (noteIdSpan key)) env) st key),
+        nbSidenote = \sp n body -> sidenoteLines feHere st sp n (concat body),
+        nbAnchors = snd . composeInlines env . concat
+      }
+  where
+    st = uStyle u
+    env = noteEnv fe st
+    feHere = fe {feDocumentIndex = uDocumentIndex u}
 
 {- | The lines of the body of a footnote (docs/adr/0263): its paragraphs
 broken one after another at the measure, the mark of its number at the
@@ -440,19 +506,6 @@ footnoteLines fe env st0 k n ps =
           -- numbered per page, the mark at the start is one box of the reserved width (docs/adr/0383); set flat, one box too (docs/adr/0381)
           let labelled = if j == 0 && noteMarkBoxed st (ceVertical env) n then markLabelBox env' ChannelNote n else id
         ]
-
--- | The sidenotes of a unit: the item index of the marker after the list marker, the span and the lines.
-unitSidenotes :: FlowEnv -> Unit -> Int -> [Golem.Layout.Japanese.Anchor] -> [(Int, SrcSpan, [PartLine])]
-unitSidenotes fe u shift anchors = [(i + shift, sp, sidenoteLines fe {feDocumentIndex = uDocumentIndex u} (uStyle u) sp n (concat snBody)) | AnchorSidenote i n sp snBody <- anchors]
-
--- | The index marks of a unit, those of its notes and sidenotes with the item of their marker.
-unitMarks :: FlowEnv -> Unit -> Int -> [Golem.Layout.Japanese.Anchor] -> [(Int, SrcSpan)]
-unitMarks fe u shift anchors =
-  [(i + shift, sp) | AnchorIndex i sp <- anchors]
-    <> [(i + shift, sp) | not (feNotesAtEnd fe), AnchorNote i _ _ nbody <- anchors, AnchorIndex _ sp <- snd (composeInlines env (concat nbody))]
-    <> [(i + shift, sp) | AnchorSidenote i _ _ snBody <- anchors, AnchorIndex _ sp <- snd (composeInlines env (concat snBody))]
-  where
-    env = noteEnv fe (uStyle u)
 
 {- | The lines of a sidenote body: their size, the column width, the marker
 first (golem-driver ADR 0006), in the role and size of the paragraph style
@@ -499,12 +552,18 @@ anchoredByLine :: FlowEnv -> Style -> [Item] -> [Golem.Layout.Japanese.Anchor] -
 anchoredByLine fe st items anchors ls =
   let lineOf = lineIndexOfItems items ls
       env = withDocStyle st (feBodyEnv fe)
-      footnote k = footnoteLines fe (withFileExceptions fe (spanFile (noteIdSpan k)) env) (piStyle (feInput fe)) k
-      marksIn b = [sp | AnchorIndex _ sp <- snd (composeInlines env (concat b))]
-      atEnd = feNotesAtEnd fe
-   in ( Map.fromListWith (flip (<>)) [(lineOf i, [(k, footnote k n b)]) | not atEnd, (i, k, n, b) <- noteAnchors anchors],
-        Map.fromListWith (flip (<>)) [(lineOf i, [(sp, sidenoteLines fe st sp n (concat b))]) | AnchorSidenote i n sp b <- anchors],
-        Map.fromListWith (flip (<>)) ([(lineOf i, [sp]) | AnchorIndex i sp <- anchors] <> [(lineOf i, sps) | not atEnd, AnchorNote i _ _ b <- anchors, let { sps = marksIn b }, not (null sps)] <> [(lineOf i, sps) | AnchorSidenote i _ _ b <- anchors, let sps = marksIn b, not (null sps)])
+      attached =
+        attachedTo
+          NoteBodies
+            { nbFootnote = if feNotesAtEnd fe then Nothing else Just (\key -> footnoteLines fe (withFileExceptions fe (spanFile (noteIdSpan key)) env) (piStyle (feInput fe)) key),
+              nbSidenote = \sp n body -> sidenoteLines fe st sp n (concat body),
+              nbAnchors = snd . composeInlines env . concat
+            }
+          anchors
+      byLine xs = Map.fromListWith (flip (<>)) [(lineOf i, [x]) | (i, x) <- xs]
+   in ( byLine [(i, (key, note)) | (i, key, note) <- attachedNotes attached],
+        byLine [(i, (sp, note)) | (i, sp, note) <- attachedSidenotes attached],
+        byLine (attachedMarks attached)
       )
 
 -- | Which line (0-based) contains the item at an index.
