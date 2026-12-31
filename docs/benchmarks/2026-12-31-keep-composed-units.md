@@ -1,6 +1,6 @@
 # 組んだ単位をビルドの間に残す試作の計測（2026-12-31）
 
-root ADR 0866（草案）の試作を、残した単位を使わない版と比べた。
+root [ADR 0866](../adr/0866-do-not-keep-composed-units-between-builds.md)（草案）の試作を、残した単位を使わない版と比べた。
 結論として、マニュアルの二度目のビルドの命令数は約 5% 減り、出力はどの場合もバイト単位で一致した。
 生データは [2026-12-31-keep-composed-units.tsv](2026-12-31-keep-composed-units.tsv) にある。
 
