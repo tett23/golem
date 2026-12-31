@@ -1,0 +1,145 @@
+-- The geometry of drawings, for the tests of the art of the sample books.
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+
+pub itemsOf :: Drawing -> List DrawingItem
+itemsOf (Drawing _ _ _ items) = items
+
+pub altOf :: Drawing -> String
+altOf (Drawing _ _ alt _) = alt
+
+-- The items without the groups around them, in the coordinates of the groups.
+pub flat :: DrawingItem -> List DrawingItem
+flat (Group _ items) = List.concatMap flat items
+flat item = [item]
+
+pub segmentsOf :: DrawingItem -> List Segment
+segmentsOf (Path _ _ segs) = segs
+segmentsOf _ = []
+
+pub fillOf :: DrawingItem -> Maybe Symbol
+fillOf (Path (Just (SolidFill swatch)) _ _) = Just swatch
+fillOf _ = Nothing
+
+pub strokeOf :: DrawingItem -> Maybe Stroke
+strokeOf (Path _ s _) = s
+strokeOf _ = Nothing
+
+pub inkOf :: DrawingItem -> List Symbol
+inkOf (Path f s _) = fillInk f ++ strokeInk s
+inkOf (Label style _ _ _) = [style.fill]
+inkOf (Group _ items) = List.concatMap inkOf items
+
+fillInk :: Maybe Fill -> List Symbol
+fillInk (Just (SolidFill swatch)) = [swatch]
+fillInk _ = []
+
+strokeInk :: Maybe Stroke -> List Symbol
+strokeInk (Just (Stroke swatch _)) = [swatch]
+strokeInk Nothing = []
+
+pub isFilled :: DrawingItem -> Bool
+isFilled item = Maybe.isJust (fillOf item)
+
+-- One outline: it starts with its only MoveTo and ends with ClosePath.
+pub closed :: DrawingItem -> Bool
+closed item = case segmentsOf item of {
+  MoveTo _ _ : rest -> List.last rest == Just ClosePath && not (List.any isMove rest)
+  _ -> False
+}
+
+isMove :: Segment -> Bool
+isMove (MoveTo _ _) = True
+isMove _ = False
+
+-- Points on an item: the ends of its segments, and three points of each curve.
+-- A rotation is left out, so a rotated group needs a check of its own.
+pub pointsOf :: DrawingItem -> List (Rat, Rat)
+pointsOf (Path _ _ segs) = trace (0 / 1, 0 / 1) segs
+pointsOf (Label _ x y _) = [(x, y)]
+pointsOf (Group t items) = List.map (moved t) (List.concatMap pointsOf items)
+
+moved :: Transform -> (Rat, Rat) -> (Rat, Rat)
+moved (Matrix a b c d e f) (x, y) = (a * x + c * y + e, b * x + d * y + f)
+moved (Translate dx dy) (x, y) = (x + dx, y + dy)
+moved (Rotate _ _ _) p = p
+
+trace :: (Rat, Rat) -> List Segment -> List (Rat, Rat)
+trace _ [] = []
+trace _ (MoveTo x y : rest) = (x, y) : trace (x, y) rest
+trace _ (LineTo x y : rest) = (x, y) : trace (x, y) rest
+trace p (CurveTo a b c d x y : rest) = List.map (bezier p (a, b) (c, d) (x, y)) [1 / 4, 1 / 2, 3 / 4, 1 / 1] ++ trace (x, y) rest
+trace p (ClosePath : rest) = trace p rest
+
+bezier :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Rat -> (Rat, Rat)
+bezier (x0, y0) (x1, y1) (x2, y2) (x3, y3) t = (cubic x0 x1 x2 x3 t (1 - t), cubic y0 y1 y2 y3 t (1 - t))
+
+cubic :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+cubic a b c d t u = u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+
+pub inBox :: Rat -> Rat -> Rat -> Rat -> (Rat, Rat) -> Bool
+inBox left top right bottom (x, y) = left <= x && x <= right && top <= y && y <= bottom
+
+-- The points of a drawing that are outside of its frame.
+pub outside :: Drawing -> List (Rat, Rat)
+outside (Drawing w h _ items) = List.select (notInBox w h) (List.concatMap pointsOf items)
+
+notInBox :: Rat -> Rat -> (Rat, Rat) -> Bool
+notInBox w h p = not (inBox (0 / 1) (0 / 1) w h p)
+
+-- The middle of the box around the points of an item.
+pub middleOf :: DrawingItem -> (Rat, Rat)
+middleOf item = (mid (List.map Tuple.fst (pointsOf item)), mid (List.map Tuple.snd (pointsOf item)))
+
+pub mid :: List Rat -> Rat
+mid xs = (Maybe.fromMaybe zero (List.minimum xs) + Maybe.fromMaybe zero (List.maximum xs)) / 2
+
+pub square :: Rat -> Rat
+square a = a * a
+
+pub distance2 :: (Rat, Rat) -> (Rat, Rat) -> Rat
+distance2 (x, y) (a, b) = square (x - a) + square (y - b)
+
+pub near :: Rat -> Rat -> Rat -> Bool
+near tolerance a b = a - b <= tolerance && b - a <= tolerance
+
+pub count :: (a -> Bool) -> List a -> Int
+count f xs = List.length (List.select f xs)
+
+-- same, where the literals of the expected value are Int.
+pub ints :: String -> List Int -> List Int -> TestTree
+ints name expected actual = same name expected actual
+
+-- The literal 0 alone is a Nat.
+pub zero :: Rat
+zero = 0
+
+-- Emet evaluates the arguments of a test while it collects the tests, so a
+-- test of a drawing takes a function that makes it.
+pub drawn :: Eq b => Show b => String -> b -> (Drawing -> b) -> (Unit -> Drawing) -> TestTree
+drawn name expected f make = it name (assertDrawn expected f make)
+
+assertDrawn :: Eq b => Show b => b -> (Drawing -> b) -> (Unit -> Drawing) -> Unit -> <Fail> Unit
+assertDrawn expected f make () = assertEqual "value" expected (f (make ()))
+
+pub later :: (Int -> Drawing) -> Int -> Unit -> Drawing
+later f n () = f n
+
+-- No item of the drawing is as the function says.
+pub noItem :: String -> (DrawingItem -> Bool) -> (Unit -> Drawing) -> TestTree
+noItem name bad make = drawn name [] (chosen bad) make
+
+pub chosen :: (DrawingItem -> Bool) -> Drawing -> List DrawingItem
+chosen f d = List.select f (List.concatMap flat (itemsOf d))
+
+pub fitsFrame :: (Unit -> Drawing) -> TestTree
+fitsFrame make = drawn "it fits its frame" [] outside make
+
+pub inksOf :: Drawing -> List Symbol
+inksOf d = List.sortOn Symbol.name (List.nub (List.concatMap inkOf (itemsOf d)))
+
+pub openFill :: DrawingItem -> Bool
+openFill item = isFilled item && not (closed item)

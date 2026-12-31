@@ -1,0 +1,46 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../Bare.emet"
+import "../Walked.emet"
+import "../../../../extensions/ruby-sugar.emet"
+
+rubySugarTests :: TestTree
+rubySugarTests =
+  describe "extensions/ruby-sugar" [
+    becomes "the longest run of kanji is the base" "新しい東京((とうきょう))へ" [Text "新しい", ruby "東京" "とうきょう", Text "へ"],
+    becomes "々, 〆 and ヶ belong to the run" "佐々木〆ヶ((x))" [ruby "佐々木〆ヶ" "x"],
+    becomes "〇 is a Han character" "二〇((x))" [ruby "二〇" "x"],
+    becomes "a kanji outside the first plane" "𠮷((よし))" [ruby "𠮷" "よし"],
+    becomes "a compatibility ideograph" "\u{FA10}((つか))" [ruby "\u{FA10}" "つか"],
+    becomes "two in a row" "漢((かん))字((じ))" [ruby "漢" "かん", ruby "字" "じ"],
+    becomes "a reading with one parenthesis" "漢((か(ん)))" [ruby "漢" "か(ん", Text ")"],
+    becomes "no kanji before it gives a warning" "かな((x))" [Text "かな", warning "かな((x))" 2 7 "((x))"],
+    becomes "nothing before it gives a warning" "((x))" [warning "((x))" 0 5 "((x))"],
+    becomes "an empty reading gives a warning" "漢(())字" [Text "漢", warning "漢(())字" 1 5 "(())", Text "字"],
+    stays "no end" "漢((かん",
+    stays "one parenthesis" "漢(かん)",
+    stays "nothing" "",
+    same "the places in the manuscript"
+      [BlockInherit (Paragraph Nothing [t]) (Paragraph Nothing [
+        InlineAt (InlineSpan t 0 2) (Text "新し"),
+        InlineAt (InlineSpan t 2 10) (Ruby (RubyAnnotation [InlineAt (InlineSpan t 2 4) (Text "漢字")] "かん" Nothing))
+      ])]
+      (rubySugar [Paragraph Nothing [t]]),
+    same "every place that the specification names" (rewritten [ruby "漢" "かん"]) (bareBlocks (rubySugar (rewritten [Text "漢((かん))"]))),
+    same "the places that stay" (leftAlone "漢((かん))") (rubySugar (leftAlone "漢((かん))"))
+  ]
+  where {
+    t = Text "新し漢字((かん))"
+  }
+
+ruby :: String -> String -> Inline
+ruby base reading = Ruby (RubyAnnotation [Text base] reading Nothing)
+
+warning :: String -> Int -> Int -> String -> Inline
+warning s i j written = HostDiag "G02351" (InlineSpan (Text s) i j) written
+
+becomes :: String -> String -> Inlines -> TestTree
+becomes name s expected = same name [Paragraph Nothing expected] (bareBlocks (rubySugar [Paragraph Nothing [Text s]]))
+
+stays :: String -> String -> TestTree
+stays name s = same name [Paragraph Nothing [Text s]] (rubySugar [Paragraph Nothing [Text s]])

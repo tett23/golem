@@ -1,0 +1,71 @@
+import std::Test::Spec
+import "Equals.emet"
+import "../../../../examples/driver/emet-samples/fn/lib.emet"
+
+-- book-filters/fn/lib.emet is the same file.
+libTests :: TestTree
+libTests =
+  describe "emet-samples/fn/lib" [
+    describe "tsv" [
+      equals "empty lines and lines that start with # are left out" [["a", "b"], ["c"]] (tsv "# x\ty\na\tb\n\nc\n"),
+      equals "a # after the first character stays" [["a#", "b"]] (tsv "a#\tb\n"),
+      equals "empty cells stay" [["", "b", ""]] (tsv "\tb\t"),
+      equals "nothing" [] (tsv "")
+    ],
+    equals "pairs takes the first two cells and leaves a row of one cell out" [("a", "b"), ("d", "e")] (pairs "a\tb\tx\nc\nd\te\n"),
+    describe "longestFirst" [
+      equals "words of the same length keep their order" [("ccc", 3), ("aa", 1), ("bb", 2), ("d", 4)] (longestFirst [("aa", 1), ("bb", 2), ("ccc", 3), ("d", 4)]),
+      equals "nothing" [] (longestFirst (pairs ""))
+    ],
+    describe "firstMatch" [
+      equals "the first pair whose key starts the string" (Just ("ab", 2)) (firstMatch [("b", 1), ("ab", 2), ("a", 3)] "abc"),
+      equals "no key" Nothing (firstMatch [("b", 1)] "abc"),
+      equals "the end of the string" Nothing (firstMatch [("b", 1)] "")
+    ],
+    describe "lookupChar" [
+      equals "a character of the table" 'x' (lookupChar [('a', 'x'), ('a', 'y')] 'a'),
+      equals "another character" 'b' (lookupChar [('a', 'x')] 'b')
+    ],
+    describe "mapTexts" [
+      equals "every place that the comment of walk names" (places [Text "Y"]) (mapTexts changed True (places [Text "x"])),
+      equals "the headings stay when headings is False" [Heading 1 noAttrs [Text "x"], Paragraph Nothing [Text "Y"]] (mapTexts changed False [Heading 1 noAttrs [Text "x"], Paragraph Nothing [Text "x"]]),
+      equals "code blocks, code and ruby stay" (kept "x") (mapTexts changed True (kept "x")),
+      equals "one text becomes several inlines" [Paragraph Nothing [Text "a", Text "1", Text "2", Text "b"]] (mapTexts split True [Paragraph Nothing [Text "a", Text "x", Text "b"]])
+    ],
+    equals "walk carries the state in document order"
+      ([Paragraph Nothing [Text "a1", Note [Paragraph Nothing [Text "b2"]]], BulletList [ListItem Nothing [Paragraph Nothing [Text "c3"]]]], 3)
+      (walk numbered True 0 [Paragraph Nothing [Text "a", Note [Paragraph Nothing [Text "b"]]], BulletList [ListItem Nothing [Paragraph Nothing [Text "c"]]]])
+  ]
+
+changed :: String -> Maybe Inlines
+changed s = s == "x" ? Just [Text "Y"] : Nothing
+
+split :: String -> Maybe Inlines
+split s = s == "x" ? Just [Text "1", Text "2"] : Nothing
+
+numbered :: Nat -> String -> (Maybe Inlines, Nat)
+numbered n s = (Just [Text (s ++ String.fromNat (n + 1))], n + 1)
+
+noAttrs :: HeadingAttrs
+noAttrs = HeadingAttrs Nothing Nothing False False
+
+-- Paragraphs, headings, lists, definition lists, tables, and the inlines in
+-- character styles, colours, kenten and notes.
+places :: Inlines -> Blocks
+places xs = [
+  Paragraph (Just (:lead)) xs,
+  KeyedParagraph (:lead) [StyleKey "indent" (StyleWord "1zw")] xs,
+  Heading 2 noAttrs xs,
+  BulletList [ListItem Nothing [Paragraph Nothing xs]],
+  OrderedList [ListItem (Just 3) [Paragraph Nothing xs]],
+  DefList [DefGroup [xs] [[Paragraph Nothing xs]]],
+  TableBlock (Table [AlignDefault] [] Nothing False Nothing [xs] [[xs]]),
+  KeyedTableBlock (Table [AlignRight] [] Nothing True (Just (:plain)) [xs] [[xs]]) [],
+  Paragraph Nothing [CharStyle (:bold) xs, Color (:red) xs, Kenten Nothing xs, Link "x" xs, Note [Paragraph Nothing xs], Sidenote [Paragraph Nothing xs], Endnote [Paragraph Nothing xs]]
+]
+
+kept :: String -> Blocks
+kept s = [
+  CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine s Nothing Nothing False []] False),
+  Paragraph Nothing [Ruby (RubyAnnotation [Text s] s Nothing)]
+]

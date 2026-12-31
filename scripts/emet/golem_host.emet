@@ -1,0 +1,19 @@
+-- The effects of Golem, for `emet test`: Golem registers these with the
+-- embedded emet (hostModuleSpecTerm of modules/golem-emet/src/Golem/Emet/Embed.hs),
+-- and the emet command has no host. A test answers them with `handle`.
+pub effect GolemSetting {
+  writingMode :: Unit -> String
+  verticalNumbers :: Unit -> String
+}
+
+pub effect GolemCommand {
+  call :: a -> String -> Nat
+}
+
+pub effect GolemFile {
+  read :: String -> String
+}
+
+pub effect GolemInline {
+  warn :: String -> String -> Unit
+}

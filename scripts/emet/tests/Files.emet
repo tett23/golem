@@ -1,0 +1,6 @@
+-- The answer to GolemFile.read for a test: the pairs of a path and a text.
+
+-- The text of the file, or a text that no test expects for another path.
+pub contentOf :: List (String, String) -> String -> String
+contentOf [] path = "no file " ++ path
+contentOf ((p, text) : rest) path = p == path ? text : contentOf rest path

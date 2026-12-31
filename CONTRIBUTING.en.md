@@ -155,6 +155,12 @@ golem-length, however, is a utility package: any library, executable or test sui
 The library of a utility package depends on no other golem-\* package; if it does, the same `scripts/ci/test-only-deps.sh` fails.
 Adding a utility package takes a new ADR ([root ADR 0505](./docs/adr/0505-treat-golem-length-as-a-utility-package.md)).
 
+The tests of the `.emet` files of `extensions/`, `manual/functions/`, `samples/` and `examples/driver/` are under `scripts/emet/tests/`, in the same layout as the files they test.
+`sh scripts/emet/run.sh` runs them with `emet test` of the pinned version of the `emet` command.
+The first run takes time, as it builds the command.
+To run them with another `emet`, give the command in the environment variable `EMET`.
+To run a part of them, give a file or a directory of tests in the environment variable `TESTS`.
+
 The sources of libraries and executables (`src` and the like) hold no code outside the product's path ([root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)).
 Code outside the product's path is a switch for the tests (an argument, a flag or an environment variable), an injection of errors, an entry point for the tests, another implementation for the tests, or a tool of the tests.
 The sources also hold no module that gathers names for the tests (such as `Internal`).

@@ -1,0 +1,51 @@
+import std::Test::Spec
+import std::Test::Prop
+import std::Test::Assert
+import "../Same.emet"
+import "../../../../extensions/numbers.emet"
+
+numbersTests :: TestTree
+numbersTests =
+  describe "extensions/numbers" [
+    describe "commas" [
+      same "0" "0" (commas 0),
+      same "the largest number without a comma" "999" (commas 999),
+      same "the smallest number with a comma" "1,000" (commas 1000),
+      same "a group below 100 keeps its zeros" "1,000,010" (commas 1000010),
+      same "beyond 64 bits" "100,000,000,000,000,000,000" (commas 100000000000000000000),
+      prop "without the commas it is the number" upToTwoBillion commasKeepDigits
+    ],
+    describe "withUnits" [
+      same "0 is written" "0" (withUnits 0),
+      same "the largest number without a unit" "9999" (withUnits 9999),
+      same "the smallest number with a unit" "1万" (withUnits 10000),
+      same "a place of 0 is not written" "3億" (withUnits 300000000),
+      same "a place of 0 between two others" "1億1" (withUnits 100000001),
+      same "every unit" "1京2345兆6789億123万4567" (withUnits 12345678901234567),
+      same "a place above 京 is 〓" "1〓" (withUnits 100000000000000000000)
+    ],
+    describe "yen" [
+      same "commas" (inline::text "1,980円") (yen 1980 False),
+      same "units" (inline::text "1億2500万円") (yen 125000000 True),
+      same "0 with units" (inline::text "0円") (yen 0 True)
+    ],
+    describe "kanji" [
+      same "0 is 〇" "〇" (kanji 0),
+      same "one digit" "九" (kanji 9),
+      same "10 has no 一" "十" (kanji 10),
+      same "11" "十一" (kanji 11),
+      same "20" "二十" (kanji 20),
+      same "111" "百十一" (kanji 111),
+      same "1234" "千二百三十四" (kanji 1234),
+      same "2026" "二千二十六" (kanji 2026),
+      same "10000 has 一" "一万" (kanji 10000),
+      same "a place of 0 is not written" "三億" (kanji 300000000),
+      same "up to 京" "一京" (kanji 10000000000000000)
+    ]
+  ]
+
+upToTwoBillion :: Gen Nat
+upToTwoBillion = nat (constantFrom 0 0 2000000000)
+
+commasKeepDigits :: Nat -> <Fail, Rand, Trace> Unit
+commasKeepDigits n = shouldBe (String.replace "," "" (commas n)) (String.fromNat n)

@@ -1,0 +1,91 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../manual/functions/intro/answers.emet"
+import "../../../../manual/functions/intro/apply.emet"
+import "../../../../manual/functions/intro/authors.emet"
+import "../../../../manual/functions/intro/cases.emet"
+import "../../../../manual/functions/intro/compare.emet"
+import "../../../../manual/functions/intro/hello.emet"
+import "../../../../manual/functions/intro/lists.emet"
+import "../../../../manual/functions/intro/maybe.emet"
+import "../../../../manual/functions/intro/numbers.emet"
+import "../../../../manual/functions/intro/records.emet"
+import "../../../../manual/functions/intro/strings.emet"
+import "../../../../manual/functions/intro/where.emet"
+
+-- The functions of manual/chapters/11-emet.gm, with what the chapter says of them.
+introTests :: TestTree
+introTests =
+  describe "manual/functions/intro" [
+    same "hello" "山田さん、こんにちは" (hello "山田"),
+    describe "numbers" [
+      sameInt "the pages left" 20 (remaining 120 100),
+      same "more pages than the book has" (-20) (remaining 100 120),
+      sameInt "no page left" 0 (remaining 100 100),
+      same "sheets is a fraction" (27 / 2) (sheets 216),
+      same "fullSheets" 13 (fullSheets 216),
+      same "fullSheets of fewer pages than a sheet" 0 (fullSheets 15),
+      same "leftover" 8 (leftover 216),
+      same "leftover of whole sheets" 0 (leftover 224)
+    ],
+    describe "compare" [
+      same "below the range" "収まらない" (fits 99),
+      same "the first of the range" "収まる" (fits 100),
+      same "the last of the range" "収まる" (fits 300),
+      same "above the range" "収まらない" (fits 301)
+    ],
+    describe "strings" [
+      same "chapter" "第3章" (chapter 3),
+      same "nextChapter" "第4章" (nextChapter 3)
+    ],
+    describe "where" [
+      same "the price with tax" "1980円（税込）" (label 1800),
+      same "a fraction of a yen is cut off" "108円（税込）" (label 99)
+    ],
+    describe "apply" [
+      same "shifts" "-1 +3" (shifts 3),
+      same "0 has the sign +" "-1 +0" (shifts 0),
+      same "doubled" "2、4、6" (doubled [1, 2, 3]),
+      same "doubled of nothing" "" (doubled [])
+    ],
+    describe "cases" [
+      same "the first edition" "初版" (edition 1),
+      same "the second edition" "第2版" (edition 2),
+      same "saddle stitching" "中綴じ" (binding 48),
+      same "the most pages of saddle stitching" "中綴じ" (binding 64),
+      same "the fewest pages of perfect binding" "無線綴じ" (binding 68),
+      same "not a multiple of 4" "4 の倍数にしてください" (binding 50)
+    ],
+    describe "lists" [
+      same "total" 128 (total [24, 40, 64]),
+      same "total of nothing" 0 (total []),
+      same "total2" 128 (total2 [24, 40, 64]),
+      same "total2 of nothing" 0 (total2 []),
+      sameInt "64 pages are not more than 64" 1 (long [64, 65]),
+      sameInt "long" 2 (long [24, 80, 96]),
+      same "titles" "「序」、「本論」、「結び」" (titles ["序", "本論", "結び"]),
+      same "no title" "" (titles [])
+    ],
+    describe "maybe" [
+      same "a number" "128ページ" (pagesOf "128"),
+      same "not a number" "ページ数は未定" (pagesOf "未定"),
+      same "nothing" "ページ数は未定" (pagesOf "")
+    ],
+    same "records" "『見本』B6判264ページ" (sample 264),
+    describe "authors" [
+      same "one" (inline::text "山田 著") (authors ["山田"]),
+      same "three are all given" (inline::text "山田、佐藤、鈴木 著") (authors ["山田", "佐藤", "鈴木"]),
+      same "four are the first and ほか" (inline::text "山田 ほか 著") (authors ["山田", "佐藤", "鈴木", "田中"])
+    ],
+    describe "answers" [
+      same "whole signatures" 14 (signatures 224),
+      same "one page more is one more signature" 15 (signatures 225),
+      same "216 pages" 14 (signatures 216),
+      same "one page" 1 (signatures 1),
+      same "no page" 0 (signatures 0),
+      same "a year" "2026年" (year 2026),
+      same "the year 0" "年不詳" (year 0),
+      same "contents" "1 序、2 本論、3 結び" (contents ["序", "本論", "結び"]),
+      same "no contents" "" (contents [])
+    ]
+  ]

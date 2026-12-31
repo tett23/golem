@@ -1,0 +1,144 @@
+-- The 100 plates of the book, and the checks that hold for each of them.
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "./GenerativeArtGeometry.emet"
+import "../../../../samples/emet-generative-art/functions/gallery.emet"
+import "../../../../samples/emet-generative-art/functions/gradients.emet"
+import "../../../../samples/emet-generative-art/functions/series.emet"
+
+-- A plate with its page number.
+pub type Plate = (Int, Int -> String -> Drawing)
+
+pub galleryPlates :: List Plate
+galleryPlates = [
+  (1, tidalArchive), (2, meridian), (3, equinox), (4, duneMemory), (5, intertidalCells),
+  (6, redShift), (7, petalRelay), (8, nightTransit), (9, ledgerOfRain), (10, offsetQuarry)
+]
+
+pub gradientPlates :: List Plate
+gradientPlates = [
+  (11, foldSurvey), (12, copperHalo), (13, faultLines), (14, deepLantern), (15, shutterField),
+  (16, heliotrope), (17, prismRegister), (18, glissade), (19, seedAtlas), (20, loomIndex)
+]
+
+pub seriesPlates :: List Plate
+seriesPlates = [
+  (21, silverThread01), (22, silverThread02), (23, silverThread03), (24, silverThread04), (25, silverThread05),
+  (26, silverThread06), (27, silverThread07), (28, silverThread08), (29, silverThread09), (30, silverThread10),
+  (31, tidalEcho01), (32, tidalEcho02), (33, tidalEcho03), (34, tidalEcho04), (35, tidalEcho05),
+  (36, tidalEcho06), (37, tidalEcho07), (38, tidalEcho08), (39, tidalEcho09), (40, tidalEcho10),
+  (41, orbitalDrift01), (42, orbitalDrift02), (43, orbitalDrift03), (44, orbitalDrift04), (45, orbitalDrift05),
+  (46, orbitalDrift06), (47, orbitalDrift07), (48, orbitalDrift08), (49, orbitalDrift09), (50, orbitalDrift10),
+  (51, foldedLight01), (52, foldedLight02), (53, foldedLight03), (54, foldedLight04), (55, foldedLight05),
+  (56, foldedLight06), (57, foldedLight07), (58, foldedLight08), (59, foldedLight09), (60, foldedLight10),
+  (61, wovenCrossing01), (62, wovenCrossing02), (63, wovenCrossing03), (64, wovenCrossing04), (65, wovenCrossing05),
+  (66, wovenCrossing06), (67, wovenCrossing07), (68, wovenCrossing08), (69, wovenCrossing09), (70, wovenCrossing10),
+  (71, seedRain01), (72, seedRain02), (73, seedRain03), (74, seedRain04), (75, seedRain05),
+  (76, seedRain06), (77, seedRain07), (78, seedRain08), (79, seedRain09), (80, seedRain10),
+  (81, hingedTiles01), (82, hingedTiles02), (83, hingedTiles03), (84, hingedTiles04), (85, hingedTiles05),
+  (86, hingedTiles06), (87, hingedTiles07), (88, hingedTiles08), (89, hingedTiles09), (90, hingedTiles10),
+  (91, petalCompass01), (92, petalCompass02), (93, petalCompass03), (94, petalCompass04), (95, petalCompass05),
+  (96, petalCompass06), (97, petalCompass07), (98, petalCompass08), (99, petalCompass09), (100, petalCompass10)
+]
+
+pub drawn :: Int -> Plate -> Drawing
+drawn seed (_, draw) = draw seed "alt"
+
+-- The checks run inside the test, not while the tree of the tests is built.
+pub everyPlate :: String -> (Plate -> Bool) -> List Plate -> TestTree
+everyPlate name check plates = it name (noneFails check plates)
+
+noneFails :: (Plate -> Bool) -> List Plate -> Unit -> <Fail> Unit
+noneFails check plates () = assertEqual "pages" "[]" (show (List.map page (List.select (fails check) plates)))
+
+-- A test that no seed has a fault.
+pub noSeed :: String -> (Int -> Bool) -> List Int -> TestTree
+noSeed name fault seeds = it name (noneHas fault seeds)
+
+noneHas :: (Int -> Bool) -> List Int -> Unit -> <Fail> Unit
+noneHas fault seeds () = assertEqual "seeds" "[]" (show (List.select fault seeds))
+
+fails :: (Plate -> Bool) -> Plate -> Bool
+fails check plate = not (check plate)
+
+page :: Plate -> Int
+page (n, _) = n
+
+pub fitsAt :: Int -> Plate -> Bool
+fitsAt seed plate = fits (drawn seed plate)
+
+pub wellFormedAt :: Int -> Plate -> Bool
+wellFormedAt seed plate = List.all wellFormed (List.concatMap plainPaths (items (drawn seed plate)))
+
+pub changes :: Int -> Int -> Plate -> Bool
+changes a b plate = drawn a plate /= drawn b plate
+
+-- The items of a plate in its 600 by 690 space, without the background.
+pub figure :: Drawing -> List DrawingItem
+figure (Drawing _ _ _ [Group _ (_ : rest)]) = rest
+figure _ = []
+
+pub ground :: Drawing -> List String
+ground (Drawing _ _ _ [Group _ (first : _)]) = inks first
+ground _ = []
+
+-- The items that have an ink, the ones in their groups included.
+pub painted :: String -> List DrawingItem -> List DrawingItem
+painted name xs = List.select (hasInk name) (List.concatMap pathsOf xs)
+
+hasInk :: String -> DrawingItem -> Bool
+hasInk name item = List.elem name (inks item)
+
+pub count :: List a -> Int
+count xs = List.length xs
+
+pub isLine :: DrawingItem -> Bool
+isLine (Path Nothing _ _) = True
+isLine _ = False
+
+-- The first and the last point of a path.
+pub begin :: DrawingItem -> (Rat, Rat)
+begin item = firstOf (points item)
+
+pub finish :: DrawingItem -> (Rat, Rat)
+finish item = firstOf (List.reverse (points item))
+
+firstOf :: List (Rat, Rat) -> (Rat, Rat)
+firstOf (p : _) = p
+firstOf [] = (0, 0)
+
+-- The center and the radius of a round path.
+pub circleOf :: DrawingItem -> (Rat, Rat, Rat)
+circleOf item = rounding (extent [bareItem item])
+
+bareItem :: DrawingItem -> DrawingItem
+bareItem (Path _ _ segs) = Path Nothing Nothing segs
+bareItem item = item
+
+rounding :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat)
+rounding (x0, y0, x1, y1) = ((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2)
+
+pub centerOf :: DrawingItem -> (Rat, Rat)
+centerOf item = pair (circleOf item)
+
+pair :: (Rat, Rat, Rat) -> (Rat, Rat)
+pair (x, y, _) = (x, y)
+
+-- The square of the distance of two points.
+pub apart2 :: (Rat, Rat) -> (Rat, Rat) -> Rat
+apart2 (a, b) (x, y) = (a - x) * (a - x) + (b - y) * (b - y)
+
+-- The seeds that a check of one plate tries: the one of the book, both ends of
+-- the range that the README gives, and one between.
+pub someSeeds :: List Int
+someSeeds = [571, 0, 1000, 999982]
+
+pub grounded :: Plate -> Bool
+grounded plate = isGrounded (drawn 571 plate)
+
+isGrounded :: Drawing -> Bool
+isGrounded (Drawing w h alt [Group t (first : _)]) =
+  w == 172 * 72 / 25.4 && h == w * 690 / 600 && alt == "alt" && wellFormed first && extent [first] == (0 / 1, 0 / 1, 600 / 1, 690 / 1)
+isGrounded _ = False

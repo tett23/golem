@@ -1,0 +1,18 @@
+-- What the tests of this directory share.
+import std::Test::Spec
+import std::Test::Assert
+
+-- A test that the value is the expected one.
+pub same :: Eq a => Show a => String -> a -> a -> TestTree
+same name expected actual = it name (compared expected actual)
+
+-- assertEqual does not evaluate an element that a where binding left unevaluated and fails with
+-- "values are not comparable", so == compares the values, and the texts show how they differ.
+compared :: Eq a => Show a => a -> a -> Unit -> <Fail> Unit
+compared expected actual ()
+  | expected == actual = ()
+  | otherwise = assertEqual "value" (show expected) (show actual)
+
+-- `same` for Int: a bare number of 0 or more is a Nat.
+pub sameInt :: String -> Int -> Int -> TestTree
+sameInt name expected actual = same name expected actual

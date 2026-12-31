@@ -1,0 +1,106 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop::Exhaustive
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/regex-engine/functions/art.emet"
+
+regexArtTests :: TestTree
+regexArtTests =
+  describe "samples/regex-engine/art" [
+    describe "cover" [
+      drawn "four states, and a second ring on the accepting one" [90 / 1, 230 / 1, 370 / 1, 510 / 1, 510 / 1] ringsX coverOf,
+      drawn "the arrows are the minimal DFA of (a|b)*abb, and the start arrow" automaton arrows coverOf,
+      drawn "each arrow has a head" (List.length automaton) headsOf coverOf,
+      noItem "every filled outline is closed" openFill coverOf,
+      fitsFrame coverOf
+    ],
+    describe "hardcover" [
+      it "it has the shapes of the cover" sameShapes,
+      drawn "it is dark gray without the accent" [:ink, :"ink-light"] inksOf hardcoverOf
+    ],
+    describe "opener" [
+      exhaustiveDepth 1 "chapter n has n + 1 states" chapters statesOfChapter,
+      exhaustiveDepth 1 "only the last state is accepting" chapters lastAccepts,
+      exhaustiveDepth 1 "an arrow head for the start and between two states" chapters heads,
+      exhaustiveDepth 1 "the states are at even distances" chapters evenly,
+      exhaustiveDepth 1 "it fits its frame" chapters fits,
+      drawn "a state alone is in the middle" [300 / 1, 300 / 1] ringsX (later opener 0)
+    ]
+  ]
+
+chapters :: List (List Int)
+chapters = [List.range 0 11]
+
+shapes :: Drawing -> List DrawingItem
+shapes d = List.concatMap flat (itemsOf d)
+
+isRing :: DrawingItem -> Bool
+isRing item = not (isFilled item) && closed item
+
+isLine :: DrawingItem -> Bool
+isLine item = not (isFilled item || closed item)
+
+isHead :: DrawingItem -> Bool
+isHead item = isFilled item && List.length (segmentsOf item) == 4
+
+ringX :: DrawingItem -> Rat
+ringX item = Tuple.fst (middleOf item)
+
+-- The states 0 to 3 have read nothing, a, ab and abb. The start arrow comes
+-- from the left to the state 0.
+automaton :: List (Int, Int)
+automaton = [(0, 0), (0, 0), (0, 1), (1, 1), (1, 2), (2, 1), (2, 3), (3, 0), (3, 1)]
+
+arrowEnds :: DrawingItem -> (Int, Int)
+arrowEnds item = case pointsOf item of {
+  [] -> (0 - 1, 0 - 1)
+  (x, _) : rest -> (nearestState x, nearestState (Tuple.fst (Maybe.fromMaybe (zero, zero) (List.last rest))))
+}
+
+nearestState :: Rat -> Int
+nearestState x = x < 90 ? 0 : Ratio.round ((x - 90) / 140)
+
+statesOfChapter :: Int -> <Fail, Rand, Trace> Unit
+statesOfChapter n = shouldBe (List.length (List.nub (rings n))) (n + 1)
+
+rings :: Int -> List Rat
+rings n = List.map ringX (List.select isRing (shapes (opener n)))
+
+lastAccepts :: Int -> <Fail, Rand, Trace> Unit
+lastAccepts n = shouldBe (List.map ringX (List.select isAccentRing (shapes (opener n)))) (List.replicate 2 (Maybe.fromMaybe zero (List.maximum (rings n))))
+
+isAccentRing :: DrawingItem -> Bool
+isAccentRing item = isRing item && inkOf item == [:accent]
+
+heads :: Int -> <Fail, Rand, Trace> Unit
+heads n = shouldBe (count isHead (shapes (opener n))) (n + 1)
+
+evenly :: Int -> <Fail, Rand, Trace> Unit
+evenly n = shouldBe (List.length (List.nub (gaps (List.nub (rings n)))) <= 1) True
+
+gaps :: List Rat -> List Rat
+gaps xs = List.zipWith Ratio.sub (List.drop 1 xs) xs
+
+fits :: Int -> <Fail, Rand, Trace> Unit
+fits n = shouldBe (outside (opener n)) []
+
+coverOf :: Unit -> Drawing
+coverOf () = cover
+
+hardcoverOf :: Unit -> Drawing
+hardcoverOf () = hardcover
+
+ringsX :: Drawing -> List Rat
+ringsX d = List.sort (List.map ringX (chosen isRing d))
+
+arrows :: Drawing -> List (Int, Int)
+arrows d = List.sort (List.map arrowEnds (chosen isLine d))
+
+headsOf :: Drawing -> Int
+headsOf d = List.length (chosen isHead d)
+
+sameShapes :: Unit -> <Fail> Unit
+sameShapes () = shouldBe (List.map segmentsOf (shapes hardcover)) (List.map segmentsOf (shapes cover))

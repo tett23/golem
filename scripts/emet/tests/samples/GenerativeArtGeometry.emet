@@ -1,0 +1,218 @@
+-- Geometry for the tests of the drawings: groups are resolved, so that every
+-- path has the coordinates and the line width that it has on the page.
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import "../Same.emet"
+
+pub items :: Drawing -> List DrawingItem
+items (Drawing _ _ _ xs) = xs
+
+pub paths :: Drawing -> List DrawingItem
+paths d = List.concatMap (placed []) (items d)
+
+pub pathsOf :: DrawingItem -> List DrawingItem
+pathsOf item = placed [] item
+
+-- The paths of an item without the transforms of its groups.
+pub plainPaths :: DrawingItem -> List DrawingItem
+plainPaths (Group _ xs) = List.concatMap plainPaths xs
+plainPaths item = [item]
+
+-- The paths of an item under the transforms, the innermost one first.
+placed :: List Transform -> DrawingItem -> List DrawingItem
+placed ts (Group t xs) = List.concatMap (placed (resolved t : ts)) xs
+placed ts (Path f s segs) = [Path f (Maybe.map (wide ts) s) (List.map (moved ts) segs)]
+placed _ item = [item]
+
+-- A rotation as a matrix, so that its sine is computed once.
+resolved :: Transform -> Transform
+resolved (Rotate angle x y) = spun (sine (90 - angle)) (sine angle) x y
+resolved t = t
+
+spun :: Rat -> Rat -> Rat -> Rat -> Transform
+spun co si x y = Matrix co si (0 - si) co (x - co * x + si * y) (y - si * x - co * y)
+
+wide :: List Transform -> Stroke -> Stroke
+wide ts (Stroke swatch width) = Stroke swatch (List.foldl widened width ts)
+
+-- The scales of the drawings are uniform. A half turn has the scale -1, up to
+-- the rounding of its sine.
+widened :: Rat -> Transform -> Rat
+widened width (Matrix a 0 _ _ _ _) = near a 1 || near a (-1) ? width : a < 0 ? 0 - a * width : a * width
+widened width _ = width
+
+moved :: List Transform -> Segment -> Segment
+moved ts (MoveTo x y) = starting (through ts (x, y))
+moved ts (LineTo x y) = ending (through ts (x, y))
+moved ts (CurveTo x1 y1 x2 y2 x y) = bending (through ts (x1, y1)) (through ts (x2, y2)) (through ts (x, y))
+moved _ ClosePath = ClosePath
+
+starting :: (Rat, Rat) -> Segment
+starting (x, y) = MoveTo x y
+
+ending :: (Rat, Rat) -> Segment
+ending (x, y) = LineTo x y
+
+bending :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Segment
+bending (x1, y1) (x2, y2) (x, y) = CurveTo x1 y1 x2 y2 x y
+
+through :: List Transform -> (Rat, Rat) -> (Rat, Rat)
+through ts p = List.foldl apply p ts
+
+apply :: (Rat, Rat) -> Transform -> (Rat, Rat)
+apply (x, y) (Translate dx dy) = (x + dx, y + dy)
+apply (x, y) (Matrix a b c d e f) = (rounded (a * x + c * y + e), rounded (b * x + d * y + f))
+apply p t = apply p (resolved t)
+
+-- Rounding keeps the denominators small. Compare coordinates with `near`.
+rounded :: Rat -> Rat
+rounded v = Ratio.round (v * 1000000000) / 1000000000
+
+pub near :: Rat -> Rat -> Bool
+near a b = a - b < 0.00001 && b - a < 0.00001
+
+-- The sine of an angle in degrees.
+sine :: Rat -> Rat
+sine angle = quadrant (angle - 360 * r (Ratio.floor (angle / 360)))
+
+r :: Int -> Rat
+r n = n / 1
+
+quadrant :: Rat -> Rat
+quadrant a
+  | a <= 90 = series (a * 0.017453292519943)
+  | a <= 270 = series ((180 - a) * 0.017453292519943)
+  | otherwise = series ((a - 360) * 0.017453292519943)
+
+series :: Rat -> Rat
+series x = rounded (x * List.foldl (term (rounded (x * x))) 1 [272, 210, 156, 110, 72, 42, 20, 6])
+
+term :: Rat -> Rat -> Rat -> Rat
+term square acc n = rounded (1 - square * acc / n)
+
+-- Points on the outline: both ends of each segment, and three points between
+-- the ends of a curve.
+pub points :: DrawingItem -> List (Rat, Rat)
+points (Path _ _ segs) = traced (0, 0) segs
+points item = List.concatMap points (pathsOf item)
+
+traced :: (Rat, Rat) -> List Segment -> List (Rat, Rat)
+traced _ [] = []
+traced _ (MoveTo x y : rest) = (x, y) : traced (x, y) rest
+traced _ (LineTo x y : rest) = (x, y) : traced (x, y) rest
+traced p (CurveTo x1 y1 x2 y2 x y : rest) =
+  List.map (onCurve p (x1, y1) (x2, y2) (x, y)) [0.25, 0.5, 0.75, 1] ++ traced (x, y) rest
+traced p (ClosePath : rest) = traced p rest
+
+pub onCurve :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Rat -> (Rat, Rat)
+onCurve (x0, y0) (x1, y1) (x2, y2) (x3, y3) t = (cubic x0 x1 x2 x3 t (1 - t), cubic y0 y1 y2 y3 t (1 - t))
+
+cubic :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+cubic a b c d t u = u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+
+-- The left, top, right and bottom of the paths, with half the line width.
+pub extent :: List DrawingItem -> (Rat, Rat, Rat, Rat)
+extent xs = List.foldl around (1000000, 1000000, -1000000, -1000000) (List.map bounds (List.concatMap pathsOf xs))
+
+bounds :: DrawingItem -> (Rat, Rat, Rat, Rat)
+bounds item = padded (padding item) (List.foldl reach (1000000, 1000000, -1000000, -1000000) (points item))
+
+-- What the line adds to the sides and to the ends. A vertical or a horizontal
+-- line has a flat end, which adds nothing.
+padding :: DrawingItem -> (Rat, Rat)
+padding (Path _ (Just (Stroke _ width)) [MoveTo x0 y0, LineTo x1 y1]) = (y0 == y1 ? 0 : width / 2, x0 == x1 ? 0 : width / 2)
+padding (Path _ (Just (Stroke _ width)) _) = (width / 2, width / 2)
+padding _ = (0, 0)
+
+padded :: (Rat, Rat) -> (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat)
+padded (w, h) (x0, y0, x1, y1) = (x0 - w, y0 - h, x1 + w, y1 + h)
+
+reach :: (Rat, Rat, Rat, Rat) -> (Rat, Rat) -> (Rat, Rat, Rat, Rat)
+reach (x0, y0, x1, y1) (x, y) = (least x0 x, least y0 y, most x1 x, most y1 y)
+
+around :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat)
+around (a0, b0, a1, b1) (x0, y0, x1, y1) = (least a0 x0, least b0 y0, most a1 x1, most b1 y1)
+
+least :: Rat -> Rat -> Rat
+least a b = a < b ? a : b
+
+most :: Rat -> Rat -> Rat
+most a b = a < b ? b : a
+
+-- Nothing of the drawing, the width of its lines included, leaves its frame.
+pub fits :: Drawing -> Bool
+fits (Drawing w h _ xs) = List.all (isIn w h) (List.concatMap pathsOf xs)
+
+-- A curve stays between its control points, which are quicker to check than
+-- the points on it.
+isIn :: Rat -> Rat -> DrawingItem -> Bool
+isIn w h item = within 0 0 w h (padded (padding item) (List.foldl reach (1000000, 1000000, -1000000, -1000000) (List.concatMap controls (segments item)))) || within 0 0 w h (bounds item)
+
+controls :: Segment -> List (Rat, Rat)
+controls (MoveTo x y) = [(x, y)]
+controls (LineTo x y) = [(x, y)]
+controls (CurveTo x1 y1 x2 y2 x y) = [(x1, y1), (x2, y2), (x, y)]
+controls ClosePath = []
+
+pub within :: Rat -> Rat -> Rat -> Rat -> (Rat, Rat, Rat, Rat) -> Bool
+within left top right bottom (x0, y0, x1, y1) =
+  x0 > left - 0.00001 && y0 > top - 0.00001 && x1 < right + 0.00001 && y1 < bottom + 0.00001
+
+-- A path starts with a MoveTo, and a filled one closes every contour.
+pub wellFormed :: DrawingItem -> Bool
+wellFormed (Path Nothing Nothing _) = False
+wellFormed (Path Nothing _ segs) = opens segs
+wellFormed (Path _ _ segs) = opens segs && closes segs
+wellFormed _ = False
+
+opens :: List Segment -> Bool
+opens (MoveTo _ _ : _) = True
+opens _ = False
+
+pub closes :: List Segment -> Bool
+closes [] = False
+closes [ClosePath] = True
+closes (ClosePath : MoveTo x y : rest) = closes rest
+closes (ClosePath : _) = False
+closes (MoveTo _ _ : MoveTo _ _ : _) = False
+closes (LineTo _ _ : MoveTo _ _ : _) = False
+closes (CurveTo _ _ _ _ _ _ : MoveTo _ _ : _) = False
+closes (_ : rest) = closes rest
+
+pub segments :: DrawingItem -> List Segment
+segments (Path _ _ segs) = segs
+segments _ = []
+
+-- The names of the inks of the paths.
+pub inks :: DrawingItem -> List String
+inks (Path f s _) = Maybe.maybe [] fillInk f ++ Maybe.maybe [] strokeInk s
+inks (Group _ xs) = List.concatMap inks xs
+inks _ = []
+
+fillInk :: Fill -> List String
+fillInk (SolidFill swatch) = [Symbol.name swatch]
+fillInk (GradientFill gradient) = [Symbol.name gradient]
+
+strokeInk :: Stroke -> List String
+strokeInk (Stroke swatch _) = [Symbol.name swatch]
+
+pub strokeWidth :: DrawingItem -> Maybe Rat
+strokeWidth (Path _ (Just (Stroke _ width)) _) = Just width
+strokeWidth _ = Nothing
+
+-- `same` with the type fixed, so that a literal can stand for the expected value.
+pub sameBox :: String -> (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> TestTree
+sameBox name expected actual = same name expected actual
+
+pub sameInts :: String -> List Int -> List Int -> TestTree
+sameInts name expected actual = same name expected actual
+
+pub samePoint :: String -> (Rat, Rat) -> (Rat, Rat) -> TestTree
+samePoint name expected actual = same name expected actual
+
+pub sameRat :: String -> Rat -> Rat -> TestTree
+sameRat name expected actual = same name expected actual
+
+pub sameRats :: String -> List Rat -> List Rat -> TestTree
+sameRats name expected actual = same name expected actual

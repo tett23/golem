@@ -1,0 +1,178 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop::Exhaustive
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/regex-engine/functions/diagram.emet"
+
+regexDiagramTests :: TestTree
+regexDiagramTests =
+  describe "samples/regex-engine/diagram" [
+    exhaustiveDepth 1 "the states are q0 to q(n-1) from left to right" figures names,
+    exhaustiveDepth 1 "only the accepting states have a double ring" figures doubleRings,
+    exhaustiveDepth 1 "each transition goes from its state to its state" figures edgesAgree,
+    exhaustiveDepth 1 "a step is straight, a loop and a jump are above, a return is below" figures sides,
+    exhaustiveDepth 1 "each arrow head touches a state" figures headsTouch,
+    exhaustiveDepth 1 "the letters are in the order of the transitions" figures lettersInOrder,
+    exhaustiveDepth 1 "no two letters are on each other" figures lettersApart,
+    exhaustiveDepth 1 "it fits its frame" figures fits,
+    same "a state alone is in the middle" [(300 / 1, 110 / 1)] (List.map middleOf (List.select isState (shapes (states 1 [] [] [])))),
+    same "no transition has no letter" [] (letters (states 3 [2] [] [])),
+    ints "every state can accept" [3] [count isInner (shapes (states 3 [0, 1, 2] [] []))]
+  ]
+
+data Figured = Figured Int (List Int) (List (List Int)) (List String)
+  deriving (Eq, Show)
+
+-- A state with a loop, and the figures 3.1, 3.2, 3.3, 5.1 and 6.1 of the book.
+figures :: List (List Figured)
+figures = [[
+  Figured 1 [0] [[0, 0]] ["a"],
+  Figured 4 [3] [[0, 1], [0, 0], [1, 1], [1, 2], [2, 1], [2, 3], [3, 1], [3, 0]] ["a", "b", "a", "b", "a", "b", "a", "b"],
+  Figured 4 [3] [[0, 0], [0, 1], [1, 2], [2, 3]] ["a, b", "a", "b", "b"],
+  Figured 2 [0] [[0, 0], [0, 1], [1, 1], [1, 0]] ["b", "a", "b", "a"],
+  Figured 7 [6] [[0, 1], [1, 2], [1, 4], [2, 3], [3, 1], [4, 5], [5, 6]] ["ε", "ε", "ε", "a", "ε", "b", "ε"],
+  Figured 6 [5] [[0, 1], [0, 2], [0, 3], [1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 4], [4, 5]] ["a", "b", "a", "a", "b", "a", "a", "b", "a", "b", "b"]
+]]
+
+draw :: Figured -> Drawing
+draw (Figured n accepting edges ls) = states n accepting edges ls
+
+shapes :: Drawing -> List DrawingItem
+shapes d = List.concatMap flat (itemsOf d)
+
+isState :: DrawingItem -> Bool
+isState item = fillOf item == Just (:paper)
+
+isInner :: DrawingItem -> Bool
+isInner item = not (isFilled item) && closed item
+
+isHead :: DrawingItem -> Bool
+isHead item = fillOf item == Just (:ink)
+
+isLine :: DrawingItem -> Bool
+isLine item = not (isFilled item || closed item || isLabel item)
+
+isLabel :: DrawingItem -> Bool
+isLabel (Label _ _ _ _) = True
+isLabel _ = False
+
+-- The first line is the start arrow.
+edgeLines :: Drawing -> List DrawingItem
+edgeLines d = List.drop 1 (List.select isLine (shapes d))
+
+centres :: Drawing -> List Rat
+centres d = List.map middleX (List.select isState (shapes d))
+
+middleX :: DrawingItem -> Rat
+middleX item = Tuple.fst (middleOf item)
+
+labels :: Drawing -> List (Rat, Rat, String)
+labels d = List.concatMap labelled (shapes d)
+
+labelled :: DrawingItem -> List (Rat, Rat, String)
+labelled (Label _ x y parts) = [(x, y, String.concat (List.map partText parts))]
+labelled _ = []
+
+partText :: LabelPart -> String
+partText (LabelText s) = s
+partText (LabelMath s) = s
+
+labelText :: (Rat, Rat, String) -> String
+labelText (_, _, s) = s
+
+-- The labels after the two of each state.
+letters :: Drawing -> List (Rat, Rat, String)
+letters d = List.drop (2 * List.length (centres d)) (labels d)
+
+names :: Figured -> <Fail, Rand, Trace> Unit
+names (Figured n accepting edges ls) = namesOf n (states n accepting edges ls)
+
+namesOf :: Int -> Drawing -> <Fail> Unit
+namesOf n d = shouldBe (nearestAll d (List.take (2 * n) (labels d)), List.sort (centres d)) (List.concatMap nameParts (List.range 0 (n - 1)), centres d)
+
+nameParts :: Int -> List (Int, String)
+nameParts i = [(i, "q"), (i, String.fromInt i)]
+
+nearestAll :: Drawing -> List (Rat, Rat, String) -> List (Int, String)
+nearestAll d ls = List.map (nearestLabel (centres d)) ls
+
+nearestLabel :: List Rat -> (Rat, Rat, String) -> (Int, String)
+nearestLabel cs (x, _, s) = (nearest cs x, s)
+
+nearest :: List Rat -> Rat -> Int
+nearest cs x = Maybe.fromMaybe (0 - 1) (List.findIndex (near 30 x) cs)
+
+doubleRings :: Figured -> <Fail, Rand, Trace> Unit
+doubleRings (Figured n accepting edges ls) = shouldBe (innerStates (states n accepting edges ls)) accepting
+
+innerStates :: Drawing -> List Int
+innerStates d = List.map (nearest (centres d)) (List.map middleX (List.select isInner (shapes d)))
+
+edgesAgree :: Figured -> <Fail, Rand, Trace> Unit
+edgesAgree (Figured n accepting edges ls) = shouldBe (edgesOf (states n accepting edges ls)) edges
+
+edgesOf :: Drawing -> List (List Int)
+edgesOf d = List.map (edgeEnds (centres d)) (edgeLines d)
+
+edgeEnds :: List Rat -> DrawingItem -> List Int
+edgeEnds cs item = List.map (nearest cs) (ends (List.map Tuple.fst (pointsOf item)))
+
+ends :: List Rat -> List Rat
+ends xs = Maybe.maybeToList (List.head xs) ++ Maybe.maybeToList (List.last xs)
+
+sides :: Figured -> <Fail, Rand, Trace> Unit
+sides (Figured n accepting edges ls) = shouldBe (List.map side (edgeLines (states n accepting edges ls))) (List.map wanted edges)
+
+-- The row is at 110, and a state has the radius 22.
+side :: DrawingItem -> String
+side item = sideOf (List.map Tuple.snd (pointsOf item))
+
+sideOf :: List Rat -> String
+sideOf ys = case List.all (near 0 110) ys of {
+  True -> "straight"
+  False -> case List.all above ys of {
+    True -> "above"
+    False -> List.any above ys ? "across" : "below"
+  }
+}
+
+above :: Rat -> Bool
+above y = y < 110
+
+wanted :: List Int -> String
+wanted pair = case pair of {
+  [from, to] -> to == from + 1 ? "straight" : (to >= from ? "above" : "below")
+  _ -> "no pair"
+}
+
+headsTouch :: Figured -> <Fail, Rand, Trace> Unit
+headsTouch figure = shouldBe (List.select (touchesNone (centres (draw figure))) (tips (draw figure))) []
+
+tips :: Drawing -> List (Rat, Rat)
+tips d = List.concatMap tip (List.select isHead (shapes d))
+
+tip :: DrawingItem -> List (Rat, Rat)
+tip item = List.take 1 (pointsOf item)
+
+touchesNone :: List Rat -> (Rat, Rat) -> Bool
+touchesNone cs p = not (List.any (touches p) cs)
+
+-- The tip is on the ring of radius 22, or a little before it as the start arrow.
+touches :: (Rat, Rat) -> Rat -> Bool
+touches p x = distance2 p (x, 110) >= square 21 && distance2 p (x, 110) <= square 26
+
+lettersInOrder :: Figured -> <Fail, Rand, Trace> Unit
+lettersInOrder (Figured n accepting edges ls) = shouldBe (List.map labelText (letters (states n accepting edges ls))) ls
+
+-- The size of a letter is 18.
+lettersApart :: Figured -> <Fail, Rand, Trace> Unit
+lettersApart figure = shouldBe (List.length (List.nubBy overlap (letters (draw figure)))) (List.length (letters (draw figure)))
+
+overlap :: (Rat, Rat, String) -> (Rat, Rat, String) -> Bool
+overlap (x, y, _) (a, b, _) = near 17.9 x a && near 17.9 y b
+
+fits :: Figured -> <Fail, Rand, Trace> Unit
+fits figure = shouldBe (outside (draw figure)) []

@@ -1,0 +1,113 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+import "../../../../samples/emet-generative-art/functions/gradients.emet"
+
+gradientsTests :: TestTree
+gradientsTests =
+  describe "samples/emet-generative-art/gradients" [
+    describe "every plate" [
+      everyPlate "stays inside the plate, at the seed of the book" (fitsAt 571) gradientPlates,
+      everyPlate "stays inside the plate, at the first seed" (fitsAt 0) gradientPlates,
+      everyPlate "stays inside the plate, at the last seed" (fitsAt 999982) gradientPlates,
+      everyPlate "starts every path with a move and closes every fill" (wellFormedAt 571) gradientPlates,
+      everyPlate "is 172 mm wide, on a ground that covers it" grounded gradientPlates,
+      everyPlate "differs for the next seed" (changes 571 572) gradientPlates,
+      everyPlate "differs for the first and the last seed" (changes 0 999982) gradientPlates,
+      everyPlate "differs for a seed that is 997 away" (changes 571 1568) gradientPlates
+    ],
+    describe "one named gradient for each plate" [
+      gradient "fold-survey" 54 (foldSurvey 571 ""),
+      gradient "copper-halo" 15 (copperHalo 571 ""),
+      gradient "fault-lines" 14 (faultLines 571 ""),
+      gradient "deep-lantern" 33 (deepLantern 571 ""),
+      gradient "shutter-field" 34 (shutterField 571 ""),
+      gradient "heliotrope" 43 (heliotrope 571 ""),
+      gradient "prism-register" 25 (prismRegister 571 ""),
+      gradient "glissade" 43 (glissade 571 ""),
+      gradient "seed-atlas" 176 (seedAtlas 571 ""),
+      gradient "loom-index" 25 (loomIndex 571 "")
+    ],
+    describe "faultLines" [
+      noSeed "no stratum reaches the next one at the sides" strataMeet someSeeds
+    ],
+    describe "shutterField" [
+      noSeed "every shutter is open" shutterShut someSeeds
+    ],
+    describe "heliotrope" [
+      noSeed "the creases stay inside the outline of their facet" creaseLeaves someSeeds
+    ],
+    describe "loomIndex" [
+      noSeed "every ribbon has a slot of the opposite direction, which stays open" slotShut someSeeds
+    ]
+  ]
+
+-- The number of the items is the one of the caption in gallery.gm, or for
+-- heliotrope and glissade, which name none, the one of the drawing rule.
+gradient :: String -> Int -> Drawing -> TestTree
+gradient name n d = same name (n, [name]) (List.length (figure d), List.nub (List.concatMap shades (figure d)))
+
+shades :: DrawingItem -> List String
+shades (Path (Just (GradientFill g)) _ _) = [Symbol.name g]
+shades (Group _ xs) = List.concatMap shades xs
+shades _ = []
+
+strataMeet :: Int -> Bool
+strataMeet seed = meet (List.map sides (figure (faultLines seed "")))
+
+-- The upper and the lower end of the left side of a stratum.
+sides :: DrawingItem -> (Rat, Rat)
+sides (Path _ _ [MoveTo _ y, _, _, CurveTo _ _ _ _ _ below, ClosePath]) = (y, below)
+sides _ = (0, 0)
+
+meet :: List (Rat, Rat) -> Bool
+meet xs = List.or (List.zipWith touches xs (List.drop 1 xs))
+
+touches :: (Rat, Rat) -> (Rat, Rat) -> Bool
+touches (_, below) (top, _) = top <= below
+
+shutterShut :: Int -> Bool
+shutterShut seed = List.any isShut (figure (shutterField seed ""))
+
+isShut :: DrawingItem -> Bool
+isShut (Path _ _ [MoveTo _ top, _, _, LineTo _ low, ClosePath]) = low <= top
+isShut _ = True
+
+creaseLeaves :: Int -> Bool
+creaseLeaves seed = List.any leaves (List.map pathsOf (figure (heliotrope seed "")))
+
+leaves :: List DrawingItem -> Bool
+leaves [outline, crease] = not (List.all (encloses (points outline)) (List.take 1 (List.drop 1 (points crease))))
+leaves _ = True
+
+-- Whether a point is inside a polygon.
+encloses :: List (Rat, Rat) -> (Rat, Rat) -> Bool
+encloses ps p = List.length (List.select isTrue (List.zipWith (cuts p) ps (List.drop 1 ps ++ List.take 1 ps))) % 2 == 1
+
+isTrue :: Bool -> Bool
+isTrue b = b
+
+cuts :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Bool
+cuts (x, y) (a, b) (c, d) = (b > y) /= (d > y) && x < a + (c - a) * (y - b) / (d - b)
+
+slotShut :: Int -> Bool
+slotShut seed = not (List.all hasSlot (figure (loomIndex seed "")))
+
+hasSlot :: DrawingItem -> Bool
+hasSlot item = slotted (points item)
+
+slotted :: List (Rat, Rat) -> Bool
+slotted ps = List.all (encloses (List.take 4 ps)) (List.drop 5 ps) && area (List.take 4 ps) > 0 && area (List.drop 5 ps) < 0
+
+area :: List (Rat, Rat) -> Rat
+area ps = List.foldl plus 0 (List.zipWith wedge ps (List.drop 1 ps ++ List.take 1 ps))
+
+plus :: Rat -> Rat -> Rat
+plus a b = a + b
+
+wedge :: (Rat, Rat) -> (Rat, Rat) -> Rat
+wedge (a, b) (c, d) = a * d - b * c

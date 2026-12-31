@@ -127,9 +127,9 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 
 | 関数 | 型 | 中身 |
 | --- | --- | --- |
-| `List.length` | `List a -> Nat` | 要素の数 |
+| `List.length` | `List a -> Int` | 要素の数 |
 | `List.reverse` | `List a -> List a` | 逆順 |
-| `List.take`、`List.drop` | `Nat -> List a -> List a` | 先頭から n 個、n 個の後ろ |
+| `List.take`、`List.drop` | `Int -> List a -> List a` | 先頭から n 個、n 個の後ろ |
 | `List.range` | `Int -> Int -> List Int` | 両端を含む整数の列 |
 | `List.concat` | `List (List a) -> List a` | 連結 |
 | `List.at` | `Nat -> List a -> Maybe a` | 0 から数えた n 番目 |
@@ -141,7 +141,7 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 | `List.any`、`List.all` | `(a -> e Bool) -> List a -> e Bool` | どれかが、すべてが条件に合うか |
 | `List.concatMap` | `(a -> e (List b)) -> List a -> e (List b)` | 当てて連結 |
 | `List.zip` | `List a -> List b -> List (a, b)` | 二つの列の組の列。短いほうの長さ |
-| `String.length` | `String -> Nat` | Unicode のスカラー値の数 |
+| `String.length` | `String -> Int` | Unicode のスカラー値の数 |
 | `String.chars` | `String -> List Char` | 字のリスト |
 | `String.fromChars` | `List Char -> String` | `chars` の逆 |
 | `String.fromChar` | `Char -> String` | 一字の文字列 |
@@ -151,10 +151,9 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 | `String.trim` | `String -> String` | 前後の空白を除く |
 | `String.startsWith`、`String.endsWith`、`String.contains` | `String -> String -> Bool` | 一つめの文字列で始まるか、終わるか、含むか |
 | `String.replace` | `String -> String -> String -> String` | 一つめを二つめに置き換える。一つめが空なら何もしない |
-| `String.take`、`String.drop` | `Nat -> String -> String` | 先頭から n 字、n 字の後ろ |
+| `String.take`、`String.drop` | `Int -> String -> String` | 先頭から n 字、n 字の後ろ |
 | `String.fromNat`、`String.fromInt`、`String.fromRat` | 数 `-> String` | 本文に埋め込むときと同じ書き方の文字列。小数点以下が 1000 桁を超えれば G02102 |
-| `String.toNat`、`String.toInt` | `String -> Maybe Nat`、`String -> Maybe Int` | ASCII の十進の数字（`toInt` は前の `-` も）だけからなれば、その数 |
-| `String.all`、`String.any` | `(Char -> e Bool) -> String -> e Bool` | 各字について |
+| `String.toNat` | `String -> Maybe Nat` | ASCII の十進の数字だけからなれば、その数 |
 | `String.map` | `(Char -> e Char) -> String -> e String` | 各字に当てる |
 
 型クラスを足せば多相になる関数（並べ替え、要素の有無）は、まだ持たない。

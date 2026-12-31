@@ -1,0 +1,34 @@
+-- A document with the same text in every place that the filters of
+-- extensions/ rewrite, and in every place that they leave alone
+-- (docs/specifications.md, "extensions の糖衣構文のフィルタ").
+
+-- The places that a filter rewrites. A note in the document is a block of its
+-- own, so the inlines stand for the text in a block.
+pub rewritten :: Inlines -> Blocks
+rewritten xs = [
+  Paragraph (Just (:lead)) xs,
+  KeyedParagraph (:lead) [StyleKey "indent" (StyleWord "1zw")] xs,
+  Heading 2 (HeadingAttrs Nothing Nothing False False) xs,
+  BulletList [ListItem Nothing (block::paragraph xs)],
+  OrderedList [ListItem (Just 3) (block::paragraph xs)],
+  DefList [DefGroup [xs] [block::paragraph xs]],
+  TableBlock (Table [AlignDefault] [] (Just xs) False Nothing [xs] [[xs]]),
+  KeyedTableBlock (Table [AlignRight] [] Nothing True (Just (:plain)) [xs] [[xs]]) [],
+  FrameBlock (:box) (block::paragraph xs),
+  Paragraph Nothing [
+    CharStyle (:bold) xs, Color (:red) xs, Kenten Nothing xs, Link "https://example.com/" xs, Lang "en" xs,
+    Note (block::paragraph xs), Sidenote (block::paragraph xs), Endnote (block::paragraph xs)
+  ]
+]
+
+-- The places that a filter leaves alone, with the text s.
+pub leftAlone :: String -> Blocks
+leftAlone s = [
+  Paragraph Nothing [
+    CharStyle (:code) [Text s], Ruby (RubyAnnotation [Text s] s Nothing), Tcy (TcyLiteral s),
+    Unit Nothing UnitIdeograph UnitSideways Nothing s, Link s [Text "x"]
+  ],
+  CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine s Nothing Nothing False []] False),
+  TextArtBlock [s] Nothing Nothing 0.5,
+  Separator (:line)
+]

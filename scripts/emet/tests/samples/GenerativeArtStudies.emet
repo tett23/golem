@@ -1,0 +1,248 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+import "../../../../samples/emet-generative-art/functions/studies.emet"
+
+studiesTests :: TestTree
+studiesTests =
+  describe "samples/emet-generative-art/studies" [
+    describe "the second set stays inside the plate" (List.map staysInside series),
+    describe "the second set differs from the first" (List.map differs series),
+    describe "the five compositions of a set differ" (List.map fiveKinds series),
+    describe "silverThread" [
+      sameInt "the rings of variant 2 have one center" 1 (centers (List.take 47 (List.drop 1 (figure (silverThread 571 2 ""))))),
+      same "the rules of variant 3 are vertical or horizontal" True (List.all isUpright (paths3 (silverThread 571 3 ""))),
+      same "the fans of variant 4 are opposed" (List.map opposite (evens (threadsOf 4))) (List.map placedEnds (odds (threadsOf 4))),
+      same "the spokes of variant 5 leave the center clear" True (List.all (List.all (beyond 17)) (List.map points (List.concatMap pathsOf (threadsOf 5))))
+    ],
+    describe "tidalEcho" [
+      sameInt "the ripples of variant 2 have one center" 1 (centers (figure (tidalEcho 571 2 ""))),
+      same "most waves of variant 1 are green" True (count (painted "ink-6ea690" (figure (tidalEcho 571 1 ""))) > 27)
+    ],
+    describe "orbitalDrift" [
+      same "the orbits of variant 1 are closed and turn about the single center" True (List.all orbits (List.drop 1 (figure (orbitalDrift 571 1 "")))),
+      same "the center of variant 1 is brass" [(300 / 1, 345 / 1)] (List.map centerOf (painted "ink-e6be83" (figure (orbitalDrift 571 1 "")))),
+      noSeed "variant 2 is two separate systems" systemsMeet [571, 999982],
+      noSeed "the rings of variant 4 drift to the right as they grow" driftsBack someSeeds,
+      same "variant 5 has 48 satellites around an open center" True (List.length (figure (orbitalDrift 571 5 "")) == 48 && List.all (List.all (beyond 100)) (List.map points (List.concatMap pathsOf (figure (orbitalDrift 571 5 "")))))
+    ],
+    describe "foldedLight" [
+      noSeed "each disc of variant 3 is inside the one before" discsLeave someSeeds,
+      noSeed "the ribbons of variant 6 end above the two gradient bands" ribbonsReachBands someSeeds,
+      same "the soft band of variant 6 is above the sharp one" ["limit-soft-edge", "limit-sharp-edge"] (List.concatMap inks (List.drop 30 (figure (foldedLight 571 6 "")))),
+      same "the overlaps of variant 8 have the reverse paint order" ["ink-cf6240", "ink-3d595c", "ink-3d595c", "ink-cf6240"] (List.concatMap inks (List.drop 14 (figure (foldedLight 571 8 "")))),
+      same "the discs of a pair overlap" [True, True] (overlaps (List.map circleOf (List.drop 14 (figure (foldedLight 571 8 "")))))
+    ],
+    describe "wovenCrossing" [
+      sameRats "variant 2 is a square weave" [0, 90] (angles (figure (wovenCrossing 571 2 ""))),
+      sameRats "variant 4 has threads at three angles" [0, 60, 120] (angles (figure (wovenCrossing 571 4 ""))),
+      sameInt "variant 5 has two sets of rings" 2 (centers (figure (wovenCrossing 571 5 ""))),
+      sameInt "variant 7 has 360 dense strokes" 360 (count (dense (wovenCrossing 571 7 ""))),
+      same "the pitch of the dense strokes is about 0.40 pt" True (isDensePitch (dense (wovenCrossing 571 7 ""))),
+      same "the dense strokes alternate between two inks" True (alternates (List.concatMap inks (dense (wovenCrossing 571 7 ""))))
+    ],
+    describe "seedRain" [
+      sameInt "180 seeds" 180 (count (figure (seedRain 571 1 ""))),
+      noSeed "the four colonies of variant 2 surround a clear gap" gapFilled [571, 999982]
+    ],
+    describe "hingedTiles" [
+      sameInt "variant 1 has six columns" 6 (List.length (List.nub (List.map leftOf (figure (hingedTiles 571 1 ""))))),
+      sameInt "variant 3 has three rings" 3 (List.length (List.nub (List.concatMap ringOf (figure (hingedTiles 571 3 ""))))),
+      same "the tiles of variant 4 alternate between large and small" True (alternates (List.map scaleOf (figure (hingedTiles 571 4 ""))))
+    ],
+    describe "petalCompass" [
+      same "the sweep of variant 4 does not close into a ring" True (sweep (List.concatMap turnsIn (figure (petalCompass 571 4 ""))) < 360)
+    ]
+  ]
+
+pub type Series = (String, Int -> Int -> String -> Drawing)
+
+series :: List Series
+series = [
+  ("silverThread", silverThread), ("tidalEcho", tidalEcho), ("orbitalDrift", orbitalDrift), ("foldedLight", foldedLight),
+  ("wovenCrossing", wovenCrossing), ("seedRain", seedRain), ("hingedTiles", hingedTiles), ("petalCompass", petalCompass)
+]
+
+staysInside :: Series -> TestTree
+staysInside (name, draw) = noSeed name (leaves draw) (List.range 6 10)
+
+leaves :: (Int -> Int -> String -> Drawing) -> Int -> Bool
+leaves draw variant = not (fits (draw 571 variant ""))
+
+differs :: Series -> TestTree
+differs (name, draw) = noSeed name (isPaired draw) (List.range 1 5)
+
+isPaired :: (Int -> Int -> String -> Drawing) -> Int -> Bool
+isPaired draw variant = draw 571 variant "" == draw 571 (variant + 5) ""
+
+fiveKinds :: Series -> TestTree
+fiveKinds (name, draw) = noSeed name (repeats draw) [571]
+
+repeats :: (Int -> Int -> String -> Drawing) -> Int -> Bool
+repeats draw _ = List.length (List.nub (List.map (variantOf draw) (List.range 1 5))) < 5
+
+variantOf :: (Int -> Int -> String -> Drawing) -> Int -> Drawing
+variantOf draw variant = draw 571 variant ""
+
+centers :: List DrawingItem -> Int
+centers xs = List.length (List.nub (List.map centerOf (List.concatMap pathsOf xs)))
+
+threadsOf :: Int -> List DrawingItem
+threadsOf variant = List.drop 1 (figure (silverThread 571 variant ""))
+
+paths3 :: Drawing -> List DrawingItem
+paths3 d = List.concatMap pathsOf (figure d)
+
+isUpright :: DrawingItem -> Bool
+isUpright item = List.length (segments item) > 2 || sameLine (begin item) (finish item)
+
+sameLine :: (Rat, Rat) -> (Rat, Rat) -> Bool
+sameLine (a, b) (x, y) = a == x || b == y
+
+evens :: List a -> List a
+evens (a : _ : rest) = a : evens rest
+evens _ = []
+
+odds :: List a -> List a
+odds (_ : b : rest) = b : odds rest
+odds _ = []
+
+-- The ends of a thread, and the same after a half turn about the center.
+placedEnds :: DrawingItem -> ((Rat, Rat), (Rat, Rat))
+placedEnds item = (whole (firstPoint (pathsOf item)), whole (lastPoint (pathsOf item)))
+
+opposite :: DrawingItem -> ((Rat, Rat), (Rat, Rat))
+opposite item = (across (firstPoint (pathsOf item)), across (lastPoint (pathsOf item)))
+
+firstPoint :: List DrawingItem -> (Rat, Rat)
+firstPoint (item : _) = begin item
+firstPoint [] = (0, 0)
+
+lastPoint :: List DrawingItem -> (Rat, Rat)
+lastPoint (item : _) = finish item
+lastPoint [] = (0, 0)
+
+across :: (Rat, Rat) -> (Rat, Rat)
+across (x, y) = whole (600 - x, 690 - y)
+
+whole :: (Rat, Rat) -> (Rat, Rat)
+whole (x, y) = (Ratio.round x / 1, Ratio.round y / 1)
+
+beyond :: Rat -> (Rat, Rat) -> Bool
+beyond radius p = apart2 (300, 345) p > radius * radius
+
+orbits :: DrawingItem -> Bool
+orbits (Group (Rotate _ x y) xs) = x == 300 && y == 345 && List.all isClosed xs
+orbits _ = False
+
+isClosed :: DrawingItem -> Bool
+isClosed item = closes (segments item) && begin item == finish item
+
+systemsMeet :: Int -> Bool
+systemsMeet seed = touching (List.map box (figure (orbitalDrift seed 2 "")))
+
+box :: DrawingItem -> (Rat, Rat, Rat, Rat)
+box item = extent [item]
+
+touching :: List (Rat, Rat, Rat, Rat) -> Bool
+touching [(_, _, right, _), (left, _, _, _)] = right >= left
+touching _ = True
+
+driftsBack :: Int -> Bool
+driftsBack seed = not (drifting (List.map circleOf (figure (orbitalDrift seed 4 ""))))
+
+drifting :: List (Rat, Rat, Rat) -> Bool
+drifting xs = List.and (List.zipWith fartherRight xs (List.drop 1 xs))
+
+fartherRight :: (Rat, Rat, Rat) -> (Rat, Rat, Rat) -> Bool
+fartherRight (x0, _, r0) (x1, _, r1) = x1 > x0 && r1 > r0
+
+discsLeave :: Int -> Bool
+discsLeave seed = not (nesting (List.map circleOf (figure (foldedLight seed 3 ""))))
+
+nesting :: List (Rat, Rat, Rat) -> Bool
+nesting xs = List.length xs == 25 && List.and (List.zipWith holdsDisc xs (List.drop 1 xs))
+
+holdsDisc :: (Rat, Rat, Rat) -> (Rat, Rat, Rat) -> Bool
+holdsDisc (x0, y0, r0) (x1, y1, r1) = r1 < r0 && apart2 (x0, y0) (x1, y1) <= (r0 - r1) * (r0 - r1)
+
+overlaps :: List (Rat, Rat, Rat) -> List Bool
+overlaps [a, b, c, d] = [discsMeet a b, discsMeet c d]
+overlaps _ = []
+
+discsMeet :: (Rat, Rat, Rat) -> (Rat, Rat, Rat) -> Bool
+discsMeet (x0, y0, r0) (x1, y1, r1) = apart2 (x0, y0) (x1, y1) < (r0 + r1) * (r0 + r1)
+
+ribbonsReachBands :: Int -> Bool
+ribbonsReachBands seed = bandsReached (extent (List.take 30 (figure (foldedLight seed 6 "")))) (extent (List.drop 30 (figure (foldedLight seed 6 ""))))
+
+bandsReached :: (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat) -> Bool
+bandsReached (_, _, _, low) (_, top, _, _) = low >= top
+
+angles :: List DrawingItem -> List Rat
+angles xs = List.sort (List.nub (List.concatMap turnsIn xs))
+
+turnsIn :: DrawingItem -> List Rat
+turnsIn (Group (Rotate angle _ _) _) = [angle]
+turnsIn (Group _ xs) = List.concatMap turnsIn xs
+turnsIn _ = []
+
+sweep :: List Rat -> Rat
+sweep xs = List.foldl larger 0 xs - List.foldl smaller 1000 xs
+
+larger :: Rat -> Rat -> Rat
+larger a b = a < b ? b : a
+
+smaller :: Rat -> Rat -> Rat
+smaller a b = a < b ? a : b
+
+dense :: Drawing -> List DrawingItem
+dense d = List.select isDense (paths d)
+
+isDense :: DrawingItem -> Bool
+isDense (Path Nothing (Just (Stroke _ width)) _) = width == 0.25 * 516 / 635
+isDense _ = False
+
+-- The square of the distance of two neighbors, across the strokes.
+isDensePitch :: List DrawingItem -> Bool
+isDensePitch (a : b : _) = roughly (pitch2 (begin a) (finish a) (begin b))
+isDensePitch _ = False
+
+pitch2 :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Rat
+pitch2 (x0, y0) (x1, y1) (x, y) = cross2 ((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / apart2 (x0, y0) (x1, y1)
+
+cross2 :: Rat -> Rat
+cross2 v = v * v
+
+roughly :: Rat -> Bool
+roughly v = v > 0.395 * 0.395 && v < 0.405 * 0.405
+
+alternates :: Eq a => List a -> Bool
+alternates (a : b : rest) = a /= b && List.and (List.zipWith equal rest (a : b : rest))
+alternates _ = False
+
+equal :: Eq a => a -> a -> Bool
+equal a b = a == b
+
+gapFilled :: Int -> Bool
+gapFilled seed = List.any inGap (List.map box (figure (seedRain seed 2 "")))
+
+-- The gap is the cross between the four colonies.
+inGap :: (Rat, Rat, Rat, Rat) -> Bool
+inGap (x0, y0, x1, y1) = x1 > 271 && x0 < 329 || y1 > 332 && y0 < 349
+
+leftOf :: DrawingItem -> Rat
+leftOf (Group (Translate x _) _) = x
+leftOf _ = 0
+
+ringOf :: DrawingItem -> List Rat
+ringOf (Group (Rotate _ _ _) [Group (Translate _ y) _]) = [y]
+ringOf _ = []
+
+scaleOf :: DrawingItem -> Rat
+scaleOf (Group _ [Group (Matrix scale _ _ _ _ _) _]) = scale
+scaleOf _ = 0

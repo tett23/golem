@@ -1,0 +1,124 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "./GenerativeArtPlates.emet"
+import "../../../../samples/emet-generative-art/functions/gallery.emet"
+
+galleryTests :: TestTree
+galleryTests =
+  describe "samples/emet-generative-art/gallery" [
+    describe "every plate" [
+      everyPlate "stays inside the plate, at the seed of the book" (fitsAt 571) galleryPlates,
+      everyPlate "stays inside the plate, at the first seed" (fitsAt 0) galleryPlates,
+      everyPlate "stays inside the plate, at the last seed" (fitsAt 999982) galleryPlates,
+      everyPlate "starts every path with a move and closes every fill" (wellFormedAt 571) galleryPlates,
+      everyPlate "is 172 mm wide, on a ground that covers it" grounded galleryPlates,
+      everyPlate "differs for the next seed" (changes 571 572) galleryPlates,
+      everyPlate "differs for the first and the last seed" (changes 0 999982) galleryPlates,
+      everyPlate "differs for a seed that is 997 away" (changes 571 1568) galleryPlates
+    ],
+    describe "meridian" [
+      sameInt "73 black lines" 73 (count (painted "ink-000000" (figure (meridian 571 "")))),
+      same "nothing else on a white ground" (["ink-ffffff"], ["ink-000000"]) (ground (meridian 571 ""), allInks (meridian 571 ""))
+    ],
+    describe "equinox" [
+      sameInt "96 radial marks" 96 (count (rays 571)),
+      noSeed "the rays leave a ring around the core and end inside the orbits" (raysLeave 126.5 257.5) someSeeds
+    ],
+    describe "duneMemory" [
+      sameInt "13 opaque bands" 13 (count (List.select reachesBottom (figure (duneMemory 571 "")))),
+      same "each band spans the plate" True (List.all spansPlate (List.select reachesBottom (figure (duneMemory 571 ""))))
+    ],
+    describe "intertidalCells" [
+      sameInt "48 tiles" 48 (count (figure (intertidalCells 571 ""))),
+      same "every arc ends in the middle of an edge of its tile, so that the tiles connect" True (List.all connects (figure (intertidalCells 571 ""))),
+      same "the tiles have no gap" True (List.all onLattice (List.map tileCenter (figure (intertidalCells 571 ""))))
+    ],
+    describe "redShift" [
+      sameInt "48 curves" 48 (count (List.select isTrail (figure (redShift 571 ""))))
+    ],
+    describe "petalRelay" [
+      sameInt "24 lobes" 24 (count (lobes 571)),
+      noSeed "every lobe starts and ends at the hub" lobesLeaveHub someSeeds
+    ],
+    describe "nightTransit" [
+      sameInt "four routes" 4 (count (List.select isLine (figure (nightTransit 571 ""))))
+    ],
+    describe "ledgerOfRain" [
+      sameInt "151 marks" 151 (count (figure (ledgerOfRain 571 "")))
+    ],
+    describe "offsetQuarry" [
+      sameInt "48 blocks" 48 (count (figure (offsetQuarry 571 ""))),
+      same "a block has three faces" True (List.all hasThreeFaces (figure (offsetQuarry 571 "")))
+    ]
+  ]
+
+allInks :: Drawing -> List String
+allInks d = List.nub (List.concatMap inks (figure d))
+
+rays :: Int -> List DrawingItem
+rays seed = List.select isLine (List.concatMap pathsOf (List.select isTurned (figure (equinox seed ""))))
+
+isTurned :: DrawingItem -> Bool
+isTurned (Group (Rotate _ _ _) _) = True
+isTurned _ = False
+
+raysLeave :: Rat -> Rat -> Int -> Bool
+raysLeave inner outer seed = not (List.all (between2 (inner * inner) (outer * outer)) (List.concatMap points (rays seed)))
+
+between2 :: Rat -> Rat -> (Rat, Rat) -> Bool
+between2 low high p = apart2 (300, 345) p > low && apart2 (300, 345) p < high
+
+reachesBottom :: DrawingItem -> Bool
+reachesBottom item = not (isLine item) && bottomOf (extent [item]) == 690
+
+bottomOf :: (Rat, Rat, Rat, Rat) -> Rat
+bottomOf (_, _, _, y) = y
+
+spansPlate :: DrawingItem -> Bool
+spansPlate item = wide (extent [item])
+
+wide :: (Rat, Rat, Rat, Rat) -> Bool
+wide (x0, _, x1, _) = x0 == 0 && x1 == 600
+
+connects :: DrawingItem -> Bool
+connects (Group (Translate x y) [Group turned xs]) = List.all (onEdge x y) (List.concatMap arcEnds (List.concatMap pathsOf [Group (Translate x y) [Group turned xs]]))
+connects _ = False
+
+arcEnds :: DrawingItem -> List (Rat, Rat)
+arcEnds (Path Nothing _ [MoveTo a b, CurveTo _ _ _ _ x y, MoveTo c d, CurveTo _ _ _ _ z w]) = [(a, b), (x, y), (c, d), (z, w)]
+arcEnds _ = []
+
+onEdge :: Rat -> Rat -> (Rat, Rat) -> Bool
+onEdge x y p = List.any (closeTo p) [(x, y + 41), (x + 82, y + 41), (x + 41, y), (x + 41, y + 82)]
+
+closeTo :: (Rat, Rat) -> (Rat, Rat) -> Bool
+closeTo (a, b) (x, y) = near a x && near b y
+
+tileCenter :: DrawingItem -> (Rat, Rat)
+tileCenter (Group (Translate x y) _) = (x, y)
+tileCenter _ = (-1, -1)
+
+onLattice :: (Rat, Rat) -> Bool
+onLattice (x, y) = isWhole ((x - 54) / 82) && isWhole ((y - 17) / 82)
+
+isWhole :: Rat -> Bool
+isWhole v = Ratio.denominator v == 1
+
+isTrail :: DrawingItem -> Bool
+isTrail item = isLine item && not (closes (segments item))
+
+lobes :: Int -> List DrawingItem
+lobes seed = List.concatMap pathsOf (List.select isTurned (figure (petalRelay seed "")))
+
+lobesLeaveHub :: Int -> Bool
+lobesLeaveHub seed = not (List.all atHub (lobes seed))
+
+atHub :: DrawingItem -> Bool
+atHub item = closes (segments item) && closeTo (299, 345) (begin item) && closeTo (299, 345) (finish item)
+
+hasThreeFaces :: DrawingItem -> Bool
+hasThreeFaces item = List.length (List.nub (inks item)) == 3 && List.length (pathsOf item) == 3

@@ -1,0 +1,32 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../extensions/recipes/code-listing/recipe.emet"
+import "../../../../extensions/recipes/figure-coords-caption/recipe.emet"
+import "../../../../extensions/recipes/number-sugar/recipe.emet"
+import "../../../../extensions/recipes/table-header-sum/recipe.emet"
+
+recipesTests :: TestTree
+recipesTests =
+  describe "extensions/recipes" [
+    describe "code-listing" [
+      same "the title is a caption before the code" [Paragraph (Just (:caption)) [Text "例"], Paragraph Nothing [Text "main = 1"]] (renderCodeListing "例" "main = 1"),
+      same "the lines of the code" "lines:2" (renderCodeSummary "a\nb"),
+      same "a line break at the end adds no line" "lines:2" (renderCodeSummary "a\nb\n"),
+      same "an empty code has no line" "lines:0" (renderCodeSummary "")
+    ],
+    describe "figure-coords-caption" [
+      same "the caption follows the figure" [Paragraph (Just (:figure)) [Text "(1,2)"], Paragraph (Just (:caption)) [Text "図"]] (figureWithCaption (figureCoordsLabel 1 2) "図"),
+      same "the origin" "(0,0)" (figureCoordsLabel 0 0)
+    ],
+    describe "number-sugar" [
+      same "a number" [Text "12"] (formatSugarNumber "12"),
+      same "what is no number stays" [Text "x1"] (formatSugarNumber "x1"),
+      same "the notations of a text" "0 と 1、##2##" (rewriteNumberText "##0## と ##1##、##2##")
+    ],
+    describe "table-header-sum" [
+      same "the last row is the sum" (block::table [[Text "項目"], [Text "値"]] [[[Text "紙"], [Text "120"]], [[Text "印刷"], [Text "80"]], [[Text "合計"], [Text "200"]]])
+        (tableWithTotal [("紙", 120), ("印刷", 80)]),
+      same "no row has the sum 0" (block::table [[Text "項目"], [Text "値"]] [[[Text "合計"], [Text "0"]]]) (tableWithTotal []),
+      same "the empty table" (block::table [] []) emptyTable
+    ]
+  ]

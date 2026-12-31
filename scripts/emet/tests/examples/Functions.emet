@@ -1,0 +1,44 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../examples/driver/functions/fn/book.emet"
+
+functionsTests :: TestTree
+functionsTests =
+  describe "functions/fn/book" [
+    describe "taxIncluded" [
+      same "10 percent" [Text "1980円（税込）"] (taxIncluded 1800),
+      same "a fraction of a yen is cut off" [Text "108円（税込）"] (taxIncluded 99)
+    ],
+    describe "price" [
+      same "with tax" [Text "1800円（税込）"] (price 1800 True "円"),
+      same "without tax, in another unit" [Text "12ドル"] (price 12 False "ドル")
+    ],
+    describe "tags" [
+      same "two" [Text "a/b"] (tags "/" ["a", "b"]),
+      same "none" [Text ""] (tags "/" [])
+    ],
+    same "wordTable comes after the body"
+      ([Paragraph Nothing [Text "x"]] ++ block::table [[Text "語"], [Text "読み"]] [[[Text "苺"], [Text "いちご"]]])
+      (words "苺\tいちご\n\n"),
+    describe "repeat" [
+      same "three times" [Text "a", Text "b", Text "a", Text "b", Text "a", Text "b"] (repeat 3 [Text "a", Text "b"]),
+      same "0 times" [] (repeat 0 [Text "a"]),
+      sameInt "5000 times" 5000 (List.length (repeat 5000 [Text "a"]))
+    ],
+    same "total" 6 (total [1, 2, 3]),
+    same "sum of nothing" 0 (sum []),
+    describe "markFirst" [
+      same "the heading at the start alone" [heading [Kenten Nothing [Text "a"]], heading [Text "b"]] (markFirst [heading [Text "a"], heading [Text "b"]]),
+      same "no heading" [Paragraph Nothing [Text "a"]] (markFirst [Paragraph Nothing [Text "a"]])
+    ]
+  ]
+
+words :: String -> Blocks
+words text = handle wordTable [Paragraph Nothing [Text "x"]] with {
+  GolemFile.read path -> resume (contentOf [("data/words.tsv", text)] path)
+}
+
+heading :: Inlines -> Block
+heading xs = Heading 1 (HeadingAttrs Nothing Nothing False False) xs

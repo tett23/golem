@@ -1,0 +1,38 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../Bare.emet"
+import "../Walked.emet"
+import "../../../../extensions/emoji-sugar.emet"
+
+emojiSugarTests :: TestTree
+emojiSugarTests =
+  describe "extensions/emoji-sugar" [
+    becomes "a name" "完成 :tada:" [Text "完成 🎉"],
+    becomes "two names" ":+1::-1:" [Text "👍👎"],
+    becomes "a name that the table lacks stays with a warning" "a :nosuch: :tada:" [Text "a ", unknown "a :nosuch: :tada:" 2 10 ":nosuch:", Text " 🎉"],
+    stays "a time" "12:30:00",
+    stays "a letter before" "a:tada:",
+    stays "a letter after" ":tada:a",
+    stays "no last colon" ":tada",
+    stays "a capital letter" ":Tada:",
+    stays "nothing" "",
+    same "the places in the manuscript"
+      [BlockInherit (Paragraph Nothing [t]) (Paragraph Nothing [InlineAt (InlineSpan t 0 9) (Text "完成 🎉")])]
+      (emojiSugar [Paragraph Nothing [t]]),
+    same "every place that the specification names" (rewritten [Text "🎉"]) (bareBlocks (emojiSugar (rewritten [Text ":tada:"]))),
+    same "the places that stay" (leftAlone ":tada:") (emojiSugar (leftAlone ":tada:")),
+    same "a notation does not span a command" [Paragraph Nothing [Text ":ta", CharStyle (:bold) [Text "da"], Text ":"]]
+      (emojiSugar [Paragraph Nothing [Text ":ta", CharStyle (:bold) [Text "da"], Text ":"]])
+  ]
+  where {
+    t = Text "完成 :tada:"
+  }
+
+unknown :: String -> Int -> Int -> String -> Inline
+unknown s i j name = HostDiag "G02348" (InlineSpan (Text s) i j) name
+
+becomes :: String -> String -> Inlines -> TestTree
+becomes name s expected = same name [Paragraph Nothing expected] (bareBlocks (emojiSugar [Paragraph Nothing [Text s]]))
+
+stays :: String -> String -> TestTree
+stays name s = same name [Paragraph Nothing [Text s]] (emojiSugar [Paragraph Nothing [Text s]])

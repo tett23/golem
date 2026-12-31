@@ -1,0 +1,34 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../examples/driver/complex-horizontal/fn/book.emet"
+
+complexHorizontalTests :: TestTree
+complexHorizontalTests =
+  describe "complex-horizontal/fn/book" [
+    describe "kib" [
+      same "1024 bytes" [Text "1 KiB"] (kib 1024),
+      same "a fraction is cut off" [Text "0 KiB"] (kib 1023),
+      same "0" [Text "0 KiB"] (kib 0)
+    ],
+    describe "optionTable" [
+      same "the table comes after the body, without the empty lines"
+        ([Paragraph Nothing [Text "x"]] ++ block::table [[Text "a"], [Text "b"]] [[[Text "1"], [Text "2"]]])
+        (tableOf "a\tb\n\n1\t2\n"),
+      same "an empty file gives no table" [Paragraph Nothing [Text "x"]] (tableOf "")
+    ],
+    describe "markFirst" [
+      same "the heading at the start alone" [heading [Kenten Nothing [Text "a"]], heading [Text "b"]] (markFirst [heading [Text "a"], heading [Text "b"]]),
+      same "no heading" [Paragraph Nothing [Text "a"]] (markFirst [Paragraph Nothing [Text "a"]]),
+      same "nothing" [] (markFirst [])
+    ]
+  ]
+
+tableOf :: String -> Blocks
+tableOf text = handle optionTable [Paragraph Nothing [Text "x"]] with {
+  GolemFile.read path -> resume (contentOf [("data/options.tsv", text)] path)
+}
+
+heading :: Inlines -> Block
+heading xs = Heading 1 (HeadingAttrs Nothing Nothing False False) xs

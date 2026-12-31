@@ -1,0 +1,78 @@
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop::Exhaustive
+import "../Same.emet"
+import "../../../../extensions/dates.emet"
+
+datesTests :: TestTree
+datesTests =
+  describe "extensions/dates" [
+    describe "wareki" [
+      era "the first day of 令和" "令和元年5月1日" 2019 5 1,
+      era "the last day of 平成" "平成31年4月30日" 2019 4 30,
+      era "the first day of 平成" "平成元年1月8日" 1989 1 8,
+      era "the last day of 昭和" "昭和64年1月7日" 1989 1 7,
+      era "the first day of 昭和" "昭和元年12月25日" 1926 12 25,
+      era "the last day of 大正" "大正15年12月24日" 1926 12 24,
+      era "the first day of 大正" "大正元年7月30日" 1912 7 30,
+      era "the last day of 明治" "明治45年7月29日" 1912 7 29,
+      era "a year alone is the era of its last day" "令和元年" 2019 0 0,
+      era "a month alone is the era of its last day" "令和元年5月" 2019 5 0,
+      era "the month before the change of the era" "平成31年4月" 2019 4 0,
+      era "the first year of 明治" "明治元年" 1868 0 0,
+      era "a year before 明治 stays as it is" "1867年" 1867 0 0,
+      same "kanji" (inline::text "令和八年十一月八日") (wareki 2026 11 8 True),
+      same "the first year is 元 in kanji too" (inline::text "令和元年五月一日") (wareki 2019 5 1 True)
+    ],
+    describe "yearBoth" [
+      same "令和" (inline::text "2026（令和8）年") (yearBoth 2026),
+      same "the year of a change is the new era" (inline::text "1989（平成元）年") (yearBoth 1989),
+      same "the first year of 明治" (inline::text "1868（明治元）年") (yearBoth 1868),
+      same "a year before 明治" (inline::text "1867年") (yearBoth 1867)
+    ],
+    describe "isoDate" [
+      same "a date" "2026年11月8日" (isoDate "2026-11-08"),
+      kept "February 29 of a common year" "2026-02-29",
+      kept "February 29 of a year of a century" "1900-02-29",
+      same "February 29 of a year of 400" "2000年2月29日" (isoDate "2000-02-29"),
+      kept "month 0" "2026-00-10",
+      kept "month 13" "2026-13-01",
+      kept "day 0" "2026-01-00",
+      kept "one digit for the month" "2026-1-08",
+      kept "five digits for the year" "12026-01-08",
+      kept "a fourth part" "2026-11-08-01",
+      kept "a part that is no number" "2026-ab-08",
+      kept "digits of full width" "２０２６-11-08",
+      kept "no date" "近刊",
+      kept "nothing" ""
+    ],
+    describe "isoWareki" [
+      same "a date" "平成31年4月30日" (isoWareki "2019-04-30"),
+      same "no date" "近刊" (isoWareki "近刊"),
+      same "a day that the calendar lacks" "2026-02-30" (isoWareki "2026-02-30")
+    ],
+    exhaustiveDepth 1 "isoParts takes the last day of each month and no day after it" [lastDays] endsThere
+  ]
+
+era :: String -> String -> Nat -> Nat -> Nat -> TestTree
+era name expected y m d = same name (inline::text expected) (wareki y m d False)
+
+kept :: String -> String -> TestTree
+kept name s = same name s (isoDate s)
+
+-- The months of 2024 (a leap year) and 2025, and their last days.
+lastDays :: List (Nat, Nat, Nat)
+lastDays = [
+  (2024, 1, 31), (2024, 2, 29), (2024, 3, 31), (2024, 4, 30), (2024, 5, 31), (2024, 6, 30),
+  (2024, 7, 31), (2024, 8, 31), (2024, 9, 30), (2024, 10, 31), (2024, 11, 30), (2024, 12, 31),
+  (2025, 2, 28)
+]
+
+endsThere :: (Nat, Nat, Nat) -> <Fail, Rand, Trace> Unit
+endsThere (y, m, d) = shouldBe (isoParts (iso y m d), isoParts (iso y m (d + 1))) (Just (y, m, d), Nothing)
+
+iso :: Nat -> Nat -> Nat -> String
+iso y m d = String.fromNat y ++ "-" ++ two m ++ "-" ++ two d
+
+two :: Nat -> String
+two n = n < 10 ? "0" ++ String.fromNat n : String.fromNat n

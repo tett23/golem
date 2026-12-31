@@ -1,0 +1,30 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Files.emet"
+import "../../../../examples/driver/complex-vertical/fn/book.emet"
+
+complexVerticalTests :: TestTree
+complexVerticalTests =
+  describe "complex-vertical/fn/book" [
+    same "price" [Text "1800円"] (price 1800 "円"),
+    describe "typeTable" [
+      same "the table comes after the body, without the empty lines"
+        ([Paragraph Nothing [Text "x"]] ++ block::table [[Text "a"], [Text "b"]] [[[Text "1"], [Text "2"]]])
+        (tableOf "a\tb\n\n1\t2\n"),
+      same "an empty file gives no table" [Paragraph Nothing [Text "x"]] (tableOf "")
+    ],
+    describe "markFirst" [
+      same "the heading at the start alone" [heading [Kenten Nothing [Text "a"]], heading [Text "b"]] (markFirst [heading [Text "a"], heading [Text "b"]]),
+      same "no heading" [Paragraph Nothing [Text "a"]] (markFirst [Paragraph Nothing [Text "a"]]),
+      same "nothing" [] (markFirst [])
+    ]
+  ]
+
+tableOf :: String -> Blocks
+tableOf text = handle typeTable [Paragraph Nothing [Text "x"]] with {
+  GolemFile.read path -> resume (contentOf [("data/types.tsv", text)] path)
+}
+
+heading :: Inlines -> Block
+heading xs = Heading 1 (HeadingAttrs Nothing Nothing False False) xs

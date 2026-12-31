@@ -1,0 +1,108 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/chemistry/functions/clouds.emet"
+import "../../../../samples/chemistry/functions/fixed.emet"
+
+chemistryCloudsTests :: TestTree
+chemistryCloudsTests =
+  describe "samples/chemistry/clouds" [
+    describe "cloud" [
+      dotCount "no dots" 0 (later (cloud "1s" 6) 0),
+      dotCount "one dot" 1 (later (cloud "1s" 6) 1),
+      drawn "the nucleus is in the middle" [(100 / 1, 100 / 1), (100 / 1, 100 / 1)] nuclei (later (cloud "2p" 14) 50),
+      describe "the dots are in the slice, at a mean distance of n^2 Bohr radii, and alike on all sides" (List.map orbitalTest slices)
+    ],
+    describe "the nodes of appendix B" [
+      drawn "2s has a white ring at 2 Bohr radii" True whiteRing (later (cloud "2s" 14) 500),
+      drawn "2p is parted by a level plane" True (fewer 10 nearLevel) (later (cloud "2p" 14) 500),
+      drawn "3dxz is parted by a level and an upright plane" True (fewer 10 nearAxes) (later (cloud "3dxz" 26) 500),
+      drawn "4f is parted by a level plane" True (fewer 10 nearLevel) (later (cloud "4f" 42) 500)
+    ],
+    describe "cover" [
+      drawn "300 dots in one ink" (List.replicate 300 [:paper]) inkOfEach (later cover 300)
+    ]
+  ]
+
+-- Each orbital with n and the half width that the book draws.
+slices :: List (String, Int, Int)
+slices = [
+  ("1s", 1, 6), ("2s", 2, 14), ("2p", 2, 14), ("3s", 3, 26), ("3p", 3, 26), ("3d", 3, 26),
+  ("3dxz", 3, 26), ("4s", 4, 42), ("4p", 4, 42), ("4d", 4, 42), ("4f", 4, 42)
+]
+
+isDot :: DrawingItem -> Bool
+isDot item = fillOf item == Just (:ai)
+
+-- The centre of a dot has the x of its second corner and the y of its first.
+specks :: Drawing -> List (Rat, Rat)
+specks d = List.map speckCentre (List.select isDot (itemsOf d))
+
+speckCentre :: DrawingItem -> (Rat, Rat)
+speckCentre item = case segmentsOf item of {
+  MoveTo _ y : LineTo x _ : _ -> (x, y)
+  _ -> (0 - 1, 0 - 1)
+}
+
+dotsOf :: Drawing -> Int
+dotsOf d = List.length (specks d)
+
+-- The distance from the nucleus in thousandths of the unit of the drawing.
+radius :: (Rat, Rat) -> Int
+radius p = div (sqrtF (Ratio.floor (distance2 (100, 100) p * 1000000))) 1000
+
+-- The book draws the slice as 50 by 50 cells, which are coarse for the core of
+-- 4s: with the density at the centres of the cells its mean is 17.2.
+orbitalTest :: (String, Int, Int) -> TestTree
+orbitalTest (orbital, n, half) = drawn orbital "500 dots, at the distance, alike" (summary n half) (later (cloud orbital half) 500)
+
+summary :: Int -> Int -> Drawing -> String
+summary n half d = summaryOf (n * n / 1) half (specks d)
+
+summaryOf :: Rat -> Int -> List (Rat, Rat) -> String
+summaryOf expected half ps =
+  String.fromInt (count (inBox 0 0 200 200) ps) ++ " dots, "
+  ++ distanceText expected (List.sum (List.map radius ps) * half / (500 * 100000))
+  ++ (alike (count isLeft ps) && alike (count isUpper ps) ? ", alike" : ", not alike")
+
+distanceText :: Rat -> Rat -> String
+distanceText expected mean = near (expected / 10) expected mean ? "at the distance" : "at " ++ String.fromRat mean
+
+alike :: Int -> Bool
+alike half = near 15 250 (half / 1)
+
+isLeft :: (Rat, Rat) -> Bool
+isLeft (x, _) = x < 100
+
+isUpper :: (Rat, Rat) -> Bool
+isUpper (_, y) = y < 100
+
+ring :: Int -> Int -> List (Rat, Rat) -> Int
+ring from to ps = count (between (from * 1000) (to * 1000)) (List.map radius ps)
+
+between :: Int -> Int -> Int -> Bool
+between from to r = from <= r && r < to
+
+nearLevel :: (Rat, Rat) -> Bool
+nearLevel (_, y) = near 4 100 y
+
+nearAxes :: (Rat, Rat) -> Bool
+nearAxes (x, y) = near 4 100 x || near 4 100 y
+
+dotCount :: String -> Int -> (Unit -> Drawing) -> TestTree
+dotCount name expected make = drawn name expected dotsOf make
+
+inkOfEach :: Drawing -> List (List Symbol)
+inkOfEach d = List.map inkOf (itemsOf d)
+
+-- The two discs after the 50 dots.
+nuclei :: Drawing -> List (Rat, Rat)
+nuclei d = List.map middleOf (List.drop 50 (itemsOf d))
+
+whiteRing :: Drawing -> Bool
+whiteRing d = 10 * ring 13 16 (specks d) < ring 26 29 (specks d)
+
+fewer :: Int -> ((Rat, Rat) -> Bool) -> Drawing -> Bool
+fewer n f d = count f (specks d) < n

@@ -1,0 +1,95 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop
+import "../Same.emet"
+import "./GenerativeArtGeometry.emet"
+import "../../../../samples/emet-generative-art/functions/shape.emet"
+
+shapeTests :: TestTree
+shapeTests =
+  describe "samples/emet-generative-art/shape" [
+    describe "plate" [
+      sameRat "is 172 mm wide" (172 * 72 / 25.4) (widthOf (plate "alt" [])),
+      sameRat "keeps the proportion of 600 to 690" (690 / 600) (heightOf (plate "alt" []) / widthOf (plate "alt" [])),
+      same "keeps the alternative text" "alt" (altOf (plate "alt" [])),
+      same "the background covers it" True (covers (plate "alt" [background (:"ink-ffffff")])),
+      same "scales the line width with the drawing" True (near (516 / 635) (scaled (paths (plate "alt" [line (:"ink-000000") 1 [m 0 0, l 9 9]])))),
+      same "keeps the order of the items" ["ink-1", "ink-2"] (List.concatMap inks (paths (plate "alt" [box (:"ink-1") 0 0 9 9, box (:"ink-2") 0 0 9 9])))
+    ],
+    describe "box" [
+      sameBox "has its upper left corner at x y" (3, 4, 13, 24) (extent [box (:"ink-1") 3 4 10 20]),
+      same "is closed" True (wellFormed (box (:"ink-1") 3 4 10 20))
+    ],
+    describe "disc and ring" [
+      sameBox "the disc has its center at x y" (-2, -1, 8, 9) (extent [disc (:"ink-1") 3 4 5]),
+      sameBox "the ring has its line on the circle" (-3, -2, 9, 10) (extent [ring (:"ink-1") 2 3 4 5]),
+      same "a disc is filled and closed" True (wellFormed (disc (:"ink-1") 3 4 5)),
+      same "a ring is closed" True (closes (segments (ring (:"ink-1") 2 3 4 5))),
+      prop "the outline is round" (int (linear 1 300)) isRound
+    ],
+    describe "q" [
+      prop "is the quadratic curve of its three points" corners isQuadratic
+    ],
+    describe "turn and move" [
+      same "a positive angle turns clockwise" True (atPoint (15, 10) (turn 90 10 10 [line (:"ink-1") 1 [m 10 5]])),
+      same "a turn by 360 degrees changes nothing" True (atPoint (10, 5) (turn 360 10 10 [line (:"ink-1") 1 [m 10 5]])),
+      same "a move goes right and down" True (atPoint (13, 9) (move 3 4 [line (:"ink-1") 1 [m 10 5]]))
+    ],
+    describe "paint" [
+      same "filled has a solid ink" (Path (Just (SolidFill (:"ink-1"))) Nothing []) (filled (:"ink-1") []),
+      same "shade has a gradient" (Path (Just (GradientFill (:"ink-1"))) Nothing []) (shade (:"ink-1") []),
+      same "line has no fill" (Path Nothing (Just (Stroke (:"ink-1") 0.5)) []) (line (:"ink-1") 0.5 [])
+    ]
+  ]
+
+widthOf :: Drawing -> Rat
+widthOf (Drawing w _ _ _) = w
+
+heightOf :: Drawing -> Rat
+heightOf (Drawing _ h _ _) = h
+
+altOf :: Drawing -> String
+altOf (Drawing _ _ alt _) = alt
+
+covers :: Drawing -> Bool
+covers d = fits d && within 0 0 0 0 (gap (widthOf d) (heightOf d) (extent (items d)))
+
+gap :: Rat -> Rat -> (Rat, Rat, Rat, Rat) -> (Rat, Rat, Rat, Rat)
+gap w h (x0, y0, x1, y1) = (0 - x0, 0 - y0, w - x1, h - y1)
+
+scaled :: List DrawingItem -> Rat
+scaled (Path _ (Just (Stroke _ w)) _ : _) = w
+scaled _ = 0
+
+isRound :: Int -> <Fail, Rand, Trace> Unit
+isRound radius = assertBool "a point is not on the circle" (List.all (onCircle (radius / 1)) (points (disc (:"ink-1") 0 0 (radius / 1))))
+
+-- Four cubic curves differ from the circle by less than 0.03%.
+onCircle :: Rat -> (Rat, Rat) -> Bool
+onCircle radius (x, y) = x * x + y * y > radius * radius * 0.999 && x * x + y * y < radius * radius * 1.001
+
+corners :: Gen ((Int, Int), ((Int, Int), (Int, Int)))
+corners = tuple place (tuple place place)
+
+place :: Gen (Int, Int)
+place = tuple (int (linear (-300) 600)) (int (linear (-300) 600))
+
+isQuadratic :: ((Int, Int), ((Int, Int), (Int, Int))) -> <Fail, Rand, Trace> Unit
+isQuadratic (a, (b, d)) = shouldBe (List.drop 1 (points (line (:"ink-1") 1 [start a, q a b d]))) (List.map (quadratic a b d) [0.25, 0.5, 0.75, 1])
+
+start :: (Int, Int) -> Segment
+start (x, y) = m x y
+
+quadratic :: (Int, Int) -> (Int, Int) -> (Int, Int) -> Rat -> (Rat, Rat)
+quadratic (x0, y0) (x1, y1) (x2, y2) t = (bend (x0 / 1) (x1 / 1) (x2 / 1) t (1 - t), bend (y0 / 1) (y1 / 1) (y2 / 1) t (1 - t))
+
+bend :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+bend a b d t u = u * u * a + 2 * u * t * b + t * t * d
+
+atPoint :: (Rat, Rat) -> DrawingItem -> Bool
+atPoint p item = List.all (meets p) (points item)
+
+meets :: (Rat, Rat) -> (Rat, Rat) -> Bool
+meets (a, b) (x, y) = near a x && near b y

@@ -1,0 +1,24 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../extensions/text.emet"
+
+textTests :: TestTree
+textTests =
+  describe "extensions/text" [
+    describe "zenkaku" [
+      same "letters and digits" [Text "Ａ５判、全３２０ページ"] (zenkaku [Text "A5判、全320ページ"]),
+      same "the ends of each range" [Text "ＡＺａｚ０９"] (zenkaku [Text "AZaz09"]),
+      same "signs and spaces stay" [Text "＠-. ,"] (zenkaku [Text "＠-. ,"]),
+      same "the text in a character style stays" [CharStyle (:bold) [Text "A"], Text "Ｂ"] (zenkaku [CharStyle (:bold) [Text "A"], Text "B"]),
+      same "nothing" [] (zenkaku [])
+    ],
+    same "mama is a ruby over the whole slot" [Ruby (RubyAnnotation [Text "云う"] "ママ" Nothing)] (mama [Text "云う"]),
+    describe "epigraph" [
+      same "without a source" [Paragraph (Just (:epigraph)) [Text "智に働けば角が立つ。"]]
+        (epigraph "" "epigraph" (block::paragraph [Text "智に働けば角が立つ。"])),
+      same "the source is a paragraph of its own style"
+        [Paragraph (Just (:motto)) [Text "a"], Paragraph (Just (:motto)) [Text "b"], Paragraph (Just (Symbol.fromString "motto-source")) [Text "――草枕"]]
+        (epigraph "草枕" "motto" (block::paragraph [Text "a"] ++ block::paragraph [Text "b"])),
+      same "a block that is no paragraph stays" [Separator (:line)] (epigraph "" "epigraph" [Separator (:line)])
+    ]
+  ]

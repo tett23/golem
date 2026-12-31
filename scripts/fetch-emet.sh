@@ -6,11 +6,17 @@
 # third_party/emet; a directory whose VERSION matches the pins is used as
 # it is, without Cargo or the network.
 #
-#   fetch-emet.sh [--path] [--wasm | --target RUST_TARGET]
+#   fetch-emet.sh [--path] [--wasm | --target RUST_TARGET | --cli]
 #
 #   --path            print the directory of the target and write nothing
 #   --wasm            wasm32-wasip1 instead of the native target
 #   --target T        an alternate Rust target of the list below
+#   --cli             the emet command of the native target, from the same
+#                     sources, for scripts/emet/run.sh: bin/emet and
+#                     bin/peg-hs, its parser, of a directory of their own
+#                     under third_party/hosttools, and no library. peg-hs
+#                     is built at the commit that emet pins, which takes
+#                     git, cabal and the GHC of the cabal.project of peg-hs
 #   GOLEM_DOWNLOADS   the directory of the source archives
 #                     (default: third_party/downloads)
 #   LLVM_OBJCOPY      the llvm-objcopy that renames the Rust personality
@@ -42,15 +48,17 @@ native_target() {
 }
 
 usage() {
-  echo "usage: fetch-emet.sh [--path] [--wasm | --target RUST_TARGET]" >&2
+  echo "usage: fetch-emet.sh [--path] [--wasm | --target RUST_TARGET | --cli]" >&2
   exit 2
 }
 
 PATH_ONLY=false
+CLI=false
 if [ "${1:-}" = --path ]; then PATH_ONLY=true; shift; fi
 case "${1:-}" in
   '') [ "$#" -eq 0 ] || usage; TARGET=$(native_target); PROJECTS=cabal.project.local ;;
   --wasm) [ "$#" -eq 1 ] || usage; TARGET=wasm32-wasip1; PROJECTS='cabal.project.wasm.local cabal.project.wasm-tests.local' ;;
+  --cli) [ "$#" -eq 1 ] || usage; CLI=true; TARGET=$(native_target); PROJECTS='' ;;
   --target) [ "$#" -eq 2 ] || usage; TARGET=$2; PROJECTS='' ;;
   *) usage ;;
 esac
@@ -62,6 +70,7 @@ case "$TARGET" in
 esac
 
 BASE=$ROOT/third_party/emet
+if [ "$CLI" = true ]; then BASE=$ROOT/third_party/hosttools/emet; fi
 DEST=$BASE/$TARGET
 if [ "$PATH_ONLY" = true ]; then printf '%s\n' "$DEST"; exit 0; fi
 ID="$EMET_COMMIT $EMET_SHA $MIMOID_COMMIT $MIMOID_SHA $RUST_VERSION $TARGET private-runtime-v1"
@@ -131,7 +140,11 @@ keep_rust_licenses() {
   cp "$doc/COPYRIGHT-library.html" "$DEST/rust/"
 }
 
-if [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
+if [ "$CLI" = true ] && [ -r "$DEST/VERSION" ] &&
+   [ "$(cat "$DEST/VERSION")" = "$ID" ] && [ -x "$DEST/bin/emet" ] && [ -x "$DEST/bin/peg-hs" ]; then
+  exit 0
+fi
+if [ "$CLI" = false ] && [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
    [ -s "$DEST/include/emet.h" ] &&
    { [ -s "$DEST/lib/libemet.a" ] || [ -s "$DEST/lib/libemet.dll.a" ]; } &&
    [ -s "$DEST/LICENSE" ] && [ -s "$DEST/Unicode-LICENSE.txt" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
@@ -220,6 +233,30 @@ replace-with = "golem-vendored"
 [source.golem-vendored]
 directory = "../vendor"
 EOF_CONFIG
+
+if [ "$CLI" = true ]; then
+  # As cabal does with a dependency, only a build that fails shows its
+  # output: the warnings of peg-hs are not those of Golem.
+  EMET_PEG_HS_CLI_ONLY=1 sh "$SRC/scripts/setup-peg-hs.sh" "$TMP/peg-hs" >"$TMP/peg-hs.log" 2>&1 || {
+    cat "$TMP/peg-hs.log" >&2
+    echo "fetch-emet: peg-hs did not build" >&2
+    exit 1
+  }
+  (
+    cd "$SRC"
+    cargo +"$RUST_VERSION" build --offline --locked --release --target-dir "$TMP/rust" \
+      --target "$TARGET" --bin emet
+  )
+  mkdir -p "$TMP/package/bin"
+  cp "$TMP/peg-hs/bin/peg-hs" "$TMP/package/bin/peg-hs"
+  bin=emet
+  case "$TARGET" in *-windows-*) bin=emet.exe ;; esac
+  cp "$TMP/rust/$TARGET/release/$bin" "$TMP/package/bin/emet"
+  printf '%s\n' "$ID" >"$TMP/package/VERSION"
+  rm -rf "${DEST:?}"
+  mv "$TMP/package" "$DEST"
+  exit 0
+fi
 
 (
   cd "$SRC"

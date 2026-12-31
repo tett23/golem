@@ -1,0 +1,72 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop::Exhaustive
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/chemistry/functions/art.emet"
+
+chemistryArtTests :: TestTree
+chemistryArtTests =
+  describe "samples/chemistry/art" [
+    describe "the shapes" [
+      same "a circle is closed" True (closed (disc (:ink) 10 20 5)),
+      same "a circle keeps to its radius" [] (List.select (offCircle 10 20 5) (pointsOf (disc (:ink) 10 20 5))),
+      same "a circle is around its centre" (10 / 1, 20 / 1) (middleOf (disc (:ink) 10 20 5)),
+      same "a speck is closed" True (closed (speck (:ink) 3 4 0.5)),
+      same "a speck is around its centre" (3 / 1, 4 / 1) (middleOf (speck (:ink) 3 4 0.5)),
+      same "a speck has four corners at the distance r" [0.25, 0.25, 0.25, 0.25] (List.map (distance2 (3, 4)) (pointsOf (speck (:ink) 3 4 0.5))),
+      same "filled has no line" (Just (:ink), Nothing) (fillOf (filled (:ink) []), strokeOf (filled (:ink) [])),
+      same "line has no fill" (Nothing, Just (Stroke (:ink) 0.4)) (fillOf (line (:ink) 0.4 []), strokeOf (line (:ink) 0.4 []))
+    ],
+    describe "opener" [
+      exhaustiveDepth 1 "as many whole waves as the number of the chapter" [[0, 1, 21]] wavesFit,
+      exhaustiveDepth 1 "the second wave mirrors the first" [[1, 21]] mirrored,
+      noItem "every outline is closed" opened (later opener 7),
+      fitsFrame (later opener 21)
+    ]
+  ]
+
+offCircle :: Rat -> Rat -> Rat -> (Rat, Rat) -> Bool
+offCircle x y r p = not (near (square r / 500) (square r) (distance2 (x, y) p))
+
+opened :: DrawingItem -> Bool
+opened item = not (closed item)
+
+-- The paths of the two waves have a point for each degree.
+waves :: Int -> List (List Rat)
+waves n = List.map radii (List.select isWave (itemsOf (opener n)))
+
+isWave :: DrawingItem -> Bool
+isWave item = List.length (segmentsOf item) > 100
+
+radii :: DrawingItem -> List Rat
+radii item = List.map (distance2 (85, 85)) (pointsOf item)
+
+-- A crest is a run of points beyond a half of the height 15 over the radius 58.
+crests :: List Rat -> Int
+crests ds = count beyond (List.map (List.take 1) (List.groupBy sameSide ds))
+
+high :: Rat -> Bool
+high d = d > square 65.5
+
+sameSide :: Rat -> Rat -> Bool
+sameSide a b = high a == high b
+
+beyond :: List Rat -> Bool
+beyond ds = List.any high ds
+
+wavesFit :: Int -> <Fail, Rand, Trace> Unit
+wavesFit n = shouldBe (List.map crests (waves n)) [n, n]
+
+mirrored :: Int -> <Fail, Rand, Trace> Unit
+mirrored n = case waves n of {
+  [a, b] -> shouldBe (List.select differs (List.zip a b)) []
+  _ -> assertFailure "there are not two waves"
+}
+
+-- The squares a and b of 58 + h and 58 - h have a - b = 232 * h and
+-- a + b = 2 * 58^2 + 2 * h^2.
+differs :: (Rat, Rat) -> Bool
+differs (a, b) = not (near 0.5 (a + b) (2 * square 58 + 2 * square ((a - b) / 232)))

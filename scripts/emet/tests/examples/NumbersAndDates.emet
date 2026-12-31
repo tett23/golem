@@ -1,0 +1,105 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../examples/driver/emet-samples/fn/dates.emet"
+import "../../../../examples/driver/emet-samples/fn/numbers.emet"
+
+numbersTests :: TestTree
+numbersTests =
+  describe "emet-samples/fn/numbers" [
+    describe "taxIncluded" [
+      same "10 percent" 2178 (taxIncluded 1980 10),
+      same "rounded down" 108 (taxIncluded 99 10)
+    ],
+    describe "yen" [
+      reads "0" "0円" (yen 0),
+      reads "three digits" "999円" (yen 999),
+      reads "zeros after a comma" "1,000円" (yen 1000),
+      reads "10 after a comma" "1,010円" (yen 1010),
+      reads "100 after a comma" "1,100円" (yen 1100),
+      reads "two commas" "1,234,567円" (yen 1234567)
+    ],
+    describe "kansuji" [
+      reads "with the units of place" "千二百三十四" (kansuji 1234 False),
+      reads "digit by digit" "二〇二六" (kansuji 2026 True)
+    ],
+    describe "kanji" [
+      same "0" "〇" (kanji 0),
+      same "10 has no 一" "十" (kanji 10),
+      same "11" "十一" (kanji 11),
+      same "20" "二十" (kanji 20),
+      same "a digit of 0 is left out" "百一" (kanji 101),
+      same "1000" "千" (kanji 1000),
+      same "9999" "九千九百九十九" (kanji 9999),
+      same "10000 has 一" "一万" (kanji 10000),
+      same "a group of 0 is left out" "一億" (kanji 100000000),
+      same "京, the largest unit" "九千京" (kanji 90000000000000000000)
+    ],
+    describe "circled" [
+      reads "1" "①" (circled 1),
+      reads "3" "③" (circled 3),
+      reads "20, the last one" "⑳" (circled 20),
+      reads "21" "(21)" (circled 21)
+    ],
+    describe "autoTcy" [
+      same "one digit" (inline::tcy "1") (autoTcy 1),
+      same "two digits" (inline::tcy "99") (autoTcy 99),
+      reads "three digits are kansuji" "百" (autoTcy 100),
+      reads "four digits" "二千二十六" (autoTcy 2026)
+    ],
+    describe "unit" [
+      same "a whole number" [Text "10", Aki (Zw 0.25), Text "mm"] (unit 10 "mm"),
+      same "a decimal" [Text "2.5", Aki (Zw 0.25), Text "kg"] (unit 2.5 "kg")
+    ],
+    describe "pageRange" [
+      same "more than one page" "pp. 12–15" (pageRange 12 15),
+      same "one page" "p. 12" (pageRange 12 12)
+    ]
+  ]
+
+datesTests :: TestTree
+datesTests =
+  describe "emet-samples/fn/dates" [
+    describe "wareki" [
+      reads "a year" "令和八年" (wareki 2026 0 0),
+      reads "a date" "昭和六十四年一月七日" (wareki 1989 1 7),
+      reads "the first day of 平成" "平成元年一月八日" (wareki 1989 1 8),
+      reads "the last day of 平成" "平成三十一年四月三十日" (wareki 2019 4 30),
+      reads "the first day of 令和" "令和元年五月一日" (wareki 2019 5 1),
+      reads "a year alone is in the new era" "令和元年" (wareki 2019 0 0),
+      reads "the first day of 昭和" "昭和元年十二月二十五日" (wareki 1926 12 25),
+      reads "the last day of 大正" "大正十五年十二月二十四日" (wareki 1926 12 24),
+      reads "the first day of 大正" "大正元年七月三十日" (wareki 1912 7 30),
+      reads "the last day of 明治" "明治四十五年七月二十九日" (wareki 1912 7 29),
+      reads "a year and a month" "令和元年五月" (wareki 2019 5 0),
+      reads "the month before the change of the era" "平成三十一年四月" (wareki 2019 4 0),
+      reads "a year before 明治" "1867年" (wareki 1867 0 0)
+    ],
+    describe "jdate" [
+      same "a date" "2026年11月6日" (jdate "2026-11-06"),
+      same "February 29 of a leap year" "2024年2月29日" (jdate "2024-02-29"),
+      same "the last day of each month" lastDays (List.map jdate ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30", "2026-05-31", "2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30", "2026-12-31"]),
+      same "the day after it" noDays (List.map jdate noDays),
+      stays "February 29 of a year of a century" "1900-02-29",
+      same "February 29 of a year of 400" "2000年2月29日" (jdate "2000-02-29"),
+      stays "month 13" "2026-13-01",
+      stays "month 0" "2026-00-01",
+      stays "day 0" "2026-01-00",
+      stays "a month and a day of one digit" "2026-1-6",
+      stays "a year of two digits" "26-01-06",
+      stays "no day" "2026-11",
+      stays "a word" "近日刊行",
+      stays "nothing" ""
+    ]
+  ]
+
+lastDays :: List String
+lastDays = ["2026年1月31日", "2026年2月28日", "2026年3月31日", "2026年4月30日", "2026年5月31日", "2026年6月30日", "2026年7月31日", "2026年8月31日", "2026年9月30日", "2026年10月31日", "2026年11月30日", "2026年12月31日"]
+
+noDays :: List String
+noDays = ["2026-01-32", "2026-02-29", "2026-03-32", "2026-04-31", "2026-05-32", "2026-06-31", "2026-07-32", "2026-08-32", "2026-09-31", "2026-10-32", "2026-11-31", "2026-12-32"]
+
+stays :: String -> String -> TestTree
+stays name s = same name s (jdate s)
+
+reads :: String -> String -> Inlines -> TestTree
+reads name expected xs = same name [Text expected] xs

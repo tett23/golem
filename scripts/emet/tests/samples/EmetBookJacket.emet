@@ -1,0 +1,89 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/emet-book/cover/jacket/functions/art.emet"
+
+emetBookJacketTests :: TestTree
+emetBookJacketTests =
+  describe "samples/emet-book/cover/jacket/art" [
+    noItem "nothing on the flaps and the spine" offCovers spreadOf,
+    drawn "marks on both covers" (True, True) onBoth spreadOf,
+    fitsFrame spreadOf,
+    noItem "under the title there are only crosses beside the λ" titleMark spreadOf,
+    noItem "around the text of the back cover there are only crosses" blurbMark spreadOf,
+    noItem "the bright marks are on the front cover" brightElsewhere spreadOf,
+    noItem "every mark within 30 pt of a stroke of the λ is bright" dullInLambda spreadOf,
+    noItem "every filled outline is closed" openFill spreadOf
+  ]
+
+marksIn :: Rat -> Rat -> DrawingItem -> Bool
+marksIn left right item = List.all (inBox left 0 right 600) (pointsOf item)
+
+offCovers :: DrawingItem -> Bool
+offCovers item = not (marksIn 226.8 742.7 item || marksIn 780.9 1296.8 item)
+
+offFront :: DrawingItem -> Bool
+offFront item = not (marksIn 780.9 1296.8 item)
+
+-- The marks are in cells of 22, and the text is from 360 (back) and 380 (front).
+centreOf :: DrawingItem -> (Rat, Rat)
+centreOf item = cellCentre (middleOf item)
+
+cellCentre :: (Rat, Rat) -> (Rat, Rat)
+cellCentre (x, y) = (Ratio.floor (x / 22) * 22 + 11 / 1, Ratio.floor (y / 22) * 22 + 11 / 1)
+
+isLow :: DrawingItem -> Bool
+isLow item = Tuple.snd (centreOf item) >= 371
+
+besideLambda :: DrawingItem -> Bool
+besideLambda item = Tuple.snd (centreOf item) >= 391 && not (offFront item) && not (isBright item)
+
+isBright :: DrawingItem -> Bool
+isBright item = List.any brightInk (inkOf item)
+
+brightInk :: Symbol -> Bool
+brightInk swatch = List.elem swatch [:teal, :sky, :paper]
+
+notCross :: DrawingItem -> Bool
+notCross item = inkOf item /= [:grid] || List.length (segmentsOf item) /= 4 || spanX item > 4
+
+spanX :: DrawingItem -> Rat
+spanX item = 2 * (Maybe.fromMaybe zero (List.maximum (List.map Tuple.fst (pointsOf item))) - Tuple.fst (middleOf item))
+
+dullInLambda :: DrawingItem -> Bool
+dullInLambda item = not (isBright item) && toLambda (centreOf item) <= square 30
+
+toLambda :: (Rat, Rat) -> Rat
+toLambda p = smaller (toStroke p (894, 70) (1184, 400)) (toStroke p (1044, 220) (904, 400))
+
+smaller :: Rat -> Rat -> Rat
+smaller a b = a < b ? a : b
+
+-- The square of the distance from a point to a stroke.
+toStroke :: (Rat, Rat) -> (Rat, Rat) -> (Rat, Rat) -> Rat
+toStroke (x, y) (ax, ay) (bx, by) = distance2 (x, y) (along (ax, ay) (bx, by) (clamped (((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / distance2 (ax, ay) (bx, by))))
+
+along :: (Rat, Rat) -> (Rat, Rat) -> Rat -> (Rat, Rat)
+along (ax, ay) (bx, by) t = (ax + t * (bx - ax), ay + t * (by - ay))
+
+clamped :: Rat -> Rat
+clamped t = t < 0 ? 0 / 1 : (t > 1 ? 1 / 1 : t)
+
+
+spreadOf :: Unit -> Drawing
+spreadOf () = spread
+
+onBoth :: Drawing -> (Bool, Bool)
+onBoth d = (List.any (marksIn 226.8 742.7) (itemsOf d), List.any (marksIn 780.9 1296.8) (itemsOf d))
+
+titleMark :: DrawingItem -> Bool
+titleMark item = besideLambda item && notCross item
+
+blurbMark :: DrawingItem -> Bool
+blurbMark item = marksIn 226.8 742.7 item && isLow item && notCross item
+
+brightElsewhere :: DrawingItem -> Bool
+brightElsewhere item = isBright item && offFront item

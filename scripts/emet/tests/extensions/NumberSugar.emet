@@ -1,0 +1,65 @@
+import std::Test::Spec
+import golem_host
+import "../Same.emet"
+import "../Bare.emet"
+import "../Walked.emet"
+import "../../../../extensions/number-sugar.emet"
+
+numberSugarTests :: TestTree
+numberSugarTests =
+  describe "extensions/number-sugar" [
+    describe "the calls of number-text" [
+      calls "a number" "令和##6##年" [Text "令和", HostCall 0, Text "年"] ["number-text\tW:6"],
+      calls "a style" "##12:kanji-digits##" [HostCall 0] ["number-text\tW:12\tK:style=kanji-digits"],
+      calls "0" "##0##" [HostCall 0] ["number-text\tW:0"],
+      calls "a decimal" "##0.50##" [HostCall 0] ["number-text\tW:0.50"],
+      calls "two numbers in the order of the text" "##6##年##10##月" [HostCall 0, Text "年", HostCall 0, Text "月"] ["number-text\tW:6", "number-text\tW:10"],
+      calls "a number sign before it" "###6##" [Text "#", HostCall 0] ["number-text\tW:6"]
+    ],
+    describe "a warning and the text as it is" [
+      warns "a leading zero" "##06##",
+      warns "no digit after the point" "##1.##",
+      warns "two points" "##1.2.3##",
+      warns "a letter in the number" "##1a##",
+      warns "an empty style" "##1:##",
+      warns "a style that starts with a digit" "##1:2x##",
+      warns "a style with a capital letter" "##1:Kanji##",
+      warns "no end" "##12"
+    ],
+    describe "what stays without a warning" [
+      stays "no digit after the signs" "##a##",
+      stays "a sign alone" "a#1#",
+      stays "nothing" ""
+    ],
+    same "the places in the manuscript"
+      ([BlockInherit (Paragraph Nothing [t]) (Paragraph Nothing [InlineAt (InlineSpan t 0 1) (Text "a"), HostCall 0, InlineAt (InlineSpan t 6 7) (Text "b")])], ["number-text\tW:6"])
+      (called [Paragraph Nothing [t]]),
+    same "every place that the specification names" (rewritten [HostCall 0]) (bareBlocks (first (called (rewritten [Text "##6##"])))),
+    same "the places that stay" (leftAlone "##6##", []) (called (leftAlone "##6##"))
+  ]
+  where {
+    t = Text "a##6##b"
+    first (bs, _) = bs
+  }
+
+calls :: String -> String -> Inlines -> List String -> TestTree
+calls name s expected cs = same name ([Paragraph Nothing expected], cs) (bare (called [Paragraph Nothing [Text s]]))
+
+warns :: String -> String -> TestTree
+warns name s = calls name s [HostDiag "G02350" (InlineSpan (Text s) 0 (String.length s)) s] []
+
+stays :: String -> String -> TestTree
+stays name s = same name ([Paragraph Nothing [Text s]], []) (called [Paragraph Nothing [Text s]])
+
+bare :: (Blocks, List String) -> (Blocks, List String)
+bare (bs, cs) = (bareBlocks bs, cs)
+
+-- The blocks after the filter, and the commands that it called.
+called :: Blocks -> (Blocks, List String)
+called bs = handle numberSugar bs with {
+  return ys -> (ys, [])
+  GolemCommand.call _ s -> noted s (resume 0)
+}
+
+noted :: String -> (Blocks, List String) -> (Blocks, List String)
+noted c (bs, cs) = (bs, c : cs)

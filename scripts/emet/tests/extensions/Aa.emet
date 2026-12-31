@@ -1,0 +1,26 @@
+import std::Test::Spec
+import "../Same.emet"
+import "../../../../extensions/aa.emet"
+
+aaTests :: TestTree
+aaTests =
+  describe "extensions/aa" [
+    same "a paragraph is a line" (art ["／＼", "｜｜"]) (plainAa [Paragraph Nothing [Text "／＼"], Paragraph Nothing [Text "｜｜"]]),
+    same "a line break parts the lines" (art ["a", "", "b"]) (plainAa [Paragraph Nothing [Text "a", LineBreak, LineBreak, Text "b"]]),
+    same "the inlines of a line are joined" (art ["ab"]) (plainAa [Paragraph Nothing [Text "a", CharStyle (:bold) [Text "b"]]]),
+    same "a code block keeps its lines, also the empty ones" (art ["  a", "", "b"]) (plainAa [CodeBlock (code ["  a", "", "b"])]),
+    same "another block has no line" (art []) (plainAa [Separator (:line)]),
+    same "a font, a reading and a scale" [TextArtBlock ["a"] (Just (:mono)) (Just "猫") 0.25] (aa "mono" "猫" 0.25 [Paragraph Nothing [Text "a"]])
+  ]
+
+plainAa :: Blocks -> Blocks
+plainAa body = aa "" "" 0.5 body
+
+art :: List String -> Blocks
+art ls = [TextArtBlock ls Nothing Nothing 0.5]
+
+code :: List String -> Code
+code ls = Code Nothing Nothing Nothing Nothing False (List.map line ls) False
+
+line :: String -> CodeLine
+line s = CodeLine s Nothing Nothing False []
