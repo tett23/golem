@@ -2,7 +2,7 @@
 {-# LANGUAGE TupleSections #-}
 
 {- | Embedded tett23/emet runtime and Golem prelude wrapper (root ADR 0659).
-Provides 'loadEntry', 'callEntry', 'appendPrelude', 'relocateDiagnostic',
+Provides 'loadEntry', 'callEntryWithConfig', 'appendPrelude', 'relocateDiagnostic',
 and 'closeEntry' over the pinned @libemet.a@ C ABI.
 -}
 module Golem.Emet.Embed
@@ -57,7 +57,6 @@ module Golem.Emet.Embed
     ideInlayHints,
     resolveExportKind,
     resolveCallArgs,
-    callEntry,
     callEntryWithConfig,
     callEntryWithWarnings,
     callEntryCollecting,
@@ -886,11 +885,6 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
 
     part name = maybe (TyOther "unknown") parseTypeStruct . lookupField name
 
--- | Call an exported function in the loaded entry module.
-callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
-callEntry entry fnName args =
-  fmap fst <$> callEntryWithConfig entry defaultEmbedCallConfig fnName args
-
 -- | Call an exported function in the loaded entry module with an explicit 'EmbedCallConfig'.
 callEntryWithConfig :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
 callEntryWithConfig entry cfg fnName args =
@@ -914,7 +908,7 @@ the user as 'ValData', for the expressions of .gm (root ADR 0583).
 callEntryData :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
 callEntryData entry cfg fnName args = fst <$> callEntryCollectingUsing (termToEmbedDataWith True) entry cfg fnName args
 
-{- | Like 'callEntry', but gives every value that a session can show (root ADR
+{- | Like 'callEntryWithConfig', but gives every value that a session can show (root ADR
 0348): the values of the data types of the user as 'ValCon', and the functions
 as 'ValFunction'.
 -}

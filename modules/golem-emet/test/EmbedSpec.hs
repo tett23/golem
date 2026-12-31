@@ -28,6 +28,10 @@ import System.IO.Unsafe (unsafePerformIO)
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | The value of a call, without its steps.
+callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
+callEntry entry name args = fmap fst <$> callEntryWithConfig entry defaultEmbedCallConfig name args
+
 withEntry :: FilePath -> Map.Map FilePath Text -> (EmbedEntry -> IO a) -> IO a
 withEntry entryPath files action = do
   res <- loadEntry entryPath files

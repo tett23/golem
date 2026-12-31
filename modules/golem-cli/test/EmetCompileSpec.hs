@@ -8,7 +8,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR qualified as D
-import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntry, closeEntry, loadEntry)
+import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntryWithConfig, closeEntry, defaultEmbedCallConfig, loadEntry)
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Plugin (callCommand, loadPlugin, pluginCommands)
@@ -77,7 +77,7 @@ emetCompileTests =
             bracket (pure entry) closeEntry $ \e -> do
               let callSp = mkSpan (FileId 3) 12 34
               forM_ ["", "hello", "本文"] $ \arg -> do
-                evalRes <- callEntry e "prefix" [ArgString arg]
+                evalRes <- fmap fst <$> callEntryWithConfig e defaultEmbedCallConfig "prefix" [ArgString arg]
                 evalInls <- case evalRes of
                   Right (ValInlines ins) -> pure ins
                   other -> assertFailure ("unexpected eval result: " <> show other)
