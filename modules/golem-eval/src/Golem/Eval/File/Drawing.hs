@@ -78,7 +78,7 @@ resolveDrawing style sp declared = do
     -- the formulas of the labels, read as [math: …] is (root ADR 0808)
     read' = MS.parseMathWithDiags macros
     formulaErrors drawing =
-      [ found {diagSpan = sp, diagMessage = diagMessage found <> "（図版のラベル「" <> source <> "」）"}
+      [ found {diagSpan = sp, diagRelated = [], diagMessage = diagMessage found <> "（図版のラベル「" <> source <> "」）"}
       | (_, parts) <- D.drawingLabels drawing,
         D.LabelMath source () <- parts,
         found <- map (MS.mathDiagnostic sp) (snd (read' source))

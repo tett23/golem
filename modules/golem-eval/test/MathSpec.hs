@@ -2,7 +2,7 @@ module MathSpec (tests) where
 
 import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS
-import Data.List (permutations)
+import Data.List (permutations, subsequences, zip4)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -171,7 +171,7 @@ tests =
         forM_ [v | n <- [1 .. 5], v <- replicateM n "a()[]|\\ ", oneSided v, last v /= '\\'] $ \v ->
           assertBool (show v) (not (null (fst (evalBoth ("[math: " <> T.pack v <> "]\n"))))),
       testCase "root ADR 0703 I3: consume evaluated math without the macro environment" $ do
-        let src = "[math: \\newcommand{\\RR}{\\mathbb{R}} \\RR]\n\n@math\n```math\n\\begin{align} \\RR &= x \\end{align}\n```\n"
+        let src = "[math: \\newcommand{\\RR}{\\mathbb{R}} \\RR]\n\n@math\n```math\n\\newcommand{\\RR}{\\mathbb{R}}\n\\begin{align} \\RR &= x \\end{align}\n```\n"
             res = evalWith (FileId 1) src
         erDiagnostics res @?= []
         let doc = erDocument res
@@ -211,23 +211,88 @@ tests =
             res = evalWith (FileId 1) whole
             at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 whole)))
         [(diagCode d, at (diagSpan d)) | d <- erDiagnostics res] @?= [(DiagnosticCode "G02826", "+"), (DiagnosticCode "G02826", "x")]
-        fst (evalBoth "[math: \\newcommand{\\ce}[1]{\\mathrm{#1}} \\ce{H_x}] と [math: \\ce{H_x}]\n") @?= [],
-      testCase "root ADR 0703 I4: discard macros from a failed formula" $ do
+        fst (evalBoth "[math: \\newcommand{\\ce}[1]{\\mathrm{#1}} \\ce{H_x}]\n") @?= []
+        -- the definition is for its own formula (root ADR 0884)
+        fst (evalBoth "[math: \\newcommand{\\ce}[1]{\\mathrm{#1}} \\ce{H_x}] と [math: \\ce{H_x}]\n") @?= ["G02826"],
+      testCase "root ADR 0884 I2: neither a formula that is read nor one that fails gives its macros to another" $ do
         let src = "[math: \\newcommand{\\ok}{x} \\ok] と [math: \\newcommand{\\bad}{y} \\unknowncmd] と [math: \\ok + \\bad]\n"
             res1 = evalWith (FileId 1) src
             codes = map diagCode (erDiagnostics res1)
-        codes @?= [DiagnosticCode "G02802", DiagnosticCode "G02802"]
+        codes @?= replicate 3 (DiagnosticCode "G02802")
         case map blockBody (docBlocks (erDocument res1)) of
           [Paragraph Nothing [MathInline {}, Text _ _, MathInline {}, Text _ _, MathInline _ _ thirdExpr]] ->
             thirdExpr
               @?= MathSeq
-                [ MathAtom "\119909",
+                [ MathOp "merror" [MathAtom "\\ok"],
                   MathOp "mo" [MathAtom "+"],
                   MathOp "merror" [MathAtom "\\bad"]
                 ]
           other -> assertFailure ("unexpected blocks: " <> show other)
         let res2 = evalWith (FileId 2) "[math: \\ok]\n"
         map diagCode (erDiagnostics res2) @?= [DiagnosticCode "G02802"],
+      testCase "root ADR 0884 I1, I2, I5: in every order each formula is what it is alone" $ do
+        let formulas =
+              [ "[math: x + 1]",
+                "[math: \\newcommand{\\a}{x}\\a]",
+                "[math: \\a + \\b]",
+                "[math: \\newcommand{\\a}{y}\\newcommand{\\pi}{z}\\a\\pi]",
+                "[math: \\pi {\\newcommand{\\b}{x}}]",
+                "@math\n```\n\\newcommand{\\b}{1}\n\\begin{align} \\b &= \\a \\end{align}\n```"
+              ]
+            book ctx = T.concat (map (<> "\n\n") ctx)
+            -- the body, and the code and the place in the formula of each diagnostic
+            outcome fs =
+              let src = book fs
+                  starts = scanl (+) 0 [BS.length (TE.encodeUtf8 f) + 2 | f <- fs]
+                  res = evalWith (FileId 1) src
+                  within from to d = let at = spanStart (diagSpan d) in at >= from && at < to
+               in [ (f, erased (blockBody b), [(diagCode d, spanStart (diagSpan d) - from, spanEnd (diagSpan d) - from, diagMessage d) | d <- erDiagnostics res, within from to d])
+                  | (f, b, from, to) <- zip4 fs (docBlocks (erDocument res)) starts (drop 1 starts)
+                  ]
+            alone = concatMap (outcome . pure) formulas
+        [length ds | (_, _, ds) <- alone] @?= [0, 0, 2, 0, 1, 1]
+        forM_ (permutations formulas) $ \fs ->
+          forM_ (zip fs (outcome fs)) $ \(f, here) -> [here] @?= [found | found@(g, _, _) <- alone, f == g]
+        -- and with formulas taken away
+        forM_ (filter (not . null) (subsequences formulas)) $ \fs ->
+          outcome fs @?= [found | found@(g, _, _) <- alone, g `elem` fs],
+      testCase "root ADR 0884 I2: a definition in a note, an argument, a heading, a quote, a list or a cell is not for the formula outside"
+        $ forM_
+          [ "本文[note: [math: DEF]]と [math: \\a]\n",
+            "[strong: [math: DEF]] と [math: \\a]\n",
+            "# [math: DEF]\n\n[math: \\a]\n",
+            "> [math: DEF]\n\n[math: \\a]\n",
+            "- [math: DEF]\n\n[math: \\a]\n",
+            "| [math: DEF] |\n| --- |\n| x |\n\n[math: \\a]\n",
+            "| [math: DEF] | [math: \\a] |\n| --- | --- |\n| x | y |\n",
+            "本文[note n]\n\n@note n\n[math: DEF]\n\n[math: \\a]\n",
+            "[math: \\a]\n\n@math\n```\nDEF\n```\n",
+            "[math: \\a] と [math: DEF]\n"
+          ]
+        $ \template -> do
+          let definition = "\\newcommand{\\a}{x}"
+              src = T.replace "DEF" (definition <> "\\a") template
+              at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 src)))
+          assertEqual
+            (T.unpack src)
+            [(DiagnosticCode "G02802", "\\a", [(definition, "この定義は、書いた式の中だけで適用されます")])]
+            [(diagCode d, T.strip (at (diagSpan d)), [(at sp, t) | (sp, t) <- diagRelated d]) | d <- erDiagnostics (evalWith (FileId 1) src)],
+      testCase "root ADR 0884 I3: the environment of a displayed formula is its name, after definitions too" $
+        forM_ [("\\newcommand{\\a}{x}\n", "align"), ("", "align"), ("", "gather*")] $ \(definitions, name) ->
+          case evalBoth ("@math\n```\n" <> definitions <> "\\begin{" <> name <> "}\nx\n\\end{" <> name <> "}\n```\n") of
+            ([], [MathBlock body]) -> mathBlockEnvironment body @?= name
+            other -> assertFailure (show other),
+      testCase "root ADR 0884: the related place is the first definition of the name in the file" $ do
+        let related src = [[spanStart sp | (sp, _) <- diagRelated d] | d <- erDiagnostics (evalWith (FileId 1) src)]
+        related "[math: \\newcommand{\\a}{x}\\a] [math: \\a] [math: \\newcommand{\\a}{y}\\a]\n" @?= [[7]]
+        related "[math: \\newcommand{\\a}{x}\\a] [math: \\b]\n" @?= [[]],
+      testCase "root ADR 0884 I4: a macro of [math.macros] with arguments is for every formula" $ do
+        let (ast, _, _) = parseAst (FileId 1) "[math: \\pair{a}{b}]\n\n[math: \\pair{a}{b}]\n"
+            res = evalFile baseCtx {ctxFile = FileId 1, ctxStyle = defaultStyle {stMathMacros = Map.singleton "pair" "\\langle #1,#2\\rangle"}} ast
+            trees = \case Paragraph Nothing [MathInline _ _ tree] -> [tree]; _ -> []
+            written = concatMap (trees . blockBody) (docBlocks (erDocument (evalWith (FileId 1) "[math: \\newcommand{\\pair}[2]{\\langle #1,#2\\rangle}\\pair{a}{b}]\n")))
+        erDiagnostics res @?= []
+        concatMap (trees . blockBody) (docBlocks (erDocument res)) @?= written <> written,
       testCase "root ADR 0639 I5, I6: command errors, style.toml [math.macros], and G02813/G02815/G02816/G02817" $ do
         let ctx = baseCtx {ctxFile = FileId 1, ctxStyle = defaultStyle {stMathMacros = Map.singleton "R" "\\mathbb{R}"}}
             (ast, _, _) = parseAst (FileId 1) "[math: \\R] と [math: \\foo] と [math: \\def] と [math: a \\\\ b] と [math: \\newcommand{}{x}] と [math: \\begin{align}a\\end{align}]\n"

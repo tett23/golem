@@ -14,8 +14,9 @@ module Golem.Math.Syntax
     parseMathWithDiags,
     mathDiagnostic,
     parseDisplayWithDiags,
-    newCommandsWithSpan,
-    validateNewCommands,
+    formulaDefinitions,
+    displayEnvironment,
+    unknownCommandMessage,
     parseStyleMacros,
     nodesToMathExpr,
     restyle,
@@ -31,7 +32,9 @@ import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.List (intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -102,6 +105,10 @@ data MathError
   | RowBreakOutside
   | MacroTooDeep
   | MacroDefinitionError !Text
+  | -- | G02829: the macro of a definition that is not at the start of the formula (root ADR 0884)
+    MisplacedDefinition !Text
+  | -- | G02830: a formula that has definitions and nothing else (root ADR 0884)
+    OnlyDefinitions
   | InlineAlignmentEnvironment !Text
   | BadDelimiter !Text
   | -- | G02818: a macro expanded to a display row/column/numbering/environment delimiter (root ADR 0702)
@@ -110,12 +117,12 @@ data MathError
     UnreadableFormula !Text !Place
   deriving stock (Eq, Ord, Show)
 
--- | A math diagnostic with a diagnostic code, UTF-8 byte span relative to the formula source, and optional macro definition span.
+-- | A math diagnostic with a diagnostic code, and the UTF-8 byte spans in the formula source of the error and of the definition of the macro, if one made it.
 data MathDiag = MathDiag
   { mdCode :: !Text,
     mdError :: !MathError,
     mdSpan :: !(Int, Int),
-    mdDefSpan :: !(Maybe SrcSpan)
+    mdDefSpan :: !(Maybe (Int, Int))
   }
   deriving stock (Eq, Show)
 
@@ -123,9 +130,11 @@ mathDiagCode :: MathError -> Text
 mathDiagCode = \case
   UnreadableFormula _ _ -> "G02826"
   MacroGeneratedDisplayStructure _ -> "G02818"
+  MisplacedDefinition _ -> "G02829"
+  OnlyDefinitions -> "G02830"
   _ -> ""
 
-mkMathDiag :: MathError -> (Int, Int) -> Maybe SrcSpan -> MathDiag
+mkMathDiag :: MathError -> (Int, Int) -> Maybe (Int, Int) -> MathDiag
 mkMathDiag e sp def = case e of
   -- it knows its place more closely than the formula or the cell
   UnreadableFormula _ (Place own ownDef) -> MathDiag (mathDiagCode e) e own ownDef
@@ -133,15 +142,14 @@ mkMathDiag e sp def = case e of
 
 -- | Convert a golem-math diagnostic to a Golem diagnostic with span and macro definition info (root ADR 0703).
 mathDiagnostic :: SrcSpan -> MathDiag -> Diagnostic
-mathDiagnostic baseSp (MathDiag _ errKind (s, e) defSpan) =
-  let fid = spanFile baseSp
-      dSp = mkSpan fid (spanStart baseSp + s) (spanStart baseSp + e)
-      (code, msg) = mathErrorCodeMsg errKind
-      rel = [(dsp, "マクロの定義位置") | Just dsp <- [defSpan]]
-   in (diagnostic code Error dSp msg) {diagRelated = rel}
+mathDiagnostic baseSp (MathDiag _ errKind sp defSpan) =
+  let (code, msg) = mathErrorCodeMsg errKind
+      rel = [(at dsp, "マクロの定義位置") | Just dsp <- [defSpan]]
+   in (diagnostic code Error (at sp) msg) {diagRelated = rel}
   where
+    at (s, e) = mkSpan (spanFile baseSp) (spanStart baseSp + s) (spanStart baseSp + e)
     mathErrorCodeMsg = \case
-      UnknownCommand cmd -> ("G02802", "未知の数式命令です: \\" <> cmd)
+      UnknownCommand cmd -> ("G02802", unknownCommandMessage cmd)
       Unsupported cmd -> ("G02803", "対象外の数式命令です: \\" <> cmd)
       MissingArgument ctxName -> ("G02804", "数式命令の引数が足りません: " <> ctxName)
       UnbalancedBraces -> ("G02805", "数式の波括弧が対応していません")
@@ -157,12 +165,18 @@ mathDiagnostic baseSp (MathDiag _ errKind (s, e) defSpan) =
       InlineAlignmentEnvironment name -> ("G02817", "インライン数式では揃え環境を使えません: " <> name)
       UnreadableFormula reason _ -> ("G02826", "化学式を読めません: " <> reason)
       MacroGeneratedDisplayStructure sym -> ("G02818", "マクロの展開結果がディスプレイ数式の行や列の構造を作っています: " <> sym)
+      MisplacedDefinition cmd -> ("G02829", "数式の中の定義は、式の先頭にだけ書けます: `" <> cmd <> "`")
+      OnlyDefinitions -> ("G02830", "この式には定義しかありません。定義はほかの式に適用されないので、使う式の先頭か `style.toml` の `[math.macros]` に書きます")
 
--- | A macro: its number of arguments, its body as written, and optional definition span.
+-- | The message of G02802 for a command, by which the evaluator finds the definitions of its name in the file (root ADR 0884).
+unknownCommandMessage :: Text -> Text
+unknownCommandMessage cmd = "未知の数式命令です: \\" <> cmd
+
+-- | A macro: its number of arguments, its body as written, and the UTF-8 byte span of its definition when the formula has it.
 data Macro = Macro
   { macroArity :: !Int,
     macroBody :: !Text,
-    macroDefSpan :: !(Maybe SrcSpan)
+    macroDefSpan :: !(Maybe (Int, Int))
   }
   deriving stock (Eq, Show)
 
@@ -226,17 +240,6 @@ tokenizeSpanned = go 0
          in SpannedTok (TChar c) off (off + cl) : go (off + cl) rest
     isLetter c = isAsciiLower c || isAsciiUpper c
 
--- | Extract @\\newcommand@, @\\renewcommand@, and @\\DeclareMathOperator@ with source spans.
-newCommandsWithSpan :: SrcSpan -> Text -> Map Text Macro
-newCommandsWithSpan baseSpan src = fst (validateNewCommands baseSpan src)
-
--- | Extract and validate manuscript macro definitions, returning G02815 errors on malformed definitions (root ADR 0639).
-validateNewCommands :: SrcSpan -> Text -> (Map Text Macro, [MathDiag])
-validateNewCommands baseSpan src =
-  let (ms, _, es) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-      fullSpan = (0, utf8Len src)
-   in (Map.map (\m -> m {macroDefSpan = Just baseSpan}) ms, [mkMathDiag e fullSpan Nothing | e <- es])
-
 -- | Validate @[math.macros]@ entries from @style.toml@, returning valid macros and @(name, reason)@ errors for G02816 (root ADR 0639).
 parseStyleMacros :: Map Text Text -> (Map Text Macro, [(Text, Text)])
 parseStyleMacros = Map.foldrWithKey step (Map.empty, [])
@@ -246,7 +249,11 @@ parseStyleMacros = Map.foldrWithKey step (Map.empty, [])
           (ms, (name, "マクロ名は空でない英字列にします") : errs)
       | not (bracesBalanced (tokenize body)) =
           (ms, (name, "マクロ本体の波括弧が対応していません") : errs)
-      | otherwise = (Map.insert name (Macro 0 body Nothing) ms, errs)
+      | 0 `elem` params = (ms, (name, "マクロ本体の引数は #1 から #9 で書きます") : errs)
+      -- the largest number in the body is the number of arguments (root ADR 0884)
+      | otherwise = (Map.insert name (Macro (maximum (0 : params)) body Nothing) ms, errs)
+      where
+        params = [n | TParam n <- tokenize body]
     bracesBalanced = go (0 :: Int)
       where
         go d [] = d == 0
@@ -254,51 +261,142 @@ parseStyleMacros = Map.foldrWithKey step (Map.empty, [])
         go d (TEnd : r) = d > 0 && go (d - 1) r
         go d (_ : r) = go d r
 
-newCommandsSpannedDiags :: [SpannedTok] -> (Map Text Macro, [SpannedTok], [MathError])
-newCommandsSpannedDiags = go Map.empty
+-- | A formula and the macros it defines, which are for this formula only (root ADR 0884).
+data Definitions = Definitions
+  { dsMacros :: !(Map Text Macro),
+    -- | the formula without the definitions
+    dsRest :: [SpannedTok],
+    dsDiags :: [MathDiag],
+    -- | the names of the definitions with an error, which are not also G02802
+    dsRejected :: !(Set Text)
+  }
+
+-- | One @\\newcommand@, @\\renewcommand@ or @\\DeclareMathOperator@ as written.
+data Definition = Definition
+  { dfCommand :: !SpannedTok,
+    dfName :: !(Maybe Text),
+    -- | the name, the number of arguments and how the body is written, or why it is G02815
+    dfMeaning :: Either Text (Text, Int, [SpannedTok] -> Text),
+    dfBody :: [SpannedTok],
+    dfSpan :: !(Int, Int)
+  }
+
+{- | Take the definitions out of a formula. Those before anything else define
+macros; each of the others is G02829, also in a group, in a cell, in the body
+of a macro, and in a formula in @\\text@.
+-}
+splitDefinitions :: Text -> Definitions
+splitDefinitions src = atStart Map.empty [] [] (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
   where
-    go ms = \case
-      t@(SpannedTok (TCs c) _ _) : rest
-        | c `elem` ["newcommand", "renewcommand"] ->
-            let (name, r1) = csArg (skipSpannedSp rest)
-                (n, r2) = countArg (skipSpannedSp r1)
-                (body, r3) = groupArg (skipSpannedSp r2)
-             in case name of
-                  Just nm
-                    | not (null body) || hasEmptyBraces (skipSpannedSp r2) ->
-                        let (ms', ts, es) = go (Map.insert nm (Macro n (untok (map stTok body)) Nothing) ms) r3
-                         in (ms', ts, es)
-                  _ ->
-                    let (ms', ts, es) = go ms r3
-                     in (ms', ts, MacroDefinitionError ("\\" <> c) : es)
-        | c == "DeclareMathOperator" ->
-            let (name, r1) = csArg (skipSpannedSp rest)
-                (body, r2) = groupArg (skipSpannedSp r1)
-             in case name of
-                  Just nm
-                    | not (null body) || hasEmptyBraces (skipSpannedSp r1) ->
-                        let (ms', ts, es) = go (Map.insert nm (Macro 0 ("\\operatorname{" <> untok (map stTok body) <> "}") Nothing) ms) r2
-                         in (ms', ts, es)
-                  _ ->
-                    let (ms', ts, es) = go ms r2
-                     in (ms', ts, MacroDefinitionError "\\DeclareMathOperator" : es)
-        | otherwise -> let (ms', ts, es) = go ms rest in (ms', t : ts, es)
-      t : rest -> let (ms', ts, es) = go ms rest in (ms', t : ts, es)
-      [] -> (ms, [], [])
-    hasEmptyBraces = \case
-      SpannedTok TBegin _ _ : SpannedTok TEnd _ _ : _ -> True
-      _ -> False
+    whole = (0, utf8Len src)
+    atStart ms errs rejected toks = case readDefinition (skipSpannedSp toks) of
+      Just (df, rest) ->
+        let (body, inner) = misplaced (dfBody df)
+            wrong why = atStart ms (errs <> [mkMathDiag (MacroDefinitionError why) whole Nothing] <> map outOfPlace inner) (df : inner <> rejected) rest
+         in case dfMeaning df of
+              Left why -> wrong why
+              Right (name, arity, bodyOf)
+                | Map.member name ms -> wrong ("`\\" <> name <> "` は、この式の中で定義済みです")
+                | otherwise -> atStart (Map.insert name (Macro arity (bodyOf body) (Just (dfSpan df))) ms) (errs <> map outOfPlace inner) (inner <> rejected) rest
+      Nothing ->
+        let (rest, found) = misplaced toks
+            diags = errs <> map outOfPlace found
+            only = [mkMathDiag OnlyDefinitions whole Nothing | not (Map.null ms), null diags, all ((== TSpace) . stTok) rest]
+         in Definitions ms rest (diags <> only) (Set.fromList (mapMaybe dfName (found <> rejected)))
+    outOfPlace df = mkMathDiag (MisplacedDefinition (written df)) (stStart (dfCommand df), stEnd (dfCommand df)) Nothing
+    written df = maybe (commandText (stTok (dfCommand df))) ("\\" <>) (dfName df)
+
+    -- the definitions in the tokens, with those in their bodies, and the other tokens
+    misplaced toks = case readDefinition toks of
+      Just (df, after) -> let (_, inner) = misplaced (dfBody df); (rest, found) = misplaced after in (rest, df : inner <> found)
+      Nothing -> case toks of
+        t : after -> let (rest, found) = misplaced after in (t : rest, found)
+        [] -> ([], [])
+
+-- | A command as it is written.
+commandText :: Tok -> Text
+commandText = T.strip . untok . pure
+
+-- | The definition that the tokens start with, and the tokens after it.
+readDefinition :: [SpannedTok] -> Maybe (Definition, [SpannedTok])
+readDefinition = \case
+  written@(SpannedTok (TCs c) _ _) : rest
+    | c `elem` ["newcommand", "renewcommand"] ->
+        let (name, r1) = csArg (skipSpannedSp rest)
+            (options, r2) = brackets (skipSpannedSp r1)
+         in Just (definition written name (arityOf options) (untok . map stTok) r2)
+    | c == "DeclareMathOperator" ->
+        let (name, r1) = csArg (skipSpannedSp rest)
+         in Just (definition written name (Right 0) (\body -> "\\operatorname{" <> untok (map stTok body) <> "}") (skipSpannedSp r1))
+  _ -> Nothing
+  where
+    definition written@(SpannedTok tok start end) name arity bodyOf toks =
+      let (body, rest) = groupArg toks
+          consumed = take (length toks - length rest) toks
+          bodyEnd = if null consumed then end else snd (spanOfToks consumed)
+       in ( Definition
+              { dfCommand = written,
+                dfName = name,
+                dfMeaning = case (name, arity, body) of
+                  (Just n, Left why, _) -> Left ("`\\" <> n <> "` " <> why)
+                  (Just n, Right count, Just _) -> Right (n, count, bodyOf)
+                  _ -> Left (commandText tok),
+                dfBody = fromMaybe [] body,
+                dfSpan = (start, bodyEnd)
+              },
+            rest
+          )
     csArg = \case
       SpannedTok (TCs n) _ _ : r -> (Just n, r)
       SpannedTok TBegin _ _ : SpannedTok (TCs n) _ _ : SpannedTok TEnd _ _ : r -> (Just n, r)
+      -- not a name: what is in its place is not the body, nor the formula
+      SpannedTok (TChar '*') _ _ : r -> (Nothing, snd (csArg (skipSpannedSp r)))
+      SpannedTok TBegin _ _ : r -> (Nothing, snd (balancedSpanned 0 r))
       r -> (Nothing, r)
-    countArg = \case
-      SpannedTok (TChar '[') _ _ : SpannedTok (TChar d) _ _ : SpannedTok (TChar ']') _ _ : r | isDigit d -> (fromEnum d - fromEnum '0', r)
-      r -> (0, r)
-    groupArg = \case
-      SpannedTok TBegin _ _ : r -> balancedSpanned 0 r
-      t : r -> ([t], r)
+    -- the brackets between the name and the body: the number of arguments, and the default value of the first
+    brackets = \case
+      SpannedTok (TChar '[') _ _ : r ->
+        let (inside, after) = bracket (0 :: Int) r
+            (more, rest) = brackets (skipSpannedSp after)
+         in (inside : more, rest)
+      r -> ([], r)
+    bracket depth = \case
+      SpannedTok (TChar ']') _ _ : r | depth == 0 -> ([], r)
+      r@(SpannedTok TEnd _ _ : _) | depth == 0 -> ([], r)
+      t : r ->
+        let depth' = case stTok t of TBegin -> depth + 1; TEnd -> depth - 1; _ -> depth
+            (inside, after) = bracket depth' r
+         in (stTok t : inside, after)
       [] -> ([], [])
+    arityOf = \case
+      [] -> Right 0
+      [[TChar d]] | isDigit d -> Right (fromEnum d - fromEnum '0')
+      [_] -> Left "の引数の数は [0] から [9] の形で書きます"
+      _ -> Left "の引数には既定値を書けません"
+    groupArg = \case
+      SpannedTok TBegin _ _ : r -> let (inside, after) = balancedSpanned 0 r in (Just inside, after)
+      -- the end of the group that has the definition is not its body
+      r@(SpannedTok TEnd _ _ : _) -> (Nothing, r)
+      t : r -> (Just [t], r)
+      [] -> (Nothing, [])
+
+-- | The macros that a formula defines, each with the UTF-8 byte span of its definition (root ADR 0884).
+formulaDefinitions :: Text -> Map Text (Int, Int)
+formulaDefinitions = Map.mapMaybe macroDefSpan . dsMacros . splitDefinitions
+
+-- | The name of the environment that a display formula is, after its definitions, and an empty name for a formula with none.
+displayEnvironment :: Text -> Text
+displayEnvironment src = case skipSpannedSp (dsRest (splitDefinitions src)) of
+  SpannedTok (TCs "begin") _ _ : rest -> fst (envNameSpanned rest)
+  _ -> ""
+
+-- | The errors of a formula, without G02802 of the names whose definition has an error.
+withDefinitionDiags :: Definitions -> [MathDiag] -> [MathDiag]
+withDefinitionDiags ds found = dsDiags ds <> filter (not . defined . mdError) found
+  where
+    defined = \case
+      UnknownCommand name -> Set.member name (dsRejected ds)
+      _ -> False
 
 skipSp :: [Tok] -> [Tok]
 skipSp = dropWhile (== TSpace)
@@ -445,7 +543,7 @@ expandTracked ms sts = let (ps, ds) = goTop (map placed sts) in (gatherFormulas 
                  in expandBody (depth + 1) (body <> rest')
       p : rest -> let (ps, es) = expandBody depth rest in (p : ps, es)
 
-    checkDisplayStructure :: Int -> Int -> Maybe SrcSpan -> [Tok] -> ([Text], [MathDiag])
+    checkDisplayStructure :: Int -> Int -> Maybe (Int, Int) -> [Tok] -> ([Text], [MathDiag])
     checkDisplayStructure callStart callEnd defSpan = goCheck (0 :: Int)
       where
         goCheck depth = \case
@@ -487,12 +585,12 @@ isOuterDisplayEnv name =
 -- | Read inline math returning diagnostics with source byte spans.
 parseMathWithDiags :: Map Text Macro -> Text -> ([Node], [MathDiag])
 parseMathWithDiags ms src =
-  let (local, sts, esCmd) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-      (expanded, es) = expand (Map.union local ms) sts
+  let defs = splitDefinitions src
+      (expanded, es) = expand (Map.union (dsMacros defs) ms) (dsRest defs)
       (nodes, rest, es') = parseList expanded
       extra = [UnbalancedBraces | not (null rest)]
       fullSpan = (0, utf8Len src)
-   in (nodes, [mkMathDiag e fullSpan Nothing | e <- esCmd <> es <> es' <> extra])
+   in (nodes, withDefinitionDiags defs [mkMathDiag e fullSpan Nothing | e <- es <> es' <> extra])
 
 -- | A display formula: its rows, each with its cells (split at @&@), tag and label.
 newtype Display = Display [DisplayRow]
@@ -516,11 +614,10 @@ with G02818 (root ADR 0702).
 -}
 parseDisplayWithDiags :: Map Text Macro -> Text -> (Display, [MathDiag])
 parseDisplayWithDiags ms src =
-  let (local, toks0, esCmd) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-      macros = Map.union local ms
+  let defs = splitDefinitions src
+      macros = Map.union (dsMacros defs) ms
       srcBytes = TE.encodeUtf8 src
-      cmdDiags = [mkMathDiag e (0, utf8Len src) Nothing | e <- esCmd]
-      (disp, bodyDiags) = case skipSpannedSp toks0 of
+      (disp, bodyDiags) = case skipSpannedSp (dsRest defs) of
         SpannedTok (TCs "begin") _ _ : rest
           | (name, rest') <- envNameSpanned rest,
             name == "prooftree" ->
@@ -561,7 +658,7 @@ parseDisplayWithDiags ms src =
           let trimmed = trimSpannedSp toks
               (row, ds) = parseDisplayRow srcBytes macros False False False trimmed
            in (Display [row], ds)
-   in (disp, cmdDiags <> bodyDiags)
+   in (disp, withDefinitionDiags defs bodyDiags)
   where
     alignEnvs = [("align", False), ("align*", True), ("gather", False), ("gather*", True), ("equation", False), ("equation*", True), ("multline", False), ("multline*", True)]
 

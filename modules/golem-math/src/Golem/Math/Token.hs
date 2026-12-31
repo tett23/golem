@@ -7,7 +7,6 @@ module Golem.Math.Token
 where
 
 import Data.Text (Text)
-import Golem.Syntax.Span (SrcSpan)
 
 data Tok
   = TCs !Text
@@ -24,11 +23,12 @@ data Tok
   deriving stock (Eq, Show)
 
 {- | Where a token was written: its UTF-8 byte span in the formula. A token that
-a macro made has the span of the call, and the definition of the macro.
+a macro made has the span of the call, and that of the definition of the macro
+when the formula has it.
 -}
 data Place = Place
   { placeSpan :: !(Int, Int),
-    placeDef :: !(Maybe SrcSpan)
+    placeDef :: !(Maybe (Int, Int))
   }
   deriving stock (Eq, Ord, Show)
 

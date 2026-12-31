@@ -1,6 +1,6 @@
 # ADR 0884: 数式の中の定義を、その式だけに適用する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

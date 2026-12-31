@@ -37,6 +37,34 @@ HTML と EPUB では、MathML という数式の形式で出ます。
 [math: \lbrack 0, 1)] は、1 を含みません。
 水は [math: \ce{H2O}] と書きます。
 
+例：式の先頭で命令を定義し、その式の中で使います。
+
+```golem
+[math: \newcommand{\len}[1]{\lvert #1 \rvert} \len{v + w} \le \len{v} + \len{w}] が成り立ちます。
+```
+
+組んだ結果：
+
+[math: \newcommand{\len}[1]{\lvert #1 \rvert} \len{v + w} \le \len{v} + \len{w}] が成り立ちます。
+
+[code: \\newcommand] の定義は、書いた式の中だけで使えます。
+式の先頭のほかには書けません。
+
+例：いくつもの式で使う命令を、[code: style.toml] に定義します。
+
+```toml
+[math.macros]
+R = "\\mathbb{R}"
+pair = "\\langle #1, #2 \\rangle"
+```
+
+```golem
+[math: \pair{a}{b}] と [math: \pair{b}{a}] は、[math: \R] の値です。
+```
+
+[code: #1] から [code: #9] は、命令の引数に置き換わります。
+この命令は、本の全体の数式と、図の中の数式で使えます。
+
 数式用のフォントは、次のように決めます。
 
 ```toml
@@ -73,6 +101,10 @@ PDF では、[code: style.toml] に数式用のフォントの設定が要りま
 本文から番号で指すときは、式の終わりに [code: \\label\{名前\}] を書き、[code: \[ref-number\]] で指します。
 番号の付く行が一つだけなら、[code: @math] の前の行に書いた [code: @label] の名前でも指せます。
 
+[code: \\newcommand] の定義は、[code: \\begin] よりも前の、式の先頭に書きます。
+定義は、その式のすべての行で使えますが、ほかの式では使えません。
+いくつもの式で使う命令の書き方は、[ref-title inline-math]にあります。
+
 TikZ の図では、コードブロックの初めの行に、図の内容を説明する [code: alt] を必ず書きます。
 [code: caption] を書くと、キャプションが付きます。
 
@@ -86,6 +118,10 @@ TikZ の図では、コードブロックの初めの行に、図の内容を説
 [fonts.math]
 latin = "fonts/STIX2Math.otf"
 ```
+
+例：式の先頭で命令を定義し、すべての行で使います。
+
+@listing examples/math-definition.gm lang=golem
 
 例：TikZ で図を描きます。
 

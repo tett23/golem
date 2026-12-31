@@ -1,0 +1,7 @@
+@math
+```
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\begin{align}
+\norm{x + y} &\le \norm{x} + \norm{y}
+\end{align}
+```

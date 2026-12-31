@@ -9,6 +9,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import DefinitionSpec qualified
 import Golem.Doc.IR (MathExpr (..))
 import Golem.Math.Layout
 import Golem.Math.MathML (Xml (..), mathExprToMathML)
@@ -231,7 +232,7 @@ chemicalFormulas =
         [code | (code, _, _) <- snd (readCe Map.empty "\\frac{\\ce}{2}")] @?= ["G02804"]
         [code | (code, _, _) <- snd (readCe Map.empty "\\ce{H")] @?= ["G02805"],
       testCase "a \\ce made by a macro is at the call, with the definition" $ do
-        let at = mkSpan (FileId 0) 3 9
+        let at = (3, 9)
             ms = Map.fromList [("bad", Macro 0 "\\ce{NO_x}" (Just at)), ("wrap", Macro 1 "\\ce{#1}" (Just at))]
             places src = [(slice src (mdSpan d), mdDefSpan d) | d <- snd (parseMathWithDiags ms src)]
             rowPlaces src = [(slice src (mdSpan d), mdDefSpan d) | d <- snd (parseDisplayWithDiags ms src)]
@@ -282,6 +283,7 @@ main =
     testGroup
       "golem-math"
       [ chemicalFormulas,
+        DefinitionSpec.tests,
         testCase "letters and operators" $
           fst (parseMath' Map.empty "a+b") @?= [NChar VNormal 'a' Ord, NChar VNormal '+' Bin, NChar VNormal 'b' Ord],
         testCase "scripts and primes" $
@@ -370,7 +372,7 @@ main =
               length (drCells sr) @?= 1
             _ -> assertFailure "expected 1 row",
         testCase "root ADR 0702 I3: diagnose macro-generated display structure" $ do
-          let defSpan = mkSpan (FileId 0) 0 15
+          let defSpan = (0, 15)
               macros =
                 Map.fromList
                   [ ("rowbrk", Macro 0 "a \\\\ b" (Just defSpan)),
