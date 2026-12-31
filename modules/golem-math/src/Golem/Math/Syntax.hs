@@ -266,8 +266,8 @@ data Definitions = Definitions
     -- | the formula without the definitions
     dsRest :: [SpannedTok],
     dsDiags :: [MathDiag],
-    -- | the names defined where a definition cannot be, which are not also G02802
-    dsMisplaced :: !(Set Text)
+    -- | the names of the definitions with an error, which are not also G02802
+    dsRejected :: !(Set Text)
   }
 
 -- | One @\\newcommand@, @\\renewcommand@ or @\\DeclareMathOperator@ as written.
@@ -285,23 +285,23 @@ macros; each of the others is G02829, also in a group, in a cell, in the body
 of a macro, and in a formula in @\\text@.
 -}
 splitDefinitions :: Text -> Definitions
-splitDefinitions src = atStart Map.empty [] (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
+splitDefinitions src = atStart Map.empty [] [] (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
   where
     whole = (0, utf8Len src)
-    atStart ms errs toks = case readDefinition (skipSpannedSp toks) of
+    atStart ms errs rejected toks = case readDefinition (skipSpannedSp toks) of
       Just (df, rest) ->
         let (body, inner) = misplaced (dfBody df)
-            wrong why = atStart ms (errs <> [mkMathDiag (MacroDefinitionError why) whole Nothing] <> map outOfPlace inner) rest
+            wrong why = atStart ms (errs <> [mkMathDiag (MacroDefinitionError why) whole Nothing] <> map outOfPlace inner) (df : inner <> rejected) rest
          in case dfMeaning df of
               Left why -> wrong why
               Right (name, arity, bodyOf)
                 | Map.member name ms -> wrong ("`\\" <> name <> "` は、この式の中で定義済みです")
-                | otherwise -> atStart (Map.insert name (Macro arity (bodyOf body) (Just (dfSpan df))) ms) (errs <> map outOfPlace inner) rest
+                | otherwise -> atStart (Map.insert name (Macro arity (bodyOf body) (Just (dfSpan df))) ms) (errs <> map outOfPlace inner) (inner <> rejected) rest
       Nothing ->
         let (rest, found) = misplaced toks
             diags = errs <> map outOfPlace found
             only = [mkMathDiag OnlyDefinitions whole Nothing | not (Map.null ms), null diags, all ((== TSpace) . stTok) rest]
-         in Definitions ms rest (diags <> only) (Set.fromList (mapMaybe dfName found))
+         in Definitions ms rest (diags <> only) (Set.fromList (mapMaybe dfName (found <> rejected)))
     outOfPlace df = mkMathDiag (MisplacedDefinition (written df)) (stStart (dfCommand df), stEnd (dfCommand df)) Nothing
     written df = maybe (commandText (stTok (dfCommand df))) ("\\" <>) (dfName df)
 
@@ -322,11 +322,11 @@ readDefinition = \case
   written@(SpannedTok (TCs c) _ _) : rest
     | c `elem` ["newcommand", "renewcommand"] ->
         let (name, r1) = csArg (skipSpannedSp rest)
-            (n, r2) = countArg (skipSpannedSp r1)
-         in Just (definition written name n (untok . map stTok) (skipSpannedSp r2))
+            (options, r2) = brackets (skipSpannedSp r1)
+         in Just (definition written name (arityOf options) (untok . map stTok) r2)
     | c == "DeclareMathOperator" ->
         let (name, r1) = csArg (skipSpannedSp rest)
-         in Just (definition written name 0 (\body -> "\\operatorname{" <> untok (map stTok body) <> "}") (skipSpannedSp r1))
+         in Just (definition written name (Right 0) (\body -> "\\operatorname{" <> untok (map stTok body) <> "}") (skipSpannedSp r1))
   _ -> Nothing
   where
     definition written@(SpannedTok tok start end) name arity bodyOf toks =
@@ -336,8 +336,9 @@ readDefinition = \case
        in ( Definition
               { dfCommand = written,
                 dfName = name,
-                dfMeaning = case (name, body) of
-                  (Just n, Just _) -> Right (n, arity, bodyOf)
+                dfMeaning = case (name, arity, body) of
+                  (Just n, Left why, _) -> Left ("`\\" <> n <> "` " <> why)
+                  (Just n, Right count, Just _) -> Right (n, count, bodyOf)
                   _ -> Left (commandText tok),
                 dfBody = fromMaybe [] body,
                 dfSpan = (start, bodyEnd)
@@ -351,9 +352,26 @@ readDefinition = \case
       SpannedTok (TChar '*') _ _ : r -> (Nothing, snd (csArg (skipSpannedSp r)))
       SpannedTok TBegin _ _ : r -> (Nothing, snd (balancedSpanned 0 r))
       r -> (Nothing, r)
-    countArg = \case
-      SpannedTok (TChar '[') _ _ : SpannedTok (TChar d) _ _ : SpannedTok (TChar ']') _ _ : r | isDigit d -> (fromEnum d - fromEnum '0', r)
-      r -> (0, r)
+    -- the brackets between the name and the body: the number of arguments, and the default value of the first
+    brackets = \case
+      SpannedTok (TChar '[') _ _ : r ->
+        let (inside, after) = bracket (0 :: Int) r
+            (more, rest) = brackets (skipSpannedSp after)
+         in (inside : more, rest)
+      r -> ([], r)
+    bracket depth = \case
+      SpannedTok (TChar ']') _ _ : r | depth == 0 -> ([], r)
+      r@(SpannedTok TEnd _ _ : _) | depth == 0 -> ([], r)
+      t : r ->
+        let depth' = case stTok t of TBegin -> depth + 1; TEnd -> depth - 1; _ -> depth
+            (inside, after) = bracket depth' r
+         in (stTok t : inside, after)
+      [] -> ([], [])
+    arityOf = \case
+      [] -> Right 0
+      [[TChar d]] | isDigit d -> Right (fromEnum d - fromEnum '0')
+      [_] -> Left "の引数の数は [0] から [9] の形で書きます"
+      _ -> Left "の引数には既定値を書けません"
     groupArg = \case
       SpannedTok TBegin _ _ : r -> let (inside, after) = balancedSpanned 0 r in (Just inside, after)
       -- the end of the group that has the definition is not its body
@@ -365,12 +383,12 @@ readDefinition = \case
 formulaDefinitions :: Text -> Map Text (Int, Int)
 formulaDefinitions = Map.mapMaybe macroDefSpan . dsMacros . splitDefinitions
 
--- | The errors of a formula, without G02802 of the names that a misplaced definition has.
+-- | The errors of a formula, without G02802 of the names whose definition has an error.
 withDefinitionDiags :: Definitions -> [MathDiag] -> [MathDiag]
 withDefinitionDiags ds found = dsDiags ds <> filter (not . defined . mdError) found
   where
     defined = \case
-      UnknownCommand name -> Set.member name (dsMisplaced ds)
+      UnknownCommand name -> Set.member name (dsRejected ds)
       _ -> False
 
 skipSp :: [Tok] -> [Tok]

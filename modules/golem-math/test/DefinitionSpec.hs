@@ -95,6 +95,17 @@ tests =
       testCase "root ADR 0884 I3: after a definition that is not one, the next is still at the start" $
         forM_ ["\\newcommand{}{x}", "\\newcommand{ab}{x}", "\\newcommand*{\\b}{x}"] $ \bad ->
           codesOf (bad <> "\\newcommand{\\a}{x}\\a") >>= assertEqual (T.unpack bad) ["G02815"],
+      testCase "a definition with a default value, or whose number of arguments is not one digit, is one G02815 with the reason" $ do
+        let reason why src = do
+              let expected = [("G02815", src, "原稿の数式マクロ定義が不正です: `\\a` " <> why)]
+              assertEqual (T.unpack src) expected (snd (inline Map.empty src))
+              assertEqual (T.unpack src) expected (snd (display Map.empty src))
+        forM_ ["\\newcommand{\\a}[1][x]{y}\\a", "\\renewcommand\\a [2] [{]}] {#1#2} \\a{b}", "\\newcommand{\\a}[1][]{y}"] $
+          reason "の引数には既定値を書けません"
+        forM_ ["\\newcommand{\\a}[12]{y}\\a", "\\newcommand{\\a}[x]{y}\\a", "\\newcommand{\\a}[]{y}"] $
+          reason "の引数の数は [0] から [9] の形で書きます"
+        codesOf "{\\newcommand{\\a}[1][x]{y}\\a}" >>= (@?= ["G02829"])
+        inline Map.empty "\\newcommand{\\a}{[}\\a" @?= inline Map.empty "[",
       testCase "root ADR 0884 I4: the definitions before \\begin are for every row" $
         display Map.empty "\\newcommand{\\a}[1]{x_{#1}}\n\\begin{align} \\a{1} &= 1 \\\\ \\a{2} &= 2 \\end{align}"
           @?= display Map.empty "\\begin{align} x_{1} &= 1 \\\\ x_{2} &= 2 \\end{align}",
