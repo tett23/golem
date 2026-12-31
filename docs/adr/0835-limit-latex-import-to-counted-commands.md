@@ -1,6 +1,6 @@
 # ADR 0835: LaTeX の本文から取り込む命令とマクロの範囲を、使われている数で決める
 
-Status: superseded [{"part":"名前で写す表","by":["docs/adr/0855-add-theorem-styles-on-latex-import.md"],"kind":"supplement"},{"part":"差し込むだけのマクロと値をためる定義の条件、展開しない定義","by":["docs/adr/0886-keep-latex-definitions-in-one-import.md"],"kind":"supplement"}]
+Status: superseded [{"part":"名前で写す表","by":["docs/adr/0855-add-theorem-styles-on-latex-import.md"],"kind":"supplement"},{"part":"差し込むだけのマクロと値をためる定義の条件、展開しない定義","by":["docs/adr/0886-keep-latex-definitions-in-one-import.md"],"kind":"supplement"},{"part":"信頼できない入力の表の、展開の回数の行","by":["docs/adr/0879-lower-the-expansion-count-limit-of-latex-import.md"]}]
 
 ## 文脈
 
