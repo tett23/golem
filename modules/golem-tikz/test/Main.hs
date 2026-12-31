@@ -1089,7 +1089,28 @@ scopedDefinitions =
         clips (loop (scope (circle <> "\\foreach \\y in {1,2} { " <> square <> "}"))) @?= Right [1, 1, 1, 1]
         clips ("\\clip (0,0) circle (3); " <> loop square) @?= Right [1, 1]
         -- the area of a graph has its own scope
-        codes (loop "\\begin{axis}[xmin=0, xmax=1, ymin=0, ymax=1] \\addplot {x}; \\end{axis} ") @?= []
+        codes (loop "\\begin{axis}[xmin=0, xmax=1, ymin=0, ymax=1] \\addplot {x}; \\end{axis} ") @?= [],
+      testCase "root ADR 0885 I2: an option of tikzset applies as one of a scope, from there to the end of its scope" $ do
+        let same got want = (got, compile got) @?= (got, compile want)
+            line = "\\draw (0,0) -- (1,2);"
+            scoped o body = "\\begin{scope}[" <> o <> "]" <> body <> "\\end{scope}"
+        sequence_
+          [ same (line <> "\\tikzset{" <> o <> "}" <> line <> "\\node {a};") (line <> scoped o (line <> "\\node {a};"))
+          | o <- ["line width=3pt", "red, dashed", "xshift=1cm, scale=2", "y=2cm", "font=\\small", "every node/.style=draw, thick", "e/.style={line width=2pt}, e", "every path/.style={dotted}"]
+          ]
+        widths "\\tikzset{edge/.style=thick} \\tikzset{edge} \\draw (0,0) -- (1,0);" @?= Right [0.8]
+        widths ("\\begin{scope} \\tikzset{line width=3pt} " <> line <> "\\end{scope} " <> line) @?= Right [3, 0.4]
+        widths ("\\foreach \\x in {1,2} { " <> line <> " \\tikzset{line width=3pt} " <> line <> " } " <> line) @?= Right [0.4, 3, 0.4, 3, 0.4]
+        -- the last one is the one, also after the options of the picture
+        widths ("\\begin{scope}[thin] \\tikzset{line width=3pt} \\tikzset{line width=2pt} " <> line <> "\\end{scope}") @?= Right [2]
+        codes ("\\foreach \\x in {1} { \\tikzset{thick} \\clip (0,0) circle (1); }" <> line) @?= ["G08823"],
+      testCase "root ADR 0885: an option of tikzset that does not apply is an error" $ do
+        codes "\\tikzset{badkey=1} \\draw (0,0) -- (1,0);" @?= ["G08812"]
+        codes "\\tikzset{line width=no}" @?= ["G08810"]
+        codes "\\tikzset{label=a}" @?= ["G08812"]
+        codes "\\tikzset{clip} \\draw (0,0) -- (1,0);" @?= ["G08812"]
+        -- the styles beside it are defined
+        codes "\\tikzset{edge/.style=thick, badkey} \\draw[edge] (0,0) -- (1,0);" @?= ["G08812"]
     ]
   where
     widths = either (Left . map tdCode) (\f -> Right [tpWidth p | PathItem p <- tfItems f]) . compile

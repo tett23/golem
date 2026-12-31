@@ -785,7 +785,7 @@ compileAs inline env mOpts bodyLines =
            in case bodyResult of
                 Left why -> Left [toDiag defaultSpan why]
                 Right body ->
-                  let (optErrs, st1) = case scopeIn env st0 optTxt of
+                  let (optErrs, st1) = case scopeIn env "scope " beside st0 optTxt of
                         Left why -> ([toDiag (maybe defaultSpan locSpan mOpts) why], st0)
                         Right s -> ([], s)
                       (runErrs, stFinal) = runRecover env (if isCd then Places (const defaultSpan) (const defaultSpan) else Places placeOf placeOf) st1 body
@@ -954,13 +954,16 @@ toFigureItems out clipSegs = \case
 
 -- ------------------------------------------------------------------ statements
 
--- | Enter a scope: its options folded into the context.
-scopeIn :: TikzEnv -> St -> Text -> Either Text St
-scopeIn env st o = do
+{- | Enter a scope: its options folded into the context. The options of
+@\\tikzset@ are those of a scope from there to the end of the one around it;
+the errors name which of the two it is.
+-}
+scopeIn :: TikzEnv -> Text -> [Text] -> St -> Text -> Either Text St
+scopeIn env what undrawn st o = do
   let ctx = stCtx st
   (kvs, styles) <- expandKVs (cStyles ctx) (parseKVs o)
   opts <- foldM (applyKV env) (opts0 env) kvs
-  traverse_ (undrawnKey "scope " beside . fst) kvs
+  traverse_ (undrawnKey what undrawn . fst) kvs
   traverse_ (logTransform st) kvs
   let m = mulM (cM ctx) (oM opts)
       ctx' = ctx {cM = m, cX = fromMaybe (cX ctx) (oX opts), cY = fromMaybe (cY ctx) (oY opts), cKVs = cKVs ctx <> filter (not . isTransformKey . fst) kvs, cStyles = styles}
@@ -992,7 +995,7 @@ runRecover env place st t0 = case T.stripStart t0 of
     | Just rest <- T.stripPrefix "\\begin{scope}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "scope" r1
-         in case scopeIn env st o of
+         in case scopeIn env "scope " beside st o of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (problem st why : e2, st2)
@@ -1022,11 +1025,15 @@ runRecover env place st t0 = case T.stripStart t0 of
         case braced (T.stripStart rest) of
           Left why -> ([toDiag sp why], st)
           Right (inside, r1) ->
-            case expandKVs (cStyles (stCtx st)) (filter (isDef . fst) (parseKVs inside)) of
+            case scopeIn env "\\tikzset " (beside <> ["clip"]) st inside of
               Left why ->
-                let (e2, st2) = runRecover env place st (dropSemicolon r1)
+                -- the styles that it defines do not have a second error where they are used
+                let defined = case expandKVs (cStyles (stCtx st)) (filter (isJust . definedStyle . fst) (parseKVs inside)) of
+                      Right (_, styles) -> define (T.length r1) inside st {stCtx = (stCtx st) {cStyles = styles}}
+                      Left _ -> st
+                    (e2, st2) = runRecover env place defined (dropSemicolon r1)
                  in (problem st why : e2, st2)
-              Right (_, styles) -> runRecover env place (define (T.length r1) inside st {stCtx = (stCtx st) {cStyles = styles}}) (dropSemicolon r1)
+              Right st1 -> runRecover env place (define (T.length r1) inside st1) (dropSemicolon r1)
     | Just rest <- T.stripPrefix "\\tikzstyle" t ->
         case braced (T.stripStart rest) of
           Left why -> ([toDiag sp why], st)
@@ -1115,7 +1122,6 @@ runRecover env place st t0 = case T.stripStart t0 of
       let (own, styled) = partition ((`T.isInfixOf` s) . fst) (reverse (stUnread drawn))
           new = nubBy (\a b -> fst a == fst b) [l | l <- styled, fst l `notElem` stStyleLabels drawn]
        in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn, stOverfull = [], stOverfullAt = map (sp,) (stOverfull drawn) <> stOverfullAt drawn})
-    isDef = isJust . definedStyle
     clipInLoop s = when (cLoop (stCtx s)) (Left "G08823: \\foreach の中の \\clip は、一回ごとに \\begin{scope} と \\end{scope} で囲みます")
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
