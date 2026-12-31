@@ -406,6 +406,14 @@ renameTests =
           assertBool (show shown) ("keep :: a -> " `T.isInfixOf` shown && not ("__" `T.isInfixOf` shown))
           nameTypeVariables "f :: __g0 -> ?t3 -> <|__re0> __g0" @?= "f :: a -> b -> <|c> a"
           nameTypeVariables "f :: a -> ?t3 -> my__g0 -> x?t1" @?= "f :: a -> b -> my__g0 -> x?t1",
+      testCase "root ADR 0170: a name of a module of the core: completion and hover without an import" $
+        withTwoFiles $ \ws _ _ -> do
+          let text = "pub use :: Nat\nuse = List.length [1]\n"
+          ws' <- updateFile ws "fn/free.emet" text
+          offered <- map cmpLabel <$> completionsIO ws' "fn/free.emet" (offsetIn text "List.length" 7)
+          offered @?= ["length"]
+          shown <- fromMaybe "" <$> hoverIO ws' "fn/free.emet" (offsetIn text "List.length" 7)
+          assertBool (show shown) ("List a -> Nat" `T.isInfixOf` shown),
       testCase "root ADR 0170: a local name of the spelling of a function leaves the calls of .gm" $
         withTwoFiles $ \ws use _ -> do
           edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "local cost" 7) "price"

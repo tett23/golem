@@ -92,11 +92,16 @@ pub total :: List Nat -> Nat
 | `/` | `Rat` |
 | `%` | 右が `Nat` なら `Nat`、ほかは `Int`。左右とも `Nat` か `Int` に限る |
 | `div a b` | 左右が `Nat` なら `Nat`、ほかは `Int`。左右とも `Nat` か `Int` に限る |
-| `**` | 指数が `Nat` なら底の型、`Int` なら `Rat`。指数は `Nat` か `Int` に限る |
+| `**` | 底と指数の広いほう。指数は `Nat` か `Int` に限る |
 | `==`、`/=`、`<`、`<=`、`>`、`>=` | `Bool`。左右は、広げて同じになる数、`Bool`、`Char`、`String` に限る |
 | `&&`、`\|\|` | `Bool` |
 | `++` | `String` どうしか、`List` どうし |
 | `:` | `List a`。左は `a`、右は `List a` |
+
+負の指数の `**` は、底の型で決まる（[emet ADR 0186](https://github.com/tett23/emet/blob/e11a724dbd3cf2c98e8a2588f5db36c988b460b5/docs/adr/0186-use-the-static-type-of-the-base-of-a-power.md)）。
+底の型が `Rat` なら計算し、`2.0 ** (0 - 2)` は `1/4` になる。
+底の型が `Nat` か `Int` なら `emet/E02101` で止まる。
+`.gm` の式の `**` は負の指数をいつも計算するので、`2 ** -2` は `0.25` になる。
 
 ## 組み込みのモジュール
 
@@ -131,7 +136,7 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 
 | 関数 | 型 | 中身 |
 | --- | --- | --- |
-| `List.length` | `List a -> Int` | 要素の数 |
+| `List.length` | `List a -> Nat` | 要素の数 |
 | `List.reverse` | `List a -> List a` | 逆順 |
 | `List.take`、`List.drop` | `Int -> List a -> List a` | 先頭から n 個、n 個の後ろ |
 | `List.range` | `Int -> Int -> List Int` | 両端を含む整数の列 |
@@ -145,7 +150,7 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 | `List.any`、`List.all` | `(a -> e Bool) -> List a -> e Bool` | どれかが、すべてが条件に合うか |
 | `List.concatMap` | `(a -> e (List b)) -> List a -> e (List b)` | 当てて連結 |
 | `List.zip` | `List a -> List b -> List (a, b)` | 二つの列の組の列。短いほうの長さ |
-| `String.length` | `String -> Int` | Unicode のスカラー値の数 |
+| `String.length` | `String -> Nat` | Unicode のスカラー値の数 |
 | `String.chars` | `String -> List Char` | 字のリスト |
 | `String.fromChars` | `List Char -> String` | `chars` の逆 |
 | `String.fromChar` | `Char -> String` | 一字の文字列 |
@@ -158,6 +163,8 @@ Golem は、読み込む `.emet` ごとに、ライブラリのモジュール�
 | `String.take`、`String.drop` | `Int -> String -> String` | 先頭から n 字、n 字の後ろ |
 | `String.fromNat`、`String.fromInt`、`String.fromRat` | 数 `-> String` | 本文に埋め込むときと同じ書き方の文字列。小数点以下が 1000 桁を超えれば G02102 |
 | `String.toNat` | `String -> Maybe Nat` | ASCII の十進の数字だけからなれば、その数 |
+| `String.toInt` | `String -> Maybe Int` | `String.toNat` が読む文字列か、その前に `-` を一つ付けた文字列なら、その数 |
+| `String.any`、`String.all` | `(Char -> e Bool) -> String -> e Bool` | どれかの字が、すべての字が条件に合うか |
 | `String.map` | `(Char -> e Char) -> String -> e String` | 各字に当てる |
 
 型クラスを足せば多相になる関数（並べ替え、要素の有無）は、まだ持たない。
