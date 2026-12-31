@@ -31,6 +31,9 @@ case "$SEED$SECONDS_FOR_BATCHES$TESTS" in
 esac
 mkdir -p "$DIRECTORY"
 DIRECTORY=$(cd "$DIRECTORY" && pwd)
+TEST=$(cd "$(dirname "$TEST")" && pwd)/$(basename "$TEST")
+# the tests read the examples of CommonMark from the folder of the package
+cd "$(dirname "$0")/../../modules/golem-markdown"
 START=$(date +%s)
 BATCHES=0
 while [ $(($(date +%s) - START)) -lt "$SECONDS_FOR_BATCHES" ]; do
