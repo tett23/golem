@@ -36,7 +36,6 @@ module Golem.Emet.IR
     decodeBlocksValue,
     decodeFilterBlocksValue,
     resultToEmbedValue,
-    pushCarriedMeta,
     decodeDrawingValue,
     decodePdfProgramValue,
   )
@@ -1239,7 +1238,8 @@ stripCarriedVal = \case
         trimmed =
           if isNodeCtor ctor && not (null stripped)
             then case reverse stripped of
-              (ValCon "$in" _ : rest) -> reverse rest
+              -- the index goes with the value beside its fields (Golem.Emet.Embed)
+              (ValCon "$in" _ : _) -> stripped
               (ValInt _ : rest) -> reverse rest
               _ -> stripped
             else stripped
@@ -1327,12 +1327,6 @@ decodeFilterBlocksValue carried docSp newSp = decodeFilterBlocks carried docSp n
 
 decodeDrawingValue :: EmbedValue -> Either Text D.DeclaredDrawing
 decodeDrawingValue = decodeDrawing . embedValueToResult
-
-pushCarriedMeta :: SrcSpan -> Maybe Text -> Maybe Text -> Int -> Carried -> (Integer, Carried)
-pushCarriedMeta sp lbl lng noteNum c =
-  let idx = toInteger (Seq.length (cHidden c))
-      c' = c {cHidden = cHidden c Seq.|> Hidden sp lbl lng noteNum noBlockExtras}
-   in (idx, c')
 
 decodePdfProgramValue :: EmbedValue -> Either Text D.DeclaredDrawing
 decodePdfProgramValue = decodePdfProgram . embedValueToResult

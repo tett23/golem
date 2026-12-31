@@ -173,15 +173,15 @@ settingConstructor = T.concat . map (\w -> T.toUpper (T.take 1 w) <> T.drop 1 w)
 -- | Host handlers provided to Emet evaluation.
 data Handlers = Handlers
   { handleFile :: Text -> Maybe Text,
-    handleNode :: Integer -> Maybe SrcSpan,
     handleCaller :: Maybe SrcSpan,
     handleSettings :: !BookSettings,
-    handleCommand :: Text -> IO (Integer, [Diagnostic])
+    -- | runs a command at an @InlineSpan@, only while a filter is applied (root ADR 0608); a Left stops the evaluation
+    handleCommand :: !(Maybe (EmbedValue -> Text -> IO (Either Diagnostic (Integer, [Diagnostic]))))
   }
 
--- | Default handlers with no files and default book settings.
+-- | Default handlers with no files, no commands and default book settings.
 noHandlers :: Handlers
-noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings (\_ -> pure (0, []))
+noHandlers = Handlers (const Nothing) Nothing defaultBookSettings Nothing
 
 -- | Handlers backed by an in-memory map of required file contents.
 fileHandlers :: Map Text Text -> Handlers

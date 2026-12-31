@@ -330,9 +330,9 @@ embedTests =
                   "forms s = [Ref (swap RefNumberFull) s, Ref (swap RefNumberBare) s, Ref (swap RefNumber) s]"
                 ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
-          raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig "forms" [ArgString "a"]
+          (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig "forms" [ArgString "a"]
           case raw of
-            Right (val, _, _) -> fmap kinds (decodeInlinesValue emptyCarried zeroSpan val) @?= Right [(D.RefNumberBare, "a"), (D.RefNumberFull, "a"), (D.RefNumber, "a")]
+            Right (val, _) -> fmap kinds (decodeInlinesValue emptyCarried zeroSpan val) @?= Right [(D.RefNumberBare, "a"), (D.RefNumberFull, "a"), (D.RefNumber, "a")]
             Left err -> assertFailure ("call forms failed: " <> show err),
       testCase "root ADR 0739 I1: Emet style constructors map only to style-ref without raw layout data" $ do
         let src =
@@ -363,14 +363,14 @@ embedTests =
                 ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
           let callInlines fn = do
-                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig fn [ArgString "x"]
                 case raw of
-                  Right (val, _, _) -> pure (decodeInlinesValue emptyCarried zeroSpan val)
+                  Right (val, _) -> pure (decodeInlinesValue emptyCarried zeroSpan val)
                   Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
               callBlocks fn = do
-                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                (raw, _) <- callEntryCollecting entry defaultEmbedCallConfig fn [ArgString "x"]
                 case raw of
-                  Right (val, _, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
+                  Right (val, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
                   Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
           -- root ADR 0789 I7: round-trip marked-up terms
           callInlines "mkIndex" >>= \case

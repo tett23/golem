@@ -9,6 +9,7 @@ module Golem.Markdown.Import
   )
 where
 
+import Control.Monad (when)
 import Data.ByteString qualified as BS
 import Data.Char (intToDigit, isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (rights)
@@ -180,11 +181,15 @@ hardAsSoft :: [Inline] -> [Inline]
 hardAsSoft = map (\case HardBreak -> SoftBreak; x -> x)
 
 {- | A paragraph; an image alone in it is a figure where a figure can be
-(with @figures@), and its alternative text in a quote and a note.
+(with @figures@), and its alternative text in a quote and a note. A figure
+with no alternative text is G10101 (root ADR 0666).
 -}
 paragraphChunk :: Env -> Bool -> [Inline] -> M Chunk
 paragraphChunk env figures = \case
-  [Image _ dest _ desc] | figures -> pure (Chunk False ["@figure " <> argument dest <> " alt=" <> quoted (altText desc)])
+  [Image o dest _ desc] | figures -> do
+    let alt = altText desc
+    when (T.null alt) $ warn env "G10101" o "図の代替文が指定されていません（空の alt を出力しました）"
+    pure (Chunk False ["@figure " <> argument dest <> " alt=" <> quoted alt])
   is -> do
     ps <- renderInlines env Body is
     let ls = map (lineText . guardLine True) (splitLines ps)

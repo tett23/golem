@@ -10,7 +10,7 @@
 import golem_host
 
 @block
-@defaults(font = "", alt = "", minScale = 0.5)
+@defaults(font = "", alt = "", "min-scale" = 0.5)
 pub aa :: String -> String -> Rat -> Blocks -> Blocks
 aa font alt minScale body = [TextArtBlock (List.concatMap linesOf body) (optionalSymbol font) (optional alt) minScale]
 

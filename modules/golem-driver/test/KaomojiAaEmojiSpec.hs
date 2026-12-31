@@ -173,6 +173,10 @@ kaomojiAaEmojiTests =
         (_, l) <- layoutOf style (aaOf 36 1)
         near (sizes l) [(ptSp 120, ptSp (10 / 3))]
         warnings l @?= ["G07167"],
+      testCase "root ADR 0602: min-scale is the keyword argument of @aa for the scale of G07167" $ do
+        (_, l) <- layoutOf style (T.replace "@aa " "@aa min-scale=0.3 " (aaOf 36 1))
+        near (sizes l) [(ptSp 120, ptSp (10 / 3))]
+        warnings l @?= [],
       testCase "root ADR 0602 I5: a picture higher than the column is shrunk by its height" $ do
         (geom, l) <- layoutOf style (aaOf 1 89)
         let room = fromIntegral (length (pgLineGrid geom) - 1) * pgLinePitch geom + pgFontSize geom

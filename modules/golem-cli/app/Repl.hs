@@ -7,7 +7,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Char (isAlpha, isAlphaNum, isControl, ord)
 import Data.Either (fromRight)
 import Data.IORef
-import Data.List (intercalate, isPrefixOf, nub, sort)
+import Data.List (intercalate, isPrefixOf, nub, partition, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Text qualified as T
@@ -190,9 +190,9 @@ submit files (Session declarations _) interactive input
           exprBody = T.intercalate " " (map trimHorizSpaces (T.lines (TE.decodeUtf8Lenient input)))
           probeSrc = declsTxt <> "pub replEval :: Unit\nreplEval = " <> exprBody <> "\n"
       probeSources <- collectSessionSources files probeSrc
-      inferredType <-
+      (inferredType, readsSettings) <-
         loadEntry sessionFile probeSources >>= \case
-          Right entry -> closeEntry entry >> pure "Unit"
+          Right entry -> closeEntry entry >> pure ("Unit", False)
           Left (EmbedLoadFailed eds) ->
             let extractFound msg =
                   case T.breakOn "found " msg of
@@ -204,16 +204,20 @@ submit files (Session declarations _) interactive input
                                 _ -> T.takeWhile (\c -> c /= '\n' && c /= ';' && c /= ')') raw
                            in if T.null ty then Nothing else Just (T.strip ty)
                     _ -> Nothing
-             in pure (fromMaybe "Nat" (listToMaybe (mapMaybe (extractFound . edMessage) eds)))
-          Left _ -> pure "Nat"
+                (effects, others) = partition ((== "emet/E04001") . edCode) eds
+                onlyEffects = if null others then "Unit" else "Nat"
+             in pure (fromMaybe onlyEffects (listToMaybe (mapMaybe (extractFound . edMessage) others)), any (("found `<GolemSetting>`" `T.isInfixOf`) . edMessage) effects)
+          Left _ -> pure ("Nat", False)
       let sigLine = length (T.splitOn "\n" declsTxt)
-          baseExprSrc = declsTxt <> "pub replEval :: " <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
+          baseExprSrc = declsTxt <> "pub replEval :: " <> (if readsSettings then "<GolemSetting> " else "") <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
           tryLoad extraTypes = do
             let suffix =
                   if null extraTypes
                     then ""
                     else "import golem::types::{" <> T.intercalate ", " extraTypes <> "}\n"
-                src = baseExprSrc <> suffix
+                -- the settings of a book without a style.toml are given to an expression (root ADR 0614)
+                host = if readsSettings && "import golem_host" `notElem` map trimHorizSpaces (T.lines declsTxt) then "import golem_host\n" else ""
+                src = baseExprSrc <> host <> suffix
             sources <- collectSessionSources files src
             res <- loadEntry sessionFile sources
             pure (src, res)

@@ -55,7 +55,13 @@ requiredFileSet m = Set.fromList [rel | p <- fromMaybe [] (manifestRequiredFiles
 
 -- | The handlers of the requirements over the settings of the book (root ADR 0614) and the files read.
 requirementHandlers :: BookSettings -> RequiredFiles -> Handlers
-requirementHandlers settings required = (fileHandlers (rqTexts required)) {handleSettings = settings}
+requirementHandlers settings required = files {handleFile = handleFile files . normalisedPath, handleSettings = settings}
+  where
+    files = fileHandlers (rqTexts required)
+
+-- | A path of file::read as [functions.requires] is compared with it, or as it is written if it leads out of the project.
+normalisedPath :: Text -> Text
+normalisedPath p = either (const p) T.pack (normalizeRelative (T.unpack p))
 
 {- | Reads the files of [functions.requires] (the files of the project, the
 texts of the editor by their paths, the FileId of manifest.toml, where
@@ -164,7 +170,8 @@ requirementDiagnostics = requirementDiagnosticsWith embedProgramRequirements
 requirementDiagnosticsWith :: (a -> [(Req, SrcSpan)]) -> Manifest -> a -> [Diagnostic]
 requirementDiagnosticsWith reqsOf manifest program =
   [ d
-  | (ReqFile p, sp) <- reqsOf program,
+  | (ReqFile path, sp) <- reqsOf program,
+    let p = normalisedPath path,
     not (Set.member p allowed),
     let d = case [o | o <- Set.toList allowed, T.toLower o == T.toLower p] of
           other : _ -> diagnostic "G03004" Error sp ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other)

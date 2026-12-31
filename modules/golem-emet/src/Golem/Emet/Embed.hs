@@ -57,7 +57,7 @@ module Golem.Emet.Embed
     callEntry,
     callEntryWithConfig,
     callEntryWithWarnings,
-    callEntryRawWithWarnings,
+    callEntryCollecting,
     callEntryNamed,
     callEntryNamedWithConfig,
     compileEntry,
@@ -100,7 +100,7 @@ import Foreign.Storable (peek, poke)
 import Golem.Emet.Embed.Prelude
 import Golem.Emet.Host (BookSettings (..), EmbedValue (..), Handlers (..), noHandlers, settingConstructor)
 import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
-import Golem.Syntax (Diagnostic, FileId (..), Severity (..), diagnostic, mkSpan)
+import Golem.Syntax (Diagnostic (diagMessage), FileId (..), Severity (..), diagnostic, mkSpan)
 import Golem.Syntax.Sha256 (sha256)
 import Numeric.Natural (Natural)
 import Peg.Grammar.Check qualified as PGCheck
@@ -274,6 +274,8 @@ data EmbedEntry = EmbedEntry
     eeDiagnostics :: ![EmbedDiagnostic],
     eeHandlers :: !(IORef Handlers),
     eeWarnings :: !(IORef [Diagnostic]),
+    -- | why the host stopped the call that runs
+    eeRefused :: !(IORef (Maybe Diagnostic)),
     eeLock :: !(MVar ()),
     eeClosed :: !(IORef Bool)
   }
@@ -371,6 +373,8 @@ data EmbedError
   | EmbedCallFailed !Text ![EmbedDiagnostic]
   | EmbedUnconvertibleData !Text !(Maybe Text)
   | EmbedDecodeFailed !Text
+  | -- | the host stopped the evaluation: an effect it cannot handle here
+    EmbedRefused !Diagnostic
   deriving stock (Eq, Show)
 
 data EmbedArg
@@ -426,7 +430,8 @@ loadEntry entryPath closureSources = do
     else do
       handlersRef <- newIORef noHandlers
       warningsRef <- newIORef []
-      entryKey <- registerHostEntry handlersRef warningsRef
+      refusedRef <- newIORef Nothing
+      entryKey <- registerHostEntry handlersRef warningsRef refusedRef
       _ <- c_setHostCallback engine c_hsHostEffectCallback entryKey
       (regRc, regBytes) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
         callOutBytes (c_registerHostModule engine ptr len c_hsHostModuleCallback entryKey)
@@ -482,7 +487,7 @@ loadEntry entryPath closureSources = do
                     ]
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> whereDiags) handlersRef warningsRef lock closedRef
+              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> whereDiags) handlersRef warningsRef refusedRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -827,31 +832,28 @@ callEntryWithConfig entry cfg fnName args =
 
 -- | Call an exported function in the loaded entry module, returning value, steps, and host warnings.
 callEntryWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarnings = callEntryWithWarningsUsing decodeEmbedValue
+callEntryWithWarnings entry cfg fnName args = do
+  (res, warnings) <- callEntryCollectingUsing decodeEmbedValue entry cfg fnName args
+  pure ((\(v, steps) -> (v, steps, warnings)) <$> res)
 
--- | Like 'callEntryWithWarnings', but leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-side 'Carried' decoding.
-callEntryRawWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryRawWithWarnings = callEntryWithWarningsUsing (decodeEmbedValueWith False)
+{- | Like 'callEntryWithWarnings', but gives the diagnostics of the call also when it stops with an error,
+and leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-side 'Carried' decoding.
+-}
+callEntryCollecting :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
+callEntryCollecting = callEntryCollectingUsing (decodeEmbedValueWith False)
 
-callEntryWithWarningsUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
+callEntryCollectingUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
+-- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
+callEntryCollectingUsing decoder entry cfg fnName args = withCborBytes reqTerm $ \ptr len -> withMVar (eeLock entry) $ \_ -> do
   writeIORef (eeHandlers entry) (eccHandlers cfg)
   writeIORef (eeWarnings entry) []
-  let configFields =
-        [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
-          <> [(TString "max_return_spread", TInteger (toInteger sp)) | Just sp <- [eccMaxReturnSpread cfg]]
-          <> [(TString "allowed_effects", TList (map TString es)) | Just es <- [eccAllowedEffects cfg]]
-      reqTerm =
-        TMap $
-          [ (TString "fn", TString fnName),
-            (TString "args", TList (map argToTerm args))
-          ]
-            <> [(TString "config", TMap configFields) | not (null configFields)]
-  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
-    callOutBytes (c_callCbor (eeProgram entry) ptr len)
+  writeIORef (eeRefused entry) Nothing
+  (rc, respBytes) <- callOutBytes (c_callCbor (eeProgram entry) ptr len)
   warnings <- reverse <$> readIORef (eeWarnings entry)
+  refused <- readIORef (eeRefused entry)
   _ <- readIORef (eeClosed entry)
-  case decodeTermFromBytes respBytes of
+  fmap (,warnings) $ case decodeTermFromBytes respBytes of
+    _ | rc /= 0, Just d <- refused -> pure (Left (EmbedRefused d))
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->
       if rc /= 0
@@ -865,7 +867,18 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
             let steps = maybe 0 fromIntegral (lookupField "stats" term >>= lookupInt "steps")
              in pure $ case decoder valTerm of
                   Left err -> Left err
-                  Right v -> Right (v, steps, warnings)
+                  Right v -> Right (v, steps)
+  where
+    configFields =
+      [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
+        <> [(TString "max_return_spread", TInteger (toInteger sp)) | Just sp <- [eccMaxReturnSpread cfg]]
+        <> [(TString "allowed_effects", TList (map TString es)) | Just es <- [eccAllowedEffects cfg]]
+    reqTerm =
+      TMap $
+        [ (TString "fn", TString fnName),
+          (TString "args", TList (map argToTerm args))
+        ]
+          <> [(TString "config", TMap configFields) | not (null configFields)]
 
 -- | Compile a single exported function to a zero-import Wasm module via @emet_compile_cbor@.
 compileEntry :: EmbedEntry -> Text -> IO (Either EmbedError CompiledArtifact)
@@ -949,13 +962,13 @@ finalizeEntry entry = withMVar (eeLock entry) $ \_ -> do
       unregisterHostEntry (eeEntryKey entry)
 
 {-# NOINLINE hostEntryRegistry #-}
-hostEntryRegistry :: IORef (CUIntPtr, Map CUIntPtr (IORef Handlers, IORef [Diagnostic]))
+hostEntryRegistry :: IORef (CUIntPtr, Map CUIntPtr (IORef Handlers, IORef [Diagnostic], IORef (Maybe Diagnostic)))
 hostEntryRegistry = unsafePerformIO (newIORef (1, Map.empty))
 
-registerHostEntry :: IORef Handlers -> IORef [Diagnostic] -> IO CUIntPtr
-registerHostEntry handlersRef warningsRef =
+registerHostEntry :: IORef Handlers -> IORef [Diagnostic] -> IORef (Maybe Diagnostic) -> IO CUIntPtr
+registerHostEntry handlersRef warningsRef refusedRef =
   atomicModifyIORef' hostEntryRegistry $ \(nextKey, entries) ->
-    ((nextKey + 1, Map.insert nextKey (handlersRef, warningsRef) entries), nextKey)
+    ((nextKey + 1, Map.insert nextKey (handlersRef, warningsRef, refusedRef) entries), nextKey)
 
 unregisterHostEntry :: CUIntPtr -> IO ()
 unregisterHostEntry entryKey =
@@ -969,14 +982,14 @@ hsHostEffectCallback entryKey effPtr effLen opPtr opLen argsPtr argsLen outPtr o
     Nothing -> do
       writeCallbackCbor (TString "") outPtr outLen
       pure 0
-    Just (handlersRef, warningsRef) ->
-      handlersHostEffectHandler handlersRef warningsRef entryKey effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen
+    Just (handlersRef, warningsRef, refusedRef) ->
+      handlersHostEffectHandler handlersRef warningsRef refusedRef entryKey effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen
 
 hsHostModuleCallback :: HostModuleCallback
 hsHostModuleCallback = defaultHostModuleHandler
 
-handlersHostEffectHandler :: IORef Handlers -> IORef [Diagnostic] -> HostEffectCallback
-handlersHostEffectHandler handlersRef warningsRef _ effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
+handlersHostEffectHandler :: IORef Handlers -> IORef [Diagnostic] -> IORef (Maybe Diagnostic) -> HostEffectCallback
+handlersHostEffectHandler handlersRef warningsRef refusedRef _ effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
   eff <- peekUtf8 effPtr effLen
   op <- peekUtf8 opPtr opLen
   hs <- readIORef handlersRef
@@ -988,18 +1001,26 @@ handlersHostEffectHandler handlersRef warningsRef _ effPtr effLen opPtr opLen ar
         pure (fromRight (TList []) (decodeTermFromBytes bs))
   let settings = handleSettings hs
       callerSp = fromMaybe (mkSpan (FileId 0) 0 0) (handleCaller hs)
+      answer = pure . Right
+      refuse = pure . Left
   reply <- case (eff, op) of
-    ("GolemSetting", "writingMode") -> pure (TString (settingConstructor (bookWritingMode settings)))
-    ("GolemSetting", "verticalNumbers") -> pure (TString (settingConstructor (bookVerticalNumbers settings)))
+    ("GolemSetting", "writingMode") -> answer (TString (settingConstructor (bookWritingMode settings)))
+    ("GolemSetting", "verticalNumbers") -> answer (TString (settingConstructor (bookVerticalNumbers settings)))
     ("GolemFile", "read") -> case argsTerm of
-      TList [TString path] -> pure (TString (fromMaybe "" (handleFile hs path)))
-      _ -> pure (TString "")
-    ("GolemCommand", "call") -> case argsTerm of
-      TList [TString payload] -> do
-        (hid, ds) <- handleCommand hs payload
-        atomicModifyIORef' warningsRef (\acc -> (reverse ds <> acc, ()))
-        pure (TMap [(TString "$nat", TString (T.pack (show hid)))])
-      _ -> pure (TMap [(TString "$nat", TString "0")])
+      TList [TString path] -> case handleFile hs path of
+        Just t -> answer (TString t)
+        -- the path is a value, which the check of the source cannot see
+        Nothing -> refuse (diagnostic "E05104" Error callerSp ("manifest.toml の [functions.requires] の file にないファイルです: " <> path))
+      _ -> answer (TString "")
+    ("GolemCommand", "call") -> case (handleCommand hs, argsTerm) of
+      (Nothing, _) -> refuse (diagnostic "E05109" Error callerSp "この段階では使えない組み込みの要求です: command")
+      (Just run, TList [spanTerm, TString payload]) ->
+        run (fromRight ValUnit (termToEmbedData spanTerm)) payload >>= \case
+          Left d -> refuse d
+          Right (hid, ds) -> do
+            atomicModifyIORef' warningsRef (\acc -> (reverse ds <> acc, ()))
+            answer (TMap [(TString "$nat", TString (T.pack (show hid)))])
+      _ -> answer (TMap [(TString "$nat", TString "0")])
     ("GolemInline", "warn") -> case argsTerm of
       TList [TString code, TString text] -> do
         let prefix = case code of
@@ -1011,11 +1032,16 @@ handlersHostEffectHandler handlersRef warningsRef _ effPtr effLen opPtr opLen ar
             sev = if code == "G02352" then Error else Warning
             d = diagnostic code sev callerSp (prefix <> text)
         atomicModifyIORef' warningsRef (\ds -> (d : ds, ()))
-        pure TNull
-      _ -> pure TNull
-    _ -> pure (TString "")
-  writeCallbackCbor reply outPtr outLen
-  pure 0
+        answer TNull
+      _ -> answer TNull
+    _ -> answer (TString "")
+  case reply of
+    Right term -> writeCallbackCbor term outPtr outLen >> pure 0
+    -- a status other than 0 stops the evaluation with this text
+    Left d -> do
+      writeIORef refusedRef (Just d)
+      writeCallbackCbor (TString (diagMessage d)) outPtr outLen
+      pure 1
 
 defaultHostModuleHandler :: HostModuleCallback
 defaultHostModuleHandler _ _ _ _ _ _ _ outPtr outLen = do
@@ -1059,7 +1085,7 @@ hostModuleSpecTerm =
               [ (TString "name", TString "GolemCommand"),
                 ( TString "ops",
                   TList
-                    [TMap [(TString "op", TString "call"), (TString "args", TList [TString "String"]), (TString "ret", TString "Nat")]]
+                    [TMap [(TString "op", TString "call"), (TString "args", TList [TString "a", TString "String"]), (TString "ret", TString "Nat")]]
                 )
               ],
             TMap
@@ -1110,18 +1136,33 @@ embedValueToTerm = \case
   ValList xs -> TList (map embedValueToTerm xs)
   ValCon ctor fields ->
     let (tyName, modTerm) = golemDataInfo ctor
+        (own, index) = case reverse fields of
+          ValCon "$in" [ValInt i] : rest -> (reverse rest, Just i)
+          _ -> (fields, Nothing)
+        names = case index of
+          Just i -> Just [carriedName, T.pack (show i)]
+          Nothing -> Map.lookup ctor golemRecordFields
      in TMap
           [ ( TString "$data",
-              TMap
+              TMap $
                 [ (TString "type", TString tyName),
                   (TString "ctor", TString ctor),
                   (TString "module", modTerm),
-                  (TString "fields", TList (map embedValueToTerm fields))
+                  (TString "fields", TList (map embedValueToTerm own))
                 ]
+                  <> [(TString "field_names", TList (map TString ns)) | Just ns <- [names]]
             )
           ]
   ValInlines _ -> TList []
   ValBlocks _ -> TList []
+
+{- | The name before the index of what a node carries (Golem.Emet.IR) in the
+names of its fields. The constructors of the nodes have no names of fields,
+so emet hands this list on with the value and no program can see it; a node
+that a program makes has none. It tells two nodes of the same fields apart.
+-}
+carriedName :: Text
+carriedName = "$in"
 
 golemDataInfo :: Text -> (Text, Term)
 golemDataInfo ctor = case ctor of
@@ -1285,12 +1326,15 @@ dataObjToEmbedData obj =
       ctor = fromMaybe "" (lookupString "ctor" obj)
       modName = lookupString "module" obj
       isAllowedModule =
-        modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf"]
+        modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf", Just "golem::setting"]
           || ctor `elem` ["Nothing", "Just"]
+      carried = case lookupField "field_names" obj of
+        Just (TList [TString name, TString i]) | name == carriedName, Just n <- readMaybe (T.unpack i) -> [ValCon "$in" [ValInt n]]
+        _ -> []
    in if not isAllowedModule
         then Left (EmbedUnconvertibleData tName modName)
         else case lookupField "fields" obj of
-          Just (TList fs) -> ValCon ctor <$> mapM termToEmbedData fs
+          Just (TList fs) -> ValCon ctor . (<> carried) <$> mapM termToEmbedData fs
           _ -> Left (EmbedDecodeFailed ("missing fields in $data: " <> ctor))
 
 parseRationalText :: Text -> Maybe Rational
@@ -1699,7 +1743,8 @@ runIdeQuery sources entryPath kind extraFields = do
       else do
         handlersRef <- newIORef noHandlers
         warningsRef <- newIORef []
-        bracket (registerHostEntry handlersRef warningsRef) unregisterHostEntry $ \entryKey -> do
+        refusedRef <- newIORef Nothing
+        bracket (registerHostEntry handlersRef warningsRef refusedRef) unregisterHostEntry $ \entryKey -> do
           _ <- c_setHostCallback engine c_hsHostEffectCallback entryKey
           (regRc, _) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
             callOutBytes (c_registerHostModule engine ptr len c_hsHostModuleCallback entryKey)

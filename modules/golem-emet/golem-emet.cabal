@@ -60,7 +60,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CompileSpec EmbedSpec RecipesSpec
+  other-modules:    CompileSpec EmbedSpec HostValuesSpec RecipesSpec
   build-depends:
     , base
     , bytestring
@@ -70,6 +70,7 @@ test-suite golem-emet-test
     , filepath
     , golem-doc
     , golem-emet
+    , golem-eval
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

@@ -355,7 +355,7 @@ callsTests =
           e <- evaluated tmp
           codesIn e @?= ["G02100"]
           take 1 (texts e "a.gm") @?= [["3、6、0"]]
-          assertBool "pub fn" (any (("pub fn" `T.isInfixOf`) . diagMessage) (evDiagnostics e)),
+          assertBool "it tells which functions are" (any (("式から呼べるのは、@inline などの注釈を付けず" `T.isInfixOf`) . diagMessage) (evDiagnostics e)),
       testCase "root ADR 0613 I1: a pub fn called with keyword arguments returns the value of the call in the .emet with the values in the order of the signature"
         $ withBook
           [ ( "a.gm",

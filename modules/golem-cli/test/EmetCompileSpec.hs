@@ -184,6 +184,15 @@ emetCompileTests =
           txt <- TE.decodeUtf8 <$> BS.readFile fp
           pure [(fp, l) | l <- lines (T.unpack txt), isLegacyImportLine l]
         offenders @?= [],
+      testCase "root ADR 0614 I10: golem repl emet gives the settings of a book without a style.toml, wherever it runs" $
+        withSystemTempDirectory "golem-0614-i10" $ \tmp -> do
+          writeUtf8Lf (tmp </> "style.toml") "[page]\nwriting-mode = \"vertical\"\n"
+          (code, out, err) <-
+            readCreateProcessWithExitCode
+              (proc "golem" ["repl", "emet"]) {cwd = Just tmp}
+              "setting::writingMode ()\nsetting::verticalNumbers ()\n[setting::writingMode ()]\n"
+          assertEqual err ExitSuccess code
+          lines out @?= ["Horizontal", "SettingKanji", "[Horizontal]"],
       testCase "root_adr0733_i3_repl_and_lint_via_embed" $
         withSystemTempDirectory "golem-0733-i3" $ \tmp -> do
           (cRepl, outRepl, errRepl) <-

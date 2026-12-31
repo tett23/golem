@@ -640,6 +640,13 @@ tests commonMark gfm =
             let t = decodeUtf8 out
             assertBool (T.unpack t) ("@math\n```tikz options=\"scale=2\" alt=\"矢印の図\"" `T.isInfixOf` t)
             assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t),
+      testCase "root ADR 0666: a figure of Markdown with no alternative text is G10101 at the image, in GFM and in Zenn" $
+        forM_ [Gfm, Zenn] $ \dialect -> do
+          let converted' md = let (out, _, ds) = importManuscript (Markdown dialect) [] (FileId 0) (encodeUtf8 md) in (fmap decodeUtf8 out, [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds])
+          converted' "あ\n\n![](a.png)\n\n- ![](b.png)\n" @?= (Just "あ\n\n@figure a.png alt=\"\"\n\n- \\ \n\n  @figure b.png alt=\"\"\n", [(DiagnosticCode "G10101", Warning, 5), (DiagnosticCode "G10101", Warning, 19)])
+          converted' "![図](a.png)\n" @?= (Just "@figure a.png alt=\"図\"\n", [])
+          -- an image in a line is no figure
+          map (\(c, _, _) -> c) (snd (converted' "あ![](a.png)\n")) @?= [DiagnosticCode "G10003"],
       testCase "root ADR 0784 I11: every short formula reads back as the formula the conversion read" $
         forM_ [T.pack f | n <- [1 .. 4], f <- replicateM n "a()[]|"] $ \f ->
           forM_ [("", ""), ("\\textbf{", "}"), ("[", "]"), ("", " ] と [a]"), ("\\emph{x ] \\textbf{", "} ]}")] $ \(open, close) -> do
