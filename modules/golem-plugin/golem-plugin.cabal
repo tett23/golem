@@ -19,6 +19,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Plugin
+                    Golem.Plugin.Import
                     Golem.Plugin.Lock
   build-depends:
     , base          >=4.20 && <4.21
@@ -44,7 +45,7 @@ library
   -- puts it in third_party/wasmtime and writes its absolute paths into
   -- cabal.project.local (extra-include-dirs, extra-lib-dirs).
   include-dirs:     cbits
-  c-sources:        cbits/golem_plugin.c
+  c-sources:        cbits/golem_plugin.c cbits/golem_import.c
   cc-options:       -O2
   extra-libraries:  wasmtime
   -- on Windows, the import library of wasmtime.dll; the DLL brings its
