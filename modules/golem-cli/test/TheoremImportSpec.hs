@@ -203,6 +203,12 @@ theoremImportTests =
           after <- fromMaybe "" <$> styleOf dir
           sort (map fst (told err)) @?= Map.keys (Map.findWithDefault Map.empty "paragraph-styles" (values after))
           sort (map fst (told err)) @?= sort ["thm-2", "thm", "u5b9a-u7406", "t-1a", "code-2", "a-b-", "tex"],
+      testCase "root ADR 0855 I9, root ADR 0835 A1: a theorem that starts with a formula of many rows has one head, and all its labels" $
+        inBook Nothing "\\newtheorem{thm}{定理}[chapter]\n\\chapter{章}\n\\begin{thm}\\label{t}\\begin{align}a &= b \\label{x:1}\\\\ c &= d \\label{x:2}\\end{align}である。\\end{thm}\n\\begin{thm}\\label{u}乙。\\end{thm}\n参照\\ref{t}、\\ref{x:1}、\\ref{x:2}、\\ref{u}。\n" $ \dir -> do
+          (code, _, err) <- toFile dir
+          assertEqual err ExitSuccess code
+          text <- built dir
+          forM_ ["定理 1.1", "定理 1.2", "参照1.1、1.1、1.2、1.2。"] $ \shown -> assertEqual (T.unpack text) 1 (T.count shown text),
       testCase "root ADR 0855 A2: from the standard input to the standard output, the source alone and one line for each style" $
         withSystemTempDirectory "golem-theorem" $ \dir -> do
           (code, out, err) <- golemAt dir ["import", "latex", "-", "--output", "-"] (T.unpack one)

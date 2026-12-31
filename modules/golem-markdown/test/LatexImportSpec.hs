@@ -396,6 +396,33 @@ latexImportTests fuzzing =
         theorem "\\[x\\]である。" @?= "@style thm\n  \\ \n  @math\n  ```tex\n  \\begin{equation*}x\\end{equation*}\n  ```\n\nである。\n"
         theorem "\\label{t}\\begin{equation}\\label{e}x\\end{equation}" @?= "@label t\n@style thm\n  \\ \n  @label e\n  @math\n  ```tex\n  x\n  ```\n"
         gm "\\newtheorem{thm}{定理}\n\\begin{center}\\begin{thm}甲\\end{thm}\\end{center}\n" @?= "@style thm\n  甲\n",
+      testCase "root ADR 0855 I9, root ADR 0835 A1: the formula that a theorem starts with has the labels of its rows, and the theorem its own" $ do
+        let theorem inner = importText ("\\newtheorem{thm}{定理}[section]\n\\begin{thm}" <> inner <> "\\end{thm}\\ref{t}\\ref{x:1}\\ref{x_2}\n")
+            rows = "\\begin{align}a \\label{x:1}\\\\ b \\label{x_2}\\end{align}"
+            written = "@label t\n@style thm\n  \\ \n  @math\n  ```tex\n  \\begin{align}a \\label{x-1}\\\\ b \\label{x_2}\\end{align}\n  ```\n\n乙\n\n[ref-number t][ref-number x-1][ref-number x_2]\n"
+        gmOf (theorem ("\\label{t}" <> rows <> "乙")) @?= written
+        gmOf (theorem (rows <> "\\label{t}乙")) @?= written
+        -- a label of a row is not that of the theorem
+        gmOf (theorem (rows <> "乙")) @?= T.replace "@label t\n" "" written
+        -- a row without a number loses its label there too
+        let r = theorem "\\label{t}\\begin{align}a \\label{x:1}\\\\ b \\label{x_2}\\notag\\end{align}乙"
+        assertBool (T.unpack (gmOf r)) ("  \\begin{align}a \\label{x-1}\\\\ b \\notag\\end{align}\n" `T.isInfixOf` gmOf r)
+        length (filter ("`x_2` を落としました" `T.isInfixOf`) (reasons "G10106" r)) @?= 1
+        length (reasons "G10100" r) @?= 1,
+      testCase "root ADR 0855 I9, root ADR 0835 A1: a theorem that starts with a formula that Golem cannot read is a mark that says so" $ do
+        let theorem inner = importText ("\\newtheorem{thm}{定理}[section]\n\\begin{thm}" <> inner <> "\\end{thm}\n")
+        forM_ ["\\[\\qty{1}\\]乙", "\\label{t}\\noindent\\begin{align}\\qty{1}\\label{e}\\end{align}"] $ \inner ->
+          reasons "G10100" (theorem inner) @?= ["`\\begin{thm}` を変換できなかったので、未変換の印にしました（定理の先頭の数式を写せません。Golem の数式では組めません: 未知の数式命令です: \\qty）"]
+        -- in a line, and after the first paragraph, the formula alone is the mark
+        gmOf (theorem "$\\qty{1}$である。\\[\\qty{2}\\]") @?= "@style thm\n  [unconverted \"$\\\\qty{1}$\" source=\"main.tex:2:12\"]である。\n\n@unconverted source=\"main.tex:2:25\"\n```tex\n\\[\\qty{2}\\]\n```\n",
+      testCase "root ADR 0855 I9, root ADR 0835 A1: a list in a theorem has what stands before its items before it" $
+        gm "\\newtheorem{thm}{定理}[section]\n\\begin{thm}甲\\begin{itemize}\\foo\\item 乙\\end{itemize}丙\\end{thm}\n"
+          @?= "@style thm\n  甲\n\n[unconverted \"\\\\foo\" source=\"main.tex:2:28\"]\n\n- 乙\n\n丙\n",
+      testCase "root ADR 0855, root ADR 0835 A2: no mark says that nothing defines a declared environment" $ do
+        let whys source = reasons "G10100" (importText ("\\newtheorem{thm}{定理}[section]\n\\newtheorem*{rem*}{注}\n" <> source <> "\n"))
+        forM_ ["thm", "rem*"] $ \name ->
+          whys ("\\emph{\\begin{" <> name <> "}乙\\end{" <> name <> "}}") @?= ["`\\begin{" <> name <> "}` を変換できなかったので、未変換の印にしました（対応していません）"]
+        whys "\\begin{other}乙\\end{other}" @?= ["`\\begin{other}` を変換できなかったので、未変換の印にしました（対応していません。読んだファイルに定義がありません）"],
       testCase "root ADR 0855 I9: a theorem in a list or a note, where Golem writes no head, is a mark" $
         forM_ ["\\begin{itemize}\\item 甲\\begin{thm}乙\\end{thm}\\end{itemize}", "甲\\footnote{\\begin{thm}乙\\end{thm}}"] $ \src -> do
           let r = importText ("\\newtheorem{thm}{定理}\n" <> src <> "\n")

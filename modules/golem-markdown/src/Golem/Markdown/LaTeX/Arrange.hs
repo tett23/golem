@@ -86,11 +86,14 @@ arrange textOf theorems = nodes False
             | Just _ <- option -> TexRaw sp "題のある定理の写し方が決まっていません"
             | inside -> TexRaw sp "リストと注の中の定理には、頭書きが付きません"
             | startsParagraph content -> TexTheorem sp name label content
+            | Just why <- firstFormula -> TexRaw sp ("定理の先頭の数式を写せません。" <> why)
             | otherwise -> TexRaw sp "段落か数式で始まらない定理の写し方が決まっていません"
       | otherwise = TexRaw sp "対応していません"
       where
         (label, others) = takeLabel inner
         content = nodes inside others
+        -- why the formula that a theorem starts with is a mark
+        firstFormula = listToMaybe [why | TexRaw at why <- take 1 (dropWhile writesNothing content), TexDisplayMath from _ _ _ <- others, from == at]
 
     -- the head of a theorem is part of its first paragraph, or of the formula there (root ADR 0855)
     startsParagraph xs = case dropWhile writesNothing xs of
