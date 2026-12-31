@@ -1700,7 +1700,7 @@ golem の実行ファイルは、golem-latex-import を wasm32 に組み、そ�
 golem を組む前に、`sh scripts/latex-import-wasm.sh` を動かす。
 動かしていなければ、golem-cli のビルドは、このコマンドを示すエラーで止まる。
 
-スクリプトは、モジュールの元になるファイルの SHA-256 から鍵を作り、鍵が前と同じなら組み直さない。
+スクリプトは、モジュールの元になるファイルの SHA-256 からキーを作り、キーが前と同じなら組み直さない。
 初めて動かすときは、wasm のツールチェーン（展開後に約 4 GB）を取る。
 ツールチェーンと組んだ wasm は `GOLEM_BUILD_CACHE`（既定は利用者のキャッシュのフォルダーの `golem-build`）に置き、worktree の間で使い回す。
 cwasm は、golem に入る wasmtime と同じ設定で、同じ種類のどの CPU でも動く命令だけを使って作る。

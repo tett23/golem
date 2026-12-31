@@ -13,7 +13,7 @@ common warnings
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
 
 -- the module that golem has in its executable (root ADR 0883), built for
--- wasm32 only, by cabal.project.latex-import through
+-- wasm32 only, by cabal.project.wasm through
 -- scripts/latex-import-wasm.sh. The exports are those of cbits/entry.c,
 -- which starts the RTS too: a module without a main of GHC takes no
 -- -with-rtsopts. The stack is that of golem-wasm

@@ -594,14 +594,17 @@ jobs:
         run: sh scripts/fetch-emet.sh
       # golem and golem-cli-test have the machine code in them
       - name: Download the module of golem import latex (root ADR 0883)
-        if: matrix.build == 'golem' || matrix.build == 'rest-d'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: latex-import-wasm
           path: ${{ runner.temp }}/latex-import-wasm
       - name: The machine code of the module of golem import latex (root ADR 0883)
-        if: matrix.build == 'golem' || matrix.build == 'rest-d'
-        run: sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm"
+        env:
+          TARGETS: ${{ matrix.build }}
+        run: |
+          case "$TARGETS" in
+            golem | rest-d) sh scripts/latex-import-wasm.sh --module "$RUNNER_TEMP/latex-import-wasm/latex-import.wasm" ;;
+          esac
       - id: cddl
         name: Cache the cddl CLI (docs/adr/0009)
         if: matrix.tests

@@ -3,7 +3,7 @@ The module asks for nothing of its own: a file beside the manuscript is asked
 for by the answer of a step, and golem hands it over with the next one, so
 the conversion goes on where it was. cbits/entry.c exports the steps.
 -}
-module Main (main, start, give) where
+module Main (main) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -15,6 +15,7 @@ import Data.Word (Word32, Word8)
 import Foreign.Marshal.Alloc (free, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (Ptr, castPtr, nullPtr, plusPtr)
+import Foreign.StablePtr (StablePtr, newStablePtr)
 import Foreign.Storable (poke)
 import Golem.Markdown.Convert (LatexFile, LatexImport, importLatex)
 import Golem.Markdown.LaTeX.Exchange (Request (..), decodeFile, decodeRequest, encodeAnswer)
@@ -50,6 +51,16 @@ foreign export ccall "import_result" importResult :: IO (Ptr Word8)
 
 importResult :: IO (Ptr Word8)
 importResult = readIORef result
+
+foreign export ccall "import_step_start" startStep :: IO (StablePtr (Ptr Word8 -> Word32 -> IO Word32))
+
+startStep :: IO (StablePtr (Ptr Word8 -> Word32 -> IO Word32))
+startStep = newStablePtr start
+
+foreign export ccall "import_step_give" giveStep :: IO (StablePtr (Word32 -> Ptr Word8 -> Word32 -> IO Word32))
+
+giveStep :: IO (StablePtr (Word32 -> Ptr Word8 -> Word32 -> IO Word32))
+giveStep = newStablePtr give
 
 -- | Not called: the module is a reactor (-no-hs-main).
 main :: IO ()

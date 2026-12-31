@@ -39,9 +39,9 @@ foreign import ccall safe "golem_import_give" c_give :: Ptr CImport -> Word32 ->
 
 foreign import ccall safe "golem_import_result" c_result :: Ptr CImport -> Ptr (Ptr Word8) -> Ptr CSize -> Ptr CString -> IO CInt
 
-foreign import ccall unsafe "golem_import_used" c_used :: Ptr CImport -> IO Word64
+foreign import ccall safe "golem_import_used" c_used :: Ptr CImport -> IO Word64
 
-foreign import ccall unsafe "golem_import_free_bytes" c_freeBytes :: Ptr a -> IO ()
+foreign import ccall safe "golem_import_free_bytes" c_freeBytes :: Ptr a -> IO ()
 
 data Limits = Limits
   { limitFuel :: !Word64,
