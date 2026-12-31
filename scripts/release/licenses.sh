@@ -400,14 +400,16 @@ if [ "$WASM" = false ]; then
   copy "$ROOT/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt" japan-color-2011-coated
 fi
 # the wasi-sdk of the toolchain (docs/adr/0199): licenses/wasi-sdk/, whose
-# VERSION must be the wasi-sdk of scripts/fetch-ghc-wasm.sh. golem has them
+# VERSION must be the wasi-sdk of scripts/fetch-ghc-wasm.sh, which has the
+# archives of one release for Linux and macOS. golem has them
 # too, in the module of golem import latex (root ADR 0883)
 WSDIR=$ROOT/licenses/wasi-sdk
 [ -f "$WSDIR/VERSION" ] || fail "no licenses/wasi-sdk/VERSION"
-SDK_URL=$(sed -n 's/^SDK_URL=\$BINDISTS\/\(.*\)$/\1/p' "$ROOT/scripts/fetch-ghc-wasm.sh")
-[ -n "$SDK_URL" ] || fail "no SDK_URL in scripts/fetch-ghc-wasm.sh"
-[ "$(cat "$WSDIR/VERSION")" = "$SDK_URL" ] ||
-  fail "licenses/wasi-sdk/ is for the wasi-sdk $(cat "$WSDIR/VERSION"), not $SDK_URL of scripts/fetch-ghc-wasm.sh: check its licenses"
+SDK=$(cat "$WSDIR/VERSION")
+SDK_URLS=$(sed -n 's/^ *SDK_URL=\$BINDISTS\/\(.*\)$/\1/p' "$ROOT/scripts/fetch-ghc-wasm.sh")
+if ! printf '%s\n' "$SDK_URLS" | grep -qxF "$SDK" || printf '%s\n' "$SDK_URLS" | grep -qvF "${SDK%/*}/"; then
+  fail "licenses/wasi-sdk/ is for the wasi-sdk $SDK, not one of scripts/fetch-ghc-wasm.sh: check its licenses"
+fi
 for d in wasi-libc llvm libffi-wasm; do
   [ -n "$(find "$WSDIR/$d" -type f 2>/dev/null | head -n 1)" ] || fail "no license in licenses/wasi-sdk/$d"
   mkdir -p "$OUT/wasi-sdk/$d"
