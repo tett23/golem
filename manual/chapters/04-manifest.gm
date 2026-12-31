@@ -132,7 +132,35 @@ chapters = [
 
 対応しない角括弧は [code: \\lbrack] と [code: \\rbrack] で書きます。
 [code: $…$] でも書くには、プラグイン [code: dollar-math] を使います（第[ref-number plugins]章）。
-共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
+
+一つの式の中で同じ書き方を繰り返すときは、[code: \\newcommand] で命令を定義します。
+定義は、[code: \\begin] よりも前の、式の先頭に書きます。
+
+@listing examples/math-definition.txt
+
+定義した命令は、その式の中だけで使えます。
+次の例では、二つめの式の [code: \\len] が G02802 のエラーになります。
+
+```golem
+[math: \newcommand{\len}[1]{\lvert #1 \rvert} \len{v}] と [math: \len{w}] を比べる。
+```
+
+いくつもの式で使う命令は、[code: style.toml] の [code: \[math.macros\]] に定義します。
+値の中の [code: #1] から [code: #9] は、命令に渡した引数に置き換わります。
+
+```toml
+[math.macros]
+R = "\\mathbb{R}"
+len = "\\lvert #1 \\rvert"
+```
+
+ここに定義した命令は、本の全体の数式と、図の中の数式で使えます。
+
+```golem
+[math: v, w \in \R] について、[math: \len{v}] と [math: \len{w}] を比べる。
+```
+
+定義を式の途中や波括弧の中に書くと G02829、定義だけの式を書くと G02830 のエラーになります。
 
 化学式と反応式は、数式の中の [code: \\ce] で書きます。
 数字は下付きに、電荷は上付きになり、元素記号は立体で組まれます。

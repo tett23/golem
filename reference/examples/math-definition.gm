@@ -1,0 +1,10 @@
+# 三角不等式
+
+@math
+```tex
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\begin{align}
+\norm{x + y} &\le \norm{x} + \norm{y} \\
+\norm{a x} &= \lvert a \rvert \norm{x}
+\end{align}
+```
