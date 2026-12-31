@@ -235,7 +235,13 @@ directory = "../vendor"
 EOF_CONFIG
 
 if [ "$CLI" = true ]; then
-  EMET_PEG_HS_CLI_ONLY=1 sh "$SRC/scripts/setup-peg-hs.sh" "$TMP/peg-hs"
+  # As cabal does with a dependency, only a build that fails shows its
+  # output: the warnings of peg-hs are not those of Golem.
+  EMET_PEG_HS_CLI_ONLY=1 sh "$SRC/scripts/setup-peg-hs.sh" "$TMP/peg-hs" >"$TMP/peg-hs.log" 2>&1 || {
+    cat "$TMP/peg-hs.log" >&2
+    echo "fetch-emet: peg-hs did not build" >&2
+    exit 1
+  }
   (
     cd "$SRC"
     cargo +"$RUST_VERSION" build --offline --locked --release --target-dir "$TMP/rust" \
