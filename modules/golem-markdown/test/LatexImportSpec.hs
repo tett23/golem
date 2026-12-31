@@ -292,6 +292,16 @@ latexImportTests fuzzing =
         gm "\\verb|a]b|と\\LaTeX{}と\\LaTeX です。\n" @?= "[code: a\\]b]とLaTeXとLaTeXです。\n"
         gm "甲\\\\乙\\\\\n\n丙\n" @?= "甲\\\n乙\n\n丙\n"
         gm "\\ruby{漢字}{かんじ}\n" @?= "[ruby かんじ: 漢字]\n",
+      testCase "root ADR 0835: percent signs that a dropped command stands between are no comment of Golem" $ do
+        let signs = "\\%\\noindent \\%"
+        gm ("\\chapter{" <> signs <> "}\n\\LaTeX{} 甲乙。\n") @?= "# \\%%\n\nLaTeX 甲乙。\n"
+        gm ("甲" <> signs <> "乙\n") @?= "甲\\%%乙\n"
+        gm ("\\begin{tabular}{l}" <> signs <> "\\end{tabular}\n") @?= "| \\%% |\n|:---|\n"
+        gm ("\\emph{" <> signs <> "}と\\textbf{" <> signs <> "}\n") @?= "[italic: \\%%]と[strong: \\%%]\n"
+        gm ("甲\\footnote{" <> signs <> "}\n") @?= "甲[note fn-1]\n\n@note fn-1\n  \\%%\n"
+        gm ("\\%" <> signs <> "\\noindent \\%\n") @?= "\\%\\%\\%%\n"
+        -- one sign alone, and those of a formula and of code, stay
+        gm "100\\%\\noindent 、$\\%$\\%、\\verb|%%|\n" @?= "100%、[math: \\%]%、[code: \\%%]\n",
       testCase "root ADR 0835: the contents, the page breaks and the commands that are left out" $ do
         gm "\\tableofcontents\n\\clearpage\n\\newpage\n\\thispagestyle{empty}\n\\noindent 甲\n" @?= "@toc\n\n@page-break\n\n甲\n"
         length (reasons "G10103" (importText "\\pagestyle{plain}\\thispagestyle{empty}\\pagenumbering{roman}\\noindent\\centering 甲\n")) @?= 5,
