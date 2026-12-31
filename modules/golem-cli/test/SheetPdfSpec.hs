@@ -10,6 +10,8 @@ module SheetPdfSpec
     withBook,
     inServerWith,
     ask,
+    askWith,
+    approvedFonts,
     built,
     refused,
     refreshes,

@@ -6,6 +6,7 @@ decided in golem-driver.
 -}
 module SheetFirstSpec (sheetFirstTests) where
 
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -28,21 +29,21 @@ sheetFirstTests =
         numberedBook $ \root -> do
           whole <- buildWhole root
           values <- valuesOf root
-          forM_ ["a.gm", "b.gm", "c.gm", "d.gm"] $ \sheet -> firstServer root $ \client -> do
-            r <- ask client root sheet (Just (valuesPath root)) >>= built
+          forM_ ["a.gm", "b.gm", "c.gm", "d.gm"] $ \sheet -> firstServer root $ \client asks -> do
+            r <- asks sheet (Just (valuesPath root)) >>= built
             assertEqual sheet (Just "provisional", Just "current", Just "current") (textAt ["numbers"] r, textAt ["pageNumbers"] r, textAt ["position"] r)
             let (first, count) = recorded sheet values
             drawn <- pagesOf (outDir root </> "layout-map.json")
             samePages sheet (take count (drop (first - 1) whole)) drawn
             told <- nextRefresh client 1
             told @?= J.object ["rootUri" J..= uriOf root]
-            again <- ask client root sheet (Just (valuesPath root)) >>= built
+            again <- asks sheet (Just (valuesPath root)) >>= built
             textAt ["numbers"] again @?= Just "current"
             pagesOf (outDir root </> "layout-map.json") >>= samePages sheet drawn
             refreshes client >>= (@?= 1) . length,
       testCase "root ADR 0872 I1, I6, I9: without a record the first sheet is set, and a label of another sheet is no error" $
-        numberedBook $ \root -> forM_ ["a.gm", "b.gm"] $ \sheet -> firstServer root $ \client -> do
-          r <- ask client root sheet Nothing >>= built
+        numberedBook $ \root -> forM_ ["a.gm", "b.gm"] $ \sheet -> firstServer root $ \_ asks -> do
+          r <- asks sheet Nothing >>= built
           (textAt ["numbers"] r, textAt ["pageNumbers"] r) @?= (Just "none", Just "none"),
       testCase "root ADR 0872 I1: a page-values.json of a golem that did not write the numbers gives the pages, and no number" $
         numberedBook $ \root -> do
@@ -50,8 +51,8 @@ sheetFirstTests =
           J.Object values <- valuesOf root
           assertBool "numbering" (KeyMap.member "numbering" values)
           BS.writeFile (root </> "old.json") (BL.toStrict (J.encode (J.Object (KeyMap.delete "numbering" values))))
-          firstServer root $ \client -> do
-            r <- ask client root "c.gm" (Just (root </> "old.json")) >>= built
+          firstServer root $ \_ asks -> do
+            r <- asks "c.gm" (Just (root </> "old.json")) >>= built
             (textAt ["numbers"] r, textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just "none", Just "current", Just "current"),
       testCase "root ADR 0872 I1, I9: a sheet that the record does not have is set without its numbers" $
         numberedBook $ \root -> do
@@ -59,42 +60,42 @@ sheetFirstTests =
           manifest <- BS.readFile (root </> "manifest.toml")
           BS.writeFile (root </> "manifest.toml") (TE.encodeUtf8 (T.replace "{ file = \"d.gm\"" "{ file = \"new.gm\", master = \"body\" }, { file = \"d.gm\"" (TE.decodeUtf8 manifest)))
           write root "new.gm" "@page-break recto\n\n# 本\n\n[ref-number last]\n"
-          firstServer root $ \client -> do
-            r <- ask client root "new.gm" (Just (valuesPath root)) >>= built
+          firstServer root $ \_ asks -> do
+            r <- asks "new.gm" (Just (valuesPath root)) >>= built
             textAt ["numbers"] r @?= Just "none",
       testCase "root ADR 0872 I1, I5, I7: after a chapter is added before it, the sheet has the numbers recorded, and then those of the book" $
         numberedBook $ \root -> do
           _ <- buildWhole root
           write root "a.gm" ("# 文\n\n" <> textOf "a.gm")
-          firstServer root $ \client -> do
-            r <- ask client root "d.gm" (Just (valuesPath root)) >>= built
+          firstServer root $ \client asks -> do
+            r <- asks "d.gm" (Just (valuesPath root)) >>= built
             textAt ["numbers"] r @?= Just "provisional"
             early <- BS.readFile (outDir root </> "sheet.pdf")
             _ <- nextRefresh client 1
-            again <- ask client root "d.gm" (Just (valuesPath root)) >>= built
+            again <- asks "d.gm" (Just (valuesPath root)) >>= built
             textAt ["numbers"] again @?= Just "current"
             late <- BS.readFile (outDir root </> "sheet.pdf")
             assertBool "another number" (early /= late),
       testCase "root ADR 0872 I4, I6, I9: a label that no sheet has is an error only after the whole book is evaluated" $
         numberedBook $ \root -> do
           write root "c.gm" (textOf "c.gm" <> "\n[ref-number nowhere]\n")
-          firstServer root $ \client -> do
-            r <- ask client root "c.gm" Nothing >>= built
+          firstServer root $ \client asks -> do
+            r <- asks "c.gm" Nothing >>= built
             textAt ["numbers"] r @?= Just "none"
             _ <- nextRefresh client 1
-            again <- ask client root "c.gm" Nothing
+            again <- asks "c.gm" Nothing
             assertBool (show again) (refused again && "G04003" `T.isInfixOf` T.pack (show again)),
       testCase "root ADR 0872 I4, I5: an error in another sheet does not stop the sheet, and one of its own does" $
         numberedBook $ \root -> do
           write root "d.gm" (textOf "d.gm" <> "\n[nothing-of-this-name]\n")
-          firstServer root $ \client -> do
-            r <- ask client root "b.gm" Nothing >>= built
+          firstServer root $ \client asks -> do
+            r <- asks "b.gm" Nothing >>= built
             textAt ["numbers"] r @?= Just "none"
             _ <- nextRefresh client 1
-            again <- ask client root "b.gm" Nothing
+            again <- asks "b.gm" Nothing
             assertBool (show again) (refused again)
-          firstServer root $ \client -> do
-            own <- ask client root "d.gm" Nothing
+          firstServer root $ \_ asks -> do
+            own <- asks "d.gm" Nothing
             assertBool (show own) (refused own),
       testCase "root ADR 0872 I1, I8: a client that declares nothing waits right after the start, and is not told" $
         numberedBook $ \root -> do
@@ -106,7 +107,12 @@ sheetFirstTests =
             refreshes client >>= (@?= [])
     ]
   where
-    firstServer = inServerWith (J.object ["experimental" J..= J.object ["golem" J..= J.object ["provisionalNumbers" J..= True]]])
+    -- the approval of the fonts takes their hashes, before the start, so that the first request is sent right after it
+    firstServer root act = do
+      approved <- approvedFonts root
+      _ <- evaluate (BL.length (J.encode approved))
+      inServerWith (J.object ["experimental" J..= J.object ["golem" J..= J.object ["provisionalNumbers" J..= True]]]) root $ \client ->
+        act client (\sheet values -> askWith client root sheet values (outDir root) approved)
     write root path text = BS.writeFile (root </> path) (TE.encodeUtf8 text)
     -- the chapters and the sections have numbers
     numberedBook act = withBook book $ \root -> do
