@@ -1,6 +1,6 @@
 # ADR 0875: ページの下の注と傍注の中の注を、外の注のすぐ後に置く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
