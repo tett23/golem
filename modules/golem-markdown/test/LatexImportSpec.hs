@@ -7,6 +7,7 @@ an input that ends the process (scripts/ci/latex-fuzz.sh).
 -}
 module LatexImportSpec (Fuzzing, fuzzingFromEnvironment, latexImportTests) where
 
+import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
 import Control.DeepSeq (force)
 import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (forM_, when)
@@ -18,7 +19,7 @@ import Data.Functor.Identity (runIdentity)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, decodeUtf8Lenient, encodeUtf8)
@@ -467,6 +468,7 @@ latexImportTests fuzzing =
         length (dedupe styles) === length styles
         Hedgehog.assert (all (\s -> isAsciiLower (T.head s) && T.all (\c -> isAsciiLower c || isDigit c || c == '-') s) styles)
         Hedgehog.assert (not (any (`elem` ["body", "verse", "caption", "sidenote", "table", "code", "display-math", "toc-1"]) styles)),
+      definitionScopeTests,
       testCase "root ADR 0835 I4: labels that differ have names that differ" $ do
         let src = T.concat ["\\section{甲}\\label{" <> l <> "}\n" | l <- ["fig:a", "fig-a", "Fig:A"]] <> "\\ref{fig:a}、\\ref{fig-a}、\\ref{Fig:A}\n"
         [l | l <- T.lines (gm src), "@label" `T.isPrefixOf` l] @?= ["@label fig-a", "@label fig-a-2", "@label fig-a-3"]
@@ -610,3 +612,244 @@ genCalls = do
 -- | What opens, closes and breaks the constructs of LaTeX.
 pieces :: [Text]
 pieces = sortOn T.length ["\\", "{", "}", "[", "]", "%", "\n", "\r\n", "$", "$$", "&", "#1", "~", "甲", "a", " ", "\\begin{", "\\end{", "\\begin{document}", "\\end{document}", "\\begin{figure}", "\\end{figure}", "\\item", "\\\\", "\\verb|", "\\newcommand", "\\def\\x", "\\x", "\\section{", "\\label{", "\\ref{", "\\input{", "\\makeatletter", "\\usepackage{", "\\newtheorem{", "\\title{", "\\caption{", "\\if", "\\fi"]
+
+-- ------------------------------------------------------------ where a definition applies (root ADR 0886)
+
+definitionScopeTests :: TestTree
+definitionScopeTests =
+  testGroup
+    "where a definition applies"
+    [ testCase "root ADR 0886 I5: a manuscript with no definition is as before" $
+        readable [] "前の文。\n$x$ と\\emph{後}。\n" @?= "前の文。 [math: x] と[italic: 後]。\n",
+      testCase "root ADR 0886 I2, I5: a definition applies after its end" $ do
+        readable [] "\\newcommand{\\a}{あ}\\a\n" @?= "あ\n"
+        readable [] "\\newcommand{\\k}{\\j}\\newcommand{\\j}{あ}\\k\n" @?= "あ\n",
+      testCase "root ADR 0886 I2: a call before the definition is a mark that says so" $ do
+        readable [] "前\\a\\newcommand{\\a}{あ}\n" @?= "前〔\\a〕\n"
+        readable [] "\\a\\newcommand{\\a}{あ}\\a\n" @?= "〔\\a〕 あ\n"
+        whys [] "\\a\\newcommand{\\a}{あ}\\a\n" @?= ["`\\a` を変換できなかったので、未変換の印にしました（この呼び出しより後で定義されています）"],
+      testCase "root ADR 0886 I2: a command in the text of a macro is read where the macro is called" $
+        readable [] "\\newcommand{\\k}{\\j}前\\k 、\\newcommand{\\j}{あ}\\k\n" @?= "前〔\\k〕 、あ\n",
+      testCase "root ADR 0886 I2: the order holds for environments and for commands that store a value" $ do
+        let environment = "\\newenvironment{z}{甲}{乙}\n"
+            use = "\\begin{z}中\\end{z}\n"
+        readable [] (environment <> use) @?= "甲中乙\n"
+        assertBool (show (whys [] (use <> environment))) (any ("この呼び出しより後で" `T.isInfixOf`) (whys [] (use <> environment)))
+        let store = "\\makeatletter\\def\\who#1{\\gdef\\@who{#1}}\\makeatother\n"
+        length (reasons "G10104" (importText (store <> "\\who{山田}\n"))) @?= 1
+        reasons "G10104" (importText ("\\who{山田}\n" <> store)) @?= []
+        assertBool (show (whys [] ("\\who{山田}\n" <> store))) (any ("この呼び出しより後で" `T.isInfixOf`) (whys [] ("\\who{山田}\n" <> store))),
+      testCase "root ADR 0886 I2: a definition in a formula applies nowhere" $
+        forM_ [("$", "$"), ("$$", "$$"), ("\\(", "\\)"), ("\\[", "\\]")] $ \(open, close) -> do
+          let src = open <> "\\newcommand{\\a}{x}\\a" <> close <> "\n\n前$\\a$と\\a 。\n"
+          assertBool (T.unpack (readable [] src)) ("前〔$\\a$〕と〔\\a〕" `T.isInfixOf` readable [] src)
+          assertBool (T.unpack (readable [] src)) (not ("[math: x]" `T.isInfixOf` readable [] src)),
+      testCase "root ADR 0886 I2: a formula ends in its own braces, or at an empty line" $ do
+        -- the grammar takes the rest of a document into the mark of a formula that does not end, so the formula is before the document
+        let applied before = readable [] (inDocument (before <> "\\newcommand{\\a}{あ}") "前\\a。")
+            applies before = assertBool (T.unpack (applied before)) ("前あ。" `T.isInfixOf` applied before)
+            stays before = assertBool (T.unpack (applied before)) ("前〔\\a〕。" `T.isInfixOf` applied before)
+        forM_ ["$", "$$", "\\(", "\\["] $ \open -> do
+          forM_ ["\n\n", "\n \t\n", "% 注\n\n", "\\\n\n", "\r\n\r\n", "\r\r"] $ \line -> applies ("値は5" <> open <> "です。" <> line)
+          applies ("{値は5" <> open <> "です。}")
+          stays ("値は5" <> open <> "です。\n")
+          stays ("値は5" <> open <> "です。\r\n字")
+          stays ("値は5" <> open <> "です{字\n\n字}")
+        applies "$x\\mbox{$y$}z$ $$x$$ \\(x\\) \\[x\\] $x$$y$\n"
+        applies "\\\\[2pt]"
+        stays "$x\\mbox{$y$}z",
+      testCase "root ADR 0886 I5: dollar signs that start no formula are not counted" $
+        forM_ ["\\verb|$|", "\\$", "% $\n", "\\begin{verbatim}\n$\n\\end{verbatim}\n"] $ \dollar -> do
+          let src = "前" <> dollar <> "\\newcommand{\\a}{あ}\n後\\a。\n"
+          assertBool (T.unpack (readable [] src)) ("後あ。" `T.isInfixOf` readable [] src),
+      testCase "root ADR 0886 I2: a package that is loaded in a closed place applies nowhere" $
+        forM_ ["\\ifdraft\\usepackage{my}\\fi", "{\\usepackage{my}}", "$x\\usepackage{my}$", "\\ifdraft\\input{loads}\\fi"] $ \load -> do
+          let src = load <> "\n\n前\\s。\n"
+          assertBool (T.unpack (readable package src)) ("前〔\\s〕。" `T.isInfixOf` readable package src),
+      testCase "root ADR 0886 I2: a package that is loaded in a closed place and outside applies from the load outside" $ do
+        forM_ ["my", "outer", "reads"] $ \name -> do
+          let src = "\\ifdraft\\usepackage{" <> name <> "}\\fi\n\n前\\s。\n\n\\usepackage{" <> name <> "}\n後\\s。\n"
+          assertBool (T.unpack (readable package src)) ("前〔\\s〕。" `T.isInfixOf` readable package src)
+          assertBool (T.unpack (readable package src)) ("後字。" `T.isInfixOf` readable package src)
+        -- the file that loads it is read in a group first
+        let twice = readable package "{\\input{loads}}甲\\s。\\input{loads}乙\\s。\n"
+        assertBool (T.unpack twice) ("甲〔\\s〕。" `T.isInfixOf` twice && "乙字。" `T.isInfixOf` twice)
+        let inner = readable package "\\usepackage{my}\n{\\usepackage{my}}前\\s。\n"
+        assertBool (T.unpack inner) ("前字。" `T.isInfixOf` inner)
+        -- what a package has to say is said once
+        let unread load = length (filter ("読まなかった命令" `T.isInfixOf`) (reasons "G10105" (importWith (texFiles package) (encodeUtf8 load))))
+        unread "\\ifdraft\\usepackage{outer}\\fi\\usepackage{outer}\n" @?= unread "\\usepackage{outer}\n",
+      testCase "root ADR 0886 I2, I4: the definitions of an input apply after it" $
+        readable [("macros.tex", "\\newcommand{\\a}{あ}\n")] "前\\a 。\\input{macros}後\\a 。\n" @?= "前〔\\a〕 。 後あ。\n",
+      testCase "root ADR 0886 I2, I4: a file that is read twice has its calls at two places" $ do
+        readable [("a.tex", "\\a")] "\\input{a}、\\newcommand{\\a}{あ}\\input{a}\n" @?= "〔\\a〕、あ\n"
+        -- a macro whose text cannot be converted at the first place is expanded at the second
+        readable [("k.tex", "\\k")] "\\newcommand{\\k}{\\j}\\input{k}、\\newcommand{\\j}{あ}\\input{k}\n" @?= "〔\\k〕、あ\n",
+      testCase "root ADR 0886 I5: an input that stays a mark has its definitions still" $ do
+        let src = "\\input{open}\n\\end{center}\n\n前\\a。\n"
+            files = [("open.tex", "\\newcommand{\\a}{あ}\n\\begin{center}\n中\n")]
+        assertBool (T.unpack (readable files src)) ("前あ。" `T.isInfixOf` readable files src),
+      testCase "root ADR 0886 I1: manuscripts share no definition, one after another or at once" $ do
+        let sources = [("\\newcommand{\\a}{" <> body <> "}前\\a。\\s。\n", load) | (body, load) <- [("あ", ""), ("い", "\\usepackage{my}\n")]]
+            inputs = [encodeUtf8 (load <> src) | (src, load) <- sources]
+            run bytes = evaluate . force . liSource =<< importLatex (\p -> pure (fromMaybe LatexFileMissing (Map.lookup p (texFiles package)))) [] "main.tex" (FileId 0) bytes
+        alone <- traverse run inputs
+        map (fmap decodeUtf8) alone @?= map (Just . gmOf . importWith (texFiles package)) inputs
+        assertBool (show alone) (and [maybe False ((("前" <> body <> "。") `T.isInfixOf`) . decodeUtf8) r | (r, body) <- zip alone ["あ", "い"]])
+        backwards <- traverse run (reverse inputs)
+        reverse backwards @?= alone
+        waiting <- traverse (\bytes -> newEmptyMVar >>= \done -> done <$ forkIO (putMVar done =<< run bytes)) (concat (replicate 8 inputs))
+        atOnce <- traverse takeMVar waiting
+        atOnce @?= concat (replicate 8 alone),
+      testProperty "root ADR 0886 I2, I5: the calls that are expanded are those of the model" . withTests 1000 . property $ do
+        parts <- forAll genSmall
+        annotate (T.unpack (render parts))
+        let expected = modelCalls parts
+            actual = results parts
+        cover 10 "a call that is expanded" (any (isJust . snd) expected)
+        cover 10 "a call that is not" (any (isNothing . snd) expected)
+        length actual === length expected
+        forM_ (zip expected actual) $ \((closed, body), result) ->
+          -- a call in a closed place may be in a mark of what is around it
+          if closed && isNothing result then success else result === body,
+      testProperty "root ADR 0886 I3: the expanded calls are the same without the definitions in closed places" . withTests 1000 . property $ do
+        parts <- forAll genSmall
+        annotate (T.unpack (render parts))
+        let open = withoutClosed parts
+        cover 10 "a definition in a closed place" (open /= parts)
+        forM_ (zip (results parts) (results open)) $ \(whole, without) -> when (isJust whole) (without === whole),
+      testProperty "root ADR 0886 I4: an input is as its text in its place" . withTests 500 . property $ do
+        Small preamble before <- forAll genSmall
+        [between, file] <- traverse forAll [genBody, genBody]
+        let reading = Small preamble (before <> [Reads] <> between <> [Reads])
+        annotate (T.unpack (render reading))
+        annotate (T.unpack (renderParts file))
+        resultsWith [("file.tex", renderParts file)] reading === results (Small preamble (before <> file <> between <> file))
+    ]
+  where
+    package =
+      [ ("my.sty", "\\newcommand{\\s}{字}\n"),
+        ("outer.sty", "\\RequirePackage{my}\n\\unknown\n"),
+        ("reads.sty", "\\input{defines}\n"),
+        ("defines.tex", "\\newcommand{\\s}{字}\n"),
+        ("loads.tex", "\\usepackage{my}")
+      ]
+    whys files = reasons "G10100" . importWith (texFiles files) . encodeUtf8
+
+-- | The source of an import, each mark as its LaTeX in 〔 〕.
+readable :: [(FilePath, Text)] -> Text -> Text
+readable files = marked . gmOf . importWith (texFiles files) . encodeUtf8
+  where
+    marked t = case T.breakOn "[unconverted \"" t of
+      (before, rest)
+        | T.null rest -> before
+        | otherwise -> let (source, end) = T.breakOn "\" " (T.drop (T.length "[unconverted \"") rest) in before <> "〔" <> T.replace "\\\\" "\\" source <> "〕" <> marked (T.drop 1 (T.dropWhile (/= ']') end))
+
+-- | The parts of a small manuscript whose groups, environments and conditions end.
+data Part
+  = -- | a command and its text
+    Defines !Text !Text
+  | Calls !Text
+  | CallsInFormula !Text
+  | -- | the package of 'resultsWith'
+    Loads
+  | -- | the file of 'resultsWith'
+    Reads
+  | -- | how a closed place starts and ends, and what is in it
+    Closed !Text !Text ![Part]
+  deriving stock (Eq, Show)
+
+-- | A manuscript: what stands before its document, and the document.
+data Small = Small ![Part] ![Part]
+  deriving stock (Eq, Show)
+
+-- | The calls are in the document only, and the formulas that do not end are before it, as the grammar takes the rest of a document into one.
+genSmall :: Gen Small
+genSmall = Small <$> Gen.list (Range.linear 0 4) (Gen.frequency [(4, genDefining), (1, genClosed [("5" <> open, "\n") | open <- ["$", "$$", "\\(", "\\["]] genDefining)]) <*> genBody
+
+genBody :: Gen [Part]
+genBody = Gen.list (Range.linear 0 10) (part (2 :: Int))
+  where
+    part depth =
+      Gen.frequency $
+        [(4, genDefining), (4, Calls <$> name), (2, CallsInFormula <$> name)]
+          <> [ (1, inner)
+             | depth > 0,
+               inner <-
+                 [ genClosed [("{", "}"), ("\\ifdraft\n", "\\fi"), ("\\begin{center}\n", "\\end{center}")] (part (depth - 1)),
+                   genClosed [("$z", "$"), ("$$z", "$$"), ("\\(z", "\\)"), ("\\[z", "\\]")] genDefining
+                 ]
+             ]
+    name = Gen.element ["a", "b", "k", "s"]
+
+-- | A definition or a load; few of the definitions differ from the others of their name.
+genDefining :: Gen Part
+genDefining = Gen.choice [Defines "a" <$> Gen.frequency [(5, pure "x"), (1, pure "y")], pure (Defines "b" "y"), Defines "k" <$> Gen.frequency [(5, pure "\\a"), (1, pure "\\b")], pure (Defines "s" "x"), pure Loads]
+
+genClosed :: [(Text, Text)] -> Gen Part -> Gen Part
+genClosed places part = uncurry Closed <$> Gen.element places <*> Gen.list (Range.linear 0 2) part
+
+render :: Small -> Text
+render (Small preamble body) = inDocument (renderParts preamble) (renderParts body)
+
+renderParts :: [Part] -> Text
+renderParts = T.concat . map ((<> "\n") . part)
+  where
+    part = \case
+      Defines name body -> "\\newcommand{\\" <> name <> "}{" <> body <> "}"
+      Calls name -> "〈\\" <> name <> "〉"
+      CallsInFormula name -> "〈$\\" <> name <> "$〉"
+      Loads -> "\\usepackage{package}"
+      Reads -> "\\input{file}"
+      Closed start end parts -> start <> renderParts parts <> end
+
+-- | What each call becomes in the source: the text of its expansion, or nothing.
+results :: Small -> [Maybe Text]
+results = resultsWith []
+
+resultsWith :: [(FilePath, Text)] -> Small -> [Maybe Text]
+resultsWith files = map (result . T.strip . T.takeWhile (/= '〉')) . drop 1 . T.splitOn "〈" . gmOf . importWith (texFiles (("package.sty", "\\newcommand{\\s}{x}\n") : files)) . encodeUtf8 . render
+  where
+    result t = let inner = fromMaybe t (T.stripSuffix "]" =<< T.stripPrefix "[math: " t) in if inner `elem` ["x", "y"] then Just inner else Nothing
+
+-- | The parts without the definitions in closed places.
+withoutClosed :: Small -> Small
+withoutClosed (Small preamble body) = Small (map outside preamble) (map outside body)
+  where
+    outside = \case
+      Closed start end parts -> Closed start end (concatMap calls parts)
+      other -> other
+    calls = \case
+      Closed start end parts -> [Closed start end (concatMap calls parts)]
+      other -> [other | not (defining other)]
+    defining = \case
+      Defines _ _ -> True
+      Loads -> True
+      _ -> False
+
+{- | The calls in their order by the rules of root ADR 0886, without its text:
+whether each is in a closed place, and the text of its expansion.
+-}
+modelCalls :: Small -> [(Bool, Maybe Text)]
+modelCalls (Small preamble document) = [(closed, expansion at name) | (at, (closed, Just name)) <- zip [0 :: Int ..] (map (fmap called) flat)]
+  where
+    flat = flatten False (preamble <> document)
+    flatten closed = concatMap $ \case
+      Closed _ _ inner -> flatten True inner
+      other -> [(closed, other)]
+    called = \case
+      Calls name -> Just name
+      CallsInFormula name -> Just name
+      _ -> Nothing
+
+    loads = [(at, closed) | (at, (closed, Loads)) <- zip [0 ..] flat]
+    -- the loads in closed places count only where there is none outside
+    loaded = take 1 ([l | l@(_, False) <- loads] <> loads)
+    definitions = [(at, closed, name, body) | (at, (closed, Defines name body)) <- zip [0 ..] flat] <> [(at, closed, "s", "x") | (at, closed) <- loaded]
+
+    expansion at name = case [(from, closed, body) | (from, closed, n, body) <- definitions, n == name] of
+      found@((_, _, body) : _)
+        | all (\(_, closed, other) -> not closed && other == body) found,
+          any (\(from, _, _) -> from < at) found ->
+            maybe (Just body) (expansion at) (T.stripPrefix "\\" body)
+      _ -> Nothing

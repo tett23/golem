@@ -243,7 +243,7 @@ importLatex reader figureAlts name fid bytes
           let conversion = parseLatexBlocks figureAlts expansion
               offending = Map.fromListWith (\_ old -> old) [(place, "中身の " <> unconvertedName (expandedText expansion sp) <> " を変換できません") | (sp, _) <- lcMarks conversion, Left places <- [originOf expansion (spanPair sp)], place <- places]
               -- a manuscript that goes on so keeps every call as it is
-              every = Map.fromList [((file, from), "中身を変換できません") | not (Map.null offending), rounds >= 20, (Origin file (from, _), t) <- exTaken expansion, t `elem` [Expanded, Converted]]
+              every = Map.fromList [(call, "中身を変換できません") | not (Map.null offending), rounds >= 20, call <- expandedCalls expansion]
               more = (offending <> every) `Map.difference` refused
            in if Map.null more then pure (finished expansion conversion) else attempt (rounds + 1) (refused <> more) manuscript
 
