@@ -184,7 +184,7 @@ instructions fields = do
   require (version == Number 1) "version は 1 でなければなりません"
   knownKeys ["version", "pdf", "pdfSha256", "pageCount", "leaves", "trim", "trimBox", "binding", "method", "signature", "thread", "bodyPaper", "blockThicknessMm", "die", "edges", "inserts"] fields
   pdf <- fields .: "pdf"
-  require (plainName (T.unpack pdf)) "pdf は同じフォルダーのファイルの名前でなければなりません"
+  require (plainName (T.unpack pdf)) "pdf は同じフォルダのファイルの名前でなければなりません"
   digest <- fields .: "pdfSha256"
   require (T.length digest == 64 && T.all (\c -> isDigit c || c >= 'a' && c <= 'f') digest) "pdfSha256 は小文字の十六進 64 桁でなければなりません"
   pageCount <- positiveCount fields "pageCount"
@@ -209,7 +209,7 @@ instructions fields = do
     coordinate = \case
       Number n | Just exact <- exactDecimal n -> pure exact
       _ -> fail "trimBox には数を書きます"
-    word key known value = withText (T.unpack key) (maybe (fail (T.unpack (key <> " は " <> T.intercalate "、" (map fst known) <> " のいずれかでなければなりません"))) pure . (`lookup` known)) value
+    word key known = withText (T.unpack key) (maybe (fail (T.unpack (key <> " は " <> T.intercalate "、" (map fst known) <> " のいずれかでなければなりません"))) pure . (`lookup` known))
 
 plainName :: FilePath -> Bool
 plainName name = name `notElem` ["", ".", ".."] && Posix.takeFileName name == name && Windows.takeFileName name == name && '\0' `notElem` name

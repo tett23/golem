@@ -1,6 +1,6 @@
 # ADR 0842: 製本の指示を production.json に書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

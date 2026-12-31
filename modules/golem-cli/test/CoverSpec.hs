@@ -146,7 +146,7 @@ coverTests =
                   out = root </> T.unpack digest
               BS.writeFile input source
               writeBundle input out
-              hexOf <$> BS.readFile (out </> "finishing.json") >>= (@?= digest),
+              BS.readFile (out </> "finishing.json") >>= (@?= digest) . hexOf,
       testCase "root ADR 0842 I6: the spine is the block thickness and the correction, in finishing.json version 2" $
         forM_ [("", 49 % 10, Number 0), (", \"adjustmentMm\": 0.3", 52 % 10, Number 0.3), (", \"adjustmentMm\": -0.1", 48 % 10, Number (-0.1))] $ \(adjustment, expected, recorded) ->
           forM_ [("cover", "left", []), ("jacket", "right", ["\"frontFlapMm\": 20", "\"backFlapMm\": 30"])] $ \(kind, binding, extras) ->
@@ -262,8 +262,8 @@ bodyPaper = object ["name" .= ("上質紙" :: T.Text), "weight" .= object ["gram
 
 -- | production.json of a book of 97 pages, with other values for some keys.
 instructions :: [(Key.Key, Value)] -> KeyMap.KeyMap Value
-instructions changed =
-  foldr (uncurry KeyMap.insert) known changed
+instructions =
+  foldr (uncurry KeyMap.insert) known
   where
     known =
       KeyMap.fromList

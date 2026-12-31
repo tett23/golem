@@ -267,7 +267,11 @@ thickness-mm = 0.1
 設定の [code: spine] に、次のように書きます。
 
 ```json
-{"mode": "production", "file": "build/pdf/production.json", "adjustmentMm": 0.3}
+{
+  "mode": "production",
+  "file": "build/pdf/production.json",
+  "adjustmentMm": 0.3
+}
 ```
 
 [code: adjustmentMm] は、束幅に足す補正です。
