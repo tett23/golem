@@ -1,7 +1,8 @@
 -- the enumerations are built in the tests that check them, and must not
 -- be floated out into values that live as long as the program: those
 -- would hold every input checked (docs/adr/0208)
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 {- | The breaks between the boxes of a Latin word that an inline boundary
 cuts (docs/adr ADR 0280): W1 and W2 on the pairs of the ADR, the smallest

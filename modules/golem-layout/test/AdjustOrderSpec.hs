@@ -1,6 +1,7 @@
 -- the enumerations are built in the tests that check them, and must not
 -- be floated out into values that live as long as the program (docs/adr/0208)
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 {- | The places of line adjustment in the order of JLReq (docs/adr/0278):
 the kinds of glue, the stages that shrink and stretch a set line, and A1

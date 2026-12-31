@@ -1,4 +1,5 @@
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 module PaginateElementsEnum (paginateElementsTests) where
 

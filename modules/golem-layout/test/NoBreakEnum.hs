@@ -1,7 +1,8 @@
 -- the enumerations are built in the tests that check them, and must not
 -- be floated out into values that live as long as the program: those
 -- would hold every input checked (docs/adr/0208)
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 {- | The ranges that do not break (docs/adr ADR 0272) on every small input:
 a run of parts, each in a range or not, after 'あ' set some times and
