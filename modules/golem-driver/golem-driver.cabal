@@ -308,6 +308,7 @@ test-suite golem-driver-page-test
     ReuseSpec
     RunningHeadMarkupSpec
     SeparatorSpec
+    SettledRoundsSpec
     ShapePathsSpec
     SinglePageSpec
     SoftHyphenSpec

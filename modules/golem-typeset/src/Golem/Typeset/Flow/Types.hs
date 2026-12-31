@@ -67,6 +67,7 @@ module Golem.Typeset.Flow.Types
     Composed (..),
     FlowEnv (..),
     noteCitationEnv,
+    labelPageOf,
     lookEnv,
     withMath,
     bookNoteSites,

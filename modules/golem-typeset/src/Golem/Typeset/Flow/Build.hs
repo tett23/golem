@@ -199,7 +199,9 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointWith (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+      -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
+      settled built assumed actual = if settledUnits inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
+  result <- fixpointWith settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -602,9 +604,12 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too. The labels
 and marks of @before@ that are on no page laid out keep their pages, and
 @inBook@ gives the pages laid out their places in the book (root ADR 0830).
+The rounds stop too when @settledWith@, given the value of the round, the
+pages assumed and the pages laid out, gives the value to end with: the next
+round would change no unit (root ADR 0867).
 -}
-fixpointWith :: Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
+fixpointWith :: (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointWith settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -615,12 +620,11 @@ fixpointWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
           let actual = Assumed (settled asLabels (labelPages sections pages)) (settled asMarks (markPages sections pages)) (cutsOf built pages) (mastersOf built pages) (asUnplaced before)
               settled field placed = Map.union (Map.map (inBook pages) placed) (field before)
-           in if actual == assumed
-                then pure (Right (built, pages))
-                else
-                  if i >= maxIterations
-                    then pure (Left [if null (moved actual asLabels) && null (moved actual asMarks) then cutsNotSettled else notSettled (moved actual asLabels) (moved actual asMarks)])
-                    else go (i + 1) (Just built) actual
+           in case if actual == assumed then Just built else settledWith built assumed actual of
+                Just final -> pure (Right (final, pages))
+                Nothing
+                  | i >= maxIterations -> pure (Left [if null (moved actual asLabels) && null (moved actual asMarks) then cutsNotSettled else notSettled (moved actual asLabels) (moved actual asMarks)])
+                  | otherwise -> go (i + 1) (Just built) actual
       where
         moved :: (Ord k) => Assumed -> (Assumed -> Map k PageLabel) -> [k]
         moved now field = [k | k <- Map.keys (Map.union (field now) (field assumed)), Map.lookup k (field now) /= Map.lookup k (field assumed)]
@@ -2809,43 +2813,66 @@ destAnchors book units firsts figs headingSpans flow =
       FBoxed {fbBody = fs} -> concatMap ofFlow fs
       _ -> []
 
-{- | Whether a unit refers to a page (docs/adr ADR 0251): a [ref-page]
-anywhere in its inlines, its list marker, the cells of its table or the
-caption of its figure, in notes, sidenotes, ruby and spans too. Its
-composition reads the pages assumed, so it is composed in every round.
+{- | Whether a round with the pages laid out would compose the same units
+(root ADR 0867): the cuts and the master pages are those assumed, every
+page a unit refers to is the one assumed, and the marks that moved, if
+any, change no unit and no width of the markers of a list. They are asked
+in this order, as the last makes the units again.
+-}
+settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Assumed -> Bool
+settledUnits inp geom fonts built assumed actual =
+  asCuts actual == asCuts assumed
+    && asMasters actual == asMasters assumed
+    && all (all (\l -> pageIn actual l == pageIn assumed l) . unitPageRefs . snd) (bUnits built)
+    && (asMarks actual == asMarks assumed || flowUnits (flowEnv inp geom fonts actual) == (bUnits built, bWidths built))
+  where
+    -- as the composition reads it ('lookEnv'): of a note, the page of its mark
+    pageIn = labelPageOf (piBook inp)
+
+{- | Whether a unit refers to a page (docs/adr ADR 0251). Its composition
+reads the pages assumed, so it is composed in every round.
 -}
 refersToPage :: Unit -> Bool
-refersToPage u =
-  inlinesReferToPage (uInlines u) || maybe False inlinesReferToPage (uMarker u) || case uKind u of
-    UTable t -> any inlinesReferToPage (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
-    UFigure fig -> any (any inlinesReferToPage . blockInlineLists) (figCaption fig)
-    _ -> False
+refersToPage = not . null . unitPageRefs
 
-{- | Whether inlines hold a [ref-page], at any depth. A page number of a
-line of the index (a 'Resolved' to its mark) holds the page already: the
+{- | The labels whose pages a unit refers to: of a [ref-page] anywhere in
+its inlines, its list marker, the cells and the caption of its table or
+the caption of its figure or its code, in notes, sidenotes, ruby and spans
+too.
+-}
+unitPageRefs :: Unit -> [Text]
+unitPageRefs u =
+  pageRefs (uInlines u) <> maybe [] pageRefs (uMarker u) <> case uKind u of
+    UTable t -> concatMap pageRefs (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
+    UFigure fig -> concatMap (concatMap pageRefs . blockNoteInlineLists) (figCaption fig)
+    UCode _ code -> maybe [] pageRefs (codeCaption code)
+    _ -> []
+
+{- | The labels of the [ref-page] in inlines, at any depth. A page number of
+a line of the index (a 'Resolved' to its mark) holds the page already: the
 line changes when the page does, and is composed again by that (I3).
 -}
-inlinesReferToPage :: [InlineF r] -> Bool
-inlinesReferToPage = any $ \case
-  Ref _ RefPage _ -> True
-  Resolved _ _ _ is -> inlinesReferToPage is
-  Distribute _ _ is -> inlinesReferToPage is
-  Boxed _ _ is -> inlinesReferToPage is
-  Ruby _ _ a -> inlinesReferToPage (raBase a)
-  Kenten _ _ is -> inlinesReferToPage is
-  Color _ _ is -> inlinesReferToPage is
-  CharStyle _ _ is -> inlinesReferToPage is
-  OpenTypeFeatures _ _ _ is -> inlinesReferToPage is
-  FontAxes _ _ _ is -> inlinesReferToPage is
-  FontFallback _ _ is -> inlinesReferToPage is
-  Outlined _ is -> inlinesReferToPage is
-  Note _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
-  Sidenote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
-  Endnote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
-  Link _ _ is -> inlinesReferToPage is
-  Lang _ _ is -> inlinesReferToPage is
-  ChannelItem _ ci -> inlinesReferToPage (ciBody ci)
-  _ -> False
+pageRefs :: [InlineF r] -> [Text]
+pageRefs = concatMap $ \case
+  Ref _ RefPage l -> [l]
+  Resolved _ _ _ is -> pageRefs is
+  Distribute _ _ is -> pageRefs is
+  Boxed _ _ is -> pageRefs is
+  Ruby _ _ a -> pageRefs (raBase a)
+  Kenten _ _ is -> pageRefs is
+  Color _ _ is -> pageRefs is
+  CharStyle _ _ is -> pageRefs is
+  OpenTypeFeatures _ _ _ is -> pageRefs is
+  FontAxes _ _ _ is -> pageRefs is
+  FontFallback _ _ is -> pageRefs is
+  Outlined _ is -> pageRefs is
+  Note _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Sidenote _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Endnote _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
+  Link _ _ is -> pageRefs is
+  Lang _ _ is -> pageRefs is
+  ChannelItem _ ci -> pageRefs (ciBody ci)
+  _ -> []
 
 {- | The links between ruled blocks (golem-driver ADR 0027): a block whose
 rule before follows right after a block with a rule after shares its
