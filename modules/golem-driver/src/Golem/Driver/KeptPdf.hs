@@ -35,7 +35,7 @@ import Data.Aeson.Types (parseMaybe)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isDigit)
-import Data.List (isPrefixOf, sort, sortOn)
+import Data.List (isPrefixOf, sort, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
@@ -46,7 +46,7 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Syntax (Fact (..), Profile (..))
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory, renameFile)
-import System.FilePath (isRelative, takeExtension, takeFileName, (</>))
+import System.FilePath (dropExtension, isRelative, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
 import Text.Read (readMaybe)
 
@@ -276,10 +276,13 @@ listKept dir = do
     pure ((k,) <$> bookPdfOf pdfs)
 
 {- | The PDF of the book among the files of a build: the one of the shortest
-name, as those of its plates of finishing add to it (root ADR 0840).
+name, as those of its plates of finishing add to it (root ADR 0840), and
+not the copy of a PDF of an insert (root ADR 0847).
 -}
 bookPdfOf :: [FilePath] -> Maybe FilePath
-bookPdfOf files = listToMaybe (sortOn length [file | file <- files, takeExtension file == ".pdf"])
+bookPdfOf files = listToMaybe (sortOn (\file -> (isInsert file, length file)) [file | file <- files, takeExtension file == ".pdf"])
+  where
+    isInsert file = maybe False (all isDigit) (stripPrefix "insert-" (dropExtension file))
 
 -- | A PDF to keep, with the files next to it.
 data KeptSource = KeptSource

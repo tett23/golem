@@ -76,7 +76,7 @@ module Golem.Project.Manifest
 where
 
 import Control.DeepSeq (NFData)
-import Control.Monad (join, unless, when, zipWithM_)
+import Control.Monad (join, unless, when, zipWithM, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
@@ -85,7 +85,7 @@ import Data.List (isPrefixOf, sortOn)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -97,7 +97,8 @@ import GHC.Generics (Generic)
 import Golem.Numerals.Notation (Notation, notationName, notationNamed, notations)
 import Golem.Parser.SourceSettings
 import Golem.Project.Paper (Paper (..), PaperWeight (..), decimalLimits, exactDecimal)
-import Golem.Project.Production (Production (..), methodWords)
+import Golem.Project.Paths (normalizeRelative, pathErrorMessage)
+import Golem.Project.Production (Insert (..), InsertKind (..), InsertPosition (..), Method (..), Production (..), insertKindWords, methodWords)
 import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, syntaxMessage)
 import Golem.Project.TomlSchema (Node, unknownKeys)
 import Golem.Syntax
@@ -697,15 +698,46 @@ instance FromValue Manifest where
 
 -- | [production] (root ADR 0842). The decimals are read again as they are written by 'exactProduction'.
 productionTable :: Value' l -> Matcher l Production
-productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <*> optKeyOf "body-paper" paper)
+productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <*> optKeyOf "body-paper" (paper "body-paper") <*> (fromMaybe [] <$> optKeyOf "inserts" inserts))
   where
     method = \case
       Text' _ v | Just m <- lookup v methodWords -> pure m
       Text' l v -> failAtCode l "G03137" (T.unpack ("method に書けるのは " <> T.intercalate "、" ["\"" <> w <> "\"" | (w, _) <- methodWords] <> " のどれかです: " <> v))
       v -> typeError "string" v
-    paper v = flip parseTableFromValue v $ do
+    -- a sheet of [[production.inserts]] (root ADR 0847); its place is checked by 'insertDiagnostics'
+    inserts = \case
+      List' _ xs -> zipWithM (\i x -> inIndex i (insert x)) [0 ..] xs
+      v -> typeError "array" v
+    insert = parseTableFromValue $ do
+      kind <- reqKeyOf "kind" $ \case
+        Text' _ v | Just k <- lookup v insertKindWords -> pure k
+        Text' l v -> failAtCode l "G03137" (T.unpack ("kind に書けるのは " <> T.intercalate "、" ["\"" <> w <> "\"" | (w, _) <- insertKindWords] <> " のどれかです: " <> v))
+        v -> typeError "string" v
+      position <- reqKeyOf "position" $ \case
+        Text' _ "front" -> pure AtFront
+        Text' _ "back" -> pure AtBack
+        Text' l v -> failAtCode l "G03137" (T.unpack ("position に書けるのは \"front\"、\"back\"、{ after-page = ページ番号 } のどれかです: " <> v))
+        v@Table' {}
+          | kind == Endpaper -> failAtCode (valueAnn v) "G03346" "見返し（endpaper）の position に書けるのは \"front\" か \"back\" だけです"
+          | otherwise -> parseTableFromValue (AfterPage <$> reqKey "after-page") v
+        v -> typeError "string or table" v
+      leaves <- optKeyOf "leaves" $ \case
+        Integer' _ n | n >= 1, n <= toInteger (maxBound :: Int) -> pure (fromInteger n)
+        Integer' l _ -> failAtCode l "G03346" "leaves には、別紙の枚数を 1 以上の整数で書きます"
+        v -> typeError "integer" v
+      stock <- reqKeyOf "paper" (paper "paper")
+      color <- optKeyOf "color" $ \case
+        Text' l v | T.null (T.strip v) -> failAtCode l "G03346" "color には紙の色を書きます。伝える色が無ければ、color を消します"
+        v -> fromValue v
+      artwork <- optKeyOf "artwork" $ \case
+        Text' l v
+          | T.null (T.strip v) -> failAtCode l "G03346" "artwork には、別紙に刷る PDF のパスを書きます"
+          | Left e <- normalizeRelative (T.unpack v) -> failAtCode l "G03346" ("artwork のパスが使えません（" <> pathErrorMessage e <> "）: " <> T.unpack v)
+        v -> T.unpack <$> fromValue v
+      pure (Insert kind position (fromMaybe 1 leaves) stock color artwork)
+    paper label v = flip parseTableFromValue v $ do
       name <- reqKeyOf "name" $ \case
-        Text' l n | T.null (T.strip n) -> failAtCode l "G03345" "body-paper の name には用紙の名前を書きます"
+        Text' l n | T.null (T.strip n) -> failAtCode l "G03345" (label <> " の name には用紙の名前を書きます")
         n -> fromValue n
       grammage <- optKeyOf "grammage-gsm" measure
       ream <- optKeyOf "ream" reamTable
@@ -713,7 +745,7 @@ productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <
       weight <- case (grammage, ream) of
         (Just gsm, Nothing) -> pure (GrammageGsm gsm)
         (Nothing, Just sheets) -> pure sheets
-        _ -> liftMatcher (failAtCode (valueAnn v) "G03345" "body-paper の重さは、grammage-gsm か ream のどちらか一方で書きます")
+        _ -> liftMatcher (failAtCode (valueAnn v) "G03345" (label <> " の重さは、grammage-gsm か ream のどちらか一方で書きます"))
       pure (Paper name weight thickness)
     reamTable = parseTableFromValue $ do
       kg <- reqKeyOf "kg" measure
@@ -731,27 +763,30 @@ productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <
       Double' l _ -> failAtCode l "G03345" "ream の sheets には 1 以上の整数を書きます"
       v -> typeError "integer" v
 
-{- | [production] with the numbers of its paper as they are written, which
+{- | [production] with the numbers of its papers as they are written, which
 the floating-point numbers of the reader of TOML are only near to, or
 G03345 at the first that a paper cannot have (root ADR 0842).
 -}
 exactProduction :: FileId -> Text -> Production -> Either [Diagnostic] Production
-exactProduction fid src production = (\paper -> production {prodBodyPaper = paper}) <$> traverse exactPaper (prodBodyPaper production)
+exactProduction fid src production = do
+  body <- traverse (exactPaper [ValueKey "body-paper"]) (prodBodyPaper production)
+  inserts <- zipWithM (\n insert -> (\paper -> insert {insPaper = paper}) <$> exactPaper [ValueKey "inserts", ValueIndex n, ValueKey "paper"] (insPaper insert)) [0 ..] (prodInserts production)
+  pure production {prodBodyPaper = body, prodInserts = inserts}
   where
-    exactPaper (Paper name weight thickness) =
+    exactPaper at (Paper name weight thickness) =
       Paper name
         <$> ( case weight of
-                GrammageGsm gsm -> GrammageGsm <$> exact ["grammage-gsm"] gsm
+                GrammageGsm gsm -> GrammageGsm <$> exact at ["grammage-gsm"] gsm
                 Ream kg width height sheets ->
                   Ream
-                    <$> exact ["ream", "kg"] kg
-                    <*> exact ["ream", "width-mm"] width
-                    <*> exact ["ream", "height-mm"] height
-                    <*> (sheets <$ exact ["ream", "sheets"] (fromInteger sheets))
+                    <$> exact at ["ream", "kg"] kg
+                    <*> exact at ["ream", "width-mm"] width
+                    <*> exact at ["ream", "height-mm"] height
+                    <*> (sheets <$ exact at ["ream", "sheets"] (fromInteger sheets))
             )
-        <*> traverse (exact ["thickness-mm"]) thickness
-    exact keys near =
-      let site = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src (["production", "body-paper"] <> keys))
+        <*> traverse (exact at ["thickness-mm"]) thickness
+    exact at keys near =
+      let site = fromMaybe (mkSpan fid 0 0) (manifestPathSpan fid src (ValueKey "production" : at <> map ValueKey keys))
           written = T.filter (/= '_') (T.takeWhile (\c -> isDigit c || c `elem` ("+-._eE" :: String)) (textFrom (spanStart site)))
           -- an integer is exact already, and may be hexadecimal
           number
@@ -761,6 +796,35 @@ exactProduction fid src production = (\paper -> production {prodBodyPaper = pape
             Just n | n > 0 -> Right n
             _ -> Left [diagnostic "G03345" Error site ("用紙の " <> T.intercalate "." keys <> " には、正の数で、" <> decimalLimits <> "を書きます")]
     textFrom offset = TE.decodeUtf8 (BS.drop offset (TE.encodeUtf8 src))
+
+{- | The inserts that have no place in the book, whatever its pages are
+(root ADR 0847): the place after the last page is checked when they are
+counted. A book bound through the fold has no place inside, and a sheet
+at its front is one with a sheet at its back.
+-}
+insertDiagnostics :: FileId -> Text -> Production -> [Diagnostic]
+insertDiagnostics fid src production = mapMaybe misplaced placed <> unpaired
+  where
+    saddle = prodMethod production == Just Saddle
+    placed = zip [0 ..] (prodInserts production)
+    misplaced (index, insert) = case insPosition insert of
+      AfterPage n
+        | saddle -> at "G03349" "中綴じ（saddle）の本では、ページの間に別紙を挟めません。position は \"front\" と \"back\" の組にします"
+        | n < 2 -> at "G03348" ("after-page = " <> T.show n <> " の位置には別紙を挟めません。本文の前に入れるなら position = \"front\" と書きます")
+        | odd n -> at "G03347" ("after-page = " <> T.show n <> " は、一枚の紙の表と裏の間です。偶数のページを書きます")
+      _ -> Nothing
+      where
+        at code message = Just (diagnostic code Error (site index ["position", "after-page"]) message)
+    site index keys = manifestValueAt fid src ([ValueKey "production", ValueKey "inserts", ValueIndex index] <> map ValueKey keys)
+    leaf insert = (insKind insert, insLeaves insert, insPaper insert, insColor insert)
+    of' place = [(index, leaf insert) | (index, insert) <- placed, insPosition insert == place]
+    (front, back) = (of' AtFront, of' AtBack)
+    unpaired =
+      [ diagnostic "G03350" Error (site index ["position"]) "中綴じ（saddle）の本では、前と後ろの別紙が一枚の紙でつながります。後ろの別紙は、前の別紙を逆の順に並べたものと、kind、leaves、paper、color を同じにします"
+      | saddle,
+        map snd (reverse front) /= map snd back,
+        (index, _) <- take 1 (back <> front)
+      ]
 
 fontLicenseTable :: Value' l -> Matcher l Bool
 fontLicenseTable = parseTableFromValue (reqKeyOf "check" check)
@@ -1169,6 +1233,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", "text", "variants"], True) -> map fst textVariantNames
   (["font-licenses", "check"], False) -> ["ktav"]
   (["production", "method"], False) -> map fst methodWords
+  (["production", "inserts", "kind"], False) -> map fst insertKindWords
   (["pdf-outputs", _, "from"], False) -> ["pdf", "pdf-screen"]
   (["pdf-outputs", _, "pdf-version"], False) -> ["default", "2.0"]
   (["pdf-outputs", _, "pdfa"], False) -> ["none", "2a"]
@@ -1531,6 +1596,9 @@ parseManifest fid src = do
       tag = mdLanguage (manifestMetadata m)
       loc = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src ["metadata", "language"])
   production <- traverse (exactProduction fid src) (manifestProduction m)
+  case maybe [] (insertDiagnostics fid src) production of
+    [] -> Right ()
+    ds -> Left ds
   unless (isLanguageTag tag) $
     Left [diagnostic "G03119" Error loc ("language を言語のタグの形で書きます: " <> tag)]
   if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)

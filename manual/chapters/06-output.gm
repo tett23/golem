@@ -256,6 +256,44 @@ thickness-mm = 0.1
 [code: production.txt] は、仕上がり寸法、ページ数、綴じの側と方式、本文用紙、束幅を日本語で並べた指示書です。
 [code: production.json] は、同じ内容をプログラムが読むためのファイルです。
 
+### 遊び紙と別紙
+
+本文と違う紙を綴じ込むときは、[code: \[\[production.inserts\]\]] を一種類ずつ足します。
+
+```toml
+[[production.inserts]]
+kind = "flyleaf"
+position = "front"
+color = "黒"
+
+[production.inserts.paper]
+name = "色上質"
+grammage-gsm = 80
+thickness-mm = 0.1
+
+[[production.inserts]]
+kind = "title"
+position = { after-page = 16 }
+artwork = "art/title.pdf"
+
+[production.inserts.paper]
+name = "トレーシングペーパー"
+grammage-gsm = 60
+```
+
+[code: kind] は、[code: "flyleaf"] が遊び紙、[code: "endpaper"] が見返し、[code: "title"] が別紙の扉です。
+[code: position] には、本文の前なら [code: "front"]、後ろなら [code: "back"]、途中なら直前のページの番号を書きます。
+番号はノンブルではなく、PDF の何ページめかを 1 から数えたもので、偶数だけを書けます。
+同じ別紙を何枚か重ねるときは、[code: leaves] に枚数を書きます。
+
+別紙に絵や文字を刷るときは、本文と同じ判型の PDF を別に作り、[code: artwork] にパスを書きます。
+一枚の表と裏で 2 ページとし、裏が白いときも白ページを置きます。
+PDF は [code: production.json] の隣に [code: insert-1.pdf] のような名前で写されます。
+
+別紙は本文のページに数えないので、ノンブルもページ数も変わりません。
+厚さを書いた別紙は束幅に足され、[code: production.txt] には綴じる順の表が付きます。
+刷った別紙を総ページ数に数えるかは印刷所によって違うので、注文の前に確かめてください。
+
 ## 本体表紙とブックカバー
 
 本体表紙や、袖が付いた取り外し式のブックカバーは、[code: golem cover] で一枚の PDF にできます。

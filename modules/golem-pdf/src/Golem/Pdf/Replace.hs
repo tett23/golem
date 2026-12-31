@@ -14,11 +14,12 @@ module Golem.Pdf.Replace
     Replaced (..),
     ReplacedPage (..),
     replacePages,
+    pageTrimSizes,
   )
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (unless, when)
+import Control.Monad (unless, when, (<=<))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -282,6 +283,16 @@ pageBoxes doc p = do
     inheritedRotate depth o
       | depth == 0 = Nothing
       | otherwise = field "Rotate" o <|> (look doc "Parent" o >>= inheritedRotate (depth - 1))
+
+{- | The width and the height of the TrimBox of each page in points, as the
+page is shown: turned by Rotate, and with UserUnit (root ADR 0847).
+-}
+pageTrimSizes :: ByteString -> Either Text [(Rational, Rational)]
+pageTrimSizes bytes = do
+  doc <- readDoc bytes
+  traverse (maybe (Left "ページのボックスを読めません") Right . (shown <=< pageBoxes doc)) (docPages doc)
+  where
+    shown (PageBoxes boxes rotate _) = (\(_, _, w, h) -> if rotate `elem` [90, 270] then (h, w) else (w, h)) <$> lookup "TrimBox" boxes
 
 -- | What differs: a position, a width or a height by more than 0.01 pt.
 differing :: PageBoxes -> PageBoxes -> [Text]

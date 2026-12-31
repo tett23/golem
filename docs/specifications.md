@@ -364,6 +364,7 @@ thickness-mm = 0.1
 | --- | --- | --- |
 | `method` | `"perfect"`（無線綴じ）、`"saddle"`（中綴じ）、`"case"`（上製） | 未指定 |
 | `body-paper` | 本文用紙の表 | 未指定 |
+| `inserts` | 別紙の表の配列（[別紙](#別紙)） | 別紙なし |
 
 `body-paper` には、`name` と重さが必須で、`thickness-mm` は任意である。
 重さは、`grammage-gsm` か、`ream = { kg = 70.5, width-mm = 788, height-mm = 1091, sheets = 1000 }` のどちらか一方で書く。
@@ -375,6 +376,59 @@ thickness-mm = 0.1
 画面用 PDF、ゲラ、シートのプレビューには書かず、エラーで PDF を書かないときも書かない。
 `[production]` は PDF のインスタンス ID の入力に含めないので、この表を足しても変えても、印刷用 PDF のバイト列は同じである。
 ID の入力からは、表の中のコメントと、表の直前の空行も除く。
+
+#### 別紙
+
+別紙は、本文と違う紙で綴じ込む、遊び紙、見返し、別紙の扉である（[root ADR 0847](adr/0847-order-flyleaves-and-inserted-sheets.md)）。
+`[[production.inserts]]` に、一種類ずつ書く。
+
+```toml
+[[production.inserts]]
+kind = "flyleaf"
+position = "front"
+color = "黒"
+paper = { name = "色上質", grammage-gsm = 80, thickness-mm = 0.1 }
+
+[[production.inserts]]
+kind = "title"
+position = { after-page = 16 }
+paper = { name = "トレーシングペーパー", grammage-gsm = 60 }
+artwork = "art/title.pdf"
+```
+
+| キー | 値 | 省いたとき |
+| --- | --- | --- |
+| `kind` | `"flyleaf"`（遊び紙）、`"endpaper"`（見返し）、`"title"`（別紙の扉） | エラー |
+| `position` | `"front"`、`"back"`、`{ after-page = n }` | エラー |
+| `leaves` | 枚数。1 以上の整数 | 1 |
+| `paper` | 用紙の表。形は `body-paper` と同じ | エラー |
+| `color` | 紙の色を伝える、空でない文字列 | 未指定 |
+| `artwork` | 別紙に刷る PDF の、プロジェクトのルートからの相対パス | 印刷しない |
+
+`after-page` の `n` は本文の PDF の何ページめかを 1 から数えた番号で、別紙はその後ろに入る。
+見返しの `leaves` には、表紙に貼る側を含めない。
+
+別紙は、本文の PDF に入れず、白ページも作らない。
+そのため、本文の PDF のバイト列、ノンブル、`pageCount`、`leaves` は、別紙があっても変わらない。
+
+次の別紙はエラーとする。
+
+| 条件 | コード |
+| --- | --- |
+| 値が使えない。見返しに `after-page` を書いた場合を含む | G03346 |
+| `after-page` が 2 以上の奇数で、一枚の紙の表と裏の間になる | G03347 |
+| `after-page` が 2 より小さい | G03348 |
+| `after-page` が本文のページ数以上 | G08165 |
+| `method` が `"saddle"` で、`after-page` を書いた。番号の検査はしない | G03349 |
+| `method` が `"saddle"` で、前の別紙を逆の順に並べたものが、後ろの別紙と `kind`、`leaves`、`paper`、`color` で一致しない | G03350 |
+| `artwork` を読めないか、写しの名前が本の PDF と重なる | G08166 |
+| `artwork` のページ数が `leaves` の 2 倍でないか、TrimBox が本文の仕上がりと 0.01 mm を超えて違う | G08167 |
+
+G08165 から G08167 は、印刷用 PDF を書くビルドと `golem preflight` で検査し、印刷用 PDF を書かない。
+TrimBox は、ページの Rotate と UserUnit を当てた寸法で比べる。
+
+`artwork` の PDF は、`production.json` の隣に `insert-1.pdf` のような名前で、バイト列を変えずに写す。
+番号は、印刷しない別紙を飛ばし、綴じる順に 1 から数える。
 
 #### production.json
 
@@ -393,12 +447,27 @@ ID の入力からは、表の中のコメントと、表の直前の空行も�
 | `method` | `[production]` の `method`。未指定なら `null` |
 | `signature`、`thread` | `null` |
 | `bodyPaper` | 本文用紙。形は `finishing.json` の用紙と同じで、紙厚が無ければ `thicknessMm` を省く。未指定なら `null` |
-| `blockThicknessMm` | 束幅。葉数と紙厚の積で、表紙と補正を含まない。紙厚が無ければ `null` |
+| `blockThicknessMm` | 束幅。本文の葉数と紙厚の積に、別紙ごとの `leaves` と紙厚の積を足す。表紙と補正を含まない。本文か別紙の紙厚が一つでも無ければ `null` |
 | `die` | `null` |
-| `edges`、`inserts` | 空の配列 |
+| `edges` | 空の配列 |
+| `inserts` | 別紙の配列。別紙が無ければ空の配列 |
 
 `trim` は小数点以下 4 桁の mm に、`trimBox` は PDF のページボックスと同じ小数点以下 4 桁の pt に丸める。
-`signature`、`thread`、`die`、`edges`、`inserts` は、まだ書き方の無い条件である。
+`signature`、`thread`、`die`、`edges` は、まだ書き方の無い条件である。
+
+`inserts` は、綴じる順に並べる。
+順は、`front`、番号の昇順の `after-page`、`back` で、同じ位置では `manifest.toml` の順とする。
+それぞれの別紙は、次のキーをこの順にすべて持つ。
+
+| キー | 値 |
+| --- | --- |
+| `kind` | `"flyleaf"`、`"endpaper"`、`"title"` |
+| `position` | `"front"`、`"back"`、`"after-page"` |
+| `afterPage` | `after-page` の番号。ほかの位置では `null` |
+| `leaves` | 枚数 |
+| `paper` | 用紙。形は `bodyPaper` と同じ |
+| `color` | 紙の色。未指定なら `null` |
+| `pdf`、`pdfSha256` | 刷る PDF の写しの名前と SHA-256。印刷しない別紙では、どちらも `null` |
 
 #### production.txt
 
@@ -413,6 +482,21 @@ SHA-256: 0123…
 製本: 右綴じ、無線綴じ
 本文用紙: 上質紙、81.4 g/m2、紙厚 0.1 mm
 束幅: 8 mm（80 葉 × 0.1 mm。表紙と補正を含まない）
+```
+
+別紙のある本では、束幅の内訳に別紙の厚みを足し、その後に綴じる順を書く。
+最後の一行は、`artwork` のある別紙が一つでもあるときだけ書く。
+
+```text
+束幅: 8.25 mm（80 葉 × 0.1 mm と別紙 0.25 mm。表紙と補正を含まない）
+綴じる順:
+  1. 遊び紙 1 枚（色上質、黒、印刷なし）
+  2. 本文 1〜16 ページ
+  3. 別紙の扉 1 枚（トレーシングペーパー、insert-1.pdf）
+  4. 本文 17〜160 ページ
+  5. 遊び紙 1 枚（色上質、黒、印刷なし）
+本文のページ数に、別紙は含まない。
+印刷する別紙があるので、総ページ数に数えるかを印刷所に確かめる。
 ```
 
 ### 画面で読む PDF
@@ -17085,7 +17169,7 @@ G07107 と G07120 には、ルビの親文字の中に注を書いた本では�
 
 PDF は `build/pdf-forced/` に、`build/pdf/` に書くときと同じファイル名で書く。
 通すエラーが無かったときは、PDF のバイト列も `build/pdf/` に書くものと等しい。
-`pages.json` と、`[[plate]]` のある本の `plates.json`、加工版を分けた本の加工版の PDF と `finishing-plates.json`、`[production]` のある本の `production.json` と `production.txt`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
+`pages.json` と、`[[plate]]` のある本の `plates.json`、加工版を分けた本の加工版の PDF と `finishing-plates.json`、`[production]` のある本の `production.json` と `production.txt`、別紙に刷る PDF の写し、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
 `build/pdf/` は、成功でも失敗でも変えない。
 `build/pdf-forced/` はビルドの始めに片付けるので、失敗した後に前の強制出力は残らない。
 
@@ -18251,6 +18335,7 @@ PDF のページボックスには用紙、断裁、塗り足しを記録する�
 ```
 
 背幅は、`blockThicknessMm` に `adjustmentMm`（省くと 0）を足した値である。
+`blockThicknessMm` は別紙の厚みを含むので、別紙を足さない印刷所の式には、負の `adjustmentMm` で合わせる。
 `file` は、`artwork` と同じく、設定ファイルのディレクトリの中の相対パスで書く。
 本文用紙は `production.json` から取るので、`bodyPaper` を書くとエラーになる。
 

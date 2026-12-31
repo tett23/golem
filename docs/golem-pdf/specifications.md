@@ -406,6 +406,9 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 `Golem.Pdf.Replace` の `replacePages` は、元の PDF のバイト列、差し替えの一覧、`plates.json` のバイト列を受け、新しい PDF か、拒む理由の一覧を返す純粋な関数である（[root ADR 0799](../adr/0799-replace-pages-of-finished-pdfs.md)）。
 ファイルの読み書きと表示は、golem-cli の `Golem.Cli.PdfReplace` が受け持つ。
 
+同じモジュールの `pageTrimSizes` は、PDF のバイト列から、各ページの TrimBox の幅と高さを、Rotate と UserUnit を当てた pt で返す。
+製本の指示の別紙に刷る PDF を、本文の仕上がりと比べるのに使う（[root ADR 0847](../adr/0847-order-flyleaves-and-inserted-sheets.md)）。
+
 - 元の PDF のオブジェクトは番号を保ち、取り込んだオブジェクトは最大の番号の後に続ける。トレーラーから届かないオブジェクトの番号には `null` を書く。
 - XMP のほかのストリームは、バイト列を変えずに写す。辞書では、`Length` を直接の値で書き、無いオブジェクトへの参照を `null` に替える。
 - 印字できる ASCII のほかのバイトを含む文字列は、十六進数の文字列で書く。
