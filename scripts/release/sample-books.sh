@@ -23,7 +23,8 @@
 # alone: it runs nothing and writes no zip. Without it, the script runs every SAMPLES/*/prepare.sh and SAMPLES/*/prepare-fonts.sh in
 # the order of their paths, then `GOLEM build --target pdf --profile prod` in each book,
 # in the order of books.tsv. A book fails when golem ends with a code that
-# is not 0 or when its build/pdf/ has not exactly one PDF. Without
+# is not 0 or when its build/pdf/ has not exactly one PDF besides the
+# sheets that its production.json names (root ADR 0847). Without
 # --keep-going, the first book that fails stops the script with no zip.
 # With --keep-going, every book is built, the zip has the books that were
 # built, its README lists the paths of those that failed, the paths go to
@@ -192,8 +193,13 @@ while IFS= read -r p; do
     reason="golem build ended with $code"
   else
     n=0
+    # the first "pdf" of production.json is the book, the others its parts
+    : >"$WORK/parts"
+    production=$SAMPLES/$p/build/pdf/production.json
+    [ ! -f "$production" ] || grep -o '"pdf": *"[^"]*"' "$production" | sed -e 1d -e 's/^"pdf": *"//' -e 's/"$//' >"$WORK/parts"
     for f in "$SAMPLES/$p"/build/pdf/*.pdf; do
       [ -f "$f" ] || continue
+      ! grep -Fqx -- "${f##*/}" "$WORK/parts" || continue
       n=$((n + 1))
       pdf=$f
     done
