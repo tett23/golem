@@ -32,8 +32,8 @@ perl -MCompress::Zlib -0777 -ne '
   while (/stream\r?\n/g) {
     my ($data) = inflateInit()->inflate(my $rest = substr($_, pos));
     if (defined $data && length $data > 128 && substr($data, 12, 8) eq "prtrCMYK") { print $data; last }
-  }' "$ROOT/samples/surface-study/body-rip/surface-rip.pdf" >"$BOOK/x.icc"
-[ -s "$BOOK/x.icc" ] || { echo "kept-pdf: no CMYK profile in surface-rip.pdf" >&2; exit 1; }
+  }' "$ROOT/samples/monet-catalog/rip/finish-proof/proof.pdf" >"$BOOK/x.icc"
+[ -s "$BOOK/x.icc" ] || { echo "kept-pdf: no CMYK profile in proof.pdf" >&2; exit 1; }
 
 cat >"$BOOK/manifest.toml" <<'TOML'
 chapters = ["a.gm"]

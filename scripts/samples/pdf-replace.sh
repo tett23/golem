@@ -1,7 +1,7 @@
 #!/bin/sh
 # Replaces pages of a finished PDF with golem pdf replace and has shem read
 # the outcome (root ADR 0799). The PDF is the RIP input of the directory
-# RIP (samples/surface-study/body-rip by default), which has spot colours,
+# RIP (samples/monet-catalog/rip by default), which has spot colours,
 # plates.json and job.json. A1: a page replaced by itself leaves every page
 # as shem render draws it, by shem diff. A2: with a page replaced by the
 # one before it, shem rip accepts the PDF with the plates.json that golem
@@ -15,7 +15,7 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 case $# in
-  0) RIP=$ROOT/samples/surface-study/body-rip ;;
+  0) RIP=$ROOT/samples/monet-catalog/rip ;;
   1) RIP=$1 ;;
   *) echo "usage: pdf-replace.sh [RIP]" >&2; exit 2 ;;
 esac

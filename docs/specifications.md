@@ -19735,7 +19735,7 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 ジョブの時間の上限は 120 分である。
 
 同じジョブは、`golem pdf replace` で差し替えた PDF も Shem で確かめる（[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md)）。
-`scripts/samples/pdf-replace.sh` は、`samples/surface-study/body-rip` の PDF の 2 ページめを同じページに替え、`shem diff` が全ページで違いを出さないことを確かめる。
+`scripts/samples/pdf-replace.sh` は、`samples/monet-catalog/rip` の PDF の 2 ページめを同じページに替え、`shem diff` が全ページで違いを出さないことを確かめる。
 次に、2 ページめを 1 ページめに替え、`golem` が書いた `plates.json` で `shem rip` が通ることを確かめる。
 使う `golem` は、`books` と同じく、main で最後に成功した `ci.yml` のものである。
 
@@ -19754,9 +19754,9 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 `--measure N` を付けると、一文を変えては一つのシートを組ませることを N 回繰り返し、要求から応答までの秒数と中央値を書く。
 時間がかかるので CI では動かさない。
 
-三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
+RIP 入力の `samples/monet-catalog/rip/finish-proof/proof.pdf` は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。
-各 RIP 入力のディレクトリの `identify.sh` が、元の PDF の大きさと SHA-256、文書情報に書く値を `scripts/samples/pdfx4-identify.sh` に渡して、更新を書き直す。
+同じディレクトリの `identify.sh` が、元の PDF の大きさと SHA-256、文書情報に書く値を `scripts/samples/pdfx4-identify.sh` に渡して、更新を書き直す。
 `pdfx4-identify.sh` は、先頭のバイト列から更新を書き直すので、同じ値で何度走らせても同じバイト列になる。
 先頭のバイト列の SHA-256 が元の PDF のものと違うときと、書き出した PDF の先頭が元の PDF と違うときは、PDF を変えずに失敗する。
 書き直した後は、同じディレクトリの `plates.json` の `pdfSha256` を新しい SHA-256 に直す。
