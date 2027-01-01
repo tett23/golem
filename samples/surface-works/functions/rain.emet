@@ -1,7 +1,6 @@
 -- Rain: straight lines bend only inside the drops, and a drop of clear
 -- varnish stands on each of those places, so the page looks wet to the hand.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("rain")

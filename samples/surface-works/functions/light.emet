@@ -2,7 +2,6 @@
 -- Gold lies where the waves add up, so the line between the sources, where
 -- they always cancel, stays dark. The fold of the book runs down that line.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("two-suns")

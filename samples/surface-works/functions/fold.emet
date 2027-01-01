@@ -1,7 +1,6 @@
 -- Fold: a field of triangles pressed up or down without any ink, and the
 -- same field seen from behind, printed where the other side was raised.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("fold-front")

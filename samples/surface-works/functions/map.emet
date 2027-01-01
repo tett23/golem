@@ -1,7 +1,6 @@
 -- Map for the Hand: the ink gives only a grid. The land is in the height
 -- plate, so the fingers find the islands that the eye does not.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("hand-map")

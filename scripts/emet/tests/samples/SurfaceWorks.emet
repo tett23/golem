@@ -1,0 +1,50 @@
+import golem::layout::*
+import golem::types::*
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "./ChemistryShapes.emet"
+import "../../../../samples/surface-works/functions/fold.emet"
+import "../../../../samples/surface-works/functions/strata.emet"
+
+-- The finishes keep off the edge that is cut for every seed,
+-- by the distances of preflight.toml. Here are the plates that are quick to
+-- draw: golem preflight checks every plate of the book for its own seed.
+surfaceWorksTests :: TestTree
+surfaceWorksTests =
+  describe "samples/surface-works" [
+    keeps "the foil of Strata" [(:"gold"), (:"film")] 3 strata,
+    keeps "the dies of Fold" [(:"raise"), (:"sink")] 5 foldFront
+  ]
+
+-- The distance is in millimetres.
+keeps :: String -> List Symbol -> Int -> (Int -> String -> Drawing) -> TestTree
+keeps name swatches edge picture = ints name [0, 0] (List.map (astray swatches edge picture) [571, 1])
+
+astray :: List Symbol -> Int -> (Int -> String -> Drawing) -> Int -> Int
+astray swatches edge picture seed = strays (picture seed "") swatches edge
+
+strays :: Drawing -> List Symbol -> Int -> Int
+strays (Drawing w _ _ items) swatches edge = count (off w edge) (List.concatMap pointsOf (List.select (wears swatches) (List.concatMap shifted items)))
+
+-- The items of the group of a plate, moved as the group moves them.
+shifted :: DrawingItem -> List DrawingItem
+shifted (Group t items) = List.map (one t) (List.concatMap flat items)
+shifted item = [item]
+
+one :: Transform -> DrawingItem -> DrawingItem
+one t item = Group t [item]
+
+wears :: List Symbol -> DrawingItem -> Bool
+wears swatches item = List.any (among swatches) (inkOf item)
+
+among :: List Symbol -> Symbol -> Bool
+among swatches swatch = List.any (\s -> s == swatch) swatches
+
+-- The points are from the corner of the bleed, 3 mm outside the trimmed page.
+off :: Rat -> Int -> (Rat, Rat) -> Bool
+off w edge (x, y) =
+  not (inBox ((3 + edge) * mm) ((3 + edge) * mm) (w - (edge + 3) * mm) ((253 - edge) * mm) (x, y))
+
+mm :: Rat
+mm = 72 * 10 / 254

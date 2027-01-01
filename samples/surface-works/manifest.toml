@@ -1,6 +1,14 @@
 [[chapters]]
-file = "plates.gm"
-master = "bare"
+file = "front.gm"
+master = "plain"
+
+[[chapters]]
+file = "works.gm"
+master = "body"
+
+[[chapters]]
+file = "back.gm"
+master = "body"
 
 [metadata]
 id = "urn:uuid:0c1c7a52-9a4e-4b0f-8d86-6f2b1f3f7a11"
@@ -17,3 +25,46 @@ seed = 571
 paragraph-separator = "blank-line"
 
 [targets.pdf]
+
+# ---- 製本 ----
+#
+# 紙の厚さは仮の値である。紙を決めたら、その紙の見本の値に直す。
+[production]
+method = "case"
+
+[production.body-paper]
+name = "マットコート紙、厚手（仮）"
+grammage-gsm = 209.3
+thickness-mm = 0.2
+
+[[production.inserts]]
+kind = "endpaper"
+position = "front"
+color = "濃紺"
+paper = { name = "色上質紙、厚手（仮）", grammage-gsm = 132 }
+
+# 「蝕と瞳」の黒い紙。白インキだけで刷る。
+[[production.inserts]]
+kind = "title"
+position = { after-page = 22 }
+color = "黒"
+paper = { name = "黒の色紙、厚手（仮）", grammage-gsm = 209.3 }
+artwork = "art/window.pdf"
+
+# 「格子」に重ねる薄い紙。表だけに刷る。
+[[production.inserts]]
+kind = "title"
+position = { after-page = 30 }
+paper = { name = "トレーシングペーパー（仮）", grammage-gsm = 60 }
+artwork = "art/veil.pdf"
+
+[[production.inserts]]
+kind = "endpaper"
+position = "back"
+color = "濃紺"
+paper = { name = "色上質紙、厚手（仮）", grammage-gsm = 132 }
+
+[production.edges]
+finish = "dye"
+sides = ["fore", "head", "tail"]
+color = "蛍光の橙"

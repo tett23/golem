@@ -1,7 +1,6 @@
 -- Feathers: the colours of a peacock come from structure and not from
 -- pigment, so here they come from foil and varnish and not from ink.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("feathers")
@@ -11,7 +10,7 @@ feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : 
 -- Each feather grows from one point below the fold: its number, its distance
 -- and its angle there, and its size in percent. No eye comes near the fold.
 fan :: List (Int, (Int, Int), Int, Int)
-fan = List.map set [(1, 284, 0 - 3350, 92), (2, 284, 0 - 2080, 96), (3, 284, 0 - 800, 100), (4, 284, 800, 100), (5, 284, 2080, 96), (6, 284, 3350, 92),
+fan = List.map set [(1, 284, 0 - 3220, 92), (2, 284, 0 - 2080, 96), (3, 284, 0 - 800, 100), (4, 284, 800, 100), (5, 284, 2080, 96), (6, 284, 3220, 92),
   (7, 214, 0 - 4300, 84), (8, 214, 0 - 2700, 90), (9, 214, 0 - 960, 94), (10, 214, 960, 94), (11, 214, 2700, 90), (12, 214, 4300, 84),
   (13, 146, 0 - 3900, 78), (14, 146, 0 - 1380, 82), (15, 146, 1380, 82), (16, 146, 3900, 78)]
 

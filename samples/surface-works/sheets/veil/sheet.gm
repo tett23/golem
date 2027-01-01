@@ -1,0 +1,9 @@
+@import functions/moire.emet * as art
+
+@nonumber
+@figure extent=bleed
+  @art.veil [= vars.seed] "わずかに傾いた縦縞"
+
+@page-break
+
+　

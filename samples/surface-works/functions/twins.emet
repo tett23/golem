@@ -1,7 +1,6 @@
 -- Twins: one flower in process inks and the same flower in one fluorescent
 -- ink. Their colours agree on a screen and part on paper.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("twins")

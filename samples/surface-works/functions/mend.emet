@@ -1,7 +1,6 @@
 -- Mend: a bowl that broke and was joined with gold. The pieces are the
 -- cells nearest to seeded points that crowd around the blow.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("mend")

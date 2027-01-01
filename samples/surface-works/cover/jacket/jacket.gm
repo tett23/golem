@@ -1,0 +1,5 @@
+@import functions/cover.emet * as cover
+
+@nonumber
+@figure extent=bleed
+  @cover.jacket [= vars.seed] "黒い地の円を金の光の冠が囲み、透明な粒の輪が表から裏へ広がる。"

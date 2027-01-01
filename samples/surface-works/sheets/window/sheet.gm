@@ -1,0 +1,9 @@
+@import functions/eye.emet * as art
+
+@nonumber
+@figure extent=bleed
+  @art.corona [= vars.seed] "窓を囲む白い光の冠"
+
+@nonumber
+@figure extent=bleed
+  @art.lid [= vars.seed] "窓を囲むまぶたとまつげ"

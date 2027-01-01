@@ -1,0 +1,20 @@
+# 入稿前の検査の設定。
+# 線の太さと離す距離は、特定の印刷所の値ではなく、一般に言われる目安である。
+# 入稿する印刷所が決まったら、その印刷所の値に直す。
+based-on = "print"
+
+[spot-colors]
+severity = "error"
+allowed = [
+  { name = "Gold Foil", role = "foil" },
+  { name = "Emboss", role = "emboss" },
+  { name = "Deboss", role = "deboss" },
+]
+
+[finishing-limits]
+severity = "warning"
+roles = [
+  { role = "foil", min-line = "0.3mm", edge-clearance = "3mm", fold-clearance = "2.5mm" },
+  { role = "emboss", min-line = "0.5mm", edge-clearance = "5mm", fold-clearance = "5mm" },
+  { role = "deboss", min-line = "0.5mm", edge-clearance = "5mm", fold-clearance = "5mm" },
+]

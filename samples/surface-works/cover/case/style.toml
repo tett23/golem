@@ -1,0 +1,62 @@
+# 表紙。左から、表4 180 mm、背 10 mm、表1 180 mm。塗り足しの 18 mm を、芯に折り返して貼る。
+# 寸法の根拠はカバーの style.toml にある。
+
+[page]
+size = { panels = ["180mm", "10mm", "180mm"], height = "256mm" }
+layout = "single"
+writing-mode = "horizontal"
+bleed = "18mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 20
+lines = 10
+line-pitch = "21H"
+alignment = "free"
+position = { top = "0mm", left = "0mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+# ---- 版 ----
+
+[[plate]]
+name = "Gold Foil"
+role = "foil"
+material = "金、つや"
+cmyk = [11796, 22282, 49151, 6553]
+
+[[plate]]
+name = "Emboss"
+role = "emboss"
+cmyk = [0, 19660, 0, 0]
+
+[[plate]]
+name = "Deboss"
+role = "deboss"
+cmyk = [19660, 0, 0, 0]
+
+[color.swatches]
+paper = { cmyk = [0, 0, 0, 0] }
+night = { cmyk = [100, 80, 30, 45] }
+gold = { plates = { "Gold Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+raise = { plates = { "Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+sink = { plates = { "Deboss" = 65535 }, overprint-stroke = true, overprint-fill = true }

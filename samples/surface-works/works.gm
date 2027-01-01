@@ -1,0 +1,171 @@
+@import functions/light.emet * as light
+@import functions/dark.emet * as dark
+@import functions/rain.emet * as rain
+@import functions/fold.emet * as fold
+@import functions/map.emet * as chart
+@import functions/twins.emet * as twins
+@import functions/mend.emet * as mend
+@import functions/eye.emet * as eye
+@import functions/feathers.emet * as feathers
+@import functions/strata.emet * as strata
+
+@nonumber
+@figure spread=true extent=bleed
+  @light.two-suns [= vars.seed] "紺の地に金の点が並び、二つの中心から広がる波が重なる所で大きくなる。"
+
+@page-break
+
+@nonumber
+# 二つの太陽
+
+前の見開きでは、左右のページの二点から波が出ている。
+波の山と山が出会う所では金の粒が太り、山と谷が出会う所では消える。
+粒は金の箔なので、ページを傾けると、光る場所が粒から粒へ移っていく。
+
+@nonumber
+# 油膜
+
+濡れた舗道に落ちた油は、色を持たない。
+膜の厚さが少しずつ違い、跳ね返る光の色が場所ごとに変わるだけである。
+次のページの虹も、インキでは刷っていない。
+水たまりは透明なニス、虹の輪はホログラムの箔でできている。
+
+@page-break
+
+@nonumber
+@figure extent=bleed
+  @dark.film [= vars.seed] "黒い舗道の水たまりに、虹色の輪が等高線のように広がる。"
+
+@nonumber
+@figure spread=true extent=bleed
+  @dark.night-sea [= vars.seed] "黒一色の見開きに、月と波がつやの違いだけで浮かぶ。"
+
+@page-break
+
+@nonumber
+# 夜の海
+
+前の見開きに刷ったのは、黒だけである。
+月も波も、その上に置いた透明なニスでできている。
+正面から見ると、ほとんど何もない。
+明かりの下で傾けると、月の道がつくる帯が先に光り、沖の波がそれに続く。
+
+@nonumber
+# 雨
+
+次のページの縦の縞は、雨粒の中でだけ曲がる。
+粒の中の縞は曲げて刷り、その上に厚いニスを盛った。
+絵の粒と本物の粒が同じ場所にあるので、目と指が同じことを言う。
+
+@page-break
+
+@nonumber
+@figure extent=bleed
+  @rain.rain [= vars.seed] "縦縞の地に大小の水滴が散り、縞が水滴の中で丸く曲がる。"
+
+@nonumber
+# 折り
+
+次の紙には、表と裏がある。
+表にはインキを使わず、三角形を押し上げるか、押し下げるかした。
+押し上げた所は、裏から見ると沈んでいる。
+そこで裏には、沈んだ三角形に朱を、浮いた三角形に紺を刷った。
+表で見えた山は、めくると朱の谷になる。
+
+その次のページには、同じ三角形をもう一度置いた。
+ただし、こちらの紙は平らなままである。
+ざらついたニスとつやのあるニスの差が、浮き出しに似た影をつくる。
+指で触れると、どちらが本物かはすぐに分かる。
+
+@page-break
+
+@nonumber
+@figure extent=bleed
+  @fold.fold-front [= vars.seed] "インキの無い白いページに、浮き出した三角形と沈んだ三角形が並ぶ。"
+
+@nonumber
+@figure extent=bleed
+  @fold.fold-back [= vars.seed] "前のページを裏から見た面。沈んだ三角形が朱、浮いた三角形が紺に塗られている。"
+
+@nonumber
+@figure extent=bleed
+  @fold.fold-echo [= vars.seed] "灰色の地に、同じ三角形がニスの手触りだけで並ぶ。"
+
+@nonumber
+@figure spread=true extent=bleed
+  @chart.hand-map [= vars.seed] "薄い青緑の海図に格子と水深の印だけが刷られ、島の起伏は透明な樹脂の高さだけで表される。"
+
+@page-break
+
+@nonumber
+# 触る地図
+
+前の見開きの海図には、島が描かれていない。
+刷ったのは格子と、測った場所を示す小さな十字だけである。
+島は、透明な樹脂を二十段に積んだ高さとして、格子の下から盛り上がる。
+目を閉じて海岸線をたどると、入り江の数を指が数える。
+
+@nonumber
+# 双子
+
+次のページの二輪は、同じ式で描いた同じ花である。
+上は四色の掛け合わせ、下は蛍光の橙のインキ一色で刷った。
+画面はこの二つを区別できない。
+紙の上では、下の花だけが自分で光っているように見える。
+
+@page-break
+
+@nonumber
+@figure extent=bleed
+  @twins.twins [= vars.seed] "種の並びのような橙色の花が、上下に一つずつある。"
+
+@nonumber
+@figure spread=true extent=bleed
+  @mend.mend [= vars.seed] "割れた青磁の鉢が右のページで金の線に継がれ、足りない一片が左のページに落ちている。"
+
+@nonumber
+@figure extent=bleed
+  @eye.iris [= vars.seed] "ページいっぱいに広がる緑の虹彩と黒い瞳。"
+
+@nonumber
+@figure extent=bleed
+  @eye.seal [= vars.seed] "金の線の輪の中に、十二枚の花びらを浮き出した金の紋。"
+
+@page-break
+
+@style flat
+[style small: 金の花を押し上げた力は、この面に同じ形のくぼみを残す。]
+
+@page-break
+
+@nonumber
+# 継ぎ
+
+割れた鉢の見開きでは、打たれた点に近い破片ほど小さい。
+破片の面にはつやのあるニスを引き、割れ目には金の箔を通した。
+一片だけが左のページに残り、鉢にはその形の穴が空いている。
+
+@nonumber
+# 蝕と瞳
+
+緑の瞳と金の紋のあいだには、丸い窓の空いた黒い紙がはさまる。
+表から窓をのぞくと、白い光の冠の中に金の紋が見える。
+めくって裏からのぞくと、同じ窓が、まぶたの中の瞳になる。
+
+@nonumber
+# 羽
+
+孔雀の羽の青と緑は、色素の色ではない。
+羽の細かな構造が、光の一部だけを強く返している。
+次の見開きでも、目玉の輪はインキで塗らずに作った。
+外から順に、つやのあるニス、金の箔、ホログラムの箔、盛り上げた透明の粒である。
+
+@page-break
+
+@nonumber
+@figure spread=true extent=bleed
+  @feathers.feathers [= vars.seed] "黒い地に十六本の孔雀の羽が扇形に開く。"
+
+@nonumber
+@figure extent=bleed
+  @strata.strata [= vars.seed] "夕暮れの空の下に八つの地層が重なり、一本の断層でずれている。"

@@ -1,0 +1,29 @@
+import std::Test::Spec
+import std::Test::Assert
+import "../Same.emet"
+import "../../../../samples/surface-works/functions/base.emet"
+
+surfaceWorksBaseTests :: TestTree
+surfaceWorksBaseTests =
+  describe "samples/surface-works/base" [
+    ints "sin of the quarters, times a million" [0, 1000000, 0, -1000000, 0] (List.map (rounded sin) [0, 9000, 18000, 27000, 36000]),
+    ints "sin of 30 degrees and of its mirror" [500000, 500000, -500000] (List.map (rounded sin) [3000, 15000, -3000]),
+    ints "cos of the quarters" [1000000, 0, -1000000] (List.map (rounded cos) [0, 9000, 18000]),
+    ints "root is the whole part" [0, 0, 1, 1, 2, 9, 10] (List.map root [-1, 0, 1, 3, 4, 99, 100]),
+    ints "pick reaches both ends and no more" [-1, 0, 1] (List.sort (List.nub (List.map (picked (-1) 1) (List.range 0 60)))),
+    same "two seeds draw two pictures" False (List.map (picked 0 999) (List.range 0 9) == List.map (pickedOf 572 0 999) (List.range 0 9))
+  ]
+
+-- The series of four terms is right to 0.02 percent.
+rounded :: (Int -> Int) -> Int -> Int
+rounded f a = div (f a + 500) 1000 * 1000
+
+picked :: Int -> Int -> Int -> Int
+picked low high n = pickedOf 571 low high n
+
+pickedOf :: Int -> Int -> Int -> Int -> Int
+pickedOf seed low high n = pick seed 1 0 n low high
+
+-- same, where the literals of the expected value are Int.
+ints :: String -> List Int -> List Int -> TestTree
+ints name expected actual = same name expected actual

@@ -1,0 +1,32 @@
+# 入稿前の検査の設定。
+# 線の太さと離す距離は、特定の印刷所の値ではなく、一般に言われる目安である。
+# 入稿する印刷所が決まったら、その印刷所の値に直す。
+based-on = "print"
+
+[spot-colors]
+severity = "error"
+allowed = [
+  { name = "Gold Foil", role = "foil" },
+  { name = "Emboss", role = "emboss" },
+  { name = "Deboss", role = "deboss" },
+  { name = "Spot Varnish", role = "varnish" },
+  { name = "Hologram Foil", role = "foil" },
+  { name = "Raised UV", role = "high-uv" },
+  { name = "Overprint Varnish", role = "op-varnish" },
+  { name = "Relief", role = "height" },
+  { name = "Neon Orange", role = "spot" },
+  { name = "Pseudo Emboss", role = "pseudo-emboss" },
+]
+
+[finishing-limits]
+severity = "warning"
+roles = [
+  { role = "foil", min-line = "0.3mm", edge-clearance = "3mm", fold-clearance = "4mm" },
+  { role = "emboss", min-line = "0.5mm", edge-clearance = "5mm", fold-clearance = "5mm" },
+  { role = "deboss", min-line = "0.5mm", edge-clearance = "5mm", fold-clearance = "5mm" },
+  { role = "varnish", min-line = "0.3mm", edge-clearance = "0mm", fold-clearance = "3mm" },
+  { role = "high-uv", min-line = "0.5mm", edge-clearance = "3mm", fold-clearance = "5mm" },
+  { role = "op-varnish", min-line = "0.3mm", edge-clearance = "0mm", fold-clearance = "3mm" },
+  { role = "height", min-line = "0.5mm", edge-clearance = "5mm", fold-clearance = "5mm" },
+  { role = "pseudo-emboss", min-line = "0.3mm", edge-clearance = "0mm", fold-clearance = "3mm" },
+]

@@ -1,0 +1,60 @@
+@nonumber
+# 地層
+
+左の図は、この本で使った層を、紙に載せる順に下から積んだ断面である。
+断層の位置とずれた層のうねりは、ほかの絵と同じ数が決めている。
+
+@column-widths 9zw auto
+| 層 | この本での使いどころ |
+|---|---|
+| 透明の粒 | 雨、羽 |
+| つやのニス | 夜の海、継ぎ、羽 |
+| ホログラム箔 | 油膜、羽 |
+| 金の箔 | 二つの太陽、継ぎ、紋、羽 |
+| ざらつくニス | 折りの三枚め |
+| 刷りながら引くニス | 油膜 |
+| 蛍光の橙 | 双子、三方の小口 |
+| 四色のインキ | ほとんどのページ |
+
+型で紙を変形させる浮き出しと沈み、樹脂の高さ、別の紙、型抜きの窓は、層の数に入れていない。
+
+@page-break
+
+@nonumber
+# 格子
+
+次のページの縦縞は、どこも同じ太さで、同じ間隔に並ぶ。
+ただし、輪の形をした所だけ、縞が半分ずれている。
+あいだに綴じた薄い紙には、わずかに傾いた同じ縞を刷った。
+薄い紙を重ねると、ずれた所の明暗が反転し、輪が浮かぶ。
+
+@page-break
+
+@import functions/moire.emet * as moire
+
+@nonumber
+@figure extent=bleed
+  @moire.field [= vars.seed] "白と黒の細い縦縞。輪の形の中だけ縞が半分ずれている。"
+
+@nonumber
+@notoc
+# 奥付
+
+@style flat
+:::
+[strong: Surface Works]　表面の仕事
+
+絵の種　[= vars.seed]
+
+文と図　Claude（Anthropic の人工知能）
+
+図　Emet のコードで描画
+
+発行　[= meta.publisher]　二〇二七年一月一日
+
+組版　Golem
+
+この本の文章と図は、CC0 1.0 全世界で公有に置く。
+書体は、SIL Open Font License 1.1 の Noto Serif JP、Noto Sans JP、Source Serif 4、Source Sans 3 を使った。
+出力インテントには、Japan Color 2011 Coated を指定した。
+:::

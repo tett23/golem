@@ -1,0 +1,15 @@
+/fonts/
+/icc/
+/build/
+/.golem/
+/.aleph/
+/sheets/*/fonts/
+/sheets/*/icc/
+/sheets/*/functions/
+/sheets/*/build/
+/sheets/*/.golem/
+/cover/*/fonts/
+/cover/*/icc/
+/cover/*/functions/
+/cover/*/build/
+/cover/*/.golem/

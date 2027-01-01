@@ -1,12 +1,11 @@
 -- Moire: a field of upright lines, half a step aside within a hidden figure.
 -- The same field on the tracing paper, a little aslant, brings it out.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
 @block("field")
 pub field :: Int -> String -> Drawing
-field seed alt = page alt (List.concatMap (stripe seed) (List.range 0 (div (trimW + 2 * bleed) step)))
+field _ alt = page alt (List.concatMap stripe (List.range 0 (div (trimW + 2 * bleed) step)))
 
 @block("veil")
 pub veil :: Int -> String -> Drawing
@@ -22,8 +21,8 @@ tall :: Int -> DrawingItem
 tall i = filled (:"veil") (box (i * step) (0 - 30000) wide (trimH + 60000))
 
 -- The figure is a ring, in which the lines step aside.
-stripe :: Int -> Int -> List DrawingItem
-stripe seed i = List.map (span (i * step - bleed)) (spans (0 - bleed) (trimH + bleed) (chord 56000 (i * step - bleed)) (chord 27000 (i * step - bleed)))
+stripe :: Int -> List DrawingItem
+stripe i = List.map (span (i * step - bleed)) (spans (0 - bleed) (trimH + bleed) (chord 56000 (i * step - bleed)) (chord 27000 (i * step - bleed)))
 
 middle :: Int
 middle = 125000

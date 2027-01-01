@@ -2,10 +2,9 @@
 -- From the front the window holds a seal of gold, as the sun in an eclipse.
 -- From the back it holds the middle of the flower, as the iris of an eye.
 import golem::layout::*
-import golem::types::*
 import "./base.emet"
 
-heart :: (Int, Int)
+pub heart :: (Int, Int)
 heart = (88000, 112000)
 
 @block("iris")
@@ -32,8 +31,11 @@ fibreInk n
 
 @block("seal")
 pub seal :: Int -> String -> Drawing
-seal seed alt =
-  page alt (List.map (loop seed) (List.range 0 23) ++ [line (:"gold") 1000 (circle heart 46500), line (:"gold") 400 (circle heart 44600), filled (:"gold") (circle heart 7200)]
+seal seed alt = page alt (sealItems seed)
+
+pub sealItems :: Int -> List DrawingItem
+sealItems seed =
+  (List.map (loop seed) (List.range 0 23) ++ [line (:"gold") 1000 (circle heart 46500), line (:"gold") 400 (circle heart 44600), filled (:"gold") (circle heart 7200)]
     ++ List.concatMap petal (List.range 0 11) ++ [filled (:"raise") (circle heart 7200)])
 
 -- One closed curve of the guilloche, turned a little for each loop.
@@ -47,7 +49,7 @@ rose seed turn k = polar heart (36500 + along 6500 (cos (pick seed 11 0 0 2 4 * 
 petal :: Int -> List DrawingItem
 petal i = [filled (:"gold") (leaf (i * 3000)), filled (:"raise") (leaf (i * 3000))]
 
-leaf :: Int -> List Segment
+pub leaf :: Int -> List Segment
 leaf a = [m (polar heart 9200 a), curve (polar heart 16000 (a - 2000)) (polar heart 23000 (a - 1300)) (polar heart 27500 a), curve (polar heart 23000 (a + 1300)) (polar heart 16000 (a + 2000)) (polar heart 9200 a), ClosePath]
 
 @block("corona")
