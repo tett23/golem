@@ -71,6 +71,7 @@ library
   other-modules:    Golem.Typeset.Flow.Frames
                     Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
+                    Golem.Typeset.RubyExtent
                     Golem.Typeset.Structure
                     Golem.Typeset.Pages
   build-depends:
