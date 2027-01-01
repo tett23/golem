@@ -1,7 +1,8 @@
 -- the enumerations are built in the tests that check them, and must not
 -- be floated out into values that live as long as the program: those
 -- would hold every input checked (docs/adr/0208)
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 {- | The widths of the columns of a table (docs/adr ADR 0295) on every
 small input: C1 to C6 on 'columnWidths', every column a (minimum,

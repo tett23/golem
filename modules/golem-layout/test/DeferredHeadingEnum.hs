@@ -1,4 +1,5 @@
-{-# OPTIONS_GHC -fno-full-laziness -fno-cse #-}
+-- -fno-float-in: the other two alone can make wrong code (GHC issue 27886)
+{-# OPTIONS_GHC -fno-full-laziness -fno-cse -fno-float-in #-}
 
 {- | The figures sent on and the headings after them (root ADR 0652), on
 every small flow of paragraphs, headings, figures and page breaks in

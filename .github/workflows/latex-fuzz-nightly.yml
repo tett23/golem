@@ -1,12 +1,13 @@
 name: LaTeX fuzz nightly
 
 # golem import latex on inputs made at random (root ADR 0835): the four kinds
-# of inputs of the fuzz tests of golem-markdown-test, with seeds of the day,
+# of inputs of the fuzz tests of golem-markdown-test, each an input with the
+# classes, the packages and the texts that it reads, with seeds of the day,
 # within 60 minutes. Every night, also when main has not changed, since the
 # seeds are others; and whenever it is started by hand, with a seed when one
 # is to be tried again. The pull requests check 500 inputs of each kind with
 # one seed. A failure becomes an issue through ci-failure.yml, and its seed,
-# its input and its log are the artifact latex-fuzz.
+# the folder of its input and its log are the artifact latex-fuzz.
 on:
   schedule:
     - cron: "23 17 * * *"

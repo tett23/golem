@@ -59,10 +59,11 @@ data ProsePart = Prose !Text | Markup !Text
 
 {- | The parts of the inlines of a block. After a formula, a @]@ of the prose
 that no @\\[@ of the same slot opens is escaped, or it would be an error of
-the brackets of the formula.
+the brackets of the formula. Each part was escaped by itself, so a percent
+sign that one from the next part follows is escaped here.
 -}
 proseWithMath :: [ProsePart] -> Text
-proseWithMath = T.concat . go [] (0 :: Int) False
+proseWithMath = T.concat . go [] (0 :: Int) False . percentsApart
   where
     -- the numbers of the slots around come first
     go outer open after = \case
@@ -79,3 +80,16 @@ proseWithMath = T.concat . go [] (0 :: Int) False
         | otherwise -> let (r, n) = close (max 0 (open - 1)) after rest in (']' : r, n)
       c : rest -> let (r, n) = close open after rest in (c : r, n)
       [] -> ([], open)
+
+-- | The parts with no comment of Golem, two percent signs, made of the end of one and the start of the next.
+percentsApart :: [ProsePart] -> [ProsePart]
+percentsApart = go . filter (\case Prose t -> not (T.null t); Markup _ -> True)
+  where
+    go = \case
+      Prose t : rest@(Prose next : _)
+        | Just before <- T.stripSuffix "%" t,
+          "%" `T.isPrefixOf` next,
+          even (T.length (T.takeWhileEnd (== '\\') before)) ->
+            Prose (before <> "\\%") : go rest
+      part : rest -> part : go rest
+      [] -> []

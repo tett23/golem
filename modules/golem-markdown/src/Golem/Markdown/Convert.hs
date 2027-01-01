@@ -198,15 +198,17 @@ fileBeside (FileId n) file = FileId (n + file)
 
 {- | An import of LaTeX: the source, unless an error stops it, the warnings,
 the diagnostics, the files that were read, the input first, what became of
-each byte of the input (root ADR 0835), and the environments that
-@\\newtheorem@ declares, in order (root ADR 0855).
+each byte of each of them (root ADR 0835), and the environments that
+@\\newtheorem@ declares, in order (root ADR 0855). A file that the text reads
+twice has two treatments for each byte, and a class or a package, of which the
+text has nothing, has none.
 -}
 data LatexImport = LatexImport
   { liSource :: !(Maybe ByteString),
     liWarnings :: ![ConversionWarning],
     liDiagnostics :: ![Diagnostic],
     liFiles :: ![(Text, ByteString)],
-    liTreatments :: [(ByteSpan, Treatment)],
+    liTreatments :: [[(ByteSpan, Treatment)]],
     liTheorems :: ![LatexTheorem]
   }
 
@@ -261,7 +263,8 @@ importLatex reader figureAlts name fid bytes
           within n (Origin file (from, to)) = remarkFile n == file && from <= fst (remarkRange n) && snd (remarkRange n) <= to && not (isOutside (Origin file (from, to)))
           isOutside origin = Just origin == (outsideOrigin <$> exOutside expansion)
           warnings = said <> ws
-       in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) (manuscriptFiles (exManuscript expansion)) (treatments expansion conversion) (latexTheorems (theoremStyles expansion) (lcChapters conversion) (lcTheorems conversion) declarations)
+          files = manuscriptFiles (exManuscript expansion)
+       in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) files (zipWith const (map (treatments expansion conversion) [0 ..]) files) (latexTheorems (theoremStyles expansion) (lcChapters conversion) (lcTheorems conversion) declarations)
 
 -- | The paragraph styles of the environments that the manuscript declares (root ADR 0855).
 theoremStyles :: Expansion -> Map Text Text
@@ -275,20 +278,21 @@ spanPair (ByteSpan from to) = (from, to)
 expandedText :: Expansion -> ByteSpan -> Text
 expandedText expansion sp = TE.decodeUtf8Lenient (sliceBytes sp (TE.encodeUtf8 (exText expansion)))
 
-{- | What became of each byte of the input, in order (root ADR 0835 I1): the
+{- | What became of each byte of a file, in order (root ADR 0835 I1): the
 ranges that the expansion took, and the ranges of the text that the grammar
 read, with the marks over both.
 -}
-treatments :: Expansion -> LatexConversion -> [(ByteSpan, Treatment)]
-treatments expansion conversion = joined (overlaid (sortOn (byteSpanStart . fst) (taken <> copied)))
+treatments :: Expansion -> LatexConversion -> Int -> [(ByteSpan, Treatment)]
+treatments expansion conversion file = joined (overlaid (sortOn (byteSpanStart . fst) (taken <> copied)))
   where
-    taken = [(uncurry ByteSpan range, t) | (Origin 0 range, t) <- exTaken expansion]
+    taken = [(uncurry ByteSpan range, t) | (Origin f range, t) <- exTaken expansion, f == file]
     copied =
       [ (ByteSpan (o + max from start - from) (o + min to end - from), t)
-      | ((from, to), Origin 0 (o, _)) <- copiedRanges expansion,
+      | ((from, to), Origin f (o, _)) <- copiedRanges expansion,
+        f == file,
         (ByteSpan start end, t) <- takeWhile ((< to) . byteSpanStart . fst) (dropWhile ((<= from) . byteSpanEnd . fst) (lcRead conversion))
       ]
-    marks = sortOn byteSpanStart [uncurry ByteSpan range | (sp, _) <- lcMarks conversion, Right (Origin 0 range) <- [originOf expansion (spanPair sp)]]
+    marks = sortOn byteSpanStart [uncurry ByteSpan range | (sp, _) <- lcMarks conversion, Right (Origin f range) <- [originOf expansion (spanPair sp)], f == file]
 
     -- the ranges cut at the marks
     overlaid = concatMap $ \(sp@(ByteSpan from to), t) ->
@@ -1177,12 +1181,19 @@ tabularColumns spec = (aligns, ["縦罫 `" <> shown <> "`" | ruled] <> ["列の�
              in (AlignNone : as, r, [T.cons c args | not (T.null args)] <> ws, os)
         | isSpace c -> go rest
         | otherwise ->
-            let (run, afterRun) = if unknown c then T.span unknown rest else ("", rest)
+            let (run, afterRun)
+                  | c == '\\' = commandName rest
+                  | unknown c = T.span unknown rest
+                  | otherwise = ("", rest)
                 (args, after) = groups afterRun
                 (as, r, ws, os) = go after
              in (as, r, ws, T.cons c (run <> args) : os)
     -- characters with no meaning in columns are shown as they are written, in one piece
-    unknown c = not (isSpace c || c `elem` ("lcr|*pmbXwW@!<>{}" :: String))
+    unknown c = not (isSpace c || c `elem` ("lcr|*pmbXwW@!<>{}\\" :: String))
+    -- the letters of the name of a command are no columns
+    commandName t = case T.span (\x -> isAsciiLower x || isAsciiUpper x || x == '@') t of
+      ("", _) -> T.splitAt 1 t
+      name -> name
     column a rest = let (as, r, ws, os) = go rest in (a : as, r, ws, os)
     count n = if T.length n <= 2 && not (T.null n) && T.all (\d -> isAscii d && isDigit d) n then Just (read (T.unpack n)) else Nothing
     groups t = case group t of

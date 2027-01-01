@@ -210,11 +210,11 @@ readDefinition at word after = case word of
 
     primitive problem t = do
       (name, rest) <- bareName at (skipArgumentSpace t)
-      let parameters = T.takeWhile (`notElem` ("{}" :: String)) rest
+      let (parameters, start) = parameterText rest
           count = T.length (T.filter (== '#') parameters)
           numbered = T.concat ["#" <> tshow k | k <- [1 .. count]]
           delimited = if T.strip parameters == numbered then Nothing else Just "区切りつきの引数を取ります"
-      (body, end) <- readGroup (T.drop (T.length parameters) rest)
+      (body, end) <- readGroup start
       pure (checked (Definition name False count Nothing (withoutComments body) "" (problem <|> delimited)), end)
 
     bracedName (inner, rest) = do
@@ -264,6 +264,16 @@ withoutComments = T.concat . go
         Nothing -> [before]
         Just ('\\', _) -> before : T.take 2 rest : go (T.drop 2 rest)
         Just (_, after) -> before : go (T.dropWhile (`elem` (" \t" :: String)) (afterLine after))
+
+-- | The parameters of a @\\def@ without the comments in them, and what follows them, the group of its text.
+parameterText :: Text -> (Text, Text)
+parameterText = go []
+  where
+    go read' t = case T.break (`elem` ("\\%{}" :: String)) t of
+      (before, rest) -> case T.uncons rest of
+        Just ('\\', _) -> go (T.take 2 rest : before : read') (T.drop 2 rest)
+        Just ('%', after) -> go (before : read') (T.dropWhile (`elem` (" \t" :: String)) (afterLine after))
+        _ -> (T.concat (reverse (before : read')), rest)
 
 -- | Why a text of a definition does more than insert its arguments.
 beyondInsertion :: Text -> Maybe Text

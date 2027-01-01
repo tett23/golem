@@ -156,8 +156,12 @@ data Manuscript = Manuscript
     msSize :: !Int,
     msFound :: ![Found],
     msTheorems :: ![Theorem],
+    -- | where the text has them
+    msDeclarations :: !(Set Point),
     -- | the classes and the packages that are read, and whether only in closed places
     msStyles :: !(Map Int Bool),
+    -- | where the commands stand that load classes and packages, those in what is not read as the text left out
+    msLoaders :: !(Set Place),
     -- | the names that are defined outside of closed places
     msDefined :: !(Set (Bool, Text)),
     -- | these names after each definition, each input and each load
@@ -177,10 +181,14 @@ manuscriptFiles m = [(fileName f, fileBytes f) | f <- IntMap.elems (msFiles m)]
 manuscriptTheorems :: Manuscript -> Map Text Theorem
 manuscriptTheorems m = Map.fromListWith (\_ old -> old) [(theoremName t, t) | t <- theoremDeclarations m, not (T.null (theoremName t) || theoremName t `Set.member` mappedEnvironments)]
 
--- | The declarations of @\\newtheorem@ in their order, a file that is read twice having them once.
+{- | The declarations of @\\newtheorem@ in their order, a file that is read
+twice having them once. One of a file that a class or a package reads is of the
+text when the text reads the file too.
+-}
 theoremDeclarations :: Manuscript -> [Theorem]
-theoremDeclarations m = go Set.empty (reverse (msTheorems m))
+theoremDeclarations m = [t {theoremInStyle = theoremAt t `Set.notMember` inText} | t <- go Set.empty (reverse (msTheorems m))]
   where
+    inText = Set.fromList [theoremAt t | t <- msTheorems m, not (theoremInStyle t)]
     go seen = \case
       t : rest
         | theoremAt t `Set.member` seen -> go seen rest
@@ -200,7 +208,7 @@ the input is how the files beside it are named too.
 readManuscript :: (Monad m) => Reader m -> Text -> ByteString -> Text -> m (Either (Manuscript, Stop) Manuscript)
 readManuscript reader name bytes text = runExceptT (execStateT (collect (Collecting reader False False Nothing 0) 0 text) start)
   where
-    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Map.empty Set.empty Map.empty Map.empty [] [] False
+    start = Manuscript (IntMap.singleton 0 (SourceFile name bytes (Just text))) Map.empty 0 (lengthWord8 text) [] [] Set.empty Map.empty Set.empty Set.empty Map.empty Map.empty [] [] False
 
 data Collecting m = Collecting
   { collectReader :: Reader m,
@@ -313,10 +321,12 @@ collect env file text = do
           | word == "fi" = go at open {openConditions = max 0 (openConditions open - 1)} unread rest
           | word == "newtheorem",
             Just (name, shown, numbers, end) <- readTheorem rest = do
+              unless (local || collectInStyle env) . modify' $ \m -> m {msDeclarations = Set.insert (collectReading env, offset t) (msDeclarations m)}
               unless local . modify' $ \m -> m {msTheorems = Theorem name shown numbers (oneLine (textUpTo t end)) (file, offset t) (offset end) (collectInStyle env) : msTheorems m}
               same end
           | Just ending <- lookup word loaders,
             Just (options, names, end) <- readLoader rest = do
+              modify' $ \m -> m {msLoaders = Set.insert (file, offset t) (msLoaders m)}
               load local word ending (offset t, offset end) options names
               passed
               same end
@@ -327,7 +337,7 @@ collect env file text = do
                 content <- readable own child
                 -- the number of the files read so far is that of this reading
                 reading <- gets msReads
-                modify' $ \m -> m {msInputs = Map.insert (collectReading env, offset t) reading (msInputs m)}
+                unless (collectInStyle env) . modify' $ \m -> m {msInputs = Map.insert (collectReading env, offset t) reading (msInputs m)}
                 collect env {collectLocal = local, collectReading = reading} child content
               passed
               same end
@@ -481,9 +491,10 @@ readLoader t = do
 readTheorem :: Text -> Maybe (Text, Text, TheoremNumbers, Text)
 readTheorem t = do
   (name, rest) <- readGroup (skipArgumentSpace (fromMaybe t unnumbered))
-  let (shared, afterShared) = optional rest
+  let (shared, afterShared) = if isJust unnumbered then (Nothing, rest) else optional rest
   (shown, after) <- readGroup (skipArgumentSpace afterShared)
-  let (within, end) = optional after
+  -- a second one is text to TeX
+  let (within, end) = if isJust unnumbered || isJust shared then (Nothing, after) else optional after
       numbers = if isJust unnumbered then Unnumbered else maybe (OwnNumbers within) NumbersOf shared
   pure (T.strip name, shown, numbers, end)
   where
@@ -680,7 +691,6 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       Refuse why | name `Set.notMember` beyond -> Just (Just why)
       _ -> Nothing
     beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
-    theorems = Set.fromList (map theoremAt (msTheorems manuscript))
 
     -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
     taken = Set.fromList [foundAt f | f <- msFound manuscript, usable f]
@@ -746,10 +756,10 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       | word == "makeatletter" = takenOut rest ReadAsDefinition >>= walk ctx True
       | word == "makeatother" = takenOut rest ReadAsDefinition >>= walk ctx False
       | word == "newtheorem",
-        maybe False (`Set.member` theorems) here,
+        maybe False (`Set.member` msDeclarations manuscript) point,
         Just (_, _, _, end) <- readTheorem rest =
           consume end ReadAsDefinition
-      | isJust (lookup word loaders), Just (_, _, end) <- readLoader rest = passed >> consume end ReadAsDefinition
+      | isJust (lookup word loaders), maybe False (`Set.member` msLoaders manuscript) here, Just (_, _, end) <- readLoader rest = passed >> consume end ReadAsDefinition
       | word `elem` ["title", "author", "date"], Just (values, end) <- readGroups 1 rest = value values end
       | word `elem` ["input", "include"], isNothing refusedHere, Just (path, end) <- readPath rest = include path end
       -- an input that stays as it is has its definitions still
@@ -827,7 +837,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
               when (lengthWord8 shown < lengthWord8 content) $
                 modify' (\s -> s {eTaken = (Origin child (lengthWord8 shown, lengthWord8 content), CommentOrBlank) : eTaken s})
               inComment <- gets eInComment
-              when (inComment && not endsLine) (glue "\n")
+              -- a backslash and a verb that end the file are before the end of its line, not before what follows
+              let endsOpen = odd (T.length (T.takeWhileEnd (== '\\') shown)) || any (`T.isSuffixOf` shown) ["\\verb", "\\verb*"]
+              when ((inComment || endsOpen) && not endsLine) (glue "\n")
               passed
               walk ctx at end
 
