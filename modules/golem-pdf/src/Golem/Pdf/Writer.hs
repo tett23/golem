@@ -1262,16 +1262,19 @@ flateKept bytes = unsafePerformIO $ do
       z `seq` atomicModifyIORef' flateMemory (\(m', now', before') -> ((n, Map.insert key z (if m' == n then now' else Map.empty), if m' == n then before' else now'), ()))
       pure z
 
+-- | What the figures of a page hold, which the stream of the page only names.
+type PageFigures = ([Maybe ByteString], [Maybe FormContent])
+
 type StreamNames = (Map FontRef Int, Map ImageRef Int, Map FormRef (Int, (Rational, Rational)), Map Text (Int, Int))
 
-data StreamsKept = StreamsKept (Digits, Bool, Bool) StreamNames [(FontRef, [(GlyphId, (Rational, Rational, Rational))])] (Map Int ([Content], [Text], (ByteString, [LeafId]), [Maybe ByteString]))
+data StreamsKept = StreamsKept (Digits, Bool, Bool) StreamNames [(FontRef, [(GlyphId, (Rational, Rational, Rational))])] (Map Int ([Content], [Text], (ByteString, [LeafId]), PageFigures))
 
 streamMemory :: IORef (Maybe StreamsKept)
 streamMemory = R.newMemory Nothing
 {-# NOINLINE streamMemory #-}
 
 -- | The compressed stream and the leaves of each page, those of the same content and names taken from the build before.
-keptStreams :: (Digits, Bool, Bool) -> StreamNames -> Map FontRef Font -> (LeafId -> Text) -> [Page] -> [[Maybe ByteString]] -> ([ByteString] -> [ByteString]) -> [(ByteString, [LeafId])] -> [(ByteString, [LeafId])]
+keptStreams :: (Digits, Bool, Bool) -> StreamNames -> Map FontRef Font -> (LeafId -> Text) -> [Page] -> [PageFigures] -> ([ByteString] -> [ByteString]) -> [(ByteString, [LeafId])] -> [(ByteString, [LeafId])]
 keptStreams mode@(digits, _, _) names fonts tagOf inputs images strategy fresh = unsafePerformIO $ do
   on <- R.keeps R.PartStreams
   if not on || digits /= Written || length inputs < 2
@@ -1284,7 +1287,7 @@ keptStreams mode@(digits, _, _) names fonts tagOf inputs images strategy fresh =
             _ -> Map.empty
           one i (p, drawn) (stream, leaves) = case Map.lookup i old of
             Just (content, tags, kept'@(_, leaves'), drawn')
-              | sameContent content (pageContent p), map tagOf leaves' == tags -> ((True, drawn == drawn'), (i, (pageContent p, tags, kept', drawn)))
+              | sameContent content (pageContent p), map tagOf leaves' == tags -> ((True, R.same drawn drawn'), (i, (pageContent p, tags, kept', drawn)))
             _ -> let tags = map tagOf leaves in stream `seq` foldr seq () tags `seq` ((False, False), (i, (pageContent p, tags, (stream, leaves), drawn)))
           made = parPages (zipWith3 one [0 ..] (zip inputs images) fresh)
       R.count "streamsKept" (length (filter (fst . fst) made))
@@ -1388,7 +1391,7 @@ documentObjectsIn digits version people strategy imageDigests input =
             (docFonts input)
             tagOf
             (docPages input)
-            [map (`Map.lookup` imageDigests) (psImages s) | s <- scans]
+            [(map (`Map.lookup` imageDigests) (psImages s), map (`Map.lookup` docForms doc) (nub (map fst (psForms s)))) | s <- scans]
             strategy
             [(flate stream, leaves) | (stream, leaves) <- streams]
       structObjs = structureObjects structBase pageObj tree streamLeaves [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
