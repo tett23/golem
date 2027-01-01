@@ -47,7 +47,7 @@ import Data.IntSet qualified as IS
 import Data.List (groupBy, nub, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified
@@ -364,6 +364,17 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
 
 initial :: PhysicalSettings -> PhysicalState
 initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing Map.empty Map.empty [] []
+
+{- | The normal empty columns that a block sent on from a state comes to
+(root ADR 0476): of its page, and of the next page when its master frame has
+another extent (root ADR 0530).
+-}
+normalColumns :: PhysicalSettings -> PhysicalState -> [PhysicalState]
+normalColumns cfg st = [(initial cfg) {psCapacity = extent} | extent <- psCapacity st : maybeToList (psNextCapacity st)]
+
+-- | Whether a normal empty column, or a longer one the state is in, holds a line with the first line of its note.
+firstRowFits :: PhysicalSettings -> PhysicalState -> LineBox -> Bool
+firstRowFits cfg st line = pitchOf cfg line + (if any ((> 0) . nbLines) (lbNotes line) then physicalSeparator cfg + physicalPagePitch cfg else 0) <= max (physicalCapacity cfg) (limit cfg st)
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
@@ -735,36 +746,47 @@ placeStanzaStep targetP cfg = go
           whole = length (takeWhile (<= count) (drop 1 (scanl (+) 0 (map length verses))))
           selected = splitAtBreak keep start (length verses) whole
           emptyish = empty st || (headingOnly st && count > 0)
-      if kAll keep && start && whole < length verses
+          firstLine = safeHead firstVerse
+          required = if start then maybe 0 (hardPrefixRows cfg . lbId) firstLine else 0
+          -- the verse lines of the initial rows: more than one for a paragraph with tall formulas
+          initialVerses = take (1 + length (takeWhile (< required) (drop 1 (scanl (+) 0 (map length verses))))) verses
+          initialRows = concat initialVerses
+      if length initialVerses > 1 && whole < length initialVerses && (count > 0 || maybe False (firstRowFits cfg st) firstLine)
         then
-          if empty st || headingOnly st
-            then go (keep {kAll = False}) start (st {psUnmet = psUnmet st <> [SplitKept (maybe 0 lbId (safeHead firstVerse))]}) verses
+          if empty st && all (\column -> fitting cfg column initialRows < length initialRows) (normalColumns cfg st)
+            then Left (hardPrefixFailure cfg (maybe 0 lbId firstLine))
             else stepCol keep st start verses
         else
-          if selected == 0 && not emptyish
-            then stepCol keep st start verses
+          if kAll keep && start && whole < length verses
+            then
+              if empty st || headingOnly st
+                then go (keep {kAll = False}) start (st {psUnmet = psUnmet st <> [SplitKept (maybe 0 lbId (safeHead firstVerse))]}) verses
+                else stepCol keep st start verses
             else
-              if selected == 0 && whole > 0
-                then do
-                  let firstId = maybe 0 lbId (safeHead firstVerse)
-                      short =
-                        [ShortPart FirstPart firstId (kFirst keep) whole | start, whole < kFirst keep]
-                          <> [ShortPart LastPart firstId (kLast keep) (length verses - whole) | length verses - whole < kLast keep]
-                  placed <- placeLines cfg defaultKeep start st (concat (take whole verses))
-                  let warned = placed {psUnmet = psUnmet placed <> short}
-                  if whole == length verses
-                    then Right (Right warned)
-                    else stepCol keep warned False (drop whole verses)
+              if selected == 0 && not emptyish
+                then stepCol keep st start verses
                 else
-                  if selected == 0
+                  if selected == 0 && whole > 0
                     then do
-                      placed <- placeLines cfg defaultKeep True st firstVerse
-                      go keep False placed remainingVerses
-                    else do
-                      placed <- placeLines cfg (Keep 1 1 False) start st (concat (take selected verses))
-                      if selected == length verses
-                        then Right (Right placed)
-                        else stepCol keep placed False (drop selected verses)
+                      let firstId = maybe 0 lbId (safeHead firstVerse)
+                          short =
+                            [ShortPart FirstPart firstId (kFirst keep) whole | start, whole < kFirst keep]
+                              <> [ShortPart LastPart firstId (kLast keep) (length verses - whole) | length verses - whole < kLast keep]
+                      placed <- placeLines cfg defaultKeep start st (concat (take whole verses))
+                      let warned = placed {psUnmet = psUnmet placed <> short}
+                      if whole == length verses
+                        then Right (Right warned)
+                        else stepCol keep warned False (drop whole verses)
+                    else
+                      if selected == 0
+                        then do
+                          placed <- placeLines cfg defaultKeep True st firstVerse
+                          go keep False placed remainingVerses
+                        else do
+                          placed <- placeLines cfg (Keep 1 1 False) start st (concat (take selected verses))
+                          if selected == length verses
+                            then Right (Right placed)
+                            else stepCol keep placed False (drop selected verses)
 
 {- | Trial only the next part. A caller may rebreak the unconsumed source
 items after a move, using the new physical column's available width.
@@ -802,18 +824,24 @@ trialParagraphPartLimit cfg region prefixLimit keep0 start0 cursor0 rows0 = do
     go keep start cursor@(PhysicalCursor st) rows@(firstLine : _) = do
       let total = length rows
           count = fittingHere st rows
-          selected = maybe id min prefixLimit (splitAtBreak keep start total count)
+          required = if start then hardPrefixRows cfg (lbId firstLine) else 0
+          normal = map (\column -> fitting cfg column rows) (normalColumns cfg st)
+          kept = splitAtBreak keep start total count
+          -- the widow line kept would split the initial rows, which are not split for it (root ADR 0476 I1)
+          splitsInitial = kept > 0 && kept < required
+          selected = maybe id min prefixLimit (if splitsInitial then 0 else kept)
           emptyish = empty st || (headingOnly st && count > 0)
+          -- a normal empty column keeps both the initial rows and the widow line
+          betterLater = splitsInitial && any ((>= required) . splitAtBreak keep start total) normal
           move = Right (PhysicalMoved (movePhysicalCursor cfg region cursor) keep)
       if pitchOf cfg firstLine > physicalCapacity cfg
         then Left (PhysicalLineTooTall (lbId firstLine))
         else
-          if start && (count < hardPrefixRows cfg (lbId firstLine)) && pitchOf cfg firstLine + (if any ((> 0) . nbLines) (lbNotes firstLine) then physicalSeparator cfg + physicalPagePitch cfg else 0) <= physicalCapacity cfg
+          if count < required && (count > 0 || firstRowFits cfg st firstLine)
             then
-              let required = hardPrefixRows cfg (lbId firstLine)
-               in if empty st && activeWrapEnd region st == 0 && fitting cfg (initial cfg) rows < required
-                    then Left (hardPrefixFailure cfg (lbId firstLine))
-                    else move
+              if empty st && activeWrapEnd region st == 0 && all (< required) normal
+                then Left (hardPrefixFailure cfg (lbId firstLine))
+                else move
             else
               if kAll keep && start && count < total
                 then
@@ -821,7 +849,7 @@ trialParagraphPartLimit cfg region prefixLimit keep0 start0 cursor0 rows0 = do
                     then go (keep {kAll = False}) start (PhysicalCursor st {psUnmet = psUnmet st <> [SplitKept (lbId firstLine)]}) rows
                     else move
                 else
-                  if (empty st && psAdjustment st < 0 && count == 0) || (selected == 0 && not emptyish)
+                  if (empty st && psAdjustment st < 0 && count == 0) || (selected == 0 && not emptyish) || betterLater
                     then move
                     else do
                       let takeCount = if selected == 0 then max 1 count else selected
@@ -1696,9 +1724,15 @@ placeBoxedParagraphWithKeeps keepMarks cfg starting ident fallbackBefore fallbac
     go keep isStart st lines'@((_, first) : _) =
       let firstSize = bareLineSize first
           firstNote = safeHead (filter ((> 0) . nbLines) (lbNotes first))
-          candidates = [k | k <- [1 .. length lines'], fragmentSize st (take k lines') + psPendingSpace st <= room cfg st]
-          available = if null candidates then 0 else last candidates
-          selected = splitAtBreak keep isStart (length lines') available
+          availableIn column = maximum (0 : [k | k <- [1 .. length lines'], fragmentSize column (take k lines') + psPendingSpace column <= room cfg column])
+          available = availableIn st
+          required = if isStart then hardPrefixRows cfg (lbId first) else 0
+          normal = map availableIn (normalColumns cfg st)
+          kept = splitAtBreak keep isStart (length lines') available
+          -- as in 'trialParagraphPartLimit' (root ADR 0476 I1)
+          splitsInitial = kept > 0 && kept < required
+          selected = if splitsInitial then 0 else kept
+          betterLater = splitsInitial && any ((>= required) . splitAtBreak keep isStart (length lines')) normal
           candidateCount = if selected == 0 then max 1 available else selected
           crossing =
             if candidateCount < length lines'
@@ -1712,12 +1746,11 @@ placeBoxedParagraphWithKeeps keepMarks cfg starting ident fallbackBefore fallbac
               if firstSize + physicalSeparator cfg + physicalPagePitch cfg > physicalCapacity cfg && isJust firstNote
                 then maybe (Left (PhysicalBoxTooTall ident)) (Left . PhysicalFootnoteTooTall . nbId) firstNote
                 else
-                  if isStart && (available < hardPrefixRows cfg (lbId first))
+                  if available < required
                     then
-                      let required = hardPrefixRows cfg (lbId first)
-                       in if empty st && fragmentSize (initial cfg) (take required lines') > physicalCapacity cfg
-                            then Left (hardPrefixFailure cfg (lbId first))
-                            else go keep isStart (nextColumn cfg st) lines'
+                      if empty st && all (< required) normal
+                        then Left (hardPrefixFailure cfg (lbId first))
+                        else go keep isStart (nextColumn cfg st) lines'
                     else
                       if kAll keep && isStart && available < length lines'
                         then
@@ -1725,7 +1758,7 @@ placeBoxedParagraphWithKeeps keepMarks cfg starting ident fallbackBefore fallbac
                             then go (keep {kAll = False}) isStart (st {psUnmet = psUnmet st <> [SplitKept (lbId first)]}) lines'
                             else go keep isStart (nextColumn cfg st) lines'
                         else
-                          if (selected == 0 || (isJust crossing && candidateCount == 1)) && not (empty st)
+                          if betterLater || ((selected == 0 || (isJust crossing && candidateCount == 1)) && not (empty st))
                             then go keep isStart (nextColumn cfg st) lines'
                             else
                               let count = if isJust crossing && candidateCount > 1 then candidateCount - 1 else candidateCount
@@ -1776,15 +1809,17 @@ placeBoxedStanzaWith keepMarks keepCounts unitKeeps gaps cfg starting ident fall
             | otherwise = maximum (0 : [n | n <- [1 .. available], paragraphBreak relaxed verses n])
           hard = maybe 0 (hardPrefixRows cfg . lbId) (safeHead firstVerse)
           initialUnits = take (1 + length (takeWhile (< hard) (drop 1 (scanl (+) 0 (map length verses))))) verses
-          normal = initial cfg
+          heldLater = or [size column Nothing initialUnits <= room cfg column | column <- normalColumns cfg st]
+          -- no empty column holds the whole verse line of the initial rows, which is broken after them
+          brokenVerse = empty st && available == 0 && not heldLater && length firstVerse >= hard
           minimumFirst = case safeHead firstVerse of
             Nothing -> 0
             Just line ->
               let (before, after) = extras line line
                in before + pitchOf cfg line + after + (if any ((> 0) . nbLines) (lbNotes line) then physicalSeparator cfg + physicalPagePitch cfg else 0)
-       in if hard > 0 && length (concat (take available verses)) < hard && minimumFirst <= physicalCapacity cfg
+       in if hard > 0 && length (concat (take available verses)) < hard && minimumFirst <= physicalCapacity cfg && not brokenVerse
             then
-              if empty st && size normal Nothing initialUnits > physicalCapacity cfg
+              if empty st && not heldLater
                 then Left (hardPrefixFailure cfg (maybe 0 lbId (safeHead firstVerse)))
                 else go keep isStart relaxed Nothing (nextColumn cfg (seal open st)) verses
             else
