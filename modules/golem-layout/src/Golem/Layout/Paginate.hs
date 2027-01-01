@@ -51,7 +51,7 @@ module Golem.Layout.Paginate
     paginateHardPrefixesBalanced,
     paginateHardPrefixesOpt,
     paginateHardPrefixesOptCached,
-    GridRoundCache,
+    GridRoundCache (..),
     paginateGridRound,
     GridReuse (..),
     gridRoundReuse,
@@ -59,11 +59,17 @@ module Golem.Layout.Paginate
     solveIntervals,
     GridSolved (..),
     solveWith,
+    solvedBefore,
+    holdsNoId,
+    moveIds,
     movedBy,
     moveSolved,
     movePages,
     samePlacing,
+    ResumeGrid (..),
     intervalStart,
+    PageRun (..),
+    placePage,
     expandLayer,
     AvoidAt,
     clearFrom,
@@ -252,12 +258,21 @@ data GridRoundKey = GridRoundKey !PageOptConfig !Bool !PageBreaking !(Map Int (I
 
 data GridRoundCache = GridRoundCache !GridRoundKey ![Flow] [PageOut] [GridInterval]
 
-data GridInterval = GridInterval !([Flow], Bool) !St !(Map Int Int)
+{- | An interval of a round: its flows and whether more intervals follow, the
+state before it, what it gave, and the shortfalls of the pages up to its end.
+-}
+data GridInterval = GridInterval !([Flow], Bool) !St !GridSolved !(Map Int Int)
+
+-- | What the search of a round reads of its key, no frame of wrap around among it.
+roundEnv :: GridRoundKey -> Env
+roundEnv (GridRoundKey _ _ breaking hard held maxLines separatorLines base capacity) =
+  Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held (\_ _ _ _ -> []) hard breaking
 
 {- | Reuse the whole pagination on an exact match. Otherwise reuse the
 prefix of equal DP intervals, each with the same incoming state because
-all earlier intervals matched. The final placement still runs over the
-whole flow in that case.
+all earlier intervals matched, and each interval after it that is the same
+but for its page numbers and the ids of its lines ('solvedBefore', root ADR
+0893). The final placement still runs over the whole flow in that case.
 -}
 paginateGridRound :: Maybe GridRoundCache -> PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> ([PageOut], GridRoundCache)
 paginateGridRound old optCfg balance breaking hard held maxLines separatorLines base capacity flows =
@@ -270,23 +285,22 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
             _ -> []
           prefix = takeCommon intervals oldCheckpoints
           (start, shortfalls) = case listToMaybe (reverse prefix) of
-            Just (GridInterval _ st sf) -> (st, sf)
+            Just (GridInterval _ _ (GridSolved st _) sf) -> (st, sf)
             Nothing -> (initialState env, Map.empty)
-          fresh = solveIntervals env optCfg start shortfalls (drop (length prefix) intervals)
+          fresh = solveIntervals env optCfg (drop (length prefix) oldCheckpoints) start shortfalls (drop (length prefix) intervals)
           checkpoints = prefix <> fresh
           finalShortfalls = case listToMaybe (reverse fresh) of
-            Just (GridInterval _ _ sf) -> sf
+            Just (GridInterval _ _ _ sf) -> sf
             Nothing -> shortfalls
-          pages = paginateHardPrefixesBalancedWith finalShortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+          pages = paginateHardPrefixesBalancedWith finalShortfalls balance breaking hard (envAvoid env) held maxLines separatorLines base capacity flows
        in (pages, GridRoundCache key flows pages checkpoints)
   where
     key = GridRoundKey optCfg balance breaking hard held maxLines separatorLines base capacity
-    avoid _ _ _ _ = []
-    env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+    env = roundEnv key
     intervals
       | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
       | otherwise = splitIntervals base flows
-    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _) : rest)
+    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _ _) : rest)
       | input == previous = checkpoint : takeCommon inputs rest
     takeCommon _ _ = []
 
@@ -294,25 +308,28 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
 is solved at once from the state that the pages of d = 0 alone give before
 it, and taken over when the state before it is that one, or that one an even
 number of pages on ('movedBy'); any other is solved again from the state
-before it. The result is that of solving them in turn (root ADR 0892).
+before it. The result is that of solving them in turn (root ADR 0892). An
+interval takes what the one at its place in the round before gave, where it
+can ('solvedBefore').
 -}
-solveIntervals :: Env -> PageOptConfig -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
-solveIntervals env optCfg start shortfalls intervals = case intervals of
-  _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed intervals)
-  _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- intervals]
+solveIntervals :: Env -> PageOptConfig -> [GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
+solveIntervals env optCfg before start shortfalls intervals = case intervals of
+  _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed asked)
+  _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- asked]
   where
-    solveFrom = solveWith env optCfg
+    asked = zip (map Just before <> repeat Nothing) intervals
+    solveFrom st (old, input) = fromMaybe (solveWith env optCfg st input) (old >>= solvedBefore env st input)
     full st input = let GridSolved st' _ = solveWith env optCfg {pocShortfall = 0} st input in st'
     guesses = scanl full start (take (length intervals - 1) intervals)
-    guessed = zipWith solveFrom guesses intervals
+    guessed = zipWith solveFrom guesses asked
     longestFirst = sortOn (Down . fst) (zip (map (length . fst) intervals) guessed)
     chained _ _ [] = []
     chained st sf ((guess, solved, input) : rest) =
-      let GridSolved st' ds = case movedBy guess st of
+      let result@(GridSolved st' ds) = case movedBy guess st of
             Just k -> moveSolved k guess st solved
             Nothing -> solveFrom st input
           sf' = addShortfalls sf ds
-       in GridInterval input st' sf' : chained st' sf' rest
+       in GridInterval (snd input) st result sf' : chained st' sf' rest
 
 -- | The state after an interval, and the d of each of its pages, the last first.
 data GridSolved = GridSolved !St ![(Int, Int)]
@@ -342,6 +359,91 @@ movedBy guess st
     k = sPage st - sPage guess
     -- the sections started are only added to
     unsectioned s = s {sSections = []}
+
+{- | What an interval of the round before gave, for the interval at its
+place now with the state before it (root ADR 0893): when its flows are the
+same but for the ids of the lines and blocks, all the same number on, and the
+state before it is the same but for its page numbers ('movedBy'). The search
+compares the ids of a flow only with each other, so it goes the same. With
+other ids, no state before or after the interval may hold an id that the
+search reads, and no line may have a hard prefix, which is found by its id.
+-}
+solvedBefore :: Env -> St -> ([Flow], Bool) -> GridInterval -> Maybe GridSolved
+solvedBefore env st (flows, hasMore) (GridInterval (oldFlows, oldMore) from solved@(GridSolved out _) _)
+  | hasMore == oldMore,
+    k == 0 || (Map.null (envHardPrefixes env) && holdsNoId from && holdsNoId out),
+    Just pages <- movedBy from st,
+    sameFlows oldFlows flows =
+      Just (moveSolved pages from st solved)
+  | otherwise = Nothing
+  where
+    k = firstId flows - firstId oldFlows
+    firstId = fromMaybe 0 . listToMaybe . concatMap flowSlotIds
+    sameFlows (a : as) (b : bs) = moveIds k a == b && sameFlows as bs
+    sameFlows as bs = null as && null bs
+
+{- | Whether a state holds no id of a line or a block that the search reads
+(root ADR 0893). The column closed last holds ids, but of one on a page
+before only whether it is a figure of its own is read ('samePlacing').
+-}
+holdsNoId :: St -> Bool
+holdsNoId st =
+  null (sSlots st)
+    && null (sTables st)
+    && null (sRules st)
+    && isNothing (sJoin st)
+    && null (sDeferred st)
+    && Map.null (sDeferredOrigins st)
+    && isNothing (sBox st)
+    && null (sBoxes st)
+    && null (sNoBreak st)
+    && closedBefore st
+
+-- | Whether the column closed last, if any, is on a page before that of the state.
+closedBefore :: St -> Bool
+closedBefore st = all ((< sPage st) . poNumber) (take 1 (sDone st))
+
+{- | A flow with every id in it @k@ on (root ADR 0893). Every constructor is
+written with its fields, so that a new one, or a new field, is a warning or an
+error here.
+-}
+moveIds :: Int -> Flow -> Flow
+moveIds 0 = id
+moveIds k = go
+  where
+    go f = case f of
+      FBookPart unit source name ids body -> FBookPart unit source name (map (+ k) ids) (map go body)
+      FParagraph kp ls -> FParagraph kp (map line ls)
+      FStanza kp verses -> FStanza kp (map (map line) verses)
+      FHeading level recto n ls -> FHeading level recto n (map line ls)
+      FDefTerm ls -> FDefTerm (map line ls)
+      FFigure i n labels marks -> FFigure (i + k) n labels marks
+      FSplitFigure parts -> FSplitFigure (map go parts)
+      FWrapped i n labels marks beside -> FWrapped (i + k) n labels marks (map line beside)
+      FPageFigure i labels marks -> FPageFigure (i + k) labels marks
+      FSpreadFigure i labels marks -> FSpreadFigure (i + k) labels marks
+      FContinued kp ls -> FContinued kp (map line ls)
+      FTable i space header rows caption below -> FTable (i + k) space (map line header) (map (map line) rows) (map line caption) below
+      FCode geometry caption first kp continued rows -> FCode geometry caption first kp continued (map line rows)
+      FRuled i before after joined ruleGrid overhang body -> FRuled (i + k) before after joined ruleGrid overhang (ruled body)
+      FBoxed i before after body -> FBoxed (i + k) before after (map go body)
+      FSpace _ -> f
+      FBreak _ -> f
+      FSection _ _ -> f
+      FKeepNext _ _ -> f
+      FSwitchColumns _ -> f
+      FRestoreColumns -> f
+      FSetColumns _ _ -> f
+      FNoBreak _ -> f
+      FNoBreakLines _ _ -> f
+      FNeedLines _ _ -> f
+      FAdjustLines _ _ -> f
+      FMaster _ -> f
+      FBlank _ _ -> f
+    ruled = \case
+      RuledLines kp ls -> RuledLines kp (map line ls)
+      RuledHeading recto n ls -> RuledHeading recto n (map line ls)
+    line (LineBox i notes labels marks overhang) = LineBox (i + k) notes labels marks overhang
 
 -- | The result of an interval solved from @guess@, for the state @st@ that is @k@ pages on.
 moveSolved :: Int -> St -> St -> GridSolved -> GridSolved
@@ -378,15 +480,20 @@ data GridReuse = GridReuse
   }
   deriving stock (Eq, Show)
 
--- | What 'paginateGridRound' took over, from the round given to it and the round it gave.
+{- | What 'paginateGridRound' took over, from the round given to it and the
+round it gave: the intervals before the first change and those after it, whose
+results 'solvedBefore' gives (root ADR 0893).
+-}
 gridRoundReuse :: Maybe GridRoundCache -> GridRoundCache -> GridReuse
 gridRoundReuse previous (GridRoundCache key flows _ intervals) = case previous of
   Just (GridRoundCache oldKey oldFlows _ oldIntervals)
     | oldKey == key ->
         let whole = oldFlows == flows
-            same = length (takeWhile id (zipWith (\(GridInterval a _ _) (GridInterval b _ _) -> a == b) oldIntervals intervals))
-         in GridReuse whole (length intervals) (if whole then length intervals else same)
+            taken = length (filter id (zipWith takenOver oldIntervals intervals))
+         in GridReuse whole (length intervals) (if whole then length intervals else taken)
   _ -> GridReuse False (length intervals) 0
+  where
+    takenOver old (GridInterval input st _ _) = isJust (solvedBefore (roundEnv key) st input old)
 
 solveGridIntervalFrom :: Env -> PageOptConfig -> St -> Map Int Int -> ([Flow], Bool) -> (St, Map Int Int)
 solveGridIntervalFrom env optCfg st sf input = let GridSolved st' ds = solveWith env optCfg st input in (st', addShortfalls sf ds)
@@ -1742,10 +1849,9 @@ a column of the same page or a no-break waits for what was placed in it
 ('checkNoBreak').
 -}
 samePlacing :: St -> St -> Bool
-samePlacing a b = bare a == bare b && afterPageFigure a == afterPageFigure b && ((null (sNoBreak a) && closed a && closed b) || take 1 (sDone a) == take 1 (sDone b))
+samePlacing a b = bare a == bare b && afterPageFigure a == afterPageFigure b && ((null (sNoBreak a) && closedBefore a && closedBefore b) || take 1 (sDone a) == take 1 (sDone b))
   where
     bare st = st {sDone = [], sUnmet = [], sPageShortfall = Map.empty, sColumnEmpties = [], sColumnBodyLines = []}
-    closed st = all ((< sPage st) . poNumber) (take 1 (sDone st))
 
 -- | A state of the search of an interval: the state of the page, the flows left, and the left page of its spread.
 type GridNode = DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
@@ -1767,7 +1873,6 @@ expandLayer :: Env -> PageOptConfig -> Bool -> [GridNode] -> [([GridNode], [Grid
 expandLayer env optCfg hasMore nodes = zipWith expand (placings nodes) nodes
   where
     shortfall = pocShortfall optCfg
-    figWeight = pocFigureWeight optCfg
     balSpreads = pocBalanceSpreads optCfg
     -- the page of each state by d: placed once for the states that differ only in what came before them
     placings = snd . mapAccumL placing Map.empty
@@ -1777,49 +1882,7 @@ expandLayer env optCfg hasMore nodes = zipWith expand (placings nodes) nodes
           earlier = Map.findWithDefault [] at seen
        in case find (samePlacing st0 . fst) earlier of
             Just (_, runs) -> (seen, (runs !!))
-            Nothing -> let runs = map (placePage st0 rem0) [0 .. max 0 shortfall] in (Map.insert at ((st0, runs) : earlier) seen, (runs !!))
-    placePage st0 rem0 d =
-      let p = sPage st0
-          prevHead = take 1 (sDone st0)
-          stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sColumnBodyLines = [], sUnmet = []}
-          (finished, st1, rem1) = case stepOnePageGrid env hasMore p stRun rem0 of
-            Left (s', r') -> (False, s', r')
-            Right s' -> (True, s', [])
-          closedRev = take (length (sDone st1) - length prevHead) (sDone st1)
-          newPages = reverse closedRev
-          -- the controls waiting on the page closed are met on it or not at all: one parted there from the
-          -- flow after it is recorded only with the next page, and is a diagnostic of this one
-          unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
-          (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
-          origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
-          bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
-       in PageRun
-            { prFinished = finished,
-              prState = st1 {sDone = closedRev, sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []},
-              prLeft = rem1,
-              prClosed = closedRev,
-              prUnmets = unmets,
-              prDrawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]],
-              prFigureCost = figCost,
-              prLastFilled = lastFilledPage newPages,
-              prEmpties = sColumnEmpties st1,
-              prBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])]
-            }
-    accountPage (origMap, accCost) c =
-      let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
-          m2 = foldl' dropUnplaced m1 (poUnmet c)
-       in (m2, c1)
-    accountSlot pg (m, acc) (_, slot) = case slot of
-      SFigure fid -> charge figWeight pg fid (m, acc)
-      SPageFigure fid -> charge figWeight pg fid (m, acc)
-      _ -> (m, acc)
-    charge w pg fid (m, acc) = case Map.lookup fid m of
-      Just origP ->
-        let dist = figureDistance balSpreads origP pg
-         in (Map.delete fid m, acc + w * dist * dist)
-      Nothing -> (m, acc)
-    dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
-    dropUnplaced m _ = m
+            Nothing -> let runs = map (placePage env optCfg hasMore st0 rem0) [0 .. max 0 shortfall] in (Map.insert at ((st0, runs) : earlier) seen, (runs !!))
     expand runOf node =
       let (st0, _, leftSpread0) = dpState node
           p = sPage st0
@@ -1865,6 +1928,54 @@ expandLayer env optCfg hasMore nodes = zipWith expand (placings nodes) nodes
           fins = [n | (True, n) <- candidates]
           conts = [n | (False, n) <- candidates]
        in (fins, conts)
+
+-- | The next page of a state with the flows left of its interval, closed d lines early.
+placePage :: Env -> PageOptConfig -> Bool -> St -> [ResumeGrid] -> Int -> PageRun
+placePage env optCfg hasMore st0 rem0 d =
+  let p = sPage st0
+      prevHead = take 1 (sDone st0)
+      stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sColumnBodyLines = [], sUnmet = []}
+      (finished, st1, rem1) = case stepOnePageGrid env hasMore p stRun rem0 of
+        Left (s', r') -> (False, s', r')
+        Right s' -> (True, s', [])
+      closedRev = take (length (sDone st1) - length prevHead) (sDone st1)
+      newPages = reverse closedRev
+      -- the controls waiting on the page closed are met on it or not at all: one parted there from the
+      -- flow after it is recorded only with the next page, and is a diagnostic of this one
+      unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
+      (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
+      origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
+      bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
+   in PageRun
+        { prFinished = finished,
+          prState = st1 {sDone = closedRev, sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []},
+          prLeft = rem1,
+          prClosed = closedRev,
+          prUnmets = unmets,
+          prDrawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]],
+          prFigureCost = figCost,
+          prLastFilled = lastFilledPage newPages,
+          prEmpties = sColumnEmpties st1,
+          prBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])]
+        }
+  where
+    figWeight = pocFigureWeight optCfg
+    balSpreads = pocBalanceSpreads optCfg
+    accountPage (origMap, accCost) c =
+      let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
+          m2 = foldl' dropUnplaced m1 (poUnmet c)
+       in (m2, c1)
+    accountSlot pg (m, acc) (_, slot) = case slot of
+      SFigure fid -> charge figWeight pg fid (m, acc)
+      SPageFigure fid -> charge figWeight pg fid (m, acc)
+      _ -> (m, acc)
+    charge w pg fid (m, acc) = case Map.lookup fid m of
+      Just origP ->
+        let dist = figureDistance balSpreads origP pg
+         in (Map.delete fid m, acc + w * dist * dist)
+      Nothing -> (m, acc)
+    dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
+    dropUnplaced m _ = m
 
 stepOnePageGrid :: Env -> Bool -> Int -> St -> [ResumeGrid] -> Either (St, [ResumeGrid]) St
 stepOnePageGrid env hasMore targetP = go
