@@ -23,10 +23,10 @@ done <<'EOF2'
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfLines pf == 0) ->
-        nb {nuErrors = nuErrors nb <> ferrs}
+        nb {nuErrors = nuErrors nb |<> ferrs}
   Just ex
     | null ferrs ->
-                nuFlow = nuFlow nb <> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
+                nuFlow = nuFlow nb |<> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
 keepsOffPages = any ((== DiagnosticCode "G07135") . diagCode)
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
       composed = ComposedUnits unitAt besides figures singles tables codes ownedControls

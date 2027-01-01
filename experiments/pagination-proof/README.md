@@ -1750,6 +1750,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsFlow.lean` は、`numberComposedFlow` が番号を振った流れと `remainingKeyed` の写し `FlowModel` を定め、`nextFirst` を流れの最後の id から残る流れの行の数を引いた値とする。
    この写しの上で、`hafter`、`hstart`、`hitem`、`houtside`、`hrest`、`h0`、図版の id が先頭 id に等しいこと（`hid`）と `EngineRun.Ok` の `earlier` を定理にした（`root_adr0352_i5_flow_jobsFromT`）。
    写しと Flow.hs の一致は、写した十三行の検査（`check-jobs-runs-flow-shape.sh`）で確かめる。
+   `FlowSequence.lean` は、本体が流れを集める `Data.Sequence` の列（[root ADR 0882](../../docs/adr/0882-accumulate-the-flow-in-a-sequence.md)）と、モデルが使うリストの対応を示す。
+   `|<>` で足すことはリストの後ろへの連結と、`Seq.viewr` で分けることは `unsnoc` と一致し、`numberText` の分岐、`numberTable` の前のアキと単位の列の畳み込みは、`toList` を通してリストのモデルと同じ値になる。
+   `Data.Sequence` の操作そのものは写さず、`toList` で見た各操作の結果を構造体 `Sequence` の引数で受け取る。
+   本体の行との一致は `check-flow-sequence-shape.sh` で確かめる。
    `JobsRunsKeys.lean` は、実行が返す表のキーが実行を始める表のキーと同じであること（`root_adr0352_i5_engine_runAtT_keys`）を示し、ループの不変条件でこれを運ぶ（`root_adr0352_i5_engine_jobsFromT_keysG`）。
    そのうえで、単位を今の表で分類する写し `withShape` について `root_adr0352_i5_flow_jobsFromT` と同じ結論を導き、`typed` を最初の表のキーについての前提にする（`root_adr0352_i5_flow_jobsFromT_keys`）。
    本体が `cuBesides` を `Map.adjust` でだけ書き換え、図版の脇の単位をそのキーで分類することは、`check-jobs-runs-keys-shape.sh` で確かめる。

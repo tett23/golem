@@ -15,7 +15,7 @@ while IFS= read -r line; do
   fi
 done <<'EOF2'
       (numbered, baseSpans, baseFirsts) = foldl stepFiles (start, Map.empty, Map.empty) units
-                nuFlow = nuFlow nb <> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
+                nuFlow = nuFlow nb |<> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
           afterPrior = case prior >>= (`Map.lookup` bUnitFirsts built) of
             Nothing -> keyed
             Just ident -> case dropWhile (\(_, _, f) -> not (isWrapped ident f)) keyed of

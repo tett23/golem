@@ -158,7 +158,7 @@ sp = show . unSp
 
 valueLines :: [(String, String)]
 valueLines =
-  [("bad " <> show t <> " " <> show s, show (badness (Sp t) (Sp s))) | t <- spans, s <- (-1) : spans]
+  [("bad " <> show t <> " " <> show s, show (badness t s)) | t <- spans, s <- (-1) : spans]
     <> [("fit " <> flag sh <> " " <> show b, show (fitnessOf sh b)) | sh <- [False, True], b <- [0, 12, 13, 99, 100, 10000]]
     <> [ ("dem " <> show lp <> " " <> show b <> " " <> show p, show (lineDemerits defaultParams {pLinePenalty = lp} b p))
        | lp <- [-10010, -10000, -1, 0, 10, 9990, 10000],

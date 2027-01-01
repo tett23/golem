@@ -1,11 +1,12 @@
 # Lean の依存関係
 
-この文書は、四つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
+この文書は、五つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 12 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)、[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。調べたのは、コミット `3c31ef311` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-30 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - パーサーとフォーマッターの往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
 - ページ分割の橋渡しの範囲は、`experiments/pagination-proof/` の `CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge` と `SeparatorFreeHold` の四つのモジュール（定理 28 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md) 第 1 マイルストーン）。調べたのは、コミット `5c232be82` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-20 である。
+- 流れの列の橋渡しの範囲は、`experiments/pagination-proof/` の `FlowSequence`（定理 11 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md)、[root ADR 0882](adr/0882-accumulate-the-flow-in-a-sequence.md)）。調べたのは、コミット `2849415e4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2027-01-01 である。
 - Lean は、すべて 4.7.0 を使った。
 
 ## 公理の一覧
@@ -16,13 +17,14 @@
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-原稿変換（9 個）、行分割（25 個）、`FullRoundTrip`（7 個）とページ分割の橋渡し 4 モジュール（28 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+原稿変換（9 個）、行分割（25 個）、`FullRoundTrip`（7 個）、ページ分割の橋渡し 4 モジュール（28 個）と `FlowSequence`（11 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
 `FullRoundTrip` の `RenderRoundTripWitness` はグローバルな公理ではなく、`I1_I2_render_round_trip` の明示的な引数である。
 ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec`、`FreeHoldSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
+`FlowSequence` では、`Data.Sequence` の操作の性質を構造体 `Sequence` の引数として受け取る。
 
 ## モジュールの依存図
 
-対象は九つの証明モジュール（および `FullRoundTrip` と橋渡し 4 モジュールが取り込む既存モジュール）である。
+対象は十の証明モジュール（および `FullRoundTrip` と橋渡し 4 モジュールと `FlowSequence` が取り込む既存モジュール）である。
 凡例を次に示す。
 
 - 実線は、使う側のモジュールが依存先のモジュールを取り込むことを表す。
@@ -44,6 +46,8 @@ flowchart TB
   cse["CausalStanzaEntries"] --> cwb
   cpe["CausalProbeEntries"] --> cwb
   sep["Separator"] --> sfh["SeparatorFreeHold"]
+  nt["NumberTable"] --> fsq["FlowSequence"]
+  jrf["JobsRunsFlow"] --> fsq
 ```
 
 ## Conversion
@@ -797,10 +801,84 @@ flowchart TB
   a_quot -.-> ne
 ```
 
+## FlowSequence
+
+目的は、本体が流れを集める `Data.Sequence` の列（[root ADR 0882](adr/0882-accumulate-the-flow-in-a-sequence.md)）と、ほかのモジュールがモデルに使うリストが、同じ流れを与えることを示すことである。
+定理は 11 個で、結論は 4 個、補題は 7 個である。
+`sorry` は残らない。
+
+### 定義と前提
+
+構造体 `Sequence`（18 行）は、`Seq.empty`、`Seq.|>`、`Seq.viewr` と `toList` にあたる操作と、その性質を三つ持つ。
+性質は、空の列の `toList` が空のリストであること、`push` が最後に一つ足すこと、`viewr` がリストの `unsnoc` と同じ分けかたをすることである。
+これは containers の `Data.Sequence` についての前提で、大域の公理ではなく定理の引数で受け取る。
+`reversed`（39 行）は、逆順のリストがこの性質を満たすことを示す実例である。
+`append`（54 行）は本体の `|<>`、`step`（77 行）は `numberText` の `flow'`、`spaceBefore`（123 行）は `numberTable` の前のアキ、`numbered`（175 行）は単位の列の畳み込みを、列の上に書き写す。
+
+### 結論の定理
+
+- `root_adr0352_i5_append_toList`（57 行）: `|<>` の結果の `toList` は、元の列の `toList` の後ろに足したリストをつないだものである。
+- `root_adr0352_i5_step_toList`（91 行）: `numberText` の一回の呼び出しの結果は、どの分岐でも `NumberTextDispatch.step` と一致する。
+- `root_adr0352_i5_space_toList`（152 行）: 表の前のアキは `NumberTable.spaceBefore` と一致する。
+- `root_adr0352_i5_numbered_toList`（196 行）: 空の列から単位の流れを足した結果の `toList` は、`JobsRunsFlow.emitFlows` の流れと一致する。
+
+### 補題
+
+| 名前 | 役割 | 使われる先 | 行 | 公理閉包 |
+| --- | --- | --- | --- | --- |
+| `unsnoc_reverse` | 逆順のリストの `viewr` が `unsnoc` と一致する | `reversed`（定義） | 30 | `propext` |
+| `viewr_none` | 空の列の `viewr` を `unsnoc` へ移す | `root_adr0352_i5_step_toList`、`root_adr0352_i5_space_toList` | 67 | なし |
+| `viewr_some` | 空でない列の `viewr` を `unsnoc` へ移す | `root_adr0352_i5_step_toList`、`root_adr0352_i5_space_toList` | 70 | なし |
+| `unsnoc_none` | `unsnoc` が値を返さないリストは空である | `unsnoc_some`、`root_adr0352_i5_space_toList` | 133 | なし |
+| `unsnoc_some` | `unsnoc` の結果をつなぐと元のリストに戻る | `root_adr0352_i5_space_toList` | 139 | なし |
+| `reverse_snoc` | 最後の要素は逆順のリストの先頭になる | `root_adr0352_i5_space_toList` | 147 | `propext` |
+| `numbered_from` | 任意の列から始めた畳み込みの結果 | `root_adr0352_i5_numbered_toList` | 179 | `propext` |
+
+### 定理の図
+
+凡例: 点線は公理を最初に持ち込む定理への依存、実線は定理間の直接の参照を表す。
+`unsnoc_reverse` は定義 `reversed` だけが使うので、ほかの定理への線はない。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理"]
+    a_prop["propext"]
+    a_choice["Classical.choice"]
+    a_quot["Quot.sound"]
+  end
+  ur["unsnoc_reverse"]
+  vn["viewr_none"]
+  vs["viewr_some"]
+  un["unsnoc_none"]
+  us["unsnoc_some"]
+  rs["reverse_snoc"]
+  nf["numbered_from"]
+  ap["root_adr0352_i5_append_toList"]
+  st["root_adr0352_i5_step_toList"]
+  sp["root_adr0352_i5_space_toList"]
+  nu["root_adr0352_i5_numbered_toList"]
+  a_prop -.-> ur
+  a_prop -.-> rs
+  a_prop -.-> ap
+  a_choice -.-> st
+  a_quot -.-> st
+  ap --> st
+  vn --> st
+  vs --> st
+  un --> us
+  vn --> sp
+  vs --> sp
+  un --> sp
+  us --> sp
+  rs --> sp
+  ap --> nf
+  nf --> nu
+```
+
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh --complete` と `experiments/pagination-proof/check.sh`（および `#print axioms` 検査）の出力から、行分割の三つのモジュール、原稿変換の `Conversion`、ページ分割の橋渡しの四つのモジュール（`CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge`、`SeparatorFreeHold`）に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
-承認した行分割の 25 個の定理、原稿変換の 9 個の定理、`FullRoundTrip` の 7 個の定理、ページ分割の橋渡しの 28 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
+`experiments/line-breaking-proof/check.sh --complete` と `experiments/pagination-proof/check.sh`（および `#print axioms` 検査）の出力から、行分割の三つのモジュール、原稿変換の `Conversion`、ページ分割の橋渡しの四つのモジュール（`CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge`、`SeparatorFreeHold`）と `FlowSequence` に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
+承認した行分割の 25 個の定理、原稿変換の 9 個の定理、`FullRoundTrip` の 7 個の定理、ページ分割の橋渡しの 28 個の定理、`FlowSequence` の 11 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
 `experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の 7 個の定理についても、Lean 4.7.0 でのコンパイルと `CollectAxioms.collect` による抽出で `sorry`、`admit`、`sorryAx` が 0 件であり、公理の閉包が `propext`、`Classical.choice`、`Quot.sound` の範囲にあることを確かめた。
 
 ## 未確認の範囲
@@ -810,3 +888,4 @@ flowchart TB
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
 モデルに含めない部分（突き出し、箱の端、字幅の伸縮、同点の選び方）を使う入力には、結論は及ばない。
 `FullRoundTrip`（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) 第 1 マイルストーン）は既存具象モジュールへの接続を証明した段階であり、未 Lean 化の Haskell 側処理（`golem fmt` 本体の全原稿整形、CST コメント射影、全診断のソース位置、`RenderRoundTripWitness` の `Golem.hpeg` 全体に対する具象構成）および I10 の単独 CR 修復の入口接続は次マイルストーンの課題である。
+`FlowSequence` では、containers の `Data.Sequence` が構造体 `Sequence` の性質を満たすことは証明せず、ライブラリの仕様として仮定する。

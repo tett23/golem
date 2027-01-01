@@ -19,7 +19,7 @@ while IFS= read -r line; do
 done <<'EOF2'
   _ | isJust (pfTurn pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
-    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
+    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb |<> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb |<> ferrs}
       ls = cLines c
       (textBoxes, textSet) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
       rooms = map (if isJust headingLevel then const (1, 0) else mathLineRoom fe u) ls
