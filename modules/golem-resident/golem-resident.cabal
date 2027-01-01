@@ -1,0 +1,16 @@
+cabal-version:      3.0
+name:               golem-resident
+version:            0.1.0
+synopsis:           Proof of concept: what a resident process keeps between builds
+license:            MIT
+author:             tett23
+maintainer:         tett23@gmail.com
+category:           Text
+build-type:         Simple
+
+library
+  hs-source-dirs:   src
+  exposed-modules:  Golem.Resident
+  build-depends:    base >=4.20 && <4.21
+  ghc-options:      -Wall -Wcompat -Werror
+  default-language: GHC2021

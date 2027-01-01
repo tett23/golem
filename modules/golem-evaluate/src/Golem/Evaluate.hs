@@ -44,13 +44,14 @@ where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (rnf)
-import Control.Exception (SomeException, try)
+import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (forM, void)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight, lefts, rights)
 import Data.Foldable (foldlM, toList)
+import Data.IORef (IORef, readIORef, writeIORef)
 import Data.List (nub, nubBy, sort)
 import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Lazy qualified as LazyMap
@@ -118,6 +119,7 @@ import Golem.Project.Style.Resolve (paraLineBreaks)
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), MathStyle (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), TheoremStyle (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
+import Golem.Resident qualified as R
 
 data Evaluated = Evaluated
   { evProject :: !Project,
@@ -300,7 +302,9 @@ evaluateProjectWithBookChecks ::
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecks stages = evaluateProjectInternal stages (evalAllCached Nothing)
+evaluateProjectWithBookChecks stages checks files overlay profile root = do
+  resident <- R.keeps R.PartSheets
+  evaluateProjectInternal stages (if resident then evalAllKept else evalAllCached Nothing) checks files overlay profile root
 
 evaluateProjectInternal ::
   Maybe StageObserver ->
@@ -992,6 +996,29 @@ evalAll :: Prepared -> Map FileId EvalResult
 evalAll prepared = foldl' step Map.empty (projectOrder (prProject prepared))
   where
     step acc fid = maybe acc (\evaluated -> Map.insert fid evaluated acc) (prSheet prepared acc fid)
+
+-- | The sheets evaluated by the build before, in a resident process (proof of concept).
+sheetMemory :: IORef (Map FileId (BS.ByteString, EvalResult))
+sheetMemory = R.newMemory Map.empty
+{-# NOINLINE sheetMemory #-}
+
+-- | 'evalAll' that takes the sheets whose every input is that of the build before.
+evalAllKept :: BS.ByteString -> SheetRunner
+evalAllKept projectKey prepared = do
+  before <- readIORef sheetMemory
+  let project = prProject prepared
+      step (keys, acc, kept) fid = case (prSheet prepared acc fid, Map.lookup fid (projectSources project)) of
+        (Just evaluated, Just sf) ->
+          let key = evalCacheKey projectKey fid (sfPath sf) (sfText sf) (sourceSettingsOf project fid) (importExports project acc fid)
+           in case Map.lookup fid before of
+                Just (key', r) | key == key' -> pure (Map.insert fid key keys, Map.insert fid r acc, kept + 1)
+                _ -> evaluate (rnf evaluated) >> pure (Map.insert fid key keys, Map.insert fid evaluated acc, kept)
+        _ -> pure (keys, acc, kept)
+  (keys, made, kept) <- foldlM step (Map.empty, Map.empty, 0 :: Int) (projectOrder project)
+  writeIORef sheetMemory (Map.intersectionWith (,) keys made)
+  R.count "sheetsKept" kept
+  R.count "sheets" (Map.size made)
+  pure made
 
 evalAllCached ::
   Maybe FilePath ->

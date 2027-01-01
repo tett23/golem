@@ -19,11 +19,13 @@ module Golem.Project
   )
 where
 
-import Control.DeepSeq (NFData)
+import Control.DeepSeq (NFData, rnf)
+import Control.Exception (evaluate)
 import Control.Monad (foldM)
 import Data.Bifunctor (bimap, first)
 import Data.Char (toLower)
 import Data.Either (fromRight, lefts, rights)
+import Data.IORef (IORef, modifyIORef', readIORef)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
@@ -45,6 +47,7 @@ import Golem.Project.Imports
 import Golem.Project.Manifest
 import Golem.Project.Paths
 import Golem.Syntax
+import Golem.Resident qualified as R
 
 data SourceFile = SourceFile
   { sfPath :: !FilePath,
@@ -286,9 +289,10 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
+              parsed <- parseKept opts fid txt
               -- the imports among the marks of a conflict are not chosen yet (root ADR 0853)
               let failed ds = pure (Left (if any isTextConflict synDiags0 then synDiags else ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
-                  (ast, cst, synDiags0) = parseAstWith opts fid txt
+                  (ast, cst, synDiags0) = parsed
                   synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites
@@ -321,6 +325,27 @@ loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
                             (Map.insert fid (SourceFile path txt cst ast goods synDiags) sources)
                             (Map.insert fid out edges)
                             (rest <> map fst out)
+
+-- | The sources parsed by the build before, in a resident process (proof of concept).
+parsedMemory :: IORef (Map FileId (ParserOptions, Text, (File, Node, [Diagnostic])))
+parsedMemory = R.newMemory Map.empty
+{-# NOINLINE parsedMemory #-}
+
+-- | 'parseAstWith', taking what the build before made of the same text in the same place.
+parseKept :: ParserOptions -> FileId -> Text -> IO (File, Node, [Diagnostic])
+parseKept opts fid txt = do
+  on <- R.keeps R.PartSheets
+  if not on
+    then pure (parseAstWith opts fid txt)
+    else do
+      before <- Map.lookup fid <$> readIORef parsedMemory
+      case before of
+        Just (opts', txt', made) | opts == opts', txt == txt' -> pure made
+        _ -> do
+          let made = parseAstWith opts fid txt
+          evaluate (rnf made)
+          modifyIORef' parsedMemory (Map.insert fid (opts, txt, made))
+          pure made
 
 -- | G03002 of a file that is not there, or G03003 of a path that cannot be used.
 pathDiagnostic :: SrcSpan -> FilePath -> PathError -> Diagnostic

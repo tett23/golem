@@ -38,6 +38,7 @@ import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.PdfReplace (ReplaceOptions, replaceCommand, replaceOptions)
+import Golem.Cli.Resident (residentBuilds)
 import Golem.Cli.RunnableTime (runnableTimeNs)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
@@ -121,6 +122,7 @@ data Command
   | EmetCompile FilePath FilePath
   | EmetRepl
   | Lsp
+  | ResidentBuilds
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath) Int Bool
   | Svg FilePath SvgMode Format
@@ -365,6 +367,7 @@ commands =
           "Emet ファイルを扱う"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
+        <> command "resident" (info (pure ResidentBuilds) (progDesc "試作: 一つのプロセスで本の全体を繰り返し組む"))
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
         <> cmd "inspect" (Inspect <$> strArgument (metavar "FILE") <*> inspectAsOpt) "ファイルの CST、AST、IR を表示する"
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
@@ -592,6 +595,7 @@ run = \case
     | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
     | otherwise -> withPublication fmt (FixInputs golemVersion) (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced
+  ResidentBuilds -> residentBuilds
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
