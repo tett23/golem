@@ -376,7 +376,7 @@ intervalTests =
                 }
         forM_ shifts $ \k -> assertBool (show k) (movePages k (full 5) == full (5 + k)),
       testCase "root ADR 0892 I4: an odd number of pages away, and from page 1, a result with its pages moved would be another" $ do
-        let wrong ps ks = or [not (sameSolved (moveSolved k guess there (alone env cfg guess iv)) (alone env cfg there iv)) | cfg <- configs, st <- starts cfg, p <- ps, k <- ks, iv <- readers, let env = envOf (Book pageLines 1 cfg []), let guess = onPage p st, let there = onPage (p + k) st]
+        let wrong ps ks = or [not (sameSolved (moveSolved k guess there (alone env cfg guess iv)) (alone env cfg there iv)) | cfg <- configs, let env = envOf (Book pageLines 1 cfg []), st <- starts cfg, p <- ps, let guess = onPage p st, k <- ks, let there = onPage (p + k) st, iv <- readers]
         assertBool "one page on" (wrong [2, 3] [1])
         assertBool "from page 1" (wrong [1] [2]),
       testCase "root ADR 0892 I1, I3: an interval that starts on the page of the column closed last is taken over only when that column is equal" $ do
