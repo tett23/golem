@@ -315,6 +315,14 @@ load average が 32 から 43 のときは、13.85 秒と 15.50 秒が、10.46 �
 三つとも採択した（[root ADR 0880](../adr/0880-write-the-source-map-in-parallel.md)、[root ADR 0881](../adr/0881-write-the-pdf-once-with-a-source-map.md)、[root ADR 0882](../adr/0882-accumulate-the-flow-in-a-sequence.md)）。
 生データは、[枝 `poc/export-parallel` の `poc-results/export-parallel/`](https://github.com/tett23/golem/tree/d7e3f1a1cc1ce615ded96facfc56cd3a3106bd73/poc-results/export-parallel) にある。
 
+## 追記: 2027-01-02 の計測
+
+フレームの移動と幅、画像のフィット、図の移動、段組みの変更も測った。
+マニュアルを組む命令数は、どの変更でも 137 G から 140 G で、変更しないときの 136 G とほとんど変わらない。
+動くページが 1 ページでも 605 ページでも、本の全体を組み直すためである。
+したがって、変更を反映する時間を短くするには、全体を組む命令数を減らすか、組む範囲をシートに限る（[root ADR 0830](../adr/0830-build-only-the-open-sheet-in-the-language-server.md)）必要がある。
+値は、[プレビューと小さい変更の計測](../benchmarks/2027-01-02-preview-and-small-edits.md) にある。
+
 ## 限界
 
 次の限界は、2026-12-30 の試作のものである。
