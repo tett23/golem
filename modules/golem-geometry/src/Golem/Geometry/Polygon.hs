@@ -27,6 +27,7 @@ where
 
 import Data.Function (on)
 import Data.List (groupBy, sort, sortOn, tails)
+import Data.Ratio (denominator, numerator, (%))
 import Golem.Geometry (FillRule (..), Path (..), Point, Segment (..), SubPath (..))
 import Golem.Length (Sp (..))
 
@@ -63,11 +64,64 @@ splitCurve (p0, p1, p2, p3) =
       m = mid d e
    in ((p0, a, d, m), (m, e, c, p3))
 
--- | The pieces of a curve, in order, each flat within 'flattenTolerance2'.
+{- | The pieces of a curve, in order, each flat within 'flattenTolerance2':
+the curve itself when it is, or else the pieces of its two halves
+('splitCurve', 'chordDistance2').
+
+The coordinates are kept as integers over one denominator, which each
+halving makes 8 times as large. The pieces are exactly those of the same
+steps in rationals, without a greatest common divisor at each of them.
+-}
 flatPieces :: Bezier -> [Bezier]
-flatPieces b@(p0, p1, p2, p3)
-  | chordDistance2 p0 p3 p1 <= flattenTolerance2 && chordDistance2 p0 p3 p2 <= flattenTolerance2 = [b]
-  | otherwise = let (l, r) = splitCurve b in flatPieces l <> flatPieces r
+flatPieces (a, b, c, d) = go unit (up a, up b, up c, up d)
+  where
+    unit = foldl' lcm 1 [denominator v | (x, y) <- [a, b, c, d], v <- [x, y]]
+    up (x, y) = (whole x, whole y)
+    whole v = numerator v * (unit `quot` denominator v)
+    go s piece@(p0, p1, p2, p3)
+      | near p1 && near p2 = [(down p0, down p1, down p2, down p3)]
+      | otherwise = let (l, r) = halves piece in go (8 * s) l <> go (8 * s) r
+      where
+        down (x, y) = (x % s, y % s)
+        near = nearChord (numerator flattenTolerance2 * s * s) p0 p3
+
+-- | A point in integers over a denominator kept beside it.
+type IPoint = (Integer, Integer)
+
+-- | The halves of a curve as 'splitCurve' has them, over 8 times the denominator.
+halves :: (IPoint, IPoint, IPoint, IPoint) -> ((IPoint, IPoint, IPoint, IPoint), (IPoint, IPoint, IPoint, IPoint))
+halves ((x0, y0), (x1, y1), (x2, y2), (x3, y3)) = ((at a0, at a1, at a2, at m), (at m, at b2, at b1, at b0))
+  where
+    at f = (f x0 x1 x2 x3, f y0 y1 y2 y3)
+    a0 p _ _ _ = 8 * p
+    a1 p q _ _ = 4 * (p + q)
+    a2 p q r _ = 2 * (p + 2 * q + r)
+    m p q r t = p + 3 * (q + r) + t
+    b2 _ q r t = 2 * (q + 2 * r + t)
+    b1 _ _ r t = 4 * (r + t)
+    b0 _ _ _ t = 8 * t
+
+{- | Whether the square of the distance of a point from the segment of two
+ends ('chordDistance2') is at most 'flattenTolerance2'. The first argument
+is the numerator of the tolerance times the square of the denominator of
+the points.
+-}
+nearChord :: Integer -> IPoint -> IPoint -> IPoint -> Bool
+nearChord limit (ax, ay) (bx, by) (px, py)
+  | along <= 0 = within (ux * ux + uy * uy) 1
+  | along >= len2 = within (vx * vx + vy * vy) 1
+  | otherwise = let across = ux * dy - uy * dx in within (across * across) len2
+  where
+    dx = bx - ax
+    dy = by - ay
+    ux = px - ax
+    uy = py - ay
+    vx = px - bx
+    vy = py - by
+    len2 = dx * dx + dy * dy
+    along = ux * dx + uy * dy
+    -- the square n / d, over the square of the denominator of the points
+    within n d = denominator flattenTolerance2 * n <= limit * d
 
 {- | The polygons of a path: of each subpath, its start and the end of each
 line and of each flat piece of each curve. A subpath of no segment is no
