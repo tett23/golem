@@ -6,8 +6,6 @@
 -- generator written with %, * and +, so that the same seed gives the
 -- same shapes.
 
-import golem_host
-
 -- The figure of the shapes of a page, its SVG in a data: source.
 @block
 pub page :: Nat -> Nat -> Nat -> Blocks

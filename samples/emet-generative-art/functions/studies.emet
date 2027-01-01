@@ -1,5 +1,4 @@
 import golem::layout::*
-import golem::types::*
 import "./shape.emet"
 import "./noise.emet"
 

@@ -6,7 +6,6 @@
 --   to == from + 1 is a straight arrow, to == from is a loop above the state,
 --   to > from + 1 is an arc above the row, and to < from is an arc below it.
 -- letters lists what each transition reads, in the order of edges.
-import golem_host
 
 @block
 pub states :: Int -> List Int -> List (List Int) -> List String -> Drawing
