@@ -356,7 +356,19 @@ tests =
                 version2 pdf = "{\"version\":2,\"pdfSha256\":\"" <> hex pdf <> "\",\"plates\":[{\"name\":\"Gold\",\"role\":\"foil\",\"cmyk\":[0,13107,39321,13107],\"maxUm\":null,\"material\":\"\\\"pdfSha256\\\":\\\"" <> hex pdf <> "\\\" No.8\"},{\"name\":\"Sunk\",\"role\":\"deboss\",\"cmyk\":[0,0,0,0],\"maxUm\":null,\"material\":null}]}"
                 (front, back) = BS.breakSubstring (hex base) (version2 base)
             r <- done (replacePages base [Replacement 1 fix 1] (Just (version2 base)))
-            rdPlates r @?= Just (front <> hex (rdPdf r) <> BS.drop 64 back)
+            rdPlates r @?= Just (front <> hex (rdPdf r) <> BS.drop 64 back),
+          testCase "root ADR 0799 A2: a plate whose last page is replaced leaves it, and the others keep their bytes" $ do
+            let colours = resources ("/ColorSpace << /CS0 " <> separation "Gold" "0 0.2 0.6 0.2" <> " /CS1 " <> separation "Ni#22s" "0 0 0 0.5" <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f /CS1 cs 1 scn 0 0 1 1 re f"
+                base = written (onLeaf 2 (spot "Silver" "0 0 0 0.3") (onLeaf 1 colours (book 2)))
+                silver = "{ \"name\" : \"Silver\", \"material\": \"Gold, [No. 1]\" }"
+                plates pdf entries = "{\"version\":2,\"plates\": [" <> entries <> "] ,\n\"pdfSha256\":\"" <> hex pdf <> "\"}\n"
+                whole = plates base ("{\"name\":\"Gold\"}, {\"name\":\"Ni\\u0022s\"} , " <> silver)
+            one <- done (replacePages base [Replacement 1 fix 1] (Just whole))
+            rdPlates one @?= Just (plates (rdPdf one) silver)
+            both <- done (replacePages base [Replacement 1 fix 1, Replacement 2 fix 1] (Just whole))
+            rdPlates both @?= Just (plates (rdPdf both) "")
+            kept <- done (replacePages base [Replacement 2 base 1] (Just whole))
+            rdPlates kept @?= Just (plates (rdPdf kept) "{\"name\":\"Gold\"},{\"name\":\"Ni\\u0022s\"}")
         ],
       testGroup
         "root ADR 0799: RGB and transparency that the base does not have are warnings"

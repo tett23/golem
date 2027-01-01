@@ -25,6 +25,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (chr, digitToInt, isHexDigit)
 import Data.Either (lefts, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
@@ -32,9 +33,12 @@ import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Word (Word8)
 import Golem.Pdf.Image (flate)
 import Golem.Pdf.Import
 import Golem.Pdf.Object
@@ -104,7 +108,7 @@ data ReplacedPage = ReplacedPage
 
 data Replaced = Replaced
   { rdPdf :: !ByteString,
-    -- | plates.json with the SHA-256 of the outcome
+    -- | plates.json with the SHA-256 of the outcome, without the plates of the base that no page is left to use
     rdPlates :: !(Maybe ByteString),
     rdPageCount :: !Int,
     -- | in the order of the pages
@@ -139,7 +143,7 @@ replacePages base unordered plates = do
   pure
     Replaced
       { rdPdf = out,
-        rdPlates = flip snd (hexSha out) <$> (plates >>= platesHash),
+        rdPlates = plates >>= renewPlates (hexSha out) (gone doc objects trailer),
         rdPageCount = length (docPages doc),
         rdPages = reports,
         rdStructureRemoved = tagged doc,
@@ -152,10 +156,14 @@ replacePages base unordered plates = do
     sources = Map.fromList [(rpSource r, readDoc (rpSource r)) | r <- replacements]
     instanceBytes =
       instanceId ("golem pdf replace" : base : concat [[TE.encodeUtf8 (tshow (rpPage r)), rpSource r, TE.encodeUtf8 (tshow (rpSourcePage r))] | r <- replacements])
+    -- shem takes a plates.json only when its plates are those of the PDF
+    gone doc objects trailer =
+      Set.fromList (spotColorants (wholeDoc doc))
+        Set.\\ Set.fromList (spotColorants (PdfObjects (docVersion doc) (numbered objects) trailer))
     documentRefusals doc =
       [TaggedConformance conformance | conformance <- taggedConformance doc]
         <> case plates of
-          Just given | (fst <$> platesHash given) /= Just (hexSha base) -> [PlatesMismatch]
+          Just given | platesHash given /= Just (hexSha base) -> [PlatesMismatch]
           Nothing | names@(_ : _) <- spotColorants (wholeDoc doc) -> [PlatesMissing names]
           _ -> []
 
@@ -638,37 +646,104 @@ setInstance value = BL.toStrict . B.toLazyByteString . go
                         kept <> B.byteString space <> "=" <> B.byteString space' <> B.word8 quote <> B.byteString value <> go (BS.dropWhile (/= quote) inside)
                   _ -> kept <> go rest
 
-{- | The pdfSha256 of a plates.json, and the file with another in its place;
-the rest keeps its bytes. Only the key of the object itself is read, not
-one inside it.
+-- | The pdfSha256 of a plates.json. Only the key of the object itself is read, not one inside it.
+platesHash :: ByteString -> Maybe ByteString
+platesHash bytes = uncurry (slice bytes) <$> hashSpan bytes
+
+{- | A plates.json with another pdfSha256 and without the plates of the
+names; the rest keeps its bytes.
 -}
-platesHash :: ByteString -> Maybe (ByteString, ByteString -> ByteString)
-platesHash bytes = go (0 :: Int) 0
+renewPlates :: ByteString -> Set Text -> ByteString -> Maybe ByteString
+renewPlates new names bytes = do
+  hash <- hashSpan bytes
+  pure (foldr put bytes (sortOn fst ((hash, new) : maybe [] without (member bytes "plates" =<< jsonStart bytes))))
   where
-    go depth i = case BS.indexMaybe bytes i of
-      Nothing -> Nothing
-      Just w
-        | w == 34 -> do
-            end <- stringEnd (i + 1)
-            let colon = skip (end + 1)
-                start = skip (colon + 1)
-            if depth == 1 && slice (i + 1) end == "pdfSha256" && BS.indexMaybe bytes colon == Just 58
-              then do
-                quote <- BS.indexMaybe bytes start
-                close <- if quote == 34 then stringEnd (start + 1) else Nothing
-                Just (slice (start + 1) close, \new -> BS.take (start + 1) bytes <> new <> BS.drop close bytes)
-              else go depth (end + 1)
-        | w == 123 || w == 91 -> go (depth + 1) (i + 1)
-        | w == 125 || w == 93 -> go (depth - 1) (i + 1)
-        | otherwise -> go depth (i + 1)
-    slice a b = BS.take (b - a) (BS.drop a bytes)
-    skip i = if maybe False (`elem` [9, 10, 13, 32]) (BS.indexMaybe bytes i) then skip (i + 1) else i
-    -- the quote that ends a string
-    stringEnd i = case BS.indexMaybe bytes i of
-      Nothing -> Nothing
-      Just 34 -> Just i
-      Just 92 -> stringEnd (i + 2)
-      Just _ -> stringEnd (i + 1)
+    -- from the last one, so that the places of those before it stay
+    put ((a, b), value) file = BS.take a file <> value <> BS.drop b file
+    without (a, b)
+      | length left == length entries = []
+      | otherwise = [((a, b), "[" <> BS.intercalate "," (map (uncurry (slice bytes)) left) <> "]")]
+      where
+        entries = jsonItems bytes a
+        left = [entry | entry@(start, _) <- entries, maybe True (`Set.notMember` names) (nameOf start)]
+    nameOf start = member bytes "name" start >>= \(a, b) -> jsonText (slice bytes (a + 1) (b - 1))
+
+-- | The place of the digits of pdfSha256, inside its quotes.
+hashSpan :: ByteString -> Maybe (Int, Int)
+hashSpan bytes = do
+  (a, b) <- member bytes "pdfSha256" =<< jsonStart bytes
+  if BS.indexMaybe bytes a == Just 34 && b > a + 1 then Just (a + 1, b - 1) else Nothing
+
+slice :: ByteString -> Int -> Int -> ByteString
+slice bytes a b = BS.take (b - a) (BS.drop a bytes)
+
+jsonStart :: ByteString -> Maybe Int
+jsonStart = BS.elemIndex 123
+
+-- | The place of the value of a key of the JSON object that starts there.
+member :: ByteString -> ByteString -> Int -> Maybe (Int, Int)
+member bytes key at = listToMaybe (mapMaybe value (if BS.indexMaybe bytes at == Just 123 then jsonItems bytes at else []))
+  where
+    value (a, b) = do
+      34 <- BS.indexMaybe bytes a
+      end <- jsonStringEnd bytes (a + 1)
+      let colon = jsonSkip bytes (end + 1)
+      if slice bytes (a + 1) end == key && BS.indexMaybe bytes colon == Just 58
+        then Just (jsonSkip bytes (colon + 1), b)
+        else Nothing
+
+-- | The places of what the commas part in the JSON array or object that starts there, without the spaces around.
+jsonItems :: ByteString -> Int -> [(Int, Int)]
+jsonItems bytes at = go (jsonSkip bytes (at + 1))
+  where
+    go a = case itemEnd (0 :: Int) a of
+      Nothing -> []
+      Just b -> [(a, trimmed a b) | b > a] <> if BS.indexMaybe bytes b == Just 44 then go (jsonSkip bytes (b + 1)) else []
+    trimmed a b = a + BS.length (BS.dropWhileEnd jsonSpace (slice bytes a b))
+    itemEnd depth i =
+      BS.indexMaybe bytes i >>= \case
+        34 -> jsonStringEnd bytes (i + 1) >>= itemEnd depth . (+ 1)
+        w
+          | w == 123 || w == 91 -> itemEnd (depth + 1) (i + 1)
+          | depth == 0 && (w == 44 || w == 125 || w == 93) -> Just i
+          | w == 125 || w == 93 -> itemEnd (depth - 1) (i + 1)
+          | otherwise -> itemEnd depth (i + 1)
+
+jsonSpace :: Word8 -> Bool
+jsonSpace = (`elem` [9, 10, 13, 32])
+
+jsonSkip :: ByteString -> Int -> Int
+jsonSkip bytes i = i + BS.length (BS.takeWhile jsonSpace (BS.drop i bytes))
+
+-- | The place of the quote that ends the JSON string whose content starts there.
+jsonStringEnd :: ByteString -> Int -> Maybe Int
+jsonStringEnd bytes i =
+  BS.indexMaybe bytes i >>= \case
+    34 -> Just i
+    92 -> jsonStringEnd bytes (i + 2)
+    _ -> jsonStringEnd bytes (i + 1)
+
+-- | The text of a JSON string from what is between its quotes.
+jsonText :: ByteString -> Maybe Text
+jsonText = either (const Nothing) (fmap T.pack . unescaped . T.unpack) . TE.decodeUtf8'
+  where
+    unescaped = \case
+      [] -> Just []
+      '\\' : 'u' : rest -> do
+        (high, after) <- unit rest
+        case after of
+          '\\' : 'u' : rest'
+            | high >= 0xD800 && high < 0xDC00,
+              Just (low, after') <- unit rest',
+              low >= 0xDC00 && low < 0xE000 ->
+                (chr (0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00)) :) <$> unescaped after'
+          _ -> (chr high :) <$> unescaped after
+      '\\' : c : rest -> (:) <$> lookup c escapes <*> unescaped rest
+      c : rest -> (c :) <$> unescaped rest
+    escapes = [('"', '"'), ('\\', '\\'), ('/', '/'), ('b', '\b'), ('f', '\f'), ('n', '\n'), ('r', '\r'), ('t', '\t')]
+    unit text = case splitAt 4 text of
+      (digits, rest) | length digits == 4 && all isHexDigit digits -> Just (foldl' (\n c -> n * 16 + digitToInt c) 0 digits, rest)
+      _ -> Nothing
 
 hexSha :: ByteString -> ByteString
 hexSha bytes = BL.toStrict (B.toLazyByteString (foldMap B.word8HexFixed (BS.unpack (sha256 bytes))))
