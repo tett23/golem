@@ -7,12 +7,15 @@ module Golem.Lsp.Workspace
   ( Workspace (..),
     Source (..),
     openWorkspace,
+    openWorkspaceWith,
+    reparsed,
     updateFile,
     closeFile,
     reloadWorkspace,
     selectPublication,
     rootWorkspace,
     chosenPath,
+    sheetTexts,
     renameWorkspace,
     tablesToWatch,
     watchGlob,
@@ -48,7 +51,7 @@ import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLooseWith, evaluateProjectWith, keepStyles, manifestSyntax, pdfStaticDiagnostics)
+import Golem.Evaluate (Evaluated (..), SheetRunner, assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLooseWith, evaluateProjectBy, evaluateProjectWith, keepStyles, manifestSyntax, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Evaluate.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Lint
@@ -115,7 +118,9 @@ data Workspace = Workspace
     -- | the files that the last evaluation read, without the unsaved texts: with a publication its manifest.toml and style.toml
     wsFiles :: !Files,
     -- | the places of the diagnostics in the files that the publication chose
-    wsSites :: (Map FileId SourceInfo, [Diagnostic]) -> (Map FileId SourceInfo, [Diagnostic])
+    wsSites :: (Map FileId SourceInfo, [Diagnostic]) -> (Map FileId SourceInfo, [Diagnostic]),
+    -- | what runs S0 of the whole project: asked when an evaluation starts to read it, and then given the project as it is read (root ADR 0872)
+    wsRunner :: !(Maybe (IO (Workspace -> SheetRunner)))
   }
 
 {- | What other files depend on: imports, exported variables, headings and
@@ -149,9 +154,16 @@ summaryOf ast res =
         | otherwise -> pre <> eraseSpans (T.drop 1 (T.dropWhile (/= '}') rest))
 
 openWorkspace :: FilePath -> IO Workspace
-openWorkspace root = do
+openWorkspace = opened Nothing
+
+-- | The same, with every evaluation of the whole project run by the function given (root ADR 0872).
+openWorkspaceWith :: IO (Workspace -> SheetRunner) -> FilePath -> IO Workspace
+openWorkspaceWith = opened . Just
+
+opened :: Maybe (IO (Workspace -> SheetRunner)) -> FilePath -> IO Workspace
+opened runner root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty (diskFiles root) id)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty (diskFiles root) id runner)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -173,6 +185,7 @@ fullEvaluate :: Workspace -> IO Workspace
 fullEvaluate ws0 = do
   let disk = diskFiles (wsRoot ws0)
       publicationPath p = wsRoot ws0 </> p
+  begun <- sequence (wsRunner ws0)
   selected <- traverse (loadPublication WithoutLock disk (wsRoot ws0) . publicationPath) (wsPublication ws0)
   let inputs = maybe ownInputs (fromRight ownInputs) selected
       files = publicationFiles inputs disk
@@ -187,7 +200,7 @@ fullEvaluate ws0 = do
   settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
   r <- case selected of
     Just (Left failed) -> pure (Left (ProjectFailure (failureDiagnostics failed) (Map.map (\si -> si {siPath = makeRelative (wsRoot ws) (siPath si)}) (failureSources failed))))
-    _ -> evaluateProjectWith files (wsOverlay ws) Dev (wsRoot ws)
+    _ -> maybe evaluateProjectWith (evaluateProjectBy . ($ ws)) begun files (wsOverlay ws) Dev (wsRoot ws)
   declared <- case r of
     Right e -> pure (evDeclaredSyntax e)
     Left _ -> either (const Nothing) Just <$> manifestSyntax files (wsRoot ws)
@@ -210,7 +223,7 @@ reach (root ADR 0848).
 rootWorkspace :: Workspace -> IO (Maybe Workspace)
 rootWorkspace ws
   | Map.null (wsChosen ws) = pure Nothing
-  | otherwise = Just <$> selectPublication Nothing ws
+  | otherwise = Just <$> selectPublication Nothing ws {wsRunner = Nothing}
 
 {- | The file of a path of the workspace and the path of a file: a file read
 as manifest.toml or style.toml changes places with it, and every other path
@@ -219,6 +232,12 @@ whichever files they are (root ADR 0848).
 -}
 chosenPath :: Workspace -> FilePath -> FilePath
 chosenPath ws path = Map.findWithDefault path path (wsChosen ws)
+
+-- | The unsaved texts for a sheet: the settings that a publication resolved are not the texts of its files (root ADR 0848).
+sheetTexts :: Workspace -> Map FilePath Text
+sheetTexts ws
+  | isJust (wsPublication ws) = Map.withoutKeys (wsOverlay ws) (Set.fromList ["manifest.toml", "style.toml"])
+  | otherwise = wsOverlay ws
 
 -- | The workspace with other files read as its settings; the unsaved texts stay with their files.
 placedAs :: Map FilePath FilePath -> Workspace -> Workspace
@@ -393,9 +412,8 @@ updateFile ws0 path text = do
   case wsEvaluated ws of
     Just e
       | Just (fid, old) <- findSource e path ->
-          let (ast, cst, synDiags0) = parseAstWith (projectSyntax (evProject e)) fid text
-              synDiags = checkText fid text <> synDiags0
-              sf = old {sfText = text, sfCst = cst, sfAst = ast, sfSyntaxDiagnostics = synDiags}
+          let sf = reparsed (evProject e) fid old text
+              (ast, synDiags) = (sfAst sf, sfSyntaxDiagnostics sf)
               res = evReevaluate e fid sf
               oldRes = Map.lookup fid (evResults e)
               unchanged =
@@ -413,6 +431,12 @@ updateFile ws0 path text = do
     Just _ | path `Map.member` standaloneEmetPaths ws -> refreshLooseEmet ws
     Just _ -> pure (refreshLoose ws)
     Nothing -> fullEvaluate ws
+
+-- | A source of a project with another text, whose imports are the same.
+reparsed :: Project -> FileId -> SourceFile -> Text -> SourceFile
+reparsed project fid sf text =
+  let (ast, cst, diags) = parseAstWith (projectSyntax project) fid text
+   in sf {sfText = text, sfCst = cst, sfAst = ast, sfSyntaxDiagnostics = checkText fid text <> diags}
 
 closeFile :: Workspace -> FilePath -> IO Workspace
 closeFile ws path = fullEvaluate ws {wsOverlay = Map.delete path (wsOverlay ws)}

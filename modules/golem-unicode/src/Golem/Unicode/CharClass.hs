@@ -27,6 +27,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Unicode.Undecided (undecidedMark)
 
 -- | JLReq character classes used by the rules (cl-01 … cl-27).
 data CharClass
@@ -87,7 +88,7 @@ charClass c
   | c == '\x3000' = IdeographicSpace
   | (c >= '\x3041' && c <= '\x309F') || (c >= '\x30A0' && c <= '\x30FF') = Kana
   | isPhoneticCharacter c = Phonetic
-  | isAscii c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
+  | c == undecidedMark || isAscii c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
   | otherwise = Ideograph
 
 {- | The characters of 'Phonetic' (root ADR 0601): IPA Extensions, the

@@ -31,6 +31,7 @@ import Golem.Typeset.Flow.Heads (bookNumberedTitle)
 import Golem.Typeset.Flow.Notes (noteEnv, sidenoteEnv, sidenotePrefix)
 import Golem.Typeset.Flow.Types (FlowEnv (..), Frame (..), FrameKind (..), Unit (..), UnitKind (..), captionSite, cellSite, codeFileSite, codeRowSite, figureSite, markerSite, noteMarkCount, noteParagraphSite, noteSite, sidenoteSite, unitEnv, unitSite, withNoteMark)
 import Golem.Typeset.Fonts
+import Golem.Unicode.Undecided (withQuestionMarks)
 
 -- what a unit gives the tree before its frames are made elements
 data Node
@@ -94,7 +95,7 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
             NodeLeaf k : _ -> k
             _ -> 0
           -- without its soft hyphens, which the PDF does not write (docs/adr ADR 0272)
-          shown = T.filter (/= '\xAD') (T.concat (map inlineText xs))
+          shown = withQuestionMarks (T.filter (/= '\xAD') (T.concat (map inlineText xs)))
           -- a URL after a text that is not it; a link inside the document its text alone (docs/adr/0267)
           contents = case t of
             LinkUri u -> if shown == u then u else shown <> "（" <> u <> "）"
@@ -161,7 +162,7 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
       {- an entry: its text in a Reference, a Link to its heading, its annotations
       over its lines and its page number (docs/adr/0267) -}
       UTocEntry {} ->
-        let contents = T.filter (/= '\xAD') (T.concat (map inlineText (uInlines u))) <> tocNumber i
+        let contents = withQuestionMarks (T.filter (/= '\xAD') (T.concat (map inlineText (uInlines u))) <> tocNumber i)
             link = withContents contents (P.structElem P.SLink (text <> [P.KidAnnot (P.AnnotId (unitSite i <> [0]))]))
          in [NKid (P.KidElem (P.structElem P.STOCI [P.KidElem (P.structElem P.SReference [P.KidElem link])]))]
       UTable tbl -> [NKid (P.KidElem (tableElem i u tbl))]

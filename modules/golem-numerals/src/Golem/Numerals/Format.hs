@@ -22,7 +22,9 @@ module Golem.Numerals.Format
     formatNumber,
     formatNumberIn,
     formatNumberWith,
-    formatRefNumber,
+    Count,
+    formatCounts,
+    formatRefCounts,
     formatTagNumber,
     Unwritable (..),
     NumberSlotName (..),
@@ -295,19 +297,28 @@ second each number of a slot without a notation when none is given (root ADR
 formatNumberWith :: (Monoid m) => (Text -> m) -> (Integer -> m) -> Maybe Notation -> Text -> [Integer] -> Maybe Integer -> Either Unwritable m
 formatNumberWith text plain implicit fmt levels chapter = case parseHeadingNumberFormatText fmt of
   Left _ -> Right (text fmt)
-  Right ps -> piecesWith text plain implicit levels chapter ps
+  Right ps -> piecesWith mempty text plain implicit (map Just levels) (Just <$> chapter) ps
 
-{- | 'formatNumber' for @[ref-number]@ (root ADR 0641): strips any literal
+{- | A number that may not be known (root ADR 0872): Nothing is written as the
+text given for it, whatever the notation of its slot.
+-}
+type Count = Maybe Integer
+
+-- | 'formatNumber' of numbers that may not be known, with the text for those; the chapter is Nothing when there is none.
+formatCounts :: Text -> Text -> [Count] -> Maybe Count -> Either Unwritable Text
+formatCounts unknown fmt levels chapter = either (const (Right fmt)) (formatPieces unknown Nothing levels chapter) (parseHeadingNumberFormatText fmt)
+
+{- | 'formatCounts' for @[ref-number]@ (root ADR 0641): strips any literal
 pieces before the first slot and after the last slot.
 -}
-formatRefNumber :: Text -> [Integer] -> Maybe Integer -> Either Unwritable Text
-formatRefNumber fmt levels chapter = case parseHeadingNumberFormatText fmt of
+formatRefCounts :: Text -> Text -> [Count] -> Maybe Count -> Either Unwritable Text
+formatRefCounts unknown fmt levels chapter = case parseHeadingNumberFormatText fmt of
   Left _ -> Right fmt
   Right ps ->
     let trimmed = reverse (dropWhile isLit (reverse (dropWhile isLit ps)))
      in if null trimmed
           then Right fmt
-          else formatPieces Nothing levels chapter trimmed
+          else formatPieces unknown Nothing levels chapter trimmed
   where
     isLit = \case
       PLit _ -> True
@@ -328,14 +339,14 @@ formatTagNumber fmt tag = case parseHeadingNumberFormatText fmt of
       PLit _ -> True
       _ -> False
 
-formatPieces :: Maybe Notation -> [Integer] -> Maybe Integer -> [Piece NumberSlotName] -> Either Unwritable Text
-formatPieces = piecesWith id (T.pack . show)
+formatPieces :: Text -> Maybe Notation -> [Count] -> Maybe Count -> [Piece NumberSlotName] -> Either Unwritable Text
+formatPieces unknown = piecesWith unknown id (T.pack . show)
 
 -- | 'formatPieces' for 'formatNumberWith'.
-piecesWith :: (Monoid m) => (Text -> m) -> (Integer -> m) -> Maybe Notation -> [Integer] -> Maybe Integer -> [Piece NumberSlotName] -> Either Unwritable m
-piecesWith text plain implicit levels chapter ps = mconcat <$> traverse fill ps
+piecesWith :: (Monoid m) => m -> (Text -> m) -> (Integer -> m) -> Maybe Notation -> [Count] -> Maybe Count -> [Piece NumberSlotName] -> Either Unwritable m
+piecesWith unknown text plain implicit levels chapter ps = mconcat <$> traverse fill ps
   where
-    own = if null levels then 0 else last levels
+    own = if null levels then Just 0 else last levels
     fill = \case
       PLit t -> Right (text t)
       PText _ -> Right mempty
@@ -346,7 +357,8 @@ piecesWith text plain implicit levels chapter ps = mconcat <$> traverse fill ps
         (x : _) -> Just x
         [] -> Nothing
       SlotChapter -> chapter
-    written s n k = case (n, implicit) of
+    written s n = maybe (Right unknown) (known s n)
+    known s n k = case (n, implicit) of
       (Nothing, Nothing) -> Right (plain k)
       (Nothing, Just x) -> maybe (Left (Unwritable (slotText s) k)) (Right . text) (writeNumber x k)
       (Just x, _) -> maybe (Left (Unwritable (slotText s <> ":" <> notationName x) k)) (Right . text) (writeNumber x k)

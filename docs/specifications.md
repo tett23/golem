@@ -10267,6 +10267,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 `--source-map` を付けた印刷用の PDF のビルドは、`layout-map.json` と同じフォルダに `page-values.json` も書く（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
 この記録は、シートだけを組む `golem/sheetPdf`（「[シートの PDF](#シートの-pdf)」の節）が、ほかのシートのページ番号とシートの始まりの位置を知るために読む。
+本の全体の評価が終わる前に組むときは、ほかのシートの番号もこの記録から取る（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
 PDF と `layout-map.json` のバイト列は、この記録を書いても変わらない。
 名前付きの PDF 出力とゲラでは書かない。
 
@@ -10280,6 +10281,7 @@ PDF と `layout-map.json` のバイト列は、この記録を書いても変わ
 | `marks` | 柱と索引の印と、その印のあるページの組。印の名前は `<パス>#<始まり>-<終わり>` で、同じ範囲の二つめからは `-<順番>` を続ける |
 | `headings` | 見出しの配列。`sheet` は原稿のパス、`index` はその原稿の中の 0 からの順番、`page` は見出しのあるページ |
 | `sheets` | シートの配列。`path` は原稿のパス、`first` は最初のページ、`startsPage` は改ページによってページの先頭から始まるか（前のシートがページをちょうど埋めただけのときは `false`）、`pages` はページ数 |
+| `numbering` | 番号の記録。次の表の形を持つ |
 
 ページは、次のキーを持つオブジェクトである。
 
@@ -10292,6 +10294,42 @@ PDF と `layout-map.json` のバイト列は、この記録を書いても変わ
 | `sectionFirst` | そのページのセクションの、最初のページの `physical` |
 
 `number`、`notation`、`sectionFirst` は、シートの二ページめからの番号を続けて数えるために使う。
+
+番号の記録（`numbering`）は、一つのシートの紙面に要る、ほかのシートの番号と題を持つ（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
+次のキーを持つオブジェクトである。
+
+| キー | 値 |
+| --- | --- |
+| `publication` | 本を組んだ出版プロファイルの、ルートからのパス。`--publication` を付けないビルドでは書かない |
+| `chapters` | 章の総数 |
+| `labels` | ラベルと、その番号の組 |
+| `bibliographies` | 参考文献の一覧ごとの、番号の順に並べた文献のキー |
+| `listed` | 本に `@bibliography` がなく、引用がリンクにならないとき `false`。ほかのときは書かない |
+| `sheets` | シートの配列。`manifest.toml` の `chapters` の順に並ぶ |
+
+ラベルの値は、次のキーを持つ。
+
+| キー | 値 |
+| --- | --- |
+| `sheet` | ラベルのあるシートのパス |
+| `number` | 番号。数なら `{"value": 数}`、書式を通した文字なら `{"text": 文字}`。番号がなければ書かない |
+| `full`、`bare` | `[ref-number]` の `form` が `full` のときと `bare` のときの文字。番号がなければ書かない |
+| `title` | 強調やルビなどの装飾を除いた題 |
+| `note` | 注のラベルのときの種類。`footnote`、`sidenote`、`endnote` のどれか |
+| `mark` | 注のラベルのときの、合印の位置。ページごとに数える注の番号を `marks` から引くために使う |
+
+`sheets` の要素は、次のキーを持つ。
+
+| キー | 値 |
+| --- | --- |
+| `path` | 原稿のパス |
+| `before` | シートの直前までの数。`headings`（階層ごとの番号）、`unnumberedLevel`、`chapter`、`figure`、`listing`、`table`、`theorems`（定理の種類ごとの数）、`math`、`footnote`、`sidenote`、`endnote` を持つ |
+| `bibliography` | 引用の番号を取る `bibliographies` の要素の、0 からの位置 |
+| `headings` | 見出しの配列。`level`、`numbers`、`number`、`title` を持つ |
+| `master` | シートの終わりで使っているマスターページの名前。なければ書かない |
+
+番号の記録には、原稿の本文、図、評価の結果を入れない。
+`version` は `1` のままで、`numbering` のないファイルは番号の記録がないものとして読む。
 
 ### ビルドの計測
 
@@ -13062,6 +13100,7 @@ LSP の要求 `golem/setPublication` は、プロジェクトを読む出版プ�
 引数は `{ root, publication }` である。
 `root` はプロジェクトのルートの URI、`publication` は出版プロファイルの、ルートからのパスか `null` である。
 結果は `null` で、評価が終わってから返す。
+仮の番号を示せるクライアントでは、この要求の前に受けた変更と要求を処理し終えてから評価し、後に受けたものは選んだ出版プロファイルで答える（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
 `root` がその接続のプロジェクトでないときと、`publication` がルートの外を指すときは、`InvalidParams` のエラーを返す。
 
 初めは `null` で、ルートの `manifest.toml` と `style.toml` を使う。
@@ -13190,9 +13229,16 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 | `approvedFonts` | 使用の許可を得たフォントの配列。各要素は `sha256` と `face` を持つ |
 
 言語サーバーは、待たせている編集を先に評価し、保存していない本文を含む今の評価の結果から、指定されたシートだけを割り付けて描く。
-番号、目次の題、参照の文字、参考文献、索引の語には、いつも今の値を使う。
+番号、目次の題、参照の文字、参考文献、索引の語には、今の値を使う。
+本の全体の評価が終わる前に答えるときの値は、「[全体の評価が終わる前のシート](#全体の評価が終わる前のシート)」の節で決める。
 ほかのシートのページ番号には、`pageValues` の値を使う。
 値がないページ番号は `?` と書く。
+
+決まらない値の代わりに Golem が置いた `?` は、字を赤（DeviceCMYK で C0 M100 Y100 K20）、その背後を淡い黄（C0 M5 Y30 K0）で塗る（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
+塗る範囲は、`?` の送り幅と文字サイズの高さの四角で、縦組みでは送りの向きを入れ替える。
+色を付けるのは `?` の一字だけで、原稿に書かれた `?` と、`pageValues` から取った題の中の `?` には付けない。
+色は割り付けを変えず、しおりやリンクの説明のように紙面に描かない文字も変えない。
+この色は設定で変えられず、`golem build` の出力には現れない。
 
 シートが改ページなしに前のシートから続くときは、改ページで始まる前のシートまでさかのぼって一緒に割り付ける。
 後ろのシートも、次に改ページで始まるシートの手前まで一緒に割り付ける。
@@ -13213,12 +13259,14 @@ PDF には、指定されたシートの中身があるページだけを出す�
 | `firstPage` | PDF の最初のページの `physical` と `shown` |
 | `pageNumbers` | `current`、`provisional`、`none` のどれか |
 | `position` | `current` か `provisional` |
+| `numbers` | `current`、`provisional`、`none` のどれか |
 
 `pageNumbers` は、`pageValues` の `inputs` が、保存していない本文を含む今の入力とすべて一致するとき `current` とする。
 一つでも違えば `provisional`、`pageValues` を渡さないか読めないときは `none` とする。
 `position` は、シートの始まりの位置を `pageValues` から決めたとき `current` とする。
 `pageValues` がないとき、`pageValues` にそのシートがないとき、合計が 30 ページを超えてそのシートだけで組んだときは `provisional` とする。
-両方が `current` のとき、各ページの描画は、目次を除いて、本の全体の同じページと同じである。
+`numbers` は、本の全体の評価の結果から組んだとき `current` とする。
+`pageNumbers`、`position`、`numbers` のすべてが `current` のとき、各ページの描画は、目次を除いて、本の全体の同じページと同じである。
 
 埋め込むフォントが一つでも `approvedFonts` にないときは、何も書かず、`kind` が `font-approval` の応答を返す。
 その `fonts` は、足りないフォントを `font-plan.json` の `fonts` と同じ形で並べる（[root ADR 0591](adr/0591-build-with-externally-approved-font-inputs.md)）。
@@ -13234,7 +13282,7 @@ PDF には、指定されたシートの中身があるページだけを出す�
 | --- | --- |
 | 引数の形が違う、`outputDir` が絶対パスでない | `InvalidParams` |
 | URI がどのプロジェクトにも属さない | `InvalidRequest` |
-| 本のどこかにエラーがある、シートが `chapters` にない、ファイルを書けない | `RequestFailed`。`data` にメッセージの配列を持つ |
+| 本のどこかにエラーがある（全体の評価が終わる前に答えるときは、一緒に割り付けるシートのエラーと、評価の前に見つかるエラーに限る）、シートが `chapters` にない、ファイルを書けない | `RequestFailed`。`data` にメッセージの配列を持つ |
 | 同じプロジェクトに次の `golem/sheetPdf` が来た、`$/cancelRequest` で取り消された | `RequestCancelled` |
 
 一つのプロジェクトで走るシートの組版は、多くて一つである。
@@ -13242,6 +13290,49 @@ PDF には、指定されたシートの中身があるページだけを出す�
 組版は別のスレッドで走るので、そのあいだも補完と diagnostics は待たずに返る。
 言語サーバーは、`outputDir` の外にファイルを書かない。
 PDF と対応表は一時フォルダに書き終えてから置き換え、途中で失敗すれば前の二つに戻す。
+
+### 全体の評価が終わる前のシート
+
+仮の番号を示せるクライアントには、本の全体の評価が終わっていなくても、要求されたシートを先に組んで答える（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
+仮の番号を示せるクライアントとは、`initialize` の `capabilities.experimental.golem.provisionalNumbers` に `true` を書いたものである。
+書いていないクライアントには、全体の評価が終わるのを待って答える。
+
+先に組むときは、原稿の構文解析と設定の読み込みが終わるのを待ち、一緒に割り付けるシートと、それらが `@import` する原稿だけを評価する。
+そのあいだ、全体の評価は次のシートの評価を始めない。
+二つの評価は結果を分け合い、本文が同じシートを二度評価しない。
+仮の番号を示せるクライアントでは、要求がないときの全体の評価を、開いているシートとその `@import` の先から始める。
+起動した直後だけでなく、見出しの変更などで本の全体を評価しなおすときも、同じように先に組む。
+
+`golem/setPublication` で出版プロファイルを選んだ直後も、選んだ本の全体の評価が終わる前に、開いているシートを先に組む（[root ADR 0848](adr/0848-build-editions-from-shared-sheets.md)）。
+要求を受けた後に始める `golem/sheetPdf` の組みは、前の出版プロファイルでの評価を使わず、選んだ出版プロファイルでの評価が始まるのを待つ。
+先に組んだときの応答の `publication` も、選んだ出版プロファイルのパスになる。
+
+ほかのシートの番号は、番号の記録から取る。
+前に終わった全体の評価がサーバーのメモリにあれば、それを番号の記録とし、なければ `pageValues` の `numbering` を使う。
+番号の記録は、出版プロファイルごとに分ける。
+選んだ出版プロファイルと違うもので評価した番号は、メモリの記録も `pageValues` の記録も使わない。
+一緒に割り付けるシートの中で決まる値には、記録ではなく今の値を使う。
+応答の `numbers` は、番号の記録を使ったとき `provisional` とする。
+記録がないときと、一緒に割り付ける先頭のシートが記録にないときは `none` とする。
+
+記録からも決まらない番号は `?` と組む。
+いくつかの数をつないだ番号では、決まらない数だけを `?` にするので、章の番号だけが決まらない図は `図 ?.1` になる。
+一緒に割り付けないシートへの参照、引用の番号、章の総数も、記録になければ `?` になる。
+記録がないとき、前のシートの見出しを使う柱は空にし、マスターページは既定のものを使う。
+存在しないラベルへの参照（G04003）と章の外の番号（G04004）は、全体の評価が終わるまで出さない。
+ほかのシートを評価して見つかるエラーも、PDF を返した後の要求で返すことがある。
+
+次のどれかに当たるときは、クライアントの宣言にかかわらず、全体の評価が終わるのを待って答える。
+
+- 一緒に割り付けるシートに、`@toc`、`@index`、`@bibliography`、`@channel` の一覧がある。
+- `manifest.toml` に `[[book-filters]]` がある。
+- 参考文献のスタイルが、引用を注にする形である。
+- 評価を始めた後に、原稿の本文でない入力か、`@import` か、読み込む画像や表の指定が変わった。出版プロファイルを選んでいれば、そのファイルと、選んだマニフェストと体裁のファイルも入力に含む。
+
+`numbers` が `current` でない PDF を返した後で全体の評価が終わると、サーバーは通知 `golem/sheetPdfRefresh` を一度送る。
+全体の評価がエラーで終わったときも送る。
+引数の `rootUri` は、評価が終わったプロジェクトのルートの URI である。
+通知を受けたクライアントが `golem/sheetPdf` を送りなおすと、今の番号で組んだ PDF が返る。
 
 ### ルビの入力
 
@@ -19264,6 +19355,8 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 次に、その控えの PDF と `plates.json` で `shem rip` が通ることを確かめる。
 
 `scripts/samples/sheet-pdf.sh` は、本を `golem build --source-map` で組み、`golem lsp` の `golem/sheetPdf` でシートごとの PDF を作って、`shem render` で描いた各ページが本の全体の同じページと画素まで等しいかを確かめる（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
+サーバーを起動しなおした直後の要求で組んだ PDF と、`golem/sheetPdfRefresh` の後の要求で組んだ PDF も、同じように比べる（[root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md)）。
+`--first N` を付けると、サーバーを N 回起動し、起動した直後の要求から応答までの秒数と中央値を書く。
 `--measure N` を付けると、一文を変えては一つのシートを組ませることを N 回繰り返し、要求から応答までの秒数と中央値を書く。
 時間がかかるので CI では動かさない。
 

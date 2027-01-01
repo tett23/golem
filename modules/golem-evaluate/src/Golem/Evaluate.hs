@@ -11,6 +11,9 @@ module Golem.Evaluate
     evaluateProjectWith,
     evaluateProjectWithCache,
     evaluateProjectWithBookChecks,
+    evaluateProjectBy,
+    SheetRunner,
+    Prepared (..),
     evaluateLoose,
     evaluateLooseWith,
     manifestSyntax,
@@ -66,6 +69,7 @@ import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibl
 import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
 import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
+import Golem.Assemble.Numbering (Numbering (..), SheetNumbering (..))
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart, formatEntry)
 import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslItems, recordDate, recordEntry, recordMarkup, recordNames, recordText)
 import Golem.Bibliography.Names qualified as BibNames
@@ -256,7 +260,33 @@ evaluateProjectWith files overlay profile root =
 -- | Like 'evaluateProjectWith', with an optional chapter evaluation cache directory.
 evaluateProjectWithCache :: Maybe FilePath -> Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProjectWithCache cacheDir files overlay profile root =
-  fmap (fmap fst) (evaluateProjectInternal Nothing cacheDir Nothing files overlay profile root)
+  fmap (fmap fst) (evaluateProjectInternal Nothing (evalAllCached cacheDir) Nothing files overlay profile root)
+
+-- | Like 'evaluateProjectWith', with S0 of the sheets run by the function given (root ADR 0872).
+evaluateProjectBy :: SheetRunner -> Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
+evaluateProjectBy runner files overlay profile root =
+  fmap (fmap fst) (evaluateProjectInternal Nothing (const runner) Nothing files overlay profile root)
+
+{- | Runs S0 of every sheet of a project that is prepared, and gives the
+result of each. It may give some of the sheets to others before it ends
+(root ADR 0872).
+-}
+type SheetRunner = Prepared -> IO (Map FileId EvalResult)
+
+-- | A project whose settings, plugins, functions and assets are read, before S0 of its sheets (root ADR 0872).
+data Prepared = Prepared
+  { prProject :: !Project,
+    -- | the files under the root it read besides the sheets
+    prInputs :: !(Set.Set FilePath),
+    -- | whether the setting of a sheet needs every sheet: a book filter, or citations as notes
+    prNeedsWhole :: !Bool,
+    -- | S0 of a sheet as the project has it, with the results of the sheets it imports
+    prSheet :: Map FileId EvalResult -> FileId -> Maybe EvalResult,
+    -- | S0 of a sheet with another text
+    prEdited :: Map FileId EvalResult -> FileId -> SourceFile -> EvalResult,
+    -- | S1 of a part of the book from the results of its sheets, in the project as the part has it
+    prPart :: Project -> Map FileId EvalResult -> Part -> Evaluated
+  }
 
 {- | Run target-specific book checks before evaluating any of its manuscripts.
 The caller owns the disposition of each target and combines the diagnostics.
@@ -270,18 +300,19 @@ evaluateProjectWithBookChecks ::
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecks stages = evaluateProjectInternal stages Nothing
+evaluateProjectWithBookChecks stages = evaluateProjectInternal stages (evalAllCached Nothing)
 
 evaluateProjectInternal ::
   Maybe StageObserver ->
-  Maybe FilePath ->
+  -- | S0 of every sheet, by the key of what the project gives to all of them
+  (BS.ByteString -> SheetRunner) ->
   Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
   Files ->
   Map FilePath Text ->
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile root = do
+evaluateProjectInternal stages runner bookChecks files overlay profile root = do
   cacheDir <- defaultCacheDir
   lockText <- readMaybeText files "plugins.lock"
   -- the plugins are read before the sources, whose syntax they declare; after an error the sources have none of it (root ADR 0785)
@@ -446,26 +477,50 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                         Set.toAscList citeKeys,
                         Map.toAscList records
                       )
-              results <- observeStage stages StageS0 rnf (\made -> [IrCount "document.node" 0 (nodesOf made) 0]) (length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks))
-              let s0Diags = concatMap erDiagnostics (Map.elems results)
-                  -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
-                  syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+              let -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
+                  syntaxInfosOf = concatMap sfSyntaxDiagnostics
+                  projectDiagsWith infos = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> infos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
                   -- the context of each file, in which the outputs of the book filters are checked (root ADR 0610)
                   contextOf current values fid = do
                     sf <- Map.lookup fid (projectSources current)
                     r <- Map.lookup fid values
                     let bookTable = table {ftFilterFiles = Set.insert (sfPath sf) (ftFilterFiles table)}
                     pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid (sfPath sf)))
-                  reassemble current values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers fnProg (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
-                     in case assembled of
+                  assembled part projectDiags current values =
+                    let (made, diagnostics) = assembleResults (phChannels hook) handlers fnProg (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags part values
+                     in case made of
                           Nothing -> (Nothing, diagnostics)
-                          Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved {bookFrameMarkup = frameMarkups}, diagnostics <> extra)
+                          Just b ->
+                            let resolve = resolveBibliographyRecords style styleFid manifest records
+                                (resolved, extra) = if isJust part then resolvePart resolve records b else resolve b
+                             in (Just resolved {bookFrameMarkup = frameMarkups}, diagnostics <> extra)
                   again current = reeval profile current style assets citeKeys hook table
-              assembledBook <- observeStage stages StageS1 rnf (\(made, _) -> [IrCount "document.node" (nodesOf results) (maybe 0 (documentNodeCount . bookDocs) made) 0]) (pure (reassemble project results))
-              let (book, s1Diags) = assembledBook
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
+                  tableFiles = laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles
+                  -- what is evaluated of some of the sheets, or of all
+                  evaluatedOf current results part =
+                    let infos = syntaxInfosOf (maybe id (const (`Map.restrictKeys` Map.keysSet results)) part (projectSources current))
+                        projectDiags = projectDiagsWith infos
+                        reassemble = assembled Nothing projectDiags
+                        (book, s1Diags) = assembled part projectDiags current results
+                        s0Diags = concatMap erDiagnostics (Map.elems results)
+                        -- the findings of the walk of a source that is another than the project's are found again
+                        pdfFindings = case part of
+                          Nothing -> pdfByFile
+                          Just _ -> LazyMap.mapWithKey (\fid -> pdfCheck (Map.findWithDefault defaultSource fid sourceSettings)) (LazyMap.restrictKeys (projectSources current) (Map.keysSet results))
+                     in Evaluated current style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) tableFiles projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfFindings intentDiags pdfCheck (defaultEntries records)
+                  prepared =
+                    Prepared
+                      { prProject = project,
+                        prInputs = Set.fromList ["manifest.toml", "style.toml", "plugins.lock"] <> tableFiles <> Map.keysSet assets <> Set.fromList (map siPath (Map.elems (laSources loaded))),
+                        prNeedsWhole = not (null (manifestBookFilters manifest)) || citesInNotes manifest style styleFid,
+                        prSheet = \values fid -> (\(_, evaluateFile) -> evaluateFile (importExports project values fid)) <$> Map.lookup fid checks,
+                        prEdited = again project,
+                        prPart = \current values part -> evaluatedOf current values (Just part {ptNumbering = withMastersOf style <$> ptNumbering part})
+                      }
+              results <- observeStage stages StageS0 rnf (\made -> [IrCount "document.node" 0 (nodesOf made) 0]) (length staticBook `seq` runner projectKey prepared)
+              let whole = evaluatedOf project results Nothing
+              _ <- observeStage stages StageS1 rnf (\(made, _) -> [IrCount "document.node" (nodesOf results) (maybe 0 (documentNodeCount . bookDocs) made) 0]) (pure (evBook whole, evS1Diagnostics whole))
+              length staticBook `seq` pure (Right (whole, staticBook))
   where
     nodesOf = documentNodeCount . map erDocument . Map.elems
     defaultEntries = Map.map (\record -> formatEntry (recordMarkup record) (recordEntry record))
@@ -484,6 +539,35 @@ pdfaIntentDiagnostics fid text manifest style =
     isNothing (stIntent style),
     let sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid text ["targets", "pdf", "pdfa"])
   ]
+
+{- | The list entries of a part of the book (root ADR 0872). The works that
+the record of the numbers alone has are of other sheets: without those that
+the project no longer has, and when one of them has an error, without them.
+-}
+resolvePart :: (Book -> (Book, [Diagnostic])) -> Map Text (CslRecord Inline) -> Book -> (Book, [Diagnostic])
+resolvePart resolve records book
+  | hasErrors (snd resolved) = resolve (onlyOf cited)
+  | otherwise = resolved
+  where
+    resolved = resolve (onlyOf (Map.keysSet records))
+    cited = Set.fromList [citKey item | (_, items) <- bookCitationItems book, item <- items]
+    onlyOf keys = book {bookBibliographies = [(at, filter ((`Set.member` keys) . fst) entries) | (at, entries) <- bookBibliographies book]}
+
+-- | The record of the numbers without the master pages that the style no longer has (root ADR 0872).
+withMastersOf :: Style -> Numbering sheet -> Numbering sheet
+withMastersOf style n = n {nmSheets = [s {snMaster = snMaster s >>= \m -> if Map.member m (stMasters style) then Just m else Nothing} | s <- nmSheets n]}
+
+-- | Whether the style of the bibliography turns the citations into notes (root ADR 0470).
+citesInNotes :: Manifest -> Style -> FileId -> Bool
+citesInNotes manifest style styleFid = case bibliographyOfBook manifest style styleFid of
+  Just declaration -> Bib.bsCitationMode declaration == Just "note"
+  Nothing -> False
+
+-- | The selected declaration of the bibliography in the language of the book.
+bibliographyOfBook :: Manifest -> Style -> FileId -> Maybe (Bib.BibliographyStyle Dim)
+bibliographyOfBook manifest style styleFid = case selectedBibliographyDeclaration style styleFid of
+  Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
+  _ -> Nothing
 
 -- | Resolve list entries once, before any output (root ADR 0470).
 resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text (CslRecord Inline) -> Book -> (Book, [Diagnostic])
@@ -656,18 +740,19 @@ pluginDataFiles m = Set.fromList [rel | d <- Map.elems (manifestPlugins m), Righ
       PluginUrl _ -> []
 
 {- | S1 from the S0 results of the files (golem-lsp ADR 0004): the book
-and the diagnostics of S1; nothing when the diagnostics of the project
+and the diagnostics of S1, or those of a part of the book (root ADR 0872);
+nothing when the diagnostics of the project
 stage or of S0 have an error that prevents assembly. The book filters
 rewrite the chapters first, their outputs checked in the context of each
 file that @contextOf@ gives (root ADR 0610).
 -}
-assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe EmbedProgram -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
-assembleResults channels handlers program contextOf style styleFid styleText manifest project projectDiags results
+assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe EmbedProgram -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Maybe Part -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+assembleResults channels handlers program contextOf style styleFid styleText manifest project projectDiags part results
   | hasErrors (projectDiags <> filter (not . repeatedNameCheck) sourceDiags <> localFormatDiags) = (Nothing, localFormatDiags)
   | otherwise =
       let -- the chapter of the manifest of each file: a top-level entry, a nested array as one (golem-driver ADR 0018)
           chapterOfFile = [i | (i, e) <- zip [0 :: Int ..] (manifestChapters manifest), _ <- chapterFiles [e]] <> [length (manifestChapters manifest) ..]
-          chapterRuns = [(erDocument r, ch) | ((fid, _), ch) <- zip (projectChapters project) chapterOfFile, Just r <- [Map.lookup fid results]]
+          chapterRuns = [(doc, ch) | ((fid, _), ch) <- zip (projectChapters project) chapterOfFile, Just doc <- [documentOf fid]]
           -- the book filters over the chapters, before the names are resolved (root ADR 0610)
           (filteredDocs, bookFilterDiags) = applyBookFilters handlers program project contextOf (map fst chapterRuns)
           (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText filteredDocs
@@ -680,10 +765,8 @@ assembleResults channels handlers program contextOf style styleFid styleText man
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
           -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)
-          noteStyle = case selectedBibliographyDeclaration style styleFid of
-            Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
-            _ -> Nothing
-          (book, assembleDiags) = assemble cfg evalDeferred (tellApart (maybe id prepareBibliographyNotes noteStyle masteredDocs))
+          noteStyle = bibliographyOfBook manifest style styleFid
+          (book, assembleDiags) = maybe (assemble cfg evalDeferred) (assemblePart cfg evalDeferred) part (tellApart (maybe id prepareBibliographyNotes noteStyle masteredDocs))
           -- G04109 of the code blocks, once for the book whatever is made of it (root ADR 0856)
           s1Diags = assembleDiags <> uncolouredLanguages (stCode style) masteredDocs
           -- the separators between numbers and titles, by file: a heading's from
@@ -726,6 +809,11 @@ assembleResults channels handlers program contextOf style styleFid styleText man
     -- These source errors used to be reported in S1. Still run the IR
     -- checks so names produced by functions or plugins are checked too.
     sourceDiags = concatMap erDiagnostics (Map.elems results)
+    -- the sheets outside a part are there without their blocks (root ADR 0872)
+    documentOf fid = case Map.lookup fid results of
+      Just r | maybe True (const (Set.member fid inPart)) part -> Just (erDocument r)
+      _ -> Document fid [] <$ part
+    inPart = Set.fromList [fid | (i, (fid, _)) <- zip [0 ..] (projectChapters project), maybe False (Set.member i . ptPlaces) part]
     repeatedNameCheck d = diagCode d `elem` map DiagnosticCode ["G03289", "G04105"]
     key d = (diagCode d, diagSpan d)
     sourceNameSites = Set.fromList [key d | d <- sourceDiags, repeatedNameCheck d]
@@ -898,36 +986,31 @@ evalDeferred dv sp (DeferredExpr e) =
    in evalExpr en e >>= embedValue sp
 
 -- | Evaluates files in import order so that imports see their exports.
-evalAll :: Project -> Map FileId (VarImports -> EvalResult) -> Map FileId EvalResult
-evalAll project prepared = foldl' step Map.empty (projectOrder project)
+evalAll :: Prepared -> Map FileId EvalResult
+evalAll prepared = foldl' step Map.empty (projectOrder (prProject prepared))
   where
-    step acc fid = case Map.lookup fid prepared of
-      Nothing -> acc
-      Just evaluateFile -> Map.insert fid (evaluateFile (importExports project acc fid)) acc
+    step acc fid = maybe acc (\evaluated -> Map.insert fid evaluated acc) (prSheet prepared acc fid)
 
 evalAllCached ::
   Maybe FilePath ->
   BS.ByteString ->
-  Project ->
-  Map FileId (VarImports -> EvalResult) ->
-  IO (Map FileId EvalResult)
-evalAllCached Nothing _ project prepared = pure (evalAll project prepared)
-evalAllCached (Just cacheDir) projectKey project prepared = foldlM step Map.empty (projectOrder project)
+  SheetRunner
+evalAllCached Nothing _ prepared = pure (evalAll prepared)
+evalAllCached (Just cacheDir) projectKey prepared = foldlM step Map.empty (projectOrder project)
   where
-    step acc fid = case (Map.lookup fid prepared, Map.lookup fid (projectSources project)) of
-      (Just evaluateFile, Just sf) -> do
-        let imports = importExports project acc fid
-            key = evalCacheKey projectKey fid (sfPath sf) (sfText sf) (sourceSettingsOf project fid) imports
+    project = prProject prepared
+    step acc fid = case (prSheet prepared acc fid, Map.lookup fid (projectSources project)) of
+      (Just evaluated, Just sf) -> do
+        let key = evalCacheKey projectKey fid (sfPath sf) (sfText sf) (sourceSettingsOf project fid) (importExports project acc fid)
         cached <- loadEvalCache cacheDir key
         er <- case cached of
           Just hit -> pure hit
           Nothing -> do
-            let !fresh = evaluateFile imports
+            let !fresh = evaluated
             saveEvalCache cacheDir key fresh
             pure fresh
         pure (Map.insert fid er acc)
-      (Just evaluateFile, Nothing) ->
-        pure (Map.insert fid (evaluateFile (importExports project acc fid)) acc)
+      (Just evaluated, Nothing) -> pure (Map.insert fid evaluated acc)
       (Nothing, _) -> pure acc
 
 -- | S0 of one file, with the exports of its imports taken from @acc@.

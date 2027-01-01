@@ -567,7 +567,7 @@ runningHeadTests =
   ]
   where
     sp0 = mkSpan (FileId 0) 0 0
-    info l n nt t = HeadingInfo l (Just [n]) (Just nt) [Text sp0 t] t (FileId 0)
+    info l n nt t = HeadingInfo l (Just [Just n]) (Just nt) [Text sp0 t] t (FileId 0)
     umi = info 1 1 "第一章" "海"
     asa = info 2 1 "一" "朝"
     hiru = info 2 2 "二" "昼"

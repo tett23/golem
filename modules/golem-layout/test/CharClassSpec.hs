@@ -6,9 +6,15 @@ characters golem-layout ADR 0049 added are in it).
 -}
 module CharClassSpec (charClassTests) where
 
+import Control.Monad (forM_)
 import Data.Char (GeneralCategory (..), chr, generalCategory)
 import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Layout.Japanese (protrusionRatio, takesKenten)
+import Golem.Layout.Orientation (verticalOrientation)
 import Golem.Unicode.CharClass
+import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Undecided (undecidedMark, undecidedText)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -42,10 +48,15 @@ charClassTests =
       testCase "root ADR 0601 I1: the ends of the ranges of Phonetic and their neighbours" $
         map charClass "\x024F\x0250\x02AF\x02E5\x02E9\x02EA\x02FF\x0300\x1CFF\x1D00\x1D2C\x1DBF\x1DC0"
           @?= [Western, Phonetic, Phonetic, Phonetic, Phonetic, Ideograph, Ideograph, Ideograph, Ideograph, Phonetic, Phonetic, Phonetic, Ideograph],
+      testCase "root ADR 0872 I11: what stands for a number that is not decided is set as a question mark" $ do
+        (charClass undecidedMark, verticalOrientation undecidedMark, protrusionRatio undecidedMark, takesKenten undecidedMark) @?= (charClass '?', verticalOrientation '?', protrusionRatio '?', takesKenten '?')
+        forM_ langs $ \l -> charClassIn l undecidedMark @?= charClassIn l '?'
+        map (graphemeClusters . around) [undecidedMark, '?'] @?= [["A", undecidedText, "1", "本"], ["A", "?", "1", "本"]],
       testCase "dualCharacters is still the list of the characters of both scripts" $
         filter isDualCharacter dualCharacters @?= dualCharacters
     ]
   where
+    around c = "A" <> T.singleton c <> "1本"
     -- the code points (at most the first ten) where the property fails
     mismatches p = take 10 [c | c <- [minBound .. maxBound], not (p c)]
 
@@ -103,7 +114,8 @@ refCharClass c
   | (c >= '\x3041' && c <= '\x309F') || (c >= '\x30A0' && c <= '\x30FF') = Kana
   -- IPA, a class of its own (root ADR 0601)
   | refIsPhonetic c = Phonetic
-  | isAsciiRef c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
+  -- what stands for a number that is not decided (root ADR 0872)
+  | c == '\xFFFF' || isAsciiRef c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
   | otherwise = Ideograph
   where
     isAsciiRef x = x < '\x80'

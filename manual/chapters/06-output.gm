@@ -25,7 +25,7 @@ PDF は [code: build/pdf/] のフォルダに書かれます。
 ファイルの名前は、[code: manifest.toml] の [code: id] から作ります。
 エディタに組版結果と原稿の対応を渡したいときは、[code: --source-map] を付けます。
 PDF の隣に [code: layout-map.json] を書き、各ページの仕上がりの寸法と段の位置、描いた文字ごとの原稿の位置、各段と各ページの本文が始まる原稿の位置を記録します。
-同じフォルダの [code: page-values.json] は、見出しや参照先のページ番号の記録です。
+同じフォルダの [code: page-values.json] は、見出しや参照先のページ番号と、章、図、注などの番号の記録です。
 エディタが、開いているシートだけを組むときに使います。
 校閲用のゲラが欲しいときは、[code: --galley] を付けます。
 PDF とは別の割り付けで、標準では A4 の横組み一段に組み、各行に行番号を添えたゲラを、[code: build/galley/] に PDF と [code: layout-map.json] として書きます。

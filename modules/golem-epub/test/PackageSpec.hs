@@ -98,6 +98,7 @@ emptyBook =
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookLinePictures = Map.empty,
+      bookNumbering = Nothing,
       bookSeparators = Map.empty
     }
 

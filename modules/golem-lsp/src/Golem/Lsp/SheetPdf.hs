@@ -1,10 +1,15 @@
 {- | The request golem/sheetPdf (root ADR 0830): what is asked of the
-function that sets one sheet, which the caller of the server gives, and the
-running of one such job at a time.
+function that sets one sheet, which the caller of the server gives, the
+sheets that are set before the whole book is evaluated (root ADR 0872), and
+the running of one such job at a time.
 -}
 module Golem.Lsp.SheetPdf
   ( SheetTypesetter,
+    SheetSetter (..),
     SheetAsk (..),
+    SheetAnswer (..),
+    NumbersAre (..),
+    numbersFrom,
     SheetParams (..),
     sheetParams,
     Jobs,
@@ -22,16 +27,41 @@ import Data.Aeson ((.:), (.:?))
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.Map.Strict (Map)
+import Data.Set (Set)
 import Data.Text (Text)
+import Golem.Assemble.Numbering (Numbering (..), SheetNumbering (..))
 import Golem.Evaluate (Evaluated)
 import Golem.Project.Files (Files)
 import System.FilePath (isAbsolute)
 
-{- | Sets a sheet and writes it, with the result of the request or why there
-is none. An asynchronous exception stops it, and then it leaves the files
-that were there.
--}
-type SheetTypesetter = SheetAsk -> IO (Either [Text] J.Value)
+-- | Reads what the last build of the whole book recorded, at the path of the request, to set a sheet with it.
+type SheetTypesetter = Maybe FilePath -> IO SheetSetter
+
+data SheetSetter = SheetSetter
+  { {- | the places among the sheets of the book, given by their paths, of
+    those that are laid out together with the one at a place
+    -} ssTogether :: [Text] -> Int -> Set Int,
+    {- | the numbers of the book that were recorded, by the paths of its sheets
+    (root ADR 0872), when they are of the publication given (root ADR 0848)
+    -} ssNumbering :: Maybe FilePath -> Maybe (Numbering Text),
+    {- | sets a sheet and writes it, with the result of the request or why
+    there is none. An asynchronous exception stops it, and then it leaves the
+    files that were there.
+    -} ssSet :: SheetAsk -> IO (Either [Text] SheetAnswer)
+  }
+
+-- | The result of a request, and whether it wrote a PDF.
+data SheetAnswer = SheetAnswer {anWritten :: !Bool, anResult :: !J.Value}
+
+-- | What the numbers of a PDF of a sheet are from (root ADR 0872).
+data NumbersAre
+  = -- | the whole book, evaluated
+    NumbersCurrent
+  | -- | the last time the whole book was
+    NumbersProvisional
+  | -- | nothing that was recorded of the sheet
+    NumbersNone
+  deriving stock (Eq, Show)
 
 data SheetAsk = SheetAsk
   { saRoot :: !FilePath,
@@ -45,8 +75,8 @@ data SheetAsk = SheetAsk
     -- | the sheet, relative to the root
     saSheet :: !FilePath,
     saOutputDir :: !FilePath,
-    saPageValues :: !(Maybe FilePath),
-    saApprovedFonts :: ![(Text, Int)]
+    saApprovedFonts :: ![(Text, Int)],
+    saNumbers :: !NumbersAre
   }
 
 -- | The parameters of the request, with the URI of the sheet.
@@ -70,6 +100,12 @@ sheetParams = parseEither . J.withObject "SheetPdfParams" $ \o ->
     absolute name path
       | isAbsolute path = pure path
       | otherwise = fail (name <> " は絶対パスで指定してください")
+
+-- | What the numbers of a part of the book are from, by its first sheet.
+numbersFrom :: (Eq sheet) => Maybe (Numbering sheet) -> sheet -> NumbersAre
+numbersFrom record first
+  | any (any ((== first) . snSheet) . nmSheets) record = NumbersProvisional
+  | otherwise = NumbersNone
 
 -- | The job of a project that runs, if any: what it is for, its thread and its end.
 newtype Jobs k = Jobs (MVar (Maybe (k, ThreadId, MVar ())))

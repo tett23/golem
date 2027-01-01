@@ -56,6 +56,7 @@ import ParallelismSpec (parallelismTests)
 import PathAnchorSpec (pathAnchorTests)
 import PdfReplaceSpec (pdfReplaceTests)
 import RtsSpec (rtsTests)
+import SheetFirstSpec (sheetFirstTests)
 import SheetPdfSpec (sheetPdfTests)
 import SpecimenSpec (specimenTests)
 import SuiteLockCliSpec (suiteLockCliTests)
@@ -332,6 +333,7 @@ tests =
       localeTests,
       rtsTests,
       sheetPdfTests,
+      sheetFirstTests,
       specimenTests,
       suiteLockCliTests,
       timingsTests,

@@ -57,7 +57,7 @@ import Golem.LayoutSpec (PageGeometry (..), Rect (..), baselineRatio, sidenoteAr
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (renderMarkFormat)
-import Golem.Numerals.Notation (notationNamed, ordinalEnNotation, writeNumber)
+import Golem.Numerals.Notation (arabic, notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
@@ -317,6 +317,8 @@ noteNumberDiagnostics pdfOnly style book =
     not pdfOnly || stNotesNumbering style /= NumberPerPage,
     d <- bookDocs book,
     (sp, n, _) <- documentNotes d,
+    -- a number that is not known is set as it is in every notation (root ADR 0872)
+    n > 0,
     null (writeNumber (mfNotation fmt) (toInteger n))
   ]
   where
@@ -540,10 +542,12 @@ sidenoteEnv fe st =
 sidenotePrefix :: FlowEnv -> SrcSpan -> Int -> [Inline]
 sidenotePrefix fe sp n = case ceSidenoteMarker (feBodyEnv fe) of
   -- numbered per page, the number is an inline of its own, the label (docs/adr/0383)
-  MarkerNumber | isJust (feMarkReserve fe) -> [Text sp (T.pack (show n)), Text sp " "]
-  MarkerNumber -> [Text sp (T.pack (show n) <> " ")]
+  MarkerNumber | isJust (feMarkReserve fe) -> [Text sp number, Text sp " "]
+  MarkerNumber -> [Text sp (number <> " ")]
   MarkerSymbol -> [Text sp "※ "]
   MarkerNone -> []
+  where
+    number = markPartsText (noteMarkParts False False "" arabic n "")
 
 {- | The notes, sidenotes and index marks of composed inlines in the body
 size of a document's style, by the line that holds them.

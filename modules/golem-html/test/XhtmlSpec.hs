@@ -143,6 +143,7 @@ bookOf bs =
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookLinePictures = Map.empty,
+      bookNumbering = Nothing,
       bookSeparators = Map.empty
     }
 
@@ -1056,15 +1057,15 @@ tests =
     testGroup
       "the separator after a number (golem-html ADR 0002)"
       [ testCase "an ideographic space after the number of a heading in a Japanese book" $
-          let info = HeadingInfo 1 (Just [1]) (Just "第一章") [txt "はじめに"] "intro" fidA
+          let info = HeadingInfo 1 (Just [Just 1]) (Just "第一章") [txt "はじめに"] "intro" fidA
               book = (bookOf [Block (at 0) (Just "intro") Nothing (Heading 1 noHeadingAttrs [txt "はじめに"])]) {bookHeadings = Map.fromList [(at 0, info)]}
            in bodyA cfg0 book @?= "<h1 id=\"intro\"><span class=\"number\">第一章</span>\x3000はじめに</h1>\n",
         testCase "a space after the number of a heading in an English book" $
-          let info = HeadingInfo 1 (Just [1]) (Just "1") [txt "Introduction"] "intro" fidA
+          let info = HeadingInfo 1 (Just [Just 1]) (Just "1") [txt "Introduction"] "intro" fidA
               book = (bookOf [Block (at 0) (Just "intro") Nothing (Heading 1 noHeadingAttrs [txt "Introduction"])]) {bookHeadings = Map.fromList [(at 0, info)]}
            in bodyA cfg0 {hcLanguage = "en"} book @?= "<h1 id=\"intro\"><span class=\"number\">1</span> Introduction</h1>\n",
         testCase "nothing more after a number that ends with a space" $
-          let info = HeadingInfo 1 (Just [1]) (Just "Chapter 1: ") [txt "Introduction"] "intro" fidA
+          let info = HeadingInfo 1 (Just [Just 1]) (Just "Chapter 1: ") [txt "Introduction"] "intro" fidA
               book = (bookOf [Block (at 0) (Just "intro") Nothing (Heading 1 noHeadingAttrs [txt "Introduction"])]) {bookHeadings = Map.fromList [(at 0, info)]}
            in bodyA cfg0 {hcLanguage = "en"} book @?= "<h1 id=\"intro\"><span class=\"number\">Chapter 1: </span>Introduction</h1>\n",
         testCase "an ideographic space after the number of a caption, outside the span" $

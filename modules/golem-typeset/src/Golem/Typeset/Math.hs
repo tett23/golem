@@ -14,6 +14,7 @@ module Golem.Typeset.Math
     displayMathBox,
     phantomMathBox,
     numberMathBox,
+    undecidedGlyphs,
     mathBoxDisplayPosition,
     mathBoxAltText,
     mathBoxSourceText,
@@ -35,6 +36,7 @@ import Golem.Math.Syntax (Node (NText), mathExprToNodes, mathExprToTex)
 import Golem.Project.Style.Types (Style)
 import Golem.Syntax (Diagnostic, FileId, Severity (Error), diagnostic, mkSpan)
 import Golem.Typeset.Fonts
+import Golem.Unicode.Undecided (undecidedMark, withQuestionMarks)
 
 -- | The math font, if the role @math@ has a Latin face with an OpenType @MATH@ table.
 mathFontOf :: LoadedFonts -> Text -> Maybe MathFont
@@ -111,6 +113,19 @@ phantomMathBox = MathBoxPhantom
 numberMathBox :: Text -> Text -> MathBox
 numberMathBox = MathBoxNumber
 
+{- | For each glyph of the number of a formula, its advance in em when it
+stands for a number that is not decided (root ADR 0872).
+-}
+undecidedGlyphs :: MathFont -> MathBox -> [Maybe Rational]
+undecidedGlyphs f = \case
+  MathBoxNumber _ n -> go n [(T.length t, a) | (_, _, t, a, _) <- mfText f n]
+  _ -> []
+  where
+    go _ [] = []
+    go n ((len, advance) : rest) =
+      let (own, after) = T.splitAt len n
+       in (if T.any (== undecidedMark) own then Just advance else Nothing) : go after rest
+
 -- | Pieces of an inline math expression for line breaking, in em.
 inlineMathPieces :: MathFont -> MathExpr -> [(MathBox, Rational, (Rational, Rational, Rational), Int)]
 inlineMathPieces f expr =
@@ -135,7 +150,7 @@ mathBoxAltText = \case
 mathBoxSourceText :: MathBox -> Text
 mathBoxSourceText = \case
   MathBoxPhantom {} -> ""
-  MathBoxNumber _ n -> n
+  MathBoxNumber _ n -> withQuestionMarks n
   MathBoxPiece i expr -> if i == 0 then mathExprToTex expr else ""
   MathBoxDisplay _ _ _ tex -> tex
   MathBoxPicture {} -> ""

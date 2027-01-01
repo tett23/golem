@@ -59,6 +59,7 @@ import Golem.Unicode.CharClass (ipaWords, isDualCharacter, isLatinClass)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 import Golem.Unicode.Kana (dakutenBase)
+import Golem.Unicode.Undecided (withQuestionMark, withQuestionMarks)
 import Numeric (showFFloat)
 import Text.Printf (printf)
 
@@ -394,15 +395,15 @@ provide fid colouredFaces body roles ruleFaces variants =
   where
     fonts =
       LoadedFonts
-        { lfAdvance = advance,
+        { lfAdvance = \s -> let ofCharacter = advance s in ofCharacter . withQuestionMark,
           -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
-          lfWordAdvance = \s t -> sum (map shAdvance (shaped s t)),
+          lfWordAdvance = \s t -> sum (map shAdvance (shaped s (withQuestionMarks t))),
           -- the pair shaped together less the two shaped apart (docs/adr/0020)
-          lfPairKern = kern,
-          lfShape = shaped,
+          lfPairKern = \s a b -> kern s (withQuestionMark a) (withQuestionMark b),
+          lfShape = \s t -> shaped s (withQuestionMarks t),
           lfGlyphOutline = glyphOutline . fontAt,
           lfColour = colourAt,
-          lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
+          lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role . withQuestionMarks),
           lfCode = glyphCid . fontAt,
           lfEmbed = embed,
           lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),

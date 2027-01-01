@@ -26,6 +26,9 @@ module Golem.Assemble
     ChannelEntry (..),
     ListAt,
     assemble,
+    Part (..),
+    assemblePart,
+    listsWholeBook,
     tellApart,
     htmlIdAt,
     droppedBlankLines,
@@ -57,18 +60,20 @@ where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData)
-import Control.Monad (forM_, guard, unless, void, when, zipWithM)
+import Control.Monad (forM_, guard, unless, void, when)
 import Control.Monad.State.Strict
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Function (on)
 import Data.Functor.Const (Const (..))
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (groupBy, intercalate, mapAccumL, nub, sortOn)
+import Data.List (groupBy, intercalate, mapAccumL, nub, sortOn, zip5)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Ratio (denominator, numerator)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -76,6 +81,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Assemble.Collation
 import Golem.Assemble.FrameMarkup (FrameMarkupInlines (..), MarkupInlines (..))
+import Golem.Assemble.Numbering
 import Golem.Assemble.Plain (inlineText)
 import Golem.Assemble.Toc (automaticTocBlocks, tocBodyErrors, tocReferences)
 import Golem.Bibliography (EntryPart)
@@ -87,10 +93,11 @@ import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Doc.Plain (anchoredInline, drawsNothing)
 import Golem.Doc.Unconverted (unconvertedAsText)
 import Golem.Doc.Validate (inlineSpan)
-import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
+import Golem.Numerals.Format (Count, Unwritable (..), formatCounts, formatRefCounts, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
+import Golem.Unicode.Undecided (undecidedText)
 
 data TheoremSpec = TheoremSpec
   { thsCounter :: !Text,
@@ -146,7 +153,8 @@ newtype DocValues = DocValues {dvChapterCount :: Integer}
 
 data HeadingInfo = HeadingInfo
   { hiLevel :: !Int,
-    hiNumbers :: !(Maybe [Integer]),
+    -- | its number and those of the levels above it, each Nothing when it is not known (root ADR 0872)
+    hiNumbers :: !(Maybe [Count]),
     hiNumberText :: !(Maybe Text),
     hiTitle :: ![Inline],
     hiAnchor :: !Text,
@@ -191,11 +199,6 @@ number of the target.
 -}
 data PageReference = PageByTitle ![Inline] | PageByNumber !Inline
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
-
--- | The channels of notes a label can be on (root ADR 0422).
-data NoteChannelKind = FootnoteChannel | SidenoteChannel | EndnoteChannel
-  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving anyclass (NFData)
 
 {- | A note a label is on (root ADR 0422): its channel and its number as the
@@ -370,7 +373,9 @@ data Book = Book
     -- | Layout drawings returned by Emet, by the source of the figure.
     bookDrawings :: !(Map Text ResolvedDrawing),
     -- | the pictures of TikZ in the lines by their names ('Golem.Doc.Made.pictureKey'), once an output has drawn them (root ADR 0786)
-    bookLinePictures :: !(Map Text LinePicture)
+    bookLinePictures :: !(Map Text LinePicture),
+    -- | the numbers its sheets need of one another; Nothing for a part of a book, which does not know them (root ADR 0872)
+    bookNumbering :: !(Maybe (Numbering FileId))
   }
   deriving stock (Generic)
   deriving anyclass (NFData)
@@ -639,45 +644,40 @@ headingFormat cfg l = fromMaybe (defaultHeadingFormat l) (Map.lookup l (acHeadin
 defaultHeadingFormat :: Int -> Text
 defaultHeadingFormat l = T.intercalate "." ([T.pack ("{" <> show k <> "}") | k <- [1 .. min 5 (l - 1)]] <> ["{n}"])
 
--- | The levels of headings (docs/adr/0188).
-headingLevels :: Int
-headingLevels = 6
-
 -- ------------------------------------------------------------------ numbering
 
 data NumSt = NumSt
-  { nsCounters :: ![Integer], -- current numbers by level (1-based index)
-
-    -- | active @nonumber heading level; deeper headings stay unnumbered until a heading of this level or shallower (root ADR 0648)
-    nsUnnumberedScope :: !(Maybe Int),
-    nsChapter :: !(Maybe Integer),
-    nsFigure :: !Integer,
+  { -- | the current counts; those of the notes are of 'renumberNotes'
+    nsCounts :: !Counters,
     nsHeadings :: !(Map SrcSpan HeadingInfo),
-    nsFigures :: !(Map SrcSpan (Maybe Integer, Integer)),
-    -- | the counter of code blocks with a caption, apart from figures (golem-driver ADR 0023)
-    nsListing :: !Integer,
-    nsListings :: !(Map SrcSpan (Maybe Integer, Integer)),
-    -- | the counter of tables with a caption, apart from figures and code blocks (docs/adr/0262)
-    nsTable :: !Integer,
-    nsTables :: !(Map SrcSpan (Maybe Integer, Integer)),
-    -- | theorem-like paragraph counters and assigned numbers (root ADR 0641)
-    nsTheoremCounts :: !(Map Text Integer),
-    nsTheorems :: !(Map SrcSpan (Maybe (Maybe Integer, Integer), TheoremSpec)),
-    -- | display math equation counter and assigned row numbers (root ADR 0641)
-    nsMathCount :: !Integer,
-    nsMathRows :: !(Map SrcSpan (Maybe Integer, Integer)),
+    nsFigures :: !(Map SrcSpan Counted),
+    -- | the counts of code blocks with a caption, apart from figures (golem-driver ADR 0023)
+    nsListings :: !(Map SrcSpan Counted),
+    -- | the counts of tables with a caption, apart from figures and code blocks (docs/adr/0262)
+    nsTables :: !(Map SrcSpan Counted),
+    -- | theorem-like paragraphs, by the counters of 'coTheorems' (root ADR 0641)
+    nsTheorems :: !(Map SrcSpan (Maybe Counted, TheoremSpec)),
+    -- | the rows of display math equations (root ADR 0641)
+    nsMathRows :: !(Map SrcSpan Counted),
     nsDiags :: ![Diagnostic]
   }
 
-numberDocs :: AssembleConfig -> Map SrcSpan Text -> [Document] -> NumSt
-numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
+-- | The chapter a block is in, Nothing outside every one, and its number there; each number is Nothing when it is not known (root ADR 0872).
+type Counted = (Maybe Count, Count)
+
+{- | The numbers of the documents that hold something, counted on from the
+counts before the first of them, and the counts before each document.
+-}
+numberDocs :: AssembleConfig -> Map SrcSpan Text -> Counters -> [Document] -> ([Counters], NumSt)
+numberDocs cfg anchors before docs = runState (mapM (\d -> gets nsCounts <* doc d) docs) (NumSt before Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
     blk fid whole@(Block sp _ lang b) = case b of
       Heading l a is -> do
         st <- get
-        let cs = nsCounters st
-            scope = case nsUnnumberedScope st of
+        let counts = nsCounts st
+            cs = coHeadings counts
+            scope = case coUnnumbered counts of
               Just lu | l > lu -> Just lu
               _ -> Nothing
             unnumbered = haNoNumber a || (isJust scope && isNothing (haNumber a))
@@ -686,19 +686,17 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
               | otherwise = scope
             (cs', nums)
               -- it takes no number at its level, and still resets the deeper levels (the specification of the headings)
-              | unnumbered = (take l cs <> replicate (headingLevels - l) 0, Nothing)
+              | unnumbered = (take l cs <> replicate (headingLevels - l) (Just 0), Nothing)
               | otherwise =
                   let cur = cs !! (l - 1)
-                      n = maybe (cur + 1) toInteger (haNumber a)
-                      upd = take (l - 1) cs <> [n] <> replicate (headingLevels - l) 0
+                      n = maybe ((+ 1) <$> cur) (Just . toInteger) (haNumber a)
+                      upd = take (l - 1) cs <> [n] <> replicate (headingLevels - l) (Just 0)
                    in (upd, Just (take l upd))
             fmt = headingFormat cfg l
-            numWritten = (\ns -> formatNumber fmt ns (Just (head' ns))) <$> nums
+            numWritten = (\ns -> formatCounts undecidedText fmt ns (Just (head' ns))) <$> nums
             -- G04012: a number the format cannot write leaves the heading without its number text (docs/adr/0213)
             numText = numWritten >>= either (const Nothing) Just
             unwritable = [unwritableNumber "G04012" ("[headings." <> T.pack (show l) <> "]") fmt sp u | Just (Left u) <- [numWritten]]
-            chapter = if l == 1 then head' <$> nums else nsChapter st
-            figureReset = if l == 1 then 0 else nsFigure st
             -- the title of the copies, without the anchors of lists and the notes (docs/adr/0145, root ADR 0857)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
             written = fromMaybe is (haTocTitle a)
@@ -709,51 +707,39 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
             info = HeadingInfo l nums numText title (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
-            redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
+            redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], Just n == ((+ 1) <$> cs !! (l - 1))]
         put
           st
             { nsDiags = nsDiags st <> redundant <> unwritable,
-              nsCounters = cs',
-              nsUnnumberedScope = scope',
-              nsChapter = if l == 1 then chapter else nsChapter st,
-              nsFigure = figureReset,
-              nsListing = if l == 1 then 0 else nsListing st,
-              nsTable = if l == 1 then 0 else nsTable st,
-              nsTheoremCounts = if l == 1 then Map.empty else nsTheoremCounts st,
-              nsMathCount = if l == 1 then 0 else nsMathCount st,
+              nsCounts =
+                if l == 1
+                  then startOfBook {coHeadings = cs', coUnnumbered = scope', coChapter = head' <$> nums}
+                  else counts {coHeadings = cs', coUnnumbered = scope'},
               nsHeadings = Map.insert sp info (nsHeadings st)
             }
       -- a figure with @nonumber takes no number and uses none up (docs/adr/0200)
       FigureBlock f -> do
         unless (figNoNumber f) $ do
-          st <- get
-          let n = nsFigure st + 1
-          put st {nsFigure = n, nsFigures = Map.insert sp (nsChapter st, n) (nsFigures st)}
+          counted <- next coFigure (\n c -> c {coFigure = n})
+          modify' (\st -> st {nsFigures = Map.insert sp counted (nsFigures st)})
         mapM_ (blk fid) (figCaption f)
       -- a code block with a caption has a listing number (golem-driver ADR 0023), unless it has @nonumber (docs/adr/0200)
       CodeBlock Code {codeCaption = Just _, codeNoNumber = False} -> do
-        st <- get
-        let n = nsListing st + 1
-        put st {nsListing = n, nsListings = Map.insert sp (nsChapter st, n) (nsListings st)}
+        counted <- next coListing (\n c -> c {coListing = n})
+        modify' (\st -> st {nsListings = Map.insert sp counted (nsListings st)})
       -- a table with a caption has a table number, unless it has @nonumber (docs/adr/0262)
       TableBlock Table {tableCaption = Just _, tableNoNumber = False} -> do
-        st <- get
-        let n = nsTable st + 1
-        put st {nsTable = n, nsTables = Map.insert sp (nsChapter st, n) (nsTables st)}
+        counted <- next coTable (\n c -> c {coTable = n})
+        modify' (\st -> st {nsTables = Map.insert sp counted (nsTables st)})
       -- the formulas of a paragraph take their numbers in the order of the document, as those of their own do (root ADR 0783)
       TheoremBlock stRef hd _ -> do
         forM_ (guard (isJust (thTitle hd)) *> Map.lookup (styleRefName stRef) (acTheorems cfg)) $ \ts -> do
-          st <- get
-          if thsNumbered ts
-            then do
-              let counter = thsCounter ts
-                  n = Map.findWithDefault 0 counter (nsTheoremCounts st) + 1
-              put
-                st
-                  { nsTheoremCounts = Map.insert counter n (nsTheoremCounts st),
-                    nsTheorems = Map.insert sp (Just (nsChapter st, n), ts) (nsTheorems st)
-                  }
-            else put st {nsTheorems = Map.insert sp (Nothing, ts) (nsTheorems st)}
+          let counter = thsCounter ts
+          counted <-
+            if thsNumbered ts
+              then Just <$> next (\c -> Map.findWithDefault (coOtherTheorems c) counter (coTheorems c)) (\n c -> c {coTheorems = Map.insert counter n (coTheorems c)})
+              else pure Nothing
+          modify' (\st -> st {nsTheorems = Map.insert sp (counted, ts) (nsTheorems st)})
         formulas whole
       Paragraph _ _ -> formulas whole
       MathBlock _ -> formulas whole
@@ -766,13 +752,18 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
     formulas b = mapM_ numberMathRow [r | (_, _, m) <- displayedFormulas b, r <- mathBlockRows m]
     numberMathRow r
       | mathRowNumbered r && isNothing (mathRowTag r) = do
-          st <- get
-          let n = nsMathCount st + 1
-          put st {nsMathCount = n, nsMathRows = Map.insert (mathRowSpan r) (nsChapter st, n) (nsMathRows st)}
+          counted <- next coMath (\n c -> c {coMath = n})
+          modify' (\st -> st {nsMathRows = Map.insert (mathRowSpan r) counted (nsMathRows st)})
       | otherwise = pure ()
+    -- the next number of a counter, and the chapter it is in
+    next :: (Counters -> Count) -> (Count -> Counters -> Counters) -> State NumSt Counted
+    next current set = state $ \st ->
+      let counts = nsCounts st
+          n = (+ 1) <$> current counts
+       in ((coChapter counts, n), st {nsCounts = set n counts})
     head' = \case
       (x : _) -> x
-      [] -> 0
+      [] -> Just 0
 
 -- ------------------------------------------------------------------ assembly
 
@@ -782,16 +773,61 @@ assemble ::
   (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) ->
   [Document] ->
   (Book, [Diagnostic])
-assemble cfg evalDeferred docs0 =
-  let (docs1, blankDiags) = droppedBlankLines (acPageLines cfg) docs0
+assemble cfg evalDeferred = assembleOf cfg evalDeferred Nothing
+
+{- | Some sheets of a book that are set before the whole of it is evaluated
+(root ADR 0872): their places among the documents, which follow one
+another, and the numbers the book had the last time.
+-}
+data Part = Part
+  { ptPlaces :: !(Set Int),
+    ptNumbering :: !(Maybe (Numbering FileId))
+  }
+
+{- | Whether a document has what every sheet of the book is needed for (root
+ADR 0872): a table of contents, an index, a bibliography or the list of a
+channel.
+-}
+listsWholeBook :: Document -> Bool
+listsWholeBook = any (listed . blockBody) . allBlocks . docBlocks
+  where
+    listed = \case
+      ChannelOutput _ -> True
+      TocBlock _ _ -> True
+      _ -> False
+
+{- | S1 of the sheets of a part of a book (root ADR 0872). The documents are
+all of the book, those outside the part without blocks. What the part does
+not decide is of the record of the numbers, and @?@ without one; what only
+the rest of the book tells to be an error is none here.
+-}
+assemblePart ::
+  AssembleConfig ->
+  (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) ->
+  Part ->
+  [Document] ->
+  (Book, [Diagnostic])
+assemblePart cfg evalDeferred = assembleOf cfg evalDeferred . Just
+
+assembleOf ::
+  AssembleConfig ->
+  (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) ->
+  Maybe Part ->
+  [Document] ->
+  (Book, [Diagnostic])
+assembleOf cfg evalDeferred part docs0 =
+  let (docs1, blankDiags) = blanksDropped
       docs = map withTheoremGroups docs1
       anchors = anchorsOf docs
-      ns = numberDocs cfg anchors docs
-      figureWritten = Map.map (\(ch, n) -> formatNumber (acFigureFormat cfg) [n] ch) (nsFigures ns)
-      listingWritten = Map.map (\(ch, n) -> formatNumber (acListingFormat cfg) [n] ch) (nsListings ns)
-      tableWritten = Map.map (\(ch, n) -> formatNumber (acTableFormat cfg) [n] ch) (nsTables ns)
-      theoremWritten = Map.mapMaybe (\(mnum, ts) -> (\(ch, n) -> formatNumber (thsNumber ts) [n] ch) <$> mnum) (nsTheorems ns)
-      mathWritten = Map.map (\(ch, n) -> formatNumber (acMathNumber cfg) [n] ch) (nsMathRows ns)
+      (before, ns) = numberDocs cfg anchors countsBefore docs
+      -- a chapter that a part does not tell is not known, which is no error of the part
+      inChapter = if whole then id else Just . fromMaybe Nothing
+      written fmt (ch, n) = formatCounts undecidedText fmt [n] (inChapter ch)
+      figureWritten = Map.map (written (acFigureFormat cfg)) (nsFigures ns)
+      listingWritten = Map.map (written (acListingFormat cfg)) (nsListings ns)
+      tableWritten = Map.map (written (acTableFormat cfg)) (nsTables ns)
+      theoremWritten = Map.mapMaybe (\(counted, ts) -> written (thsNumber ts) <$> counted) (nsTheorems ns)
+      mathWritten = Map.map (written (acMathNumber cfg)) (nsMathRows ns)
       -- G04013, G04014 and G04100: a number the format cannot write leaves the block without its number text (docs/adr/0213, docs/adr/0262)
       unwritableErrors =
         [unwritableNumber "G04013" "[figures]" (acFigureFormat cfg) sp u | (sp, Left u) <- Map.toList figureWritten]
@@ -814,17 +850,23 @@ assemble cfg evalDeferred docs0 =
           formatUsesChapter (thsNumber ts)
         ]
       figureErrors =
+        concat [outsideErrors | whole]
+      outsideErrors =
         outside (acFigureFormat cfg) (nsFigures ns)
           <> outside (acListingFormat cfg) (nsListings ns)
           <> outside (acTableFormat cfg) (nsTables ns)
           <> outside (acMathNumber cfg) (nsMathRows ns)
           <> theoremOutside
       -- the labels of notes take the numbers the notes take in the book (root ADR 0422)
-      (labels, labelDiags) = collectLabels cfg ns (renumberNotes cfg docs)
+      (notesBefore, notedDocs) = renumberNotes cfg firstPlace countsBefore docs
+      (ownLabels, labelDiags) = collectLabels cfg inChapter ns notedDocs
+      -- a label of the part is as it is now, one of the rest as the record has it
+      labels = maybe id (flip Map.union . recordedLabels) record ownLabels
+      labelOf l = Map.lookup l labels <|> (if whole then Nothing else Just (unknownLabel l))
       chapterCount = toInteger (length [() | HeadingInfo {hiLevel = 1, hiNumbers = Just _} <- Map.elems (nsHeadings ns)])
-      dv = DocValues chapterCount
-      (docs', (refd, unnamed, resolveDiags)) = runState (mapM (resolveDoc labels dv evalDeferred) docs) (Set.empty, [], [])
-      docsFinal = applyTheoremsAndMath cfg theoremWritten mathWritten (renumberNotes cfg docs')
+      dv = DocValues <$> (if everySheet then Just chapterCount else nmChapters <$> record)
+      (docs', (refd, unnamed, resolveDiags)) = runState (mapM (resolveDoc labelOf dv evalDeferred) docs) (Set.empty, [], [])
+      docsFinal = withMasterBefore (applyTheoremsAndMath cfg theoremWritten mathWritten (snd (renumberNotes cfg firstPlace countsBefore docs')))
       tocs = [(d, sp, held) | Document _ bs <- docs, Block sp _ _ body <- outsideTocBodies bs, Just (d, held) <- [tocOf body]]
       tocDiags = case tocs of
         ((_, firstToc, _) : rest) ->
@@ -853,13 +895,35 @@ assemble cfg evalDeferred docs0 =
                hiLevel h <= d,
                maybe True (`Set.notMember` shown) label
              ]
-      (bibliographies, citeMarks) = numberCitations docs
+      {- without the rest of the book, the numbers are of the list the record
+      has for the part. It is in another sheet, wherever that is, and the
+      citations link to it as they do in the book: a link makes boxes of its
+      own, by which the spaces of a line are rounded -}
+      (bibliographies, citeMarks)
+        | everySheet = numberCitations docs
+        | otherwise = ([(listOutside, zip (maybe [] citedBefore record) [1 ..])], first (const listOutside) <$> snd (numberCitations docs))
+      numbering =
+        Numbering
+          { nmChapters = chapterCount,
+            nmLabels = labelNumber <$> labels,
+            nmBibliographies = map (map fst . snd) bibliographies,
+            nmListed = all (isJust . fst) bibliographies,
+            nmSheets =
+              [ SheetNumbering (docFile d) counts {coFootnote = Just footnotes, coSidenote = Just sidenotes, coEndnote = Just endnotes} list (sheetHeadings d) master
+              | (d, counts, (footnotes, sidenotes, endnotes), list, master) <- zip5 docs before (map known3 notesBefore) (listOfEach bibliographies docs) (lastMasters docs)
+              ]
+          }
+      sheetHeadings d =
+        [ HeadingNumber (hiLevel h) (sequence =<< hiNumbers h) (hiNumberText h) (T.concat (map inlineText (hiTitle h)))
+        | Block sp _ _ (Heading {}) <- allBlocks (docBlocks d),
+          Just h <- [Map.lookup sp (nsHeadings ns)]
+        ]
       -- with the values of the terms, which the marks of the output have too (root ADR 0789)
       (indexes, indexDiags) = indexLists docs'
    in ( Book
           { bookDocs = docsFinal,
             bookSeparators = Map.empty,
-            bookHeadings = nsHeadings ns,
+            bookHeadings = maybe id (flip Map.union . recordedHeadings) record (nsHeadings ns),
             bookAnchors = anchors,
             bookFigures = Map.mapMaybe (either (const Nothing) Just) figureWritten,
             bookListings = Map.mapMaybe (either (const Nothing) Just) listingWritten,
@@ -875,7 +939,7 @@ assemble cfg evalDeferred docs0 =
             bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
-            bookCitationPieces = Map.empty,
+            bookCitationPieces = if everySheet then Map.empty else unknownCitations bibliographies docs,
             bookNoteCitationPieces = Map.empty,
             bookCiteMarks = citeMarks,
             bookLabels = rlTarget <$> labels,
@@ -889,10 +953,143 @@ assemble cfg evalDeferred docs0 =
             bookTheoremNameStyles = Map.map thsNameStyle (acTheorems cfg),
             bookImages = Map.empty,
             bookDrawings = Map.empty,
-            bookLinePictures = Map.empty
+            bookLinePictures = Map.empty,
+            bookNumbering = numbering <$ guard whole
           },
-        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> tocBodyDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags <> shortTitleNotes docs)
+        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> tocBodyDiags <> listNumberNotices cfg docs <> concat [trailingBreaks docs <> blankDiags <> indexDiags | whole] <> shortTitleNotes docs)
       )
+  where
+    whole = isNothing part
+    record = part >>= ptNumbering
+    inPart i = maybe True (Set.member i . ptPlaces) part
+    everySheet = all (inPart . fst) (zip [0 ..] docs0)
+    firstPlace = fromMaybe 0 (part >>= Set.lookupMin . ptPlaces)
+    listOutside = do
+      n <- record
+      guard (nmListed n)
+      sheet <- listToMaybe [docFile d | (i, d) <- zip [0 ..] docs0, not (inPart i)]
+      pure (sheet, startOf sheet)
+    firstSheet = docFile <$> listToMaybe (drop firstPlace docs0)
+    firstRecorded = do
+      n <- record
+      sheet <- firstSheet
+      listToMaybe [s | s <- nmSheets n, snSheet s == sheet]
+    countsBefore
+      | firstPlace == 0 = startOfBook
+      | otherwise = maybe notKnown snBefore firstRecorded
+    outsideRecorded n = [s | s <- nmSheets n, snSheet s `notElem` ownSheets]
+    ownSheets = [docFile d | (i, d) <- zip [0 ..] docs0, inPart i]
+    -- the end of a part is not that of the book: something follows its last blank lines
+    blanksDropped = case part of
+      Nothing -> droppedBlankLines (acPageLines cfg) docs0
+      Just _ ->
+        let after = [if inPart i || i < firstPlace then d else d {docBlocks = [Block (startOf (docFile d)) Nothing Nothing (Paragraph Nothing [])]} | (i, d) <- zip [0 ..] docs0]
+         in first (zipWith (\i d -> if inPart i then d else d {docBlocks = []}) [0 ..]) (droppedBlankLines (acPageLines cfg) after)
+    startOf fid = mkSpan fid 0 0
+    recordedHeadings n =
+      Map.fromList
+        [ (mkSpan fid i i, HeadingInfo (hnLevel h) (map Just <$> hnNumbers h) (hnNumber h) [Text (startOf fid) t | let { t = hnTitle h }, not (T.null t)] "" fid)
+        | s <- outsideRecorded n,
+          let fid = snSheet s,
+          (i, h) <- zip [0 ..] (snHeadings s)
+        ]
+    recordedLabels n =
+      Map.mapWithKey
+        ( \l ln ->
+            let sp = maybe (startOf (lnSheet ln)) (\(from, to, nth) -> (SrcSpan (lnSheet ln) from to) {spanNth = nth}) (lnMark ln)
+                noted = case lnNumber ln of
+                  Just (NumberValue k) -> fromInteger k
+                  _ -> 0
+                channel = (`NoteTarget` noted) <$> lnNote ln
+             in recordedLabel l sp (writtenInline sp <$> lnNumber ln) (lnForms ln) (lnTitle ln) channel
+        )
+        (Map.filter ((`notElem` ownSheets) . lnSheet) (nmLabels n))
+    writtenInline sp = \case
+      NumberValue n -> Number sp (fromInteger n) Nothing
+      NumberText t -> Text sp t
+    -- a sheet not in the record has the only list of the book, when there is one alone
+    citedBefore n = case firstRecorded of
+      Just s -> concat (take 1 (drop (snBibliography s) (nmBibliographies n)))
+      Nothing | [only] <- nmBibliographies n -> only
+      _ -> []
+    -- the master page the sheet before leaves to the part, where the layout looks for it
+    withMasterBefore docs = case part of
+      Just _
+        | firstPlace > 0,
+          Just n <- record,
+          fid : _ <- [docFile d | d <- take 1 (drop (firstPlace - 1) docs0)],
+          s : _ <- [s | s <- nmSheets n, snSheet s == fid] ->
+            [if i == firstPlace - 1 then d {docBlocks = [Block (startOf fid) Nothing Nothing (maybe (BlankLines 0) MasterBlock (snMaster s))]} else d | (i, d) <- zip [0 ..] docs]
+      _ -> docs
+    known3 (a, b, c) = (fromIntegral a, fromIntegral b, fromIntegral c)
+
+{- | A label the documents at hand do not have, as the record has it (root ADR
+0872): what the record does not have of it is not decided, and no error.
+-}
+recordedLabel :: Text -> SrcSpan -> Maybe Inline -> Maybe (Text, Text) -> Text -> Maybe NoteTarget -> ReferredLabel
+recordedLabel name sp num forms title note =
+  ReferredLabel
+    { rlTarget = labelTarget [] sp (Just number) [Text sp (if T.null title then undecidedText else title)] name (spanFile sp) note,
+      rlForms = Just (maybe (NumberForms plain plain) (uncurry NumberForms) forms)
+    }
+  where
+    number = fromMaybe (Text sp undecidedText) num
+    plain = inlineText number
+
+-- | A label neither the documents at hand nor the record has (root ADR 0872).
+unknownLabel :: Text -> ReferredLabel
+unknownLabel name = recordedLabel name (mkSpan (FileId 0) 0 0) Nothing Nothing "" Nothing
+
+-- | What the record keeps of a label.
+labelNumber :: ReferredLabel -> LabelNumber FileId
+labelNumber (ReferredLabel t forms) =
+  LabelNumber
+    { lnSheet = ltFile t,
+      lnNumber = written <$> ltNumber t,
+      lnForms = (\f -> (nfFull f, nfBare f)) <$> forms,
+      lnTitle = T.concat (map inlineText (ltTitle t)),
+      lnNote = ntChannel <$> ltNote t,
+      lnMark = (spanStart (ltSpan t), spanEnd (ltSpan t), spanNth (ltSpan t)) <$ ltNote t
+    }
+  where
+    written = \case
+      Number _ n Nothing | denominator n == 1 -> NumberValue (numerator n)
+      other -> NumberText (inlineText other)
+
+-- | The place of the list that the citations of each document belong to, as 'scopes' splits them.
+listOfEach :: [(Maybe ListAt, a)] -> [Document] -> [Int]
+listOfEach lists docs = [min (length lists - 1) n | n <- scanl (+) 0 (map (length . filter isList . allBlocks . docBlocks) docs)]
+  where
+    isList b = case blockBody b of
+      ChannelOutput BibliographyOutput -> True
+      _ -> False
+
+-- | The master page the last @master of each document selects; a document without blocks leaves that of the one before it.
+lastMasters :: [Document] -> [Maybe Text]
+lastMasters = drop 1 . scanl step Nothing
+  where
+    step prev d
+      | null (docBlocks d) = prev
+      | otherwise = listToMaybe (reverse [m | Block _ _ _ (MasterBlock m) <- allBlocks (docBlocks d)])
+
+{- | The marks that cite a work whose number is not known (root ADR 0872), in
+the default style: @?@ in the place of the number.
+-}
+unknownCitations :: [(Maybe ListAt, [(Text, Int)])] -> [Document] -> Map SrcSpan [([CiteItem ()], [CitePiece])]
+unknownCitations lists docs =
+  Map.fromListWith
+    (<>)
+    [ (sp, [(items, citationPieces renderIRNumber (map numbered items))])
+    | Document _ bs <- docs,
+      Block _ _ _ body <- allBlocks bs,
+      (sp, items) <- bodyCitationItems body,
+      any ((`Map.notMember` numbers) . citKey) items
+    ]
+  where
+    numbers = Map.fromList (concatMap snd lists)
+    numbered i = case Map.lookup (citKey i) numbers of
+      Nothing -> (i {citKey = undecidedText}, Nothing)
+      known -> (i, known)
 
 {- | G04107 (root ADR 0857): each note of a short title (@toc-title), at the
 note, those in the body of a note too. No output has them, for the copies
@@ -1149,8 +1346,8 @@ blocksWithin enters = concatMap go
         TocBlock _ bs -> within (NE.toList bs)
         _ -> []
 
-collectLabels :: AssembleConfig -> NumSt -> [Document] -> (Map Text ReferredLabel, [Diagnostic])
-collectLabels cfg ns docs = foldl add (Map.empty, []) targets
+collectLabels :: AssembleConfig -> (Maybe Count -> Maybe Count) -> NumSt -> [Document] -> (Map Text ReferredLabel, [Diagnostic])
+collectLabels cfg inChapter ns docs = foldl add (Map.empty, []) targets
   where
     -- the label of each block, then those of the notes in it, in the order of the book (root ADR 0422)
     targets =
@@ -1165,7 +1362,7 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
                 <> [(name, ReferredLabel (target (mathRowSpan r) num [] name fid Nothing) forms) | r <- mathBlockRows m, let (num, forms) = mathRowRef r, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]
-            <> [(name, ReferredLabel (target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) Nothing) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- withInnerNotes (noteInlines Nothing (bodyInlineRoots body))]]
+            <> [(name, ReferredLabel (target nsp (Just (noteNumber nsp n)) [] name fid (Just (NoteTarget ch n))) Nothing) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- withInnerNotes (noteInlines Nothing (bodyInlineRoots body))]]
       ]
     -- each block with the title of the last heading before it that has one, in the order of the book (root ADR 0858)
     placed = snd (mapAccumL place [] [(fid, b) | Document fid bs <- docs, b <- allBlocks bs])
@@ -1184,6 +1381,8 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       _
         | mathRowNumbered r, Just chn <- Map.lookup (mathRowSpan r) (nsMathRows ns) -> formatted (mathRowSpan r) (acMathNumber cfg) chn
         | otherwise -> (Nothing, Nothing)
+    -- a note whose number is not known has 0 ('renumberNotes')
+    noteNumber nsp n = if n < 1 then Text nsp undecidedText else Number nsp (fromIntegral n) Nothing
     -- a note has a number and no title (root ADR 0422)
     noteLabel = \case
       Note nsp n (Just name) _ -> Just (nsp, FootnoteChannel, n, name)
@@ -1192,15 +1391,15 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       _ -> Nothing
     -- the number of a reference without form=, form=bare for all but the headings (root ADR 0641), and its forms
     bareByDefault sp forms = (Text sp . nfBare <$> forms, forms)
-    formatted sp fmt (ch, n) = bareByDefault sp (numberForms fmt [n] ch)
+    formatted sp fmt (ch, n) = bareByDefault sp (numberForms fmt [n] (inChapter ch))
     titled (num, forms) title = (num, forms, title)
     untitled = titled (Nothing, Nothing)
     describe sp = \case
       Heading _ _ is -> case Map.lookup sp (nsHeadings ns) of
         Just HeadingInfo {hiLevel = l, hiNumbers = Just nums, hiTitle = t} ->
           let num = case nums of
-                [n] -> Number sp (fromInteger n) Nothing
-                _ -> Text sp (T.intercalate "." (map (T.pack . show) nums))
+                [Just n] -> Number sp (fromInteger n) Nothing
+                _ -> Text sp (T.intercalate "." (map (maybe undecidedText (T.pack . show)) nums))
            in (Just num, numberForms (headingFormat cfg l) nums (listToMaybe nums), t)
         Just h -> untitled (hiTitle h)
         Nothing -> untitled (titleCopy is)
@@ -1237,8 +1436,8 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       Nothing -> (Map.insert l t m, ds)
 
 -- | Both forms of a number set by a format; Nothing when a notation of it cannot write the number (G04012, G04013).
-numberForms :: Text -> [Integer] -> Maybe Integer -> Maybe NumberForms
-numberForms fmt levels chapter = either (const Nothing) Just (NumberForms <$> formatNumber fmt levels chapter <*> formatRefNumber fmt levels chapter)
+numberForms :: Text -> [Count] -> Maybe Count -> Maybe NumberForms
+numberForms fmt levels chapter = either (const Nothing) Just (NumberForms <$> formatCounts undecidedText fmt levels chapter <*> formatRefCounts undecidedText fmt levels chapter)
 
 {- | The target of a label, with what [ref-page] writes for it in an output
 without pages (root ADR 0858): its title, its number, or the title given
@@ -1260,8 +1459,8 @@ type R = State (Set Text, [(SrcSpan, Text)], [Diagnostic])
 complain :: Diagnostic -> R ()
 complain d = modify' (\(refd, unnamed, ds) -> (refd, unnamed, ds <> [d]))
 
-resolveDoc :: Map Text ReferredLabel -> DocValues -> (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) -> Document -> R Document
-resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk bs
+resolveDoc :: (Text -> Maybe ReferredLabel) -> Maybe DocValues -> (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) -> Document -> R Document
+resolveDoc labelOf dv evalDeferred (Document fid bs) = Document fid <$> mapM blk bs
   where
     blk (Block sp l lang body) =
       Block sp l lang <$> case body of
@@ -1285,7 +1484,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Ref sp kind target | kind /= RefPage -> do
         refs <- inl (Ref sp kind target)
         pure [Resolved pos k name (concatMap baseOnly xs) | Resolved pos k name xs <- refs]
-      Ref sp RefPage target -> [Ref sp RefPage target] <$ forM_ (Map.lookup target labels) (pageNamed sp target . rlTarget)
+      Ref sp RefPage target -> [Ref sp RefPage target] <$ forM_ (labelOf target) (pageNamed sp target . rlTarget)
       Kenten sp style xs -> pure . Kenten sp style <$> baseList xs
       Color sp color xs -> pure . Color sp color <$> baseList xs
       CharStyle sp style xs -> pure . CharStyle sp style <$> baseList xs
@@ -1320,7 +1519,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
     inl = \case
       Ref sp k l -> do
         modify' (\(refd, unnamed, ds) -> (Set.insert l refd, unnamed, ds))
-        case (Map.lookup l labels, k) of
+        case (labelOf l, k) of
           (Nothing, _) -> [] <$ complain (diagnostic "G04003" Error sp ("存在しないラベルへの参照です: " <> l))
           -- the text of the number or the title, in the reference it resolves (docs/adr/0215)
           (Just t, RefNumber) -> numbered sp k l (relocate sp <$> ltNumber (rlTarget t))
@@ -1333,7 +1532,8 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Ruby sp unit a -> do
         resolved <- baseList (raBase a)
         pure [Ruby sp unit a {raBase = resolved}]
-      Deferred sp e -> case evalDeferred dv sp e of
+      -- a value of the whole book that is not known (root ADR 0872)
+      Deferred sp e -> case maybe (Right undecidedText) (\values -> evalDeferred values sp e) dv of
         Left d -> [] <$ complain d
         Right t -> pure [Text sp t]
       Kenten sp s xs -> pure . Kenten sp s <$> inls xs
@@ -1358,7 +1558,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       other -> pure [other]
     -- the characters of the format, which [numbers] vertical does not rewrite; a note has no form (root ADR 0851)
     formOf sp k l form t
-      | isJust (ltNote (rlTarget t)) = [] <$ complain (diagnostic "G04019" Error sp ("注への参照に form=full と form=bare は使えません: " <> l))
+      | isNothing (rlForms t), isJust (ltNote (rlTarget t)) = [] <$ complain (diagnostic "G04019" Error sp ("注への参照に form=full と form=bare は使えません: " <> l))
       | otherwise = numbered sp k l (Text sp . form <$> rlForms t)
     numbered sp k l = \case
       Just n -> pure [Resolved sp k l [n]]
@@ -1369,10 +1569,19 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
 (golem-driver ADR 0018). Footnotes and sidenotes count apart. S0 numbered
 both per file. The endnotes count apart too, over the range of
 'acEndnoteNumbering' (root ADR 0412).
+
+The documents before the place given are empty, and the count goes on from
+the counts given at that place unless it starts anew there. A note whose
+number is not known has 0 (root ADR 0872). With the documents, the counts
+before each of them.
 -}
-renumberNotes :: AssembleConfig -> [Document] -> [Document]
-renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering cfg)) (restarts (acEndnoteNumbering cfg))) docs) (0, 0, 0)
+renumberNotes :: AssembleConfig -> Int -> Counters -> [Document] -> ([(Int, Int, Int)], [Document])
+renumberNotes cfg firstPlace before docs = unzip (evalState (sequence (zipWith3 doc [0 ..] (zip (restarts (acNoteNumbering cfg)) (restarts (acEndnoteNumbering cfg))) docs)) (0, 0, 0))
   where
+    -- numbered per page, the order of the book only tells the notes apart until the pages are known (docs/adr/0383)
+    start perPage count = maybe (if perPage then 0 else -1) fromInteger (count before)
+    counted n = if n < 0 then n else n + 1
+    shown = max 0
     chapters = map Just (acChapterOf cfg) <> repeat Nothing
     restarts numbering = zipWith3 (restart numbering) [0 :: Int ..] chapters (Nothing : chapters)
     restart numbering i ch prev = case numbering of
@@ -1381,10 +1590,12 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       -- in the order of the book until the pages are known (docs/adr/0383)
       NumberPerPage -> i == 0
       NumberPerChapter -> i == 0 || isNothing ch || ch /= prev
-    doc (fresh, freshEnd) (Document fid bs) = do
+    doc i (fresh, freshEnd) (Document fid bs) = do
+      when (i == firstPlace) (put (start (acNoteNumbering cfg == NumberPerPage) coFootnote, start (acNoteNumbering cfg == NumberPerPage) coSidenote, start False coEndnote))
+      counts <- get
       when fresh (modify' (\(_, _, e) -> (0, 0, e)))
       when freshEnd (modify' (\(n, m, _) -> (n, m, 0)))
-      Document fid <$> mapM blk bs
+      (counts,) . Document fid <$> mapM blk bs
     blk (Block sp l lang body) =
       Block sp l lang <$> case body of
         Paragraph st is -> Paragraph st <$> inls is
@@ -1408,16 +1619,16 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       Ruby sp unit a -> (\xs -> Ruby sp unit a {raBase = xs}) <$> inls (raBase a)
       Note sp _ lbl xs -> do
         (n, m, e) <- get
-        put (n + 1, m, e)
-        Note sp (n + 1) lbl <$> traverseNoteBody inls xs
+        put (counted n, m, e)
+        Note sp (shown (counted n)) lbl <$> traverseNoteBody inls xs
       Sidenote sp _ lbl xs -> do
         (n, m, e) <- get
-        put (n, m + 1, e)
-        Sidenote sp (m + 1) lbl <$> traverseNoteBody inls xs
+        put (n, counted m, e)
+        Sidenote sp (shown (counted m)) lbl <$> traverseNoteBody inls xs
       Endnote sp _ lbl xs -> do
         (n, m, e) <- get
-        put (n, m, e + 1)
-        Endnote sp (e + 1) lbl <$> traverseNoteBody inls xs
+        put (n, m, counted e)
+        Endnote sp (shown (counted e)) lbl <$> traverseNoteBody inls xs
       Kenten sp s xs -> Kenten sp s <$> inls xs
       Color sp c xs -> Color sp c <$> inls xs
       CharStyle sp c xs -> CharStyle sp c <$> inls xs
