@@ -242,12 +242,14 @@ data GridRoundKey = GridRoundKey !PageOptConfig !Bool !PageBreaking !(Map Int (I
 
 data GridRoundCache = GridRoundCache !GridRoundKey ![Flow] [PageOut] [GridInterval]
 
-data GridInterval = GridInterval !([Flow], Bool) !St !(Map Int Int)
+-- | An interval, the state it was solved from, what it gave, and the shortfalls of the pages up to its end.
+data GridInterval = GridInterval !([Flow], Bool) !St !GridSolved !(Map Int Int)
 
 {- | Reuse the whole pagination on an exact match. Otherwise reuse the
 prefix of equal DP intervals, each with the same incoming state because
-all earlier intervals matched. The final placement still runs over the
-whole flow in that case.
+all earlier intervals matched, and of those after it each that is the same
+but for its page numbers and the ids of its lines ('solvedBefore'). The
+final placement still runs over the whole flow in that case.
 -}
 paginateGridRound :: Maybe GridRoundCache -> PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> ([PageOut], GridRoundCache)
 paginateGridRound old optCfg balance breaking hard held maxLines separatorLines base capacity flows =
@@ -260,12 +262,12 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
             _ -> []
           prefix = takeCommon intervals oldCheckpoints
           (start, shortfalls) = case listToMaybe (reverse prefix) of
-            Just (GridInterval _ st sf) -> (st, sf)
+            Just (GridInterval _ _ (GridSolved st _) sf) -> (st, sf)
             Nothing -> (initialState env, Map.empty)
-          fresh = solveIntervals env optCfg start shortfalls (drop (length prefix) intervals)
+          fresh = solveIntervals env optCfg (drop (length prefix) oldCheckpoints) start shortfalls (drop (length prefix) intervals)
           checkpoints = prefix <> fresh
           finalShortfalls = case listToMaybe (reverse fresh) of
-            Just (GridInterval _ _ sf) -> sf
+            Just (GridInterval _ _ _ sf) -> sf
             Nothing -> shortfalls
           pages = paginateHardPrefixesBalancedWith finalShortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
        in (pages, GridRoundCache key flows pages checkpoints)
@@ -276,7 +278,7 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
     intervals
       | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
       | otherwise = splitIntervals base flows
-    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _) : rest)
+    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _ _) : rest)
       | input == previous = checkpoint : takeCommon inputs rest
     takeCommon _ _ = []
 
@@ -284,29 +286,31 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
 is solved at once from the state that the pages of d = 0 alone give before
 it, and taken over when the state before it is that one, or that one an even
 number of pages on ('movedBy'); any other is solved again from the state
-before it. The result is that of solving them in turn.
+before it. The result is that of solving them in turn. The intervals of the
+round before, at the same places, are taken over where they can be.
 -}
-solveIntervals :: Env -> PageOptConfig -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
-solveIntervals env optCfg start shortfalls intervals = case intervals of
-  _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed intervals)
-  _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- intervals]
+solveIntervals :: Env -> PageOptConfig -> [GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
+solveIntervals env optCfg before start shortfalls intervals = case intervals of
+  _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed asked)
+  _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- asked]
   where
-    solveFrom = solveWith optCfg
+    asked = zip (map Just before <> repeat Nothing) intervals
+    solveFrom st (old, input) = fromMaybe (solveWith optCfg st input) (old >>= solvedBefore env st input)
     full st input = let GridSolved st' _ = solveWith optCfg {pocShortfall = 0} st input in st'
     solveWith cfg st (flows, hasMore) =
       let winner = solveGridInterval env cfg hasMore st flows
           (st', _, _) = dpState winner
        in GridSolved st' (dpShortfallsRev winner)
     guesses = scanl full start (take (length intervals - 1) intervals)
-    guessed = zipWith solveFrom guesses intervals
+    guessed = zipWith solveFrom guesses asked
     longestFirst = sortOn (Down . fst) (zip (map (length . fst) intervals) guessed)
     chained _ _ [] = []
     chained st sf ((guess, solved, input) : rest) =
-      let GridSolved st' ds = case movedBy guess st of
+      let result@(GridSolved st' ds) = case movedBy guess st of
             Just k -> moveSolved k guess st solved
             Nothing -> solveFrom st input
           sf' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sf ds
-       in GridInterval input st' sf' : chained st' sf' rest
+       in GridInterval (snd input) st result sf' : chained st' sf' rest
 
 -- | The state after an interval, and the d of each of its pages, the last first.
 data GridSolved = GridSolved !St ![(Int, Int)]
@@ -325,6 +329,76 @@ movedBy guess st
     k = sPage st - sPage guess
     -- the sections started are only added to
     unsectioned s = s {sSections = []}
+
+{- | What an interval of the round before gave, for the interval at its
+place now: when its flows are the same but for the ids of the lines and
+blocks, all the same number on, and the state before it is the same but for
+its page numbers ('movedBy'). The search compares the ids of a flow only with
+each other, so it goes the same. With other ids, no state before or after
+the interval may hold an id, and no line may have a hard prefix, which is
+found by its id.
+-}
+solvedBefore :: Env -> St -> ([Flow], Bool) -> GridInterval -> Maybe GridSolved
+solvedBefore env st (flows, hasMore) (GridInterval (oldFlows, oldMore) from solved@(GridSolved out _) _)
+  | hasMore == oldMore,
+    k == 0 || (Map.null (envHardPrefixes env) && holdsNoId from && holdsNoId out),
+    Just pages <- movedBy from st,
+    sameFlows oldFlows flows =
+      Just (moveSolved pages from st solved)
+  | otherwise = Nothing
+  where
+    firstId = fromMaybe 0 . listToMaybe . concatMap flowSlotIds
+    k = firstId flows - firstId oldFlows
+    sameFlows (a : as) (b : bs) = moveIds k a == b && sameFlows as bs
+    sameFlows [] [] = True
+    sameFlows _ _ = False
+
+{- | Whether a state holds no id of a line or a block that the search reads.
+The column closed last holds ids, but of one on a page before only whether it
+is a figure of its own is read ('samePlacing').
+-}
+holdsNoId :: St -> Bool
+holdsNoId st =
+  null (sSlots st)
+    && null (sTables st)
+    && null (sRules st)
+    && isNothing (sJoin st)
+    && null (sDeferred st)
+    && Map.null (sDeferredOrigins st)
+    && isNothing (sBox st)
+    && null (sBoxes st)
+    && null (sNoBreak st)
+    && all ((< sPage st) . poNumber) (take 1 (sDone st))
+
+-- | A flow with every id in it @k@ on.
+moveIds :: Int -> Flow -> Flow
+moveIds 0 = id
+moveIds k = go
+  where
+    line lb = lb {lbId = lbId lb + k}
+    go f = case f of
+      FBookPart unit sp kind ids body -> FBookPart unit sp kind (map (+ k) ids) (map go body)
+      FParagraph kp ls -> FParagraph kp (map line ls)
+      FStanza kp vs -> FStanza kp (map (map line) vs)
+      FHeading {} -> f {fhLines = map line (fhLines f)}
+      FDefTerm ls -> FDefTerm (map line ls)
+      FFigure {} -> f {ffId = ffId f + k}
+      FSplitFigure parts -> FSplitFigure (map go parts)
+      FWrapped {} -> f {fwId = fwId f + k, fwBeside = map line (fwBeside f)}
+      FPageFigure {} -> f {fpId = fpId f + k}
+      FSpreadFigure {} -> f {fsId = fsId f + k}
+      FContinued kp ls -> FContinued kp (map line ls)
+      FTable {} -> f {ftId = ftId f + k, ftHeader = map line (ftHeader f), ftRows = map (map line) (ftRows f), ftCaption = map line (ftCaption f)}
+      FCode {} -> f {fcRows = map line (fcRows f)}
+      FRuled {} ->
+        f
+          { frId = frId f + k,
+            frBody = case frBody f of
+              RuledLines kp ls -> RuledLines kp (map line ls)
+              body@RuledHeading {} -> body {rhLines = map line (rhLines body)}
+          }
+      FBoxed {} -> f {fbId = fbId f + k, fbBody = map go (fbBody f)}
+      _ -> f
 
 -- | The result of an interval solved from @guess@, for the state @st@ that is @k@ pages on.
 moveSolved :: Int -> St -> St -> GridSolved -> GridSolved
@@ -367,7 +441,7 @@ gridRoundReuse previous (GridRoundCache key flows _ intervals) = case previous o
   Just (GridRoundCache oldKey oldFlows _ oldIntervals)
     | oldKey == key ->
         let whole = oldFlows == flows
-            same = length (takeWhile id (zipWith (\(GridInterval a _ _) (GridInterval b _ _) -> a == b) oldIntervals intervals))
+            same = length (takeWhile id (zipWith (\(GridInterval a _ _ _) (GridInterval b _ _ _) -> a == b) oldIntervals intervals))
          in GridReuse whole (length intervals) (if whole then length intervals else same)
   _ -> GridReuse False (length intervals) 0
 
