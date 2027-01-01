@@ -670,6 +670,7 @@ needBefore env st flows = case (sNeed st, sNeedAt st) of
   (Just (_, n), Just at)
     | at == (sPage st, sColumn st) ->
         keep env st {sNeed = Nothing, sNeedAt = Nothing} (\s -> if (sPage s, sColumn s) == at then needIn env s mempty (nextNeed env flows) else needLines env s n)
+  (Nothing, Nothing) -> st
   _ -> applyNeed env st {sNeedAt = Nothing}
 
 {- | Whether a figure waits, placing nothing where it is in the flow: a
@@ -856,7 +857,9 @@ slotLineCount linesOnly = \case
   _ -> if linesOnly then 0 else 1
 
 applyBreaks :: Env -> St -> St
-applyBreaks env st = foldl' (applyBreak env) st {sBreaks = []} (sBreaks st)
+applyBreaks env st
+  | null (sBreaks st) = st
+  | otherwise = foldl' (applyBreak env) st {sBreaks = []} (sBreaks st)
 
 applyBreak :: Env -> St -> Pending -> St
 applyBreak env st = \case
@@ -1522,7 +1525,8 @@ recordDeferredOrigin origSt resSt f =
    in resSt {sDeferredOrigins = origins}
 
 data ResumeGrid
-  = RFlow !Flow
+  = -- | a flow, and how many flows of the interval are after it
+    RFlow !Int !Flow
   | RLines !Int !Keep !Bool ![LineBox]
   | RStanza !Int !Keep !Bool ![[LineBox]]
   | RCode !Int !CodeLook !Bool ![LineBox]
@@ -1538,9 +1542,12 @@ data ResumeGridKey
 resumeGridKey :: [ResumeGrid] -> Maybe ResumeGridKey
 resumeGridKey [] = Nothing
 resumeGridKey (x : xs) =
-  let remLen = length xs
+  -- what is left after the first is flows not begun, so the next one has the count
+  let remLen = case xs of
+        RFlow n _ : _ -> n + 1
+        _ -> length xs
    in Just $ case x of
-        RFlow _ -> RKFlow remLen
+        RFlow _ _ -> RKFlow remLen
         RLines pid kp isStart ls -> RKLines remLen pid kp isStart (length ls)
         RStanza pid kp isStart vs -> RKStanza remLen pid kp isStart (length vs) (maybe 0 length (listToMaybe vs))
         RCode ident _ isFirst ls -> RKCode remLen ident isFirst (length ls)
@@ -1651,7 +1658,7 @@ samePlacing a b = bare a == bare b && afterPageFigure a == afterPageFigure b && 
 
 solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
 solveGridInterval env optCfg hasMore initSt ivFlows =
-  let initItems = map RFlow ivFlows
+  let initItems = zipWith RFlow [length ivFlows - 1, length ivFlows - 2 ..] ivFlows
       initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
    in solveLayers 64 (\nodes -> zipWith expand (placings nodes) nodes) initNode
   where
@@ -1736,7 +1743,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = prClosed run <> dpOutRev node
                     }
-             in (finished, (prUnmets run, prDrawn run, [f | RFlow f <- prLeft run]), node')
+             in (finished, (prUnmets run, prDrawn run, [f | RFlow _ f <- prLeft run]), node')
           -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
           -- the layout places it within d, so it has to fit there
           holdsPlaced d = sColumn st0 == 0 && isNothing (sJoin st0) && sUsed st0 <= bodyMax env st0 {sPageShortfall = Map.singleton p d}
@@ -1773,7 +1780,7 @@ stepOnePageGrid env hasMore targetP = go
                 | otherwise = flushDeferred env (dropBlanks (nextColumn env st2))
            in Right (closePage env res)
     go st (item : rest) =
-      let flowRest = [f | RFlow f <- rest]
+      let flowRest = [f | RFlow _ f <- rest]
           env' = env {envCapacity = sCapacity st}
           finishFlow st1 =
             let st2 = checkNoBreak st1
@@ -1795,7 +1802,7 @@ stepOnePageGrid env hasMore targetP = go
                 let stChecked = if isFirst' then st' else checkNoBreak st'
                  in Left (stChecked, RCode ident c isFirst' ls' : rest)
               Right st' -> finishFlow st'
-            RFlow f -> case f of
+            RFlow _ f -> case f of
               -- as 'step' places it; one kept with what follows it is placed whole ('placeFlow')
               FParagraph kp ls@(l0 : _)
                 | Nothing <- keptNeed env' flowRest ->
