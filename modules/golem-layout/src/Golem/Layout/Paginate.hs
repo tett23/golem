@@ -68,7 +68,7 @@ where
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
 import Data.IntSet qualified as IntSet
-import Data.List (find, groupBy, mapAccumL)
+import Data.List (find, groupBy, mapAccumL, scanl')
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
@@ -1082,8 +1082,11 @@ placeCodeFromStep targetP env st0 ident (g, cap0, first, kp, cont) = go False st
         wanted = codeFirstRows kp isFirst least len
         spanOf j = captionRows + codeSpan g (j + (if cont && j < len then 1 else 0))
         fitsAt s =
+          -- a row more takes no fewer grid lines, so all fit when the last does; the notes are added up row by row
           let room = minimum (free env s : [max 0 (a - sUsed s) | a <- cutsRoom s])
-           in length (takeWhile (\j -> headingNeed env s (spanOf j) (take j ls) <= room) [1 .. len])
+              fitsRows (j, noted) = needIn env s (Need (spanOf j) noted) mempty <= room
+              noteLines = drop 1 (scanl' (\n l -> n + noteLinesOf [l]) 0 ls)
+           in if fitsRows (len, noteLinesOf ls) then len else length (takeWhile fitsRows (zip [1 ..] noteLines))
         keptAt = codeRowsKept kp isFirst least len . fitsAt
         fits = fitsAt st
         kept = codeRowsKept kp isFirst least len fits
