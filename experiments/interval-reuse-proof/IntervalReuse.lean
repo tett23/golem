@@ -817,46 +817,733 @@ theorem accountClosedPageCosts_moved (env : Env) (m : Int) (even : m % 2 = 0) (f
 /-! ## The search of one interval -/
 
 theorem dpRank_moved (env : Env) (k m : Int) (n n' : Node) (h : NodeMoved env k m n n') : dpRank n' = dpRank n := by
-  sorry
+  obtain ⟨_, _, h3, h4, _, h6, _⟩ := h
+  simp only [dpRank, h3, h4, h6]
+
+/-- The key of a state of the search moved, from the key. -/
+def moveKey (spreads : Bool) (k m : Int) (x : Int × Plain × List Int × List (Int × Int) × List Int × Option Int × Bool
+    × List Flow × Option (Int × Nat) × Option Int × Nat) : Int × Plain × List Int × List (Int × Int) × List Int × Option Int
+    × Bool × List Flow × Option (Int × Nat) × Option Int × Nat :=
+  let (page, plain, held, origins, noBreak, needAt, figure, left, leftSpread, pending) := x
+  (page + m, plain, held.map (· + k), origins.map (fun o => (o.1 + k, o.2 + if spreads then m / 2 else m)), noBreak.map (· + m),
+    needAt.map (· + m), figure, left.map (moveIds k), leftSpread.map (movePair m), pending.1.map (· + m), pending.2)
+
+theorem dpKey_eq_moveKey (env : Env) (spreads : Bool) (k m : Int) (a a' : Node) (h : NodeMoved env k m a a') :
+    dpKey spreads a' = moveKey spreads k m (dpKey spreads a) := by
+  obtain ⟨⟨h1, h2, h3, h4, _⟩, h5, _, _, h6, _⟩ := h
+  have h1 : readPart a'.state = mv k m (readPart a.state) := h1
+  have hc := core_of_read k m _ _ h1
+  have e1 : a'.state.plainKey = a.state.plainKey := by show (core a'.state).plainKey = _; rw [hc]; rfl
+  have e2 : a'.state.heldKey = a.state.heldKey.map (· + k) := by show (core a'.state).heldKey = _; rw [hc]; rfl
+  have e3 : a'.state.deferredOrigins = a.state.deferredOrigins.map fun o => (o.1 + k, o.2 + m) := by
+    show (core a'.state).deferredOrigins = _; rw [hc]
+    show List.map _ (List.map _ _) = _
+    simp only [List.map_map, comp_eq]; rfl
+  have e4 : a'.state.noBreak = a.state.noBreak.map (· + m) := by show (core a'.state).noBreak = _; rw [hc]; rfl
+  have e5 : a'.state.needAt = a.state.needAt.map (· + m) := by show (core a'.state).needAt = _; rw [hc]; rfl
+  have half : ∀ x : Int, (x + m) / 2 = x / 2 + m / 2 := by intro x; omega
+  simp only [dpKey, moveKey, e1, e2, e3, e4, e5, h2, h3, h5, h6, figure_of_read k m _ _ h1, List.map_map, comp_eq]
+  cases spreads with
+  | true => simp only [if_true, half]
+  | false => rfl
+
+theorem moveKey_back (spreads : Bool) (k m : Int) (x) : moveKey spreads (-k) (if spreads then 2 * (-(m / 2)) else -m)
+    (moveKey spreads k (if spreads then 2 * (m / 2) else m) x) = x := by
+  obtain ⟨page, plain, held, origins, noBreak, needAt, figure, left, leftSpread, pending⟩ := x
+  have hs : ∀ y : Int, 2 * y / 2 = y := by intro y; omega
+  have h0 : ∀ y z : Int, y + z + -z = y := by intro y z; omega
+  have h1 : ∀ y z : Int, y + 2 * z + 2 * -z = y := by intro y z; omega
+  have hm : ∀ l : List Flow, (l.map (moveIds k)).map (moveIds (-k)) = l := by
+    intro l; simp only [List.map_map, comp_eq, root_adr0893_i2_moveIds_back]; exact map_id_of _ (fun _ => rfl) l
+  have hi : ∀ l : List Int, l.map (fun x => x) = l := map_id_of _ fun _ => rfl
+  have hp : ∀ l : List (Int × Int), l.map (fun x => (x.1, x.2)) = l := map_id_of _ fun _ => rfl
+  cases spreads with
+  | false =>
+    simp only [moveKey, false_ne_true, if_false, hm, List.map_map, comp_eq, h0, hi, hp, Option.map_map, movePair_eq]
+    cases needAt <;> cases leftSpread <;> obtain ⟨_ | _, _⟩ := pending <;> rfl
+  | true =>
+    simp only [moveKey, if_true, hm, hs, List.map_map, comp_eq, h0, h1, hi, hp, Option.map_map, movePair_eq]
+    cases needAt <;> cases leftSpread <;> obtain ⟨_ | _, _⟩ := pending <;> rfl
 
 theorem dpKey_moved (env : Env) (spreads : Bool) (k m : Int) (a a' b b' : Node) (ha : NodeMoved env k m a a')
     (hb : NodeMoved env k m b b') : dpKey spreads a' = dpKey spreads b' ↔ dpKey spreads a = dpKey spreads b := by
-  sorry
+  have even : m % 2 = 0 := ha.1.2.2.2.1
+  rw [dpKey_eq_moveKey env spreads k m a a' ha, dpKey_eq_moveKey env spreads k m b b' hb]
+  constructor
+  · intro h
+    have hm : (if spreads then 2 * (m / 2) else m) = m := by cases spreads <;> simp <;> omega
+    have := congrArg (moveKey spreads (-k) (if spreads then 2 * (-(m / 2)) else -m)) h
+    rw [← hm] at this
+    have e : ∀ x, moveKey spreads (-k) (if spreads then 2 * (-((if spreads then 2 * (m / 2) else m) / 2)) else -(if spreads then 2 * (m / 2) else m))
+        (moveKey spreads k (if spreads then 2 * (m / 2) else m) x) = x := by
+      intro x; rw [hm]
+      have := moveKey_back spreads k m x
+      rwa [hm] at this
+    rwa [e, e] at this
+  · intro h; rw [h]
+
+/-! ### A page placed goes on -/
+
+/-- The state that `runWith` places a page from. -/
+def runStart (st : St) : St :=
+  { st with shortfalls := [], done := st.done.take 1, empties := [], bodies := [], unmet := [] }
+
+theorem take_take_one {α : Type} (xs : List α) : (xs.take 1).take 1 = xs.take 1 := by cases xs <;> rfl
+
+theorem readPart_runStart (st : St) : readPart (runStart st) = readPart st := by
+  have ht : (runStart st).done.take 1 = st.done.take 1 := take_take_one _
+  have hw : whole (runStart st) = whole st := by simp only [whole, ht]; rfl
+  have hf : afterPageFigure (runStart st) = afterPageFigure st := by
+    simp only [afterPageFigure, runStart]; cases st.done <;> rfl
+  rw [readPart_eq, readPart_eq, ht, hw, hf]; rfl
+
+theorem mem_map_of {α β : Type} {f : α → β} {xs : List α} {y : β} (h : y ∈ xs.map f) : ∃ x, x ∈ xs ∧ f x = y :=
+  List.mem_map.1 h
+
+/-- What H1 says of `placePage`. -/
+theorem placePage_forward (g : Placer) (fw : Forward g) (env : Env) (more : Bool) (st : St) (left : List Flow) (d : Nat) :
+    st.page ≤ (placePage g env more st left d).state.page
+      ∧ (∀ po, po ∈ (placePage g env more st left d).state.done → st.page ≤ po.number)
+      ∧ (∀ b, b ∈ (placePage g env more st left d).bodies → st.page ≤ b.1)
+      ∧ (∀ p, p ∈ (placePage g env more st left d).state.noBreak → st.page ≤ p ∨ p ∈ st.noBreak) := by
+  obtain ⟨h1, h2, h3, _, _, h6⟩ := fw env more (view env st left) d
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · show st.page ≤ (g env more (view env st left) d).state.page + st.page
+    omega
+  · intro po hp
+    have hp : po ∈ (mv (baseOf st left) st.page (g env more (view env st left) d).state).done := hp
+    rw [mv_done] at hp
+    obtain ⟨x, hx, rfl⟩ := mem_map_of hp
+    have := h2 x hx
+    show st.page ≤ x.number + st.page
+    omega
+  · intro b hb
+    obtain ⟨x, hx, rfl⟩ := mem_map_of hb
+    have := h3 x hx
+    show st.page ≤ x.1 + st.page
+    omega
+  · intro p hp
+    obtain ⟨x, hx, rfl⟩ := mem_map_of hp
+    cases h6 x hx with
+    | inl h => left; omega
+    | inr h =>
+      obtain ⟨y, hy, e⟩ := mem_map_of h
+      have : x + st.page = y := by omega
+      right; rw [this]; exact hy
+
+/-- A state after a page placed: the columns it closed are put before the one closed last. -/
+def stepped (r st : St) : St := { r with done := r.done ++ st.done.take 1 }
+
+theorem stepped_nil (r st : St) (h : r.done = []) : (stepped r st).done = st.done.take 1 := by simp [stepped, h]
+
+/-- With no column closed, a column not read before the page is not read after it, and the page after a
+figure is that only when the page has not changed. -/
+theorem stepped_stays (r st : St) (hd : r.done = []) (hw : whole st = false) (hp : st.page ≤ r.page)
+    (hn : ∀ p, p ∈ r.noBreak → st.page ≤ p ∨ p ∈ st.noBreak) :
+    whole (stepped r st) = false ∧ afterPageFigure (stepped r st) = (r.page == st.page && afterPageFigure st) := by
+  have hs := stepped_nil r st hd
+  cases h : st.done with
+  | nil =>
+    rw [h] at hs
+    have hs : (stepped r st).done = [] := hs
+    constructor
+    · simp only [whole, hs]; rfl
+    · simp only [afterPageFigure, hs, h, Bool.and_false]
+  | cons po t =>
+    rw [h] at hs
+    have hs : (stepped r st).done = [po] := hs
+    simp only [whole, h, List.take, List.any, Bool.or_false, Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq] at hw
+    obtain ⟨hw1, hw2⟩ := hw
+    have e1 : (stepped r st).page = r.page := rfl
+    have e2 : (stepped r st).noBreak = r.noBreak := rfl
+    constructor
+    · simp only [whole, hs, List.take, List.any, Bool.or_false, Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq, e1, e2]
+      refine ⟨by omega, ?_⟩
+      cases ha : r.noBreak.any fun x => decide (x ≤ po.number) with
+      | false => rfl
+      | true =>
+        obtain ⟨q, hq, hle⟩ := List.any_eq_true.1 ha
+        simp only [decide_eq_true_eq] at hle
+        cases hn q hq with
+        | inl h => omega
+        | inr h =>
+          have : st.noBreak.any (fun x => decide (x ≤ po.number)) = true :=
+            List.any_eq_true.2 ⟨q, h, by simp only [decide_eq_true_eq]; exact hle⟩
+          rw [this] at hw2; cases hw2
+    · simp only [afterPageFigure, hs, h, e1]
+      cases po.figureOnly with
+      | false => simp only [Bool.and_false]
+      | true =>
+        rw [Bool.eq_iff_iff]
+        simp only [Bool.and_true, Bool.and_eq_true, beq_iff_eq]
+        omega
+
+theorem figure_of_heads (k m : Int) (a b : St) (hp : b.page = a.page + m)
+    (hd : b.done.take 1 = (a.done.take 1).map (movePageOut k m)) : afterPageFigure b = afterPageFigure a := by
+  simp only [afterPageFigure]
+  cases ha : a.done with
+  | nil =>
+    cases hb : b.done with
+    | nil => rfl
+    | cons y t => rw [ha, hb] at hd; cases hd
+  | cons x s =>
+    cases hb : b.done with
+    | nil => rw [ha, hb] at hd; cases hd
+    | cons y t =>
+      rw [ha, hb] at hd
+      simp only [List.take, List.map, List.cons.injEq, and_true] at hd
+      subst hd
+      simp only [movePageOut]
+      congr 1
+      rw [Bool.eq_iff_iff]
+      simp only [beq_iff_eq]
+      omega
+
+theorem take_append_cons {α : Type} (x : α) (xs ys : List α) : ((x :: xs) ++ ys).take 1 = [x] := rfl
+
+theorem heads_stepped (k m : Int) (r r' a b : St) (hr : r' = mv k m r) :
+    (r.done = [] ∧ r'.done = []) ∨ (∃ po, po ∈ r.done ∧ (stepped r a).done.take 1 = [po]
+      ∧ (stepped r' b).done.take 1 = [movePageOut k m po]) := by
+  have hd : r'.done = r.done.map (movePageOut k m) := by rw [hr, mv_done]
+  cases h : r.done with
+  | nil => left; rw [h] at hd; exact ⟨rfl, hd⟩
+  | cons po t =>
+    right
+    rw [h] at hd
+    refine ⟨po, List.mem_cons_self _ _, ?_, ?_⟩
+    · simp only [stepped, h]; rfl
+    · simp only [stepped, hd]; rfl
+
+theorem read_stepped (k m : Int) (r r' a b : St) (hr : r' = mv k m r) (h : readPart b = mv k m (readPart a))
+    (hp : a.page ≤ r.page) (hpb : b.page = a.page + m)
+    (hn : ∀ p, p ∈ r.noBreak → a.page ≤ p ∨ p ∈ a.noBreak) (hn' : ∀ p, p ∈ r'.noBreak → b.page ≤ p ∨ p ∈ b.noBreak) :
+    readPart (stepped r' b) = mv k m (readPart (stepped r a)) := by
+  have hpr : r'.page = r.page + m := by rw [hr]; rfl
+  have hc : core (stepped r' b) = mv k m (core (stepped r a)) := by
+    show core r' = mv k m (core r)
+    rw [hr, core_mv]
+  have moved : (stepped r' b).done.take 1 = ((stepped r a).done.take 1).map (movePageOut k m) →
+      readPart (stepped r' b) = mv k m (readPart (stepped r a)) := fun e =>
+    read_of_parts k m _ _ hc (figure_of_heads k m _ _ hpr e) (Or.inl e)
+  cases heads_stepped k m r r' a b hr with
+  | inr g =>
+    obtain ⟨po, _, e1, e2⟩ := g
+    exact moved (by rw [e1, e2]; rfl)
+  | inl g =>
+    cases heads_of_read k m a b h with
+    | inl e => exact moved (by rw [stepped_nil r a g.1, stepped_nil r' b g.2, take_take_one, take_take_one, e])
+    | inr e =>
+      have s := stepped_stays r a g.1 e.1 hp hn
+      have s' := stepped_stays r' b g.2 e.2.1 (by omega) hn'
+      refine read_of_parts k m _ _ hc ?_ (Or.inr ⟨s.1, s'.1⟩)
+      rw [s.2, s'.2, figure_of_read k m a b h]
+      congr 1
+      rw [Bool.eq_iff_iff]
+      simp only [beq_iff_eq]
+      omega
+
+theorem head_number (st : St) (h : closed st = true) (p : Int) (hp : st.page ≤ p) :
+    gtOpt p ((st.done.take 1).head?.map (·.number)) = true := by
+  simp only [closed] at h
+  cases hd : st.done with
+  | nil => rfl
+  | cons po t =>
+    rw [hd] at h
+    simp only [List.take, List.all, Bool.and_true, decide_eq_true_eq] at h
+    simp only [List.take, List.head?, Option.map, gtOpt, decide_eq_true_eq]
+    omega
 
 theorem runWith_moved (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (n n' : Node) (d : Nat)
     (h : NodeMoved env k m n n') :
     (runWith g env more n' d).1 = ((runWith g env more n d).1).move k m
       ∧ NodeMoved env k m (runWith g env more n d).2 (runWith g env more n' d).2 := by
-  sorry
+  obtain ⟨hm, h1, h2, h3, h4, h5, h6, h7, _⟩ := h
+  have hread : readPart n'.state = mv k m (readPart n.state) := hm.1
+  have hstart : Moved env k m (runStart n.state) n.left (runStart n'.state) n'.left :=
+    ⟨by rw [readPart_runStart, readPart_runStart]; exact hm.1, hm.2.1, hm.2.2⟩
+  have hrun := placePage_moved g wb env more k m _ _ _ _ d hstart
+  have fw := placePage_forward g wb.forward env more (runStart n.state) n.left d
+  have fw' := placePage_forward g wb.forward env more (runStart n'.state) n'.left d
+  have even : m % 2 = 0 := hm.2.2.2.1
+  refine ⟨hrun, ?_⟩
+  generalize hR : placePage g env more (runStart n.state) n.left d = R at hrun fw
+  rw [hrun] at fw'
+  have hread' : readPart (stepped (mv k m R.state) n'.state) = mv k m (readPart (stepped R.state n.state)) :=
+    read_stepped k m R.state _ n.state n'.state rfl hread fw.1 hm.2.2.1 fw.2.2.2 fw'.2.2.2
+  have costs := accountClosedPageCosts_moved env m even R.finished R.lastFilled n.pending n.leftSpread R.empties R.bodies
+  have added : ((R.bodies.map (movePair m)).filter fun b => gtOpt b.1 ((n'.state.done.take 1).head?.map (·.number))
+        && (!R.finished || leOpt b.1 (R.lastFilled.map (· + m)))).length
+      = (R.bodies.filter fun b => gtOpt b.1 ((n.state.done.take 1).head?.map (·.number))
+        && (!R.finished || leOpt b.1 R.lastFilled)).length := by
+    rw [filter_moved (movePair m) (fun b => gtOpt b.1 ((n.state.done.take 1).head?.map (·.number))
+        && (!R.finished || leOpt b.1 R.lastFilled)), List.length_map]
+    intro b hb
+    have hl : leOpt (movePair m b).1 (R.lastFilled.map (· + m)) = leOpt b.1 R.lastFilled := leOpt_moved m b.1 _
+    rw [hl]
+    congr 1
+    cases heads_of_read k m _ _ hread with
+    | inl e =>
+      rw [e]
+      have : ((n.state.done.take 1).map (movePageOut k m)).head?.map (·.number)
+          = ((n.state.done.take 1).head?.map (·.number)).map (· + m) := by
+        cases n.state.done <;> rfl
+      rw [this]
+      exact gtOpt_moved m b.1 _
+    | inr e =>
+      have hb1 : n.state.page ≤ b.1 := fw.2.2.1 b hb
+      have hb2 : n'.state.page ≤ (movePair m b).1 := by
+        have := hm.2.2.1
+        show _ ≤ b.1 + m
+        omega
+      rw [head_number _ e.2.2.1 _ hb1, head_number _ e.2.2.2 _ hb2]
+  have hnode : ∀ x, (runWith g env more x d).2 =
+      let R := placePage g env more (runStart x.state) x.left d
+      let costs := accountClosedPageCosts env R.finished R.lastFilled x.pending x.leftSpread R.empties R.bodies
+      { state := stepped R.state x.state
+        left := R.left
+        leftSpread := costs.1
+        pages := x.pages + (R.bodies.filter fun b => gtOpt b.1 ((x.state.done.take 1).head?.map (·.number))
+          && (!R.finished || leOpt b.1 R.lastFilled)).length
+        cost := x.cost + R.figureCost + costs.2.1
+        pending := costs.2.2
+        dRev := d :: x.dRev
+        shortfallsRev := (x.state.page, d) :: x.shortfallsRev
+        greedy := x.greedy && d == 0 } := fun _ => rfl
+  rw [hnode n, hnode n', hR, hrun]
+  simp only [PageRun.move_eq, h1, h2, h3, h4, h5, h6, h7, added, costs]
+  refine ⟨⟨hread', rfl, rfl, hm.2.2.2.1, ?_, hm.2.2.2.2.2⟩, rfl, rfl, rfl, rfl, rfl, ?_, rfl, ?_⟩
+  · cases hm.2.2.2.2.1 with
+    | inl h => exact Or.inl h
+    | inr h =>
+      right
+      have f1 : n.state.page ≤ R.state.page := fw.1
+      have f2 : n'.state.page ≤ (mv k m R.state).page := fw'.1
+      exact ⟨Int.lt_of_lt_of_le h.1 f1, Int.lt_of_lt_of_le h.2 f2⟩
+  · simp only [List.map, movePair_eq, hm.2.2.1]
+  · cases heads_of_read k m _ _ hread' with
+    | inl e => exact Or.inl e
+    | inr e => exact Or.inr e.2.2
+
+/-! ### Lists of states that go together -/
+
+theorem AllRel.append {α β : Type} {R : α → β → Prop} {xs ys : List α} {xs' ys' : List β} (h : AllRel R xs xs')
+    (h' : AllRel R ys ys') : AllRel R (xs ++ ys) (xs' ++ ys') := by
+  induction xs generalizing xs' with
+  | nil => cases xs' with
+    | nil => exact h'
+    | cons y t => cases h
+  | cons x s ih => cases xs' with
+    | nil => cases h
+    | cons y t => exact ⟨h.1, ih h.2⟩
+
+theorem AllRel.mono {α β : Type} {R S : α → β → Prop} (hi : ∀ a b, R a b → S a b) {xs : List α} {ys : List β}
+    (h : AllRel R xs ys) : AllRel S xs ys := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => exact ⟨hi _ _ h.1, ih h.2⟩
+
+theorem OptRel.mono {α β : Type} {R S : α → β → Prop} (hi : ∀ a b, R a b → S a b) {x : Option α} {y : Option β}
+    (h : OptRel R x y) : OptRel S x y := by
+  cases x <;> cases y <;> first | exact hi _ _ h | exact h
+
+theorem AllRel.map {α β γ δ : Type} {R : α → β → Prop} {S : γ → δ → Prop} (f : α → γ) (f' : β → δ)
+    (hf : ∀ a b, R a b → S (f a) (f' b)) {xs : List α} {ys : List β} (h : AllRel R xs ys) :
+    AllRel S (xs.map f) (ys.map f') := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => exact ⟨hf _ _ h.1, ih h.2⟩
+
+theorem AllRel.join {α β : Type} {R : α → β → Prop} {xs : List (List α)} {ys : List (List β)} (h : AllRel (AllRel R) xs ys) :
+    AllRel R xs.join ys.join := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => exact h.1.append (ih h.2)
+
+theorem AllRel.filter {α β : Type} {R : α → β → Prop} (p : α → Bool) (q : β → Bool) (hp : ∀ a b, R a b → q b = p a)
+    {xs : List α} {ys : List β} (h : AllRel R xs ys) : AllRel R (xs.filter p) (ys.filter q) := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t =>
+      simp only [List.filter, hp _ _ h.1]
+      cases p x with
+      | true => exact ⟨h.1, ih h.2⟩
+      | false => exact ih h.2
+
+theorem AllRel.take {α β : Type} {R : α → β → Prop} (i : Nat) {xs : List α} {ys : List β} (h : AllRel R xs ys) :
+    AllRel R (xs.take i) (ys.take i) := by
+  induction xs generalizing ys i with
+  | nil => cases ys with
+    | nil => cases i <;> trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => cases i with
+      | zero => trivial
+      | succ i => exact ⟨h.1, ih i h.2⟩
+
+theorem AllRel.length {α β : Type} {R : α → β → Prop} {xs : List α} {ys : List β} (h : AllRel R xs ys) :
+    ys.length = xs.length := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => rfl
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => simp only [List.length, ih h.2]
+
+theorem AllRel.any {α β : Type} {R : α → β → Prop} (p : α → Bool) (q : β → Bool) (hp : ∀ a b, R a b → q b = p a)
+    {xs : List α} {ys : List β} (h : AllRel R xs ys) : ys.any q = xs.any p := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => rfl
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t => simp only [List.any, hp _ _ h.1, ih h.2]
+
+theorem AllRel.find {α β : Type} {R : α → β → Prop} (p : α → Bool) (q : β → Bool) (hp : ∀ a b, R a b → q b = p a)
+    {xs : List α} {ys : List β} (h : AllRel R xs ys) : OptRel R (xs.find? p) (ys.find? q) := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s ih => cases ys with
+    | nil => cases h
+    | cons y t =>
+      simp only [List.find?, hp _ _ h.1]
+      cases p x with
+      | true => exact h.1
+      | false => exact ih h.2
+
+theorem AllRel.filterMap {α β γ : Type} {R : β → γ → Prop} (f : α → Option β) (f' : α → Option γ) (xs : List α)
+    (h : ∀ x, OptRel R (f x) (f' x)) : AllRel R (xs.filterMap f) (xs.filterMap f') := by
+  induction xs with
+  | nil => trivial
+  | cons x s ih =>
+    have hx := h x
+    simp only [List.filterMap]
+    cases e : f x with
+    | none => cases e' : f' x with
+      | none => exact ih
+      | some y => rw [e, e'] at hx; cases hx
+    | some z => cases e' : f' x with
+      | none => rw [e, e'] at hx; cases hx
+      | some y => rw [e, e'] at hx; exact ⟨hx, ih⟩
+
+/-! ### A relation that the search keeps -/
+
+/-- A relation within `NodeMoved` that a page placed with any d keeps, and that the choice of the greedy state does not change. -/
+structure Kept (g : Placer) (env : Env) (more : Bool) (k m : Int) (R : Node → Node → Prop) : Prop where
+  moved : ∀ n n', R n n' → NodeMoved env k m n n'
+  greedy : ∀ n n' b, R n n' → R { n with greedy := b } { n' with greedy := b }
+  run : ∀ n n' d, R n n' → R (runWith g env more n d).2 (runWith g env more n' d).2
+
+theorem moveIds_inj (k : Int) (a b : Flow) (h : moveIds k a = moveIds k b) : a = b := by
+  have := congrArg (moveIds (-k)) h
+  rwa [root_adr0893_i2_moveIds_back, root_adr0893_i2_moveIds_back] at this
+
+theorem contains_moved {α : Type} [DecidableEq α] (f : α → α) (inj : ∀ a b, f a = f b → a = b) (x : α) (xs : List α) :
+    (xs.map f).contains (f x) = xs.contains x := by
+  induction xs with
+  | nil => rfl
+  | cons y ys ih =>
+    have e : (f x == f y) = (x == y) := by
+      rw [Bool.eq_iff_iff]; simp only [beq_iff_eq]; exact ⟨inj _ _, congrArg f⟩
+    simp only [List.contains, List.map, List.elem] at *
+    rw [e, ih]
+
+theorem all_contains_moved {α : Type} [DecidableEq α] (f : α → α) (inj : ∀ a b, f a = f b → a = b) (xs ys : List α) :
+    (ys.map f).all (xs.map f).contains = ys.all xs.contains := by
+  induction ys with
+  | nil => rfl
+  | cons y ys ih => simp only [List.map, List.all, ih, contains_moved f inj]
+
+theorem losesRule_moved (k : Int) (atFull drawn : List Flow) (leftRuled : List Int) :
+    losesRule (atFull.map (moveIds k)) (drawn.map (moveIds k)) (leftRuled.map (· + k)) = losesRule atFull drawn leftRuled := by
+  simp only [losesRule]
+  induction atFull with
+  | nil => rfl
+  | cons r rs ih =>
+    have e : (moveIds k r).ids.all (leftRuled.map (· + k)).contains = r.ids.all leftRuled.contains :=
+      all_contains_moved (· + k) (fun a b h => by simp only at h; omega) leftRuled r.ids
+    simp only [List.map, List.any, ih, contains_moved _ (moveIds_inj k), e]
+
+theorem expand_rel (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (R : Node → Node → Prop)
+    (kept : Kept g env more k m R) (n n' : Node) (h : R n n') :
+    AllRel R (expand g env more n).1 (expand g env more n').1 ∧ AllRel R (expand g env more n).2 (expand g env more n').2 := by
+  have hn := kept.moved _ _ h
+  have pages : n'.pages = n.pages := hn.2.2.1
+  have r1 := fun d => (runWith_moved g wb env more k m n n' d hn).1
+  have r2 := fun d => kept.run n n' d h
+  have p2 := fun d => (kept.moved _ _ (r2 d)).2.2.1
+  let P : Bool × Node → Bool × Node → Prop := fun a b => b.1 = a.1 ∧ R a.2 b.2
+  have cands : AllRel P
+      (((runWith g env more n 0).1.finished, (runWith g env more n 0).2) ::
+        (shortfallsToTry env.shortfall n (runWith g env more n 0).1.finished (runWith g env more n 0).2).filterMap fun d =>
+          if (runWith g env more n d).1.holds && (runWith g env more n d).2.pages > n.pages
+              && (runWith g env more n d).1.unmets.all (runWith g env more n 0).1.unmets.contains
+              && !losesRule (runWith g env more n 0).1.drawn (runWith g env more n d).1.drawn (runWith g env more n d).1.leftRuled
+          then some ((runWith g env more n d).1.finished, (runWith g env more n d).2) else none)
+      (((runWith g env more n' 0).1.finished, (runWith g env more n' 0).2) ::
+        (shortfallsToTry env.shortfall n' (runWith g env more n' 0).1.finished (runWith g env more n' 0).2).filterMap fun d =>
+          if (runWith g env more n' d).1.holds && (runWith g env more n' d).2.pages > n'.pages
+              && (runWith g env more n' d).1.unmets.all (runWith g env more n' 0).1.unmets.contains
+              && !losesRule (runWith g env more n' 0).1.drawn (runWith g env more n' d).1.drawn (runWith g env more n' d).1.leftRuled
+          then some ((runWith g env more n' d).1.finished, (runWith g env more n' d).2) else none) := by
+    refine ⟨⟨by rw [r1]; rfl, r2 0⟩, ?_⟩
+    have tries : shortfallsToTry env.shortfall n' (runWith g env more n' 0).1.finished (runWith g env more n' 0).2
+        = shortfallsToTry env.shortfall n (runWith g env more n 0).1.finished (runWith g env more n 0).2 := by
+      simp only [shortfallsToTry, pages, p2, r1]; rfl
+    rw [tries]
+    apply AllRel.filterMap
+    intro d
+    have cond : ((runWith g env more n' d).1.holds && (runWith g env more n' d).2.pages > n'.pages
+              && (runWith g env more n' d).1.unmets.all (runWith g env more n' 0).1.unmets.contains
+              && !losesRule (runWith g env more n' 0).1.drawn (runWith g env more n' d).1.drawn (runWith g env more n' d).1.leftRuled)
+        = ((runWith g env more n d).1.holds && (runWith g env more n d).2.pages > n.pages
+              && (runWith g env more n d).1.unmets.all (runWith g env more n 0).1.unmets.contains
+              && !losesRule (runWith g env more n 0).1.drawn (runWith g env more n d).1.drawn (runWith g env more n d).1.leftRuled) := by
+      rw [p2, pages, r1, r1]
+      simp only [PageRun.move_eq, all_contains_moved _ (moveIds_inj k), losesRule_moved]
+    rw [cond]
+    split
+    · exact ⟨by rw [r1]; rfl, r2 d⟩
+    · trivial
+  constructor
+  · exact (cands.filter (·.1) (·.1) (fun a b h => h.1)).map (·.2) (·.2) (fun a b h => h.2)
+  · exact (cands.filter (!·.1) (!·.1) (fun a b h => congrArg not h.1)).map (·.2) (·.2) (fun a b h => h.2)
+
+def EntryRel (R : Node → Node → Prop) (a b : Entry) : Prop := b.1 = a.1 ∧ R a.2 b.2
+
+section
+variable {g : Placer} {env : Env} {more : Bool} {k m : Int} {R : Node → Node → Prop} (kept : Kept g env more k m R)
+
+theorem rank_rel {n n' : Node} (h : R n n') : dpRank n' = dpRank n := dpRank_moved env k m n n' (kept.moved _ _ h)
+
+theorem key_rel (spreads : Bool) {a a' b b' : Node} (ha : R a a') (hb : R b b') :
+    (dpKey spreads a' == dpKey spreads b') = (dpKey spreads a == dpKey spreads b) := by
+  rw [Bool.eq_iff_iff]
+  simp only [beq_iff_eq]
+  exact dpKey_moved env spreads k m a a' b b' (kept.moved _ _ ha) (kept.moved _ _ hb)
+
+theorem greedy_rel {n n' : Node} (h : R n n') : n'.greedy = n.greedy := (kept.moved _ _ h).2.2.2.2.2.2.2.1
+
+theorem mergeEntry_rel (spreads : Bool) (idx : Nat) {n n' : Node} (h : R n n') {xs ys : List Entry}
+    (hx : AllRel (EntryRel R) xs ys) : AllRel (EntryRel R) (mergeEntry spreads idx n xs) (mergeEntry spreads idx n' ys) := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => exact ⟨⟨rfl, h⟩, trivial⟩
+    | cons y t => cases hx
+  | cons x s ih => cases ys with
+    | nil => cases hx
+    | cons y t =>
+      obtain ⟨i, old⟩ := x
+      obtain ⟨j, old'⟩ := y
+      obtain ⟨⟨h1, h2⟩, h3⟩ := hx
+      simp only at h1 h2
+      subst h1
+      simp only [mergeEntry, key_rel kept spreads h2 h]
+      split
+      · refine ⟨⟨rfl, ?_⟩, h3⟩
+        simp only [rank_rel kept h, rank_rel kept h2, greedy_rel kept h, greedy_rel kept h2]
+        split
+        · exact kept.greedy _ _ _ h
+        · exact kept.greedy _ _ _ h2
+      · exact ⟨⟨rfl, h2⟩, ih h3⟩
+
+theorem mergeAll_rel (spreads : Bool) (idx : Nat) {ns ns' : List Node} (h : AllRel R ns ns') {xs ys : List Entry}
+    (hx : AllRel (EntryRel R) xs ys) : AllRel (EntryRel R) (mergeAll spreads idx ns xs) (mergeAll spreads idx ns' ys) := by
+  induction ns generalizing ns' idx xs ys with
+  | nil => cases ns' with
+    | nil => exact hx
+    | cons y t => cases h
+  | cons x s ih => cases ns' with
+    | nil => cases h
+    | cons y t => exact ih (idx + 1) h.2 (mergeEntry_rel kept spreads idx h.1 hx)
+
+theorem insertEntry_rel {e e' : Entry} (h : EntryRel R e e') {xs ys : List Entry} (hx : AllRel (EntryRel R) xs ys) :
+    AllRel (EntryRel R) (insertEntry e xs) (insertEntry e' ys) := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => exact ⟨h, trivial⟩
+    | cons y t => cases hx
+  | cons x s ih => cases ys with
+    | nil => cases hx
+    | cons y t =>
+      have : entryBefore e' y = entryBefore e x := by
+        simp only [entryBefore, rank_rel kept h.2, rank_rel kept hx.1.2, h.1, hx.1.1]
+      simp only [insertEntry, this]
+      split
+      · exact ⟨h, hx⟩
+      · exact ⟨hx.1, ih hx.2⟩
+
+theorem sort_rel {xs ys : List Entry} (hx : AllRel (EntryRel R) xs ys) :
+    AllRel (EntryRel R) (xs.foldr insertEntry []) (ys.foldr insertEntry []) := by
+  induction xs generalizing ys with
+  | nil => cases ys with
+    | nil => trivial
+    | cons y t => cases hx
+  | cons x s ih => cases ys with
+    | nil => cases hx
+    | cons y t => exact insertEntry_rel kept hx.1 (ih hx.2)
+
+theorem pruneLayer_rel (spreads : Bool) (maxStates : Nat) {ns ns' : List Node} (h : AllRel R ns ns') :
+    AllRel R (pruneLayer spreads maxStates ns) (pruneLayer spreads maxStates ns') := by
+  have sorted : AllRel R (((mergeAll spreads 0 ns []).foldr insertEntry []).map (·.2))
+      (((mergeAll spreads 0 ns' []).foldr insertEntry []).map (·.2)) :=
+    (sort_rel kept (mergeAll_rel kept spreads 0 h (xs := []) (ys := []) trivial)).map (·.2) (·.2) fun _ _ h => h.2
+  simp only [pruneLayer]
+  generalize ((mergeAll spreads 0 ns []).foldr insertEntry []).map (·.2) = xs at sorted
+  generalize ((mergeAll spreads 0 ns' []).foldr insertEntry []).map (·.2) = ys at sorted
+  have hg : ∀ a b, R a b → b.greedy = a.greedy := fun _ _ h => greedy_rel kept h
+  rw [sorted.length, (sorted.take maxStates).any (·.greedy) (·.greedy) hg]
+  split
+  · exact sorted
+  · split
+    · exact sorted.take _
+    · have f := sorted.find (·.greedy) (·.greedy) hg
+      cases e : xs.find? (·.greedy) with
+      | none => cases e' : ys.find? (·.greedy) with
+        | none => exact sorted.take _
+        | some y => rw [e, e'] at f; cases f
+      | some x => cases e' : ys.find? (·.greedy) with
+        | none => rw [e, e'] at f; cases f
+        | some y => rw [e, e'] at f; exact (sorted.take _).append ⟨f, trivial⟩
+
+theorem pickWinner_rel {ns ns' : List Node} (h : AllRel R ns ns') : OptRel R (pickWinner ns) (pickWinner ns') := by
+  cases ns with
+  | nil => cases ns' with
+    | nil => trivial
+    | cons y t => cases h
+  | cons x s => cases ns' with
+    | nil => cases h
+    | cons y t =>
+      obtain ⟨h1, h2⟩ := h
+      show R _ _
+      induction s generalizing t x y with
+      | nil => cases t with
+        | nil => exact h1
+        | cons z u => cases h2
+      | cons w s ih => cases t with
+        | nil => cases h2
+        | cons z u =>
+          simp only [List.foldl]
+          refine ih _ _ _ ?_ h2.2
+          rw [rank_rel kept h1, rank_rel kept h2.1]
+          split
+          · exact h2.1
+          · exact h1
+
+theorem leastRank_rel {ns ns' : List Node} (h : AllRel R ns ns') (best : Option Rank) : leastRank best ns' = leastRank best ns := by
+  simp only [leastRank]
+  induction ns generalizing ns' best with
+  | nil => cases ns' with
+    | nil => rfl
+    | cons y t => cases h
+  | cons x s ih => cases ns' with
+    | nil => cases h
+    | cons y t =>
+      simp only [List.foldl, rank_rel kept h.1]
+      exact ih h.2 _
+
+theorem solveLayers_rel (wb : WellBehaved g) (fuel : Nat) {fin fin' active active' : List Node} (best : Option Rank)
+    (hf : AllRel R fin fin') (ha : AllRel R active active') :
+    OptRel R (solveLayers g env more fuel fin best active) (solveLayers g env more fuel fin' best active') := by
+  induction fuel generalizing fin fin' active active' best with
+  | zero => cases active with
+    | nil => cases active' with
+      | nil => exact pickWinner_rel kept hf
+      | cons y t => cases ha
+    | cons x s => cases active' with
+      | nil => cases ha
+      | cons y t => trivial
+  | succ fuel ih => cases active with
+    | nil => cases active' with
+      | nil => exact pickWinner_rel kept hf
+      | cons y t => cases ha
+    | cons x s => cases active' with
+      | nil => cases ha
+      | cons y t =>
+        simp only [solveLayers]
+        have ex : AllRel (fun a b => AllRel R a.1 b.1 ∧ AllRel R a.2 b.2) ((x :: s).map (expand g env more))
+            ((y :: t).map (expand g env more)) :=
+          ha.map _ _ fun a b h => expand_rel g wb env more k m R kept a b h
+        have e1 := (ex.map (S := AllRel R) (·.1) (·.1) fun _ _ h => h.1).join
+        have e2 := (ex.map (S := AllRel R) (·.2) (·.2) fun _ _ h => h.2).join
+        rw [leastRank_rel kept e1]
+        have rb : ∀ a b, R a b → mayRankBefore (leastRank best (((x :: s).map (expand g env more)).map (·.1)).join) b
+            = mayRankBefore (leastRank best (((x :: s).map (expand g env more)).map (·.1)).join) a := by
+          intro a b h
+          simp only [mayRankBefore, rank_rel kept h]
+        exact ih _ (hf.append e1) (pruneLayer_rel kept _ _ (e2.filter _ _ rb))
+
+end
+
+theorem kept_moved (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) :
+    Kept g env more k m (NodeMoved env k m) :=
+  ⟨fun _ _ h => h, fun _ _ _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, rfl, h.2.2.2.2.2.2.2.2⟩,
+    fun n n' d h => (runWith_moved g wb env more k m n n' d h).2⟩
 
 theorem expand_moved (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (n n' : Node)
     (h : NodeMoved env k m n n') :
     AllRel (NodeMoved env k m) (expand g env more n).1 (expand g env more n').1
-      ∧ AllRel (NodeMoved env k m) (expand g env more n).2 (expand g env more n').2 := by
-  sorry
+      ∧ AllRel (NodeMoved env k m) (expand g env more n).2 (expand g env more n').2 :=
+  expand_rel g wb env more k m _ (kept_moved g wb env more k m) n n' h
+
+/-- A page placed that does nothing: `pruneLayer` and `pickWinner` place no page, so any placer serves for them. -/
+def idle : Placer := fun _ _ _ _ =>
+  { finished := true, state := ⟨0, [], [], [], [], [], [], none, none, [], [], [], [], [], []⟩, left := [], unmets := [], drawn := [],
+    leftRuled := [], figureCost := 0, lastFilled := none, empties := [], bodies := [], holds := true }
+
+theorem idle_wellBehaved : WellBehaved idle :=
+  ⟨fun _ _ _ _ => ⟨Int.le_refl _, fun _ h => absurd h (List.not_mem_nil _), fun _ h => absurd h (List.not_mem_nil _), fun _ h => absurd h (List.not_mem_nil _), fun _ h => (by cases h),
+    fun _ h => (by cases h)⟩, fun _ _ _ _ _ => rfl⟩
 
 theorem pruneLayer_moved (env : Env) (spreads : Bool) (k m : Int) (maxStates : Nat) (ns ns' : List Node)
     (h : AllRel (NodeMoved env k m) ns ns') :
-    AllRel (NodeMoved env k m) (pruneLayer spreads maxStates ns) (pruneLayer spreads maxStates ns') := by
-  sorry
+    AllRel (NodeMoved env k m) (pruneLayer spreads maxStates ns) (pruneLayer spreads maxStates ns') :=
+  pruneLayer_rel (kept_moved idle idle_wellBehaved env true k m) spreads maxStates h
 
 theorem pickWinner_moved (env : Env) (k m : Int) (ns ns' : List Node) (h : AllRel (NodeMoved env k m) ns ns') :
-    OptRel (NodeMoved env k m) (pickWinner ns) (pickWinner ns') := by
-  sorry
+    OptRel (NodeMoved env k m) (pickWinner ns) (pickWinner ns') :=
+  pickWinner_rel (kept_moved idle idle_wellBehaved env true k m) h
 
 theorem solveLayers_moved (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (fuel : Nat)
     (fin fin' active active' : List Node) (best : Option Rank) (hf : AllRel (NodeMoved env k m) fin fin')
     (ha : AllRel (NodeMoved env k m) active active') :
     OptRel (NodeMoved env k m) (solveLayers g env more fuel fin best active)
-      (solveLayers g env more fuel fin' best active') := by
-  sorry
+      (solveLayers g env more fuel fin' best active') :=
+  solveLayers_rel (kept_moved g wb env more k m) wb fuel best hf ha
+
+theorem initNode_moved (env : Env) (k m : Int) (st st' : St) (flows flows' : List Flow) (h : Moved env k m st flows st' flows') :
+    NodeMoved env k m (initNode st flows) (initNode st' flows') := by
+  refine ⟨h, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  cases heads_of_read k m _ _ h.1 with
+  | inl e => exact Or.inl e
+  | inr e => exact Or.inr e.2.2
 
 /-- The search of an interval from a state and flows moved gives the result moved. -/
 theorem solveGridInterval_moved (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (more : Bool) (k m : Int)
     (st st' : St) (flows flows' : List Flow) (h : Moved env k m st flows st' flows') :
     OptRel (NodeMoved env k m) (solveGridInterval g env fuel more st flows)
-      (solveGridInterval g env fuel more st' flows') := by
-  sorry
+      (solveGridInterval g env fuel more st' flows') :=
+  solveLayers_moved g wb env more k m fuel [] [] _ _ none trivial ⟨initNode_moved env k m st st' flows flows' h, trivial⟩
 
 /-! ## Results taken over -/
 
