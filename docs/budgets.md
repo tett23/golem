@@ -49,7 +49,7 @@
 | 名前 | 上限 | 計測のコマンド | ADR | 最後の計測 |
 | --- | --- | --- | --- | --- |
 | シートだけの組版の時間 | 30 ページまでのシートで一文を直した後の `golem/sheetPdf` が、5 回の中央値で 2.5 秒 | `sh scripts/samples/sheet-pdf.sh --measure 5 <本のフォルダ> <シート>` | [root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md) A2、A3 | [2026-12-31](benchmarks/2026-12-31-sheet-pdf-time.md)：0.75 秒から 1.16 秒 |
-| 起動した直後の一回目のシートの組版の時間 | `samples/chemistry` の 30 ページまでのシートで、起動した直後の `golem/sheetPdf` が、5 回の中央値で、6 秒に一緒に割り付けるシートの評価の CPU 時間を足した時間（`chapters/05.gm` は 7 秒、`chapters/04.gm` は 14 秒） | `sh scripts/samples/sheet-pdf.sh --first 5 <本のフォルダ> <シート>` | [root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md) A2、A3 | 未計測 |
+| 起動した直後の一回目のシートの組版の時間 | `samples/chemistry` の 30 ページまでのシートで、起動した直後の `golem/sheetPdf` が、5 回の中央値で、6 秒に一緒に割り付けるシートの評価の CPU 時間を足した時間（`chapters/05.gm` は 7 秒、`chapters/04.gm` は 14 秒） | `sh scripts/samples/sheet-pdf.sh --first 5 <本のフォルダ> <シート>` | [root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md) A2、A3 | [2027-01-01](benchmarks/2027-01-01-first-sheet-pdf-time.md)：`chapters/05.gm` は 1.84 秒、`chapters/04.gm` は 4.80 秒 |
 
 ## テストと CI の中で強制する上限
 
