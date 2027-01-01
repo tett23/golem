@@ -1,18 +1,23 @@
-# root ADR 0893 の証明の設計（区間を前の周から使う）
+# root ADR 0893 の証明（区間を前の周から使う）
 
 - 調べたコミット: golem `dfed55830afe6efa3cbac4747c56e925d5666290`（試作。枝 `poc/paginate-parallel`）
 - Lean のバージョン: Lean 4.7.0（`~/.elan/bin/lean`。golem の `experiments/pagination-proof/` と同じ版で、Mathlib も lake も使わない）
-- 範囲: `IntervalReuseModel.lean`（計算する定義）と `IntervalReuse.lean`（命題）
+- 範囲: `IntervalReuseModel.lean`（計算する定義）、`IntervalReuse.lean`（命題と証明）、`IntervalReuseRounds.lean`（周を重ねたときの定理）、`IntervalReuseExamples.lean`（例と反例）
 - 更新した日付: 2027-01-01
-- 段階: 設計。定理と補題の 35 個はすべて `by sorry` で、証明はまだ書いていない。
+- 段階: 設計の命題 35 個のうち、30 個を証明した。残る 5 個は偽で、反例がある。命題をどう直すかの判断を待っている（「設計の命題のうち偽だったもの」の節）。
 
-## 示したい結論
+## 示した結論
 
-前の周の後ろの区間の結果を、番号に k、ページに偶数 m を足して使ったものは、今の始めの状態から解き直した結果と、探索が区別できない。
-区間の列の全体でも、ページごとの d と短縮の表が等しい。
-「区別できない」は、d の列が等しく、状態が `samePlacing`（[ADR 0892](../../docs/adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)）で同じとみなされることを指す。
+前の周の後ろの区間の結果を、番号に k、ページに偶数 m を足して使っても、ページごとの d と短縮の表は、始めから解いたときと等しい。
+これは周を何度重ねても成り立つ。
+`IntervalReuseRounds.lean` の `rounds_shortfalls` がこの結論で、仮定は H1 と H2 だけである。
+
+状態については、ページを置く処理が読む部分（`readPart`）が等しいことまで示した。
 状態が構造として等しいことは示さない。
 前の周の状態は、閉じた段と `sUnmet` に古い番号を残したまま返るためである。
+
+設計では、状態が `samePlacing`（[ADR 0892](../../docs/adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)）で同じとみなされることまで示す予定だった。
+この形の結論は、H1 と H2 だけでは偽である。
 
 ## 設計の方針
 
@@ -27,104 +32,183 @@
 このファイルは `noncomputable`、`Classical`、公理を使わず、`#eval` で動く（`Smoke.lean`）。
 探索の繰り返しは、深さの上限 `fuel` で止める。
 
-## 依存図（予定）
+## ビルド
 
-裸の `by sorry` からは依存を取り出せないので、次の図は設計に基づく予定の依存関係である。
+```sh
+cd experiments/interval-reuse-proof
+out=$(mktemp -d)
+for m in IntervalReuseModel IntervalReuse IntervalReuseRounds IntervalReuseExamples; do
+  LEAN_PATH=$out ~/.elan/bin/lean -o $out/$m.olean $m.lean
+done
+LEAN_PATH=$out ~/.elan/bin/lean Smoke.lean
+```
+
+`sorry` の警告は、偽だった命題の 5 個だけに出る。
+`.olean` はコミットしない。
+
+## 依存図
+
+次の図は、証明から取り出した実際の依存関係である。
 実線は定理間の参照、点線は仮定への依存を表す。
 仮定の点線は、その仮定を最初に持ち込む定理にだけ引く。
-公理は使わない。
-すべての定理が `sorry` である。
+図に無い補助の補題は、たどって図の定理につないだ。
+ほかの辺をたどって届く辺は省いた。
+名前の頭の `root_adr` は省いた。
 
 ```mermaid
 flowchart TB
-  subgraph axioms["仮定（公理は無い）"]
+  subgraph axioms["仮定（公理は Lean の標準のものだけ）"]
     H1["H1 Forward"]
     H2["H2 NoNewIds"]
   end
   subgraph moves["番号とページのずらし"]
-    A1["i2_moveIds_ids (sorry)"]
-    A2["i2_moveIds_add (sorry)"]
-    A3["i2_moveIds_back (sorry)"]
-    A4["0892_i5_movePages_add (sorry)"]
-    A5["i2_sameFlows_iff (sorry)"]
+    N1["0893_i2_moveIds_ids"]
+    N2["0893_i2_moveIds_add"]
+    N3["0893_i2_moveIds_back"]
+    N4["0892_i5_movePages_add"]
+    N5["0893_i2_sameFlows_iff"]
   end
   subgraph same["区別できない状態"]
-    S1["sameState_refl / symm / trans (sorry)"]
-    S2["holdsNoId_of_sameState (sorry)"]
-    S3["movedBy_zero_iff (sorry)"]
+    N6["sameState_refl"]
+    N7["sameState_symm"]
+    N8["sameState_trans"]
+    N9["holdsNoId_of_sameState"]
+    N10["movedBy_zero_iff"]
+    N11["read_of_sameState"]
+    N12["heads_of_read"]
   end
   subgraph reads["ページを置く処理の読む値"]
-    M1["moved_of_sameState (sorry)"]
-    M2["moved_of_movedBy (sorry)"]
-    M3["moved_of_holdsNoId (sorry)"]
-    V1["view_of_moved (sorry)"]
-    V2["baseOf_of_moved (sorry)"]
-    P1["placePage_moved (sorry)"]
+    N13["moved_of_sameState"]
+    N14["moved_of_movedBy"]
+    N15["moved_of_holdsNoId"]
+    N16["baseOf_of_moved"]
+    N17["view_of_moved"]
+    N18["placePage_moved"]
+    N19["placePage_forward"]
   end
   subgraph costs["費用"]
-    C1["accountSpreadMismatch_moved (sorry)"]
-    C2["accountClosedPageCosts_moved (sorry)"]
+    N20["accountSpreadMismatch_moved"]
+    N21["accountClosedPageCosts_moved"]
   end
   subgraph search["一つの区間の探索"]
-    D1["dpRank_moved (sorry)"]
-    D2["dpKey_moved (sorry)"]
-    D3["runWith_moved (sorry)"]
-    D4["expand_moved (sorry)"]
-    D5["pruneLayer_moved (sorry)"]
-    D6["pickWinner_moved (sorry)"]
-    D7["solveLayers_moved (sorry)"]
-    D8["solveGridInterval_moved (sorry)"]
+    N22["dpRank_moved"]
+    N23["dpKey_moved"]
+    N24["read_stepped"]
+    N25["runWith_moved"]
+    N26["kept_moved"]
+    N27["expand_rel"]
+    N28["pruneLayer_rel"]
+    N29["pickWinner_rel"]
+    N30["solveLayers_rel"]
+    N31["expand_moved"]
+    N32["pruneLayer_moved"]
+    N33["pickWinner_moved"]
+    N34["solveLayers_moved"]
+    N35["solveGridInterval_moved"]
+    N36["kept_tracked"]
+    N37["solveGridInterval_tracked"]
   end
   subgraph results["結果を使う"]
-    R1["0892_i1_solveWith_sameState (sorry)"]
-    R2["0892_i5_moveSolved (sorry)"]
-    R3["0893_i1_solvedBefore (sorry)"]
-    R4["0893_i2 / i3 / i4 (sorry)"]
-    R5["solveFrom_sound (sorry)"]
-    R6["0893_i1_solveIntervals (sorry)"]
-    R7["0893_i1_solveIntervals_valid (sorry)"]
+    N38["moveSolved_tied"]
+    N39["0892_i5_moveSolved"]
+    N40["0893_i2_solvedBefore_flows"]
+    N41["0893_i3_solvedBefore_ids"]
+    N42["0893_i4_solvedBefore_pages"]
   end
-  A4 --> M2
-  S3 --> M1
-  M2 --> M3
-  A1 --> V1
-  V1 --> P1
-  V2 --> P1
-  H2 -.-> P1
-  C1 --> C2
-  P1 --> D3
-  C2 --> D3
-  H1 -.-> D3
-  D3 --> D4
-  D1 --> D5
-  D2 --> D5
-  D1 --> D6
-  D4 --> D7
-  D5 --> D7
-  D6 --> D7
-  D7 --> D8
-  M1 --> R1
-  D8 --> R1
-  M2 --> R2
-  D8 --> R2
-  S1 --> R2
-  M3 --> R3
-  A5 --> R3
-  D8 --> R3
-  S2 --> R3
-  S1 --> R3
-  R3 --> R5
-  R1 --> R6
-  R2 --> R6
-  R5 --> R6
-  S1 --> R6
-  R6 --> R7
+  subgraph rounds["周を重ねる（IntervalReuseRounds.lean）"]
+    N43["solvedBefore_validHead"]
+    N44["solveFrom_validHead"]
+    N45["solveStep_validHead"]
+    N46["solveIntervals_validHead"]
+    N47["solveWith_read"]
+    N48["solveIntervals_read"]
+    N49["rounds_validHead"]
+    N50["rounds_shortfalls"]
+  end
+  subgraph examples["例と反例（IntervalReuseExamples.lean）"]
+    N51["oneByOne_wellBehaved"]
+    N52["oneByOne_solves"]
+    N53["waits_wellBehaved"]
+    N54["not_solveWith_sameState"]
+    N55["not_solvedBefore"]
+    N56["not_solveFrom_sound"]
+    N57["not_solveIntervals"]
+    N58["not_solveIntervals_valid"]
+  end
+  subgraph refuted["設計の命題のうち偽のもの"]
+    N59["0892_i1_solveWith_sameState (sorry)"]
+    N60["0893_i1_solvedBefore (sorry)"]
+    N61["solveFrom_sound (sorry)"]
+    N62["0893_i1_solveIntervals (sorry)"]
+    N63["0893_i1_solveIntervals_valid (sorry)"]
+  end
+  H1 -.-> N19
+  H2 -.-> N18
+  N2 --> N3
+  N11 --> N13
+  N11 --> N14
+  N14 --> N15
+  N2 --> N17
+  N16 --> N17
+  N17 --> N18
+  N20 --> N21
+  N3 --> N23
+  N12 --> N24
+  N18 --> N25
+  N19 --> N25
+  N21 --> N25
+  N24 --> N25
+  N25 --> N26
+  N3 --> N27
+  N25 --> N27
+  N22 --> N28
+  N23 --> N28
+  N22 --> N29
+  N27 --> N30
+  N28 --> N30
+  N29 --> N30
+  N26 --> N31
+  N27 --> N31
+  N26 --> N32
+  N28 --> N32
+  N26 --> N33
+  N29 --> N33
+  N26 --> N34
+  N30 --> N34
+  N34 --> N35
+  N26 --> N36
+  N30 --> N37
+  N36 --> N37
+  N15 --> N38
+  N37 --> N38
+  N6 --> N39
+  N38 --> N39
+  N5 --> N40
+  N5 --> N41
+  N5 --> N42
+  N5 --> N43
+  N38 --> N43
+  N6 --> N44
+  N43 --> N44
+  N44 --> N45
+  N45 --> N46
+  N35 --> N47
+  N45 --> N48
+  N47 --> N48
+  N46 --> N49
+  N48 --> N50
+  N49 --> N50
+  N53 --> N54
+  N53 --> N55
+  N53 --> N56
+  N53 --> N57
+  N53 --> N58
   classDef sorry fill:#fdd,stroke:#c00
-  class A1,A2,A3,A4,A5,S1,S2,S3,M1,M2,M3,V1,V2,P1,C1,C2,D1,D2,D3,D4,D5,D6,D7,D8,R1,R2,R3,R4,R5,R6,R7 sorry
+  class N59,N60,N61,N62,N63 sorry
 ```
 
-`A2`、`A3` と `R4` は、ほかの定理から使わない。
-`A2` と `A3` は ADR のテスト設計（n を足して −n を足すと戻る）に、`R4` は ADR の I2、I3、I4 に当たる。
+偽だった命題を使う証明は無い。
+そのため、`sorry` はほかの定理に広がっていない。
 
 ## 仮定と採用理由
 
@@ -135,6 +219,10 @@ Lean の中の仮定は、`WellBehaved g` の二つだけである。
 | --- | --- | --- |
 | H1 `Forward` | `g` の返すページ（状態、閉じた段、本文の行数、空き行、最後に埋めたページ）は、始めのページより前にならない。始めより前のページから待つ禁則は、始めから待っていたものである。 | `sPage` は増えるだけで（`State.hs:292`、`440`、`523`）、閉じる段は今のページのものである（`State.hs:418`）。これが無いと、閉じた段の古いページ番号との大小が、二つの周で違いうる。 |
 | H2 `NoNewIds` | 流れにも状態にも番号が無いとき、`g` の返す値にも番号が無い。 | 番号が一つも無いと基準の番号を決められず、`g` が番号を作り出すと、ずらした結果と合わなくなる。実装の番号は、流れの番号か、それに定数を足したもの（`State.hs:510` の `i + 1`）だけである。 |
+
+この二つは満たせる仮定である。
+番号、ページの偶奇、送った図のページ、d を読む `oneByOne` が二つとも満たすことを、`oneByOne_wellBehaved` で示した。
+`oneByOne_solves` は、その探索が 3 ページを進み、番号とページをずらすと結果もずれることを示す。
 
 Haskell との対応は Lean の外の仮定で、次の名前で呼ぶ。
 証明はこれらを保証しない。
@@ -164,7 +252,12 @@ Haskell との対応は Lean の外の仮定で、次の名前で呼ぶ。
 - `solveWith`、`solveFrom`、`solveIntervals`、`shortfallsOf`: 区間の列を前から解く。
 - `Moved env k m st left st' left'`: `st'` と `left'` から読む値が、`st` と `left` から読む値を k と m だけずらしたものである。m は偶数で、m が 0 でなければ両方の始めが 1 より大きく、k が 0 でなければ先頭行の指定が無い。
 - `NodeMoved`: 探索の二つの状態が、`Moved` と、ずらした費用の欄で対応する。
-- `SolvedSame`、`Valid`、`IntervalSame`: 結果が探索から区別できないこと、残した区間の結果が解き直した結果と区別できないこと。
+- `SolvedSame`、`Valid`、`IntervalSame`: 結果が `samePlacing` で同じとみなされること、残した区間の結果が解き直した結果とそうみなされること。
+- `ReadSame`、`IntervalRead`: d が等しく、ページを置く処理が状態から読む部分が等しいこと。
+- `closedIn`: 最後に閉じた段が、その区間の中で閉じたか。`moveSolved` がこの値で場合を分ける。
+- `ValidHead`: `Valid` に、`closedIn` が解き直した結果と等しいことを足したもの。
+- `Tracked`: `NodeMoved` に、最後に閉じた段が、両方とも始めの状態のものか、両方とも区間の中で閉じたものかを足したもの。
+- `Rounds`: 空の列から始めて、周を何度か重ねて残った区間の列。
 
 ## 補題の役割
 
@@ -185,13 +278,76 @@ Haskell との対応は Lean の外の仮定で、次の名前で呼ぶ。
 | `runWith_moved`、`expand_moved` | d ごとの結果と候補の列が対応する | 候補の選別（H1 を使う） |
 | `pruneLayer_moved`、`pickWinner_moved`、`solveLayers_moved` | 統合、上限、選択、繰り返しが対応を保つ | 探索の全体 |
 | `solveGridInterval_moved` | `Moved` な入力の探索の結果は `NodeMoved` | 一つの区間の同変性 |
-| `root_adr0892_i1_solveWith_sameState` | 区別できない状態から解いた結果は区別できない | 区間をつなぐ |
 | `root_adr0892_i5_moveSolved` | `movedBy` が m を返すとき、`moveSolved` の結果は解き直した結果と区別できない | [ADR 0892](../../docs/adr/0892-search-page-breaks-once-per-page-and-in-parallel.md) の I5 |
-| `root_adr0893_i1_solvedBefore` | `solvedBefore` が返す結果は、解き直した結果と区別できない | I1（一つの区間） |
 | `root_adr0893_i2_solvedBefore_flows`、`_i3_…_ids`、`_i4_…_pages` | 使うのは条件を満たすときだけ | I2、I3、I4 |
-| `solveFrom_sound` | `solveFrom` の結果は解き直した結果と区別できない | 列の一歩 |
-| `root_adr0893_i1_solveIntervals` | 前の周と仮の状態を渡した列は、渡さない列と区別できず、短縮の表が等しい | I1（区間の列） |
-| `root_adr0893_i1_solveIntervals_valid` | 返した区間は次の周でも `Valid` | 周を重ねても I1 の前提が続く |
+| `heads_of_read`、`read_of_sameState`、`sameState_of_read` | 読む部分の等しさと、最後に閉じた段、`sameState` の関係 | `samePlacing` と `readPart` をつなぐ |
+| `read_stepped` | ページを置いた後も、読む部分は k と m だけずれる | 段を閉じなかったページの扱い（H1 を使う） |
+| `expand_rel`、`pruneLayer_rel`、`pickWinner_rel`、`solveLayers_rel` | ページを置いても保たれる関係なら、探索の全体で保たれる | `NodeMoved` と `Tracked` の両方に使う |
+| `solveGridInterval_tracked` | 探索の結果は `Tracked` | 最後に閉じた段を追う |
+| `moveSolved_tied` | 前の周か仮の状態の結果を `moveSolved` で移すと、解き直した結果と読む部分と `closedIn` が等しい。元が `SolvedSame` なら結果も `SolvedSame` | 一つの区間の結論の中心 |
+| `solvedBefore_validHead`、`solveFrom_validHead`、`solveStep_validHead` | 前の周から使った結果は `ValidHead` | I1（一つの区間） |
+| `solveIntervals_validHead` | 返した区間はすべて `ValidHead` | 次の周の前提 |
+| `solveIntervals_read` | 前の周と仮の状態を渡した列は、渡さない列と `IntervalRead` で、短縮の表が等しい | I1（区間の列） |
+| `rounds_shortfalls` | `Rounds` な列を渡しても、ページごとの d と短縮の表は渡さないときと等しい | 結論。前の周についての仮定が残らない |
+
+## 設計の命題のうち偽だったもの
+
+次の 5 個は、H1 と H2 だけでは偽である。
+反例は `IntervalReuseExamples.lean` にあり、`#eval` で動く。
+反例のページの置き方 `waits` は H1 と H2 を満たす（`waits_wellBehaved`）。
+5 個の命題は設計のまま `by sorry` で残した。
+
+| 命題 | 否定の定理 | 原因 |
+| --- | --- | --- |
+| `root_adr0892_i1_solveWith_sameState` | `not_solveWith_sameState` | A |
+| `root_adr0893_i1_solveIntervals` | `not_solveIntervals` | A（B でも偽になる） |
+| `root_adr0893_i1_solvedBefore` | `not_solvedBefore` | B |
+| `solveFrom_sound` | `not_solveFrom_sound` | B |
+| `root_adr0893_i1_solveIntervals_valid` | `not_solveIntervals_valid` | B |
+
+### 原因 A: 区間の終わりに禁則が待つ
+
+`samePlacing` は、禁則が待たず、両方の最後に閉じた段が前のページにあれば、その段が違っても同じとみなす。
+そこから、段を閉じず、禁則を待たせたまま区間を終えるページの置き方があると、終わりの状態では段まで比べるので、同じとみなされない。
+d と、ページを置く処理が読む部分は等しいままである。
+
+Haskell では起きない。
+`stepOnePageGrid` は、区間を終えるときに `sNoBreak` を必ず空にする（`Paginate.hs:1916-1919` と `1920-1928`）。
+モデルの `Placer` は任意の関数で、H1 と H2 はこのことを言わない。
+仮に起きても、結果は「同じとみなさない」側に倒れ、d は変わらない。
+
+### 原因 B: `Valid` が緩い
+
+`moveSolved` は、最後に閉じた段が区間の中で閉じたかどうかで、段の選び方を変える。
+`Valid` は、この点で解き直した結果と食い違う区間も許す。
+反例の区間は、最後に閉じた段が状態より後ろのページにある始めの状態と、この食い違いを組み合わせたものである。
+
+Haskell では起きない。
+閉じる段のページは、そのときの `sPage` であり（`State.hs:292`、`418`、`437`、`522`）、探索の中で `sPage` は増えるだけである。
+また、`solveIntervals` が返す区間には、この食い違いが無い（`solveIntervals_validHead`）。
+
+### 直し方の案
+
+- 案 1: 結論を `SolvedSame` から `ReadSame` に、`Valid` を `ValidHead` に変える。仮定は増えない。`IntervalReuseRounds.lean` に証明がある。
+- 案 2: 仮定 H3「区間を終えるとき、禁則は待たない」を足し、`Valid` を `ValidHead` に変える。結論は `SolvedSame` のままにできる。
+
+どちらも、結論を弱めるか仮定を足すことに当たるので、この文書では決めない。
+
+## 設計からの変更
+
+- 設計の 35 個の命題と、`IntervalReuseModel.lean` の定義は変えていない。
+- 偽だった 5 個は証明せず、反例を足した。
+- 設計に無かった `IntervalReuseRounds.lean` を足した。H1 と H2 のほかに仮定を足さずに示せる形で、I1 を述べ直したものである。
+- `expand`、`pruneLayer`、`pickWinner`、`solveLayers` の補題は、`NodeMoved` に限らず、ページを置いても保たれる関係について示した。最後に閉じた段を追うのに、同じ証明を使うためである。
+- `NodeMoved` の最後の条件（最後に閉じた段）は、`Moved` から導ける（`heads_of_read`）。定義は設計のまま残した。
+
+## 証明が前提に置いたこと
+
+- Lean の公理: `propext`、`Classical.choice`、`Quot.sound` だけである。自分で足した公理、`native_decide`、`partial` は無い。
+- 残る `sorry`: 5 個。偽だった命題だけで、ほかの定理は使わない。
+- 仮定: H1 `Forward` と H2 `NoNewIds`。
+- 手で写した定義は、「Lean の定義と Haskell の関数の対応」の表のすべてである。関数の `file:line` と、省いたものも表にある。`readPart`、`baseOf`、`view` は写しではなく、監査で読んだ範囲を定義にしたものである。
+- Haskell との対応: K1 から K8。内容は「仮定と採用理由」の節の表にある。証明はこれらを確かめない。
 
 ## Lean の定義と Haskell の関数の対応
 
@@ -231,7 +387,7 @@ Haskell との対応は Lean の外の仮定で、次の名前で呼ぶ。
 
 | Haskell の欄（`State.hs` の行） | 持つ値 | Lean の欄 | 探索が読むか | `holdsNoId` |
 | --- | --- | --- | --- | --- |
-| `sPage`（104） | ページ | `page` | 読む | — |
+| `sPage`（104） | ページ | `page` | 読む | 見ない |
 | `sColumn`、`sUsed`、`sNoteLines`、`sNotes`、`sPendingNotes`、`sBreaks`、`sSet`、`sOuter`、`sReserved`、`sNeed`、`sSpaces`、`sAdjust`、`sBlank`、`sBeforeSwitch`、`sSeen`、`sLastDeferred`、`sHeadingOnly`、`sSetAdjust`、`sCapacity`、`sNextCapacity` | 番号もページも無い（脚注の `NoteId` は `SrcSpan` と順番、`sBreaks` は節の番号） | `plainKey` | 読む | 要らない |
 | `sLabels`（110）、`sMarks`（111） | 番号もページも無い | `plainRest` | 読む（書き足すだけ） | 要らない |
 | `sSlots`（108）、`sDeferred`（114）、`sBox`（161）、`sBoxes`（163） | 番号 | `heldKey` | 読む | 空を求める |
@@ -247,12 +403,17 @@ Haskell との対応は Lean の外の仮定で、次の名前で呼ぶ。
 
 ## 保証の範囲
 
-証明が終わると、次のことが Lean で保証される。
-`view` だけを読み、H1 と H2 を満たすどのページの置き方でも、`solvedBefore` の結果は解き直した結果と区別できず、区間の列の短縮の表は前の周を渡さないときと等しい。
+次のことが Lean で保証される。
+`view` だけを読み、H1 と H2 を満たすどのページの置き方でも、ページごとの d と短縮の表は、前の周を渡さないときと等しい。
+各区間の終わりの状態は、ページを置く処理が読む部分で等しい。
 この性質は、周を何度重ねても続く。
+前の周は、同じモデルで解いた周であり、`Env` とページの置き方は周をまたいで同じとする。
+`rounds_shortfalls` は、前の周を使った探索が `fuel` 以内に結果を返した場合について述べる。
+このとき、前の周を使わない探索も結果を返すことは示した。
 
 次のことは保証されない。
 
+- 終わりの状態が `samePlacing` で同じとみなされること。H1 と H2 だけでは偽である。
 - Haskell の実装が `view` だけを読むこと（K1）。ここに誤りがあると、証明は実装について何も言わない。
 - 書き写した定義が実装と同じ値を返すこと（K4）。
 - 選んだ短縮から作るページ列が正しいこと、先頭から一致した区間の扱い（root [ADR 0822](../../docs/adr/0822-reuse-grid-pagination-between-s2-rounds.md)）、並列に解いたときの結果（root [ADR 0892](../../docs/adr/0892-search-page-breaks-once-per-page-and-in-parallel.md) の I2）。
