@@ -36,8 +36,8 @@ perl -MCompress::Zlib -0777 -ne '
   while (/stream\r?\n/g) {
     my ($data) = inflateInit()->inflate(my $rest = substr($_, pos));
     if (defined $data && length $data > 128 && substr($data, 12, 8) eq "prtrCMYK") { print $data; last }
-  }' "$ROOT/samples/surface-study/body-rip/surface-rip.pdf" >"$BOOK/x.icc"
-[ -s "$BOOK/x.icc" ] || { echo "force-print: no CMYK profile in surface-rip.pdf" >&2; exit 1; }
+  }' "$ROOT/samples/monet-catalog/rip/finish-proof/proof.pdf" >"$BOOK/x.icc"
+[ -s "$BOOK/x.icc" ] || { echo "force-print: no CMYK profile in proof.pdf" >&2; exit 1; }
 # the offset of the table head, from its record in the table directory of the
 # font (16 bytes each after 12: the tag, the checksum, the offset, the
 # length); unitsPerEm is the two bytes at 18 of the table
