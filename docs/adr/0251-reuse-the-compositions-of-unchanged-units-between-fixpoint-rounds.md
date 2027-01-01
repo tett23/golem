@@ -1,6 +1,6 @@
 # ADR 0251: ページ番号の不動点の二周め以降で、変わらない単位の組版を使い回す
 
-Status: superseded [{"by":["docs/adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md"],"part":"`Unit` の `Eq`、リストの印の幅の条件、公開した関数、本の形で確かめていない境界"},{"part":"テスト設計 の layoutPdfWith と I1 のテスト","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
+Status: superseded [{"by":["docs/adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md"],"part":"`Unit` の `Eq`、リストの印の幅の条件、公開した関数、本の形で確かめていない境界"},{"part":"テスト設計 の layoutPdfWith と I1 のテスト","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"},{"part":"不変条件 の I2 と、実装すること の refersToPage の条件","by":["docs/adr/0894-take-code-page-references-and-figures-from-the-round-before.md"],"kind":"replace"}]
 
 ## 文脈
 
