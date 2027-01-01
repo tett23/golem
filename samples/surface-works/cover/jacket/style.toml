@@ -16,6 +16,13 @@ line-pitch = "21H"
 alignment = "free"
 position = { top = "0mm", left = "0mm" }
 
+# 表1 の丸い窓。下の表紙の紋の中心に合わせ、切る線を Die Cut の版に出す。
+[page.die]
+windows = ["moon"]
+
+[paths.moon]
+path = "M 402 115 C 402 131.569 388.569 145 372 145 C 355.431 145 342 131.569 342 115 C 342 98.431 355.431 85 372 85 C 388.569 85 402 98.431 402 115 Z"
+
 [fonts.body]
 ja = "fonts/NotoSerifJP-Regular.otf"
 ja-license = "fonts/LICENSE-NotoSerifJP.txt"
@@ -50,6 +57,11 @@ name = "Spot Varnish"
 role = "varnish"
 material = "グロス"
 cmyk = [0, 0, 9830, 0]
+
+[[plate]]
+name = "Die Cut"
+role = "cut"
+cmyk = [0, 65535, 0, 0]
 
 [color.swatches]
 paper = { cmyk = [0, 0, 0, 0] }

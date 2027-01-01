@@ -1,8 +1,8 @@
 # 「蝕と瞳」の黒い紙。白インキだけで刷り、中央に丸い窓を開ける。
 
 [page]
-size = { width = "176mm", height = "250mm" }
-binding = "left"
+size = { panels = ["176mm"], height = "250mm" }
+layout = "single"
 writing-mode = "horizontal"
 bleed = "3mm"
 
@@ -12,7 +12,15 @@ characters = 32
 lines = 30
 line-pitch = "21H"
 alignment = "free"
-position = { top = "36mm", gutter = "24mm" }
+position = { top = "36mm", left = "24mm" }
+
+# 丸い窓。中心は左右の真ん中にあるので、表と裏で同じ位置になる。
+# 切る線は、表のページの Die Cut の版に出る。
+[page.die]
+windows = ["moon"]
+
+[paths.moon]
+path = "M 118 112 C 118 128.569 104.569 142 88 142 C 71.431 142 58 128.569 58 112 C 58 95.431 71.431 82 88 82 C 104.569 82 118 95.431 118 112 Z"
 
 [fonts.body]
 ja = "fonts/NotoSerifJP-Regular.otf"
@@ -27,6 +35,11 @@ intent = "icc/JapanColor2011Coated.icc"
 name = "White"
 role = "white"
 cmyk = [0, 0, 0, 6553]
+
+[[plate]]
+name = "Die Cut"
+role = "cut"
+cmyk = [0, 65535, 0, 0]
 
 [color.swatches]
 white = { plates = { "White" = 65535 }, overprint-stroke = true, overprint-fill = true }
