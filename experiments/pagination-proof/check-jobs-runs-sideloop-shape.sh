@@ -17,7 +17,8 @@ while IFS= read -r line; do
 done <<'EOF2'
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
       then case causalFreeFlow inp geom fe units widths jobs built of
-  pure (units, widths, map fst jobs, composed)
+  (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits cacheDir globalKey fe images prev)
+  pure (units, widths, map fst jobs, composed, takenOver)
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
   Just ex
     | null ferrs ->

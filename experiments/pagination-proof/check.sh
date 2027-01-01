@@ -1294,6 +1294,25 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsFlow.olean" "$jobsRunsFlow"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsFlowBoundary.lean"
 echo "root ADR 0352 I5: the first ids the loop over the figures reads are those of the flow numberComposedFlow numbers"
 
+# nuFlow is a sequence (root ADR 0882) and the models read and extend a
+# list: |<>, Seq.viewr and toList give the list of the models.
+flowSequence=$root/experiments/pagination-proof/FlowSequence.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$flowSequence"; then
+  echo "unproved or unchecked Lean declaration in $flowSequence" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-flow-sequence-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/FlowSequence.olean" "$flowSequence"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/FlowSequenceBoundary.lean" > "$tmp/flow-sequence-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/flow-sequence-axioms"; then
+  echo "a theorem of $flowSequence depends on other axioms" >&2
+  exit 1
+fi
+[ "$(grep -c -E 'depends on axioms|does not depend on any axioms' "$tmp/flow-sequence-axioms")" -eq 4 ]
+echo "root ADR 0352 I5: the flows numberComposedFlow collects in a sequence are, as a list, those of the models"
+
 # Every table the loop over the figures reaches has the keys of the first
 # one, so typed is needed only of the first table, and the units classified
 # at the table the loop holds are those classified at the first table.
