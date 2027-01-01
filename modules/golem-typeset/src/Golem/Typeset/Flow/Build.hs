@@ -2668,7 +2668,8 @@ causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Not
               (rows, _) = numberedLines fe firstId unit tailComposed (tailIndents !!)
               retry limit = parts limit keep isStart start committed breaks indents current at
               movePart = parts Nothing keep isStart start committed breaks indents current (movePhysicalCursor cfg (Just region) at)
-              minimumFront = if isStart then max (if lastWanted > 0 then 2 else 1) (kFirst keep) else 1
+              -- the initial rows of a drop cap are not split for the lines after them (root ADR 0476 I1)
+              minimumFront = if isStart then maximum [if lastWanted > 0 then 2 else 1, kFirst keep, maybe 0 fst (cDropInset source)] else 1
           result <- trialParagraphPartLimit cfg (Just region) prefixLimit keep isStart at rows
           case result of
             PhysicalMoved moved relaxed -> parts Nothing relaxed isStart start committed breaks indents current moved

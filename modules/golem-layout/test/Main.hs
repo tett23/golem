@@ -39,6 +39,7 @@ import FeaturesSpec (featuresTests)
 import FillSpec (fillTests)
 import Fixtures (compose, fs, look0, markFormatOf, sp, sp0, wrappedLineWidth)
 import FreeGeometrySpec (freeGeometryTests)
+import FreeInitialRowsSpec (freeInitialRowsTests)
 import Golem.Doc.IR hiding (Upright)
 import Golem.Layout.Aki (AkiSet, akiPositions, builtinAkiSets, defaultAkiSet, withAkiRule)
 import Golem.Layout.Aki qualified as Aki
@@ -479,6 +480,7 @@ tests =
       intervalTests,
       putLinesTests,
       initialRowsTests,
+      freeInitialRowsTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

@@ -246,23 +246,31 @@ additionalPrefixTests =
   ]
 
 {- | A paragraph of one row more than its initial rows in a column of the
-initial rows alone, in the grid: the last row goes on alone, where sending both on
-would not end. The stanza and the paragraph beside a figure do not take
-the initial rows into their keep.
+initial rows alone: the last row goes on alone, where sending both on would
+not end in the grid and the initial rows were cut in free alignment. The
+verse line and the paragraph beside a figure do not take the initial rows
+into their keep. In free alignment a column with a figure is not empty, and
+a paragraph it does not hold as its keep asks goes on, drop cap or not.
 -}
 lastRowAloneTests :: [TestTree]
 lastRowAloneTests =
-  [ localOption hangTimeout $ testCase ("root ADR 0476 I1, I2: the row after the initial rows goes on alone, " <> label <> ", " <> T.unpack writing) $ do
+  [ localOption hangTimeout $ testCase ("root ADR 0476 I1, I2: the row after the initial rows goes on alone, " <> label <> ", " <> T.unpack writing <> ", " <> T.unpack placement) $ do
       imageFiles <- if withFigure then tinyImage else pure []
-      let base = replaceIn "line-pitch = \"15pt\"" "line-pitch = \"10pt\"" $ replaceIn "lines = 30" "lines = 3" (dropStyle keys)
-          style = (if withFigure then (\st -> figStyle st <> "wrap-gap = \"0pt\"\n") else id) $ replaceIn "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") base
-          source = (if withFigure then "@nonumber\n@figure images/tiny.jpg alt=\"t\" wrap=start width=1zw\n\n" else "") <> "@style title\n" <> T.replicate 30 "あ" <> "\n"
+      let base = replaceIn "line-pitch = \"15pt\"" "line-pitch = \"10pt\"" $ replaceIn "lines = 30" ("lines = " <> T.pack (show (capacity :: Int))) (dropStyle keys)
+          placed = if placement == "free" then replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" base else base
+          style = (if withFigure then (\st -> figStyle st <> "wrap-gap = \"0pt\"\n") else id) $ replaceIn "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") placed
+          source = (if withFigure then "@nonumber\n@figure images/tiny.jpg alt=\"t\" wrap=start width=1zw\n\n" else "") <> "@style title\nああ" <> note <> T.replicate 28 "あ" <> "\n" <> (if T.null note then "" else "\n@note k\n:::\n注。\n:::\n")
       (_, pl) <- layoutOk style source imageFiles
-      [(poNumber page, length [() | (_, SLine _) <- poSlots page]) | page <- plPages pl] @?= [(1, 3), (2, 1)]
+      [(poNumber page, length [() | (_, SLine _) <- poSlots page]) | page <- plPages pl] @?= if withFigure && placement == "free" then [(1, 0), (2, 3), (3, 1)] else [(1, 3), (2, 1)]
   | writing <- ["horizontal", "vertical"],
-    (label, keys, withFigure) <-
-      [ ("line-breaks = keep", "drop-lines = 3\nline-breaks = \"keep\"\n", False),
-        ("beside a figure", "drop-lines = 3\n", True)
+    placement <- ["grid", "free"],
+    (label, keys, withFigure, note, capacity) <-
+      [ ("line-breaks = keep", "drop-lines = 3\nline-breaks = \"keep\"\n", False, "", 3),
+        ("line-breaks = keep with a note", "drop-lines = 3\nline-breaks = \"keep\"\n", False, "[note k]", 5),
+        ("beside a figure", "drop-lines = 3\n", True, "", 3),
+        ("beside a figure with a note", "drop-lines = 3\n", True, "[note k]", 5),
+        ("line-breaks = keep beside a figure", "drop-lines = 3\nline-breaks = \"keep\"\n", True, "", 3),
+        ("line-breaks = keep beside a figure with a note", "drop-lines = 3\nline-breaks = \"keep\"\n", True, "[note k]", 5)
       ]
   ]
 
