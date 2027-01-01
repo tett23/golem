@@ -2062,10 +2062,10 @@ ruledInfoOf u = case uKind u of
 
 {- | Composes the units of the body with the pages assumed, and numbers
 their lines. With the round before (docs/adr ADR 0251), a unit equal to the
-unit at its place in that round and with no reference to a page is not
-composed again: its composition is that of the round before, which the
-same unit gives again, since only the references to pages and the units
-made from the pages of the index read the pages assumed.
+unit at its place in that round, every page it refers to assumed as in that
+round, is not composed again: its composition is that of the round before,
+which the same unit gives again, since only the references to pages and the
+units made from the pages of the index read the pages assumed.
 
 The lines are numbered in the stage of the flow, and so are the lines set
 beside wrapped figures on a page of free alignment, which is laid out while
@@ -2121,7 +2121,8 @@ composeUnits cacheDir globalKey fe images prev = do
       unchanged = case prev of
         Just p
           | length (bUnits p) == length units && bWidths p == widths ->
-              Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', not (refersToPage u), Map.lookup i (asCuts assumed) == Map.lookup i (asCuts (feAssumed (bFlowEnv p)))]
+              let before = feAssumed (bFlowEnv p)
+               in Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', samePageRefs (piBook inp) before assumed u, Map.lookup i (asCuts assumed) == Map.lookup i (asCuts before)]
         _ -> Set.empty
       docGroups = Map.toList (Map.fromListWith (<>) [(uDocumentIndex u, [(i, u)]) | (i, u) <- units])
       docKeyFor docUnits =
@@ -2831,14 +2832,17 @@ settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> A
 settledUnits inp geom fonts built assumed actual =
   asCuts actual == asCuts assumed
     && asMasters actual == asMasters assumed
-    && all (all (\l -> pageIn actual l == pageIn assumed l) . unitPageRefs . snd) (bUnits built)
+    && all (samePageRefs (piBook inp) assumed actual . snd) (bUnits built)
     && (asMarks actual == asMarks assumed || flowUnits (flowEnv inp geom fonts actual) == (bUnits built, bWidths built))
-  where
-    -- as the composition reads it ('lookEnv'): of a note, the page of its mark
-    pageIn = labelPageOf (piBook inp)
 
-{- | Whether a unit refers to a page (docs/adr ADR 0251). Its composition
-reads the pages assumed, so it is composed in every round.
+{- | Whether every page a unit refers to is the same in two assumptions, as
+the composition reads it ('lookEnv'): of a note, the page of its mark.
+-}
+samePageRefs :: Book -> Assumed -> Assumed -> Unit -> Bool
+samePageRefs book before after = all (\l -> labelPageOf book before l == labelPageOf book after l) . unitPageRefs
+
+{- | Whether a unit refers to a page (docs/adr ADR 0251): its composition
+reads the pages assumed, so it is not kept between builds.
 -}
 refersToPage :: Unit -> Bool
 refersToPage = not . null . unitPageRefs
