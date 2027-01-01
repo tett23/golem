@@ -1,0 +1,96 @@
+# manual 0 peak rss MB 2829
+# manual 1 peak rss MB 2831
+# manual 3 peak rss MB 3067
+# manual 7 peak rss MB 3941
+# manual 15 peak rss MB 3605
+# manual 31 peak rss MB 3364
+manual     outputs 96, different 0
+edit          base       0      1      3      7     15     31   changed pages
+none         153.5   154.9  148.1  149.2  148.3  147.9  159.8   582 / 582 cpu 25.1 real 19.2
+same         137.4   133.8  123.6   84.4   58.1   41.5   23.7   0 / 582 cpu 3.2 real 3.9
+char         137.7   138.6  128.5   86.4   62.3   49.4   34.8   3 / 582 cpu 4.9 real 6.4
+same-char    137.6   136.2  128.6   83.6   57.4   44.3   29.8   1 / 582 cpu 3.9 real 3.6
+para-add     137.8   135.9  127.8   84.5   63.4   50.5   35.7   46 / 582 cpu 5.0 real 5.5
+para-del     137.9   136.9  128.5   83.5   62.3   49.7   35.1   7 / 582 cpu 5.0 real 4.4
+heading      138.4   133.5  127.0   84.3   63.3   50.7   36.5   61 / 582 cpu 5.4 real 5.8
+char-early   140.5   136.4  127.0   87.4   61.7   48.5   32.4   5 / 582 cpu 4.6 real 5.0
+char-late    137.7   136.3  129.3   88.5   63.3   50.2   36.1   4 / 582 cpu 5.3 real 6.6
+style        137.8   136.3  131.0  105.1  104.7   96.0  103.6   5 / 582 cpu 17.4 real 10.9
+lines        136.4   135.1  127.1  115.0  114.0  113.6  116.6   605 / 606 cpu 19.6 real 13.9
+char-after   136.9   136.0  127.5   86.4   62.7   49.7   35.3   3 / 606 cpu 5.4 real 8.2
+figure       139.3   134.6  126.9   83.3   59.9   46.8   30.6   10 / 606 cpu 4.5 real 5.8
+para-early   138.0   135.7  127.5   86.2   63.7   63.0   43.3   606 / 606 cpu 7.3 real 9.3
+back-lines   138.0   133.6  127.9  112.7  114.4  109.8  117.2   581 / 582 cpu 22.6 real 15.8
+char-last    138.9   136.1  129.1   86.1   62.7   50.3   36.0   4 / 582 cpu 6.1 real 6.1
+# kanikosen 0 peak rss MB 1258
+# kanikosen 1 peak rss MB 1289
+# kanikosen 3 peak rss MB 1248
+# kanikosen 7 peak rss MB 1321
+# kanikosen 15 peak rss MB 1283
+# kanikosen 31 peak rss MB 1512
+kanikosen  outputs 96, different 0
+edit          base       0      1      3      7     15     31   changed pages
+none          25.1    24.5   24.5   24.4   24.5   24.5   25.3   126 / 126 cpu 4.8 real 4.2
+same          25.0    24.1   23.5   13.1    8.6    7.0    4.2   0 / 126 cpu 0.7 real 0.8
+char          26.2    25.5   25.5   16.5   14.2   12.8   10.8   1 / 126 cpu 1.8 real 1.0
+same-char     26.1    25.5   25.7   14.7   10.4    8.8    8.0   1 / 126 cpu 1.3 real 0.9
+para-add      26.1    25.6   26.0   17.1   14.9   14.7   13.5   80 / 127 cpu 2.3 real 1.6
+para-del      26.0    25.4   25.4   18.2   16.6   15.4   15.2   126 / 126 cpu 2.7 real 1.9
+heading       26.0    25.1   25.5   17.0   14.6   13.4   13.2   73 / 127 cpu 2.3 real 1.4
+char-early    26.1    25.4   25.8   18.8   19.0   17.2   18.1   1 / 127 cpu 3.3 real 2.5
+char-late     26.1    25.3   25.8   15.2   10.4    8.9    5.7   1 / 127 cpu 0.8 real 0.9
+style         26.1    25.5   24.6   14.2    9.7    8.8    4.8   0 / 127 cpu 0.6 real 1.2
+lines         26.2    25.2   24.6   18.1   18.8   17.5   18.8   135 / 135 cpu 3.4 real 1.8
+char-after    26.4    25.5   25.9   17.5   16.7   15.0   14.9   1 / 135 cpu 2.7 real 1.2
+figure        26.3    25.6   25.4   14.7   10.4    8.8    5.4   0 / 135 cpu 0.7 real 0.9
+para-early    26.2    25.5   25.9   18.4   18.5   17.9   18.1   135 / 136 cpu 3.1 real 1.8
+back-lines    26.1    25.0   25.1   18.2   18.2   17.7   18.9   127 / 127 cpu 3.2 real 1.7
+char-last     26.4    25.5   25.8   15.9   12.0   10.3    7.4   1 / 127 cpu 1.0 real 1.8
+# logic 0 peak rss MB 1315
+# logic 1 peak rss MB 1265
+# logic 3 peak rss MB 1278
+# logic 7 peak rss MB 1310
+# logic 15 peak rss MB 1374
+# logic 31 peak rss MB 1453
+logic      outputs 96, different 0
+edit          base       0      1      3      7     15     31   changed pages
+none          32.2    31.2   31.3   31.3   31.2   30.9   33.3   112 / 112 cpu 5.5 real 4.3
+same          31.9    30.8   28.4   20.9   14.6   12.2    9.1   0 / 112 cpu 1.2 real 1.5
+char          33.2    32.0   29.7   22.9   17.5   15.5   12.4   1 / 112 cpu 1.6 real 1.7
+same-char     33.2    32.1   29.3   22.3   16.0   14.0   12.2   1 / 112 cpu 1.5 real 1.6
+para-add      33.3    31.9   29.8   23.5   20.3   19.0   17.8   60 / 114 cpu 2.6 real 2.7
+para-del      33.2    31.9   29.8   23.2   20.3   19.0   17.9   58 / 112 cpu 2.6 real 2.1
+heading       33.0    32.0   30.0   22.7   19.3   17.9   16.7   60 / 114 cpu 2.5 real 2.3
+char-early    32.9    32.3   29.9   22.9   17.6   15.7   13.2   1 / 114 cpu 1.7 real 1.9
+char-late     33.0    31.7   29.3   22.4   16.1   13.8   11.1   1 / 114 cpu 1.3 real 1.9
+style         33.0    32.2   30.3   26.2   26.1   25.7   25.6   36 / 114 cpu 4.0 real 2.4
+lines         33.0    32.2   29.6   26.4   26.2   25.6   26.2   69 / 114 cpu 4.3 real 3.0
+char-after    33.3    32.3   29.7   22.6   17.5   15.0   12.5   1 / 114 cpu 1.6 real 2.7
+figure        33.2    32.1   30.0   22.4   16.0   14.0   11.3   0 / 114 cpu 1.3 real 1.5
+para-early    33.2    32.2   30.0   23.4   18.1   16.2   13.3   14 / 114 cpu 1.7 real 2.3
+back-lines    33.0    32.4   29.8   26.3   26.7   25.2   25.5   71 / 114 cpu 4.0 real 3.2
+char-last     33.0    32.3   30.0   22.4   16.1   13.9   11.1   1 / 114 cpu 1.3 real 1.9
+# slides 0 peak rss MB 942
+# slides 1 peak rss MB 935
+# slides 3 peak rss MB 979
+# slides 7 peak rss MB 1007
+# slides 15 peak rss MB 1007
+# slides 31 peak rss MB 1124
+slides     outputs 96, different 0
+edit          base       0      1      3      7     15     31   changed pages
+none           7.8     7.3    7.4    7.2    7.2    7.4    7.5   33 / 33 cpu 1.2 real 1.4
+same           7.8     7.1    7.2    4.7    4.4    3.6    2.2   0 / 33 cpu 0.3 real 0.8
+char           9.2     8.5    8.4    6.4    6.3    5.5    4.7   1 / 33 cpu 0.6 real 0.8
+same-char      9.3     8.6    8.5    6.1    5.8    5.0    4.2   1 / 33 cpu 0.5 real 0.5
+para-add       9.2     8.4    8.4    6.6    6.4    5.8    4.8   21 / 33 cpu 0.6 real 1.1
+para-del       9.3     8.4    8.5    6.7    6.6    6.0    4.9   21 / 33 cpu 0.7 real 0.6
+heading        9.2     8.4    8.5    6.8    6.8    6.2    5.3   31 / 34 cpu 0.7 real 0.6
+char-early     9.3     8.6    8.4    6.4    6.4    5.6    5.0   1 / 34 cpu 0.7 real 0.6
+char-late      9.2     8.5    8.5    6.4    6.3    5.5    4.7   1 / 34 cpu 0.6 real 0.6
+style          9.2     8.4    8.4    6.3    6.4    5.5    4.8   2 / 34 cpu 0.7 real 0.8
+lines          9.2     8.5    8.5    6.3    6.4    5.7    5.0   27 / 34 cpu 0.7 real 0.7
+char-after     9.4     8.6    8.7    6.3    6.3    5.5    4.6   1 / 34 cpu 0.6 real 0.9
+figure         9.3     8.6    8.5    6.2    6.0    5.0    3.8   0 / 34 cpu 0.4 real 0.6
+para-early     9.2     8.5    8.5    6.7    6.7    6.0    5.4   33 / 34 cpu 0.8 real 0.8
+back-lines     9.3     8.6    8.4    6.3    6.3    5.7    4.8   27 / 34 cpu 0.7 real 1.2
+char-last      9.2     8.5    8.5    6.3    6.3    5.4    4.7   1 / 34 cpu 0.6 real 0.7

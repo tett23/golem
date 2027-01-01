@@ -1,0 +1,13 @@
+first ok true G 161.139167807 changed 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30
+first same
+error ok false
+","rss":3168387072,"sheets":[26],"sheetsKept":[25]} G 3.205308238
+","rss":3168387072,"sheets":[26],"sheetsKept":[25]} changed {"G":3.205308238,"cpu":0.510371,"footprint":3068840840,"ok":false,"real":1.21979
+","rss":3168387072,"sheets":[26],"sheetsKept":[25]}
+png ok true G 102.025936149 changed 40
+png same
+svg ok true G 100.617012633 changed 3
+svg same
+back ok true G 99.640166196 changed 3,40
+back same
+/private/tmp/claude-clones/ps-logs/bin1231/books/resident/tools/images.sh: line 33: 86327 Terminated: 15          XDG_CACHE_HOME=$out/xdg GOLEM_RESIDENT=31 "$bin" resident < "$out/in" > "$out/from" 2> "$out/err"
