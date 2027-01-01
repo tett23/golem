@@ -99,7 +99,9 @@ styleSchema =
           ("bleed", dim),
           -- root ADR 0797
           ("folds", NArray (NEither [enum ["panels"], dim, NTable [("x", dim), ("y", dim), ("pages", enum foldPagesValues)]])),
-          ("fold-marks", NEither [enum foldLineValues, NTable [("line", enum foldLineValues), ("length", dim), ("weight", dim)]])
+          ("fold-marks", NEither [enum foldLineValues, NTable [("line", enum foldLineValues), ("length", dim), ("weight", dim)]]),
+          -- root ADR 0843
+          ("die", NTable [("corner-radius", dim), ("corners", enum ["fore-edge", "all"]), ("outline", str), ("windows", NArray str)])
         ]
     gridNode =
       NTable

@@ -7,6 +7,7 @@ module Golem.Cli.Cover.Config
     CoverPlan (..),
     productionFile,
     parseCoverPlan,
+    pdfRect,
     planJson,
     paperJson,
     spineJson,
@@ -19,14 +20,17 @@ import Data.Aeson.Key (Key)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser, parseEither)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap, first)
 import Data.ByteString (ByteString)
 import Data.List (mapAccumL)
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Unit (..), toSp)
+import Golem.Pdf.Rect (Rect (..))
+import Golem.Project.Die (Die, faultMessage, mapPath, resolveDie)
 import Golem.Project.Paper
+import Golem.Project.PathData (Path, readStylePath)
 import Golem.Project.Production (Binding (..), Instructions (..), Method (..), trimMm)
 import System.FilePath.Posix qualified as Posix
 import System.FilePath.Windows qualified as Windows
@@ -51,7 +55,9 @@ data CoverPlan = CoverPlan
     -- | the instructions of the body of a cover whose spine is read from them
     planProduction :: !(Maybe Instructions),
     planArt :: !(Maybe FilePath),
-    planFinish :: !Text
+    planFinish :: !Text,
+    -- | what the sheet is cut to (root ADR 0843)
+    planDie :: !(Maybe Die)
   }
   deriving stock (Eq, Show)
 
@@ -75,7 +81,7 @@ decoded bytes parser = first T.pack (eitherDecodeStrict' bytes >>= parseEither (
 
 parseConfig :: Maybe Instructions -> Object -> Parser CoverPlan
 parseConfig production fields = do
-  knownKeys ["kind", "binding", "widthMm", "heightMm", "bodyPaper", "outputPaper", "spine", "frontFlapMm", "backFlapMm", "bleedMm", "media", "trim", "artwork", "finish"] fields
+  knownKeys ["kind", "binding", "widthMm", "heightMm", "bodyPaper", "outputPaper", "spine", "frontFlapMm", "backFlapMm", "bleedMm", "media", "trim", "artwork", "finish", "die"] fields
   kind <- choice fields "kind" ["cover", "jacket"]
   binding <- choice fields "binding" ["left", "right"]
   width <- positiveNumber fields "widthMm"
@@ -103,13 +109,43 @@ parseConfig production fields = do
       media = fromMaybe (MmRect 0 0 (leftMm bleedBox + widthMm bleedBox) (topMm bleedBox + heightMm bleedBox)) statedMedia
   require (widthMm trim == trimWidth && heightMm trim == height) "trim の幅はパネル幅の合計、高さは仕上がりの高さに合わせてください"
   require (fits media bleedBox && widthMm media <= maxMeasure && heightMm media <= maxMeasure) "media に trim と塗り足しが収まる寸法を指定してください"
+  die <- fields .:? "die" >>= traverse (withObject "die" (parseDieOf kind (pdfRect (heightMm media) trim)))
   let rightPanels =
         [("front-flap", frontFlap) | frontFlap > 0]
           <> [("front", width), ("spine", spineWidth), ("back", width)]
           <> [("back-flap", backFlap) | backFlap > 0]
       ordered = if binding == "right" then rightPanels else reverse rightPanels
       panels = snd (mapAccumL (nextPanel trim) (leftMm trim) ordered)
-  pure (CoverPlan kind binding media trim bleedBox panels spineWidth body output spine production artwork finish)
+  pure (CoverPlan kind binding media trim bleedBox panels spineWidth body output spine production artwork finish die)
+
+{- | The die of a sheet: its paths are in mm from the upper left corner of
+the trimmed sheet, whose four corners are all on the fore edges. The
+corners of a jacket are at the ends of its flaps.
+-}
+parseDieOf :: Text -> Rect -> Object -> Parser Die
+parseDieOf kind (Rect x y w h) fields = do
+  knownKeys ["cornerRadiusMm", "corners", "outline", "windows"] fields
+  radius <- if KeyMap.member "cornerRadiusMm" fields then Just <$> positiveNumber fields "cornerRadiusMm" else pure Nothing
+  require (isNothing radius || kind == "cover") "die の cornerRadiusMm は、ブックカバーには指定できません。角が袖の端になります"
+  when (KeyMap.member "corners" fields) $ do
+    _ <- choice fields "corners" ["fore-edge", "all"]
+    require (isJust radius) "die の corners には cornerRadiusMm が要ります"
+  outline <- fields .:? "outline" >>= traverse (pathOf "outline")
+  windows <- fields .:? "windows" >>= traverse (pathOf "windows") . fromMaybe []
+  require (isNothing radius || isNothing outline) "die の cornerRadiusMm と outline は併記できません"
+  require (isJust radius || isJust outline || not (null windows)) "die に型がありません。cornerRadiusMm、outline、windows のどれかを書きます"
+  either (fail . T.unpack . T.intercalate "、" . map faultMessage) pure (resolveDie (Rect x y w h) outline ((,[minBound ..]) <$> radius) windows)
+  where
+    pathOf :: String -> Text -> Parser Path
+    pathOf key text = either (\e -> fail ("die の " <> key <> " のパスが読めません: " <> show e)) (pure . mapPath (bimap (x +) (y + h -))) (readStylePath Mm text)
+
+-- | Round the absolute edges once so adjacent boxes share the same edge.
+pdfRect :: Rational -> MmRect -> Rect
+pdfRect mediaHeight (MmRect left top width height) =
+  let sp = toSp Mm
+      x = sp left
+      y = sp (mediaHeight - top - height)
+   in Rect x y (sp (left + width) - x) (sp (mediaHeight - top) - y)
 
 nextPanel :: MmRect -> Rational -> (Text, Rational) -> (Rational, (Text, MmRect))
 nextPanel trim left (name, width) = (left + width, (name, MmRect left (topMm trim) width (heightMm trim)))

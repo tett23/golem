@@ -1,6 +1,6 @@
 # ADR 0697: 用紙と背幅を指定して本体表紙とカバーを作る
 
-Status: accepted
+Status: superseded [{"part":"「実装しないこと」のうち型抜きの曲線","by":["docs/adr/0843-cut-pages-to-a-die-shape.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -278,11 +278,14 @@ listKept dir = do
 
 {- | The PDF of the book among the files of a build: the one of the shortest
 name, as those of its plates of finishing add to it (root ADR 0840), and
-not the copy of a PDF of an insert (root ADR 0847).
+not the copy of a PDF of an insert (root ADR 0847) or the lines of the die
+(root ADR 0843), unless plates have its name.
 -}
 bookPdfOf :: [FilePath] -> Maybe FilePath
-bookPdfOf files = listToMaybe (sortOn (\file -> (isInsert file, length file)) [file | file <- files, takeExtension file == ".pdf"])
+bookPdfOf files = listToMaybe (sortOn (\file -> (beside file, length file)) pdfs)
   where
+    pdfs = [file | file <- files, takeExtension file == ".pdf"]
+    beside file = (isInsert file || file == "die.pdf") && not (any ((dropExtension file <> ".") `isPrefixOf`) (filter (/= file) pdfs))
     isInsert file = maybe False (all isDigit) (stripPrefix "insert-" (dropExtension file))
 
 -- | A PDF to keep, with the files next to it.

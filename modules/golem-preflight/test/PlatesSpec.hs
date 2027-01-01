@@ -27,7 +27,7 @@ styleSpan = mkSpan (FileId 9) 0 0
 viewWith :: [Paint] -> [Text] -> [Text] -> View
 viewWith paints fonts spots =
   View
-    { vwPages = [PageView n (Rect 0 0 (Sp 1000) (Sp 1000)) [] [] [] [] False (Just True) False [] | n <- [1 .. 3]],
+    { vwPages = [PageView n (Rect 0 0 (Sp 1000) (Sp 1000)) [] [] [] [] False (Just True) False [] Nothing | n <- [1 .. 3]],
       vwFonts = [],
       vwSwatchesUsed = Map.empty,
       vwFigureSwatches = Map.empty,
@@ -47,7 +47,8 @@ viewWith paints fonts spots =
       vwSwatchPlates = Map.empty,
       vwPaintAreas = [],
       vwFrames = [],
-      vwFontExpectations = []
+      vwFontExpectations = [],
+      vwDiePdf = Nothing
     }
 
 -- | All three checks as errors.

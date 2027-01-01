@@ -318,6 +318,8 @@ jobs:
       - name: golem-cli-test (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 30
+        env:
+          GOLEM_IMPORT_FUEL_FILE: ${{ runner.temp }}/import-fuel.txt
         run: cabal test golem-cli:test:golem-cli-test --test-show-details=direct
       # On Windows, the tests that fail for these reasons are left out until
       # each is fixed; every other test runs, the import bibtex group with
@@ -331,6 +333,7 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 30
         env:
+          GOLEM_IMPORT_FUEL_FILE: ${{ runner.temp }}/import-fuel.txt
           TASTY_PATTERN: '!(/a root with characters that JSON escapes/ || /explicitly decode Shift_JIS/ || /duplicate and reordered selections keep one PDF per name/ || /an input that is no one expression is E01105 at its start/ || /root ADR 0586 I4: a failed atomic write preserves the destination/ || /root ADR 0592 I1, I2, A1: manifest enables checks of PDF and web uses/ || /root ADR 0592 I3: publishing preserves output for an unselected target/ || /root ADR 0592 I1: generic HTML does not consult ktav/)'
         run: cabal test golem-cli:test:golem-cli-test --test-show-details=direct
       # the manuscripts near the limits (root ADR 0883 A2, A3), which are
@@ -351,6 +354,11 @@ jobs:
         with:
           name: outputs-${{ runner.os }}
           path: ${{ runner.temp }}/outputs
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-fuel-${{ runner.os }}
+          path: ${{ runner.temp }}/import-fuel.txt
           if-no-files-found: error
 
   # The lists of the two OSes, recomputed from their files, must be equal
@@ -374,3 +382,13 @@ jobs:
           path: ${{ runner.temp }}/windows
       - name: Linux and Windows wrote the same bytes
         run: sh scripts/windows/compare.sh "$RUNNER_TEMP/linux" "$RUNNER_TEMP/windows"
+      # one module of the run, so the fuel is equal, whatever it is
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: import-fuel-*
+          path: ${{ runner.temp }}/fuel
+      - name: golem import latex used the same fuel on Linux and Windows (root ADR 0883 I6)
+        run: |
+          cd "$RUNNER_TEMP/fuel"
+          grep -xE '[0-9]+' import-fuel-Linux/import-fuel.txt
+          cmp import-fuel-Linux/import-fuel.txt import-fuel-Windows/import-fuel.txt

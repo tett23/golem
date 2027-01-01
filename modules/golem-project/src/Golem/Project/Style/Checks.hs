@@ -17,6 +17,7 @@ module Golem.Project.Style.Checks
     displayMathStyleWarnings,
     masterFrameProblems,
     manifestBodyFrameDiagnostics,
+    pageDieDiagnostics,
   )
 where
 
@@ -45,6 +46,7 @@ import Golem.Project.Manifest (decodeStrictTableWith, decodeStrictWith)
 import Golem.Project.PathData (Path (..), SubPath (..))
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
+import Golem.Project.Style.Die (dieChecks, dieProductionProblem)
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
@@ -371,6 +373,7 @@ styleChecks owner s =
     <> gradientChecks s
     <> pathAnchorChecks s
     <> outlineChecks s
+    <> dieChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
     <> fontRoleChecks s
     <> fontEmbeddingChecks s
@@ -1276,6 +1279,10 @@ manifestBodyFrameDiagnostics fid s chapters =
   where
     masters = stMasters s
     at = mkSpan fid 0 0
+
+-- | G03352 at [page.die] of a book without [production] (root ADR 0843).
+pageDieDiagnostics :: FileId -> Text -> Style -> [Diagnostic]
+pageDieDiagnostics fid src s = [diagnostic "G03352" Error (styleSpanAt fid src (styleKeys ["page", "die"])) why | Just why <- [dieProductionProblem s]]
 
 {- | The checks of the line styles and the paths (root ADR 0525), each
 cause its own code, each for every place it is at: a path of [paths]

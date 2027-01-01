@@ -242,15 +242,15 @@ profileDependentCodes =
 G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), G09107 to
 G09109 (root ADR 0644), G09112, G09113, and G09114 of font integrity (root ADR 0676),
 G09115 and G09116 of the redlines (root ADR 0678), G09117 of the plates
-that no page paints (root ADR 0837), and G09118 to G09121 of the plates of
-finishing (root ADR 0838)
+that no page paints (root ADR 0837), G09118 to G09121 of the plates of
+finishing (root ADR 0838), and G09123 and G09124 of the die (root ADR 0843)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
 docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
 preflightCodes =
   [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
-    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116", "G09117", "G09118", "G09119", "G09120", "G09121"]
+    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116", "G09117", "G09118", "G09119", "G09120", "G09121", "G09123", "G09124"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

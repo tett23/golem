@@ -90,13 +90,14 @@ publishCover root output plan =
     Left err -> pure (Left err)
     Right artwork -> case renderCover plan artwork of
       Left err -> pure (Left err)
-      Right (pdf, finishing) -> do
+      Right (pdf, die, finishing) -> do
         let parent = takeDirectory output
         Directory.createDirectoryIfMissing True parent
         withTempDirectory parent ".golem-cover-" $ \tmp -> do
           let staged = tmp </> "out"
           Directory.createDirectory staged
           BS.writeFile (staged </> (T.unpack (planKind plan) <> ".pdf")) pdf
+          forM_ die (BS.writeFile (staged </> "die.pdf"))
           BL.writeFile (staged </> "finishing.json") (J.encode finishing <> "\n")
           publishDirectory staged output
         pure (Right ())

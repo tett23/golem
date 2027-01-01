@@ -227,7 +227,14 @@ insertsTests =
           kept <- listDirectory (tmp </> ".golem/kept-pdf/pdf")
           records <- mapM (\folder -> fieldsOf =<< BS.readFile (tmp </> ".golem/kept-pdf/pdf" </> folder </> "kept.json")) kept
           [name | record <- records, Just (Object pdf) <- [KeyMap.lookup "pdf" record], Just name <- [KeyMap.lookup "file" pdf]]
-            @?= ["urn-uuid-11111111-2222-4333-8444-555555555555.pdf"]
+            @?= ["urn-uuid-11111111-2222-4333-8444-555555555555.pdf"],
+      testCase "root ADR 0847: a book whose PDF has the name of the copy of a sheet is refused, and nothing is written" $ do
+        art <- drawn 2
+        let named name = do
+              made <- makeWith [("a.pdf", art)] id (replaceIn "urn:uuid:11111111-2222-4333-8444-555555555555" name (manifestWith (production perfect <> flyleaf front "artwork = \"a.pdf\"\n"))) b6Style (pages 2)
+              assertEqual (show (name, Map.keys (mFiles made))) (null (mErrors made)) (not (Map.null (mFiles made)))
+              pure (mErrors made)
+        mapM named ["insert-1", "Insert-1", "insert-2"] >>= (@?= [["G08169"], ["G08169"], []])
     ]
   where
     trimRight pdf = snd (BC.breakEnd (== ' ') (BC.takeWhile (/= ']') (snd (BS.breakSubstring "/TrimBox [" pdf))))

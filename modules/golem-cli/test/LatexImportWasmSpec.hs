@@ -69,10 +69,10 @@ latexImportWasmTests =
         seen exact @?= seen whole
         (short, _) <- importLatexUsing latexImportModule importLimits {limitFuel = fuel - 1} missing [] "main.tex" (FileId 0) bytes
         stopsWith "G10110" "変換に使う計算の量の上限を超えたので、変換を止めました。原稿は変えていません。章ごとに分けて取り込むか、--no-resource-limits を付けてください" short
-        oneModule <- isJust <$> lookupEnv "GITHUB_ACTIONS"
-        if oneModule
-          then fuel @?= fuelOfKinds
-          else assertBool (show fuel <> " is not near " <> show fuelOfKinds) (max fuel fuelOfKinds - min fuel fuelOfKinds < 1000),
+        -- windows.yml compares what Linux and Windows write here
+        lookupEnv "GOLEM_IMPORT_FUEL_FILE" >>= mapM_ (`writeFile` show fuel)
+        onCI <- isJust <$> lookupEnv "GITHUB_ACTIONS"
+        assertBool (show fuel <> " is not near " <> show fuelOfKinds) (max fuel fuelOfKinds - min fuel fuelOfKinds < (if onCI then 200 else 1000)),
       testCase "root ADR 0883 I8: without the limits, a definition that calls itself still stops by the number of expansions" $ do
         bytes <- BS.readFile "test/fixtures/latex-import/recursive.tex"
         native <- importLatex missing [] "main.tex" (FileId 0) bytes
@@ -166,13 +166,16 @@ latexImportWasmTests =
     missing = const (pure LatexFileMissing)
     shouldLack found code = assertBool (show found) (code `notElem` found)
 
-{- | The fuel of kinds.tex in the module that CI builds once for every
-system. A change of the conversion or of the wasm toolchain changes it: write
-the new value here. A module that is built on macOS has other names of units
-in it, and uses a little more or less.
+{- | About the fuel of kinds.tex. A change of the conversion or of the wasm
+toolchain changes it: write the new value here. Two builds of the module from
+the same source are not the same bytes and have differed by 77, so CI takes
+what is nearer than 200: one more letter in kinds.tex costs 33,611. A module
+that is built on macOS may be a little further away.
+That one module uses the same fuel on Linux and Windows is for the job
+compare of windows.yml (root ADR 0883 I6).
 -}
 fuelOfKinds :: Word64
-fuelOfKinds = 31_263_415
+fuelOfKinds = 31_263_418
 
 -- | All of an import but what became of each byte, which stays in the module.
 seen :: LatexImport -> (Maybe ByteString, [ConversionWarning], [Diagnostic], [(Text, ByteString)], [LatexTheorem])

@@ -1964,6 +1964,7 @@ overprint-mode = 1
 高さ版は [code: role = "height"] とし、最大高さを [code: maxUm] に µm 単位の正の整数で書きます。
 型押しは、紙を浮き出させるなら [code: role = "emboss"]、沈めるなら [code: role = "deboss"] とします。
 どちらも、読む面から見た向きです。
+切る線の版は [code: role = "cut"]、折り筋の版は [code: role = "crease"]、ミシン目の版は [code: role = "perforate"] とします。
 
 箔の色名や品番は、[code: material] に書きます。
 

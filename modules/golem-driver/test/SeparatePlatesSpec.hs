@@ -244,6 +244,15 @@ separatePlatesTests =
         viewOf SeparateAny "gold" "a.png" png >>= (@?= []) . fst
         (faults, _) <- viewOf SeparateAny "both" "a.png" png
         assertBool (show faults) (any ("ほかの色材" `T.isInfixOf`) faults),
+      testCase "root ADR 0840, root ADR 0843: the kept copy of a book named die or insert-1 is its body, not a plate" $
+        forM_ ["die", "insert-1"] $ \name -> withSystemTempDirectory "golem-separate" $ \tmp -> do
+          writeProject tmp (replaceIn "urn:uuid:11111111-2222-4333-8444-555555555555" name (manifestOf Separate)) (styleOf [("Foil 金", "foil")]) "AAA[color gold: BBB]\n" []
+          r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optKeptPdfs = KeepPdfs}
+          filter isError (brDiagnostics r) @?= []
+          record <- eitherDecodeStrict' <$> BS.readFile (tmp </> ".golem/kept-pdf/pdf/0001-dev/kept.json")
+          case record of
+            Right (Object o) | Just (Object pdf) <- KeyMap.lookup "pdf" o -> KeyMap.lookup "file" pdf @?= Just (String (name <> ".pdf"))
+            other -> assertFailure (show other),
       testCase "root ADR 0840 A2, I4: every PDF is a PDF/X-4, and preflight takes the plates for no spot color" $ do
         (sans, _) <- realLatinFonts
         noto <- notoBytes

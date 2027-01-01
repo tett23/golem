@@ -46,7 +46,8 @@ test-suite golem-preflight-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    DrawnFigureSpec
+  other-modules:    DieSpec
+                    DrawnFigureSpec
                     FinishingSpec
                     FontMetricsSpec
                     FontSubsetSpec

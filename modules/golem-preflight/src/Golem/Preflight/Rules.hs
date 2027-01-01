@@ -120,7 +120,12 @@ data Rules = Rules
     ruFinishingPlates :: !Level,
     -- | G09121 and G09122: the values of the printer by role (root ADR 0838)
     ruFinishingLimits :: !Level,
-    ruFinishingRoles :: ![FinishingLimit]
+    ruFinishingRoles :: ![FinishingLimit],
+    -- | G09123: the text near the lines of the die (root ADR 0843)
+    ruDieClearance :: !Level,
+    ruDieClearanceMin :: !Sp,
+    -- | G09124: the figures and the fills that end near them
+    ruDieBleed :: !Level
   }
   deriving stock (Eq, Show)
 
@@ -183,7 +188,10 @@ printRules =
       ruUnusedPlates = LevelError,
       ruFinishingPlates = LevelError,
       ruFinishingLimits = LevelWarning,
-      ruFinishingRoles = []
+      ruFinishingRoles = [],
+      ruDieClearance = LevelWarning,
+      ruDieClearanceMin = len "3mm",
+      ruDieBleed = LevelWarning
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -211,7 +219,9 @@ basicRules =
       ruFontTables = LevelWarning,
       ruFontSubset = LevelWarning,
       ruFontMetrics = LevelWarning,
-      ruFinishingLimits = LevelOff
+      ruFinishingLimits = LevelOff,
+      ruDieClearance = LevelOff,
+      ruDieBleed = LevelOff
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -326,7 +336,11 @@ instance FromValue RulesFile where
     r31 <- check "finishing-limits" r30 $ \r -> do
       a <- levelKey r ruFinishingLimits (\x -> r {ruFinishingLimits = x})
       maybe a (\xs -> a {ruFinishingRoles = xs}) <$> optKeyOf "roles" finishingLimitsOf
-    pure (RulesFile r31)
+    r32 <- check "die-clearance" r31 $ \r -> do
+      a <- levelKey r ruDieClearance (\x -> r {ruDieClearance = x})
+      lengthKey "min" a ruDieClearanceMin (\x -> a {ruDieClearanceMin = x})
+    r33 <- check "die-bleed" r32 $ \r -> levelKey r ruDieBleed (\x -> r {ruDieBleed = x})
+    pure (RulesFile r33)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -431,7 +445,9 @@ rulesSchema =
       ("font-metrics", check []),
       ("unused-plates", check []),
       ("finishing-plates", check []),
-      ("finishing-limits", check [("roles", NArray (NTable [("role", NValue (LEnum finishingRoles)), ("min-line", len'), ("edge-clearance", len'), ("fold-clearance", len')]))])
+      ("finishing-limits", check [("roles", NArray (NTable [("role", NValue (LEnum finishingRoles)), ("min-line", len'), ("edge-clearance", len'), ("fold-clearance", len')]))]),
+      ("die-clearance", check [("min", len')]),
+      ("die-bleed", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)

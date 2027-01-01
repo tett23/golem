@@ -40,6 +40,7 @@ module Golem.Project.Manifest
     resolvePdfOutput,
     manifestForPdfId,
     manifestWithoutProduction,
+    styleWithoutDie,
     TextVariant (..),
     PluginDecl (..),
     PluginSource (..),
@@ -88,7 +89,7 @@ import Data.List (inits, isPrefixOf, sortOn)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -543,7 +544,7 @@ expressions and their source offsets. Standalone comments and the bytes
 outside those ranges are preserved.
 -}
 manifestForPdfId :: Text -> Text
-manifestForPdfId = withoutTables "pdf-outputs" (BS.all blankByte) (const id)
+manifestForPdfId = withoutTables ["pdf-outputs"] (BS.all blankByte) (const id)
 
 {- | The manifest without [production], of which the PDF has nothing: its
 instance ID is the same with the table and without it (root ADR 0842).
@@ -551,7 +552,18 @@ The blank lines before the table and the comments between its keys go
 with it.
 -}
 manifestWithoutProduction :: Text -> Text
-manifestWithoutProduction = withoutTables "production" (all blankOrComment . BC.lines) absorb
+manifestWithoutProduction = withoutUnprinted ["production"]
+
+{- | The source of style.toml without [page.die], of which the PDF of a book
+has nothing unless its lines are on a plate (root ADR 0843). A die inside an
+inline table of the page is left as it is.
+-}
+styleWithoutDie :: Text -> Text
+styleWithoutDie = withoutUnprinted ["page", "die"]
+
+-- | The source without a table, the blank lines before it and the comments between its keys.
+withoutUnprinted :: [Text] -> Text -> Text
+withoutUnprinted path = withoutTables path (all blankOrComment . BC.lines) absorb
   where
     blankOrComment line = "#" `BS.isPrefixOf` BC.dropWhile isSpace line || BS.all blankByte line
     absorb bytes (start, end)
@@ -565,14 +577,14 @@ manifestWithoutProduction = withoutTables "production" (all blankOrComment . BC.
 blankByte :: Word8 -> Bool
 blankByte byte = byte `elem` [9, 10, 13, 32]
 
-{- | The source without the tables of a root key, found by the TOML
-expressions and their offsets: two of them with a gap that may go between
+{- | The source without the tables of a key, given by its path from the
+root, found by the TOML expressions and their offsets: two of them with a gap that may go between
 them are one range, which may then grow.
 -}
-withoutTables :: Text -> (BS.ByteString -> Bool) -> (BS.ByteString -> (Int, Int) -> (Int, Int)) -> Text -> Text
-withoutTables name gap grown source = case parseRawToml source of
+withoutTables :: [Text] -> (BS.ByteString -> Bool) -> (BS.ByteString -> (Int, Int) -> (Int, Int)) -> Text -> Text
+withoutTables path gap grown source = case parseRawToml source of
   Left _ -> source
-  Right exprs -> case foldr joinNamed [] (ranges Nothing exprs) of
+  Right exprs -> case foldr joinNamed [] (ranges [] exprs) of
     [] -> source
     excluded -> TE.decodeUtf8 (BS.concat (copyKept 0 (map (grown bytes) excluded)))
   where
@@ -589,14 +601,15 @@ withoutTables name gap grown source = case parseRawToml source of
       Raw.TableExpr key -> tableRange key rest
       Raw.ArrayTableExpr key -> tableRange key rest
       Raw.KeyValExpr key value ->
-        let (pos, root) = NonEmpty.head key
-            named = section == Just name || (isNothing section && root == name)
+        let pos = fst (NonEmpty.head key)
+            named = path `isPrefixOf` (section <> map snd (NonEmpty.toList key))
             end = spanEnd (pdfVersionValueSpan (FileId 0) source (Just (valueStart value)))
             LineCol lastLine _ = offsetToLineCol index end
          in [lineRange pos lastLine | named] <> ranges section rest
     tableRange key rest =
-      let (pos@(Position _ line _), root) = NonEmpty.head key
-       in [lineRange pos (line - 1) | root == name] <> ranges (Just root) rest
+      let pos@(Position _ line _) = fst (NonEmpty.head key)
+          names = map snd (NonEmpty.toList key)
+       in [lineRange pos (line - 1) | path `isPrefixOf` names] <> ranges names rest
     lineRange (Position _ firstLine _) lastLine =
       (lineStart (firstLine - 1), lineStart (lastLine + 1))
     lineStart line = fromMaybe (BS.length bytes) (lineColToOffset index (LineCol line 0))

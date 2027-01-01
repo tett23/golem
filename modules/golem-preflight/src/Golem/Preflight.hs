@@ -26,7 +26,7 @@ import Data.ByteString (ByteString)
 import Data.Char (isControl, isMark)
 import Data.List (minimumBy, nub, nubBy, sortOn, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -34,6 +34,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Geometry.Folds (Folds (..))
+import Golem.Geometry.Outline (Edge, dieTolerance, edgeDistance2, entersRect, insidePolygon, rectDistance2)
 import Golem.Geometry.Painted (Box (..), overlap, regionBounds, regionParts)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
@@ -43,6 +44,7 @@ import Golem.Preflight.FontMetrics (fontMetrics)
 import Golem.Preflight.FontSubset (fontSubset)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
+import Golem.Project.Die (Die (..), dieOutlineEdges, dieWindowEdges)
 import Golem.Project.Production (EdgeSide (..))
 import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
 import Golem.Syntax
@@ -77,7 +79,9 @@ check r v =
       fontMetrics r v,
       unusedPlates r v,
       finishingPlates r v,
-      finishingLimits r v
+      finishingLimits r v,
+      dieClearance r v,
+      dieBleed r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -111,7 +115,9 @@ pageChecks r =
         ("font-metrics", on ruFontMetrics),
         ("unused-plates", on ruUnusedPlates),
         ("finishing-plates", on ruFinishingPlates),
-        ("finishing-limits", on ruFinishingLimits)
+        ("finishing-limits", on ruFinishingLimits),
+        ("die-clearance", on ruDieClearance),
+        ("die-bleed", on ruDieBleed)
       ],
     enabled
   ]
@@ -514,6 +520,81 @@ liveArea r v =
     outside p across rect = [(edge, e) | (edge, e) <- edges p rect, e < ruLiveAreaDistance r, not (across && pvSpreadPartner p && edge == gutterEdge)]
     acrossGutter p rect = any (\(edge, e) -> edge == gutterEdge && e < 0) (edges p rect)
 
+{- | G09123: the text nearer than min to a line of the die that is not along
+an edge of the trimmed page, and the text that is cut off: past the
+outline on the trimmed page, in a window, or with a line through it (root
+ADR 0843).
+-}
+dieClearance :: Rules -> View -> [Diagnostic]
+dieClearance r v
+  | ruDieClearance r == LevelOff = []
+  | otherwise =
+      [ d
+      | ((kind, cut), ps, found@((sp, _) : _)) <- groups [((lvKind l, isNothing distance), pvIndex p, (lvSpan l, distance)) | (p, die, es) <- diePages v, l <- pvLines p, Just distance <- [told p die es (lvRect l)]],
+        d <-
+          if cut
+            then at (ruDieClearance r) "G09123" sp ("文字が型で切り落とされます: " <> kind <> "（" <> pagesPhrase ps <> "）") [pagesFact ps]
+            else at (ruDieClearance r) "G09123" sp ("文字が型の線に近すぎます: " <> kind <> "（型の線から " <> mmText (minimum [e | (_, Just e) <- found]) <> "、" <> pagesPhrase ps <> "）") [pagesFact ps]
+      ]
+  where
+    least = ruDieClearanceMin r
+    -- the distance of a rectangle that is too near, and none for one that is cut off
+    told p die es rect
+      | cutOff p die rect || any (entersRect rect) es = Just Nothing
+      | otherwise = Just <$> nearest least [rectDistance2 rect e | e <- es, near rect e]
+    -- only an edge whose box is near can be near
+    near (Rect x y w h) ((ax, ay), (bx, by)) = min ax bx < inSp (x + w + least) && max ax bx > inSp (x - least) && min ay by < inSp (y + h + least) && max ay by > inSp (y - least)
+    cutOff p die (Rect x y w h) =
+      any (`insidePolygon` middle) (dieHolePolygons die)
+        || or [not (insidePolygon (dieOutlinePolygon die) c) | c <- [(inSp a, inSp b) | a <- [x, x + w], b <- [y, y + h]], onPage p c]
+      where
+        middle = (inSp x + inSp w / 2, inSp y + inSp h / 2)
+    -- the die is as large as the trimmed page to 0.01 mm
+    onPage p (a, b) = let Rect x y w h = pvTrim p in inSp x + slack < a && a < inSp (x + w) - slack && inSp y + slack < b && b < inSp (y + h) - slack
+    slack = 10 * dieTolerance + 1
+
+{- | G09124: a side of a figure or of a fill nearer than the bleed to a line
+of the die that is not along an edge of the trimmed page, but for a side at
+the edge of the bleed or past it (root ADR 0843).
+-}
+dieBleed :: Rules -> View -> [Diagnostic]
+dieBleed r v
+  | ruDieBleed r == LevelOff = []
+  | otherwise =
+      [ d
+      | (path, ps, found@((sp, _) : _)) <- groups [(path, pvIndex p, (sp, e)) | (p, _, es) <- diePages v, (path, sp, rect) <- painted p, Just e <- [nearest (vwBleed v) [edgeDistance2 side e | side <- sidesIn p rect, e <- es]]],
+        d <-
+          at
+            (ruDieBleed r)
+            "G09124"
+            sp
+            (maybe "塗りの端が型の線に近すぎます（" (\name -> "図版の端が型の線に近すぎます: " <> name <> "（") path <> "型の線から " <> mmText (minimum (map snd found)) <> "、" <> pagesPhrase ps <> "）")
+            [pagesFact ps]
+      ]
+  where
+    painted p = [(Just (ivPath iv), ivSpan iv, ivDrawn iv) | iv <- pvImages p] <> [(Nothing, vwStyleSpan v, rect) | rect <- pvFills p]
+    sidesIn p (Rect x y w h) =
+      let Rect tx ty tw th = pvTrim p
+          b = vwBleed v
+          (left, right, bottom, top) = (inSp x, inSp (x + w), inSp y, inSp (y + h))
+       in [((left, bottom), (left, top)) | x > tx - b]
+            <> [((right, bottom), (right, top)) | x + w < tx + tw + b]
+            <> [((left, bottom), (right, bottom)) | y > ty - b]
+            <> [((left, top), (right, top)) | y + h < ty + th + b]
+
+-- | The pages with a die, each with the lines of it that the checks of the trimmed page do not see.
+diePages :: View -> [(PageView, Die, [Edge])]
+diePages v = [(p, die, dieOutlineEdges die <> dieWindowEdges die) | p <- vwPages v, Just die <- [pvDie p]]
+
+-- | The least of the distances, given by their squares, when it is under a limit; in whole sp, rounded down.
+nearest :: Sp -> [Rational] -> Maybe Sp
+nearest limit squares = case [s | s <- squares, s < inSp limit * inSp limit] of
+  [] -> Nothing
+  ss -> Just (Sp (floor (sqrt (fromRational (minimum ss) :: Double))))
+
+inSp :: Sp -> Rational
+inSp = toRational . L.unSp
+
 -- | The name of the gutter among 'edges'.
 gutterEdge :: Text
 gutterEdge = "のど"
@@ -836,6 +917,7 @@ finishingLimits r v
       concat
         [ warn (vwStyleSpan v) what plate role (minimum ds) least ps
         | (plate, role, limit) <- limits,
+          not (onEdges role),
           Just least <- [clearance limit],
           (_, ps, ds@(_ : _)) <- groups [((), parPage a, Sp (floor d)) | (a, plates) <- finishingAreas v, plate `elem` plates, Just frame <- [Map.lookup (parPage a) frames], Just d <- [distances frame (parRegion a)], d < fromInteger (L.unSp least)]
         ]
@@ -847,15 +929,16 @@ finishingLimits r v
       case [d | Just (Folds xs ys) <- [pfFolds frame], Box x0 y0 x1 y1 <- regionParts covered, d <- [away (inSp x) x0 x1 | x <- xs] <> [away (inSp y) y0 y1 | y <- ys]] of
         [] -> Nothing
         ds -> Just (minimum ds)
+    -- the lines that cut, crease and perforate are on the edges and the folds (root ADR 0843)
+    onEdges = (`elem` ["cut", "crease", "perforate"])
     away line low high = maximum [0, low - line, line - high]
-    inSp = fromInteger . L.unSp
     folded role = or [True | (a, plates) <- finishingAreas v, any ((== Just role) . finishingRole v) plates, Just frame <- [Map.lookup (parPage a) frames], Just (Folds xs ys) <- [pfFolds frame], not (null xs && null ys)]
     unwritten =
       [ (notice "G09122" (vwStyleSpan v) ("加工版の用途に印刷所の値がありません: " <> role <> "（" <> T.intercalate "、" keys <> "）。印刷所に確かめて、preflight.toml の [finishing-limits] の roles に書きます")) {diagFacts = [("role", FactText role), ("keys", FactTexts keys)]}
       | role <- finishingRoles,
         plate : _ <- [[plate | (plate, role') <- painted', role' == role]],
         let written field = maybe False (isJust . field) (limitOf r v plate)
-            keys = ["min-line" | not (written flMinLine)] <> ["edge-clearance" | not (written flEdgeClearance)] <> ["fold-clearance" | not (written flFoldClearance), folded role],
+            keys = ["min-line" | not (written flMinLine)] <> ["edge-clearance" | not (written flEdgeClearance), not (onEdges role)] <> ["fold-clearance" | not (written flFoldClearance), not (onEdges role), folded role],
         not (null keys)
       ]
 

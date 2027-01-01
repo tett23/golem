@@ -111,7 +111,7 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (displayMathStyleWarnings, manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
+import Golem.Project.Style.Checks (displayMathStyleWarnings, manifestBodyFrameDiagnostics, pageDieDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
@@ -459,6 +459,8 @@ evaluateProjectInternal stages runner bookChecks files overlay profile root = do
                     ]
                       -- G03319 to G03323 of the body-frame of the chapters, once for each chapter (root ADR 0530)
                       <> manifestBodyFrameDiagnostics (projectManifestFile project) style (projectChapterSites project)
+                      -- the die of a book without [production] (root ADR 0843)
+                      <> (if isJust (manifestProduction manifest) then [] else pageDieDiagnostics styleFid (fromMaybe "" styleText) style)
               (frameImageDiags, loaded, (bibDiags, citeKeys, records)) <- readAssets
               let assets = laAssets loaded
               emetBytes <- forM (Map.elems fnSources) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))

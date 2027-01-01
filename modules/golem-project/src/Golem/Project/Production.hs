@@ -50,6 +50,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Length (Sp, Unit (..), fromSp)
 import Golem.Length.Decimal (showRationalDigits)
+import Golem.Project.Die
 import Golem.Project.Paper
 import System.FilePath.Posix qualified as Posix
 import System.FilePath.Windows qualified as Windows
@@ -172,13 +173,16 @@ data Instructions = Instructions
     inBlockThicknessMm :: !(Maybe Rational),
     -- | in the order they are bound
     inInserts :: ![BoundInsert],
-    inEdges :: !(Maybe Edges)
+    inEdges :: !(Maybe Edges),
+    -- | what the page is cut to (root ADR 0843)
+    inDie :: !(Maybe DieInstructions)
   }
   deriving stock (Eq, Show)
 
 {- | The instructions of a PDF by its name, its digest, the number of its
 pages and the edges of the TrimBox of the first: the block is as thick as
 its leaves and its inserts, given as they are bound, without the cover and the correction of a printer.
+The die is none.
 -}
 instructionsOf :: Production -> [BoundInsert] -> Maybe Binding -> Text -> Text -> Integer -> (Sp, Sp, Sp, Sp) -> Instructions
 instructionsOf production inserts binding pdf digest pageCount (left, bottom, right, top) =
@@ -193,7 +197,8 @@ instructionsOf production inserts binding pdf digest pageCount (left, bottom, ri
       inBodyPaper = prodBodyPaper production,
       inBlockThicknessMm = (+) . (fromInteger (leavesOf pageCount) *) <$> (prodBodyPaper production >>= paperThicknessMm) <*> insertsThicknessMm inserts,
       inInserts = inserts,
-      inEdges = prodEdges production
+      inEdges = prodEdges production,
+      inDie = Nothing
     }
 
 -- | How thick all the inserts are, when the thickness of every paper is known.
@@ -230,7 +235,7 @@ instructionsJson i =
           <> "thread" .= Null
           <> Json.pair "bodyPaper" (maybe Json.null_ (toEncoding . paperJson) (inBodyPaper i))
           <> "blockThicknessMm" .= (decimalJson <$> inBlockThicknessMm i)
-          <> "die" .= Null
+          <> Json.pair "die" (maybe Json.null_ dieEncoding (inDie i))
           <> Json.pair "edges" (Json.list id (maybe [] edgesJson (inEdges i)))
           <> Json.pair "inserts" (Json.list insertJson (inInserts i))
     )
@@ -297,6 +302,7 @@ instructionsText i =
       "本文用紙: " <> maybe "未指定" paper (inBodyPaper i),
       "束幅: " <> maybe "未指定" block (inBlockThicknessMm i)
     ]
+      <> ["型: " <> diePhrase die | Just die <- [inDie i]]
       <> maybe [] edgeLines (inEdges i)
       <> (if null (inInserts i) then [] else "綴じる順:" : ["  " <> T.show n <> ". " <> part | (n, part) <- zip [1 :: Int ..] (bound 1 (inInserts i))] <> ["本文のページ数に、別紙は含まない。"])
       -- whether a printer counts a printed flyleaf in the pages is not in their guides
@@ -385,10 +391,10 @@ instructions fields = do
   _ <- nullable fields "thread" (withText "thread" pure)
   paper <- nullable fields "bodyPaper" (withObject "bodyPaper" parsePaper)
   block <- nullable fields "blockThicknessMm" (const (positiveNumber fields "blockThicknessMm"))
-  _ <- nullable fields "die" (withObject "die" pure)
+  die <- nullable fields "die" (withObject "die" parseDie)
   edges <- within "edges" (withArray "edges" (fmap concat . traverse (withObject "edges" edgeFrom) . toList)) >>= edgesFrom
   inserts <- within "inserts" (withArray "inserts" (traverse (withObject "inserts" insertFrom) . toList))
-  pure (Instructions pdf digest pageCount trim trimBox binding method paper block inserts edges)
+  pure (Instructions pdf digest pageCount trim trimBox binding method paper block inserts edges die)
   where
     -- a part of the file, named in the errors
     within key part = fields .: key >>= (<?> Aeson.Key key) . part

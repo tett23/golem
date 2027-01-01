@@ -232,11 +232,13 @@ import Golem.Numerals.ListMarkers (NumberFormat, parseNumberFormat)
 import Golem.Numerals.Notation (arabic)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Project.Bibliography qualified as BibParser
+import Golem.Project.Die (Corners (..), DieDef (..), DieShape (..))
 import Golem.Project.Feature
 import Golem.Project.Manifest (FailureCause (..), failAtCause, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable, withCause, withCode)
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
 import Golem.Project.Paths (normalizeRelative, pathErrorMessage)
 import Golem.Project.Position qualified as P
+import Golem.Project.Production (trimMm)
 import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnchors)
 import Golem.Project.Style.Read
 import Golem.Syntax
@@ -2516,7 +2518,7 @@ data PrintPaint = PrintPaint
   deriving anyclass (NFData)
 
 printPlateRoles :: [Text]
-printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "deboss", "pseudo-emboss", "foil", "height"]
+printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "deboss", "pseudo-emboss", "foil", "height", "cut", "crease", "perforate"]
 
 -- | The alternate process color and graphics state for one swatch.
 data SwatchInput = SwatchInput !(Maybe Swatch) !(Maybe (Map Text Int)) !(Maybe Bool) !(Maybe Bool) !Int
@@ -2641,6 +2643,8 @@ instance FromValue SeparatorDef where
 
 data Style = Style
   { stPage :: !(Maybe Page),
+    -- | [page.die]: what the page is cut to (root ADR 0843)
+    stPageDie :: !(Maybe DieDef),
     stLayoutValues :: !(Map Text (QuantityKind, QuantityValue)),
     stFonts :: !(Map Text FontRole),
     stFontEmbeddingSelection :: !(Maybe FontEmbeddingSelection),
@@ -2772,6 +2776,7 @@ defaultStyle :: Style
 defaultStyle =
   Style
     { stPage = Nothing,
+      stPageDie = Nothing,
       stLayoutValues = Map.empty,
       stFonts = Map.empty,
       stFontEmbeddingSelection = Nothing,
@@ -3064,32 +3069,65 @@ positionDim SinglePage v@(Text' _ text) = maybe (fromValue v) (pure . DimV) (par
 positionDim _ v = fromValue v
 
 instance FromValue Page where
-  fromValue v = flip parseTableFromValue v $ do
-    (sizeAt, size) <- reqKeyAt "size"
-    layout <- enumKey "layout" ["single", "facing"]
-    binding <- enumKey "binding" bindingValues
-    let mode
-          | layout == Just "single" = SinglePage
-          | binding == Just "right" = FacingRight
-          | otherwise = FacingLeft
-    when (mode == SinglePage && isJust binding) $
-      failTableAt (keyPosition v "binding") (withCode "G03144" "左右固定モードでは binding を書けません")
-    case size of
-      -- the pages of a spread are mirrored, so that a panel has no one place from the left (root ADR 0797)
-      PanelSize _ _ | mode /= SinglePage -> failTableAt sizeAt (withCode "G03144" "判型の panels は左右固定モードでだけ使えます。[page] に layout = \"single\" を書きます")
-      _ -> pure ()
-    wm <- enumKey "writing-mode" writingModeValues
-    grid <- optKeyOf "grid" (gridOf mode)
-    bleed <-
-      fmap (fromMaybe 0) . optKeyOf "bleed" . withValue $ \l -> \case
-        DimV (Abs s) -> pure s
-        -- the bleed does not depend on the size of the type (golem-pdf ADR 0004)
-        DimV (Zw _) -> failAt l "塗り足しには zw を使えません"
-    marks <- optKeyOf "fold-marks" fromValue
-    folds <- optKeyOf "folds" $ \case
-      List' _ xs -> zipWithM (\i x -> inIndex i (foldItemOf x)) [0 ..] xs
-      x -> failAtCause (valueAnn x) WrongType "folds は折りの配列です（folds = [\"panels\", \"40mm\"] のように書きます）"
-    pure (Page size mode (wm == Just "vertical") grid bleed marks folds)
+  fromValue = fmap fst . pageAndDie
+
+-- | [page] and its [page.die].
+pageAndDie :: Value' l -> Matcher l (Page, Maybe DieDef)
+pageAndDie v = flip parseTableFromValue v $ do
+  (sizeAt, size) <- reqKeyAt "size"
+  layout <- enumKey "layout" ["single", "facing"]
+  binding <- enumKey "binding" bindingValues
+  let mode
+        | layout == Just "single" = SinglePage
+        | binding == Just "right" = FacingRight
+        | otherwise = FacingLeft
+  when (mode == SinglePage && isJust binding) $
+    failTableAt (keyPosition v "binding") (withCode "G03144" "左右固定モードでは binding を書けません")
+  case size of
+    -- the pages of a spread are mirrored, so that a panel has no one place from the left (root ADR 0797)
+    PanelSize _ _ | mode /= SinglePage -> failTableAt sizeAt (withCode "G03144" "判型の panels は左右固定モードでだけ使えます。[page] に layout = \"single\" を書きます")
+    _ -> pure ()
+  wm <- enumKey "writing-mode" writingModeValues
+  grid <- optKeyOf "grid" (gridOf mode)
+  bleed <-
+    fmap (fromMaybe 0) . optKeyOf "bleed" . withValue $ \l -> \case
+      DimV (Abs s) -> pure s
+      -- the bleed does not depend on the size of the type (golem-pdf ADR 0004)
+      DimV (Zw _) -> failAt l "塗り足しには zw を使えません"
+  marks <- optKeyOf "fold-marks" fromValue
+  folds <- optKeyOf "folds" $ \case
+    List' _ xs -> zipWithM (\i x -> inIndex i (foldItemOf x)) [0 ..] xs
+    x -> failAtCause (valueAnn x) WrongType "folds は折りの配列です（folds = [\"panels\", \"40mm\"] のように書きます）"
+  die <- optKeyOf "die" (dieOf mode)
+  pure (Page size mode (wm == Just "vertical") grid bleed marks folds, die)
+
+{- | [page.die] of a page of a layout (root ADR 0843). A radius and an
+outline are two shapes of one page, and a book of single pages has no fore
+edge to round.
+-}
+dieOf :: PageLayout -> Value' l -> Matcher l DieDef
+dieOf mode v = flip parseTableFromValue v $ do
+  radius <- optKeyOf "corner-radius" $ \x -> case signedDimOf x of
+    Just (Abs s)
+      | trimMm s > 0 -> pure (trimMm s)
+      | otherwise -> failAtCause (valueAnn x) OutOfRange "corner-radius は 0 より大きい寸法です"
+    Just (Zw _) -> failAt (valueAnn x) "corner-radius には zw を使えません"
+    Nothing -> failAt (valueAnn x) "corner-radius を寸法として読めません（5mm のように書きます）"
+  corners <- enumKey "corners" ["fore-edge", "all"]
+  outline <- optKey "outline"
+  windows <- fromMaybe [] <$> optKey "windows"
+  shape <- case (radius, outline) of
+    (Just _, Just _) -> failTableAt (keyPosition v "outline") (withCode "G03144" "corner-radius と outline は一緒に書けません")
+    (Nothing, _) | isJust corners -> failTableAt (keyPosition v "corners") (withCode "G03166" "corners には corner-radius が要ります")
+    (Just r, Nothing) -> case corners of
+      Just "all" -> pure (Rounded r AllCorners)
+      _ | mode == SinglePage -> failTableAt (keyPosition v (if isJust corners then "corners" else "corner-radius")) (withCode "G03166" "左右固定モードには小口が無いので、corners = \"all\" が要ります")
+      _ -> pure (Rounded r ForeEdge)
+    (Nothing, Just name) -> pure (Outline name)
+    (Nothing, Nothing)
+      | null windows -> failTableAt (valueAnn v) (withCode "G03166" "[page.die] に型がありません。corner-radius、outline、windows のどれかを書きます")
+      | otherwise -> pure PlainRect
+  pure (DieDef shape windows)
 
 -- | An element of folds (root ADR 0797). Errors are at the element.
 foldItemOf :: Value' l -> Matcher l FoldItem
@@ -4493,7 +4531,7 @@ resolvePaint plates (SwatchInput process tints stroke fill mode) = do
 
 instance FromValue Style where
   fromValue = parseTableFromValue $ do
-    page <- optKey "page"
+    paged <- optKeyOf "page" pageAndDie
     fonts <- fromMaybe Map.empty <$> optKey "fonts"
     cstyles <- fromMaybe Map.empty <$> optKey "character-styles"
     separators <- fromMaybe Map.empty <$> optKey "separators"
@@ -4589,7 +4627,7 @@ instance FromValue Style where
     columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
-    let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
+    let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout . fst) paged}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
       h <- fromValue v
       let enabledWritten = case v of
@@ -4601,7 +4639,8 @@ instance FromValue Style where
     let d = defaultStyle
     pure
       Style
-        { stPage = page,
+        { stPage = fst <$> paged,
+          stPageDie = snd =<< paged,
           stLayoutValues = Map.empty,
           stFonts = fonts,
           stFontEmbeddingSelection = Nothing,

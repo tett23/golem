@@ -16,6 +16,7 @@ import Control.Exception (finally)
 #endif
 import ConflictSpec (conflictTests)
 import Control.Monad (forM_)
+import CoverDieSpec (coverDieTests)
 import CoverSpec (coverTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
@@ -298,6 +299,7 @@ tests =
       fmtTableTests,
       fmtRubyTests,
       migrateTests,
+      coverDieTests,
       coverTests,
       finishingPlatesTests,
       fontBomTests,
