@@ -514,6 +514,24 @@ latexImportTests fuzzing =
         forM_ ["甲\\", "甲\\verb", "甲\\verb*"] $ \content -> do
           let out = gmOf (importWith (texFiles [("a.tex", content)]) "\\input{a}\\emph{b}\\emph{c}\n")
           assertBool (T.unpack out) ("[italic: b][italic: c]" `T.isInfixOf` out),
+      testCase "root ADR 0835 I2: a definition in an input that only a class reads for its definitions is in the mark" $ do
+        let files = texFiles [("lab.cls", "\\input{a}\n"), ("a.tex", "\\newcommand{\\y}{丙}\n")]
+            text = gmOf . importWith files . encodeUtf8 . ("\\documentclass{lab}\n" <>)
+        -- an input in the text of a macro, and one in an argument that does not end
+        text "\\newcommand{\\x}{\\input{a}乙}\n\\x\n" @?= "[unconverted \"\\\\newcommand{\\\\y}{丙}\" source=\"a.tex:1:1\"] 乙\n"
+        let out = text "\\newenvironment{z{\n\\newtheorem{\\input{a}l}{乙}\n\\begin{document}\n丁\n\\end{document}\n"
+        assertBool (T.unpack out) ("\\newcommand{\\y}{丙}" `T.isInfixOf` out),
+      testCase "root ADR 0835 I2: a default value that the text of its definition has no place for is in a warning" $ do
+        let tells source = length (filter ("の既定値 `甲` は使っていません" `T.isInfixOf`) (map cwReason (liWarnings (importText source))))
+        map tells ["\\newcommand{\\x}[2][甲]{乙#2}\n\\x{丙}\n", "\\newcommand{\\x}[2][甲]{#1#2}\n\\x{丙}\n", "\\newcommand{\\x}[2][甲]{#1#2}\n\\x[丁]{丙}\n"] @?= [1, 0, 1],
+      testCase "root ADR 0834: an end of an environment in a verb or a comment does not end it" $ do
+        -- what follows was a comment, from the percent sign of the verb
+        let open = "\\begin{z}\\verb|\\end{z}%| 乙\n"
+        assertBool (T.unpack (gm open)) ("乙" `T.isInfixOf` gm open)
+        gm "\\begin{equation}\nx % \\end{equation}\n+y\n\\end{equation}\n甲\n" @?= "@math\n```tex\nx % \\end{equation}\n+y\n```\n\n甲\n"
+        -- a percent sign and a verb are text where the text is as it is written
+        forM_ ["\\begin{lstlisting}\nf(\"%d\");\\end{lstlisting}", "\\begin{tabular}{l}\\begin{lstlisting}\n%\\verb|\\end{lstlisting}|\\end{tabular}"] $ \source ->
+          let out = gm (source <> " 乙\n") in assertBool (T.unpack out) ("乙\n" `T.isSuffixOf` out),
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"

@@ -305,12 +305,15 @@ UnsupportedCmd <- UnsupportedCmdText { TexRaw _span "対応していません" }
 # A command with what belongs to it: its arguments, the text of a verb, the
 # definition of a macro, the letter of an accent and the space after a row.
 UnsupportedCmdText :: ()
-UnsupportedCmdText <- "\\verb" "*"? !NameChar ![ \t\r\n] d:$(.) VerbBody(d) . { () }
+UnsupportedCmdText <- VerbText
                     / "\\" [egx]? "def" HSpace* "\\" (NameChar+ / .) (!"{" !"\\" ![\r\n] .)* BraceArgUnit { () }
                     / "\\" NameChar+ "*"? (HSpace* (OptArgUnit / BraceArgUnit))+ { () }
                     / "\\" ["'`^~=.] (BraceArgUnit / [a-zA-Z]) { () }
                     / "\\\\" "*"? HSpace* OptArgUnit { () }
                     / "\\\\*" { () }
+
+VerbText :: ()
+VerbText <- "\\verb" "*"? !NameChar ![ \t\r\n] d:$(.) VerbBody(d) . { () }
 
 VerbBody(delimiter :: T.Text) :: ()
 VerbBody <- (!(VerbEnd(delimiter)) ![\r\n] .)* &(VerbEnd(delimiter)) { () }
@@ -346,15 +349,25 @@ EnvBody <- (!(EnvEnd(target)) EnvPiece)* { () }
 EnvEnd(target :: T.Text) :: ()
 EnvEnd <- "\\end{" name:EnvName "}" &{ name == target } { () }
 
+# An end in a comment or in a verb is none, as it is none to TeX.
 EnvPiece :: ()
-EnvPiece <- ClosedEnv
+EnvPiece <- "%" (![\r\n] .)* { () }
+          / VerbText
+          / "\\url" BraceArgUnit { () }
+          / "\\href" BraceArgUnit { () }
+          / ClosedEnv
           / "\\" . { () }
           / . { () }
 
 # An environment that ends. The rule has no parameter, so its result at a
 # place is kept, and environments that do not end are not read again and again.
 ClosedEnv :: ()
-ClosedEnv <- "\\begin{" name:EnvName "}" EnvBody(name) "\\end{" name2:EnvName &{ name == name2 } "}" { () }
+ClosedEnv <- "\\begin{" name:VerbatimName "}" (!(EnvEnd(name)) .)* EnvEnd(name) { () }
+           / "\\begin{" name:EnvName "}" EnvBody(name) "\\end{" name2:EnvName &{ name == name2 } "}" { () }
+
+# The environments whose text is as it is written, those of the module Expand.
+VerbatimName :: T.Text
+VerbatimName <- $("verbatim*" / "verbatim" / "lstlisting" / "comment")
 
 PlainText :: TexNode
 PlainText <- t:$(PlainChar+) { TexText _span t }

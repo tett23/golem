@@ -692,8 +692,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       _ -> Nothing
     beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
 
-    -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
-    taken = Set.fromList [foundAt f | f <- msFound manuscript, usable f]
+    -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes.
+    -- One of a file that a class or a package alone reads for its definitions stays, since no warning tells of it.
+    taken = Set.fromList [foundAt f | f <- msFound manuscript, not (foundInStyle f), usable f]
     usable f
       | foundLocal f = False
       | mapped (nameOf f) = isNothing (defProblem (foundDefinition f)) || storesArguments (foundDefinition f)
@@ -811,7 +812,9 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           walk ctx at end
 
         use from d c end = do
-          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), eSize s, callTookDefault c) : eUses s}
+          -- a default value that the text has no place for is not used by the call either
+          let placed = 1 `elem` argumentNumbers (defBody d) || maybe True (T.null . T.strip) (defDefault d)
+          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), eSize s, callTookDefault c && placed) : eUses s}
           let unused = [(k, v) | (k, v) <- zip [1 :: Int ..] (callArguments c), k `notElem` argumentNumbers (defBody d), not (T.null (T.strip v)), k > 1 || not (callTookDefault c)]
           unless (null unused) $ do
             Origin file range <- gets (position ctx from end)
