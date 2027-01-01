@@ -534,6 +534,13 @@ latexImportTests fuzzing =
         -- a percent sign and a verb are text where the text is as it is written
         forM_ ["\\begin{lstlisting}\nf(\"%d\");\\end{lstlisting}", "\\begin{tabular}{l}\\begin{lstlisting}\n%\\verb|\\end{lstlisting}|\\end{tabular}"] $ \source ->
           let out = gm (source <> " 乙\n") in assertBool (T.unpack out) ("乙\n" `T.isSuffixOf` out),
+      testCase "root ADR 0834: a definition whose calls are all in commands that are left out is told of" $ do
+        let tells what source = length (filter (what `T.isInfixOf`) (map cwReason (liWarnings (importText source))))
+            unused = "の定義を読みましたが、使っていません"
+        forM_ ["\\pagestyle{\\y}", "\\emph{乙\\bibliographystyle{\\y}}", "\\begin{figure}\\pagestyle{\\y}\\includegraphics{a.png}\\end{figure}"] $ \dropped -> do
+          tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\n") @?= 1
+          tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\\y\n") @?= 0
+        tells "の既定値 `甲` は使っていません" "\\newcommand{\\y}[1][甲]{#1}\n\\pagestyle{\\y}\\y[乙]\n" @?= 1,
       testCase "root ADR 0835 I1: the fuzzing knows a plant that ends the verb it is in, and a loss of it" $ do
         let called = [Plants [] [("lab.cls", 0, form)] [(mainFile, 1, 0)] [] [] | form <- [0 .. length probeForms - 1]]
             linked = [Plants [("a.tex", 1)] [] [] [(mainFile, 1, "a.tex", form)] [] | form <- [0 .. 3]]
