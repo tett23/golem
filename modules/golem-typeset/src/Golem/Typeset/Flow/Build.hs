@@ -19,12 +19,12 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (force, rnf)
 import Control.Exception (evaluate)
-import Control.Monad (forM, forM_, join)
+import Control.Monad (forM, forM_, join, when)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.List.NonEmpty (nonEmpty)
@@ -70,6 +70,7 @@ import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
 import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), baselineRatio, borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
+import Golem.Resident qualified as R
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure (..))
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
@@ -83,6 +84,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
+import Golem.Typeset.Kept (LayoutKept (..), carriesOver, documentStride, layoutMemory, sameUnit, sparseIndices)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -153,17 +155,22 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
-                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures stages cacheDir printed inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
   where
     withNotices notices (Settled i g built ps) = Settled i g built {bFigureNotices = notices} ps
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
-layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+layoutFigures :: StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures stages cacheDir printed inp geom fonts resolutions digests tikzMap figures = do
+  -- what the build before left, in a resident process (proof of concept)
+  resident <- (&& isNothing cacheDir && isNothing (piScope inp)) <$> R.keeps R.PartLayout
+  before <- if resident then readIORef layoutMemory else pure Nothing
+  let carried = before >>= \old -> (,lkBuilt old) <$> carriesOver old inp geom fonts digests tikzMap printed
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
-      then Just <$> newIORef Nothing
+      then Just <$> newIORef (before >>= lkGrid)
       else pure Nothing
+  rounds <- newIORef (0 :: Int)
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -178,7 +185,8 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
-        built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
+        modifyIORef' rounds (+ 1)
+        built <- buildFlowFrom resident stages cacheDir globalKey inp geom fonts figures (((const True),) <$> prev <|> carried) assumed
         (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reuse) -> either (const []) (\pages -> paginateCounts built pages reuse) result) $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
@@ -204,8 +212,19 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
-      settled built assumed actual = if settledUnits inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
-  result <- fixpointWith settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+      settled built assumed actual = if settledUnits resident inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
+  result <- fixpointFrom (maybe (assumedBefore inp) lkAssumed before) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  when resident $ do
+    readIORef rounds >>= R.count "rounds"
+    case result of
+      Right (built, pages) -> do
+        grid <- maybe (pure Nothing) readIORef roundCache
+        let -- the pages that the last round gave ('settled'), as the next build starts with
+            assumed = feAssumed (bFlowEnv built)
+        _ <- evaluate (length (show assumed))
+        _ <- evaluate (length pages)
+        writeIORef layoutMemory (Just (LayoutKept inp geom fonts digests tikzMap printed built assumed grid))
+      Left _ -> pure ()
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -613,7 +632,11 @@ pages assumed and the pages laid out, gives the value to end with: the next
 round would change no unit (root ADR 0867).
 -}
 fixpointWith :: (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
+fixpointWith settledWith before = fixpointFrom before settledWith before
+
+-- | 'fixpointWith' whose first round assumes other pages, those of the build before (proof of concept).
+fixpointFrom :: Assumed -> (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom first' settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing first'
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -1215,7 +1238,11 @@ flowEnv inp geom fonts assumed = fe
 M of each list; a unit in lists is indented by them (golem-driver ADR 0013).
 -}
 flowUnits :: FlowEnv -> ([(Int, Unit)], Map Int Sp)
-flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] (withColumnSets style geom rawUnits)], widths)
+flowUnits = flowUnitsIn False
+
+-- | 'flowUnits', numbered apart in each document in a resident process ('sparseIndices').
+flowUnitsIn :: Bool -> FlowEnv -> ([(Int, Unit)], Map Int Sp)
+flowUnitsIn resident fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | let us = withColumnSets style geom rawUnits, (i, u) <- zip (if resident then sparseIndices us else [0 :: Int ..]) us], widths)
   where
     -- Split off the initial grapheme without losing its inline wrappers.
     withDrop u = case (uKind u, unitDropLines u, splitInitialText (uInlines u)) of
@@ -2072,9 +2099,13 @@ beside wrapped figures on a page of free alignment, which is laid out while
 its lines are numbered ('causalFreeFlow', root ADR 0801).
 -}
 buildFlowCached :: StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
-buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do
+buildFlowCached stages cacheDir globalKey inp geom fonts images prev = buildFlowFrom False stages cacheDir globalKey inp geom fonts images ((const True,) <$> prev)
+
+-- | 'buildFlowCached' after a round that may be of another build, with which of its units carry over (proof of concept).
+buildFlowFrom :: Bool -> StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe (Unit -> Bool, Built) -> Assumed -> IO Built
+buildFlowFrom resident stages cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed
-  (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits cacheDir globalKey fe images prev)
+  (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits resident cacheDir globalKey fe images prev)
   let built = numberComposedFlow inp geom fe units widths composed
   runStage stages PhaseLayoutFlow (forceNumbered (null jobs)) flowCounts . pure $
     if freeAlignment inp && not (null jobs)
@@ -2111,15 +2142,26 @@ wrapped, and the units composed: a unit at a time, in parallel. The last are
 the units whose composition is that of the round before or of the cache,
 which only the counts of the detailed timings ask for (root ADR 0831).
 -}
-composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits, Set.Set Int)
-composeUnits cacheDir globalKey fe images prev = do
+composeUnits :: Bool -> Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe (Unit -> Bool, Built) -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits, Set.Set Int)
+composeUnits resident cacheDir globalKey fe images before' = do
   let inp = feInput fe
       assumed = feAssumed fe
-      (units, widths) = flowUnits fe
+      prev = snd <$> before'
+      (units, widths) = flowUnitsIn resident fe
       unitAt = Map.fromList units
       -- the units the round before composed the same way: none if the number of the units or the widths of the list markers differ (docs/adr ADR 0256)
-      unchanged = case prev of
-        Just p
+      unchanged = case before' of
+        Just (carries, p)
+          | resident,
+            bWidths p == widths ->
+              let assumedThen = feAssumed (bFlowEnv p)
+                  bookThen = piBook (feInput (bFlowEnv p))
+                  stylesOf us = Map.fromList [(uDocumentIndex u, uStyle u) | u <- us]
+                  styles = Map.intersectionWith R.same (stylesOf (map snd (bUnits p))) (stylesOf (map snd units))
+                  samePages u = all (\l -> labelPageOf bookThen assumedThen l == labelPageOf (piBook inp) assumed l) (unitPageRefs u)
+               in Set.fromList [i | (i, u) <- units, Just u' <- [Map.lookup i (cuUnits (bComposed p))], sameUnit (\d -> Map.findWithDefault False d styles) u u', carries u, samePages u, Map.lookup i (asCuts assumed) == Map.lookup i (asCuts assumedThen)]
+        Just (_, p)
+          | resident -> Set.empty
           | length (bUnits p) == length units && bWidths p == widths ->
               let before = feAssumed (bFlowEnv p)
                in Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', samePageRefs (piBook inp) before assumed u, Map.lookup i (asCuts assumed) == Map.lookup i (asCuts before)]
@@ -2161,7 +2203,7 @@ composeUnits cacheDir globalKey fe images prev = do
         let before = cuBesides (bComposed p)
             js = besideParagraphs unitAt before i
             -- the figure, the paragraphs beside it, and the unit after them, if there is one
-            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
+            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], if resident then Map.member k unitAt else k < length units]
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
       reusedBesideDisk i =
         case Map.lookup i figures of
@@ -2237,6 +2279,7 @@ composeUnits cacheDir globalKey fe images prev = do
               <> [i | i <- Map.keys figures, isJust (reused cuFigures i)]
               <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
           )
+  when resident $ R.count "unitsKept" (Set.size takenOver) >> R.count "unitsSet" (length rest + length tableUnits + length codeUnits + Map.size figures + Map.size besides)
   pure (units, widths, map fst jobs, composed, takenOver)
 
 numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built
@@ -2268,8 +2311,10 @@ numberComposedFlow inp geom fe units widths composed =
              ]
       {- the block (and so the file) of each unit that has an id, by its first
       id (golem-driver ADR 0014), and the first id of each such unit (docs/adr/0267) -}
-      stepFiles (nb, spans, firsts) iu@(i, u) =
-        let nb' = numberUnit fe composed nb iu
+      stepFiles (nb0, spans, firsts) iu@(i, u) =
+        let -- the lines of a document numbered apart too, where its units are ('sparseIndices')
+            nb = if i `div` documentStride > nuNext nb0 `div` documentStride then nb0 {nuNext = i `div` documentStride * documentStride} else nb0
+            nb' = numberUnit fe composed nb iu
          in if nuNext nb' > nuNext nb then (nb', Map.insert (nuNext nb) (uSpan u) spans, Map.insert i (nuNext nb) firsts) else (nb', spans, firsts)
       lineFiles = Map.map spanFile lineSpans
       separatorErrors =
@@ -2830,12 +2875,12 @@ page a unit refers to is the one assumed, and the marks that moved, if
 any, change no unit and no width of the markers of a list. They are asked
 in this order, as the last makes the units again.
 -}
-settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Assumed -> Bool
-settledUnits inp geom fonts built assumed actual =
+settledUnits :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Assumed -> Bool
+settledUnits resident inp geom fonts built assumed actual =
   asCuts actual == asCuts assumed
     && asMasters actual == asMasters assumed
     && all (samePageRefs (piBook inp) assumed actual . snd) (bUnits built)
-    && (asMarks actual == asMarks assumed || flowUnits (flowEnv inp geom fonts actual) == (bUnits built, bWidths built))
+    && (asMarks actual == asMarks assumed || flowUnitsIn resident (flowEnv inp geom fonts actual) == (bUnits built, bWidths built))
 
 {- | Whether every page a unit refers to is the same in two assumptions, as
 the composition reads it ('lookEnv'): of a note, the page of its mark. It

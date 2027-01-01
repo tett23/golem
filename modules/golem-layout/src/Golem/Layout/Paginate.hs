@@ -287,7 +287,7 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
           (start, shortfalls) = case listToMaybe (reverse prefix) of
             Just (GridInterval _ _ (GridSolved st _) sf) -> (st, sf)
             Nothing -> (initialState env, Map.empty)
-          fresh = solveIntervals env optCfg (drop (length prefix) oldCheckpoints) start shortfalls (drop (length prefix) intervals)
+          fresh = solveIntervals env optCfg (fromTheEnd (length intervals) oldCheckpoints) start shortfalls (drop (length prefix) intervals)
           checkpoints = prefix <> fresh
           finalShortfalls = case listToMaybe (reverse fresh) of
             Just (GridInterval _ _ _ sf) -> sf
@@ -300,6 +300,14 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
     intervals
       | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
       | otherwise = splitIntervals base flows
+    -- the intervals of the round before after the common ones, those of a book with more or fewer of them paired from the end
+    fromTheEnd _ [] = []
+    fromTheEnd n cps
+      | extra >= 0 = drop (common + extra) (map Just cps)
+      | otherwise = replicate (negate extra) Nothing <> drop common (map Just cps)
+      where
+        extra = length cps - n
+        common = length (takeCommon intervals cps)
     takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _ _) : rest)
       | input == previous = checkpoint : takeCommon inputs rest
     takeCommon _ _ = []
@@ -312,12 +320,12 @@ before it. The result is that of solving them in turn (root ADR 0892). An
 interval takes what the one at its place in the round before gave, where it
 can ('solvedBefore').
 -}
-solveIntervals :: Env -> PageOptConfig -> [GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
+solveIntervals :: Env -> PageOptConfig -> [Maybe GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
 solveIntervals env optCfg before start shortfalls intervals = case intervals of
   _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed asked)
   _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- asked]
   where
-    asked = zip (map Just before <> repeat Nothing) intervals
+    asked = zip (before <> repeat Nothing) intervals
     solveFrom st (old, input) = fromMaybe (solveWith env optCfg st input) (old >>= solvedBefore env st input)
     full st input = let GridSolved st' _ = solveWith env optCfg {pocShortfall = 0} st input in st'
     guesses = scanl full start (take (length intervals - 1) intervals)

@@ -28,6 +28,7 @@ import Golem.Geometry (FillRule (..))
 import Golem.Geometry.Polygon (RPoint, flattenPathWith, indexPolygons, reachInIndex)
 import Golem.Layout.KnuthPlass (Sp (..))
 import Golem.Project.PathData (Path)
+import Golem.Resident qualified as R
 
 {- | An exclusion area: its side, the most a line loses, how many grid
 lines it covers, the wrap gap, and its edge in a band (root ADR 0464):
@@ -50,6 +51,10 @@ data Exclusion = Exclusion
   deriving stock (Generic)
   -- 'exEdge' is evaluated no further than to a function: its results are of the bands asked for (root ADR 0801)
   deriving anyclass (NFData)
+
+-- | Of two edges, only one shared in memory is known to be the same (proof of concept).
+instance Eq Exclusion where
+  Exclusion s1 w1 l1 g1 e1 == Exclusion s2 w2 l2 g2 e2 = (s1, w1, l1, g1) == (s2, w2, l2, g2) && R.samePointer e1 e2
 
 instance Show Exclusion where
   showsPrec d ex =

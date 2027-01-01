@@ -26,6 +26,7 @@ import Data.Function (on)
 import Data.Functor ((<&>))
 import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (find, groupBy, mapAccumL, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, maybeToList)
@@ -50,6 +51,7 @@ import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Project.Style.Local (LocalStyles)
 import Golem.Project.Style.Types (Composition (..), FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
 import Golem.Syntax
+import Golem.Resident qualified as R
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
 import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
@@ -79,8 +81,50 @@ golemFontProvider =
          in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
     )
 
+{- | The fonts loaded by the build before, in a resident process (proof of
+concept): what decided them, the bytes of their files, and the fonts, whose
+shapings and subsets are kept with them.
+-}
+fontMemory :: IORef (Maybe (FontKey, (LoadedFonts, InlineFontCheck)))
+fontMemory = R.newMemory Nothing
+{-# NOINLINE fontMemory #-}
+
+type FontKey = (FileId, Text, Map.Map Text FontRole, [Text], ([[AxisSetting]], [Text]), [(FilePath, Maybe BS.ByteString)])
+
 loadWithControls :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
-loadWithControls files fid style locals scopes directRoles =
+loadWithControls files fid style locals scopes directRoles = do
+  resident <- R.keeps R.PartLayout
+  if not resident || not (null (bodyFontDiagnostics fid style))
+    then loadAnew files fid style locals scopes directRoles
+    else do
+      let scoped = maybe [] (Map.elems . fesScopeRoles) (stFontEmbeddingSelection style)
+          names = nubOrd (usedRoles style locals <> directRoles <> scoped)
+          paths = nubOrd ([p | n <- names, Just fr <- [Map.lookup n (stFonts style)], Just p <- [frJa fr, frLatin fr, frIpa fr]] <> [ufFont rule | n <- names, Just fr <- [Map.lookup n (stFonts style)], rule <- frUnicodeFonts fr])
+      bytes <- mapM (\p -> (p,) <$> (filesResolve files p >>= either (const (pure Nothing)) (fmap Just . filesRead files))) paths
+      let key = (fid, bodyRole style, stFonts style, names, (scopes, directRoles), bytes)
+      before <- readIORef fontMemory
+      case before of
+        Just (key', made) | key == key' -> pure (Right made)
+        _ -> do
+          loaded <- loadAnew files fid style locals scopes directRoles
+          case loaded of
+            Left ds -> pure (Left ds)
+            Right (fonts, check) -> do
+              subsets <- newIORef Map.empty
+              let embed face vertical glyphs = do
+                    known <- readIORef subsets
+                    case Map.lookup (face, vertical) known of
+                      Just (glyphs', subset) | glyphs == glyphs' -> pure subset
+                      _ -> do
+                        subset <- lfEmbed fonts face vertical glyphs
+                        modifyIORef' subsets (Map.insert (face, vertical) (glyphs, subset))
+                        pure subset
+                  made = (fonts {lfEmbed = embed}, check)
+              writeIORef fontMemory (Just (key, made))
+              pure (Right made)
+
+loadAnew :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
+loadAnew files fid style locals scopes directRoles =
   let body = bodyRole style
       err code = diagnostic code Error (mkSpan fid 0 0)
       read' path = do

@@ -52,6 +52,7 @@ library
                     Golem.Typeset.PageSummary
                     Golem.Typeset.PlainRun
                     Golem.Typeset.Label
+                    Golem.Typeset.Kept
                     Golem.Typeset.Math
                     Golem.Typeset.Memo
                     Golem.Typeset.Overhang
@@ -76,6 +77,7 @@ library
                     Golem.Typeset.Pages
   build-depends:
     , JuicyPixels   ==3.3.9
+    , golem-resident
     , async         >=2.2  && <2.3
     , base          >=4.20 && <4.21
     , binary        >=0.8  && <0.9

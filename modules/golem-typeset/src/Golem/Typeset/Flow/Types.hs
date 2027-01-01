@@ -127,12 +127,18 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
 import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
+import Golem.Resident qualified as R
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Fonts
 import Golem.Typeset.Math (decodeMathSlot, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathFontOf)
+
+-- | Lines shared by two builds are equal without a walk (proof of concept).
+instance Eq SetLine where
+  SetLine l1 a1 b1 n1 s1 p1 c1 == SetLine l2 a2 b2 n2 s2 p2 c2 =
+    a1 == a2 && b1 == b2 && p1 == p2 && c1 == c2 && R.same l1 l2 && R.same n1 n2 && R.same s1 s2
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine
@@ -187,7 +193,7 @@ data CodeInfo = CodeInfo
     ciIndent :: !Sp,
     ciSize :: !Sp
   }
-  deriving stock (Show, Generic)
+  deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
 -- | The caption of a code block as set (golem-driver ADR 0023): its lines, size, pitch, grid lines and index marks.
@@ -216,7 +222,7 @@ data CodeCaption
         ccFootnotes :: [(NoteId, [Line])],
         ccSidenotes :: [(Int, SrcSpan, [PartLine])]
       }
-  deriving stock (Generic)
+  deriving stock (Eq, Generic)
   deriving anyclass (NFData)
 
 captionFootnotes :: CodeCaption -> [(NoteId, [Line])]
@@ -279,7 +285,7 @@ data PlacedSidenote = PlacedSidenote
     psTop :: !Sp,
     psLines :: ![PartLine]
   }
-  deriving stock (Show)
+  deriving stock (Eq, Show)
 
 {- | A text frame as placed on a page (root ADR 0438): its name, where it
 was asked for (the @frame, or the frame of style.toml a master page puts),
@@ -295,7 +301,7 @@ data PlacedFrame = PlacedFrame
     -- | the image of a frame that holds one instead of text (root ADR 0527)
     pfrImage :: !(Maybe FrameImage)
   }
-  deriving stock (Show)
+  deriving stock (Eq, Show)
 
 -- | A rectangle of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
 instance NFData PlacedFrame where
@@ -311,7 +317,7 @@ data FrameImage = FrameImage
     fiRect :: !Rect,
     fiClip :: !Path
   }
-  deriving stock (Show)
+  deriving stock (Eq, Show)
 
 instance NFData FrameImage where
   rnf (FrameImage key content rect clip) = rect `seq` rnf (key, content) `seq` forcePath clip
@@ -367,7 +373,7 @@ data PlacedFigure = PlacedFigure
     -- | figure alignment along the lines (root ADR 0641)
     pfImageAlign :: !(Maybe FigureCaptionAlign)
   }
-  deriving stock (Generic)
+  deriving stock (Eq, Generic)
   deriving anyclass (NFData)
 
 {- | A figure on a page of its own (root ADR 0509): what it covers, whether
@@ -557,7 +563,7 @@ data TocPage = TocPage
     -- | the page number as set
     tpNumber :: !Line
   }
-  deriving stock (Show)
+  deriving stock (Eq, Show)
 
 -- | Inline lists for collecting note sites, including code captions.
 blockNoteInlineLists :: Block -> [[Inline]]
