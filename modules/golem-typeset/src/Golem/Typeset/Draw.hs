@@ -44,6 +44,7 @@ import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromLeft, lefts)
 import Data.Foldable (toList)
+import Data.IORef (IORef, readIORef, writeIORef)
 import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -100,6 +101,7 @@ import Golem.Project.Style.Folds (foldsOf, writesFolds)
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPaint (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, foldMarksOf, gradientStops)
+import Golem.Resident qualified as R
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Syntax.Text (tshow)
@@ -144,6 +146,7 @@ import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Golem.Unicode.Undecided (isUndecided, withQuestionMarks)
 import Text.Printf (printf)
+import System.IO.Unsafe (unsafePerformIO)
 
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
 @printed@, and that for the screen, with the PDF/UA of [targets.pdf-screen],
@@ -912,6 +915,171 @@ forceGlyphProducts (GlyphProducts font roles colours swatches private outlines i
     `seq` runs
     `seq` foldr (\v z -> maybe () (\(name, c) -> name `seq` c `seq` ()) (V.gvColor v) `seq` z) () views
 
+{- | Proof of concept (branch poc/resident-incremental): what every page is
+drawn from, and what one page is. A page whose key is that of the build
+before is not drawn again.
+-}
+data BookKey = BookKey Style PageGeometry LoadedFonts (Maybe P.MarkStyle) (Map FileId LocalStyles) (Set.Set FileId) Bool Bool ReadingsAs (Map Text ByteString) FileId Bool
+
+sameBook :: BookKey -> BookKey -> Bool
+sameBook (BookKey a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12) (BookKey b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12) =
+  R.samePointer a3 b3 && a2 == b2 && a4 == b4 && (a6, a7, a8, a9, a11, a12) == (b6, b7, b8, b9, b11, b12) && a10 == b10 && R.same a5 b5 && R.same a1 b1
+
+data PageKey = PageKey
+  { pkPages :: [PageOutAt Sp],
+    -- | the master page and the master frame of the page
+    pkMaster :: Maybe (Maybe (Text, MasterGeometry), Maybe Text),
+    -- | the running head, the label, the hidden folio, the paths, the frames and the sidenotes of the page
+    pkHeads :: Maybe [[Inline]],
+    pkLabel :: Maybe PageLabel,
+    pkHidden :: Maybe [(Char, (Sp, Sp))],
+    pkPaths :: Maybe [(LS.Shape, Maybe GradientDef)],
+    pkFrames :: [Maybe [PlacedFrame]],
+    pkSidenotes :: Maybe [PlacedSidenote],
+    -- | of each line of the page: its block, whether it is drawn here first, its pitch
+    pkPlaces :: [(Int, SrcSpan, Bool, Maybe Sp)],
+    pkLines :: [(Int, SetLine)],
+    pkTocPages :: [(Int, TocPage)],
+    pkTableLines :: [(Int, [(Sp, SetLine)])],
+    pkCaptions :: [(Int, CodeCaption)],
+    pkHeadings :: [(Int, HeadingBlock)],
+    pkHeadingBoxes :: [(Int, (BoxPaint, Sp))],
+    pkCodes :: [(Int, CodeInfo)],
+    pkSeparators :: [(Int, SeparatorAppearance)],
+    pkNotes :: [(NoteId, [Line], SrcSpan)],
+    pkInks :: [(Int, TableGeometry)],
+    pkRules :: [(Int, RuledInfo)],
+    pkBoxes :: [(Int, BoxInfo)],
+    -- | the figures, without their images, whose digests are in the key of the book, and the numbers of their objects
+    pkFigures :: [(Int, PlacedFigure)],
+    pkObjects :: [(Maybe P.FormRef, Maybe P.ImageRef, Maybe TikzFigure, Maybe ((Rational, Rational), [Either P.FormRef (Matrix6, SetLabel)]))]
+  }
+  deriving stock (Eq)
+
+pageKey :: DrawEnv -> Map Int (Maybe (Text, MasterGeometry), Maybe Text) -> [PageOutAt Sp] -> PageKey
+pageKey env masters ps =
+  PageKey
+    { pkPages = map (\p -> p {poLabels = [], poMarks = [], poUnmet = [], poSections = []}) ps,
+      pkMaster = Map.lookup n masters,
+      pkHeads = Map.lookup n (deHeads env),
+      pkLabel = Map.lookup n (deLabels env),
+      pkHidden = Map.lookup n (deHidden env),
+      pkPaths = Map.lookup n (deManuscriptPaths env),
+      pkFrames = [Map.lookup m (plFrames layout) | m <- n : maybe [] pure (LS.spreadPartner (pgLayout (deGeom env)) (dePageCount env) n)],
+      pkSidenotes = Map.lookup n (plSidenotes layout),
+      pkPlaces = [(i, spanOfLine env i, Map.lookup i (deFirstPlace env) `elem` [Nothing, Just (n, c)], Map.lookup i (plLinePitches layout)) | (c, i) <- placed],
+      pkLines = picked (plLines layout),
+      pkTocPages = picked (plTocPages layout),
+      pkTableLines = picked (plTableLines layout),
+      pkCaptions = picked (plTableCaptions layout),
+      pkHeadings = picked (plHeadings layout),
+      pkHeadingBoxes = picked (plHeadingBoxes layout),
+      pkCodes = picked (plCodes layout),
+      pkSeparators = picked (plSeparatorRules layout),
+      pkNotes = [(nid, Map.findWithDefault [] nid (deNoteBodies env), noteSpan env nid) | p <- ps, (nid, _, _) <- poFootnotes p],
+      pkInks = [(i, v) | p <- ps, seg <- poTables p, let i = tsTable seg, Just v <- [Map.lookup i (deTableInks env)]],
+      pkRules = [(i, v) | p <- ps, r <- poRules p, let i = prId r, Just v <- [Map.lookup i (plRules layout)]],
+      pkBoxes = [(i, v) | p <- ps, b <- poBoxes p, let i = bsBox b, Just v <- [Map.lookup i (plBoxes layout)]],
+      pkFigures = [(i, f {pfContent = P.SvgFigure (P.Drawing (0, 0) [] [] )}) | (i, f) <- figures],
+      pkObjects = [(Map.lookup k (deFormRefs env), Map.lookup k (deFrameImageRefs env), Map.lookup (fst k) (deTikz env), Map.lookup (fst k) (deDrawings env)) | k <- [(pfSource f, pfPage f) | (_, f) <- figures] <> [fiKey i | Just fs <- [Map.lookup n (plFrames layout)], f <- fs, Just i <- [pfrImage f]]]
+    }
+  where
+    layout = deLayout env
+    n = maybe 0 poNumber (listToMaybe ps)
+    placed =
+      [ (poColumn p, i)
+      | p <- ps,
+        (_, slot) <- poSlots p,
+        i <- case slot of
+          SLine i -> [i]
+          SFigure i -> [i]
+          SWrapped i -> [i]
+          SPageFigure i -> [i]
+          SHeading i k -> take (max 1 k) [i ..]
+          SCode i k _ -> take (max 1 k) [i ..]
+      ]
+    picked :: Map Int a -> [(Int, a)]
+    picked m = [(i, v) | (_, i) <- placed, Just v <- [Map.lookup i m]]
+    figures = picked (plFigures layout)
+
+data PagesKept = PagesKept BookKey (Map P.FontRef (Map Int Text)) (Map Int (PageKey, (PageDrawn, GlyphProducts)))
+
+pageMemory :: IORef (Maybe PagesKept)
+pageMemory = R.newMemory Nothing
+{-# NOINLINE pageMemory #-}
+
+{- | The pages with what is read of them, those equal to the build before
+taken from it. The content of a page depends on the ToUnicode entries of the
+whole book too, which come from every page, so that is decided apart, as the
+content is read: when the entries of a glyph of the page changed, its content
+is drawn again.
+-}
+keptProducts :: ([PageOutAt Sp] -> PageKey) -> BookKey -> Map P.FontRef (Map Int Text) -> [([PageOutAt Sp], (PageDrawn, GlyphProducts))] -> [(PageDrawn, GlyphProducts)]
+keptProducts keyOf book entries pages = unsafePerformIO $ do
+  on <- R.keeps R.PartPages
+  if not on
+    then pure (P.parPages (map snd pages))
+    else do
+      before <- readIORef pageMemory
+      let old = case before of
+            Just (PagesKept book' entries' kept) | sameBook book' book -> Just (entries', kept)
+            _ -> Nothing
+          take1 (ps, fresh) =
+            let key = keyOf ps
+                n = maybe 0 poNumber (listToMaybe ps)
+             in case old >>= \(entries', kept) -> (entries',) <$> Map.lookup n kept of
+                  Just (entries', (key', (pd, products)))
+                    | key == key' ->
+                        (True, (n, (key', (pd {pdContent = if sameEntries entries' entries products then pdContent pd else pdContent (fst fresh)}, products))))
+                  _ -> (False, (n, (key, fresh)))
+          made = P.parPages (map ((\r@(_, (_, (key, (_, products)))) -> forceKey key `seq` products `seq` r) . take1) pages)
+      R.count "pages" (length made)
+      R.count "pagesKept" (length (filter fst made))
+      R.noteChanged "pagesChanged" [n | (False, (n, _)) <- made]
+      writeIORef pageMemory (Just (PagesKept book entries (Map.fromList (map snd made))))
+      pure (map (snd . snd . snd) made)
+  where
+    -- no key may hold the layout of its build
+    forceKey (PageKey a b c d e f g h i j k l m o p q r s u v w x y) =
+      foldr seq () a `seq` b `seq` c `seq` d `seq` e `seq` f `seq` foldr seq () g `seq` h `seq` rnf i `seq` spine j `seq` spine k `seq` spine l `seq` spine m `seq` spine o `seq` spine p `seq` spine q `seq` spine r `seq` foldr (\(_, ls, sp) z -> foldr seq () ls `seq` sp `seq` z) () s `seq` spine u `seq` spine v `seq` spine w `seq` spine x `seq` foldr (\(a1, a2, a3, a4) z -> a1 `seq` a2 `seq` a3 `seq` a4 `seq` z) () y
+    spine :: [(Int, a)] -> ()
+    spine = foldr (\(i, v) z -> i `seq` v `seq` z) ()
+
+-- | Whether the ToUnicode entries of the glyphs of a page are the same.
+sameEntries :: Map P.FontRef (Map Int Text) -> Map P.FontRef (Map Int Text) -> GlyphProducts -> Bool
+sameEntries before after products =
+  and
+    [ Map.lookup g was == Map.lookup g now
+    | (font, glyphs) <- Map.toList (fst (gpFontData products)),
+      let was = Map.findWithDefault Map.empty font before
+          now = Map.findWithDefault Map.empty font after,
+      g <- IntSet.toList (IntSet.fromList [g | (g, _, _) <- glyphs])
+    ]
+
+inkMemory :: IORef (Maybe ((Style, PageGeometry), LoadedFonts, Map Int (TableGeometry, [Maybe [(Sp, SetLine)]], TableGeometry)))
+inkMemory = R.newMemory Nothing
+{-# NOINLINE inkMemory #-}
+
+-- | The inks of the tables, those of the lines of the build before taken from it.
+keptInks :: (Style, PageGeometry) -> LoadedFonts -> Map Int [(Sp, SetLine)] -> (Int -> TableGeometry -> TableGeometry) -> Map Int TableGeometry -> Map Int TableGeometry
+keptInks key fonts tableLines ink tables = unsafePerformIO $ do
+  on <- R.keeps R.PartPages
+  if not on
+    then pure (Map.mapWithKey ink tables)
+    else do
+      before <- readIORef inkMemory
+      let old = case before of
+            Just (key', fonts', kept) | R.samePointer fonts fonts', key == key' -> kept
+            _ -> Map.empty
+          one i tg =
+            let ls = [Map.lookup l tableLines | l <- [i .. i + tgLines tg - 1]]
+             in case Map.lookup i old of
+                  Just kept@(tg', ls', _) | tg == tg', ls == ls' -> kept
+                  _ -> (tg, ls, ink i tg)
+          made = Map.mapWithKey one tables
+      writeIORef inkMemory (Just (key, fonts, made))
+      pure (Map.map (\(_, _, tg) -> tg) made)
+
 -- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
 collectGlyphMaps ::
   [PageDrawn] ->
@@ -1022,6 +1190,7 @@ data ReadingsAs
     become artifacts
     -}
     ReadingsTracked
+  deriving stock (Eq)
 
 {- | The leaf that a reading to keep has until the pages have lost what they
 do not show: no leaf of the tree has a number under 0 in its path.
@@ -1122,7 +1291,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
             deBaseSet = fmap (\n -> fromIntegral n * pgLinePitch geom) (pageColumnSet (piStyle inp) geom),
             deTextEntries = textEntries,
             deNoteBodies = Map.fromList [note | sl <- Map.elems (plLines layout), note <- slNotes sl],
-            deTableInks = Map.mapWithKey (tableInk env) (plTables layout),
+            deTableInks = if compactGlyphs then keptInks (piStyle inp, geom) fonts (plTableLines layout) (tableInk env) (plTables layout) else Map.mapWithKey (tableInk env) (plTables layout),
             deHidden = hiddenFolios inp geom layout,
             deFormRefs = formRefs,
             deDrawings = Map.map (fmap (map snd)) labelForms,
@@ -1183,7 +1352,11 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       (drawnRaw, galleyStops) = maybe (flattened, []) (galleyPages env flattened) galley
       -- with a source map or without one, so that the bytes of the PDF do not depend on it (root ADR 0868)
       compactGlyphs = printed && not screen && null hideSites && not flatten && isNothing galley
-      pageProducts = P.parPages (zipWith summarize [1 ..] drawnRaw)
+      pageProducts
+        | compactGlyphs = keptProducts pageKeyOf bookKey textEntries (zip (pagesOf (plPages layout)) (zipWith summarize [1 ..] drawnRaw))
+        | otherwise = P.parPages (zipWith summarize [1 ..] drawnRaw)
+      bookKey = BookKey (piStyle inp) geom fonts (piMarks inp) (piLocalStyles inp) manuscripts (isJust (P.pxPdfA =<< intent)) (sourceMap == NoSourceMap) (deReadings env) (plFigureDigests layout) (piStyleFile inp) (isJust intent)
+      pageKeyOf = pageKey env (Map.fromList (zip [poNumber p | p : _ <- pagesOf (plPages layout)] (zip (pageMasterNames inp geom layout) (pageBodyFrames inp layout))))
       drawn = if compactGlyphs then map fst pageProducts else drawnRaw
       manuscripts = Map.keysSet (projectSources (piProject inp))
       runs = if compactGlyphs then [gpRuns products | (_, products) <- pageProducts] else map (packRuns . lineRuns manuscripts . summaryLines) drawnRaw

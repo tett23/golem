@@ -12,6 +12,7 @@ module Golem.Preflight.PageRuns
     moveRuns,
     pageRuns,
     runCount,
+    sharedRuns,
   )
 where
 
@@ -19,6 +20,7 @@ import Data.Int (Int32)
 import Data.Vector.Unboxed (Vector, (!))
 import Data.Vector.Unboxed qualified as U
 import Data.Word (Word8)
+import Golem.Resident qualified as R
 import Golem.Length (Sp (..))
 import Golem.Pdf.GlyphBuf (toInt32)
 import Golem.Pdf.Rect (Rect (..))
@@ -126,6 +128,11 @@ tableOf rows =
     place f = U.fromListN m (map f places)
 
 -- | The runs moved right and up by a length.
+-- | Whether two are the same runs in memory, at one place: False tells nothing (proof of concept).
+sharedRuns :: PageRuns -> PageRuns -> Bool
+sharedRuns (Packed a t) (Packed b u) = a == b && R.samePointer t u
+sharedRuns _ _ = False
+
 moveRuns :: Sp -> PageRuns -> PageRuns
 moveRuns by = \case
   Packed at table -> Packed (at + by) table

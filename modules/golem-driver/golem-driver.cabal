@@ -66,6 +66,7 @@ library
                     Golem.Driver.PageMap.Alignment
   build-depends:
     , aeson         >=2.2 && <2.3
+    , golem-resident
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
     , containers    >=0.6  && <0.8

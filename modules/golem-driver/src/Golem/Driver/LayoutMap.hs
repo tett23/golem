@@ -19,6 +19,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
+import Data.IORef (IORef, readIORef, writeIORef)
 import Data.List (intersperse, mapAccumL, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -30,11 +31,13 @@ import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Writer (parPages)
-import Golem.Preflight.PageRuns (pageRuns, runCount)
+import Golem.Preflight.PageRuns (pageRuns, runCount, sharedRuns)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
+import Golem.Resident qualified as R
 import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex, offsetToUtf16LineCol)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Unicode.Grapheme (graphemeClusters)
+import System.IO.Unsafe (unsafePerformIO)
 
 {- | The map of a PDF: its mode (@final@, or @galley@ for the galley, root
 ADR 0662), its bytes, the inputs as logical names and their
@@ -62,10 +65,69 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       ]
   where
     pdfHash = sha256 pdf
-    hashed = [(name, sha256 content) | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]
+    hashed
+      | resident = unsafePerformIO $ do
+          before <- readIORef hashMemory
+          let one (name, content) = case Map.lookup name before of
+                Just (content', h) | content == content' -> (name, (content, h))
+                _ -> (name, (content, sha256 content))
+              made = map one (sortOn (TE.encodeUtf8 . fst) inputs)
+          writeIORef hashMemory (Map.fromList made)
+          pure [(name, h) | (name, (_, h)) <- made]
+      | otherwise = [(name, sha256 content) | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]
     -- the elements of the two arrays, a few pages at a time, with commas between them
-    runParts = [part [run r | p <- ps, r <- runsOn p] | ps <- chunksOf pagesInPart numbered]
-    pageParts = [part (map page ps) | ps <- chunksOf pagesInPart numbered]
+    resident = unsafePerformIO (R.keeps R.PartMap)
+    runParts
+      | resident = [BL.toStrict (B.toLazyByteString (commas (concat [map (keptRun n first firstLine) (kmRuns k) | (NumberedPage _ n first _, firstLine, k) <- ps]))) | ps <- chunksOf pagesInPart keptPages]
+      | otherwise = [part [run r | p <- ps, r <- runsOn p] | ps <- chunksOf pagesInPart numbered]
+    pageParts
+      | resident = [BL.toStrict (B.toLazyByteString (commas [filled first (kmPage k) | (NumberedPage _ _ first _, _, k) <- ps])) | ps <- chunksOf pagesInPart keptPages]
+      | otherwise = [part (map page ps) | ps <- chunksOf pagesInPart numbered]
+    {- of a resident process, each page as it was written but for the ids of
+    its runs and lines and its number, which those before it move -}
+    keptRun n first firstLine (KeptRun before i line after) =
+      B.byteString before <> B.intDec (first + i) <> B.string7 ",\"lineId\":" <> maybe nullValue (B.intDec . (firstLine +)) line <> B.string7 ",\"page\":" <> B.intDec n <> B.byteString after
+    filled first = mconcat . map (\(bytes, i) -> B.byteString bytes <> maybe mempty (B.intDec . (first +)) i)
+    keptPages = [(p, firstLineOf p, k) | (p, k) <- zip numbered kept]
+    firstLineOf (NumberedPage _ _ _ ids) = if IntMap.null ids then 0 else minimum (IntMap.elems ids)
+    kept
+      | resident = unsafePerformIO $ do
+          before <- readIORef mapMemory
+          let unmoved = case before of
+                Just (_, texts) -> Map.intersectionWith agreement texts manuscripts
+                Nothing -> Map.empty
+              one p@(NumberedPage f n _ _) = case before >>= Map.lookup n . fst of
+                Just k | sameFrame f (kmFrame k), all (reaches unmoved) (Map.toList (kmReach k)) -> (True, k)
+                _ -> (False, keepPage p)
+              made = parPages (map one numbered)
+          R.count "mapPages" (length made)
+          R.count "mapPagesKept" (length (filter fst made))
+          writeIORef mapMemory (Just (Map.fromList [(n, k) | (NumberedPage _ n _ _, (_, k)) <- zip numbered made], manuscripts))
+          pure (map snd made)
+      | otherwise = []
+    sameFrame a b = pfMediaBox a == pfMediaBox b && pfTrimBox a == pfTrimBox b && pfVertical a == pfVertical b && pfColumns a == pfColumns b && pfFolds a == pfFolds b && sharedRuns (pfRuns a) (pfRuns b)
+    keepPage p@(NumberedPage f _ first ids) =
+      let firstLine = firstLineOf p
+          rs = runsOn p
+          strict = BL.toStrict . B.toLazyByteString
+          keptOf r@(Numbered i _ line _) = KeptRun (strict (runHead r)) (i - first) (subtract firstLine <$> line) (strict (runTail r))
+          runs = map keptOf rs
+          reach = Map.fromListWith max [(spanFile sp, max (spanEnd sp) (spanStart sp)) | r <- rs, sp <- maybe id (:) (srFirst (nRun r)) (srSources (nRun r))]
+          holes = pagePieces p
+       in foldr seq () runs `seq` foldr (\(b, i) z -> b `seq` maybe () (`seq` ()) i `seq` z) () holes `seq` reach `seq` IntMap.size ids `seq` KeptPage f runs holes reach
+    -- of a page's object, the pieces with the id from the first of the page after each
+    pagePieces p@(NumberedPage f _ first _) =
+      let rs = runsOn p
+          firsts = [firstRun c rs | c <- [1 .. length (pfColumns f)]]
+          starts = map (>>= startOf) firsts
+          strict = BL.toStrict . B.toLazyByteString
+          ids = [maybe (strict nullValue, Nothing) (\run' -> ("", Just (nId run' - first))) found | found <- firsts]
+          comma = (",", Nothing)
+       in [(strict ("{\"columnRects\":" <> array (map rect (pfColumns f)) <> ",\"firstRunByColumn\":["), Nothing)]
+            <> intersperse comma ids
+            <> [(strict ("]" <> foldMap (\(Folds xs ys) -> ",\"folds\":" <> object [("x", sps xs), ("y", sps ys)]) (pfFolds f) <> "," <> B.byteString (BS.drop 1 (strict (object (pageTail f firsts starts))))), Nothing)]
+    runHead (Numbered _ _ _ r) = "{\"column\":" <> maybe nullValue B.intDec (srColumn r) <> ",\"id\":"
+    runTail r = "," <> B.byteString (BS.drop 1 (BL.toStrict (B.toLazyByteString (object (runEnd r)))))
     part = BL.toStrict . B.toLazyByteString . commas
     -- a part of pages without a run is empty
     joined = array . map B.byteString . filter (not . BS.null)
@@ -94,12 +156,15 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
             ]
               -- only with panels or folds (root ADR 0797)
               <> [("folds", object [("x", sps xs), ("y", sps ys)]) | Just (Folds xs ys) <- [pfFolds f]]
-              <> [ ("mediaBox", rect (pfMediaBox f)),
-                   ("pageStart", maybe nullValue start (join (listToMaybe [s | (Just _, s) <- zip firsts starts]))),
-                   ("starts", array (map (maybe nullValue start) starts)),
-                   ("trimBox", rect (pfTrimBox f)),
-                   ("writingMode", text (if pfVertical f then "vertical" else "horizontal"))
-                 ]
+              <> pageTail f firsts starts
+    pageTail :: PageFrame -> [Maybe Numbered] -> [Maybe (ByteString, B.Builder)] -> [(ByteString, B.Builder)]
+    pageTail f firsts starts =
+      [ ("mediaBox", rect (pfMediaBox f)),
+        ("pageStart", maybe nullValue start (join (listToMaybe [s | (Just _, s) <- zip firsts starts]))),
+        ("starts", array (map (maybe nullValue start) starts)),
+        ("trimBox", rect (pfTrimBox f)),
+        ("writingMode", text (if pfVertical f then "vertical" else "horizontal"))
+      ]
     {- the first run of the body with a place in a manuscript on the first
     line of a column that has one -}
     firstRun c rs = case [r | r <- rs, srColumn (nRun r) == Just c, srRole (nRun r) == RoleBody, not (null (srSources (nRun r)))] of
@@ -112,16 +177,19 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       b <- IntSet.lookupLE (spanStart sp) =<< Map.lookup (spanFile sp) boundaries
       pure (name, position (spanFile sp) b)
     start (name, p) = object [("file", B.byteString name), ("position", p)]
-    run (Numbered i n lineId r) =
-      object
+    run numberedRun@(Numbered i n lineId r) =
+      object $
         [ ("column", maybe nullValue B.intDec (srColumn r)),
           ("id", B.intDec i),
           ("lineId", maybe nullValue B.intDec lineId),
-          ("page", B.intDec n),
-          ("rect", rect (srRect r)),
-          ("role", text (roleName (srRole r))),
-          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", B.byteString name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]])
+          ("page", B.intDec n)
         ]
+          <> runEnd numberedRun
+    runEnd (Numbered _ _ _ r) =
+      [ ("rect", rect (srRect r)),
+        ("role", text (roleName (srRole r))),
+        ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", B.byteString name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]])
+      ]
     roleName = \case
       RoleBody -> "body"
       RoleRuby -> "ruby"
@@ -164,3 +232,40 @@ data Numbered = Numbered
 
 -- | A page with its number, the id of its first run and the ids of its lines.
 data NumberedPage = NumberedPage !PageFrame !Int !Int !(IntMap Int)
+
+-- | A run as written before its id, its id and its line from the first of the page, and what is written after the number of the page.
+data KeptRun = KeptRun !ByteString !Int !(Maybe Int) !ByteString
+
+-- | A page of the build before: its frame, its runs, its object, and how far it reads into each manuscript.
+data KeptPage = KeptPage
+  { kmFrame :: !PageFrame,
+    kmRuns :: ![KeptRun],
+    kmPage :: ![(ByteString, Maybe Int)],
+    kmReach :: !(Map FileId Int)
+  }
+
+mapMemory :: IORef (Maybe (Map Int KeptPage, Map FileId (Text, Text)))
+mapMemory = R.newMemory Nothing
+{-# NOINLINE mapMemory #-}
+
+hashMemory :: IORef (Map Text (ByteString, ByteString))
+hashMemory = R.newMemory Map.empty
+{-# NOINLINE hashMemory #-}
+
+-- | Up to which byte two manuscripts agree: all of them, when they are equal.
+agreement :: (Text, Text) -> (Text, Text) -> Int
+agreement (name, a) (name', b)
+  | name /= name' = 0
+  | a == b = maxBound
+  | otherwise = lineStart (go 0)
+  where
+    x = TE.encodeUtf8 a
+    y = TE.encodeUtf8 b
+    go i
+      | i < BS.length x && i < BS.length y && BS.index x i == BS.index y i = go (i + 1)
+      | otherwise = i
+    -- a cluster may go on over the first difference, but not over the newline before it
+    lineStart i = maybe 0 (+ 1) (BS.elemIndexEnd 10 (BS.take i x))
+
+reaches :: Map FileId Int -> (FileId, Int) -> Bool
+reaches unmoved (fid, to) = maybe False (>= to) (Map.lookup fid unmoved)

@@ -85,6 +85,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii)
+import Data.IORef (IORef, readIORef, writeIORef)
 import Data.List (mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -116,8 +117,10 @@ import Golem.Pdf.Structure
 import Golem.Pdf.Swatch
 import Golem.Pdf.TextCarrier (textCarrierProgram)
 import Golem.Pdf.X4
+import Golem.Resident qualified as R
 import Golem.Syntax.Text (tshow)
 import System.IO (IOMode (WriteMode), hTell, withBinaryFile)
+import System.IO.Unsafe (unsafePerformIO)
 import Text.Printf (printf)
 
 type GlyphId = Int
@@ -1105,8 +1108,11 @@ number of the XObject of each image and of each image drawn: an image whose
 digest is that of an earlier one is drawn with the XObject of the earlier.
 -}
 imageNumbering :: Map ImageRef ByteString -> [Page] -> ([ImageRef], Map ImageRef Int, Map ImageRef Int)
-imageNumbering imageDigests pages =
-  let imageRefs = nub [i | p <- pages, m <- concatMap contentMarks (pageContent p), i <- markImages m]
+imageNumbering imageDigests pages = imageNumberingOf imageDigests [i | p <- pages, m <- concatMap contentMarks (pageContent p), i <- markImages m]
+
+imageNumberingOf :: Map ImageRef ByteString -> [ImageRef] -> ([ImageRef], Map ImageRef Int, Map ImageRef Int)
+imageNumberingOf imageDigests drawn =
+  let imageRefs = nub drawn
       canonical seen i = case Map.lookup i imageDigests of
         Nothing -> (seen, i)
         Just digest
@@ -1186,14 +1192,93 @@ fontsOf = \case
   Turned _ _ ms -> concatMap fontsOf ms
   _ -> []
 
+-- | What the objects of a document are numbered from, of one page.
+data PageScan = PageScan
+  { psFonts :: [FontRef],
+    psImages :: [ImageRef],
+    psForms :: [(FormRef, Rect)],
+    psOutlineTexts :: [Text],
+    psPlates :: PlateUses,
+    psLeaves :: [LeafId],
+    psShades :: Map Gradient Int,
+    psOpacities :: [(Text, Obj)],
+    psRegistration :: Bool,
+    psRgb :: Bool
+  }
+
+{- | The content of a page that is that of the build before, in a resident
+process (proof of concept): each part of it one in memory with the one
+before, or, as the marks round the page are made again, equal to it.
+-}
+sameContent :: [Content] -> [Content] -> Bool
+sameContent (a : as) (b : bs) = R.same a b && sameContent as bs
+sameContent as bs = null as && null bs
+
+-- | What the vertical fonts add to the places of their glyphs ('alignVerticalGlyphs').
+verticalMetrics :: Map FontRef Font -> [(FontRef, [(GlyphId, (Rational, Rational, Rational))])]
+verticalMetrics fonts = [(r, fontVerticalMetrics f) | (r, f) <- Map.toList fonts, fontVertical f]
+
+scanMemory :: IORef (Map Int ([Content], PageScan))
+scanMemory = R.newMemory Map.empty
+{-# NOINLINE scanMemory #-}
+
+-- | The scans read nothing that is not in the content: the vertical places are not among them.
+keptScans :: Digits -> Map FontRef Font -> [Page] -> [PageScan] -> [PageScan]
+keptScans digits _ inputs fresh = unsafePerformIO $ do
+  on <- R.keeps R.PartStreams
+  if not on || digits /= Written || length inputs < 2
+    then pure fresh
+    else do
+      before <- readIORef scanMemory
+      let one i p scan = case Map.lookup i before of
+            Just (content, scan') | sameContent content (pageContent p) -> (i, (pageContent p, scan'))
+            _ -> (i, (pageContent p, forceScan scan))
+          made = parPages (zipWith3 one [0 ..] inputs fresh)
+      writeIORef scanMemory (Map.fromList made)
+      pure (map (snd . snd) made)
+  where
+    forceScan s@(PageScan a b c d e f g h i j) =
+      length a `seq` length b `seq` foldr seq () c `seq` foldr seq () d `seq` e `seq` foldr seq () f `seq` g `seq` rnf h `seq` i `seq` j `seq` s
+
+type StreamNames = (Map FontRef Int, Map ImageRef Int, Map FormRef (Int, (Rational, Rational)), Map Text (Int, Int))
+
+data StreamsKept = StreamsKept (Digits, Bool, Bool) StreamNames [(FontRef, [(GlyphId, (Rational, Rational, Rational))])] (Map Int ([Content], [Text], (ByteString, [LeafId])))
+
+streamMemory :: IORef (Maybe StreamsKept)
+streamMemory = R.newMemory Nothing
+{-# NOINLINE streamMemory #-}
+
+-- | The compressed stream and the leaves of each page, those of the same content and names taken from the build before.
+keptStreams :: (Digits, Bool, Bool) -> StreamNames -> Map FontRef Font -> (LeafId -> Text) -> [Page] -> ([ByteString] -> [ByteString]) -> [(ByteString, [LeafId])] -> [(ByteString, [LeafId])]
+keptStreams mode@(digits, _, _) names fonts tagOf inputs strategy fresh = unsafePerformIO $ do
+  on <- R.keeps R.PartStreams
+  if not on || digits /= Written || length inputs < 2
+    then pure (zip (strategy (map fst fresh)) (map snd fresh))
+    else do
+      before <- readIORef streamMemory
+      let metrics = verticalMetrics fonts
+          old = case before of
+            Just (StreamsKept mode' names' metrics' kept) | mode == mode', names == names', metrics == metrics' -> kept
+            _ -> Map.empty
+          one i p (stream, leaves) = case Map.lookup i old of
+            Just (content, tags, kept'@(_, leaves'))
+              | sameContent content (pageContent p), map tagOf leaves' == tags -> (True, (i, (pageContent p, tags, kept')))
+            _ -> let tags = map tagOf leaves in stream `seq` foldr seq () tags `seq` (False, (i, (pageContent p, tags, (stream, leaves))))
+          made = parPages (zipWith3 one [0 ..] inputs fresh)
+      R.count "streamsKept" (length (filter fst made))
+      writeIORef streamMemory (Just (StreamsKept mode names metrics (Map.fromList (map snd made))))
+      pure [r | (_, (_, (_, _, r))) <- made]
+
 documentObjectsIn :: Digits -> PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
 documentObjectsIn digits version people strategy imageDigests input =
   let isPdf20 = version == Pdf20
       (doc, pages) = writtenPagesFor (not isPdf20) input
-      fontOrder = fontsInOrder pages
-      (imageOrder, imageNames, imageNamesByRef) = imageNumbering imageDigests pages
+      -- what each page has, read once, and not again of a page kept in a resident process
+      scans = keptScans digits (docFonts input) (docPages input) (map scanPage pages)
+      fontOrder = nub (concatMap psFonts scans)
+      (imageOrder, imageNames, imageNamesByRef) = imageNumberingOf imageDigests (concatMap psImages scans)
       fontNames = Map.fromList (zip fontOrder [1 ..])
-      formPlacements = concatMap formsOf marks
+      formPlacements = concatMap psForms scans
       formOrder = filter (`Map.member` docForms doc) (nub (map fst formPlacements))
       formExtents = Map.fromListWith (\(a, b) (c, d) -> (max a c, max b d)) [(f, (abs (fromSp Pt w), abs (fromSp Pt h))) | (f, Rect _ _ w h) <- formPlacements]
       formNames = Map.fromList [(f, (n, formSize rotation box)) | ((f, _, rotation, box), n) <- zip forms [1 ..]]
@@ -1203,7 +1288,7 @@ documentObjectsIn digits version people strategy imageDigests input =
       fontObjs = 5 -- Type0, CIDFont, descriptor, program, ToUnicode
       fontBase = Map.fromList (zip fontOrder [afterPages, afterPages + fontObjs ..])
       carrierStart = afterPages + fontObjs * length fontOrder
-      outlineGroups = chunksOf 65535 (Map.keys (Map.fromList [(t, ()) | p <- pages, c <- pageContent p, t <- contentOutlineTexts c]))
+      outlineGroups = chunksOf 65535 (Map.keys (Map.fromList [(t, ()) | s <- scans, t <- psOutlineTexts s]))
       carrierGroups = [(n, zip [1 ..] ts) | (n, ts) <- zip [1 ..] outlineGroups]
       carrier = Map.fromList [(t, (n, c)) | (n, entries) <- carrierGroups, (c, t) <- entries]
       carrierBase n = carrierStart + (fontObjs + 1) * (n - 1)
@@ -1256,7 +1341,7 @@ documentObjectsIn digits version people strategy imageDigests input =
                   )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
       plateBase = afterImages + length xObjs
-      (plateSpaces, plateObjects, overprintStates) = plateResources plateBase (foldMap plateUses marks <> PlateUses [] [inks | i <- imageOrder, Just ImageData {imgColor = CsInks inks _} <- [imageOf i]] [] [] <> mconcat [drawingPlates d | (_, DrawnForm d, _, _) <- forms])
+      (plateSpaces, plateObjects, overprintStates) = plateResources plateBase (foldMap psPlates scans <> PlateUses [] [inks | i <- imageOrder, Just ImageData {imgColor = CsInks inks _} <- [imageOf i]] [] [] <> mconcat [drawingPlates d | (_, DrawnForm d, _, _) <- forms])
       annotBase = plateBase + length plateObjects
       annotNums = drop 1 (scanl (+) annotBase (map (length . pageAnnots) pages))
       annotRefs = [[ORef n | n <- take (length (pageAnnots p)) [from ..]] | (p, from) <- zip pages (annotBase : annotNums)]
@@ -1268,12 +1353,21 @@ documentObjectsIn digits version people strategy imageDigests input =
       outlineObjs = outlineObjects pageObj outlineBase (docOutline doc)
       -- the structure tree after the objects of the pages, before the information dictionary (docs/adr ADR 0183)
       structBase = outlineBase + length outlineObjs
-      (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
-      pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p)), opacityStates (concatMap markOpacities (pageMarks p))) | p <- pages]
+      (tree, tagOf) = withOrphans (docStructure doc) (concatMap psLeaves scans)
+      pagesWithShadings = [(p, psShades s, psOpacities s) | (p, s) <- zip pages scans]
       streams = [pageStreamWithCarrier digits fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
-      compressed = strategy [flate stream | (stream, _) <- streams]
-      structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
+      (compressed, streamLeaves) =
+        unzip $
+          keptStreams
+            (digits, docScreen doc, isPdf20)
+            (fontNames, imageNamesByRef, formNames, carrier)
+            (docFonts input)
+            tagOf
+            (docPages input)
+            strategy
+            [(flate stream, leaves) | (stream, leaves) <- streams]
+      structObjs = structureObjects structBase pageObj tree streamLeaves [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
       infoObj = structBase + length structObjs
       imageObjCount i = case imageOf i of
         Just img -> 1 + maybe 0 (const 1) (imgIcc img) + maybe 0 (const 1) (imgAlpha img)
@@ -1292,7 +1386,7 @@ documentObjectsIn digits version people strategy imageDigests input =
              ]
           <> [("ColorSpace", ODict spaces) | not (null spaces)]
       spaces =
-        [("Reg", registrationColorSpace) | any usesRegistration marks]
+        [("Reg", registrationColorSpace) | any psRegistration scans]
           <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb]
           <> [(spotSpaceName inks, space) | (inks, space) <- plateSpaces]
       resources shades opStates =
@@ -1354,8 +1448,7 @@ documentObjectsIn digits version people strategy imageDigests input =
       addInfo o _ = o
       objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> carrierObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info | not isPdf20]
       size = length objects + 1
-      marks = [m | p <- pages, m <- pageMarks p]
-      screenRgb = any usesRgb marks
+      screenRgb = any psRgb scans
    in PdfObjects
         (case version of Pdf16 -> "1.6"; Pdf17 -> "1.7"; Pdf20 -> "2.0")
         objects
@@ -1366,7 +1459,20 @@ documentObjectsIn digits version people strategy imageDigests input =
             )
         )
   where
-    pageMarks = concatMap contentMarks . pageContent
+    scanPage p =
+      let marks = concatMap contentMarks (pageContent p)
+       in PageScan
+            { psFonts = nub (concatMap fontsOf marks),
+              psImages = nub (concatMap markImages marks),
+              psForms = concatMap formsOf marks,
+              psOutlineTexts = concatMap contentOutlineTexts (pageContent p),
+              psPlates = foldMap plateUses marks,
+              psLeaves = contentLeaves (pageContent p),
+              psShades = gradientNames (concatMap markGradients marks),
+              psOpacities = opacityStates (concatMap markOpacities marks),
+              psRegistration = any usesRegistration marks,
+              psRgb = any usesRgb marks
+            }
     chunksOf _ [] = []
     chunksOf n xs = take n xs : chunksOf n (drop n xs)
     contentOutlineTexts = \case
