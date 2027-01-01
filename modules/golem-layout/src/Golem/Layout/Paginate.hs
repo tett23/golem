@@ -68,14 +68,16 @@ where
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
 import Data.IntSet qualified as IntSet
-import Data.List (find, groupBy, mapAccumL, scanl')
+import Data.List (find, groupBy, mapAccumL, scanl', sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Ord (Down (..))
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import GHC.Conc (par, pseq)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
@@ -260,7 +262,7 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
           (start, shortfalls) = case listToMaybe (reverse prefix) of
             Just (GridInterval _ st sf) -> (st, sf)
             Nothing -> (initialState env, Map.empty)
-          fresh = drop 1 (scanl solve (GridInterval ([], False) start shortfalls) (drop (length prefix) intervals))
+          fresh = solveIntervals env optCfg start shortfalls (drop (length prefix) intervals)
           checkpoints = prefix <> fresh
           finalShortfalls = case listToMaybe (reverse fresh) of
             Just (GridInterval _ _ sf) -> sf
@@ -277,9 +279,77 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
     takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _) : rest)
       | input == previous = checkpoint : takeCommon inputs rest
     takeCommon _ _ = []
-    solve (GridInterval _ st sf) input =
-      let (st', sf') = solveGridIntervalFrom env optCfg st sf input
-       in GridInterval input st' sf'
+
+{- | The intervals solved one after another from a state, in parallel: each
+is solved at once from the state that the pages of d = 0 alone give before
+it, and taken over when the state before it is that one, or that one an even
+number of pages on ('movedBy'); any other is solved again from the state
+before it. The result is that of solving them in turn.
+-}
+solveIntervals :: Env -> PageOptConfig -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
+solveIntervals env optCfg start shortfalls intervals = case intervals of
+  _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed intervals)
+  _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- intervals]
+  where
+    solveFrom = solveWith optCfg
+    full st input = let GridSolved st' _ = solveWith optCfg {pocShortfall = 0} st input in st'
+    solveWith cfg st (flows, hasMore) =
+      let winner = solveGridInterval env cfg hasMore st flows
+          (st', _, _) = dpState winner
+       in GridSolved st' (dpShortfallsRev winner)
+    guesses = scanl full start (take (length intervals - 1) intervals)
+    guessed = zipWith solveFrom guesses intervals
+    longestFirst = sortOn (Down . fst) (zip (map (length . fst) intervals) guessed)
+    chained _ _ [] = []
+    chained st sf ((guess, solved, input) : rest) =
+      let GridSolved st' ds = case movedBy guess st of
+            Just k -> moveSolved k guess st solved
+            Nothing -> solveFrom st input
+          sf' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sf ds
+       in GridInterval input st' sf' : chained st' sf' rest
+
+-- | The state after an interval, and the d of each of its pages, the last first.
+data GridSolved = GridSolved !St ![(Int, Int)]
+
+{- | How many pages on a state is from another that an interval solved from
+it gives the same: none when it is not. All that the search reads of the
+state is equal ('samePlacing'), its page numbers the same number of pages on:
+an even number, as left and right pages and spreads differ, and neither on
+page 1, which is a spread of its own.
+-}
+movedBy :: St -> St -> Maybe Int
+movedBy guess st
+  | even k && (k == 0 || (sPage guess > 1 && sPage st > 1)) && samePlacing (unsectioned (movePages k guess)) (unsectioned st) = Just k
+  | otherwise = Nothing
+  where
+    k = sPage st - sPage guess
+    -- the sections started are only added to
+    unsectioned s = s {sSections = []}
+
+-- | The result of an interval solved from @guess@, for the state @st@ that is @k@ pages on.
+moveSolved :: Int -> St -> St -> GridSolved -> GridSolved
+moveSolved k guess st (GridSolved out ds) =
+  let moved = movePages k out
+      -- with no page closed in the interval, the page closed last is that before the state
+      closedIn = any ((>= sPage guess) . poNumber) (take 1 (sDone out))
+   in GridSolved moved {sDone = if closedIn then sDone moved else take 1 (sDone st)} [(p + k, d) | (p, d) <- ds]
+
+-- | A state with every page number in it @k@ on.
+movePages :: Int -> St -> St
+movePages 0 st = st
+movePages k st =
+  st
+    { sPage = sPage st + k,
+      sDone = [po {poNumber = poNumber po + k} | po <- sDone st],
+      sSections = [(i, p + k) | (i, p) <- sSections st],
+      sNeedAt = (\(p, c) -> (p + k, c)) <$> sNeedAt st,
+      sNoBreak = [(u, p + k, c, n, l) | (u, p, c, n, l) <- sNoBreak st],
+      sBalanceHeight = (\(p, l, h) -> (p + k, l, h)) <$> sBalanceHeight st,
+      sPageShortfall = Map.mapKeysMonotonic (+ k) (sPageShortfall st),
+      sDeferredOrigins = Map.map (+ k) (sDeferredOrigins st),
+      sColumnEmpties = [(p + k, n) | (p, n) <- sColumnEmpties st],
+      sColumnBodyLines = [(p + k, n) | (p, n) <- sColumnBodyLines st]
+    }
 
 -- | What a round of the pagination took over from the round before it (root ADR 0831).
 data GridReuse = GridReuse
