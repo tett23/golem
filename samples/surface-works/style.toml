@@ -171,8 +171,6 @@ film = { plates = { "Hologram Foil" = 65535 }, overprint-stroke = true, overprin
 drop = { plates = { "Raised UV" = 65535 }, overprint-stroke = true, overprint-fill = true }
 sheen = { plates = { "Overprint Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
 swell = { plates = { "Pseudo Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
-gold-bare = { plates = { "Gold Foil" = 65535, "Spot Varnish" = 0 }, overprint-stroke = true, overprint-fill = true }
-drop-bare = { plates = { "Raised UV" = 65535, "Spot Varnish" = 0 }, overprint-stroke = true, overprint-fill = true }
 height-1 = { plates = { "Relief" = 3276 }, overprint-stroke = true, overprint-fill = true }
 height-2 = { plates = { "Relief" = 6553 }, overprint-stroke = true, overprint-fill = true }
 height-3 = { plates = { "Relief" = 9830 }, overprint-stroke = true, overprint-fill = true }

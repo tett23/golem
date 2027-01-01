@@ -18,6 +18,12 @@ allowed = [
   { name = "Pseudo Emboss", role = "pseudo-emboss" },
 ]
 
+# 見開きの図版の辺は、のど側では必ず仕上がりの線の上にある。
+# 距離を 0 にし、仕上がりの線を越えたのに塗り足しまで届かない図版だけを調べる。
+[bleed-trim-hazard]
+severity = "error"
+distance = "0mm"
+
 [finishing-limits]
 severity = "warning"
 roles = [

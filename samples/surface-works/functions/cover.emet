@@ -80,8 +80,9 @@ offSpine x = x < flap + cover || x > flap + cover + spine
 offText :: (Int, Int) -> Bool
 offText (_, y) = y < 210000 || y > 240000
 
+-- A dot is at most 1.6 mm in radius, and keeps 3 mm from a fold.
 apart :: Int -> Int -> Bool
-apart x fold = Int.abs (x - fold) > 4000
+apart x fold = Int.abs (x - fold) > 4700
 
 @block("wrap")
 pub wrap :: Int -> String -> Drawing

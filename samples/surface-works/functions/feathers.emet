@@ -54,14 +54,15 @@ barbInk n
 put :: (Int, Int) -> Int -> Int -> (Int, Int) -> (Int, Int)
 put (x, y) s lean (u, v) = (x + div (s * (along u (cos lean) - along v (sin lean))) 100, y + div (s * (along u (sin lean) + along v (cos lean))) 100)
 
--- A wet halo, a ring of gold, a ring of changing colour, and a drop.
+-- A wet halo, a ring of gold, a ring of changing colour, and a drop. The
+-- varnish leaves out the gold and the drop.
 shine :: (Int, (Int, Int), Int, Int) -> List DrawingItem
 shine (_, p, s, lean) =
   [filled (:"plume-deep") (egg p s lean 17500), filled (:"plume-heart") (egg p s lean 9200),
-   filled (:"gloss") (egg p s lean 17500),
-   filled (:"gold-bare") (egg p s lean 15200 ++ inner p s lean 13600),
+   filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 15200 ++ egg p s lean 13600 ++ inner p s lean 8600),
+   filled (:"gold") (egg p s lean 15200 ++ inner p s lean 13600),
    filled (:"film") (egg p s lean 12600 ++ inner p s lean 9900),
-   filled (:"drop-bare") (egg p s lean 8600)]
+   filled (:"drop") (egg p s lean 8600)]
 
 egg :: (Int, Int) -> Int -> Int -> Int -> List Segment
 egg p s lean r = closed (List.map (eggStep p s lean r) (List.range 0 59))
