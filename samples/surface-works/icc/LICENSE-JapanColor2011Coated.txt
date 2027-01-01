@@ -1,0 +1,14 @@
+JapanColor2011Coated.icc
+ICC profile "Japan Color 2011 Coated" (ICC version 2.4, CMYK, 1979304 bytes)
+SHA-256: 73202ea802e57a63a0be05ed993fde8e4d51cc436120e6c47815ce785ff42916
+
+Copyright X-Rite, Inc.
+Provided by the Japan Printing Machinery Association (JPMA).
+Source: https://registry.color.org/profile-registry/JapanColor2011Coated
+
+According to the page above, JPMA makes the profile available with the
+permission of X-Rite. It may be used, embedded, exchanged and shared without
+restriction. It may not be altered, or sold on its own or as part of a
+commercial product, without the written permission of X-Rite.
+
+The MIT license of this repository does not cover this file.

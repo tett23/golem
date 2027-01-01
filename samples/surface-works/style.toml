@@ -1,0 +1,85 @@
+# 『Surface Works』の体裁。判型は 176 × 250 mm、左綴じ、塗り足し 3 mm。
+
+[page]
+size = { width = "176mm", height = "250mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[hidden-folio]
+enabled = false
+
+[page.grid]
+font-size = "12Q"
+characters = 32
+lines = 30
+line-pitch = "21H"
+alignment = "free"
+position = { top = "36mm", gutter = "24mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+# ---- 版 ----
+
+[[plate]]
+name = "Gold Foil"
+role = "foil"
+material = "金、つや"
+cmyk = [11796, 22282, 49151, 6553]
+
+[[plate]]
+name = "Emboss"
+role = "emboss"
+cmyk = [0, 19660, 0, 0]
+
+[[plate]]
+name = "Deboss"
+role = "deboss"
+cmyk = [19660, 0, 0, 0]
+
+[[plate]]
+name = "Spot Varnish"
+role = "varnish"
+material = "グロス"
+cmyk = [0, 0, 9830, 0]
+
+[color.swatches]
+paper = { cmyk = [0, 0, 0, 0] }
+night = { cmyk = [100, 80, 30, 45] }
+abyss = { cmyk = [100, 85, 40, 65] }
+wave = { cmyk = [85, 55, 15, 15] }
+wave-bright = { cmyk = [65, 30, 10, 0] }
+vermilion = { cmyk = [0, 82, 88, 0] }
+clay = { cmyk = [55, 62, 65, 78] }
+iron = { cmyk = [50, 60, 75, 50] }
+celadon-light = { cmyk = [24, 3, 22, 0] }
+celadon-deep = { cmyk = [52, 16, 42, 8] }
+glaze-flat = { cmyk = [34, 7, 29, 0] }
+glaze-line = { cmyk = [52, 18, 42, 8] }
+
+# 加工の版は、どれも下の印刷を抜かずに重ねる。
+gold = { plates = { "Gold Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+raise = { plates = { "Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+sink = { plates = { "Deboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+gloss = { plates = { "Spot Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
+
+[gradients.deep]
+kind = "radial"
+center = ["176mm", "122mm"]
+radius = "215mm"
+stops = [{ at = 0, color = "night" }, { at = 1, color = "abyss" }]
+
+[gradients.glaze]
+kind = "radial"
+center = ["250mm", "104mm"]
+radius = "92mm"
+stops = [{ at = 0, color = "celadon-light" }, { at = 1, color = "celadon-deep" }]
+
+[masters.bare]

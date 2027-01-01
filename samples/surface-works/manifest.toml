@@ -1,0 +1,19 @@
+[[chapters]]
+file = "plates.gm"
+master = "bare"
+
+[metadata]
+id = "urn:uuid:0c1c7a52-9a4e-4b0f-8d86-6f2b1f3f7a11"
+title = "Surface Works"
+language = "ja"
+date = 2027-01-01
+publisher = "Golem samples"
+
+# 絵の種。同じ値からは、いつも同じ本ができる。
+[vars]
+seed = 571
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

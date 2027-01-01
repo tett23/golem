@@ -1,0 +1,69 @@
+-- Two Suns: circles spread from two sources that swing against each other.
+-- Gold lies where the waves add up, so the line between the sources, where
+-- they always cancel, stays dark. The fold of the book runs down that line.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+
+@block("two-suns")
+pub twoSuns :: Int -> String -> Drawing
+twoSuns seed alt =
+  spread alt ([shaded (:"deep") (ground (2 * trimW))]
+      ++ List.concatMap (ripples seed) [0 - 1, 1]
+      ++ List.concatMap (sparks seed) (List.range 1 rings))
+
+rings :: Int
+rings = 76
+
+-- The distance between two circles.
+step :: Int
+step = 3600
+
+half :: Int -> Int
+half seed = pick seed 1 0 0 58000 66000
+
+height :: Int -> Int
+height seed = pick seed 1 1 0 112000 134000
+
+source :: Int -> Int -> (Int, Int)
+source seed side = (trimW + side * half seed, height seed)
+
+ripples :: Int -> Int -> List DrawingItem
+ripples seed side = List.map (ripple (source seed side)) (List.range 1 rings)
+
+ripple :: (Int, Int) -> Int -> DrawingItem
+ripple centre i = line (i % 5 == 0 ? (:"wave-bright") : (:"wave")) (i % 5 == 0 ? 220 : 140) (circle centre (i * step))
+
+-- The points where circle i of the left source meets a circle of the right.
+sparks :: Int -> Int -> List DrawingItem
+sparks seed i = List.concatMap (meeting seed i) (List.range 1 rings)
+
+meeting :: Int -> Int -> Int -> List DrawingItem
+meeting seed i j = pair seed (offset (half seed) (i * i - j * j)) i (glow (pick seed 1 2 0 6 8) i j)
+
+-- How far to the right of the fold the two circles meet.
+offset :: Int -> Int -> Int
+offset d squares = div (squares * step * step) (4 * d)
+
+-- The radius of the gold: the square of the swing, fading with the distance.
+glow :: Int -> Int -> Int -> Int
+glow wave i j = div (1350 * div (sin (div ((i - j) * 18000) wave) * sin (div ((i - j) * 18000) wave)) 1000000 * (1000 - div (1000 * (i + j)) (3 * rings))) 1000000000
+
+pair :: Int -> Int -> Int -> Int -> List DrawingItem
+pair seed u i size
+  | size < 300 = []
+  | i * step <= Int.abs (u + half seed) = []
+  | otherwise = twice seed u (root (i * step * (i * step) - (u + half seed) * (u + half seed))) size
+
+twice :: Int -> Int -> Int -> Int -> List DrawingItem
+twice seed u h size = spark size (trimW + u, height seed - h) ++ spark size (trimW + u, height seed + h)
+
+-- Foil keeps 4 mm from the trimmed edges and 5 mm from the fold.
+spark :: Int -> (Int, Int) -> List DrawingItem
+spark size (x, y)
+  | x < 4000 + size = []
+  | x > 2 * trimW - 4000 - size = []
+  | y < 4000 + size = []
+  | y > trimH - 4000 - size = []
+  | x > trimW - 5000 - size && x < trimW + 5000 + size = []
+  | otherwise = [filled (:"gold") (circle (x, y) size)]

@@ -1,0 +1,125 @@
+-- Mend: a bowl that broke and was joined with gold. The pieces are the
+-- cells nearest to seeded points that crowd around the blow.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+
+@block("mend")
+pub mend :: Int -> String -> Drawing
+mend seed alt = spread alt (bowlItems (List.select solid (List.map (piece seed) (List.select kept (sites seed)))) (shard seed (shardSite seed) 0 (ring radius)) ++ strayItems seed)
+
+kept :: (Int, (Int, Int)) -> Bool
+kept (i, _) = i /= missing
+
+-- The gold covers the bowl but for the pieces and for the gap.
+bowlItems :: List (List (Int, Int)) -> List (Int, Int) -> List DrawingItem
+bowlItems pieces lost =
+  [filled (:"clay") (ground (2 * trimW)), shaded (:"glaze") (circle bowl radius)]
+    ++ List.map turning [22000, 23100, 41000, 58500, 59300, 60100]
+    ++ [line (:"iron") 900 (circle bowl (radius - 2200))]
+    ++ [filled (:"clay") (closed lost),
+        filled (:"gold") (closed (ring radius) ++ List.concatMap hole (lost : pieces))]
+    ++ List.map coat pieces
+
+solid :: List (Int, Int) -> Bool
+solid polygon = List.length polygon > 2
+
+strayItems :: Int -> List DrawingItem
+strayItems seed =
+  [filled (:"glaze-flat") (closed (List.map fling (shard seed (shardSite seed) 700 (ring radius)))),
+   filled (:"gloss") (closed (List.map fling (shard seed (shardSite seed) 1000 (ring (radius - 300)))))]
+
+bowl :: (Int, Int)
+bowl = (trimW + 88000, 122000)
+
+radius :: Int
+radius = 72000
+
+turning :: Int -> DrawingItem
+turning r = line (:"glaze-line") 260 (circle bowl r)
+
+ring :: Int -> List (Int, Int)
+ring r = List.map (onRing r) (List.range 0 119)
+
+onRing :: Int -> Int -> (Int, Int)
+onRing r i = polar bowl r (i * 300)
+
+count :: Int
+count = 38
+
+blow :: Int -> (Int, Int)
+blow seed = polar bowl (pick seed 3 0 0 18000 34000) (pick seed 3 1 0 0 35999)
+
+sites :: Int -> List (Int, (Int, Int))
+sites seed = List.map (site seed) (List.range 1 count)
+
+-- The spread grows with the number, so the pieces are small near the blow.
+site :: Int -> Int -> (Int, (Int, Int))
+site seed i =
+  (i, polar (blow seed) (3500 + div (i * i * 82000) (count * count) + pick seed 3 2 i 0 9000) (i * 13751 + pick seed 3 3 i 0 5000))
+
+-- The cell of a site, drawn in by half of the crack it shares.
+piece :: Int -> (Int, (Int, Int)) -> List (Int, Int)
+piece seed it = shard seed it 0 (ring (radius + 20))
+
+shard :: Int -> (Int, (Int, Int)) -> Int -> List (Int, Int) -> List (Int, Int)
+shard seed it extra start = List.foldl (cut seed it extra) start (sites seed)
+
+cut :: Int -> (Int, (Int, Int)) -> Int -> List (Int, Int) -> (Int, (Int, Int)) -> List (Int, Int)
+cut seed (i, p) extra polygon (j, q)
+  | i == j = polygon
+  | otherwise = clip p q (crack seed i j + extra) polygon
+
+-- Half the width of the crack between two pieces, the same from both sides.
+crack :: Int -> Int -> Int -> Int
+crack seed i j = pick seed 3 4 (i * j + i + j) 260 900
+
+-- Keep the side of the polygon that is nearer to p, less the inset.
+clip :: (Int, Int) -> (Int, Int) -> Int -> List (Int, Int) -> List (Int, Int)
+clip p q inset polygon = case polygon of {
+  [] -> []
+  first : _ -> walk (depth p q (distance p q) inset) first polygon
+}
+
+distance :: (Int, Int) -> (Int, Int) -> Int
+distance (px, py) (qx, qy) = root ((px - qx) * (px - qx) + (py - qy) * (py - qy))
+
+depth :: (Int, Int) -> (Int, Int) -> Int -> Int -> (Int, Int) -> Int
+depth (px, py) (qx, qy) far inset (x, y) =
+  div ((x - div (px + qx) 2) * (px - qx) + (y - div (py + qy) 2) * (py - qy)) far - inset
+
+walk :: ((Int, Int) -> Int) -> (Int, Int) -> List (Int, Int) -> List (Int, Int)
+walk _ _ [] = []
+walk deep first (a : rest) = corner deep a (after first rest) ++ walk deep first rest
+
+after :: (Int, Int) -> List (Int, Int) -> (Int, Int)
+after first [] = first
+after _ (b : _) = b
+
+corner :: ((Int, Int) -> Int) -> (Int, Int) -> (Int, Int) -> List (Int, Int)
+corner deep a b
+  | deep a >= 0 && deep b >= 0 = [a]
+  | deep a >= 0 = [a, between a b (deep a) (deep a - deep b)]
+  | deep b >= 0 = [between a b (0 - deep a) (deep b - deep a)]
+  | otherwise = []
+
+between :: (Int, Int) -> (Int, Int) -> Int -> Int -> (Int, Int)
+between (ax, ay) (bx, by) part whole = (ax + div ((bx - ax) * part) whole, ay + div ((by - ay) * part) whole)
+
+-- A hole runs against the rim, so the gold keeps only the cracks.
+hole :: List (Int, Int) -> List Segment
+hole [] = []
+hole polygon = closed (List.reverse polygon)
+
+coat :: List (Int, Int) -> DrawingItem
+coat polygon = filled (:"gloss") (closed polygon)
+
+-- One piece lies apart, on the facing page.
+shardSite :: Int -> (Int, (Int, Int))
+shardSite seed = site seed missing
+
+missing :: Int
+missing = 24
+
+fling :: (Int, Int) -> (Int, Int)
+fling (x, y) = (x - 168000, y + 46000)
