@@ -71,7 +71,7 @@ anyCurve = do
   size <- Gen.element [1, 100, 131072]
   let coordinate = do
         d <- Gen.element [1, 8, 3, 1000, 99999, 10000000000]
-        n <- Gen.integral (Range.linearFrom 0 (-size * d) (size * d))
+        n <- Gen.integral (Range.linearFrom 0 (negate (size * d)) (size * d))
         pure (n % d)
   pool <- Gen.list (Range.linear 1 4) ((,) <$> coordinate <*> coordinate)
   let point = Gen.element pool
