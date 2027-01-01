@@ -13,6 +13,7 @@ module Golem.Layout.Paginate.Optimize
     leastRank,
     mayRankBefore,
     solveInterval,
+    solveLayers,
     shortfallsToTry,
     spreadIndex,
     figureDistance,
@@ -152,11 +153,20 @@ solveInterval ::
   (DPNode key st out -> ([DPNode key st out], [DPNode key st out])) ->
   DPNode key st out ->
   DPNode key st out
-solveInterval maxStates expand initial = go [] noRank [initial]
+solveInterval maxStates = solveLayers maxStates . map
+
+-- | As 'solveInterval', the states of a page expanded together: the results are those of each state, in order.
+solveLayers ::
+  (Ord key) =>
+  Int ->
+  ([DPNode key st out] -> [([DPNode key st out], [DPNode key st out])]) ->
+  DPNode key st out ->
+  DPNode key st out
+solveLayers maxStates expandAll initial = go [] noRank [initial]
   where
     go finRev _ [] = pickWinner (reverse finRev)
     go finRev best active =
-      let expanded = map expand active
+      let expanded = expandAll active
           newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
           best' = leastRank best newFin

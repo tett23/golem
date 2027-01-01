@@ -68,7 +68,7 @@ where
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy)
+import Data.List (find, groupBy, mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
@@ -1616,74 +1616,127 @@ dpKeyGrid balSpreads leftSpread st remItems =
       dpgRemaining = resumeGridKey remItems
     }
 
+{- | A page placed from a state with a shortfall d: all that the search
+takes of it but the costs, which depend on the pages before the state too.
+-}
+data PageRun = PageRun
+  { -- | whether the interval ends on it
+    prFinished :: !Bool,
+    -- | the state after it, its pages done those of this step alone
+    prState :: !St,
+    prLeft :: ![ResumeGrid],
+    -- | the pages closed, the last first
+    prClosed :: ![PageOut],
+    prUnmets :: [Unmet],
+    -- | the rules drawn, those waiting to be drawn too
+    prDrawn :: [PlacedRule],
+    prFigureCost :: !Int,
+    prLastFilled :: !Int,
+    prEmpties :: [(Int, Int)],
+    prBodies :: [(Int, Int)]
+  }
+
+{- | Whether a page placed from one state is the same placed from the
+other, the flows left being the same. All the fields that placing it reads
+or adds to are equal; of the page closed last it reads only whether it is
+the page before with a figure of its own ('afterPageFigure'), unless it is
+a column of the same page or a no-break waits for what was placed in it
+('checkNoBreak').
+-}
+samePlacing :: St -> St -> Bool
+samePlacing a b = bare a == bare b && afterPageFigure a == afterPageFigure b && ((null (sNoBreak a) && closed a && closed b) || take 1 (sDone a) == take 1 (sDone b))
+  where
+    bare st = st {sDone = [], sUnmet = [], sPageShortfall = Map.empty, sColumnEmpties = [], sColumnBodyLines = []}
+    closed st = all ((< sPage st) . poNumber) (take 1 (sDone st))
+
 solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
 solveGridInterval env optCfg hasMore initSt ivFlows =
   let initItems = map RFlow ivFlows
       initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
-   in solveInterval 64 expand initNode
+   in solveLayers 64 (\nodes -> zipWith expand (placings nodes) nodes) initNode
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
     balSpreads = pocBalanceSpreads optCfg
-    expand node =
-      let (st0, rem0, leftSpread0) = dpState node
+    -- the page of each state by d: placed once for the states that differ only in what came before them
+    placings = snd . mapAccumL placing Map.empty
+    placing seen node =
+      let (st0, rem0, _) = dpState node
+          at = (sPage st0, sColumn st0, sUsed st0, resumeGridKey rem0)
+          earlier = Map.findWithDefault [] at seen
+       in case find (samePlacing st0 . fst) earlier of
+            Just (_, runs) -> (seen, (runs !!))
+            Nothing -> let runs = map (placePage st0 rem0) [0 .. max 0 shortfall] in (Map.insert at ((st0, runs) : earlier) seen, (runs !!))
+    placePage st0 rem0 d =
+      let p = sPage st0
+          prevHead = take 1 (sDone st0)
+          stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sColumnBodyLines = [], sUnmet = []}
+          (finished, st1, rem1) = case stepOnePageGrid env hasMore p stRun rem0 of
+            Left (s', r') -> (False, s', r')
+            Right s' -> (True, s', [])
+          closedRev = take (length (sDone st1) - length prevHead) (sDone st1)
+          newPages = reverse closedRev
+          -- the controls waiting on the page closed are met on it or not at all: one parted there from the
+          -- flow after it is recorded only with the next page, and is a diagnostic of this one
+          unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
+          (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
+          origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
+          bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
+       in PageRun
+            { prFinished = finished,
+              prState = st1 {sDone = closedRev, sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []},
+              prLeft = rem1,
+              prClosed = closedRev,
+              prUnmets = unmets,
+              prDrawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]],
+              prFigureCost = figCost,
+              prLastFilled = lastFilledPage newPages,
+              prEmpties = sColumnEmpties st1,
+              prBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])]
+            }
+    accountPage (origMap, accCost) c =
+      let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
+          m2 = foldl' dropUnplaced m1 (poUnmet c)
+       in (m2, c1)
+    accountSlot pg (m, acc) (_, slot) = case slot of
+      SFigure fid -> charge figWeight pg fid (m, acc)
+      SPageFigure fid -> charge figWeight pg fid (m, acc)
+      _ -> (m, acc)
+    charge w pg fid (m, acc) = case Map.lookup fid m of
+      Just origP ->
+        let dist = figureDistance balSpreads origP pg
+         in (Map.delete fid m, acc + w * dist * dist)
+      Nothing -> (m, acc)
+    dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
+    dropUnplaced m _ = m
+    expand runOf node =
+      let (st0, _, leftSpread0) = dpState node
           p = sPage st0
           prevHead = take 1 (sDone st0)
-          prevCount = length prevHead
           runWith d =
-            let stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sColumnBodyLines = [], sUnmet = []}
-                res = stepOnePageGrid env hasMore p stRun rem0
-                (finished, st1, rem1) = case res of
-                  Left (s', r') -> (False, s', r')
-                  Right s' -> (True, s', [])
-                newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
-                -- the controls waiting on the page closed are met on it or not at all: one parted there from the
-                -- flow after it is recorded only with the next page, and is a diagnostic of this one
-                unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
-                (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
-                origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
-                empties = sColumnEmpties st1
-                maxP = lastFilledPage newPages
-                pageNums = IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])
-                bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
-                pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
+            let run = runOf d
+                finished = prFinished run
+                maxP = prLastFilled run
                 (leftSpread', closedCost, pendingCost) =
-                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
+                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 (prEmpties run) (prBodies run)
                 -- One step can close the first column of the next page.
                 -- The rest of that page must not add to the count again.
                 lastClosed = maybe 0 poNumber (listToMaybe prevHead)
-                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
-                stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
+                pageCountAdded = length (filter (\(pg, _) -> pg > lastClosed && (not finished || pg <= maxP)) (prBodies run))
+                stClean = (prState run) {sDone = prClosed run <> prevHead}
                 node' =
                   DPNode
-                    { dpKey = dpKeyGrid balSpreads leftSpread' stClean rem1,
-                      dpState = (stClean, rem1, leftSpread'),
+                    { dpKey = dpKeyGrid balSpreads leftSpread' stClean (prLeft run),
+                      dpState = (stClean, prLeft run, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + figCost + closedCost,
+                      dpCost = dpCost node + prFigureCost run + closedCost,
                       dpPendingCost = pendingCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,
-                      dpOutRev = reverse newPages <> dpOutRev node
+                      dpOutRev = prClosed run <> dpOutRev node
                     }
-                -- the rules drawn, that waiting to be drawn too
-                drawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]]
-             in (finished, (unmets, drawn, [f | RFlow f <- rem1]), node')
-          accountPage (origMap, accCost) c =
-            let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
-                m2 = foldl' dropUnplaced m1 (poUnmet c)
-             in (m2, c1)
-          accountSlot pg (m, acc) (_, slot) = case slot of
-            SFigure fid -> charge figWeight pg fid (m, acc)
-            SPageFigure fid -> charge figWeight pg fid (m, acc)
-            _ -> (m, acc)
-          charge w pg fid (m, acc) = case Map.lookup fid m of
-            Just origP ->
-              let dist = figureDistance balSpreads origP pg
-               in (Map.delete fid m, acc + w * dist * dist)
-            Nothing -> (m, acc)
-          dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
-          dropUnplaced m _ = m
+             in (finished, (prUnmets run, prDrawn run, [f | RFlow f <- prLeft run]), node')
           -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
           -- the layout places it within d, so it has to fit there
           holdsPlaced d = sColumn st0 == 0 && isNothing (sJoin st0) && sUsed st0 <= bodyMax env st0 {sPageShortfall = Map.singleton p d}
