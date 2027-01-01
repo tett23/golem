@@ -1,0 +1,80 @@
+-- Two black plates whose pictures are made of gloss alone.
+-- Film: oil on wet asphalt. Night Sea: a moon and waves in varnish on black.
+import golem::layout::*
+import "./base.emet"
+
+@block("film")
+pub film :: Int -> String -> Drawing
+film seed alt =
+  page alt ([filled (:"asphalt") (ground trimW)]
+    ++ List.map (grit seed) (List.range 1 900)
+    ++ [filled (:"sheen") (closed (contour seed 0))]
+    ++ List.map (band seed) (List.range 1 bands))
+
+grit :: Int -> Int -> DrawingItem
+grit seed i =
+  filled (i % 4 == 0 ? (:"grit-light") : (:"grit")) (circle (pick seed 4 0 i (0 - 2000) (trimW + 2000), pick seed 4 1 i (0 - 2000) (trimH + 2000)) (pick seed 4 2 i 120 420))
+
+bands :: Int
+bands = 24
+
+-- The film thins toward a point off the middle, so the rings crowd there.
+band :: Int -> Int -> DrawingItem
+band seed i = line (:"film") (pick seed 4 3 i 350 1050) (closed (contour seed i))
+
+contour :: Int -> Int -> List (Int, Int)
+contour seed i = List.map (shore seed i) (List.range 0 179)
+
+shore :: Int -> Int -> Int -> (Int, Int)
+shore seed i k =
+  polar (88000 + i * pick seed 4 4 0 350 800, 124000 - i * pick seed 4 5 0 300 1100) (div (62000 * (bands + 2 - i) * swell seed (200 * k) (100 - 2 * i)) (1000 * (bands + 2))) (200 * k)
+
+-- The outline of the puddle, in thousandths, smoother toward the middle.
+swell :: Int -> Int -> Int -> Int
+swell seed a rough =
+  1000 + div (rough * (150 * lobe seed 2 a + 90 * lobe seed 3 a + 60 * lobe seed 5 a)) 100000000
+
+lobe :: Int -> Int -> Int -> Int
+lobe seed n a = sin (n * a + pick seed 4 6 n 0 35999)
+
+@block("night-sea")
+pub nightSea :: Int -> String -> Drawing
+nightSea seed alt =
+  spread alt ([filled (:"black") (ground (2 * trimW)),
+    filled (:"gloss") (circle (moonX seed, 52000) 21000)]
+    ++ List.concatMap (crest seed) (List.range 1 38))
+
+moonX :: Int -> Int
+moonX seed = pick seed 5 0 0 84000 112000
+
+-- Crest i: lenses of varnish along a wave, wider where the moon lights them.
+crest :: Int -> Int -> List DrawingItem
+crest seed i = List.concatMap (lens seed i) (List.range 0 (lenses i))
+
+lenses :: Int -> Int
+lenses i = div (2 * trimW + 48000) (reach i)
+
+reach :: Int -> Int
+reach i = 5200 + i * 760
+
+level :: Int -> Int
+level i = 90000 + i * 1500 + i * i * 76
+
+lens :: Int -> Int -> Int -> List DrawingItem
+lens seed i k = glint seed i (k * reach i - 12000 + pick seed 5 1 (i * 50 + k) 0 (reach i)) (pick seed 5 2 (i * 50 + k) 35 100)
+
+glint :: Int -> Int -> Int -> Int -> List DrawingItem
+glint seed i x share
+  | lit seed i x < pick seed 5 3 (div x 977 + 400 * i) 0 100 = []
+  | otherwise = [filled (:"gloss") (sliver x (level i + along (400 + 60 * i) (sin (div x 9 + i * 7100))) (div (reach i * share) 100) (div ((320 + i * 50) * (lit seed i x > 50 ? 150 : 100)) 100))]
+
+-- How likely a glint is, in percent: the road under the moon is the brightest.
+lit :: Int -> Int -> Int -> Int
+lit seed i x
+  | Int.abs (x - moonX seed) < 7000 + i * 900 = 100
+  | otherwise = 26
+
+sliver :: Int -> Int -> Int -> Int -> List Segment
+sliver x y long thick =
+  [m (x, y), curve (x + div long 3, y - thick) (x + div (2 * long) 3, y - thick) (x + long, y),
+   curve (x + div (2 * long) 3, y + div thick 2) (x + div long 3, y + div thick 2) (x, y), ClosePath]

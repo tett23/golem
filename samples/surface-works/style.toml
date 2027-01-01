@@ -1,0 +1,252 @@
+# 『Surface Works』の体裁。判型は 176 × 250 mm、左綴じ、塗り足し 3 mm。
+
+[page]
+size = { width = "176mm", height = "250mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[hidden-folio]
+enabled = false
+
+[page.grid]
+font-size = "12Q"
+characters = 32
+lines = 30
+line-pitch = "21H"
+alignment = "free"
+position = { top = "36mm", gutter = "24mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+# ---- 版 ----
+
+[[plate]]
+name = "Gold Foil"
+role = "foil"
+material = "金、つや"
+cmyk = [11796, 22282, 49151, 6553]
+
+[[plate]]
+name = "Emboss"
+role = "emboss"
+cmyk = [0, 19660, 0, 0]
+
+[[plate]]
+name = "Deboss"
+role = "deboss"
+cmyk = [19660, 0, 0, 0]
+
+[[plate]]
+name = "Spot Varnish"
+role = "varnish"
+material = "グロス"
+cmyk = [0, 0, 9830, 0]
+
+[[plate]]
+name = "Hologram Foil"
+role = "foil"
+material = "ホログラム"
+cmyk = [19660, 9830, 6553, 9830]
+
+[[plate]]
+name = "Raised UV"
+role = "high-uv"
+material = "透明、厚盛り"
+cmyk = [9830, 0, 0, 0]
+
+[[plate]]
+name = "Overprint Varnish"
+role = "op-varnish"
+material = "グロス"
+cmyk = [0, 0, 6553, 3276]
+
+[[plate]]
+name = "Relief"
+role = "height"
+maxUm = 400
+cmyk = [0, 0, 0, 19660]
+
+[[plate]]
+name = "Neon Orange"
+role = "spot"
+cmyk = [0, 36044, 49151, 0]
+
+[[plate]]
+name = "Pseudo Emboss"
+role = "pseudo-emboss"
+cmyk = [0, 6553, 9830, 0]
+
+[color.swatches]
+paper = { cmyk = [0, 0, 0, 0] }
+night = { cmyk = [100, 80, 30, 45] }
+abyss = { cmyk = [100, 85, 40, 65] }
+wave = { cmyk = [85, 55, 15, 15] }
+wave-bright = { cmyk = [65, 30, 10, 0] }
+vermilion = { cmyk = [0, 82, 88, 0] }
+clay = { cmyk = [55, 62, 65, 78] }
+iron = { cmyk = [50, 60, 75, 50] }
+celadon-light = { cmyk = [24, 3, 22, 0] }
+celadon-deep = { cmyk = [52, 16, 42, 8] }
+glaze-flat = { cmyk = [34, 7, 29, 0] }
+glaze-line = { cmyk = [52, 18, 42, 8] }
+
+# 黒地（濃い黒。総インキ量 260%）
+black = { cmyk = [60, 50, 50, 100] }
+asphalt = { cmyk = [60, 50, 50, 100] }
+grit = { cmyk = [55, 46, 46, 84] }
+grit-light = { cmyk = [50, 42, 42, 74] }
+ink = { cmyk = [0, 0, 0, 100] }
+
+# 雨
+rain = { cmyk = [26, 10, 8, 4] }
+rain-line = { cmyk = [72, 38, 18, 12] }
+rain-deep = { cmyk = [12, 3, 3, 0] }
+rain-edge = { cmyk = [80, 50, 25, 30] }
+
+# 触る地図
+chart = { cmyk = [9, 2, 5, 0] }
+chart-line = { cmyk = [38, 12, 14, 4] }
+chart-mark = { cmyk = [60, 30, 25, 20] }
+
+# 双子
+process-orange = { cmyk = [0, 55, 75, 0] }
+neon = { plates = { "Neon Orange" = 65535 } }
+
+# 虹彩
+iris-ground = { cmyk = [70, 30, 45, 45] }
+iris-1 = { cmyk = [60, 10, 40, 5] }
+iris-2 = { cmyk = [35, 5, 35, 0] }
+iris-3 = { cmyk = [85, 40, 50, 35] }
+iris-4 = { cmyk = [20, 30, 70, 5] }
+iris-5 = { cmyk = [75, 20, 55, 10] }
+
+# 折りの写し
+stone = { cmyk = [30, 24, 28, 8] }
+
+# 地層
+rock-1 = { cmyk = [45, 62, 70, 55] }
+rock-2 = { cmyk = [30, 42, 50, 15] }
+rock-3 = { cmyk = [40, 55, 75, 35] }
+rock-4 = { cmyk = [75, 45, 40, 25] }
+rock-5 = { cmyk = [40, 18, 30, 8] }
+dusk-high = { cmyk = [48, 34, 12, 4] }
+dusk-low = { cmyk = [2, 26, 32, 0] }
+
+# 羽
+plume-ground = { cmyk = [60, 50, 50, 100] }
+barb-1 = { cmyk = [85, 25, 70, 30] }
+barb-2 = { cmyk = [70, 10, 80, 20] }
+barb-3 = { cmyk = [90, 50, 45, 30] }
+barb-4 = { cmyk = [45, 35, 90, 30] }
+quill = { cmyk = [30, 30, 55, 10] }
+plume-deep = { cmyk = [100, 80, 30, 45] }
+plume-heart = { cmyk = [90, 85, 20, 20] }
+
+# 加工の版は、どれも下の印刷を抜かずに重ねる。
+gold = { plates = { "Gold Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+raise = { plates = { "Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+sink = { plates = { "Deboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+gloss = { plates = { "Spot Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
+film = { plates = { "Hologram Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+drop = { plates = { "Raised UV" = 65535 }, overprint-stroke = true, overprint-fill = true }
+sheen = { plates = { "Overprint Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
+swell = { plates = { "Pseudo Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
+height-1 = { plates = { "Relief" = 3276 }, overprint-stroke = true, overprint-fill = true }
+height-2 = { plates = { "Relief" = 6553 }, overprint-stroke = true, overprint-fill = true }
+height-3 = { plates = { "Relief" = 9830 }, overprint-stroke = true, overprint-fill = true }
+height-4 = { plates = { "Relief" = 13107 }, overprint-stroke = true, overprint-fill = true }
+height-5 = { plates = { "Relief" = 16383 }, overprint-stroke = true, overprint-fill = true }
+height-6 = { plates = { "Relief" = 19660 }, overprint-stroke = true, overprint-fill = true }
+height-7 = { plates = { "Relief" = 22937 }, overprint-stroke = true, overprint-fill = true }
+height-8 = { plates = { "Relief" = 26214 }, overprint-stroke = true, overprint-fill = true }
+height-9 = { plates = { "Relief" = 29490 }, overprint-stroke = true, overprint-fill = true }
+height-10 = { plates = { "Relief" = 32767 }, overprint-stroke = true, overprint-fill = true }
+height-11 = { plates = { "Relief" = 36044 }, overprint-stroke = true, overprint-fill = true }
+height-12 = { plates = { "Relief" = 39321 }, overprint-stroke = true, overprint-fill = true }
+height-13 = { plates = { "Relief" = 42597 }, overprint-stroke = true, overprint-fill = true }
+height-14 = { plates = { "Relief" = 45874 }, overprint-stroke = true, overprint-fill = true }
+height-15 = { plates = { "Relief" = 49151 }, overprint-stroke = true, overprint-fill = true }
+height-16 = { plates = { "Relief" = 52428 }, overprint-stroke = true, overprint-fill = true }
+height-17 = { plates = { "Relief" = 55704 }, overprint-stroke = true, overprint-fill = true }
+height-18 = { plates = { "Relief" = 58981 }, overprint-stroke = true, overprint-fill = true }
+height-19 = { plates = { "Relief" = 62258 }, overprint-stroke = true, overprint-fill = true }
+height-20 = { plates = { "Relief" = 65535 }, overprint-stroke = true, overprint-fill = true }
+
+[gradients.dusk]
+kind = "linear"
+from = ["88mm", "0mm"]
+to = ["88mm", "95mm"]
+stops = [{ at = 0, color = "dusk-high" }, { at = 1, color = "dusk-low" }]
+
+[gradients.deep]
+kind = "radial"
+center = ["176mm", "122mm"]
+radius = "215mm"
+stops = [{ at = 0, color = "night" }, { at = 1, color = "abyss" }]
+
+[gradients.glaze]
+kind = "radial"
+center = ["250mm", "104mm"]
+radius = "92mm"
+stops = [{ at = 0, color = "celadon-light" }, { at = 1, color = "celadon-deep" }]
+
+# ---- 文字と見出し ----
+
+[character-styles.bold]
+font = "heading"
+
+# 題字。インキを付けずに、型で沈める。
+[character-styles.pressed]
+font = "heading"
+color = "sink"
+
+[character-styles.small]
+font = "sans"
+size = "10Q"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.flat]
+first-line-indent = "0zw"
+
+[paragraph-styles.table]
+font = "sans"
+size = "10.5Q"
+
+[headings.1]
+font = "heading"
+size = "16Q"
+lines = 3
+block-align = "end"
+
+[headings.5]
+font = "heading"
+size = "110Q"
+lines = 5
+block-align = "start"
+
+[masters.plain]
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }

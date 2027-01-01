@@ -1,0 +1,32 @@
+# 「蝕と瞳」の黒い紙。白インキだけで刷り、中央に丸い窓を開ける。
+
+[page]
+size = { width = "176mm", height = "250mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 32
+lines = 30
+line-pitch = "21H"
+alignment = "free"
+position = { top = "36mm", gutter = "24mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+[[plate]]
+name = "White"
+role = "white"
+cmyk = [0, 0, 0, 6553]
+
+[color.swatches]
+white = { plates = { "White" = 65535 }, overprint-stroke = true, overprint-fill = true }

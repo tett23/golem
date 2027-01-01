@@ -1,0 +1,83 @@
+-- The pages before and behind the window sheet, and the two sides of it.
+-- From the front the window holds a seal of gold, as the sun in an eclipse.
+-- From the back it holds the middle of the flower, as the iris of an eye.
+import golem::layout::*
+import "./base.emet"
+
+pub heart :: (Int, Int)
+heart = (88000, 112000)
+
+@block("iris")
+pub iris :: Int -> String -> Drawing
+iris seed alt = page alt (filled (:"iris-ground") (ground trimW) : List.map (fibre seed) (List.range 0 539) ++ [filled (:"black") (closed (List.map (pupil seed) (List.range 0 89))), filled (:"paper") (circle (94500, 104500) 2400)])
+
+pupil :: Int -> Int -> (Int, Int)
+pupil seed k = polar heart (13000 + along 500 (sin (1200 * k + pick seed 10 0 0 0 35999))) (400 * k)
+
+fibre :: Int -> Int -> DrawingItem
+fibre seed i = line (fibreInk (pick seed 10 1 i 0 4)) (pick seed 10 2 i 200 750) (strand seed i (div (i * 200) 3) (12000 + pick seed 10 3 i 0 3000) (pick seed 10 4 i 26000 170000))
+
+strand :: Int -> Int -> Int -> Int -> Int -> List Segment
+strand seed i a from to =
+  [m (polar heart from a), curve (polar heart (from + div (to - from) 3) (a + pick seed 10 5 i (0 - 500) 500)) (polar heart (from + div (2 * (to - from)) 3) (a + pick seed 10 6 i (0 - 500) 500)) (polar heart to (a + pick seed 10 7 i (0 - 250) 250))]
+
+fibreInk :: Int -> Symbol
+fibreInk n
+  | n == 0 = (:"iris-1")
+  | n == 1 = (:"iris-2")
+  | n == 2 = (:"iris-3")
+  | n == 3 = (:"iris-4")
+  | otherwise = (:"iris-5")
+
+@block("seal")
+pub seal :: Int -> String -> Drawing
+seal seed alt = page alt (sealItems seed)
+
+pub sealItems :: Int -> List DrawingItem
+sealItems seed =
+  (List.map (loop seed) (List.range 0 23) ++ [line (:"gold") 1000 (circle heart 46500), line (:"gold") 400 (circle heart 44600), filled (:"gold") (circle heart 7200)]
+    ++ List.concatMap petal (List.range 0 11) ++ [filled (:"raise") (circle heart 7200)])
+
+-- One closed curve of the guilloche, turned a little for each loop.
+loop :: Int -> Int -> DrawingItem
+loop seed i = line (:"gold") 320 (closed (List.map (rose seed (i * 1500)) (List.range 0 143)))
+
+rose :: Int -> Int -> Int -> (Int, Int)
+rose seed turn k = polar heart (36500 + along 6500 (cos (pick seed 11 0 0 2 4 * 250 * k))) (250 * k + turn)
+
+-- A petal is gilt and pressed up by the same shape.
+petal :: Int -> List DrawingItem
+petal i = [filled (:"gold") (leaf (i * 3000)), filled (:"raise") (leaf (i * 3000))]
+
+pub leaf :: Int -> List Segment
+leaf a = [m (polar heart 9200 a), curve (polar heart 16000 (a - 2000)) (polar heart 23000 (a - 1300)) (polar heart 27500 a), curve (polar heart 23000 (a + 1300)) (polar heart 16000 (a + 2000)) (polar heart 9200 a), ClosePath]
+
+@block("corona")
+pub corona :: Int -> String -> Drawing
+corona seed alt = page alt (List.map (ray seed) (List.range 0 359))
+
+ray :: Int -> Int -> DrawingItem
+ray seed i = line (:"white") (pick seed 12 0 i 180 420) [m (polar heart 34000 (100 * i)), l (polar heart (38000 + flare seed i + pick seed 12 1 i 0 9000) (100 * i + pick seed 12 2 i (0 - 120) 120))]
+
+flare :: Int -> Int -> Int
+flare seed i = along 14000 (1000000 + sin (200 * i + pick seed 12 3 0 0 35999)) + along 7000 (1000000 + sin (500 * i + pick seed 12 4 0 0 35999))
+
+@block("lid")
+pub lid :: Int -> String -> Drawing
+lid seed alt = page alt (List.map lidLine (List.range 0 8) ++ List.map (lash seed) (List.range 0 46))
+
+-- Nested almonds around the window.
+lidLine :: Int -> DrawingItem
+lidLine i = line (:"white") (600 - 50 * i) [m (88000 - wing i, 112000), curve (88000 - 34000, 112000 - arch i) (88000 + 34000, 112000 - arch i) (88000 + wing i, 112000), curve (88000 + 34000, 112000 + div (arch i * 9) 10) (88000 - 34000, 112000 + div (arch i * 9) 10) (88000 - wing i, 112000), ClosePath]
+
+wing :: Int -> Int
+wing i = 64000 + i * 1500
+
+arch :: Int -> Int
+arch i = 50000 + i * 4200
+
+lash :: Int -> Int -> DrawingItem
+lash seed i = line (:"white") 350 [m (88000 + (i - 23) * 2300, 112000 - brow i), l (88000 + (i - 23) * (2900 + pick seed 12 5 i 0 300), 112000 - brow i - 13000 - pick seed 12 6 i 0 7000)]
+
+brow :: Int -> Int
+brow i = 66000 - div ((i - 23) * (i - 23) * 88) 1

@@ -1,0 +1,73 @@
+-- Strata: the finishes of this book as beds of rock, in the order in which
+-- they are laid on the paper, and a fault that the seed moves through them.
+import golem::layout::*
+import "./base.emet"
+
+@block("strata")
+pub strata :: Int -> String -> Drawing
+strata seed alt =
+  page alt ([shaded (:"dusk") (ground trimW)] ++ List.concatMap (printed seed) (List.range 0 7) ++ List.concatMap (finished seed) (List.range 0 7) ++ List.concatMap (rainfall seed) (List.range 1 70))
+
+-- The upper edge of a bed. Bed 0 lies below the page.
+edge :: Int -> Int -> Int -> Int
+edge seed i x
+  | i == 0 = trimH + 20000
+  | otherwise = 250000 - i * 21500 + throw seed x + along 4200 (sin (div x 9 + pick seed 14 0 i 0 6000)) + along 1700 (sin (div x 3 + pick seed 14 1 i 0 35999))
+
+fault :: Int -> Int
+fault seed = pick seed 14 2 0 96000 122000
+
+throw :: Int -> Int -> Int
+throw seed x = x > fault seed ? 12000 : 0
+
+-- One bed, from its upper edge to the edge below it, on both sides of the fault.
+bed :: Int -> Int -> Int -> List (List Segment)
+bed seed i gap =
+  [block seed i gap (0 - bleed) (fault seed - gap), block seed i gap (fault seed + gap + 1) (trimW + bleed)]
+
+block :: Int -> Int -> Int -> Int -> Int -> List Segment
+block seed i gap from to =
+  closed (List.map (upper seed i gap from to) (List.range 0 60) ++ List.reverse (List.map (lower seed i gap from to) (List.range 0 60)))
+
+upper :: Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int)
+upper seed i gap from to k = (from + div ((to - from) * k) 60, edge seed (i + 1) (from + div ((to - from) * k) 60) + gap)
+
+lower :: Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int)
+lower seed i gap from to k = (from + div ((to - from) * k) 60, edge seed i (from + div ((to - from) * k) 60) - gap)
+
+printed :: Int -> Int -> List DrawingItem
+printed seed i = List.map (filled (rock i)) (bed seed i 0)
+
+rock :: Int -> Symbol
+rock i
+  | i == 0 = (:"rock-1")
+  | i == 1 = (:"neon")
+  | i == 2 = (:"black")
+  | i == 3 = (:"rock-2")
+  | i == 4 = (:"rock-3")
+  | i == 5 = (:"night")
+  | i == 6 = (:"rock-4")
+  | otherwise = (:"rock-5")
+
+-- The lowest two beds are ink alone. The others carry one finish each.
+finished :: Int -> Int -> List DrawingItem
+finished seed i
+  | i == 2 = List.map (filled (:"sheen")) (bed seed i 500)
+  | i == 3 = List.map (filled (:"swell")) (bed seed i 1600)
+  | i == 4 = List.map (filled (:"gold")) (vein seed i)
+  | i == 5 = List.map (filled (:"film")) (vein seed i)
+  | i == 6 = List.map (filled (:"gloss")) (bed seed i 500)
+  | otherwise = []
+
+-- Foil stops short of the trimmed edge, where the knife would tear it.
+vein :: Int -> Int -> List (List Segment)
+vein seed i = [block seed i 1600 4000 (fault seed - 1600), block seed i 1600 (fault seed + 1601) (trimW - 4000)]
+
+-- Drops of clear varnish that have fallen on the top bed.
+rainfall :: Int -> Int -> List DrawingItem
+rainfall seed n = settle seed (pick seed 14 3 n 6000 (trimW - 6000)) n
+
+settle :: Int -> Int -> Int -> List DrawingItem
+settle seed x n
+  | Int.abs (x - fault seed) < 3500 = []
+  | otherwise = [filled (:"drop") (circle (div x 5200 * 5200 + 2600, edge seed 8 (div x 5200 * 5200 + 2600) + pick seed 14 4 n 1 3 * 5000) (pick seed 14 5 n 900 1900))]

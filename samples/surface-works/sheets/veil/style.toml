@@ -1,0 +1,28 @@
+# 「格子」の前に綴じる薄い紙。表だけに縞を刷る。
+
+[page]
+size = { width = "176mm", height = "250mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 32
+lines = 30
+line-pitch = "21H"
+alignment = "free"
+position = { top = "36mm", gutter = "24mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+veil = { cmyk = [0, 0, 0, 100] }

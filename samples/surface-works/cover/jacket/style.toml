@@ -1,0 +1,58 @@
+# カバー。左から、後ろ袖 90 mm、表4 180 mm、背 10 mm、表1 180 mm、前袖 90 mm。
+# 背は、本文 16 枚 3.2 mm、別紙 2 枚 約 0.3 mm、表紙の芯 2.5 mm を 2 枚、丸めの余裕を足した仮の値である。
+# 高さと幅には、表紙が本文より外へ出る分（チリ）約 3 mm を含めた。どちらも束見本で決め直す。
+
+[page]
+size = { panels = ["90mm", "180mm", "10mm", "180mm", "90mm"], height = "256mm" }
+layout = "single"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 20
+lines = 10
+line-pitch = "21H"
+alignment = "free"
+position = { top = "0mm", left = "0mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
+# ---- 版 ----
+
+[[plate]]
+name = "Gold Foil"
+role = "foil"
+material = "金、つや"
+cmyk = [11796, 22282, 49151, 6553]
+
+[[plate]]
+name = "Spot Varnish"
+role = "varnish"
+material = "グロス"
+cmyk = [0, 0, 9830, 0]
+
+[color.swatches]
+paper = { cmyk = [0, 0, 0, 0] }
+black = { cmyk = [60, 50, 50, 100] }
+gold = { plates = { "Gold Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+gloss = { plates = { "Spot Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }

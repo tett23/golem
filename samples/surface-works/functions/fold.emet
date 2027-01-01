@@ -1,0 +1,93 @@
+-- Fold: a field of triangles pressed up or down without any ink, and the
+-- same field seen from behind, printed where the other side was raised.
+import golem::layout::*
+import "./base.emet"
+
+@block("fold-front")
+pub foldFront :: Int -> String -> Drawing
+foldFront seed alt = page alt (List.concatMap (front seed) cells)
+
+@block("fold-back")
+pub foldBack :: Int -> String -> Drawing
+foldBack seed alt = page alt (List.concatMap (back seed) cells)
+
+-- The same field on a printed ground, in a coat that only seems to rise.
+@block("fold-echo")
+pub foldEcho :: Int -> String -> Drawing
+foldEcho seed alt = page alt (filled (:"stone") (ground trimW) : List.concatMap (echo seed) cells)
+
+echo :: Int -> (Int, Int) -> List DrawingItem
+echo seed cell
+  | level seed cell == 1 = [filled (:"swell") (closed (triangle cell))]
+  | otherwise = []
+
+front :: Int -> (Int, Int) -> List DrawingItem
+front seed cell
+  | level seed cell == 0 = []
+  | level seed cell > 0 = [filled (:"raise") (closed (triangle cell))]
+  | otherwise = [filled (:"sink") (closed (triangle cell))]
+
+-- What rises on the front sinks on the back, at the mirrored place.
+back :: Int -> (Int, Int) -> List DrawingItem
+back seed cell
+  | level seed cell == 0 = []
+  | level seed cell > 0 = [filled (:"vermilion") (closed (List.map mirror (triangle cell)))]
+  | otherwise = [filled (:"night") (closed (List.map mirror (triangle cell)))]
+
+mirror :: (Int, Int) -> (Int, Int)
+mirror (x, y) = (trimW - x, y)
+
+columns :: Int
+columns = 13
+
+rows :: Int
+rows = 10
+
+cells :: List (Int, Int)
+cells = List.concatMap rowOf (List.range 0 (rows - 1))
+
+rowOf :: Int -> List (Int, Int)
+rowOf row = List.map (at row) (List.range 0 (columns - 1))
+
+at :: Int -> Int -> (Int, Int)
+at row column = (row, column)
+
+side :: Int
+side = 20000
+
+tall :: Int
+tall = 17321
+
+-- A triangle with a gap around it, so that two dies never touch.
+triangle :: (Int, Int) -> List (Int, Int)
+triangle (row, column)
+  | (row + column) % 2 == 0 = pointing (centre column) (top row + 2 * gap) (top row + tall - gap)
+  | otherwise = pointing (centre column) (top row + tall - 2 * gap) (top row + gap)
+
+pointing :: Int -> Int -> Int -> List (Int, Int)
+pointing x tip foot = [(x, tip), (x + run, foot), (x - run, foot)]
+
+gap :: Int
+gap = 750
+
+run :: Int
+run = div side 2 - 1299
+
+centre :: Int -> Int
+centre column = div (trimW - (columns + 1) * div side 2) 2 + (column + 1) * div side 2
+
+top :: Int -> Int
+top row = div (trimH - rows * tall) 2 + row * tall
+
+-- 1 for raised, -1 for sunken, 0 for flat. A wave crosses the field, and the
+-- seed moves it and leaves some triangles out.
+level :: Int -> (Int, Int) -> Int
+level seed (row, column)
+  | pick seed 2 0 (row * columns + column) 0 99 < 9 = 0
+  | tide seed row column > 420000 = 1
+  | tide seed row column < 0 - 420000 = 0 - 1
+  | (row + column) % 2 == 0 = 1
+  | otherwise = 0
+
+tide :: Int -> Int -> Int -> Int
+tide seed row column = sin (row * pick seed 2 1 0 2900 3900 + column * pick seed 2 2 0 2300 3100 + pick seed 2 3 0 0 35999)

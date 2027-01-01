@@ -1,0 +1,96 @@
+-- The case and the jacket: on the jacket a dark disc with a crown of gold,
+-- and on the case, at the same place, the gold seal.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+import "./eye.emet"
+
+-- Micrometres from the left edge of the flat sheet: the jacket has a flap of
+-- 90 mm, two covers of 180 mm and a spine of 10 mm. The case has no flaps.
+flap :: Int
+flap = 90000
+
+cover :: Int
+cover = 180000
+
+spine :: Int
+spine = 10000
+
+tall :: Int
+tall = 256000
+
+sheet :: Int -> Int -> Int -> String -> List DrawingItem -> Drawing
+sheet w h over alt items =
+  Drawing ((w + 2 * over) * pt) ((h + 2 * over) * pt) alt [Group (Translate (over * pt) (over * pt)) items]
+
+-- The middle of the disc on the jacket. It lies over the middle of the seal.
+disc :: (Int, Int)
+disc = (flap + cover + spine + 92000, 115000)
+
+-- The finishes come after all of the printing.
+@block("jacket")
+pub jacket :: Int -> String -> Drawing
+jacket seed alt =
+  sheet (2 * flap + 2 * cover + spine) tall 3000 alt ([filled (:"black") (box (0 - 3000) (0 - 3000) (2 * flap + 2 * cover + spine + 6000) (tall + 6000))]
+    ++ [words (:"heading") 30 (:"paper") (flap + cover + spine + 20000, 222000) "Surface Works", words (:"sans") 9 (:"paper") (flap + cover + spine + 20500, 231000) "表面の仕事",
+        down 14 (:"paper") (flap + cover + 3300, 20000) "Surface Works"]
+    ++ List.map (note (flap + 20000)) [(0, "一つの数から生まれた十二の絵を、"), (1, "箔とニスと、紙の凹凸で刷る。"), (2, "傾けて、触れて、見る本。")]
+    ++ List.map (note (2 * cover + spine + flap + 12000)) [(0, "画面では半分も見えない。"), (1, "明かりの下で開いてほしい。")]
+    ++ List.map (note 12000) [(0, "文と図　Claude"), (1, "組版　Golem")]
+    ++ List.map (ray seed) (List.range 0 239) ++ List.concatMap (ripple seed) (List.range 1 62))
+
+-- A line of text from its left end. The size is in points.
+words :: Symbol -> Rat -> Symbol -> (Int, Int) -> String -> DrawingItem
+words role size swatch (x, y) text = Label (LabelStyle (Just role) size swatch AnchorStart) (x * pt) (y * pt) [LabelText text]
+
+-- The title on the spine, read from the head of the book to its foot.
+down :: Rat -> Symbol -> (Int, Int) -> String -> DrawingItem
+down size swatch (x, y) text = Group (Rotate 90 (x * pt) (y * pt)) [words (:"heading") size swatch (x, y) text]
+
+note :: Int -> (Int, String) -> DrawingItem
+note x (i, text) = words (:"sans") 9 (:"paper") (x, 222000 + i * 6000) text
+
+ray :: Int -> Int -> DrawingItem
+ray seed i = line (:"gold") (i % 2 == 0 ? 500 : 320) [m (polar disc 33500 (150 * i)), l (polar disc (37000 + flare seed i + (i % 2) * pick seed 15 0 i 0 11000) (150 * i))]
+
+flare :: Int -> Int -> Int
+flare seed i = along 9000 (1000000 + sin (300 * i + pick seed 15 1 0 0 35999)) + along 4500 (1000000 + sin (750 * i + pick seed 15 2 0 0 35999))
+
+-- Circles of clear dots that run on over the back and the flaps, and keep off
+-- the folds. Between the rays and the first circle the black stays dull.
+ripple :: Int -> Int -> List DrawingItem
+ripple seed n = List.concatMap (bead seed n) (List.range 0 (beads n))
+
+beads :: Int -> Int
+beads n = div (2 * 3142 * (76000 + n * 6000)) (1000 * 5200)
+
+bead :: Int -> Int -> Int -> List DrawingItem
+bead seed n i = List.map (\p -> filled (:"gloss") (circle p (grain seed n i))) (List.select onPanel [polar disc (76000 + n * 6000) (div (i * 36000) (beads n + 1) + n * 77)])
+
+grain :: Int -> Int -> Int -> Int
+grain seed n i = 900 + along 700 (sin (div (i * 36000) (beads n + 1) * 5 + n * 1900 + pick seed 15 3 0 0 35999))
+
+onPanel :: (Int, Int) -> Bool
+onPanel (x, y) = y > 4000 && y < tall - 4000 && x > 4000 && x < 2 * flap + 2 * cover + spine - 4000 && offSpine x && offText (x, y) && List.all (apart x) [flap, flap + cover, flap + cover + spine, flap + 2 * cover + spine]
+
+offSpine :: Int -> Bool
+offSpine x = x < flap + cover || x > flap + cover + spine
+
+-- The words have a band of dull black to themselves.
+offText :: (Int, Int) -> Bool
+offText (_, y) = y < 210000 || y > 240000
+
+-- A dot is at most 1.6 mm in radius, and keeps 3 mm from a fold.
+apart :: Int -> Int -> Bool
+apart x fold = Int.abs (x - fold) > 4700
+
+@block("wrap")
+pub wrap :: Int -> String -> Drawing
+wrap seed alt =
+  sheet (2 * cover + spine) tall 18000 alt ([filled (:"night") (box (0 - 18000) (0 - 18000) (2 * cover + spine + 36000) (tall + 36000))]
+    ++ [Group (Translate ((cover + spine + 92000 - 88000) * pt) ((115000 - 112000) * pt)) (sealItems seed)]
+    ++ [down 14 (:"gold") (cover + 3300, 20000) "Surface Works"] ++ List.map back (List.range 0 11))
+
+-- The same twelve petals, pressed down on the back without foil.
+back :: Int -> DrawingItem
+back i = Group (Translate 0 (3000 * pt)) [filled (:"sink") (leaf (i * 3000))]

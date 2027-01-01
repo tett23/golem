@@ -1,0 +1,78 @@
+-- Feathers: the colours of a peacock come from structure and not from
+-- pigment, so here they come from foil and varnish and not from ink.
+import golem::layout::*
+import "./base.emet"
+
+@block("feathers")
+pub feathers :: Int -> String -> Drawing
+feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : List.concatMap (plume seed) fan ++ List.concatMap shine fan)
+
+-- Each feather grows from one point below the fold: its number, its distance
+-- and its angle there, and its size in percent. No eye comes near the fold.
+fan :: List (Int, (Int, Int), Int, Int)
+fan = List.map set [(1, 284, 0 - 3220, 92), (2, 284, 0 - 2080, 96), (3, 284, 0 - 800, 100), (4, 284, 800, 100), (5, 284, 2080, 96), (6, 284, 3220, 92),
+  (7, 214, 0 - 4300, 84), (8, 214, 0 - 2700, 90), (9, 214, 0 - 960, 94), (10, 214, 960, 94), (11, 214, 2700, 90), (12, 214, 4300, 84),
+  (13, 146, 0 - 3900, 78), (14, 146, 0 - 1380, 82), (15, 146, 1380, 82), (16, 146, 3900, 78)]
+
+set :: (Int, Int, Int, Int) -> (Int, (Int, Int), Int, Int)
+set (n, far, lean, s) = (n, polar (trimW, 330000) (far * 1000) (lean - 9000), s, lean)
+
+plume :: Int -> (Int, (Int, Int), Int, Int) -> List DrawingItem
+plume seed (n, p, s, lean) =
+  List.concatMap (loose seed n p s lean) (List.range 0 30)
+    ++ [line (:"quill") 700 (open [put p s lean (0, 15000), put p s lean (0, 260000)])]
+    ++ List.map (fringe seed n p s lean) (List.range 0 169)
+
+-- The barbs around the eye lean back toward the tip of the feather.
+fringe :: Int -> Int -> (Int, Int) -> Int -> Int -> Int -> DrawingItem
+fringe seed n p s lean i = barb (ink seed n i) p s lean (i < 85 ? 1 : 0 - 1) (18000 - div ((i % 85) * 17600) 84) (28000 + pick seed 13 1 (300 * n + i) 0 5500)
+
+-- side is 1 or -1, and a is the angle from the tip.
+barb :: Symbol -> (Int, Int) -> Int -> Int -> Int -> Int -> Int -> DrawingItem
+barb swatch p s lean way a far =
+  line swatch 320 [m (eggPoint p s lean 15000 (way * a)), curve (eggPoint p s lean 20000 (way * a)) (eggPoint p s lean 25000 (way * (a - div a 18))) (eggPoint p s lean far (way * (a - div a 7)))]
+
+-- The loose barbs below the eye, a pair at each step of the quill.
+loose :: Int -> Int -> (Int, Int) -> Int -> Int -> Int -> List DrawingItem
+loose seed n p s lean i = List.map (hair (ink seed n (200 + i)) p s lean (17000 + i * 2100) (pick seed 13 2 (300 * n + i) 20000 27000)) [0 - 1, 1]
+
+hair :: Symbol -> (Int, Int) -> Int -> Int -> Int -> Int -> Int -> DrawingItem
+hair swatch p s lean v long way =
+  line swatch 320 [m (put p s lean (0, v)), curve (put p s lean (way * div long 3, v - 4000)) (put p s lean (way * div (2 * long) 3, v - 9000)) (put p s lean (way * long, v - 19000))]
+
+ink :: Int -> Int -> Int -> Symbol
+ink seed n i = barbInk (pick seed 13 0 (300 * n + i) 0 3)
+
+barbInk :: Int -> Symbol
+barbInk n
+  | n == 0 = (:"barb-1")
+  | n == 1 = (:"barb-2")
+  | n == 2 = (:"barb-3")
+  | otherwise = (:"barb-4")
+
+-- From the local axes of a feather, in micrometres at 100 percent, to the page.
+put :: (Int, Int) -> Int -> Int -> (Int, Int) -> (Int, Int)
+put (x, y) s lean (u, v) = (x + div (s * (along u (cos lean) - along v (sin lean))) 100, y + div (s * (along u (sin lean) + along v (cos lean))) 100)
+
+-- A wet halo, a ring of gold, a ring of changing colour, and a drop. The
+-- varnish leaves out the gold and the drop.
+shine :: (Int, (Int, Int), Int, Int) -> List DrawingItem
+shine (_, p, s, lean) =
+  [filled (:"plume-deep") (egg p s lean 17500), filled (:"plume-heart") (egg p s lean 9200),
+   filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 15200 ++ egg p s lean 13600 ++ inner p s lean 8600),
+   filled (:"gold") (egg p s lean 15200 ++ inner p s lean 13600),
+   filled (:"film") (egg p s lean 12600 ++ inner p s lean 9900),
+   filled (:"drop") (egg p s lean 8600)]
+
+egg :: (Int, Int) -> Int -> Int -> Int -> List Segment
+egg p s lean r = closed (List.map (eggStep p s lean r) (List.range 0 59))
+
+inner :: (Int, Int) -> Int -> Int -> Int -> List Segment
+inner p s lean r = closed (List.reverse (List.map (eggStep p s lean r) (List.range 0 59)))
+
+eggStep :: (Int, Int) -> Int -> Int -> Int -> Int -> (Int, Int)
+eggStep p s lean r k = eggPoint p s lean r (600 * k)
+
+-- A point of the egg at an angle from its tip.
+eggPoint :: (Int, Int) -> Int -> Int -> Int -> Int -> (Int, Int)
+eggPoint p s lean r a = put p s lean (along r (sin a), 0 - along (div (r * 118) 100) (cos a) + along (div (r * 14) 100) (cos (2 * a)))

@@ -2254,7 +2254,7 @@ if grep -q 'warning: something' "$WORK/err"; then ok; else ng "smoke: the line o
 # ---------------------------------------------------------------- sample-books.sh
 # (root ADR 0716): a samples tree of books, each with manifest.toml and a
 # file "behaviour" that tells the fake golem what to do there (ok, fail,
-# two), and samples/books.tsv. The fake golem writes a PDF whose bytes are
+# two, parts), and samples/books.tsv. The fake golem writes a PDF whose bytes are
 # those of the book's path into build/pdf/ and an intermediate file into
 # build/.
 
@@ -2268,6 +2268,10 @@ printf "%%PDF-fake %s\n" "$(cat name)" >build/pdf/book.pdf
 case $b in
   fail) echo "fake golem: failed in $(cat name)" >&2; exit 1 ;;
   two) printf "%%PDF-fake second\n" >build/pdf/other.pdf ;;
+  parts)
+    printf "%%PDF-fake sheet\n" >build/pdf/a-sheet.pdf
+    printf "{\"pdf\": \"book.pdf\", \"die\": null, \"inserts\": [{\"pdf\": null}, {\"pdf\": \"a-sheet.pdf\"}]}\n" >build/pdf/production.json
+    ;;
 esac'
 
 # sb_tree [PATH:BEHAVIOUR...]: a fresh tree with those books, each in the
@@ -2310,6 +2314,12 @@ case $R in
   *"one の題"*one.pdf*"one の内容。"*"one で確かめること。"*"https://github.com/tett23/golem/tree/v9.9.9/samples/one"*) ok ;;
   *) ng "root ADR 0716 I3: the README has the name of the PDF, the title, the contents, the checks and the link" ;;
 esac
+
+# a book with a sheet of its own PDF (root ADR 0847)
+sb_tree one:parts
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I1: a book with a sheet bound in" 0
+if unzip -p "$SBZ" golem-samples-v9.9.9/one.pdf | cmp -s - "$SB/samples/one/build/pdf/book.pdf"; then ok; else ng "root ADR 0716 I2: the PDF of the zip is the book, not the sheet that production.json names"; fi
 
 # a book in a book; an intermediate file in build/ stays out
 sb_tree a:ok a/b:ok

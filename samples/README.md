@@ -30,6 +30,7 @@ ICC プロファイルは [icc/](icc/) に置き、`style.toml` の `intent` は
 - [Generative Studies](emet-generative-art/README.md) は Emet で生成した 100 点の冊子。
 - [Emet プログラミング入門](emet-book/README.md) は Emet の入門書で、まえがき、目次、部と章の扉、コラム、演習問題と解答、参考文献、索引、奥付と、カバーと表紙を持つ。
 - [Surface Studies](surface-study/README.md) は 16 種のベクトル模様と、加工版・マット PP 指示を持つ表紙のサンプル。
+- [Surface Works](surface-works/README.md) は、箔、ニス、浮き出しなどの特殊加工で見せる十二の絵を Emet で描いた上製本で、途中に綴じる別の紙、表紙、カバーを持つ。
 - [Golem suite のスライド](golem-suite-slides/README.md) は 16:9 の横長の判型に組んだ、勉強会の発表の 33 枚。
 - [論文のサンプル](papers/) は参考文献と本文の組版を確認するための原稿。
 - [履歴書の見本](resumes/README.md) は JIS と厚生労働省の様式の四つの履歴書で、罫のパス、写真のフレーム、原稿で選ぶマスターページを使う。

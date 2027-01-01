@@ -1,0 +1,5 @@
+@import functions/cover.emet * as cover
+
+@nonumber
+@figure extent=bleed
+  @cover.wrap [= vars.seed] "紺の地の表に金の紋、裏に同じ花のくぼみがある。"

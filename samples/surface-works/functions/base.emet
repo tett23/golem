@@ -1,0 +1,130 @@
+-- The ground of every plate: fixed-point arithmetic, seeded numbers, and
+-- paths in micrometres from the upper left corner of the bleed.
+import golem::layout::*
+import golem::types::*
+
+pub bleed :: Int
+bleed = 3000
+
+pub trimW :: Int
+trimW = 176000
+
+pub trimH :: Int
+trimH = 250000
+
+-- A drawing of one page, or of two facing pages, with the bleed around it.
+-- The origin of the items is the upper left corner of the trimmed page.
+pub page :: String -> List DrawingItem -> Drawing
+page alt items = sheet trimW alt items
+
+pub spread :: String -> List DrawingItem -> Drawing
+spread alt items = sheet (2 * trimW) alt items
+
+sheet :: Int -> String -> List DrawingItem -> Drawing
+sheet w alt items =
+  Drawing ((w + 2 * bleed) * pt) ((trimH + 2 * bleed) * pt) alt [Group (Translate (bleed * pt) (bleed * pt)) items]
+
+-- Points in one micrometre. Paths are turned into points one by one, not by a
+-- scaled group, so that the gradients of style.toml keep their millimetres.
+pub pt :: Rat
+pt = 72 / 25400
+
+-- ---- paths ----
+
+pub filled :: Symbol -> List Segment -> DrawingItem
+filled swatch segments = Path (Just (SolidFill swatch)) Nothing segments
+
+pub shaded :: Symbol -> List Segment -> DrawingItem
+shaded gradient segments = Path (Just (GradientFill gradient)) Nothing segments
+
+pub line :: Symbol -> Int -> List Segment -> DrawingItem
+line swatch width segments = Path Nothing (Just (Stroke swatch (width * pt))) segments
+
+pub m :: (Int, Int) -> Segment
+m (x, y) = MoveTo (x * pt) (y * pt)
+
+pub l :: (Int, Int) -> Segment
+l (x, y) = LineTo (x * pt) (y * pt)
+
+pub open :: List (Int, Int) -> List Segment
+open [] = []
+open (p : ps) = m p : List.map l ps
+
+pub closed :: List (Int, Int) -> List Segment
+closed ps = open ps ++ [ClosePath]
+
+pub box :: Int -> Int -> Int -> Int -> List Segment
+box x y w h = closed [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+-- The whole page or spread of the given width, out to the bleed.
+pub ground :: Int -> List Segment
+ground w = box (0 - bleed) (0 - bleed) (w + 2 * bleed) (trimH + 2 * bleed)
+
+pub circle :: (Int, Int) -> Int -> List Segment
+circle (x, y) radius = round (x * pt) (y * pt) (radius * pt) (0.5522847498 * radius * pt)
+
+round :: Rat -> Rat -> Rat -> Rat -> List Segment
+round x y r k =
+  [MoveTo (x + r) y,
+   CurveTo (x + r) (y + k) (x + k) (y + r) x (y + r),
+   CurveTo (x - k) (y + r) (x - r) (y + k) (x - r) y,
+   CurveTo (x - r) (y - k) (x - k) (y - r) x (y - r),
+   CurveTo (x + k) (y - r) (x + r) (y - k) (x + r) y,
+   ClosePath]
+
+-- ---- numbers ----
+
+-- The sine of an angle in hundredths of a degree, times 1000000.
+pub sin :: Int -> Int
+sin a
+  | a < 0 = 0 - sin (0 - a)
+  | a >= 36000 = sin (mod a 36000)
+  | a >= 18000 = 0 - sin (a - 18000)
+  | a > 9000 = series (div ((18000 - a) * 31415927) 1800000)
+  | otherwise = series (div (a * 31415927) 1800000)
+
+pub cos :: Int -> Int
+cos a = sin (a + 9000)
+
+-- The sine series of an angle in hundred-thousandths of a radian.
+series :: Int -> Int
+series x = taylor x (div (x * x) 10000)
+
+taylor :: Int -> Int -> Int
+taylor x sq = div (x * (1000000 - div (sq * (1000000 - div (sq * (1000000 - div sq 42)) 20000000)) 6000000)) 100000
+
+-- radius times the sine, rounded to one unit.
+pub along :: Int -> Int -> Int
+along radius sine = div (radius * sine + 500000) 1000000
+
+pub polar :: (Int, Int) -> Int -> Int -> (Int, Int)
+polar (cx, cy) radius angle = (cx + along radius (cos angle), cy + along radius (sin angle))
+
+pub root :: Int -> Int
+root n
+  | n <= 0 = 0
+  | otherwise = newton n (n + 1) n
+
+newton :: Int -> Int -> Int -> Int
+newton n prev x
+  | x >= prev = prev
+  | otherwise = newton n x (div (x + div n x) 2)
+
+-- ---- seeded numbers ----
+
+-- 999983 is a prime for which cubing permutes the residues.
+noise :: Int -> Int -> Int -> Int
+noise seed index channel = stir (stir (seed * 7919 + index * 104729 + channel * 611953 + 12345))
+
+stir :: Int -> Int
+stir x = (cube (mod x 999983) + 271) % 999983
+
+cube :: Int -> Int
+cube x = x * x % 999983 * x
+
+-- pick seed plate channel n low high: one number from low to high.
+pub pick :: Int -> Int -> Int -> Int -> Int -> Int -> Int
+pick seed plate channel n low high = low + noise seed n (20 * plate + channel) % (high - low + 1)
+
+pub curve :: (Int, Int) -> (Int, Int) -> (Int, Int) -> Segment
+curve (ax, ay) (bx, by) (x, y) = CurveTo (ax * pt) (ay * pt) (bx * pt) (by * pt) (x * pt) (y * pt)

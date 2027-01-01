@@ -1,0 +1,17 @@
+chapters = ["case.gm"]
+
+[metadata]
+id = "urn:uuid:0c1c7a52-9a4e-4b0f-8d86-6f2b1f3f7a15"
+title = "Surface Works（表紙）"
+language = "ja"
+date = 2027-01-01
+publisher = "Golem samples"
+
+# 本と同じ種を書く。違う種では、本の絵と合わない。
+[vars]
+seed = 571
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
