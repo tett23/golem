@@ -66,6 +66,7 @@ import Hedgehog.Range qualified as Range
 import InitialRowsSpec (initialRowsTests)
 import InseparableSpec (inseparableTests)
 import InsideTrackingSpec qualified
+import IntervalSpec (intervalTests)
 import ItemWorkSpec (itemWorkTests)
 import JoinedWordEnum (joinedWordTests)
 import KinsokuSetSpec (kinsokuSetTests)
@@ -475,6 +476,7 @@ tests =
       nestedKagiTests,
       balanceColumnsTests,
       pageBreakingOptTests,
+      intervalTests,
       putLinesTests,
       initialRowsTests,
       emojiBoxClassTests,

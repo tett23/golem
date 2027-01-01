@@ -12,7 +12,7 @@ module Golem.Layout.Paginate.Optimize
     noRank,
     leastRank,
     mayRankBefore,
-    solveInterval,
+    solveLayers,
     shortfallsToTry,
     spreadIndex,
     figureDistance,
@@ -145,18 +145,21 @@ losesRule atFull drawn left = any (\r -> key r `notElem` map key drawn && prId r
       FBookPart _ _ _ _ body -> concatMap ruled body
       _ -> []
 
--- | Run breadth-first DP per page until all states finish the interval.
-solveInterval ::
+{- | Run breadth-first DP per page until all states finish the interval. The
+states of a page are expanded together, each to those finished and those that
+go on, in the order of the states.
+-}
+solveLayers ::
   (Ord key) =>
   Int ->
-  (DPNode key st out -> ([DPNode key st out], [DPNode key st out])) ->
+  ([DPNode key st out] -> [([DPNode key st out], [DPNode key st out])]) ->
   DPNode key st out ->
   DPNode key st out
-solveInterval maxStates expand initial = go [] noRank [initial]
+solveLayers maxStates expandAll initial = go [] noRank [initial]
   where
     go finRev _ [] = pickWinner (reverse finRev)
     go finRev best active =
-      let expanded = map expand active
+      let expanded = expandAll active
           newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
           best' = leastRank best newFin
