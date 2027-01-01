@@ -11,6 +11,7 @@ where
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Markdown.Command qualified as Command
 import Golem.Parser.Math (BracketPair (..), Brackets (..), brackets, startsMath)
 
 {- | A formula in the text from its TeX: a newline is a space and a comment of
@@ -18,7 +19,7 @@ TeX is left out. The square brackets that would not read back are
 @\\lbrack@ and @\\rbrack@.
 -}
 mathCommand :: Text -> Text
-mathCommand tex = "[math: " <> T.strip (readable (oneLine tex)) <> guardSpace <> "]"
+mathCommand tex = Command.inline Command.MathInText <> ": " <> T.strip (readable (oneLine tex)) <> guardSpace <> "]"
   where
     -- the space of a last \  of TeX
     guardSpace = if endsInCommandSpace tex then " " else ""
@@ -71,7 +72,7 @@ proseWithMath = T.concat . go [] (0 :: Int) False . percentsApart
       Markup "]" : rest | o : os <- outer -> "]" : go os o after rest
       Markup t : rest
         | "[" `T.isPrefixOf` t, T.takeEnd 1 t /= "]" -> t : go (open : outer) 0 after rest
-        | otherwise -> t : go outer open (after || "[math:" `T.isInfixOf` t) rest
+        | otherwise -> t : go outer open (after || (Command.inline Command.MathInText <> ":") `T.isInfixOf` t) rest
       Prose t : rest -> let (t', open') = close open after (T.unpack t) in T.pack t' : go outer open' after rest
     close open after = \case
       '\\' : c : rest -> let (r, n) = close (if c == '[' then open + 1 else open) after rest in ('\\' : c : r, n)

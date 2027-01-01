@@ -67,6 +67,13 @@ sh scripts/fetch-wasmtime.sh
 # outside it, and these use what it made (docs/adr/0781)
 sh scripts/fetch-sofel.sh
 sh scripts/fetch-emet.sh
+# the module of golem import latex (root ADR 0883), which release.yml
+# downloads from the job that built it
+if [ -f third_party/latex-import-module/latex-import.wasm ]; then
+  sh scripts/latex-import-wasm.sh --module third_party/latex-import-module/latex-import.wasm
+else
+  sh scripts/latex-import-wasm.sh
+fi
 # the link map of golem (docs/adr/0007), in cabal.project.local as
 # fetch-wasmtime.sh writes
 mkdir -p dist

@@ -207,7 +207,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 - emet は `scripts/fetch-emet.sh` で固定したコミットのヘッダーと静的ライブラリを用意し、golem-emet にリンクする（[root ADR 0659](docs/adr/0659-embed-tett23-emet.md)）。
 - zlib は Hackage の `zlib-clib` 1.3.2 を同梱するバージョンとして使う（`cabal.project` で固定）。
 - wasmtime はプラットフォームごとの C API の配布物を `scripts/fetch-wasmtime.sh` で取得する（SHA-256 を検証し、`third_party/wasmtime` に置く。`third_party/wasmtime/VERSION` の名前と SHA-256 がスクリプトのものと一致しなければ取り直す）。
-- wasm の版（`golem.wasm`）のツールチェーンは、ghc-wasm-meta の配布物を `scripts/fetch-ghc-wasm.sh` で x86-64 の Linux の向けだけ取得する（各アーカイブの SHA-256 と、`autogen.json` の SRI の値を 16 進に直したものを検証し、`third_party/ghc-wasm` に置く、[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
+- wasm の版（`golem.wasm`）のツールチェーンは、ghc-wasm-meta の配布物を `scripts/fetch-ghc-wasm.sh` で x86-64 の Linux と arm64 の macOS の向けだけ取得する（各アーカイブの SHA-256 と、`autogen.json` の SRI の値を 16 進に直したものを検証し、`third_party/ghc-wasm` に置く、[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
 
 wasm の版だけは、ネイティブの版と違うパッケージを使う（[docs/adr/0202](./docs/adr/0202-packages-that-do-not-build-for-wasm.md)）。
 32 ビットで組めない cborg 0.2.10.0 の代わりに、上流のコミット 6ef2791c を `cabal.project.wasm` の `source-repository-package` で使う。
@@ -232,7 +232,10 @@ sofel の配布物がないターゲットで組むには Rust のビルド環�
 scripts/fetch-wasmtime.sh
 scripts/fetch-sofel.sh
 scripts/fetch-emet.sh
+sh scripts/latex-import-wasm.sh
 ```
+
+最後のコマンドは、`golem import latex` の wasm のモジュールを組み、初めて動かすときは wasm の道具（展開後に約 4 GB）を取る（[root ADR 0883](docs/adr/0883-run-latex-import-in-an-unprivileged-wasm.md)）。
 
 見本の本をビルドする場合は、必要なフォントと画像も用意する。
 

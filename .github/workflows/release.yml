@@ -88,8 +88,16 @@ jobs:
             v*) echo "patch-base=$out" >> "$GITHUB_OUTPUT" ;;
           esac
 
+  # one .wasm of the commit for the jobs that build golem (root ADR 0883)
+  latex-import-wasm:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/latex-import-wasm.yml
+    with:
+      artifact: latex-import-wasm-release
+
   build:
-    needs: version
+    needs: [version, latex-import-wasm]
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +129,11 @@ jobs:
         with:
           path: third_party/downloads
           key: downloads-release-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/release/fetch-gmp.sh') }}
+      - name: Download the module of golem import latex (root ADR 0883)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: latex-import-wasm-release
+          path: third_party/latex-import-module
       - name: Build in Alpine (musl, static)
         if: runner.os == 'Linux'
         run: |
@@ -156,6 +169,14 @@ jobs:
         env:
           COMMIT: ${{ github.sha }}
         run: sh scripts/release/build-macos.sh "$TAG" "$PLATFORM"
+      # golem-cli-test does not run on macOS in CI, so its archive is where
+      # the limits are checked there (root ADR 0883 A2, A3)
+      - name: The limits of golem import latex (macOS; root ADR 0883)
+        if: runner.os == 'macOS'
+        timeout-minutes: 30
+        run: |
+          cabal build golem-cli:bench:golem-latex-import-limits
+          "$(cabal list-bin -v0 golem-cli:bench:golem-latex-import-limits)" limits
       # a run on main (schedule, workflow_dispatch) saves the archives it fetched
       # (docs/adr/0228, docs/adr/0243)
       - name: Save the archives of the downloads (docs/adr/0243)

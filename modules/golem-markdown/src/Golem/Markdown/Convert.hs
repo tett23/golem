@@ -18,11 +18,16 @@ module Golem.Markdown.Convert
     importManuscript,
     LatexFile (..),
     largestFile,
+    mostFiles,
+    largestText,
+    besideInput,
     LatexImport (..),
     Treatment (..),
     LatexTheorem (..),
     importLatex,
     conversionSummary,
+    warningToDiagnostic,
+    fileBeside,
     writeGm,
   )
 where
@@ -46,6 +51,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.Unconverted (unconvertedCommands, unconvertedName)
+import Golem.Markdown.Command qualified as Command
 import Golem.Markdown.Generated qualified as MdGen
 import Golem.Markdown.Import (convertBlocksOf, convertMarkdown, convertParts, startEscape)
 import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, displayedSource, labelNames, placedLabels, renameLabels, texNodeSpan, texSubnodes)
@@ -418,7 +424,7 @@ writeGm sources rawLanguage unwritten blocks =
 
     emitUnwritten = \case
       UnwrittenMark sp reason -> do
-        ((), out) <- written (emitText ("[unconverted " <> rawString (rawText sp) <> " source=" <> quoted (placeOf sp) <> "]"))
+        ((), out) <- written (emitText (Command.inline Command.Unconverted <> " " <> rawString (rawText sp) <> " source=" <> quoted (placeOf sp) <> "]"))
         addMark "G10100" (sourceRange sources sp) (rawText sp) out reason
       LeftOut sp reason -> do
         at <- gets wsPos
@@ -429,7 +435,7 @@ writeGm sources rawLanguage unwritten blocks =
       safeLines <- mapM (guardCodeLine from) (T.splitOn "\n" raw)
       ((), out) <-
         written . emitText . (<> "\n") . T.intercalate "\n" $
-          (pad <> "@unconverted source=" <> quoted (sourcePlace sources file range)) : (pad <> "```" <> rawLanguage) : map (prefixPad pad) safeLines <> [pad <> "```"]
+          (pad <> Command.block Command.UnconvertedBlock <> " source=" <> quoted (sourcePlace sources file range)) : (pad <> "```" <> rawLanguage) : map (prefixPad pad) safeLines <> [pad <> "```"]
       addMark code from raw out reason
 
     placeOf sp = uncurry (sourcePlace sources) (sourceRange sources sp)
@@ -468,13 +474,13 @@ writeGm sources rawLanguage unwritten blocks =
               mapM_ (\l -> emitInlines (pad <> l <> "\n")) ls
               emitBlock indent blk {irValue = value}
             IRStyled style inner -> do
-              emitText (pad <> "@style " <> style <> "\n")
+              emitText (pad <> Command.block Command.Style <> " " <> style <> "\n")
               -- a formula alone takes no paragraph style, and one that goes on from a space does (root ADR 0855)
               when (any (formula . irValue) (take 1 inner)) (emitText (pad <> "  \\ \n"))
               emitInner (indent + 1) inner
             IRCode mLang mCap body -> do
               case mCap of
-                Just cap | not (T.null cap) -> emitText (pad <> "@caption " <> escapeBody cap <> "\n")
+                Just cap | not (T.null cap) -> emitText (pad <> Command.block Command.Caption <> " " <> escapeBody cap <> "\n")
                 _ -> pure ()
               let lang = maybe "" validLang mLang
                   bodyLines = stripTrailingEmpty (T.splitOn "\n" (normalizeNewlines body))
@@ -483,18 +489,18 @@ writeGm sources rawLanguage unwritten blocks =
               emitText (T.intercalate "\n" outLines <> "\n")
             IRMath body ->
               let bodyLines = stripTrailingEmpty (T.splitOn "\n" (normalizeNewlines (stripAround body)))
-                  outLines = (pad <> "@math") : (pad <> "```tex") : map (prefixPad pad) bodyLines <> [pad <> "```"]
+                  outLines = (pad <> Command.block Command.MathBlock) : (pad <> "```tex") : map (prefixPad pad) bodyLines <> [pad <> "```"]
                in emitText (T.intercalate "\n" outLines <> "\n")
             IRFigure spec -> case spec of
               FigureFile path alt warnMissing mCaption -> do
                 outStart <- wsPos <$> get
-                emitText (pad <> "@figure " <> argument path <> " alt=" <> quoted alt <> "\n")
+                emitText (pad <> Command.block Command.Figure <> " " <> argument path <> " alt=" <> quoted alt <> "\n")
                 outEnd <- wsPos <$> get
                 when (warnMissing && T.null alt) $
                   addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
                 forM_ mCaption $ \cap -> emitInlines (T.concat [prefixPad (pad <> "  ") l <> "\n" | l <- T.splitOn "\n" cap])
               FigureTikz mOpts alt body warnMissing -> do
-                emitText (pad <> "@math\n")
+                emitText (pad <> Command.block Command.MathBlock <> "\n")
                 outStart <- wsPos <$> get
                 let optsAttr = maybe "" (\o -> " options=" <> quoted o) mOpts
                     bodyLines = stripTrailingEmpty (T.splitOn "\n" (normalizeNewlines (stripEdgeNewlines body)))
@@ -505,7 +511,7 @@ writeGm sources rawLanguage unwritten blocks =
                   addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
             IRItems kind items -> do
               case kind of
-                Ordered n _ | n /= 1 -> emitText (pad <> "@number " <> T.pack (show n) <> "\n")
+                Ordered n _ | n /= 1 -> emitText (pad <> Command.block Command.Number <> " " <> T.pack (show n) <> "\n")
                 _ -> pure ()
               let marker = case kind of
                     Bullet _ -> "- "
@@ -519,7 +525,7 @@ writeGm sources rawLanguage unwritten blocks =
                   emitInlines (T.intercalate "\n" (rowLine hdr : delimLine : map rowLine bodyRows) <> "\n")
                 [] -> pure ()
             IRNote name bodyBlocks -> do
-              emitText (pad <> "@note " <> name <> "\n")
+              emitText (pad <> Command.block Command.NoteBlock <> " " <> name <> "\n")
               emitInner (indent + 1) bodyBlocks
             IRRaw rawSp reason -> emitMarkBlock pad "G10100" (sourceRange sources rawSp) (rawText rawSp) reason
             IRPreamble preSp reason -> emitMarkBlock pad "G10102" (sourceRange sources preSp) (rawText preSp) reason
@@ -842,7 +848,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
 
         names = labelNames (map fst (labels doc))
         labelName l = word (Map.findWithDefault l l names)
-        labelLine = maybe [] (\l -> ["@label " <> labelName l])
+        labelLine = maybe [] (\l -> [Command.block Command.Label <> " " <> labelName l])
 
         firstLevel = if hasChapters doc then 1 else 0
 
@@ -917,7 +923,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               TexDropped _ _ -> dropCommand n >> go acc ns
               TexSection sp level star label content -> do
                 heading <- renderTexInlines content
-                block acc ns sp (attributed (labelLine label <> (if star then ["@nonumber", "@notoc"] else [])) (IRHeading (level + firstLevel) heading))
+                block acc ns sp (attributed (labelLine label <> (if star then [Command.block Command.NoNumber, Command.block Command.NoToc] else [])) (IRHeading (level + firstLevel) heading))
               TexDisplayMath sp _env ls body -> block acc ns sp (attributed (labelLine (mathLabel ls)) (IRMath (renameLabels (\l -> Map.findWithDefault l l names) body)))
               TexVerbatim sp body -> block acc ns sp (IRCode Nothing Nothing body)
               -- what stands before the items goes before the list
@@ -947,7 +953,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
                 value <- case floatContent f of
                   TexTabular tsp pos spec parts -> table tsp pos spec parts
                   _ -> rawBlock sp "対応していません"
-                block acc ns sp (attributed (labelLine (floatLabel f) <> ["@caption " <> c | Just c <- [caption], not (T.null c)]) value)
+                block acc ns sp (attributed (labelLine (floatLabel f) <> [Command.block Command.Caption <> " " <> c | Just c <- [caption], not (T.null c)]) value)
               TexTheorem sp name label content | place /= InNote -> do
                 before <- get
                 inner <- texNodesToBlocks InItem content
@@ -969,11 +975,11 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               TexContents sp | place == InBody -> do
                 again <- gets teHasContents
                 modify (\st -> st {teHasContents = True})
-                value <- if again then rawBlock sp "目次は一つだけ置けます" else pure (IRLines ["@toc"])
+                value <- if again then rawBlock sp "目次は一つだけ置けます" else pure (IRLines [Command.block Command.Toc])
                 block acc ns sp value
               TexBibliography sp files | place == InBody -> do
                 notice sp (leftOutText "\\bibliography" ["ファイル `" <> T.unwords (T.words files) <> "`"])
-                block acc ns sp (IRLines ["@bibliography"])
+                block acc ns sp (IRLines [Command.block Command.Bibliography])
               TexPageBreak sp | place == InBody -> do
                 -- a page that has nothing on it is not broken again by TeX
                 let (between, after) = span emptyNode ns
@@ -981,7 +987,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
                   TexPageBreak _ : _ -> do
                     dropCommand n
                     go acc ns
-                  _ -> mapM_ dropCommand [d | d@TexDropped {} <- between] >> block acc after sp (IRLines ["@page-break"])
+                  _ -> mapM_ dropCommand [d | d@TexDropped {} <- between] >> block acc after sp (IRLines [Command.block Command.PageBreak])
               TexTikz _ item -> do
                 blk <- tikzItemToBlock item
                 rest <- go [] ns
@@ -1048,7 +1054,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               case mLbl of
                 Nothing -> pure blks
                 Just lblNodes -> do
-                  lblTxt <- renderTexSlot "[strong: " lblNodes
+                  lblTxt <- renderTexSlot (Command.inline Command.Strong <> ": ") lblNodes
                   case blks of
                     IRBlock sp (IRParagraph t) : rest ->
                       pure (IRBlock sp (IRParagraph (lblTxt <> " " <> t)) : rest)
@@ -1102,23 +1108,23 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         renderTexInline at = \case
           TexComment _ -> pure []
           TexText _ t -> pure [Prose (escapeAt at (collapseTeXSpaces t))]
-          TexEmph _ xs -> texSlot "[italic: " xs
-          TexStrong _ xs -> texSlot "[strong: " xs
+          TexEmph _ xs -> texSlot (Command.inline Command.Italic <> ": ") xs
+          TexStrong _ xs -> texSlot (Command.inline Command.Strong <> ": ") xs
           TexFootnote sp xs -> do
             name <- addNote (toByteSpan sp) xs
-            pure [Markup ("[note " <> name <> "]")]
+            pure [Markup (Command.inline Command.NoteCall <> " " <> name <> "]")]
           TexLabel sp _ -> mark (toByteSpan sp) "見出し、図、表、式、定理のどれにも付いていないラベルです"
           TexRef sp lbl
             | lost lbl -> mark (toByteSpan sp) "行き先が、変換できなかった箇所の中にあります"
-            | otherwise -> pure [Markup ("[ref-number " <> labelName lbl <> "]")]
-          TexHref _ url xs -> texSlot ("[link " <> quoted url <> ": ") xs
-          TexUrl _ url -> pure [Markup ("[link " <> quoted url <> "]")]
+            | otherwise -> pure [Markup (Command.inline Command.RefNumber <> " " <> labelName lbl <> "]")]
+          TexHref _ url xs -> texSlot (Command.inline Command.Link <> " " <> quoted url <> ": ") xs
+          TexUrl _ url -> pure [Markup (Command.inline Command.Link <> " " <> quoted url <> "]")]
           TexInlineMath _ body -> pure [Markup (mathCommand body)]
-          TexCite _ keys -> pure [Markup ("[cite " <> T.unwords (map (word . T.strip) (T.splitOn "," keys)) <> "]")]
+          TexCite _ keys -> pure [Markup (Command.inline Command.Cite <> " " <> T.unwords (map (word . T.strip) (T.splitOn "," keys)) <> "]")]
           TexVerb _ body
             | T.null body -> pure []
-            | otherwise -> pure [Markup "[code: ", Prose (escapeSlot body), Markup "]"]
-          TexRuby _ base reading -> texSlot ("[ruby " <> argument (T.strip reading) <> ": ") base
+            | otherwise -> pure [Markup (Command.inline Command.Code <> ": "), Prose (escapeSlot body), Markup "]"]
+          TexRuby _ base reading -> texSlot (Command.inline Command.Ruby <> " " <> argument (T.strip reading) <> ": ") base
           TexLineBreak _ | at == InParagraph -> pure [Markup "\\\n"]
           n@(TexDropped _ _) -> [] <$ dropCommand n
           TexRaw sp why -> mark (toByteSpan sp) why

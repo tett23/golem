@@ -1,0 +1,22 @@
+\documentclass{article}
+\begin{document}
+\tableofcontents
+\section*{番号のない節}
+\section{節}\label{sec:a}
+\emph{強調}と\textbf{太字}、\verb|a_b|、\href{https://example.com/}{リンク}と\url{https://example.com/}。
+節\ref{sec:a}と\cite{one,two}。$x^2$と\ruby{漢字}{かんじ}。注\footnote{注の\emph{本文}。}
+\begin{enumerate}\setcounter{enumi}{2}\item 甲\item 乙\end{enumerate}
+\begin{description}\item[語] 説明\end{description}
+\begin{equation}\label{eq:a}a+b\end{equation}
+\begin{figure}\includegraphics[width=3cm]{a.png}\caption{図の題}\label{fig:a}\end{figure}
+\begin{table}\caption{表の題}\begin{tabular}{l|r}甲 & 1\\\hline 乙 & 2\end{tabular}\end{table}
+\begin{lstlisting}[language=C,caption=例]
+```
+int main(void) { return 0; }
+\end{lstlisting}
+\begin{center}中央\end{center}
+\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}
+\unknown{中身}
+\newpage
+\bibliography{refs}
+\end{document}

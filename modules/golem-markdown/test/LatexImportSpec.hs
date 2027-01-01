@@ -40,6 +40,7 @@ import Hedgehog.Gen qualified as Gen
 import Hedgehog.Internal.Property (Skip (SkipNothing))
 import Hedgehog.Internal.Seed qualified as Seed
 import Hedgehog.Range qualified as Range
+import KeptInput (keepInput)
 import System.Environment (lookupEnv)
 import System.Timeout (timeout)
 import Test.Tasty
@@ -611,6 +612,7 @@ fuzz (Fuzzing seed tests folder) kind name gen =
       forM_ (Map.toList files) $ \(path, bytes) -> annotate (path <> ": " <> show bytes)
       Hedgehog.assert (sum (BS.length <$> files) <= 20000)
       keep "input"
+      evalIO (keepInput [(path, content) | (path, LatexFile content) <- Map.toList answers] (files Map.! mainFile))
       result <- evalIO (try (timeout 10000000 (evaluate (let r = run () in force (output r) `seq` r))))
       let problems = case result of
             Left e -> [show (e :: SomeException)]

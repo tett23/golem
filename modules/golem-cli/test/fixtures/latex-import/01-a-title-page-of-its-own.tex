@@ -1,0 +1,10 @@
+\documentclass{jsreport}
+\makeatletter
+\def\studentnumber#1{\gdef\@studentnumber{#1}}
+\renewcommand{\maketitle}{\begin{titlepage}{\LARGE \@title}\end{titlepage}}
+\makeatother
+\title{題名}\author{山田太郎}\studentnumber{A123}
+\begin{document}
+\maketitle
+本文です。
+\end{document}

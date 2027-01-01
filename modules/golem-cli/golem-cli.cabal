@@ -46,6 +46,8 @@ executable golem
                     Golem.Cli.BibtexImport
                     Golem.Cli.BuildCommand
                     Golem.Cli.Commit
+                    Golem.Cli.LatexImport
+                    Golem.Cli.LatexImport.Module
                     Golem.Cli.ListTargets
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
@@ -55,6 +57,7 @@ executable golem
                     Golem.Cli.Help
                     Golem.Cli.Snapshot
                     Golem.Cli.SuiteLock
+                    Golem.Cli.RegularFile
                     Golem.Cli.TheoremStyle
                     Golem.Cli.NewFile
                     Golem.Cli.ForcePrint
@@ -68,7 +71,9 @@ executable golem
                     Specimen
   -- the preprocessor of Golem.Cli.Commit (root ADR 0800)
   build-tool-depends: golem-cli:golem-embed-commit
-  c-sources:        cbits/font-outputs.c cbits/runnable-time.c
+  -- latex-import.c has the module that scripts/latex-import-wasm.sh makes
+  -- (root ADR 0883)
+  c-sources:        cbits/font-outputs.c cbits/runnable-time.c cbits/latex-import.c
   if os(darwin) && !arch(wasm32)
     c-sources: cbits/specimen-isolation.c
   -- -N: every processor, so that paragraphs are composed on several OS
@@ -124,16 +129,46 @@ executable golem
     build-depends:  unix >=2.8 && <2.9
   default-language: GHC2021
 
+-- golem import latex near its limits, and against the conversion in the
+-- process (root ADR 0883): the workflows at night, that of Windows and the
+-- release run it, no pull request does
+benchmark golem-latex-import-limits
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   bench shared
+  main-is:          Main.hs
+  other-modules:    Golem.Cli.LatexImport
+                    Golem.Cli.LatexImport.Module
+                    Golem.Cli.RegularFile
+  c-sources:        bench/peak-memory.c cbits/latex-import.c
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , directory
+    , filepath
+    , golem-markdown
+    , golem-plugin
+    , golem-syntax
+    , text
+  if !os(windows)
+    build-depends:  unix >=2.8 && <2.9
+  default-language: GHC2021
+
 test-suite golem-cli-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test shared
   main-is:          Main.hs
   other-modules:    AlephSpec
                     Golem.Cli.BuildCommand
+                    Golem.Cli.LatexImport
+                    Golem.Cli.LatexImport.Module
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
                     Golem.Cli.Syntax
                     Golem.Cli.NewFile
+                    Golem.Cli.RegularFile
                     Golem.Cli.TheoremStyle
                     Golem.Cli.Validate
                     BibtexImportSpec
@@ -152,11 +187,13 @@ test-suite golem-cli-test
                     FrameSnapshotSpec
                     GalleySpec
                     KinsokuSpec
+                    LatexImportWasmSpec
                     LayoutMapSpec
                     ListTargetsSpec
                     MarkdownImportSpec
                     MigrateSpec
                     LocaleSpec
+                    MachineCode
                     ParallelismSpec
                     PathAnchorSpec
                     ConflictSpec
@@ -181,6 +218,7 @@ test-suite golem-cli-test
   if flag(debug-rts)
     ghc-options:    -debug
   build-tool-depends: golem-cli:golem
+  c-sources:        cbits/latex-import.c
   build-depends:
     , aeson
     , base

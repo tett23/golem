@@ -47,6 +47,7 @@ import HalftoneSpec (halftoneTests)
 import KeptPdfSpec (keptPdfTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
+import LatexImportWasmSpec (latexImportWasmTests)
 import LayoutMapSpec (layoutMapTests)
 import ListTargetsSpec (listTargetsTests)
 import LocaleSpec (localeTests)
@@ -323,6 +324,7 @@ tests =
       emetCompileTests,
       markdownImportTests,
       theoremImportTests,
+      latexImportWasmTests,
       kinsokuSetsTests,
       frameSnapshotTests,
       noOutputTests,

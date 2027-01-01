@@ -33,6 +33,7 @@ import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.ForcePrint (forceBuildRefusal, forcePreflightRefusal, forcePrintOpt, forcedSummary)
 import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
+import Golem.Cli.LatexImport (importLimits, wasmLimits)
 import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
@@ -115,7 +116,7 @@ data Command
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportManuscript Dialect FilePath FilePath (Maybe FilePath)
-  | ImportLatex FilePath FilePath (Maybe FilePath) (Maybe FilePath) Bool Bool
+  | ImportLatex FilePath FilePath (Maybe FilePath) (Maybe FilePath) Bool Bool Bool
   | ImportBibtex FilePath FilePath
   | EmetCompile FilePath FilePath
   | EmetRepl
@@ -500,6 +501,7 @@ latexOptions =
     <*> optional (strOption (long "project" <> metavar "DIR" <> help "本のフォルダ（--snapshot-stdin と使う）"))
     <*> switch (long "snapshot-stdin" <> help "標準入力の未保存のファイルを重ね、ファイルを書かずに答える")
     <*> option (choice "出力形式" [("human", False), ("json", True)]) (long "format" <> value False <> metavar "human|json" <> help "json は結果を一行の JSON で標準出力に書く（--snapshot-stdin と使う）")
+    <*> switch (long "no-resource-limits" <> help "変換に使う計算の量とメモリー（1 GiB）の上限を外す")
 
 tikzOptions :: Parser Command
 tikzOptions =
@@ -608,13 +610,13 @@ run = \case
   Migrate rules check False files -> migrateCommand putHuman rules check files
   Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
-  ImportManuscript dialect input output mFigureAlt -> MarkdownImport.run putHuman dialect input output mFigureAlt
-  ImportLatex input output mFigureAlt project snapshot json
+  ImportManuscript dialect input output mFigureAlt -> MarkdownImport.run putHuman importLimits dialect input output mFigureAlt
+  ImportLatex input output mFigureAlt project snapshot json unlimited
     | not snapshot, isJust project || json -> refuseOptions "golem import latex: --project と --format json は --snapshot-stdin と使います"
-    | not snapshot -> MarkdownImport.run putHuman Latex input output mFigureAlt
+    | not snapshot -> MarkdownImport.run putHuman (if unlimited then wasmLimits else importLimits) Latex input output mFigureAlt
     | output /= "-" || not json -> refuseOptions "golem import latex: --snapshot-stdin には --output - と --format json が要ります"
     | input == "-" -> refuseOptions "golem import latex: --snapshot-stdin では INPUT に - を使えません"
-    | otherwise -> MarkdownImport.runForEditor putHuman (MarkdownImport.Editor input project mFigureAlt)
+    | otherwise -> MarkdownImport.runForEditor putHuman (if unlimited then wasmLimits else importLimits) (MarkdownImport.Editor input project mFigureAlt)
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata (Just setSheet)
   Explain code -> explain code

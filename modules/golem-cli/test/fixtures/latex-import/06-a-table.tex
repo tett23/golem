@@ -1,0 +1,13 @@
+\documentclass{jsreport}
+\makeatletter
+\long\def\@makecaption#1#2{\vskip 5pt \setbox0=\hbox{#1：#2}}
+\makeatother
+\begin{document}
+\begin{table}
+\caption{測定の結果}
+\begin{tabular}{lr}
+甲 & 1\\
+乙 & 2
+\end{tabular}
+\end{table}
+\end{document}

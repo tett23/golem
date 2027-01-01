@@ -1,0 +1,11 @@
+\documentclass{jsreport}
+\makeatletter
+\newcommand{\figcaption}[1]{\def\@captype{figure}\caption{#1}}
+\makeatother
+\begin{document}
+\begin{figure}
+\begin{minipage}{.5\linewidth}
+左の中身\figcaption{左の図}
+\end{minipage}
+\end{figure}
+\end{document}

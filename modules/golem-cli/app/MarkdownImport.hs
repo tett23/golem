@@ -11,7 +11,6 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.List (isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
@@ -19,9 +18,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import Golem.Cli.LatexImport (importLatexWith, readBeside)
 import Golem.Cli.Snapshot (Snapshot (..), SnapshotProblem (..), readSnapshot)
-import Golem.Cli.TheoremStyle (bookAbove, isRegular, planIn, planWithout, saveStyle)
-import Golem.Markdown.Convert (Dialect (..), LatexFile (..), LatexImport (..), LatexTheorem (..), MarkdownDialect (..), conversionSummary, importLatex, importManuscript, largestFile)
+import Golem.Cli.TheoremStyle (bookAbove, planIn, planWithout, saveStyle)
+import Golem.Markdown.Convert (Dialect (..), LatexFile (..), LatexImport (..), LatexTheorem (..), MarkdownDialect (..), conversionSummary, importManuscript)
+import Golem.Plugin.Import (Limits)
 import Golem.Project.Style.Theorems (AddedTheorem (..), DeclaredTheorem (..), TheoremPlan (..))
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic, hasErrors)
 import Golem.Syntax.Position (mkLineIndex)
@@ -31,14 +32,14 @@ import Golem.Syntax.Span (FileId (..), mkSpan)
 import Control.Monad (when)
 import System.Directory (canonicalizePath, doesFileExist, doesPathExist, removeFile, renameFile)
 import System.Exit (ExitCode (..))
-import System.FilePath (isAbsolute, splitDirectories, takeDirectory, takeFileName, (</>))
-import System.IO (IOMode (ReadMode), hClose, hPrint, openBinaryTempFile, stderr, withBinaryFile)
+import System.FilePath (isAbsolute, takeDirectory, takeFileName, (</>))
+import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
 import System.IO.Error (alreadyExistsErrorType, mkIOError, tryIOError)
 #else
 import System.Directory (canonicalizePath, doesFileExist, removeFile)
 import System.Exit (ExitCode (..))
-import System.FilePath (isAbsolute, splitDirectories, takeDirectory, takeFileName, (</>))
-import System.IO (IOMode (ReadMode), hClose, hPrint, openBinaryTempFile, stderr, withBinaryFile)
+import System.FilePath (isAbsolute, takeDirectory, takeFileName, (</>))
+import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
 import System.IO.Error (tryIOError)
 import System.Posix.Files (createLink)
 #endif
@@ -62,14 +63,14 @@ an output that already exists. After the source, the settings of the
 theorems of LaTeX that style.toml of the book of the output does not have
 are put after its text, or shown (root ADR 0855).
 -}
-run :: PutHuman -> Dialect -> FilePath -> FilePath -> Maybe FilePath -> IO ExitCode
-run putHuman dialect input output mFigureAlt = reported $ do
+run :: PutHuman -> Limits -> Dialect -> FilePath -> FilePath -> Maybe FilePath -> IO ExitCode
+run putHuman limits dialect input output mFigureAlt = reported $ do
   altsResult <- traverse readFigureAlts mFigureAlt
   case altsResult of
     Just (Left refused) -> uncurry putHuman refused >> pure (ExitFailure 1)
     _ -> do
       bytes <- if input == "-" then BS.getContents else BS.readFile input
-      imported <- convert reader dialect input (alts altsResult) bytes
+      imported <- convert limits reader dialect input (alts altsResult) bytes
       case imSource imported of
         Just out | not (hasErrors (imDiagnostics imported)) -> do
           putHuman (imSources imported) (imDiagnostics imported)
@@ -113,8 +114,8 @@ over those of the disk, and writes the source and the settings to add to
 style.toml as one line of JSON to the standard output (root ADR 0855). No
 file is changed.
 -}
-runForEditor :: PutHuman -> Editor -> IO ExitCode
-runForEditor putHuman (Editor input project mFigureAlt) =
+runForEditor :: PutHuman -> Limits -> Editor -> IO ExitCode
+runForEditor putHuman limits (Editor input project mFigureAlt) =
   BS.getContents >>= \bytes -> case readSnapshot bytes of
     Left (OutsidePath why) -> refuse 2 why
     Left (Malformed why) -> refuse 1 why
@@ -126,7 +127,7 @@ runForEditor putHuman (Editor input project mFigureAlt) =
         Just (Left refused) -> uncurry putHuman refused >> pure (ExitFailure 1)
         _ -> do
           manuscript <- unsaved input >>= maybe (BS.readFile input) pure
-          imported <- convert (readBeside (`Map.lookup` files) (takeDirectory input)) Latex input (alts altsResult) manuscript
+          imported <- convert limits (readBeside (`Map.lookup` files) (takeDirectory input)) Latex input (alts altsResult) manuscript
           let theorems = map declared (imTheorems imported)
           plan <- case project of
             Nothing -> pure (planWithout "本のフォルダが指定されていません" theorems)
@@ -193,11 +194,11 @@ summary = mapM_ (TIO.hPutStrLn stderr) . imSummary
 reported :: IO ExitCode -> IO ExitCode
 reported action = tryIOError action >>= either (\problem -> hPrint stderr problem >> pure (ExitFailure 1)) pure
 
-convert :: (FilePath -> IO LatexFile) -> Dialect -> FilePath -> [Text] -> ByteString -> IO Imported
-convert reader dialect input figureAlts bytes = do
+convert :: Limits -> (FilePath -> IO LatexFile) -> Dialect -> FilePath -> [Text] -> ByteString -> IO Imported
+convert limits reader dialect input figureAlts bytes = do
   (source, warnings, ds, others, theorems) <- case dialect of
     Latex -> do
-      result <- importLatex reader figureAlts shownInput fid bytes
+      result <- importLatexWith limits reader figureAlts shownInput fid bytes
       pure (liSource result, liWarnings result, liDiagnostics result, drop 1 (liFiles result), liTheorems result)
     _ -> let (source, warnings, ds) = importManuscript dialect figureAlts shownInput fid bytes in pure (source, warnings, ds, [], [])
   pure
@@ -213,25 +214,6 @@ convert reader dialect input figureAlts bytes = do
     info path content = SourceInfo path (mkLineIndex (TE.decodeUtf8Lenient content))
     -- the marks say where they were by the path given, without the folders of this computer
     shownInput = T.pack (if isAbsolute input then takeFileName input else input)
-
-{- | A file under the folder of the input (root ADR 0835 I3), as the first
-argument has it for its path without links, or as it is on the disk. A link
-that leads out of the folder is seen before anything is read, and what is no
-regular file is not opened.
--}
-readBeside :: (FilePath -> Maybe ByteString) -> FilePath -> FilePath -> IO LatexFile
-readBeside unsaved folder path = do
-  file <- canonicalizePath (folder </> path)
-  exists <- if isJust (unsaved file) then pure True else isRegular (folder </> path)
-  if not exists
-    then pure LatexFileMissing
-    else do
-      root <- canonicalizePath folder
-      if not (splitDirectories root `isPrefixOf` splitDirectories file)
-        then pure LatexFileOutside
-        else do
-          bytes <- maybe (withBinaryFile file ReadMode (`BS.hGet` (largestFile + 1))) pure (unsaved file)
-          pure (if BS.length bytes > largestFile then LatexFileTooLarge else LatexFile bytes)
 
 -- | The alternative texts of the figures, or the diagnostics of their file.
 readFigureAlts :: FilePath -> IO (Either (Map.Map FileId SourceInfo, [Diagnostic]) [Text])
