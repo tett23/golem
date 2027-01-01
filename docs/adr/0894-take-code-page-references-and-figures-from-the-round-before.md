@@ -1,6 +1,6 @@
 # ADR 0894: 変わらないコードブロック、ページ参照のある単位、図版を前の周から使う
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
