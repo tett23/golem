@@ -159,6 +159,7 @@ emetCompileTests =
                 "Golem.Emet.Gm",
                 "Golem.Emet.Host",
                 "Golem.Emet.IR",
+                "Golem.Emet.Path",
                 "Golem.Emet.Wasm"
               ]
             isLegacyImportLine line =

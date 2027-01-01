@@ -274,7 +274,7 @@ ModName ::= [A-Z] IdChar* ("." [A-Z] IdChar*)* !IdChar !"."
 
 `import` の後には、文字列のパスか、大文字で始まる語を `.` でつないだモジュールの名前を書く（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 `import "パス"` は、ほかの `.emet` の公開された名前を、名前空間を付けずに取り込む。
-パスはプロジェクトのルートからの相対パスである。
+パスは、`import` を書いたファイルのあるディレクトリからの相対パスである（[root ADR 0890](../adr/0890-resolve-emet-imports-from-the-importing-file.md)）。
 `import Golem.Inline` は、Golem のライブラリのモジュールを取り込み、その名前を最後の語で修飾して使えるようにする（`Inline.text`）。
 文法はどの大文字の名前も読み、Golem のライブラリのモジュールでない名前は検査器が E02100 にする。
 小文字で始まる語（`import golem.inline`）は、どちらの選択肢にも一致せず、構文の誤り（E01100）になる。
@@ -283,7 +283,7 @@ ModName ::= [A-Z] IdChar* ("." [A-Z] IdChar*)* !IdChar !"."
 
 ```haskell
 import Golem.Inline
-import "functions/numbers.emet"
+import "numbers.emet"
 ```
 
 ### データ型と型の別名

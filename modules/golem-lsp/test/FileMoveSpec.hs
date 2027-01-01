@@ -315,7 +315,34 @@ fileMoveTests =
           case result of
             Left (M.TResponseError _ _ (Just payload)) ->
               map (look ["uri"]) (values (look ["issues"] payload)) @?= [uri root "元 作品/章/alias.md"]
-            other -> assertFailure (show other)
+            other -> assertFailure (show other),
+      testCase "root ADR 0890 I3: the plan of a move keeps the target of every import" $
+        fixture $ \root -> do
+          createDirectoryIfMissing True (root </> "元 作品" </> "fn" </> "sub")
+          createDirectoryIfMissing True (root </> "元 作品" </> "lib")
+          createDirectoryIfMissing True (root </> "tools")
+          TIO.writeFile (root </> "元 作品" </> "fn" </> "a.emet") "import \"lib.emet\"\nimport \"./sub/b.emet\"\n"
+          TIO.writeFile (root </> "元 作品" </> "fn" </> "sub" </> "b.emet") "import \"../lib.emet\"\n"
+          TIO.writeFile (root </> "元 作品" </> "fn" </> "lib.emet") "pub three :: Nat\nthree = 3\n"
+          -- a .emet of no project reaches a file of a project
+          TIO.writeFile (root </> "tools" </> "c.emet") "import \"../元 作品/fn/lib.emet\"\n"
+          let planned old new = do
+                (_, result) <- session root (set "oldUri" (uri root old) (set "newUri" (uri root new) (request root True)))
+                case result of
+                  Left err -> assertFailure (show err)
+                  Right plan -> pure [(look ["textDocument", "uri"] t, map (look ["newText"]) (values (look ["edits"] t))) | t <- concatMap (values . look ["edits"]) (values (look ["groups"] plan))]
+              has edits path texts = lookup (uri root path) edits @?= Just (map String texts)
+          target <- planned "元 作品/fn/lib.emet" "元 作品/lib/lib.emet"
+          has target "元 作品/fn/a.emet" ["\"../lib/lib.emet\""]
+          has target "元 作品/fn/sub/b.emet" ["\"../../lib/lib.emet\""]
+          has target "tools/c.emet" ["\"../元 作品/lib/lib.emet\""]
+          length target @?= 3
+          source <- planned "元 作品/fn/a.emet" "元 作品/a.emet"
+          source @?= [(uri root "元 作品/fn/a.emet", map String ["\"fn/lib.emet\"", "\"./fn/sub/b.emet\""])]
+          folder <- planned "元 作品/fn" "元 作品/functions"
+          folder @?= [(uri root "tools/c.emet", [String "\"../元 作品/functions/lib.emet\""])]
+          together <- planned "元 作品/fn" "別 作品/fn"
+          together @?= [(uri root "tools/c.emet", [String "\"../別 作品/fn/lib.emet\""])]
     ]
 
 applyEdit :: Text -> (Int, Int, Text) -> Text

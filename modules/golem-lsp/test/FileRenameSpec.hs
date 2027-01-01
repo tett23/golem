@@ -3,6 +3,7 @@ module FileRenameSpec (fileRenameTests) where
 import Control.Concurrent (forkIO)
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
@@ -10,16 +11,17 @@ import Golem.Lsp.FileRename (planEmetImports, planImports, planManifest, planPlo
 import Golem.Lsp.Server (runGolemLspWithHandles, safeRenamePair)
 import Golem.Lsp.Workspace (emetSourceFiles, openWorkspace, renameWorkspace, updateFile, wsOverlay, wsSourceFiles)
 import Golem.Parser (noDelimiters)
+import Golem.Project.Paths (normalizeRelative)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
 import System.Directory (createDirectory, createFileLink, renameDirectory, renameFile)
-import System.FilePath ((</>))
+import System.FilePath (joinPath, makeRelative, splitDirectories, takeDirectory, (</>))
 import System.IO (hClose)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (createPipe)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (testCase, (@?=))
+import Test.Tasty.HUnit (assertEqual, testCase, (@?=))
 
 fileRenameTests :: TestTree
 fileRenameTests =
@@ -52,11 +54,11 @@ fileRenameTests =
             foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text) source edits
               @?= "@figure b.png web=\"screen.png\"\n@table other.csv\n@listing new.txt\n",
       testCase "R2: Emet import edits only its path literal" $ do
-        planEmetImports [("lib/a.emet", "lib/b.emet")] "import \"lib/a.emet\"\n-- lib/a.emet\n"
+        planEmetImports [("lib/a.emet", "lib/b.emet")] "main.emet" "import \"lib/a.emet\"\n-- lib/a.emet\n"
           @?= Right [(7, 19, "\"lib/b.emet\"")],
       testCase "R2: Emet file requirements and File.read literals both change" $ do
         let source = "import Golem.File\nr :: <file \"a.tsv\"> String\nr = File.read \"a.tsv\"\n"
-        case planEmetImports [("a.tsv", "b.tsv")] source of
+        case planEmetImports [("a.tsv", "b.tsv")] "fn/main.emet" source of
           Left err -> fail err
           Right edits -> do
             length edits @?= 2
@@ -183,5 +185,67 @@ fileRenameTests =
             pure (before, case second of Right (L.InR L.Null) -> True; _ -> False)
           hClose clientOut
           edits @?= [(Just (root </> "a.gm"), L.InR L.Null, 1)]
-          noSecondEdit @?= True
+          noSecondEdit @?= True,
+      testCase "root ADR 0890 I3: renaming keeps the target of every import" $ do
+        let sources = [("fn/a.emet", "import \"lib.emet\"\n"), ("fn/sub/b.emet", "import \"../lib.emet\"\n"), ("main.emet", "import \"./fn/lib.emet\"\nimport \"fn/sub/b.emet\"\n")]
+            after operations = traverse (\(path, source) -> (,) <$> renamePath operations path <*> (applied source <$> planEmetImports operations path source)) sources
+        -- the file that is imported
+        after [("fn/lib.emet", "lib/lib.emet")]
+          @?= Right [("fn/a.emet", "import \"../lib/lib.emet\"\n"), ("fn/sub/b.emet", "import \"../../lib/lib.emet\"\n"), ("main.emet", "import \"./lib/lib.emet\"\nimport \"fn/sub/b.emet\"\n")]
+        -- the file that imports
+        after [("fn/a.emet", "a.emet"), ("fn/sub/b.emet", "fn/b.emet")]
+          @?= Right [("a.emet", "import \"fn/lib.emet\"\n"), ("fn/b.emet", "import \"lib.emet\"\n"), ("main.emet", "import \"./fn/lib.emet\"\nimport \"fn/b.emet\"\n")]
+        -- the folder
+        after [("fn", "functions")]
+          @?= Right [("functions/a.emet", "import \"lib.emet\"\n"), ("functions/sub/b.emet", "import \"../lib.emet\"\n"), ("main.emet", "import \"./functions/lib.emet\"\nimport \"functions/sub/b.emet\"\n")],
+      testCase "root ADR 0890 I3: every place of two files and every move of them or of a folder keeps the target" $ do
+        let folders = ["", "fn", "fn/sub", "lib"]
+            moves source target = [[(source, folder </> "moved.emet")] | folder <- folders] <> [[(target, folder </> "moved.emet")] | folder <- folders] <> [[("fn", new)] | new <- ["functions", "lib/fn"]]
+            spelled folder target = let path = joinPath (map (const "..") (splitDirectories folder)) </> target in [path, "./" <> path]
+            cases = [(source, target, written, operations) | from <- folders, let source = from </> "a.emet", to <- folders, let target = to </> "b.emet", written <- spelled from target, operations <- moves source target]
+            reached source written = either (const Nothing) Just (normalizeRelative (takeDirectory source </> written))
+        length cases @?= 320
+        sequence_
+          [ case (,,) <$> renamePath operations source <*> renamePath operations target <*> (applied line <$> planEmetImports operations source line) of
+              Left err -> fail err
+              Right (newSource, newTarget, newLine) -> do
+                let path = T.unpack (T.dropEnd 2 (T.drop (T.length "import \"") newLine))
+                assertEqual (show (source, written, operations, path)) (Just newTarget) (reached newSource path)
+                assertEqual (show (source, written, operations, path)) (take 2 written == "./") (take 2 path == "./")
+          | (source, target, written, operations) <- cases,
+            let line = "import \"" <> T.pack written <> "\"\n"
+          ],
+      testCase "root ADR 0890 I3: file::read stays a path from the root when the .emet moves" $ do
+        let source = "import \"lib.emet\"\npub f :: Nat -> <GolemFile> String\nf _ = file::read \"data/a.tsv\"\n"
+        (applied source <$> planEmetImports [("fn/a.emet", "a.emet")] "fn/a.emet" source)
+          @?= Right (T.replace "lib.emet" "fn/lib.emet" source)
+        (applied source <$> planEmetImports [("data", "tables")] "fn/a.emet" source)
+          @?= Right (T.replace "data/a.tsv" "tables/a.tsv" source),
+      testCase "root ADR 0890 I3: willRename edits each import once" $
+        withSystemTempDirectory "golem-rename-imports" $ \root -> do
+          createDirectory (root </> "fn")
+          TIO.writeFile (root </> "manifest.toml") "chapters=[\"a.gm\"]\n[metadata]\nid=\"urn:uuid:11111111-2222-4333-8444-555555555555\"\ntitle=\"T\"\nlanguage=\"ja\"\ndate=2026-10-11\n[targets.html]\n"
+          TIO.writeFile (root </> "a.gm") "@import fn/book.emet * as book\n"
+          TIO.writeFile (root </> "fn/book.emet") "import \"lib.emet\"\npub twice :: Nat -> Nat\ntwice n = 2 * n\n"
+          TIO.writeFile (root </> "fn/lib.emet") "pub three :: Nat\nthree = 3\n"
+          let edits old new = do
+                (serverIn, clientOut) <- createPipe
+                (clientIn, serverOut) <- createPipe
+                void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+                changed <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} LT.fullLatestClientCaps root $ do
+                  let L.Uri from = L.filePathToUri (root </> old)
+                      L.Uri to = L.filePathToUri (root </> new)
+                  M.TResponseMessage _ _ result <- LT.request M.SMethod_WorkspaceWillRenameFiles (L.RenameFilesParams [L.FileRename from to])
+                  pure $ case result of
+                    Right (L.InL (L.WorkspaceEdit _ (Just changes) _)) ->
+                      Right [(makeRelative root <$> L.uriToFilePath uri, [text | L.InL (L.TextEdit _ text) <- replacements]) | L.InL (L.TextDocumentEdit (L.OptionalVersionedTextDocumentIdentifier uri _) replacements) <- changes]
+                    Right _ -> Right []
+                    Left err -> Left (show err)
+                hClose clientOut
+                pure (sort <$> changed)
+          edits "fn/lib.emet" "lib.emet" >>= (@?= Right [(Just "fn/book.emet", ["\"../lib.emet\""])])
+          edits "fn/book.emet" "book.emet" >>= (@?= Right [(Just "a.gm", ["book.emet"]), (Just "fn/book.emet", ["\"fn/lib.emet\""])])
+          edits "fn" "functions" >>= (@?= Right [(Just "a.gm", ["functions/book.emet"])])
     ]
+  where
+    applied = foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text)

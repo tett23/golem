@@ -94,8 +94,8 @@ Golem のリリースにも、同じ `.wasm` が添えてある。
 ### Emet の関数とフィルタを使う
 
 使う `.emet` を、プロジェクトのフォルダの直下の `functions/` に写す。
-`import` のパスはプロジェクトのフォルダからの相対パスで、ファイルどうしは `functions/numbers.emet` のように互いを指す。
-そのため、別の場所に置くときは、`import` の行も書き換える。
+`import` のパスは、`import` を書いたファイルのあるフォルダからの相対パスで、ファイルどうしは `./numbers.emet` のように互いを指す。
+そのため、一緒に使うファイルを同じフォルダに置けば、どのフォルダでも `import` の行を書き換えずに使える。
 `import` されているファイル（`emoji-names.emet`、`numbers.emet`、`dates.emet`、`emoji.emet`）は、使うファイルと一緒に写す。
 
 原稿からは `@import` で取り込む。
@@ -158,7 +158,7 @@ align = "right"
 
 フィルタは、`.emet` を `functions/` に写したうえで、`manifest.toml` の `[[filters]]` に、当てる原稿と一緒に書く。
 二つ以上書くと、書いた順に当てる。
-`emoji-sugar.emet` は `functions/emoji.emet` を `import` するので、`emoji.emet` と `emoji-names.emet` も一緒に写す。
+`emoji-sugar.emet` は `emoji.emet` を `import` するので、`emoji.emet` と `emoji-names.emet` も一緒に写す。
 
 ```toml
 [[filters]]

@@ -1,4 +1,4 @@
--- Helpers that the other .emet files share through `import "fn/lib.emet"`.
+-- Helpers that the other .emet files share through `import "lib.emet"`.
 -- Bare `pub` functions: they are not commands of .gm.
 
 

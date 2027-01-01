@@ -1,5 +1,5 @@
 -- | Path component matching for file and folder rename operations (Golem ADR 0338).
-module Golem.Lsp.FileRename (renamePath, validateRenames, planImports, planEmetImports, planManifest, planStyle, planPlotCsv, planWiki, PathIssue (..), planImportsMove, planEmetMove, planManifestWith, planStyleWith, planPlotWith, planWikiMove, quotedToml) where
+module Golem.Lsp.FileRename (renamePath, validateRenames, planImports, planEmetImports, planManifest, planStyle, planPlotCsv, planWiki, PathIssue (..), planImportsMove, planEmetMove, movedImport, planManifestWith, planStyleWith, planPlotWith, planWikiMove, quotedToml) where
 
 import Control.Monad (forM, when)
 import Data.Bifunctor (first)
@@ -7,7 +7,8 @@ import Data.ByteString qualified as BS
 import Data.Char (isAlphaNum, isControl, ord, toLower)
 import Data.Either (fromRight)
 import Data.List
-  ( nub,
+  ( isPrefixOf,
+    nub,
     sortOn,
   )
 import Data.Map.Strict qualified as Map
@@ -16,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Normalize (NormalizationMode (NFC), normalize)
+import Golem.Emet.Path (importPath, importTarget)
 import Golem.Parser (ParserOptions, parseAstWith)
 import Golem.Parser.AST qualified as A
 import Golem.Project.Imports (ImportSite (..), importSite)
@@ -33,12 +35,14 @@ data PathIssue = PathIssue !Int !Int !FilePath !String
 type Rewrite = Int -> Int -> FilePath -> Either String (Maybe FilePath)
 
 runRename :: (Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]) -> [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
-runRename planner operations = first (\(PathIssue _ _ _ reason) -> reason) . planner rewrite
-  where
-    rewrite _ _ written = do
-      original <- first show (normalizeRelative written)
-      destination <- renamePath operations written
-      pure (if destination == original then Nothing else Just destination)
+runRename planner operations = first (\(PathIssue _ _ _ reason) -> reason) . planner (rewriteFromRoot operations)
+
+-- | Rewrite a path that counts from the root of the project.
+rewriteFromRoot :: [(FilePath, FilePath)] -> Rewrite
+rewriteFromRoot operations _ _ written = do
+  original <- first show (normalizeRelative written)
+  destination <- renamePath operations written
+  pure (if destination == original then Nothing else Just destination)
 
 atSite :: Rewrite -> Int -> Int -> FilePath -> Either PathIssue (Maybe Text)
 atSite rewrite start end path = fmap (fmap T.pack) (first (PathIssue start end path) (rewrite start end path))
@@ -144,26 +148,45 @@ planImportsWith opts strict rewrite source = do
     literal (A.StringLit path) = Just path
     literal _ = Nothing
 
--- | Emet's parsed import declarations carry the path literal's byte range; @import Golem.X@ names no file (root ADR 0616).
-planEmetImports :: [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
-planEmetImports = runRename (planEmetWith False)
+{- | The edits of the file at @from@, a path from the root of the project
+before the operations. An import counts from the file that writes it, so a
+moved file gets edits too (root ADR 0890); @import golem_host@ names no
+file (root ADR 0616).
+-}
+planEmetImports :: [(FilePath, FilePath)] -> FilePath -> Text -> Either String [(Int, Int, Text)]
+planEmetImports operations from = first (\(PathIssue _ _ _ reason) -> reason) . planEmetMove rewriteImport (rewriteFromRoot operations)
+  where
+    rewriteImport _ _ written = do
+      original <- first T.unpack (importTarget from written)
+      movedImport <$> renamePath operations from <*> renamePath operations original <*> pure written
 
-planEmetMove :: Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
-planEmetMove = planEmetWith True
+{- | The path with which @source@ imports @target@ after a move, both from the
+root of the project; Nothing when @written@ names that file already. A path
+that starts with @./@ keeps it.
+-}
+movedImport :: FilePath -> FilePath -> FilePath -> Maybe FilePath
+movedImport source target written
+  | importTarget source written == Right target = Nothing
+  | otherwise = Just ((if "./" `isPrefixOf` written then "./" else "") <> importPath source target)
 
-planEmetWith :: Bool -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
-planEmetWith _strict rewrite source = do
-  let bytes = TE.encodeUtf8 source
-      imports = scanEmetPathSites bytes
+-- | The edits with a rewrite of the paths of import and one of the paths from the root (@file::read@).
+planEmetMove :: Rewrite -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
+planEmetMove rewriteImport rewriteFile source =
   concat
     <$> forM
-      imports
-      ( \(path, start, end) -> do
+      (scanEmetPathSites (TE.encodeUtf8 source))
+      ( \(site, path, start, end) -> do
+          let rewrite = case site of
+                ImportPath -> rewriteImport
+                FilePathOfRoot -> rewriteFile
           target <- atSite rewrite start end (T.unpack path)
           pure [(start, end, quoted newText) | Just newText <- [target]]
       )
 
-scanEmetPathSites :: BS.ByteString -> [(Text, Int, Int)]
+-- | What a path of a .emet counts from: the file that writes it, or the root of the project.
+data EmetSite = ImportPath | FilePathOfRoot
+
+scanEmetPathSites :: BS.ByteString -> [(EmetSite, Text, Int, Int)]
 scanEmetPathSites bytes = go 0
   where
     len = BS.length bytes
@@ -176,21 +199,21 @@ scanEmetPathSites bytes = go 0
           Nothing -> go (i + 1)
       | isWordAt i "import",
         Just (path, s, e) <- quotedAfter (i + 6) =
-          (path, s, e) : go e
+          (ImportPath, path, s, e) : go e
       | isCallAt i "file::read",
         Just (path, s, e) <- quotedAfter (i + 10) =
-          (path, s, e) : go e
+          (FilePathOfRoot, path, s, e) : go e
       | isWordAt i "file",
         Just (path, s, e) <- quotedAfter (i + 4) =
-          (path, s, e) : go e
+          (FilePathOfRoot, path, s, e) : go e
       | isCallAt i "File.read",
         Just (path, s, e) <- quotedAfter (i + 9) =
-          (path, s, e) : go e
+          (FilePathOfRoot, path, s, e) : go e
       | otherwise = go (i + 1)
     skipLine j = case BS.elemIndex 10 (BS.drop j bytes) of
       Nothing -> []
       Just k -> go (j + k + 1)
-    skipBlock :: Int -> Int -> [(Text, Int, Int)]
+    skipBlock :: Int -> Int -> [(EmetSite, Text, Int, Int)]
     skipBlock j 0 = go j
     skipBlock j d
       | j >= len = []

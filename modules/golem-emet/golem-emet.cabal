@@ -61,7 +61,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CompileSpec DeclarationSpec EmbedSpec HostValuesSpec PublicTypesSpec RecipesSpec
+  other-modules:    CompileSpec DeclarationSpec EmbedSpec HostValuesSpec ImportPathSpec PublicTypesSpec RecipesSpec
   build-depends:
     , base
     , bytestring
