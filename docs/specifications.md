@@ -1004,6 +1004,7 @@ CI は、`workflow_dispatch` を動かすことと、その結果を本文に書
 続けて、証明のモデルの定義と golem-layout の関数に同じ入力を渡し、結果を比べる。
 仮定、保証の範囲と依存関係は、[`design.md`](../experiments/interval-reuse-proof/design.md) と [Lean の依存関係](lean-dependencies-interval-reuse-proof.md) に書く。
 ジョブは最後に、golem-layout のテストのうちこの ADR のものを、`GOLEM_PAGINATION_DEEP=1` で本の数を増やして動かす。
+この二つの手順は、前の手順が失敗しても動く。
 ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
 同じ題の開いた issue があれば、そこにコメントを足す。
 省いたジョブは失敗に数えない。

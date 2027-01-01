@@ -62,12 +62,16 @@ jobs:
       - name: Check the pagination proof
         run: sh experiments/pagination-proof/check.sh
       - name: Check the proof of the intervals taken from the round before (root ADR 0893)
+        # also after a failure of the steps before, which check other proofs
+        if: ${{ !cancelled() }}
         run: sh experiments/interval-reuse-proof/check.sh
       - name: Enumerate the remaining pagination elements in depth (root ADR 0539)
         env:
           GOLEM_PAGINATION_DEEP: "1"
         run: cabal test golem-layout-test --test-options='-p 0539'
       - name: Take intervals from the round before in many books (root ADR 0893)
+        # also after a failure of the steps before, which check other proofs
+        if: ${{ !cancelled() }}
         env:
           GOLEM_PAGINATION_DEEP: "1"
         run: cabal test golem-layout-test --test-options='-p 0893'
