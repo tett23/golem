@@ -8,11 +8,13 @@ severity = "error"
 allowed = [
   { name = "Gold Foil", role = "foil" },
   { name = "Spot Varnish", role = "varnish" },
+  { name = "Die Cut", role = "cut" },
 ]
 
 [finishing-limits]
 severity = "warning"
 roles = [
   { role = "foil", min-line = "0.3mm", edge-clearance = "3mm", fold-clearance = "4mm" },
+  { role = "cut", min-line = "0.1mm" },
   { role = "varnish", min-line = "0.3mm", edge-clearance = "0mm", fold-clearance = "3mm" },
 ]

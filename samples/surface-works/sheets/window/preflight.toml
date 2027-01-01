@@ -7,4 +7,9 @@ based-on = "print"
 severity = "error"
 allowed = [
   { name = "White", role = "white" },
+  { name = "Die Cut", role = "cut" },
 ]
+
+[finishing-limits]
+severity = "warning"
+roles = [{ role = "cut", min-line = "0.1mm" }]

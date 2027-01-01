@@ -43,7 +43,7 @@ loop :: Int -> Int -> DrawingItem
 loop seed i = line (:"gold") 320 (closed (List.map (rose seed (i * 1500)) (List.range 0 143)))
 
 rose :: Int -> Int -> Int -> (Int, Int)
-rose seed turn k = polar heart (36500 + along 6500 (cos (pick seed 11 0 0 2 4 * 250 * k))) (250 * k + turn)
+rose seed turn k = polar heart (37500 + along 5500 (cos (pick seed 11 0 0 2 4 * 250 * k))) (250 * k + turn)
 
 -- A petal is gilt and pressed up by the same shape.
 petal :: Int -> List DrawingItem
