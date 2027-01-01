@@ -13,6 +13,7 @@ import Data.Aeson qualified as J
 import Data.Aeson.Key qualified as K
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Lazy.Char8 qualified as BL8
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Word (Word64)
 import Foreign.C.Types (CInt (..))
@@ -70,7 +71,7 @@ answer request = do
       "footprint" J..= footprint,
       "rss" J..= peak
     ]
-      <> [K.fromString name J..= ns | (name, ns) <- counts]
+      <> [K.fromString name J..= ns | (name, ns) <- Map.toList (Map.fromListWith (flip (<>)) counts)]
       <> ["report" J..= T.take 2000 report | code /= ExitSuccess]
   hFlush stdout
   where

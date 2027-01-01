@@ -84,7 +84,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
-import Golem.Typeset.Kept (LayoutKept (..), carriesOver, documentStride, layoutMemory, sameUnit, sparseIndices)
+import Golem.Typeset.Kept (assumedNow, LayoutKept (..), carriesOver, documentStride, layoutMemory, sameUnit, sparseIndices)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -93,6 +93,7 @@ import Golem.Typeset.SheetScope (SheetScope (..))
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+import System.CPUTime (getCPUTime)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -213,7 +214,7 @@ layoutFigures stages cacheDir printed inp geom fonts resolutions digests tikzMap
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
       settled built assumed actual = if settledUnits resident inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
-  result <- fixpointFrom (maybe (assumedBefore inp) lkAssumed before) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  result <- fixpointFrom (maybe (assumedBefore inp) (`assumedNow` inp) before) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   when resident $ do
     readIORef rounds >>= R.count "rounds"
     case result of
@@ -2157,7 +2158,7 @@ composeUnits resident cacheDir globalKey fe images before' = do
               let assumedThen = feAssumed (bFlowEnv p)
                   bookThen = piBook (feInput (bFlowEnv p))
                   stylesOf us = Map.fromList [(uDocumentIndex u, uStyle u) | u <- us]
-                  styles = Map.intersectionWith R.same (stylesOf (map snd (bUnits p))) (stylesOf (map snd units))
+                  !styles = Map.intersectionWith R.same (stylesOf (map snd (bUnits p))) (stylesOf (map snd units))
                   samePages u = all (\l -> labelPageOf bookThen assumedThen l == labelPageOf (piBook inp) assumed l) (unitPageRefs u)
                in Set.fromList [i | (i, u) <- units, Just u' <- [Map.lookup i (cuUnits (bComposed p))], sameUnit (\d -> Map.findWithDefault False d styles) u u', carries u, samePages u, Map.lookup i (asCuts assumed) == Map.lookup i (asCuts assumedThen)]
         Just (_, p)
@@ -2195,6 +2196,19 @@ composeUnits resident cacheDir globalKey fe images before' = do
           Map.unions [b | Just (Right (_, b, _)) <- loaded],
           Map.unions [t | Just (Right (_, _, t)) <- loaded]
         )
+  -- where the time of the stage goes, in a resident process
+  let mark :: String -> a -> IO ()
+      mark name x = when resident $ evaluate x >> getCPUTime >>= \t -> R.count name (fromInteger (t `div` 1000000000))
+  mark "ms0" ()
+  mark "ms1units" (length [() | (_, u) <- units, uKind u `seq` True])
+  mark "ms2widths" (Map.size widths)
+  case before' of
+    Just (carries, p) -> do
+      mark "ms2a" (length [() | (i, u) <- units, Just u' <- [Map.lookup i (cuUnits (bComposed p))], sameUnit (const True) u u'])
+      mark "ms2b" (length [() | (_, u) <- units, carries u])
+      mark "ms2c" (length (concatMap (unitPageRefs . snd) units))
+    Nothing -> pure ()
+  mark "ms3unchanged" (Set.size unchanged)
   let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
       reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
       -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
@@ -2240,6 +2254,7 @@ composeUnits resident cacheDir globalKey fe images before' = do
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
+  mark "ms4figures" (Map.size figures)
   -- 2. every other unit on its own
   let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
       tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
@@ -2249,9 +2264,12 @@ composeUnits resident cacheDir globalKey fe images before' = do
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
   singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (Map.lookup i diskSingles)) pure (reused cuSingles i)) rest
+  mark "ms5singles" (Map.size singles)
   tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (Map.lookup i diskTables)) (pure . (i,)) (reused cuTables i)) tableUnits
+  mark "ms6tables" (Map.size tables)
   -- the code blocks (golem-driver ADR 0017), each evaluated where it is set
   codes <- Map.fromList <$> mapper (\(i, u, lead, code) -> (i,) <$> maybe (evaluate (force (codeBlockOfUnit fe u lead code))) pure (reused cuCodeBlocks i)) codeUnits
+  mark "ms7codes" (Map.size codes)
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -2279,6 +2297,17 @@ composeUnits resident cacheDir globalKey fe images before' = do
               <> [i | i <- Map.keys figures, isJust (reused cuFigures i)]
               <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
           )
+  when resident $ do
+    let anew name is = R.noteChanged name [i | i <- is, Set.notMember i takenOver]
+        uncarried holds = case before' of
+          Just (carries, p) -> [i | (i, u) <- units, Just u' <- [Map.lookup i (cuUnits (bComposed p))], not (holds carries u u')]
+          Nothing -> []
+    anew "anewSingles" (map fst rest)
+    anew "anewTables" [i | (i, _, _, _, _, _) <- tableUnits]
+    anew "anewCodes" [i | (i, _, _, _) <- codeUnits]
+    anew "anewFigures" (Map.keys figures)
+    R.noteChanged "uncarried" (uncarried (\carries u _ -> carries u))
+    R.noteChanged "unequal" (uncarried (\_ u u' -> sameUnit (const True) u u'))
   when resident $ R.count "unitsKept" (Set.size takenOver) >> R.count "unitsSet" (length rest + length tableUnits + length codeUnits + Map.size figures + Map.size besides)
   pure (units, widths, map fst jobs, composed, takenOver)
 

@@ -85,7 +85,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii)
-import Data.IORef (IORef, readIORef, writeIORef)
+import Data.IORef (IORef, atomicModifyIORef', readIORef, writeIORef)
 import Data.List (mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -1240,17 +1240,39 @@ keptScans digits _ inputs fresh = unsafePerformIO $ do
     forceScan s@(PageScan a b c d e f g h i j) =
       length a `seq` length b `seq` foldr seq () c `seq` foldr seq () d `seq` e `seq` foldr seq () f `seq` g `seq` rnf h `seq` i `seq` j `seq` s
 
+-- | What was compressed in this build and in the one before, by its bytes.
+flateMemory :: IORef (Int, Map (Int, ByteString) ByteString, Map (Int, ByteString) ByteString)
+flateMemory = R.newMemory (0, Map.empty, Map.empty)
+{-# NOINLINE flateMemory #-}
+
+-- | 'flate' of the streams that are not pages: fonts, images and profiles.
+flateKept :: ByteString -> ByteString
+flateKept bytes = unsafePerformIO $ do
+  on <- R.keeps R.PartStreams
+  if not on
+    then pure (flate bytes)
+    else do
+      n <- R.buildNumber
+      (_, now, before) <- readIORef flateMemory
+      let key = (BS.length bytes, bytes)
+          found = case Map.lookup key now of
+            Nothing -> Map.lookup key before
+            kept -> kept
+          z = fromMaybe (flate bytes) found
+      z `seq` atomicModifyIORef' flateMemory (\(m', now', before') -> ((n, Map.insert key z (if m' == n then now' else Map.empty), if m' == n then before' else now'), ()))
+      pure z
+
 type StreamNames = (Map FontRef Int, Map ImageRef Int, Map FormRef (Int, (Rational, Rational)), Map Text (Int, Int))
 
-data StreamsKept = StreamsKept (Digits, Bool, Bool) StreamNames [(FontRef, [(GlyphId, (Rational, Rational, Rational))])] (Map Int ([Content], [Text], (ByteString, [LeafId])))
+data StreamsKept = StreamsKept (Digits, Bool, Bool) StreamNames [(FontRef, [(GlyphId, (Rational, Rational, Rational))])] (Map Int ([Content], [Text], (ByteString, [LeafId]), [Maybe ByteString]))
 
 streamMemory :: IORef (Maybe StreamsKept)
 streamMemory = R.newMemory Nothing
 {-# NOINLINE streamMemory #-}
 
 -- | The compressed stream and the leaves of each page, those of the same content and names taken from the build before.
-keptStreams :: (Digits, Bool, Bool) -> StreamNames -> Map FontRef Font -> (LeafId -> Text) -> [Page] -> ([ByteString] -> [ByteString]) -> [(ByteString, [LeafId])] -> [(ByteString, [LeafId])]
-keptStreams mode@(digits, _, _) names fonts tagOf inputs strategy fresh = unsafePerformIO $ do
+keptStreams :: (Digits, Bool, Bool) -> StreamNames -> Map FontRef Font -> (LeafId -> Text) -> [Page] -> [[Maybe ByteString]] -> ([ByteString] -> [ByteString]) -> [(ByteString, [LeafId])] -> [(ByteString, [LeafId])]
+keptStreams mode@(digits, _, _) names fonts tagOf inputs images strategy fresh = unsafePerformIO $ do
   on <- R.keeps R.PartStreams
   if not on || digits /= Written || length inputs < 2
     then pure (zip (strategy (map fst fresh)) (map snd fresh))
@@ -1260,14 +1282,15 @@ keptStreams mode@(digits, _, _) names fonts tagOf inputs strategy fresh = unsafe
           old = case before of
             Just (StreamsKept mode' names' metrics' kept) | mode == mode', names == names', metrics == metrics' -> kept
             _ -> Map.empty
-          one i p (stream, leaves) = case Map.lookup i old of
-            Just (content, tags, kept'@(_, leaves'))
-              | sameContent content (pageContent p), map tagOf leaves' == tags -> (True, (i, (pageContent p, tags, kept')))
-            _ -> let tags = map tagOf leaves in stream `seq` foldr seq () tags `seq` (False, (i, (pageContent p, tags, (stream, leaves))))
-          made = parPages (zipWith3 one [0 ..] inputs fresh)
-      R.count "streamsKept" (length (filter fst made))
+          one i (p, drawn) (stream, leaves) = case Map.lookup i old of
+            Just (content, tags, kept'@(_, leaves'), drawn')
+              | sameContent content (pageContent p), map tagOf leaves' == tags -> ((True, drawn == drawn'), (i, (pageContent p, tags, kept', drawn)))
+            _ -> let tags = map tagOf leaves in stream `seq` foldr seq () tags `seq` ((False, False), (i, (pageContent p, tags, (stream, leaves), drawn)))
+          made = parPages (zipWith3 one [0 ..] (zip inputs images) fresh)
+      R.count "streamsKept" (length (filter (fst . fst) made))
+      R.noteChanged "streamsChanged" [i + 1 | ((_, False), (i, _)) <- made]
       writeIORef streamMemory (Just (StreamsKept mode names metrics (Map.fromList (map snd made))))
-      pure [r | (_, (_, (_, _, r))) <- made]
+      pure [r | (_, (_, (_, _, r, _))) <- made]
 
 documentObjectsIn :: Digits -> PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
 documentObjectsIn digits version people strategy imageDigests input =
@@ -1310,7 +1333,7 @@ documentObjectsIn digits version people strategy imageDigests input =
           || any (\case (_, DrawnForm _, _, _) -> True; (_, ImportedForm ip, _, _) -> any ((== 0) . fst) (ipObjects ip)) forms
           || screenRgb
       srgbRef = afterImages0
-      srgbObjs = [OStream [("N", OInt 3), ("Filter", OName "FlateDecode")] (flate srgbProfile) | needSrgb]
+      srgbObjs = [OStream [("N", OInt 3), ("Filter", OName "FlateDecode")] (flateKept srgbProfile) | needSrgb]
       -- the Form XObjects of PDF figures and drawings, each followed by the objects it brings that are not yet written (ADR 0008)
       (formBase, formObjsAll, afterImages) = formObjects srgbRef plateSpaces (afterImages0 + length srgbObjs) forms
       {- PDF/X-4: the output profile and the XMP metadata come last before
@@ -1334,7 +1357,7 @@ documentObjectsIn digits version people strategy imageDigests input =
                           <> outputConditionEntries (pxCondition px)
                           <> [("DestOutputProfile", ORef afterImages)]
                       )
-               in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
+               in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flateKept (pxProfile px)), xmp],
                     [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
                       ("Metadata", ORef (afterImages + 1))
                     ]
@@ -1365,6 +1388,7 @@ documentObjectsIn digits version people strategy imageDigests input =
             (docFonts input)
             tagOf
             (docPages input)
+            [map (`Map.lookup` imageDigests) (psImages s) | s <- scans]
             strategy
             [(flate stream, leaves) | (stream, leaves) <- streams]
       structObjs = structureObjects structBase pageObj tree streamLeaves [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -2072,7 +2096,7 @@ carrierFontObjects base entries =
           entries
           ("Adobe", "Identity", 0)
       aliases = BS.pack (0 : 0 : concatMap (const [0, 1]) entries)
-      gidMap = OStream [("Filter", OName "FlateDecode")] (flate aliases)
+      gidMap = OStream [("Filter", OName "FlateDecode")] (flateKept aliases)
    in fontObjectsWithGidMap (ORef (base + 5)) base font <> [gidMap]
 
 fontObjects :: Int -> Font -> [Obj]
@@ -2127,8 +2151,8 @@ fontObjectsWithGidMap gidMap base f =
             ("StemV", OInt (fromIntegral (fontStemV f))),
             (if isCff then "FontFile3" else "FontFile2", ORef (base + 3))
           ]
-      program = OStream (("Filter", OName "FlateDecode") : programEntries) (flate programBytes)
-      toUnicode = OStream [("Filter", OName "FlateDecode")] (flate (toUnicodeCMap (fontToUnicode f)))
+      program = OStream (("Filter", OName "FlateDecode") : programEntries) (flateKept programBytes)
+      toUnicode = OStream [("Filter", OName "FlateDecode")] (flateKept (toUnicodeCMap (fontToUnicode f)))
    in [type0, cid, descriptor, program, toUnicode]
 
 {- | A width or a vertical metric of a font in 1/1000 of the em (golem-pdf
@@ -2179,7 +2203,7 @@ defaultSrgb img = case (imgIcc img, imgColor img) of
 
 imageObjects :: Int -> ([SpotInk] -> Maybe Obj) -> Int -> ImageData -> [Obj]
 imageObjects srgbRef inkSpace base img =
-  let iccObj = OStream [("N", OInt (toInteger (components img))), ("Filter", OName "FlateDecode")] . flate <$> imgIcc img
+  let iccObj = OStream [("N", OInt (toInteger (components img))), ("Filter", OName "FlateDecode")] . flateKept <$> imgIcc img
       iccRef = base + 1
       smaskRef = base + 1 + maybe 0 (const 1) (imgIcc img)
       colorSpace = case (imgIcc img, imgColor img) of
@@ -2204,7 +2228,7 @@ imageObjects srgbRef inkSpace base img =
       main' =
         if imgDct img
           then OStream (("Filter", OName "DCTDecode") : common) (imgData img)
-          else OStream (("Filter", OName "FlateDecode") : common) (flate (imgData img))
+          else OStream (("Filter", OName "FlateDecode") : common) (flateKept (imgData img))
       smask =
         ( \a ->
             OStream
@@ -2216,7 +2240,7 @@ imageObjects srgbRef inkSpace base img =
                 ("ColorSpace", OName "DeviceGray"),
                 ("Filter", OName "FlateDecode")
               ]
-              (flate (alphaSamples a))
+              (flateKept (alphaSamples a))
         )
           <$> imgAlpha img
    in main' : catMaybes [iccObj, smask]

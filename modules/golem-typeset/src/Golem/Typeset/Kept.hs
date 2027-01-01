@@ -5,6 +5,7 @@ module Golem.Typeset.Kept
   ( LayoutKept (..),
     layoutMemory,
     carriesOver,
+    assumedNow,
     sameUnit,
     sparseIndices,
     documentStride,
@@ -19,7 +20,7 @@ import Data.IORef (IORef)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..))
@@ -110,6 +111,27 @@ carriesOver old inp geom fonts digests tikz printed
       Just Whole -> True
       Just (Around p s) -> spanEnd sp <= p || spanStart sp >= s
     parts = Map.intersectionWith common (projectSources (piProject before)) (projectSources (piProject inp))
+
+{- | The pages the build before ended with, their marks at the places of the
+sources now: after an edit, those after it have moved by what it added. It
+is what the first round assumes, and no more: a wrong one costs a round.
+-}
+assumedNow :: LayoutKept -> PdfInput -> Assumed
+assumedNow old inp = (lkAssumed old) {asMarks = Map.fromList [(moved sp, label) | (sp, label) <- Map.toList (asMarks (lkAssumed old))]}
+  where
+    moves = Map.intersectionWith move (projectSources (piProject (lkInput old))) (projectSources (piProject inp))
+    moved sp = fromMaybe id (Map.lookup (spanFile sp) moves) sp
+    move a b
+      | sfText a == sfText b = id
+      | otherwise =
+          let x = TE.encodeUtf8 (sfText a)
+              y = TE.encodeUtf8 (sfText b)
+              delta = BS.length y - BS.length x
+              back i
+                | i > max 0 (negate delta) && BU.unsafeIndex x (i - 1) == BU.unsafeIndex y (i + delta - 1) = back (i - 1)
+                | otherwise = i
+              after = back (BS.length x)
+           in \sp -> if spanStart sp >= after then mkSpan (spanFile sp) (spanStart sp + delta) (spanEnd sp + delta) else sp
 
 data Common
   = Whole

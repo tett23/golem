@@ -16,6 +16,7 @@ module Golem.Resident
     same,
     count,
     noteChanged,
+    buildNumber,
     takeCounts,
   )
 where
@@ -78,4 +79,14 @@ noteChanged :: String -> [Int] -> IO ()
 noteChanged name ns = sum ns `seq` atomicModifyIORef' counts (\cs -> ((name, ns) : cs, ()))
 
 takeCounts :: IO [(String, [Int])]
-takeCounts = reverse <$> atomicModifyIORef' counts (\cs -> ([], cs))
+takeCounts = do
+  atomicModifyIORef' builds (\n -> (n + 1, ()))
+  reverse <$> atomicModifyIORef' counts (\cs -> ([], cs))
+
+builds :: IORef Int
+builds = unsafePerformIO (newIORef 0)
+{-# NOINLINE builds #-}
+
+-- | The number of the build that runs.
+buildNumber :: IO Int
+buildNumber = readIORef builds
