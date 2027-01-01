@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, poc/0883-check]
   pull_request:
   # release.yml runs the same build, tests and determinism check before a
   # release (docs/adr/0004)
