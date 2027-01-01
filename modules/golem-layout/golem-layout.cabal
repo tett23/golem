@@ -176,6 +176,8 @@ test-suite golem-layout-test
                     PullInSpec
                     AdjustOrderSpec
                     PunctuationSpec
+                    RoundBooks
+                    RoundReuseSpec
                     RuleAreaSpec
                     LangSpec
                     LanguagesSpec
@@ -201,6 +203,7 @@ test-suite golem-layout-test
     , golem-test-support
     , golem-unicode
     , hedgehog       >=1.4 && <1.6
+    , mtl            >=2.3 && <2.4
     , tasty          >=1.4 && <1.6
     , tasty-golden   >=2.3 && <2.4
     , tasty-hedgehog >=1.4 && <1.5

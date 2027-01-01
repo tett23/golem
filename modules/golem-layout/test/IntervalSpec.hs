@@ -85,9 +85,9 @@ agrees b = length found == length expected && and (zipWith3 same found expected 
   where
     cfg = bkConfig b
     ivs = intervalsOf b
-    found = solveIntervals (envOf b) cfg (initialState (envOf b)) Map.empty ivs
+    found = solveIntervals (envOf b) cfg [] (initialState (envOf b)) Map.empty ivs
     expected = inTurn (envOf b) cfg (initialState (envOf b)) ivs
-    same (GridInterval _ st sf) (_, GridSolved after _) sf' = sameState st after && sf == sf'
+    same (GridInterval _ st solved sf) (before, expected') sf' = sameState st before && sameSolved solved expected' && sf == sf'
     pages = fst (paginateGridRound Nothing cfg True breakingBefore Map.empty Set.empty maxBound 1 (baseOf b) (bkCapacity b) (bkFlows b))
     serial = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (baseOf b) (bkCapacity b) (bkFlows b)
 
@@ -270,7 +270,7 @@ intervalTests =
     [ testCase "root ADR 0892 I1: a book of no flows has no interval and the pages of the book laid out in turn" $
         forM_ [Book pageLines columns cfg [] | columns <- [1, 2], cfg <- configs] $ \b -> do
           length (intervalsOf b) @?= 0
-          length (solveIntervals (envOf b) (bkConfig b) (initialState (envOf b)) Map.empty []) @?= 0
+          length (solveIntervals (envOf b) (bkConfig b) [] (initialState (envOf b)) Map.empty []) @?= 0
           assertBool (show b) (agrees b),
       testCase "root ADR 0892 I1: a book of one interval is solved as it is" $
         forM_ [Book pageLines columns cfg body | columns <- [1, 2], cfg <- configs, body <- drop 1 (plainBodies 0) <> missedBodies 0] $ \b -> do

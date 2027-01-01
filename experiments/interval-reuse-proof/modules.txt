@@ -1,0 +1,8 @@
+# The modules of the proof of root ADR 0893 in the order of their imports
+# (experiments/line-breaking-proof/check.sh). Compare.lean is evaluated, not
+# proved: check.sh runs it against golem-layout.
+IntervalReuseModel
+IntervalReuse
+IntervalReuseRounds
+IntervalReuseNoWait
+IntervalReuseExamples

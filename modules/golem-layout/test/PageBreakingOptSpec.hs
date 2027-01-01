@@ -207,7 +207,7 @@ gridRoundTests =
         empty @?= original spreadOptConfig Map.empty []
         full @?= original spreadOptConfig Map.empty first
         identical @?= full,
-      testCase "I1 I3: early and late changes, including a final interval gaining a successor" $ do
+      testCase "I1, root ADR 0893 I1, I2: early and late changes, including a final interval gaining a successor" $ do
         let (_, previous) = run Nothing spreadOptConfig Map.empty first
             (_, previousFinal) = run Nothing spreadOptConfig Map.empty prefix
         forM_ [prefix <> [para 92 48], para 1 34 : drop 1 first] $ \current ->

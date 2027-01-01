@@ -98,6 +98,7 @@ import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
 import PutLinesSpec (putLinesTests)
 import RefNumberKeepSpec (refNumberKeepTests)
+import RoundReuseSpec (roundReuseTests)
 import RubyAdjacentSpec (rubyAdjacentTests)
 import RuleAreaSpec (ruleAreaTests)
 import ScriptSpec (scriptTests)
@@ -477,6 +478,7 @@ tests =
       nestedKagiTests,
       balanceColumnsTests,
       pageBreakingOptTests,
+      roundReuseTests,
       intervalTests,
       putLinesTests,
       initialRowsTests,

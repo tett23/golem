@@ -16,10 +16,11 @@ the flow, which the product also runs without a round before.
 module ReuseSpec (reuseTests, pagesWith, withInput) where
 
 import Control.Exception (evaluate)
-import Control.Monad (forM_, when)
+import Control.Monad (forM, forM_, when)
 import Data.ByteString qualified as BS
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -144,15 +145,15 @@ roundsSeenOn fonts inp = do
         pure made
   layoutPdfCached watching Nothing inp geom (fonts ref) >>= either (assertFailure . show) (const (readIORef seen))
 
--- | The intervals that the page breaks of each round of the layout of the product are searched over.
-intervalsSeen :: LoadedFonts -> PdfInput -> IO [Int]
+-- | The intervals that the page breaks of each round of the layout of the product are searched over: those solved and those taken from the round before.
+intervalsSeen :: LoadedFonts -> PdfInput -> IO [(Int, Int)]
 intervalsSeen fonts inp = do
   seen <- newIORef []
   geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
   let watching = StageRunner $ \_ force counts act -> do
         made <- act
         _ <- evaluate (force made)
-        modifyIORef' seen (<> [icMade c + icReused c | c <- counts made, icKind c == "pageInterval"])
+        modifyIORef' seen (<> [(icMade c, icReused c) | c <- counts made, icKind c == "pageInterval"])
         pure made
   layoutPdfCached watching Nothing inp geom fonts >>= either (assertFailure . show) (const (readIORef seen))
 
@@ -218,18 +219,41 @@ references =
 referringBook :: Text
 referringBook = threeRounds (T.concat [unit (k <> r) refs | (_, k, unit) <- referringUnits, (_, r, refs, _) <- references])
 
+-- | The layout of the product is that of the pagination cached on the disk, which takes no interval from the round before.
+asDiskCached :: PdfInput -> Assertion
+asDiskCached inp = do
+  geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
+  layout <- layoutPdf inp geom fakeFonts >>= either (assertFailure . show) pure
+  withSystemTempDirectory "golem-pagination-cache" $ \cache -> do
+    original <- layoutPdfCached (stagesFor Nothing []) (Just cache) inp geom fakeFonts >>= either (assertFailure . show) pure
+    plPages layout @?= plPages original
+    fmap slLine (plLines layout) @?= fmap slLine (plLines original)
+    plNotices layout @?= plNotices original
+
+{- | A book whose first chapter takes more lines in the second round, with the
+digits of so many references to the last page, and may move the chapters after
+it: each starts with the break given, and has a choice of page breaks.
+-}
+growingBook :: Int -> Text -> Text
+growingBook count break' = T.replicate count "[ref-page last]、" <> "\n\n" <> T.concat (map chapter [1 .. 9 :: Int]) <> "@label last\nlw\n"
+  where
+    chapter c = "@page-break" <> break' <> "\n\n" <> T.concat [block c i | i <- [1 .. 20 + c]]
+    block c i
+      | (i + c) `mod` 7 == 0 = "# hd\n\n"
+      | otherwise = T.replicate (1 + (i * c) `mod` 9) "zq " <> "\n\n"
+
 reuseTests :: [TestTree]
 reuseTests =
   [ testCase "root ADR 0822 I4 I5: late references and index agree with disk-cached pagination" $
-      let source = bodyParagraphs <> "@page-break\n\nrx [ref-page last]\n\n@label last\nmk[index reading=いんでっくす: ix]\n\n@index\n"
-       in withInput horizontalStyle source [] $ \inp -> do
-            geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
-            layout <- layoutPdf inp geom fakeFonts >>= either (assertFailure . show) pure
-            withSystemTempDirectory "golem-pagination-cache" $ \cache -> do
-              original <- layoutPdfCached (stagesFor Nothing []) (Just cache) inp geom fakeFonts >>= either (assertFailure . show) pure
-              plPages layout @?= plPages original
-              fmap slLine (plLines layout) @?= fmap slLine (plLines original)
-              plNotices layout @?= plNotices original,
+      withInput horizontalStyle (bodyParagraphs <> "@page-break\n\nrx [ref-page last]\n\n@label last\nmk[index reading=いんでっくす: ix]\n\n@index\n") [] asDiskCached,
+    testCase "root ADR 0893 I1, I2, I4: a first chapter longer in the second round moves the chapters after it, which are laid out as with disk-cached pagination" $ do
+      solved <- forM [(count, break') | count <- [90, 500], break' <- ["", " recto"]] $ \(count, break') ->
+        withInput horizontalStyle (growingBook count break') [] $ \inp -> do
+          asDiskCached inp
+          intervalsSeen fakeFonts inp
+      -- of the ten intervals, the second round solves the first and the last, which ends with its lines on its page,
+      -- or all when the first moves the others an odd number of pages
+      assertBool (show solved) (any ((== Just (2, 8)) . listToMaybe . drop 1) solved && any ((== Just (10, 0)) . listToMaybe . drop 1) solved),
     testCase "root ADR 0894 I2, I3 I4 root ADR 0495 I3: the second round composes only the index and the paragraph that refers to a page" $ do
       counts <- countsFor horizontalStyle (bodyParagraphs <> "mk[index reading=いんでっくす: ix]\n\nrx [ref-page last]\n\n@label last\nlw\n\n@index\n") []
       once <- countsFor horizontalStyle (bodyParagraphs <> "mk\n\nrx\n\nlw\n") []
@@ -327,11 +351,14 @@ reuseTests =
       forM_ [("the fake fonts", fakeFonts), ("Noto Serif JP", noto)] $ \(name, fonts) -> do
         seen <- withInput style source [("images/figure.svg", figure)] (roundsSeenOn (const fonts))
         assertEqual name [False, True, True] [rsReused r > 0 | r <- seen],
-    testCase "root ADR 0892 I6: the book page-rounds, compared on capabilities and on wasm32, is searched over intervals in every round" $ do
+    testCase "root ADR 0892 I6, root ADR 0893 I6: the book page-rounds, compared on capabilities and on wasm32, is searched over intervals in every round, and takes later ones from the first round in the second" $ do
       style <- BS.readFile (bookDir "page-rounds" </> "style.toml")
       source <- TE.decodeUtf8 <$> BS.readFile (bookDir "page-rounds" </> "page-rounds.gm")
       figure <- BS.readFile (bookDir "page-rounds" </> "images/figure.svg")
       noto <- notoFonts
       searched <- withInput style source [("images/figure.svg", figure)] (intervalsSeen noto)
-      assertBool (show searched) (length searched == 3 && all (> 2) searched)
+      -- in the second round the second interval is a line longer and the third starts a page later; after the break to
+      -- an odd page at its end the others start where they did; the last ends with its lines on its page, and is solved
+      -- again as their ids are others
+      searched @?= [(11, 0), (3, 8), (0, 11)]
   ]

@@ -3004,6 +3004,8 @@ PPF_YML=$HERE/../../.github/workflows/pagination-proof.yml
 ppf_on() { awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$PPF_YML" 2>/dev/null; }
 if [ "$(ppf_on | grep '^  [a-z_]*:')" = "$(printf '  schedule:\n  workflow_dispatch:')" ] && ppf_on | grep -qx '    - cron: "47 18 \* \* \*"'; then ok; else ng "pagination-proof.yml: started by schedule (47 18 * * *) and workflow_dispatch only (docs/adr/0485)"; fi
 if job_of "$PPF_YML" check 2>/dev/null | grep -qx '        run: sh experiments/pagination-proof/check.sh'; then ok; else ng "pagination-proof.yml: check runs experiments/pagination-proof/check.sh (docs/adr/0485)"; fi
+if job_of "$PPF_YML" check 2>/dev/null | grep -qx '        run: sh experiments/interval-reuse-proof/check.sh'; then ok; else ng "pagination-proof.yml: check runs experiments/interval-reuse-proof/check.sh (root ADR 0893)"; fi
+if job_of "$PPF_YML" check 2>/dev/null | grep -qx "        run: cabal test golem-layout-test --test-options='-p 0893'"; then ok; else ng "pagination-proof.yml: check reads many books for root ADR 0893"; fi
 if [ "$(step_line "$PPF_YML" check 'run: cabal build all' 2>/dev/null)" != "" ] && [ "$(step_line "$PPF_YML" check 'run: cabal build all' 2>/dev/null)" -lt "$(step_line "$PPF_YML" check 'run: sh experiments/pagination-proof/check.sh' 2>/dev/null || echo 0)" ]; then ok; else ng "pagination-proof.yml: check builds all packages before check.sh (docs/adr/0485)"; fi
 if job_of "$PPF_YML" check 2>/dev/null | grep -qx '    timeout-minutes: 120'; then ok; else ng "pagination-proof.yml: check has timeout-minutes: 120 (docs/adr/0485)"; fi
 if grep -q 'pagination-proof' "$CI_YML"; then ng "ci.yml: does not call the pagination proof (docs/adr/0485)"; else ok; fi

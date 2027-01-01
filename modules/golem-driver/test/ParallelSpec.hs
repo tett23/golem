@@ -169,7 +169,7 @@ parallelTests race =
         -- 17 pages or more: three parts
         assertBool "17 pages" (any ("\"page\":17," `BS.isInfixOf`) one)
         forM_ [2, 10] $ \n -> buildOnCapabilities n >>= assertBool (show n <> " capabilities") . (== one),
-      testCase "root ADR 0894 I1, I4: a book of three rounds of page references writes the same bytes on 1, 2 and 10 capabilities" $ do
+      testCase "root ADR 0893 I5, root ADR 0894 I1, I4: a book of three rounds of page references writes the same bytes on 1, 2 and 10 capabilities" $ do
         sequential <- withSystemTempDirectory "golem-rounds" $ \dir -> pageRounds dir >> buildWithMap False dir >> mappedOutput dir
         forM_ [1, 2, 10] $ \n -> onCapabilities n pageRounds >>= assertBool (show n <> " capabilities") . (== sequential),
       testCase "root ADR 0892 I1, I2: a book of long chapters between page breaks writes the same bytes on 1, 2 and 10 capabilities" $ do
