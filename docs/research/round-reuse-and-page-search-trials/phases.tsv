@@ -1,0 +1,273 @@
+measurement	version	rts	round	item	value	unit
+search-and-place	27d574cb8	N1	1	search run 1	657	ms
+search-and-place	27d574cb8	N1	1	place run 1	11	ms
+search-and-place	27d574cb8	N1	2	search run 1	655	ms
+search-and-place	27d574cb8	N1	2	place run 1	8	ms
+search-and-place	27d574cb8	N1	1	search run 2	659	ms
+search-and-place	27d574cb8	N1	1	place run 2	11	ms
+search-and-place	27d574cb8	N1	2	search run 2	640	ms
+search-and-place	27d574cb8	N1	2	place run 2	8	ms
+search-and-place	27d574cb8	N1	1	search run 3	692	ms
+search-and-place	27d574cb8	N1	1	place run 3	11	ms
+search-and-place	27d574cb8	N1	2	search run 3	693	ms
+search-and-place	27d574cb8	N1	2	place run 3	9	ms
+search-and-place	27d574cb8	N1	1	search run 4	663	ms
+search-and-place	27d574cb8	N1	1	place run 4	12	ms
+search-and-place	27d574cb8	N1	2	search run 4	640	ms
+search-and-place	27d574cb8	N1	2	place run 4	8	ms
+search-and-place	27d574cb8	N10	1	search run 1	648	ms
+search-and-place	27d574cb8	N10	1	place run 1	8	ms
+search-and-place	27d574cb8	N10	2	search run 1	572	ms
+search-and-place	27d574cb8	N10	2	place run 1	40	ms
+search-and-place	27d574cb8	N10	1	search run 2	587	ms
+search-and-place	27d574cb8	N10	1	place run 2	7	ms
+search-and-place	27d574cb8	N10	2	search run 2	646	ms
+search-and-place	27d574cb8	N10	2	place run 2	7	ms
+search-and-place	27d574cb8	N10	1	search run 3	594	ms
+search-and-place	27d574cb8	N10	1	place run 3	7	ms
+search-and-place	27d574cb8	N10	2	search run 3	648	ms
+search-and-place	27d574cb8	N10	2	place run 3	7	ms
+timings-detail	27d574cb8	N1	1	compose run 1	3.495	s
+timings-detail	27d574cb8	N1	1	units composed run 1	4870	count
+timings-detail	27d574cb8	N1	1	units taken over run 1	0	count
+timings-detail	27d574cb8	N1	1	flow run 1	0.209	s
+timings-detail	27d574cb8	N1	1	paginate run 1	0.889	s
+timings-detail	27d574cb8	N1	2	compose run 1	0.521	s
+timings-detail	27d574cb8	N1	2	units composed run 1	698	count
+timings-detail	27d574cb8	N1	2	units taken over run 1	4172	count
+timings-detail	27d574cb8	N1	2	flow run 1	0.217	s
+timings-detail	27d574cb8	N1	2	paginate run 1	0.656	s
+timings-detail	27d574cb8	N1	3	compose run 1	0.513	s
+timings-detail	27d574cb8	N1	3	units composed run 1	661	count
+timings-detail	27d574cb8	N1	3	units taken over run 1	4209	count
+timings-detail	27d574cb8	N1	3	flow run 1	0.22	s
+timings-detail	27d574cb8	N1	3	paginate run 1	0.003	s
+timings-detail	5b7e5586b	N1	1	compose run 1	3.484	s
+timings-detail	5b7e5586b	N1	1	units composed run 1	4870	count
+timings-detail	5b7e5586b	N1	1	units taken over run 1	0	count
+timings-detail	5b7e5586b	N1	1	flow run 1	0.198	s
+timings-detail	5b7e5586b	N1	1	paginate run 1	0.885	s
+timings-detail	5b7e5586b	N1	2	compose run 1	0.421	s
+timings-detail	5b7e5586b	N1	2	units composed run 1	346	count
+timings-detail	5b7e5586b	N1	2	units taken over run 1	4524	count
+timings-detail	5b7e5586b	N1	2	flow run 1	0.217	s
+timings-detail	5b7e5586b	N1	2	paginate run 1	0.665	s
+timings-detail	5b7e5586b	N1	3	compose run 1	0.407	s
+timings-detail	5b7e5586b	N1	3	units composed run 1	309	count
+timings-detail	5b7e5586b	N1	3	units taken over run 1	4561	count
+timings-detail	5b7e5586b	N1	3	flow run 1	0.212	s
+timings-detail	5b7e5586b	N1	3	paginate run 1	0.003	s
+timings-detail	e57e43089	N1	1	compose run 1	3.404	s
+timings-detail	e57e43089	N1	1	units composed run 1	4870	count
+timings-detail	e57e43089	N1	1	units taken over run 1	0	count
+timings-detail	e57e43089	N1	1	flow run 1	0.198	s
+timings-detail	e57e43089	N1	1	paginate run 1	0.889	s
+timings-detail	e57e43089	N1	2	compose run 1	0.446	s
+timings-detail	e57e43089	N1	2	units composed run 1	346	count
+timings-detail	e57e43089	N1	2	units taken over run 1	4524	count
+timings-detail	e57e43089	N1	2	flow run 1	0.286	s
+timings-detail	e57e43089	N1	2	paginate run 1	0.793	s
+timings-detail	e57e43089	N1	3	compose run 1	0.369	s
+timings-detail	e57e43089	N1	3	units composed run 1	255	count
+timings-detail	e57e43089	N1	3	units taken over run 1	4615	count
+timings-detail	e57e43089	N1	3	flow run 1	0.226	s
+timings-detail	e57e43089	N1	3	paginate run 1	0.002	s
+timings-detail	3ccafeb32	N1	1	compose run 1	3.444	s
+timings-detail	3ccafeb32	N1	1	units composed run 1	4870	count
+timings-detail	3ccafeb32	N1	1	units taken over run 1	0	count
+timings-detail	3ccafeb32	N1	1	flow run 1	0.2	s
+timings-detail	3ccafeb32	N1	1	paginate run 1	0.893	s
+timings-detail	3ccafeb32	N1	2	compose run 1	0.426	s
+timings-detail	3ccafeb32	N1	2	units composed run 1	342	count
+timings-detail	3ccafeb32	N1	2	units taken over run 1	4528	count
+timings-detail	3ccafeb32	N1	2	flow run 1	0.217	s
+timings-detail	3ccafeb32	N1	2	paginate run 1	0.678	s
+timings-detail	3ccafeb32	N1	3	compose run 1	0.386	s
+timings-detail	3ccafeb32	N1	3	units composed run 1	251	count
+timings-detail	3ccafeb32	N1	3	units taken over run 1	4619	count
+timings-detail	3ccafeb32	N1	3	flow run 1	0.227	s
+timings-detail	3ccafeb32	N1	3	paginate run 1	0.011	s
+timings-detail	27d574cb8	N1	1	compose run 2	3.617	s
+timings-detail	27d574cb8	N1	1	units composed run 2	4870	count
+timings-detail	27d574cb8	N1	1	units taken over run 2	0	count
+timings-detail	27d574cb8	N1	1	flow run 2	0.199	s
+timings-detail	27d574cb8	N1	1	paginate run 2	0.9	s
+timings-detail	27d574cb8	N1	2	compose run 2	0.528	s
+timings-detail	27d574cb8	N1	2	units composed run 2	698	count
+timings-detail	27d574cb8	N1	2	units taken over run 2	4172	count
+timings-detail	27d574cb8	N1	2	flow run 2	0.213	s
+timings-detail	27d574cb8	N1	2	paginate run 2	0.673	s
+timings-detail	27d574cb8	N1	3	compose run 2	0.52	s
+timings-detail	27d574cb8	N1	3	units composed run 2	661	count
+timings-detail	27d574cb8	N1	3	units taken over run 2	4209	count
+timings-detail	27d574cb8	N1	3	flow run 2	0.217	s
+timings-detail	27d574cb8	N1	3	paginate run 2	0.002	s
+timings-detail	5b7e5586b	N1	1	compose run 2	3.547	s
+timings-detail	5b7e5586b	N1	1	units composed run 2	4870	count
+timings-detail	5b7e5586b	N1	1	units taken over run 2	0	count
+timings-detail	5b7e5586b	N1	1	flow run 2	0.2	s
+timings-detail	5b7e5586b	N1	1	paginate run 2	1.119	s
+timings-detail	5b7e5586b	N1	2	compose run 2	0.474	s
+timings-detail	5b7e5586b	N1	2	units composed run 2	346	count
+timings-detail	5b7e5586b	N1	2	units taken over run 2	4524	count
+timings-detail	5b7e5586b	N1	2	flow run 2	0.21	s
+timings-detail	5b7e5586b	N1	2	paginate run 2	0.66	s
+timings-detail	5b7e5586b	N1	3	compose run 2	0.396	s
+timings-detail	5b7e5586b	N1	3	units composed run 2	309	count
+timings-detail	5b7e5586b	N1	3	units taken over run 2	4561	count
+timings-detail	5b7e5586b	N1	3	flow run 2	0.224	s
+timings-detail	5b7e5586b	N1	3	paginate run 2	0.003	s
+timings-detail	e57e43089	N1	1	compose run 2	3.424	s
+timings-detail	e57e43089	N1	1	units composed run 2	4870	count
+timings-detail	e57e43089	N1	1	units taken over run 2	0	count
+timings-detail	e57e43089	N1	1	flow run 2	0.203	s
+timings-detail	e57e43089	N1	1	paginate run 2	0.91	s
+timings-detail	e57e43089	N1	2	compose run 2	0.445	s
+timings-detail	e57e43089	N1	2	units composed run 2	346	count
+timings-detail	e57e43089	N1	2	units taken over run 2	4524	count
+timings-detail	e57e43089	N1	2	flow run 2	0.226	s
+timings-detail	e57e43089	N1	2	paginate run 2	0.699	s
+timings-detail	e57e43089	N1	3	compose run 2	0.388	s
+timings-detail	e57e43089	N1	3	units composed run 2	255	count
+timings-detail	e57e43089	N1	3	units taken over run 2	4615	count
+timings-detail	e57e43089	N1	3	flow run 2	0.218	s
+timings-detail	e57e43089	N1	3	paginate run 2	0.002	s
+timings-detail	3ccafeb32	N1	1	compose run 2	3.478	s
+timings-detail	3ccafeb32	N1	1	units composed run 2	4870	count
+timings-detail	3ccafeb32	N1	1	units taken over run 2	0	count
+timings-detail	3ccafeb32	N1	1	flow run 2	0.199	s
+timings-detail	3ccafeb32	N1	1	paginate run 2	0.923	s
+timings-detail	3ccafeb32	N1	2	compose run 2	0.44	s
+timings-detail	3ccafeb32	N1	2	units composed run 2	342	count
+timings-detail	3ccafeb32	N1	2	units taken over run 2	4528	count
+timings-detail	3ccafeb32	N1	2	flow run 2	0.237	s
+timings-detail	3ccafeb32	N1	2	paginate run 2	0.72	s
+timings-detail	3ccafeb32	N1	3	compose run 2	0.378	s
+timings-detail	3ccafeb32	N1	3	units composed run 2	251	count
+timings-detail	3ccafeb32	N1	3	units taken over run 2	4619	count
+timings-detail	3ccafeb32	N1	3	flow run 2	0.242	s
+timings-detail	3ccafeb32	N1	3	paginate run 2	0.003	s
+timings-detail-cost	27d574cb8	N1	1	measure.walk and measure.count, summed	0.224	s
+timings-detail-cost	27d574cb8	N1	2	measure.walk and measure.count, summed	0.299	s
+timings-detail-cost	27d574cb8	N1	3	measure.walk and measure.count, summed	0.297	s
+search-breakdown	3ccafeb32	N1	1	search	663	ms
+search-breakdown	3ccafeb32	N1	1	intervals	28	count
+search-breakdown	3ccafeb32	N1	1	layers	557	count
+search-breakdown	3ccafeb32	N1	1	pages placed, d=0	13966	count
+search-breakdown	3ccafeb32	N1	1	pages placed, d=1	13676	count
+search-breakdown	3ccafeb32	N1	1	pages placed, d=2	13676	count
+search-breakdown	3ccafeb32	N1	1	placing, d=0	175.796	ms
+search-breakdown	3ccafeb32	N1	1	placing, d=1	158.59	ms
+search-breakdown	3ccafeb32	N1	1	placing, d=2	151.763	ms
+search-breakdown	3ccafeb32	N1	1	pruneLayer	51.178	ms
+search-breakdown	3ccafeb32	N1	1	states into pruneLayer	40032	count
+search-breakdown	3ccafeb32	N1	1	states kept by pruneLayer	13938	count
+search-breakdown	3ccafeb32	N1	1	candidates of d=1 and d=2 kept	27352	count
+search-breakdown	3ccafeb32	N1	2	search	643	ms
+search-breakdown	3ccafeb32	N1	2	intervals	28	count
+search-breakdown	3ccafeb32	N1	2	layers	504	count
+search-breakdown	3ccafeb32	N1	2	pages placed, d=0	13565	count
+search-breakdown	3ccafeb32	N1	2	pages placed, d=1	13298	count
+search-breakdown	3ccafeb32	N1	2	pages placed, d=2	13298	count
+search-breakdown	3ccafeb32	N1	2	placing, d=0	164.843	ms
+search-breakdown	3ccafeb32	N1	2	placing, d=1	155.427	ms
+search-breakdown	3ccafeb32	N1	2	placing, d=2	146.409	ms
+search-breakdown	3ccafeb32	N1	2	pruneLayer	51.945	ms
+search-breakdown	3ccafeb32	N1	2	states into pruneLayer	39117	count
+search-breakdown	3ccafeb32	N1	2	states kept by pruneLayer	13542	count
+search-breakdown	3ccafeb32	N1	2	candidates of d=1 and d=2 kept	26596	count
+intervals	3ccafeb32	N1	1	interval 1 from page 1, 1 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 2 from page 1, 83 flows	1	ms
+intervals	3ccafeb32	N1	1	interval 3 from page 17, 302 flows	12	ms
+intervals	3ccafeb32	N1	1	interval 4 from page 27, 116 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 5 from page 43, 98 flows	1	ms
+intervals	3ccafeb32	N1	1	interval 6 from page 55, 395 flows	56	ms
+intervals	3ccafeb32	N1	1	interval 7 from page 107, 126 flows	12	ms
+intervals	3ccafeb32	N1	1	interval 8 from page 125, 521 flows	109	ms
+intervals	3ccafeb32	N1	1	interval 9 from page 201, 189 flows	18	ms
+intervals	3ccafeb32	N1	1	interval 10 from page 227, 124 flows	5	ms
+intervals	3ccafeb32	N1	1	interval 11 from page 241, 71 flows	1	ms
+intervals	3ccafeb32	N1	1	interval 12 from page 251, 55 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 13 from page 261, 78 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 14 from page 271, 203 flows	23	ms
+intervals	3ccafeb32	N1	1	interval 15 from page 299, 186 flows	48	ms
+intervals	3ccafeb32	N1	1	interval 16 from page 327, 58 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 17 from page 337, 22 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 18 from page 344, 233 flows	47	ms
+intervals	3ccafeb32	N1	1	interval 19 from page 409, 67 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 20 from page 421, 639 flows	283	ms
+intervals	3ccafeb32	N1	1	interval 21 from page 519, 120 flows	5	ms
+intervals	3ccafeb32	N1	1	interval 22 from page 533, 77 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 23 from page 545, 57 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 24 from page 549, 7 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 25 from page 551, 148 flows	11	ms
+intervals	3ccafeb32	N1	1	interval 26 from page 573, 28 flows	0	ms
+intervals	3ccafeb32	N1	1	interval 27 from page 575, 212 flows	2	ms
+intervals	3ccafeb32	N1	1	interval 28 from page 579, 11 flows	0	ms
+flow-kinds	3ccafeb32	N1	1	FBookPart	358.121	ms
+flow-kinds	3ccafeb32	N1	1	RLines	65.792	ms
+flow-kinds	3ccafeb32	N1	1	FCode	39.083	ms
+flow-kinds	3ccafeb32	N1	1	FParagraph	31.055	ms
+flow-kinds	3ccafeb32	N1	1	FHeading	14.345	ms
+flow-kinds	3ccafeb32	N1	1	FSpace	1.706	ms
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 311	311	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 2094	2094	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 355	355	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 3224	3224	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 703	703	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 692	692	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 745	745	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 922	920	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 3710	3710	count
+cost-bound	3ccafeb32	N1	1	states expanded with the best cost as the bound, of 317	317	count
+search-lap	63f354e01	N1	1	28 intervals, least of 15 laps	322.026	ms
+search-lap	63f354e01	N1	2	28 intervals, least of 15 laps	320.391	ms
+search-lap	9878b0dc9	N1	1	28 intervals, least of 15 laps	266.231	ms
+search-lap	9878b0dc9	N1	2	28 intervals, least of 15 laps	260.027	ms
+search-lap	d66ee4ef6	N1	1	28 intervals, least of 15 laps	264.444	ms
+search-lap	d66ee4ef6	N1	2	28 intervals, least of 15 laps	261.214	ms
+search-lap	fits-shortcut	N1	1	28 intervals, least of 15 laps	261.577	ms
+search-lap	fits-shortcut	N1	2	28 intervals, least of 15 laps	260.563	ms
+parallel	d323faa7a	N10	1	search	123.71	ms
+parallel	d323faa7a	N10	1	start states by d=0	6.485	ms
+parallel	d323faa7a	N10	1	sum of the intervals in turn	241.235	ms
+parallel	d323faa7a	N10	1	longest interval	108.442	ms
+parallel	d323faa7a	N10	1	intervals solved and taken over	28	count
+parallel	d323faa7a	N10	2	search	138.82	ms
+parallel	d323faa7a	N10	2	start states by d=0	5.778	ms
+parallel	d323faa7a	N10	2	sum of the intervals in turn	235.477	ms
+parallel	d323faa7a	N10	2	longest interval	109.174	ms
+parallel	d323faa7a	N10	2	intervals solved and taken over	23	count
+parallel	d323faa7a	N4	1	search	144.584	ms
+parallel	d323faa7a	N4	1	start states by d=0	6.916	ms
+parallel	d323faa7a	N4	1	sum of the intervals in turn	247.317	ms
+parallel	d323faa7a	N4	1	longest interval	110.327	ms
+parallel	d323faa7a	N4	1	intervals solved and taken over	28	count
+parallel	d323faa7a	N4	2	search	231.098	ms
+parallel	d323faa7a	N4	2	start states by d=0	6.247	ms
+parallel	d323faa7a	N4	2	sum of the intervals in turn	253.763	ms
+parallel	d323faa7a	N4	2	longest interval	116.424	ms
+parallel	d323faa7a	N4	2	intervals solved and taken over	23	count
+parallel	d323faa7a	N1	1	search	292.803	ms
+parallel	d323faa7a	N1	1	start states by d=0	9.063	ms
+parallel	d323faa7a	N1	1	sum of the intervals in turn	277.124	ms
+parallel	d323faa7a	N1	1	longest interval	125.98	ms
+parallel	d323faa7a	N1	1	intervals solved and taken over	28	count
+parallel	d323faa7a	N1	2	search	288.151	ms
+parallel	d323faa7a	N1	2	start states by d=0	7.744	ms
+parallel	d323faa7a	N1	2	sum of the intervals in turn	265.898	ms
+parallel	d323faa7a	N1	2	longest interval	122.967	ms
+parallel	d323faa7a	N1	2	intervals solved and taken over	23	count
+parallel logic	d323faa7a	N10	1	search	5.07	ms
+parallel logic	d323faa7a	N10	1	sum of the intervals in turn	16.006	ms
+parallel logic	d323faa7a	N10	1	longest interval	3.287	ms
+parallel logic	d323faa7a	N10	1	intervals solved and taken over	10	count
+parallel kanikosen	d323faa7a	N10	1	search	41.709	ms
+parallel kanikosen	d323faa7a	N10	1	sum of the intervals in turn	41.035	ms
+parallel kanikosen	d323faa7a	N10	1	longest interval	41.035	ms
+parallel kanikosen	d323faa7a	N10	1	intervals solved and taken over	1	count
+later-intervals	dfed55830	N10	1	search	199.582	ms
+later-intervals	dfed55830	N10	2	search	44.597	ms
+later-intervals	dfed55830	N10	2	intervals equal from the start	5	count
+later-intervals	dfed55830	N10	2	later intervals taken over	15	count
+later-intervals	dfed55830	N10	2	later intervals solved	8	count
