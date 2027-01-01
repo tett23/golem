@@ -524,6 +524,14 @@ latexImportTests fuzzing =
       testCase "root ADR 0835 I2: a default value that the text of its definition has no place for is in a warning" $ do
         let tells source = length (filter ("の既定値 `甲` は使っていません" `T.isInfixOf`) (map cwReason (liWarnings (importText source))))
         map tells ["\\newcommand{\\x}[2][甲]{乙#2}\n\\x{丙}\n", "\\newcommand{\\x}[2][甲]{#1#2}\n\\x{丙}\n", "\\newcommand{\\x}[2][甲]{#1#2}\n\\x[丁]{丙}\n"] @?= [1, 0, 1],
+      testCase "root ADR 0834: an end of an environment in a verb or a comment does not end it" $ do
+        -- what follows was a comment, from the percent sign of the verb
+        let open = "\\begin{z}\\verb|\\end{z}%| 乙\n"
+        assertBool (T.unpack (gm open)) ("乙" `T.isInfixOf` gm open)
+        gm "\\begin{equation}\nx % \\end{equation}\n+y\n\\end{equation}\n甲\n" @?= "@math\n```tex\nx % \\end{equation}\n+y\n```\n\n甲\n"
+        -- a percent sign and a verb are text where the text is as it is written
+        forM_ ["\\begin{lstlisting}\nf(\"%d\");\\end{lstlisting}", "\\begin{tabular}{l}\\begin{lstlisting}\n%\\verb|\\end{lstlisting}|\\end{tabular}"] $ \source ->
+          let out = gm (source <> " 乙\n") in assertBool (T.unpack out) ("乙\n" `T.isSuffixOf` out),
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"
