@@ -1,6 +1,6 @@
 # ADR 0892: 改ページの探索で、同じページを一度だけ組み、区間を並列に解く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
