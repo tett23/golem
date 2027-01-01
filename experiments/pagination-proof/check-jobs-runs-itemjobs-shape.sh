@@ -29,7 +29,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
                 nuFlow = nuFlow nb <> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
 keepsOffPages = any ((== DiagnosticCode "G07135") . diagCode)
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
-      composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
+      composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
     itemJobs key prior built cursor later = case later of
       next : more
         | (before, (Just k, _, _) : _) <- break (isWrapped (bUnitFirsts built Map.! next) . flowOf) (remainingKeyed (Just prior) Nothing built),

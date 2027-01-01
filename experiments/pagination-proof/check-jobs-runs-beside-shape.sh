@@ -53,7 +53,7 @@ numberOther fe cu nb (i, u)
   let ownedControls =
           then Set.empty
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
-      composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
+      composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
 EOF2
 # numberOther's two guards come first, right after its head
 guards=$(awk '/^numberOther fe cu nb \(i, u\)$/ { getline a; getline b; print a; print b; exit }' "$flow")

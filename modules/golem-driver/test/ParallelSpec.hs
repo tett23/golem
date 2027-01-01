@@ -168,7 +168,10 @@ parallelTests race =
         one <- buildOnCapabilities 1
         -- 17 pages or more: three parts
         assertBool "17 pages" (any ("\"page\":17," `BS.isInfixOf`) one)
-        forM_ [2, 10] $ \n -> buildOnCapabilities n >>= assertBool (show n <> " capabilities") . (== one)
+        forM_ [2, 10] $ \n -> buildOnCapabilities n >>= assertBool (show n <> " capabilities") . (== one),
+      testCase "root ADR 0894 I1, I4: a book of three rounds of page references writes the same bytes on 1, 2 and 10 capabilities" $ do
+        sequential <- withSystemTempDirectory "golem-rounds" $ \dir -> pageRounds dir >> buildWithMap False dir >> mappedOutput dir
+        forM_ [1, 2, 10] $ \n -> onCapabilities n pageRounds >>= assertBool (show n <> " capabilities") . (== sequential)
     ]
 
 -- | The variable that gives a run of this program the project to build, instead of the tests.
@@ -178,24 +181,45 @@ sourceMapChildKey = "GOLEM_SOURCE_MAP_CHILD"
 -- | Builds the project of a directory with its source map, and prints the number of capabilities.
 sourceMapChild :: FilePath -> IO ()
 sourceMapChild dir = do
-  r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optParallel = True, optSourceMap = True}
-  assertEqual "no errors" [] [(diagCode d, diagMessage d) | d <- brDiagnostics r, isError d]
+  buildWithMap True dir
   getNumCapabilities >>= print
 
-{- | The PDF, layout-map.json and pages.json of a book of several parts of
-the source map (root ADR 0880), built afresh by a run of this program with
-@+RTS -Nn@: no program changes its own number of capabilities
-(scripts/ci/rts-capabilities.sh).
--}
+-- | Builds the PDF of the project of a directory with its source map, on the fake fonts; no errors allowed.
+buildWithMap :: Bool -> FilePath -> IO ()
+buildWithMap parallel dir = do
+  r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optParallel = parallel, optSourceMap = True}
+  assertEqual "no errors" [] [(diagCode d, diagMessage d) | d <- brDiagnostics r, isError d]
+
+-- | Writes the book of three rounds of page references, with the font its style names (root ADR 0894).
+pageRounds :: FilePath -> IO ()
+pageRounds dir = do
+  copyTree (bookDir "page-rounds") dir
+  noto <- notoBytes
+  writeFiles dir [("fonts/ja.otf", noto), ("fonts/latin.otf", noto)]
+
+-- | The PDF, layout-map.json and pages.json of a book of several parts of the source map (root ADR 0880).
 buildOnCapabilities :: Int -> IO [BS.ByteString]
-buildOnCapabilities n = withSystemTempDirectory "golem-capabilities" $ \dir -> do
+buildOnCapabilities n = onCapabilities n $ \dir -> do
   BS.writeFile (dir </> "manifest.toml") miniManifest
   writeStyleWithFont dir horizontalStyle
   TIO.writeFile (dir </> "a.gm") (T.intercalate "\n\n" [T.pack (show i) <> T.replicate 5 "吾輩は猫である。名前はまだ無い、どこで生れたかとんと見当がつかぬ。" | i <- [1 .. 60 :: Int]])
+
+{- | The PDF, layout-map.json and pages.json of the project an action
+writes, built afresh by a run of this program with @+RTS -Nn@: no program
+changes its own number of capabilities (scripts/ci/rts-capabilities.sh).
+-}
+onCapabilities :: Int -> (FilePath -> IO ()) -> IO [BS.ByteString]
+onCapabilities n write = withSystemTempDirectory "golem-capabilities" $ \dir -> do
+  write dir
   self <- getExecutablePath
   env <- getEnvironment
   out <- readCreateProcess (proc self ["+RTS", "-N" <> show n, "-RTS"]) {env = Just ((sourceMapChildKey, dir) : env)} ""
   lines out @?= [show n]
+  mappedOutput dir
+
+-- | The layout-map.json, the pages.json and the only PDF of a project built.
+mappedOutput :: FilePath -> IO [BS.ByteString]
+mappedOutput dir = do
   pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (dir </> "build/pdf")
   length pdfs @?= 1
   mapM (BS.readFile . ((dir </> "build/pdf") </>)) (["layout-map.json", "pages.json"] <> pdfs)

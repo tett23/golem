@@ -17,7 +17,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
-import Control.DeepSeq (rnf)
+import Control.DeepSeq (force, rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
@@ -2061,11 +2061,11 @@ ruledInfoOf u = case uKind u of
   _ -> uncurry (RuledInfo "段落の罫線" ("段落スタイル " <> fromMaybe "body" (ownerStyle u)) False (lkSize (uLook u))) (uRules u) (uSpan u)
 
 {- | Composes the units of the body with the pages assumed, and numbers
-their lines. With the round before (docs/adr ADR 0251), a unit equal to the
-unit at its place in that round and with no reference to a page is not
-composed again: its composition is that of the round before, which the
-same unit gives again, since only the references to pages and the units
-made from the pages of the index read the pages assumed.
+their lines. With the round before (root ADR 0251 and 0894), a unit equal to the
+unit at its place in that round, every page it refers to assumed as in that
+round, is not composed again: its composition is that of the round before,
+which the same unit gives again, since only the references to pages and the
+units made from the pages of the index read the pages assumed.
 
 The lines are numbered in the stage of the flow, and so are the lines set
 beside wrapped figures on a page of free alignment, which is laid out while
@@ -2121,7 +2121,8 @@ composeUnits cacheDir globalKey fe images prev = do
       unchanged = case prev of
         Just p
           | length (bUnits p) == length units && bWidths p == widths ->
-              Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', not (refersToPage u), Map.lookup i (asCuts assumed) == Map.lookup i (asCuts (feAssumed (bFlowEnv p)))]
+              let before = feAssumed (bFlowEnv p)
+               in Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', samePageRefs (piBook inp) before assumed u, Map.lookup i (asCuts assumed) == Map.lookup i (asCuts before)]
         _ -> Set.empty
       docGroups = Map.toList (Map.fromListWith (<>) [(uDocumentIndex u, [(i, u)]) | (i, u) <- units])
       docKeyFor docUnits =
@@ -2178,7 +2179,7 @@ composeUnits cacheDir globalKey fe images prev = do
         UKeepNext _ -> True
         UHeldNeedLines {} -> True
         UMaster _ -> True
-        -- code blocks are set by codeBlocks (golem-driver ADR 0017)
+        -- code blocks are set by codeBlockOfUnit (golem-driver ADR 0017)
         UCode {} -> True
         UColumns _ -> True
         USetColumns {} -> True
@@ -2192,20 +2193,23 @@ composeUnits cacheDir globalKey fe images prev = do
         _ -> False
       mapper :: (a -> IO b) -> [a] -> IO [b]
       mapper = if piParallel inp then mapConcurrently else mapM
-      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
-      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
+      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005); of the pages assumed, a figure reads only those its caption refers to
+      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [reused cuFigures i <|> (placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images)]]
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
   -- 2. every other unit on its own
   let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
       tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
+      codeUnits = [(i, u, lead, code) | (i, u@Unit {uKind = UCode lead code}) <- units]
   _ <- mapper (\(_, (pf, _, _, _)) -> evaluate (length (show (map (lineRatio . ptLine) (pfCaption pf))))) (Map.toList figures)
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
   singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (Map.lookup i diskSingles)) pure (reused cuSingles i)) rest
   tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (Map.lookup i diskTables)) (pure . (i,)) (reused cuTables i)) tableUnits
+  -- the code blocks (golem-driver ADR 0017), each evaluated where it is set
+  codes <- Map.fromList <$> mapper (\(i, u, lead, code) -> (i,) <$> maybe (evaluate (force (codeBlockOfUnit fe u lead code))) pure (reused cuCodeBlocks i)) codeUnits
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -2214,7 +2218,7 @@ composeUnits cacheDir globalKey fe images prev = do
           else
             Set.fromList
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
-      composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
+      composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
       free = freeAlignment inp
   forM_ cacheDir $ \dir ->
     if free && not (null jobs)
@@ -2229,6 +2233,8 @@ composeUnits cacheDir globalKey fe images prev = do
         Set.fromList
           ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]
               <> [i | (i, _, _, _, _, _) <- tableUnits, isJust (reused cuTables i) || Map.member i diskTables]
+              <> [i | (i, _, _, _) <- codeUnits, isJust (reused cuCodeBlocks i)]
+              <> [i | i <- Map.keys figures, isJust (reused cuFigures i)]
               <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
           )
   pure (units, widths, map fst jobs, composed, takenOver)
@@ -2827,22 +2833,27 @@ settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> A
 settledUnits inp geom fonts built assumed actual =
   asCuts actual == asCuts assumed
     && asMasters actual == asMasters assumed
-    && all (all (\l -> pageIn actual l == pageIn assumed l) . unitPageRefs . snd) (bUnits built)
+    && all (samePageRefs (piBook inp) assumed actual . snd) (bUnits built)
     && (asMarks actual == asMarks assumed || flowUnits (flowEnv inp geom fonts actual) == (bUnits built, bWidths built))
-  where
-    -- as the composition reads it ('lookEnv'): of a note, the page of its mark
-    pageIn = labelPageOf (piBook inp)
 
-{- | Whether a unit refers to a page (docs/adr ADR 0251). Its composition
-reads the pages assumed, so it is composed in every round.
+{- | Whether every page a unit refers to is the same in two assumptions, as
+the composition reads it ('lookEnv'): of a note, the page of its mark. It
+decides both which compositions of the round before are reused (root ADR
+0894) and whether another round would change a unit (root ADR 0867).
+-}
+samePageRefs :: Book -> Assumed -> Assumed -> Unit -> Bool
+samePageRefs book before after = all (\l -> labelPageOf book before l == labelPageOf book after l) . unitPageRefs
+
+{- | Whether a unit refers to a page (docs/adr ADR 0251): its composition
+reads the pages assumed, so it is not kept between builds.
 -}
 refersToPage :: Unit -> Bool
 refersToPage = not . null . unitPageRefs
 
 {- | The labels whose pages a unit refers to: of a [ref-page] anywhere in
 its inlines, its list marker, the cells and the caption of its table or
-the caption of its figure or its code, in notes, sidenotes, ruby and spans
-too.
+the caption of its figure or its code, in notes, sidenotes, ruby, spans and
+the texts around a citation too.
 -}
 unitPageRefs :: Unit -> [Text]
 unitPageRefs u =
@@ -2875,6 +2886,8 @@ pageRefs = concatMap $ \case
   Endnote _ _ _ nb -> pageRefs (concat (noteParagraphs nb))
   Link _ _ is -> pageRefs is
   Lang _ _ is -> pageRefs is
+  -- the texts before and after the works cited (root ADR 0894)
+  Cite _ items -> pageRefs (citeInlines items)
   ChannelItem _ ci -> pageRefs (ciBody ci)
   _ -> []
 

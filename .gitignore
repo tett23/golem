@@ -29,6 +29,7 @@ cabal.project.wasm-tests.local
 /examples/driver/figures/fonts/
 /examples/driver/int-width/fonts/
 /examples/driver/languages/fonts/
+/examples/driver/page-rounds/fonts/
 /examples/driver/specimens/**/fonts/
 /examples/migration-markdown-mermaid/fonts/
 /examples/migration-latex-tikz/fonts/
