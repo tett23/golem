@@ -1,6 +1,6 @@
 # ADR 0867: 次の周で変わる単位が無ければ、組み直しの周を終える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -24,21 +24,25 @@ tests =
             moved r = let Rect x y w h = srRect r in r {srRect = Rect (x + by) (y + by) w h}
             runs = [run, run {srRect = Rect (Sp 2147483647) (Sp (-1)) (Sp 4) (Sp 5)}]
         pageRuns (moveRuns by (packRuns runs)) @?= map moved runs
-        pageRuns (moveRuns by (packRuns (runs <> [run {srLine = 4294967296}]))) @?= map moved runs <> [moved run {srLine = 4294967296}]
+        pageRuns (moveRuns by (packRuns (runs <> [run {srLine = past}]))) @?= map moved runs <> [moved run {srLine = past}]
     ]
   where
+    -- past 32 bits, where an Int is wider
+    past = fromInteger (2 ^ (32 :: Int))
     kept runs = do
       pageRuns (packRuns runs) @?= runs
       runCount (packRuns runs) @?= length runs
     run = SourceRun (Just 1) 2 (Rect (Sp 1) (Sp (-2)) (Sp 3) (Sp 4)) RoleBody [mkSpan (FileId 0) 3 6] (Just (mkSpan (FileId 0) 3 6))
     places = [mkSpan (FileId 0) 1 2, mkSpan (FileId 1) 5 8, mkSpan (FileId 0) 3 4]
+    -- an Int of the machine holds it: 32 bits on wasm32
+    int n = toInteger (fromInteger n :: Int) == n
     -- a run with a number in each of its places
     fields :: [Integer -> [SourceRun]]
     fields =
-      [ \n -> [run {srColumn = Just (fromInteger n)} | n > 0],
-        \n -> [run {srLine = fromInteger n}],
+      [ \n -> [run {srColumn = Just (fromInteger n)} | n > 0, int n],
+        \n -> [run {srLine = fromInteger n} | int n],
         \n -> [run {srRect = r} | r <- [Rect (Sp n) 0 0 0, Rect 0 (Sp n) 0 0, Rect 0 0 (Sp n) 0, Rect 0 0 0 (Sp n)]],
-        \n -> [run {srSources = [mkSpan (FileId 0) 0 (fromInteger n)]} | n >= 0],
-        \n -> [run {srFirst = Just (mkSpan (FileId 0) 0 (fromInteger n))} | n >= 0],
-        \n -> [run {srFirst = Just (mkSpan (FileId (fromInteger n)) 0 0)}]
+        \n -> [run {srSources = [mkSpan (FileId 0) 0 (fromInteger n)]} | n >= 0, int n],
+        \n -> [run {srFirst = Just (mkSpan (FileId 0) 0 (fromInteger n))} | n >= 0, int n],
+        \n -> [run {srFirst = Just (mkSpan (FileId (fromInteger n)) 0 0)} | int n]
       ]

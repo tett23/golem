@@ -1,6 +1,6 @@
 # ADR 0869: 行分割の命令を作る処理と読む処理をまとめる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
