@@ -1,6 +1,6 @@
 # ADR 0888: PDF のルビは、親文字だけを読み上げのソフトに渡す
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"「`\"base\"` の PDF」の節と、不変条件の I1 と I2（PDFKit が親文字を渡さないルビ）","by":["docs/adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md"],"kind":"replace"}]
 
 ## 文脈
 

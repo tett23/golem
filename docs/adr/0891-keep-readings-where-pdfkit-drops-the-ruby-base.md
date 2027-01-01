@@ -1,6 +1,6 @@
 # ADR 0891: PDFKit が親文字を渡さないルビでは、読みを読み上げに残す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
