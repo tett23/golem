@@ -1,0 +1,16 @@
+-- Twins: one flower in process inks and the same flower in one fluorescent
+-- ink. Their colours agree on a screen and part on paper.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+
+@block("twins")
+pub twins :: Int -> String -> Drawing
+twins seed alt = page alt (flower seed (:"process-orange") (88000, 70000) ++ flower seed (:"neon") (88000, 180000))
+
+flower :: Int -> Symbol -> (Int, Int) -> List DrawingItem
+flower seed ink p = List.map (seedAt seed ink p) (List.range 1 420)
+
+-- The golden angle is 137.508 degrees.
+seedAt :: Int -> Symbol -> (Int, Int) -> Int -> DrawingItem
+seedAt seed ink p n = filled ink (circle (polar p (div (root (n * 1000000) * 2180) 1000) (mod (div (n * 1375078) 100 + pick seed 8 0 0 0 35999) 36000)) (900 + div (n * 560) 420))

@@ -1,0 +1,57 @@
+-- Rain: straight lines bend only inside the drops, and a drop of clear
+-- varnish stands on each of those places, so the page looks wet to the hand.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+
+@block("rain")
+pub rain :: Int -> String -> Drawing
+rain seed alt = page alt (streaks ++ List.concatMap drop (drops seed) ++ List.map bead (drops seed))
+
+pitch :: Int
+pitch = 2200
+
+streaks :: List DrawingItem
+streaks = filled (:"rain") (ground trimW) : List.map streak (List.range 0 (div trimW pitch + 2))
+
+streak :: Int -> DrawingItem
+streak i = filled (:"rain-line") (box (i * pitch - 2000) (0 - bleed) 900 (trimH + 2 * bleed))
+
+-- A drop is kept when it stays clear of every drop kept before it.
+drops :: Int -> List (Int, (Int, Int))
+drops seed = List.foldl (settle seed) [] (List.range 1 420)
+
+settle :: Int -> List (Int, (Int, Int)) -> Int -> List (Int, (Int, Int))
+settle seed kept i = add kept (size seed i, (pick seed 6 1 i 14000 (trimW - 12000), pick seed 6 2 i 12000 (trimH - 12000)))
+
+size :: Int -> Int -> Int
+size seed i
+  | i < 8 = pick seed 6 0 i 9000 13000
+  | i < 40 = pick seed 6 0 i 4000 7500
+  | otherwise = pick seed 6 0 i 900 3000
+
+add :: List (Int, (Int, Int)) -> (Int, (Int, Int)) -> List (Int, (Int, Int))
+add kept new = List.all (clear new) kept ? (kept ++ [new]) : kept
+
+clear :: (Int, (Int, Int)) -> (Int, (Int, Int)) -> Bool
+clear (r, (x, y)) (s, (u, v)) = (x - u) * (x - u) + (y - v) * (y - v) > (r + s + 1300) * (r + s + 1300)
+
+-- Seen through the drop, the lines crowd toward its edge like meridians.
+drop :: (Int, (Int, Int)) -> List DrawingItem
+drop (r, p) =
+  filled (:"rain-deep") (circle p r) : List.map (meridian r p (ribs r)) (List.range (0 - ribs r) (ribs r))
+    ++ [line (:"rain-edge") 180 (circle p r)]
+
+ribs :: Int -> Int
+ribs r = 2 + div r 2200
+
+meridian :: Int -> (Int, Int) -> Int -> Int -> DrawingItem
+meridian r (x, y) n i = filled (:"rain-line") (crescent x y (r - 150) (along r (sin (div (i * 9000) (n + 1)))) (along r (sin (div ((2 * i + 1) * 4500) (n + 1)))))
+
+crescent :: Int -> Int -> Int -> Int -> Int -> List Segment
+crescent x y r a b =
+  [m (x, y - r), curve (x + div (4 * a) 3, y - r) (x + div (4 * a) 3, y + r) (x, y + r),
+   curve (x + div (4 * b) 3, y + r) (x + div (4 * b) 3, y - r) (x, y - r), ClosePath]
+
+bead :: (Int, (Int, Int)) -> DrawingItem
+bead (r, p) = filled (:"drop") (circle p r)

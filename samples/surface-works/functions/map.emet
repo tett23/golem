@@ -1,0 +1,65 @@
+-- Map for the Hand: the ink gives only a grid. The land is in the height
+-- plate, so the fingers find the islands that the eye does not.
+import golem::layout::*
+import golem::types::*
+import "./base.emet"
+
+@block("hand-map")
+pub handMap :: Int -> String -> Drawing
+handMap seed alt =
+  spread alt (filled (:"chart") (ground (2 * trimW)) : List.concat [meridians, parallels, soundings seed] ++ List.concatMap (floor seed) (List.range 1 floors))
+
+meridians :: List DrawingItem
+meridians = List.map meridian (List.range 0 11)
+
+meridian :: Int -> DrawingItem
+meridian i = line (:"chart-line") 180 (open [(11000 + i * 30000, 0 - bleed), (11000 + i * 30000, trimH + bleed)])
+
+parallels :: List DrawingItem
+parallels = List.map parallel (List.range 0 8)
+
+parallel :: Int -> DrawingItem
+parallel i = line (:"chart-line") 180 (open [(0 - bleed, 5000 + i * 30000), (2 * trimW + bleed, 5000 + i * 30000)])
+
+-- Small crosses of the lead line, all alike, over land and sea.
+soundings :: Int -> List DrawingItem
+soundings seed = List.map (cross seed) (List.range 0 87)
+
+cross :: Int -> Int -> DrawingItem
+cross seed i = plus (26000 + i % 11 * 30000 + pick seed 7 0 i (0 - 7000) 7000, 20000 + div i 11 * 30000 + pick seed 7 1 i (0 - 7000) 7000)
+
+plus :: (Int, Int) -> DrawingItem
+plus (x, y) = line (:"chart-mark") 200 [m (x - 900, y), l (x + 900, y), m (x, y - 900), l (x, y + 900)]
+
+floors :: Int
+floors = 20
+
+-- All the land of one height, over the whole chart, from the shore upward.
+floor :: Int -> Int -> List DrawingItem
+floor seed h = List.map (coast seed h) peaks
+
+-- Centre and size of each hill. No land comes within 8 mm of the fold.
+peaks :: List (Int, (Int, Int), Int)
+peaks = [(1, (86000, 92000), 62000), (2, (106000, 172000), 46000), (3, (52000, 190000), 34000),
+         (4, (262000, 150000), 66000), (5, (290000, 76000), 44000), (6, (228000, 62000), 28000), (7, (322000, 212000), 20000)]
+
+coast :: Int -> Int -> (Int, (Int, Int), Int) -> DrawingItem
+coast seed h (n, p, r) = filled (terrace h) (closed (List.map (shore seed h n p r) (List.range 0 119)))
+
+shore :: Int -> Int -> Int -> (Int, Int) -> Int -> Int -> (Int, Int)
+shore seed h n (x, y) r k =
+  polar (x + along (h * 420) (cos (pick seed 7 2 n 0 35999)), y + along (h * 420) (sin (pick seed 7 2 n 0 35999))) (div (r * dome h * ragged seed n h (300 * k)) 1000000) (300 * k)
+
+-- The width of the land at a height, in thousandths: steep at the shore.
+dome :: Int -> Int
+dome h = root (1000000 - div ((h - 1) * (h - 1) * 1000000) (floors * floors))
+
+-- Between 0.58 and 1, so that the size of a hill is also its limit.
+ragged :: Int -> Int -> Int -> Int -> Int
+ragged seed n h a = 790 + div (100 * bump seed n 2 (a + 130 * h) + 60 * bump seed n 3 (a - 210 * h) + 30 * bump seed n 5 (a + 260 * h) + 20 * bump seed n 11 a) 1000000
+
+bump :: Int -> Int -> Int -> Int -> Int
+bump seed n k a = sin (k * a + pick seed 7 3 (20 * n + k) 0 35999)
+
+terrace :: Int -> Symbol
+terrace h = Symbol.fromString ("height-" ++ String.fromInt h)

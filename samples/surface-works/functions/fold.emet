@@ -12,6 +12,16 @@ foldFront seed alt = page alt (List.concatMap (front seed) cells)
 pub foldBack :: Int -> String -> Drawing
 foldBack seed alt = page alt (List.concatMap (back seed) cells)
 
+-- The same field on a printed ground, in a coat that only seems to rise.
+@block("fold-echo")
+pub foldEcho :: Int -> String -> Drawing
+foldEcho seed alt = page alt (filled (:"stone") (ground trimW) : List.concatMap (echo seed) cells)
+
+echo :: Int -> (Int, Int) -> List DrawingItem
+echo seed cell
+  | level seed cell == 1 = [filled (:"swell") (closed (triangle cell))]
+  | otherwise = []
+
 front :: Int -> (Int, Int) -> List DrawingItem
 front seed cell
   | level seed cell == 0 = []

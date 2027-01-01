@@ -26,7 +26,7 @@ sheet w alt items =
 
 -- Points in one micrometre. Paths are turned into points one by one, not by a
 -- scaled group, so that the gradients of style.toml keep their millimetres.
-pt :: Rat
+pub pt :: Rat
 pt = 72 / 25400
 
 -- ---- paths ----
@@ -125,3 +125,6 @@ cube x = x * x % 999983 * x
 -- pick seed plate channel n low high: one number from low to high.
 pub pick :: Int -> Int -> Int -> Int -> Int -> Int -> Int
 pick seed plate channel n low high = low + noise seed n (20 * plate + channel) % (high - low + 1)
+
+pub curve :: (Int, Int) -> (Int, Int) -> (Int, Int) -> Segment
+curve (ax, ay) (bx, by) (x, y) = CurveTo (ax * pt) (ay * pt) (bx * pt) (by * pt) (x * pt) (y * pt)
