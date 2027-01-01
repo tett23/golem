@@ -20,7 +20,6 @@ for book in "$here" "$here"/sheets/*/ "$here"/cover/*/; do
     done
     cp "$root/samples/icc/"*JapanColor2011Coated* "$book/icc/"
     if [ "$book" != "$here" ]; then
-        mkdir -p "$book/functions"
-        cp "$here/functions/"*.emet "$book/functions/"
+        (cd "$here" && cp -R functions "$book")
     fi
 done
