@@ -144,6 +144,18 @@ roundsSeenOn fonts inp = do
         pure made
   layoutPdfCached watching Nothing inp geom (fonts ref) >>= either (assertFailure . show) (const (readIORef seen))
 
+-- | The intervals that the page breaks of each round of the layout of the product are searched over.
+intervalsSeen :: LoadedFonts -> PdfInput -> IO [Int]
+intervalsSeen fonts inp = do
+  seen <- newIORef []
+  geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
+  let watching = StageRunner $ \_ force counts act -> do
+        made <- act
+        _ <- evaluate (force made)
+        modifyIORef' seen (<> [icMade c + icReused c | c <- counts made, icKind c == "pageInterval"])
+        pure made
+  layoutPdfCached watching Nothing inp geom fonts >>= either (assertFailure . show) (const (readIORef seen))
+
 -- | The rounds, by their number, that composed the texts that hold a word.
 roundsOfWord :: [RoundSeen] -> Text -> [Int]
 roundsOfWord seen w = [n | (n, r) <- zip [1 ..] seen, timesOf (rsMeasured r) w > 0]
@@ -314,5 +326,12 @@ reuseTests =
       noto <- notoFonts
       forM_ [("the fake fonts", fakeFonts), ("Noto Serif JP", noto)] $ \(name, fonts) -> do
         seen <- withInput style source [("images/figure.svg", figure)] (roundsSeenOn (const fonts))
-        assertEqual name [False, True, True] [rsReused r > 0 | r <- seen]
+        assertEqual name [False, True, True] [rsReused r > 0 | r <- seen],
+    testCase "root ADR 0892 I6: the book page-rounds, compared on capabilities and on wasm32, is searched over intervals in every round" $ do
+      style <- BS.readFile (bookDir "page-rounds" </> "style.toml")
+      source <- TE.decodeUtf8 <$> BS.readFile (bookDir "page-rounds" </> "page-rounds.gm")
+      figure <- BS.readFile (bookDir "page-rounds" </> "images/figure.svg")
+      noto <- notoFonts
+      searched <- withInput style source [("images/figure.svg", figure)] (intervalsSeen noto)
+      assertBool (show searched) (length searched == 3 && all (> 2) searched)
   ]
