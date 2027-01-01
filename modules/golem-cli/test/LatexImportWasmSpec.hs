@@ -172,7 +172,7 @@ the new value here. A module that is built on macOS has other names of units
 in it, and uses a little more or less.
 -}
 fuelOfKinds :: Word64
-fuelOfKinds = 31_263_511
+fuelOfKinds = 31_263_415
 
 -- | All of an import but what became of each byte, which stays in the module.
 seen :: LatexImport -> (Maybe ByteString, [ConversionWarning], [Diagnostic], [(Text, ByteString)], [LatexTheorem])
