@@ -21,6 +21,7 @@ module Golem.Driver.KeptPdf
     keptMessage,
     keptFacts,
     KeptSource (..),
+    bookPdfOf,
     keepPdf,
     readShownKept,
   )

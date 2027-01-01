@@ -183,6 +183,7 @@ tests =
         assertBool "deep metadata is refused" (either (const True) (const False) (decodeImportedStream 3 [("DecodeParms", nested)] "abc")),
       testGroup "the cross-reference" xrefTests,
       testGroup "pages" pageTests,
+      testGroup "the fonts of a page" fontTests,
       testGroup "what is refused" refusalTests,
       testGroup "colours" colourTests,
       testGroup "content streams named more than once (docs/adr ADR 0051)" reuseTests,
@@ -322,6 +323,30 @@ pageTests =
         (3, "<< /Type /Page /Parent 2 0 R " <> boxes <> " /Resources << >> /Contents 4 0 R >>"),
         (4, stream "" "0 0 1 1 re f")
       ]
+
+-- | The fonts of a page (root ADR 0895), each with a program so that it can be placed.
+fontTests :: [TestTree]
+fontTests =
+  [ testCase ("root ADR 0895 I9: " <> name) $ do
+      p <- importOk 1 (classicPdf "" (onePage resources "0 0 1 1 re f" <> objects))
+      importedFontNames p @?= expected
+  | (name, resources, objects, expected) <-
+      [ ("a page without fonts", "<< >>", [], []),
+        ("one font", "<< /Font << /F1 5 0 R >> >>", [font 5 "Type1" "/BaseFont /ABCDEF+Helvetica", program], ["ABCDEF+Helvetica"]),
+        ("two fonts under three names, sorted", "<< /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >>", [font 5 "TrueType" "/BaseFont /B", font 6 "Type1" "/BaseFont /A", font 7 "Type1" "/BaseFont /B", program], ["A", "B"]),
+        ( "a Type0 font is its CIDFont",
+          "<< /Font << /F1 5 0 R >> >>",
+          [(5, "<< /Type /Font /Subtype /Type0 /BaseFont /Mincho-Identity-H /Encoding /Identity-H /DescendantFonts [6 0 R] >>"), font 6 "CIDFontType0" "/BaseFont /Mincho", program],
+          ["Mincho"]
+        ),
+        ("a Type3 font without BaseFont", "<< /Font << /F1 5 0 R >> >>", [(5, "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1 1] /FontMatrix [1 0 0 1 0 0] /CharProcs << >> /Encoding << >> /FirstChar 0 /LastChar 0 /Widths [1] >>")], ["(unnamed)"]),
+        ("a name in UTF-8, and an indirect one", "<< /Font << /F1 5 0 R /F2 6 0 R >> >>", [font 5 "Type1" "/BaseFont /#E6#98#8E", font 6 "Type1" "/BaseFont 8 0 R", (8, "/Gothic"), program], ["Gothic", "明"]),
+        ("the font of a form, and not one that nothing names", "<< /XObject << /X1 7 0 R >> >>", [(7, stream "/Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << /Font << /F1 5 0 R >> >>" "0 0 1 1 re f"), font 5 "Type1" "/BaseFont /Inner", font 6 "Type1" "/BaseFont /Unused", program], ["Inner"])
+      ]
+  ]
+  where
+    font n kind base = (n, "<< /Type /Font /Subtype /" <> kind <> " " <> base <> " /FontDescriptor << /Type /FontDescriptor /FontFile 9 0 R >> >>")
+    program = (9, stream "" "font")
 
 refusalTests :: [TestTree]
 refusalTests =

@@ -1,6 +1,8 @@
 {-# LANGUAGE CPP #-}
 
--- | Project font licensing for standalone builds (root ADR 0592).
+{- | Project font licensing for standalone builds (root ADR 0592), and the
+lists of fonts that ktav writes for their outputs (root ADR 0895).
+-}
 module Golem.Cli.FontLicense
   ( FontLicenseOptions (..),
     fontCheckConfigured,
@@ -22,6 +24,7 @@ import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub)
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
@@ -35,7 +38,8 @@ import Golem.Evaluate.Edition (Edition (..))
 import Golem.Driver.Galley (galleyDir)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, createDirectoryIfMissing, listDirectory)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.FilePath (takeDirectory, (</>))
+import System.IO (hClose)
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withTempDirectory)
 import System.Posix.Files (FileStatus, getSymbolicLinkStatus, isDirectory, isRegularFile)
@@ -84,7 +88,7 @@ buildWithKtav ktav opts =
                     permissions = [(font, ident) | (font, Right (Just ident)) <- checkedFonts]
                 writeIORef approved (reasons, Just (targets, permissions))
                 pure (null reasons)
-              prepare result = do
+              prepare boms result = do
                 (_, grants) <- readIORef approved
                 case grants of
                   Just (targets, permissions) -> do
@@ -94,9 +98,12 @@ buildWithKtav ktav opts =
                         Right (Just current) | ident == current -> pure Nothing
                         Right _ -> pure (Just (fontMessage font "個別許可が変更または取り消されました"))
                         Left why -> pure (Just (fontMessage font why))
-                    pure $ case catMaybes revoked of
-                      [] -> Right publish
-                      why : _ -> Left why
+                    case catMaybes revoked of
+                      why : _ -> pure (Left why)
+                      [] -> do
+                        -- the lists, of the fonts as they were just checked, are published with the outputs (root ADR 0895)
+                        lists <- listFonts ktav root stage boms
+                        pure ((,publish) <$> lists)
                   Nothing -> pure (Left "ktav で確認した出力計画を取得できません")
           result <- buildWithFontApprovalAndPublish stage verify prepare opts
           (reasons, _) <- readIORef approved
@@ -105,7 +112,7 @@ buildWithKtav ktav opts =
     -- the plan of a galley names the PDF for print, which it leaves as it was (root ADR 0777)
     selectedOutputs targets
       | isJust (optGalley opts) = [galleyDir edition]
-      | otherwise = map (targetOutputDir edition) targets
+      | otherwise = map (targetOutputDir edition) targets <> [htmlFontBomDir edition | TargetHtml `elem` targets]
     edition = edName <$> optEdition opts
 
 fontMessage :: PlannedFont -> Text -> Text
@@ -135,7 +142,7 @@ checkFont ktav root font = case (pfTarget font, pfUse font) of
                    "--sha256",
                    T.unpack (pfSha256 font)
                  ]
-      result <- Exception.try @Exception.IOException (runKtav root (ktavExecutable ktav) args)
+      result <- Exception.try @Exception.IOException (runKtav root (ktavExecutable ktav) args Nothing)
       pure $ case result of
         Left err -> Left ("ktav を起動できません: " <> T.pack (show err))
         Right (ExitFailure _, _, err) -> Left ("ktav の判定に失敗しました: " <> T.strip (TE.decodeUtf8Lenient err))
@@ -144,11 +151,48 @@ checkFont ktav root font = case (pfTarget font, pfUse font) of
             Left _ -> Left "ktav の用途別の許諾結果を読み取れません"
             Right answer -> answer
 
-runKtav :: FilePath -> FilePath -> [String] -> IO (ExitCode, BS.ByteString, BS.ByteString)
-runKtav root executable args =
-  withCreateProcess command $ \_ output errors process ->
+{- | Have ktav write the list of the fonts of each output in the stage, as it
+answers: the files written, or why one of them cannot be made (root ADR
+0895).
+-}
+listFonts :: FontLicenseOptions -> FilePath -> FilePath -> [FontBom] -> IO (Either Text [FilePath])
+listFonts ktav root stage = \case
+  [] -> pure (Right [])
+  bom : rest ->
+    listOf bom >>= \case
+      Left why -> pure (Left (fbTarget bom <> " のフォントの一覧を作れません: " <> why))
+      Right list -> do
+        let path = stage </> fbPath bom
+        createDirectoryIfMissing True (takeDirectory path)
+        BS.writeFile path list
+        fmap (fbPath bom :) <$> listFonts ktav root stage rest
+  where
+    run = runKtav root (ktavExecutable ktav)
+    listOf bom = do
+      let args = ["--json", "license", "bom", "--project", root, "--require-approved"] <> maybe [] (\dir -> ["--state-dir", dir]) (ktavStateDirectory ktav)
+      Exception.try @Exception.IOException (run args (Just (BL.toStrict (J.encode (encodeFontBomInput bom))))) >>= \case
+        Left err -> pure (Left ("ktav を起動できません: " <> T.pack (show err)))
+        Right (ExitSuccess, list, _)
+          | Right (J.Object _) <- J.eitherDecodeStrict' list -> pure (Right list)
+          | otherwise -> pure (Left "ktav が書いた一覧を読み取れません")
+        Right (ExitFailure code, _, err) -> do
+          let said = T.strip (TE.decodeUtf8Lenient err)
+          hint <- if "unrecognized subcommand 'bom'" `T.isInfixOf` said then tooOld <$> Exception.try @Exception.IOException (run ["--version"] Nothing) else pure ""
+          pure (Left ("ktav が終了コード " <> T.pack (show code) <> " で終わりました" <> hint <> ": " <> said))
+    -- a ktav from before the command (ktav ADR 0093)
+    tooOld answer = "。フォントの一覧には ktav v1.0.0 以降が要ります" <> current answer <> "。ktav を新しくしてから、もう一度ビルドしてください"
+    current = \case
+      Right (ExitSuccess, answer, _) | name : _ <- reverse (T.words (TE.decodeUtf8Lenient answer)) -> "（今の版は " <> name <> "）"
+      _ -> ""
+
+-- | Run ktav with its standard input, which it need not read to the end.
+runKtav :: FilePath -> FilePath -> [String] -> Maybe BS.ByteString -> IO (ExitCode, BS.ByteString, BS.ByteString)
+runKtav root executable args input =
+  withCreateProcess command $ \given output errors process ->
     case (output, errors) of
       (Just out, Just err) -> do
+        forM_ ((,) <$> given <*> input) $ \(handle, bytes) ->
+          forkFinally (BS.hPut handle bytes >> hClose handle) (const (pure ()))
         captured <- newEmptyMVar
         _ <- forkFinally (BS.hGetContents err) (putMVar captured)
         json <- BS.hGetContents out
@@ -157,7 +201,7 @@ runKtav root executable args =
         pure (exit, json, diagnostics)
       _ -> ioError (userError "ktav の出力を取得できません")
   where
-    command = (proc executable args) {cwd = Just root, std_in = NoStream, std_out = CreatePipe, std_err = CreatePipe}
+    command = (proc executable args) {cwd = Just root, std_in = maybe NoStream (const CreatePipe) input, std_out = CreatePipe, std_err = CreatePipe}
 
 readAnswer :: Text -> Text -> PlannedFont -> J.Value -> Parser (Either Text (Maybe Text))
 readAnswer format usage font = J.withObject "ktav license report" $ \report -> do
@@ -216,9 +260,11 @@ preparePublication root stage selected _ = do
       parents = nub [take end path | path <- selected, (end, '/') <- zip [0 ..] path]
       keep folder = do
         entries <- listDirectory (root </> folder)
-        forM_ [folder </> entry | entry <- entries, (folder </> entry) `notElem` selected] $ \path ->
+        let others = [folder </> entry | entry <- entries, (folder </> entry) `notElem` selected]
+        unless (null others) (createDirectoryIfMissing True (stage </> folder))
+        forM_ others $ \path ->
           if path `elem` parents
-            then createDirectoryIfMissing False (stage </> path) >> keep path
+            then keep path
             else copyOutput (root </> path) (stage </> path)
   previous <- fileStatus output
   forM_ (parents <> selected) $ \path -> do

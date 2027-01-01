@@ -35,6 +35,7 @@ import EmetCompileSpec (emetCompileTests)
 import FinishingPlatesSpec (finishingPlatesTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
+import FontBomSpec (fontBomTests)
 import ForcePrintSpec (forcePrintTests)
 import FrameSnapshotSpec (frameSnapshotTests, noOutputTests)
 import GalleySpec (galleyTests)
@@ -299,6 +300,7 @@ tests =
       migrateTests,
       coverTests,
       finishingPlatesTests,
+      fontBomTests,
       forcePrintTests,
       conflictTests,
       keptPdfTests,

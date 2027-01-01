@@ -1,0 +1,81 @@
+{
+  "files": [
+    "build/pdf/urn-uuid-5a0c2f1e-7b3d-4c59-8e21-0593a0593a05.pdf",
+    "build/pdf/pages.json",
+    "build/html/chapters/01.html",
+    "build/html/style.css",
+    "build/html/index.html",
+    "build/html/fonts/OFL.txt",
+    "build/html/fonts/SourceSansPro-Regular.otf",
+    "build/html/web.png"
+  ],
+  "fontBoms": [
+    {
+      "input": {
+        "artifact": {
+          "name": "urn-uuid-5a0c2f1e-7b3d-4c59-8e21-0593a0593a05.pdf",
+          "sha256": "8178f6efa782ec31c7dec8e4001c943280da3c60d7a74942a9aad5a380085cdb"
+        },
+        "figureFonts": [
+          {
+            "figure": "figures/chart.pdf",
+            "names": [
+              "ABCDEF+Chart"
+            ],
+            "sha256": "b1a8068ba970e02aae1b99895e2ed0f780695bfb5ad6107d102afcb810c9a257"
+          }
+        ],
+        "fonts": [
+          {
+            "documents": [],
+            "face": 0,
+            "path": "fonts/SourceSansPro-Regular.otf",
+            "role": "body",
+            "sha256": "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d",
+            "target": "pdf",
+            "use": "pdf-subset"
+          }
+        ],
+        "generator": {
+          "name": "golem",
+          "version": "0.1.0-rc4"
+        },
+        "target": "pdf",
+        "version": 1
+      },
+      "path": "build/pdf/fonts.cdx.json"
+    },
+    {
+      "input": {
+        "artifact": null,
+        "figureFonts": [],
+        "fonts": [
+          {
+            "documents": [
+              {
+                "path": "fonts/OFL.txt",
+                "sha256": "9b35b8485f69cd298fccbb3c40a827dc06cf1185553bef827903497d2944a8d7"
+              }
+            ],
+            "face": 0,
+            "path": "fonts/SourceSansPro-Regular.otf",
+            "role": "body",
+            "sha256": "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d",
+            "target": "html",
+            "use": "html-bundle"
+          }
+        ],
+        "generator": {
+          "name": "golem",
+          "version": "0.1.0-rc4"
+        },
+        "target": "html",
+        "version": 1
+      },
+      "path": "build/font-bom/html/fonts.cdx.json"
+    }
+  ],
+  "planId": "d56f211d-3cde-4044-9244-5414778bb5de",
+  "type": "build-complete",
+  "version": 1
+}

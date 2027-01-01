@@ -636,18 +636,18 @@ runApprovedBuild stage format inputs options = do
   let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
       identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
       verify selected fonts = do
-        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
+        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodePlannedFont fonts])
         incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
         let accepted = case incoming of
               Left _ -> False
               Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
         writeIORef acknowledged accepted
         pure accepted
-  r <- atChosen inputs <$> buildWithFontApproval stage verify options
+  (r, boms) <- first (atChosen inputs) <$> buildWithFontApproval stage verify options
   accepted <- readIORef acknowledged
   code <- report format r
   case (accepted, code) of
-    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
+    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r, "fontBoms" J..= map encodeFontBom boms]) >> pure ExitSuccess
     (False, ExitSuccess) -> pure (ExitFailure 1)
     _ -> pure code
   where
@@ -658,21 +658,8 @@ runApprovedBuild stage format inputs options = do
         ident <- fields J..: "planId"
         accepted <- fields J..: "approved"
         pure (kind == ("font-approval" :: T.Text) && version == (1 :: Int) && ident == plan && accepted)
-
--- | A font of a plan (root ADR 0591).
-encodeFont :: PlannedFont -> J.Value
-encodeFont f =
-  J.object
-    [ "target" J..= pfTarget f,
-      "role" J..= pfRole f,
-      "path" J..= pfPath f,
-      "face" J..= pfFace f,
-      "sha256" J..= pfSha256 f,
-      "use" J..= pfUse f,
-      "documents" J..= map encodeDocumentEntry (pfDocuments f)
-    ]
-  where
-    encodeDocumentEntry d = J.object ["path" J..= pdPath d, "sha256" J..= pdSha256 d]
+    -- what the caller needs to have ktav write the list of fonts of an output (root ADR 0895)
+    encodeFontBom bom = J.object ["path" J..= fbPath bom, "input" J..= encodeFontBomInput bom]
 
 -- | The PDF of a sheet for golem/sheetPdf of the language server (root ADR 0830).
 setSheet :: SheetTypesetter
@@ -698,7 +685,7 @@ setSheet recorded = do
           srApproved = Set.fromList (saApprovedFonts ask)
         }
     result ask = \case
-      SheetNeedsFonts fonts -> SheetAnswer False $ J.object ["kind" J..= ("font-approval" :: T.Text), publication ask, "fonts" J..= map encodeFont fonts]
+      SheetNeedsFonts fonts -> SheetAnswer False $ J.object ["kind" J..= ("font-approval" :: T.Text), publication ask, "fonts" J..= map encodePlannedFont fonts]
       SheetBuilt pdf layoutMap (physical, shown) pages placeKnown ->
         SheetAnswer True $
           J.object
