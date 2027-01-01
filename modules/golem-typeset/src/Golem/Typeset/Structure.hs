@@ -16,6 +16,8 @@ import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
@@ -326,13 +328,16 @@ readingLeaves e
 
 {- | The readings of ruby as the PDF gives them to readers aloud (root ADR
 0888): the glyphs in the tree, or the text alone, for a PDF whose readings
-are artifacts.
+are artifacts but for those of the leaves given, which are drawn as leaves
+(root ADR 0891).
 -}
-withRubySpeech :: RubySpeech -> P.StructElem -> P.StructElem
-withRubySpeech speech = go
+withRubySpeech :: RubySpeech -> Set P.LeafId -> P.StructElem -> P.StructElem
+withRubySpeech speech drawn = go
   where
     go e
       | P.seType e == P.SRT = case speech of
-          SpeakRubyBase -> e {P.seKids = []}
+          SpeakRubyBase -> case [k | k@(P.KidLeaf l) <- P.seKids e, Set.member l drawn] of
+            [] -> e {P.seKids = []}
+            kept -> e {P.seKids = kept, P.seActualText = Nothing}
           SpeakRubyBoth -> e {P.seActualText = Nothing}
       | otherwise = e {P.seKids = [case k of P.KidElem el -> P.KidElem (go el); _ -> k | k <- P.seKids e]}

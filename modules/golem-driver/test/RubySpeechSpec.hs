@@ -8,7 +8,7 @@ import Control.Monad (forM, forM_, unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (toUpper)
-import Data.List (isSuffixOf)
+import Data.List (isSuffixOf, mapAccumL)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Set qualified as Set
@@ -224,6 +224,7 @@ rubySpeechTests =
         <> [otherTargetsTest]
         <> concealedTests
         <> partialTests
+        <> keptTests
     )
   where
     sameCharacters a b = assertEqual "characters" (T.unpack (T.concat (map T.singleton (sortText a)))) (sortText b)
@@ -231,7 +232,7 @@ rubySpeechTests =
 
 -- | I4: the text pdftotext reads.
 extractedTextTest :: TestTree
-extractedTextTest = testCase "root ADR 0888 I4: pdftotext reads the same text from \"base\" and \"both\"" $ do
+extractedTextTest = testCase "root ADR 0888 I4, root ADR 0891 I4: pdftotext reads the same text from \"base\" and \"both\"" $ do
   tool <- pdftotextTool
   forM_ tool $ \pdftotext -> withSystemTempDirectory "golem-ruby-text" $ \tmp -> do
     ja <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
@@ -239,7 +240,7 @@ extractedTextTest = testCase "root ADR 0888 I4: pdftotext reads the same text fr
       texts <- forM ["base", "both"] $ \value -> do
         let dir = tmp </> mode </> BC.unpack value
         writeFiles dir [("keep", "")]
-        writeProject dir (manifestOf [pdfTable (speech value)]) (style <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n") (T.intercalate "\n" [source | (_, source, _) <- inputs]) [("fonts/ja.otf", ja)]
+        writeProject dir (manifestOf [pdfTable (speech value)]) (style <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n") (T.intercalate "\n" ([source | (_, source, _) <- inputs] <> [source | (_, source, _, _) <- keptInputs])) [("fonts/ja.otf", ja)]
         pdf <- builtPdf (defaultOptions dir) >>= either (assertFailure . show) pure
         BS.writeFile (dir </> "book.pdf") pdf
         (code, out, err) <- readProcessWithExitCode pdftotext ["-enc", "UTF-8", dir </> "book.pdf", dir </> "book.txt"] ""
@@ -390,15 +391,135 @@ partialTests =
       Map.keys written @?= []
   ]
   where
-    -- the sheet b.gm of a book of two, with its font approved: why it is refused, or its PDF
-    sheet keys = withSystemTempDirectory "golem-ruby-sheet" $ \tmp -> do
-      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
-      let manifest = TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = []}) <> pdfTable keys
-          request = SheetRequest {srRoot = tmp, srFiles = diskFiles tmp, srTexts = Map.empty, srSheet = "b.gm", srOutputDir = tmp </> "sheet", srPageValues = Nothing, srApproved = Set.singleton (T.pack (concatMap (printf "%02x") (BS.unpack (sha256 noto))), 0)}
-      writeProject tmp manifest (horizontalStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n") "前[ruby まえ: 前]後。\n" [("b.gm", TE.encodeUtf8 "# 二章\n\n前[ruby かんじ: 漢字]後[ruby あと: 後]。\n"), ("fonts/ja.otf", noto)]
-      evaluated <- evaluateProject Dev tmp >>= either (\_ -> fail "the project is not read") pure
-      outcome <- buildSheetPdf request evaluated
-      case outcome of
-        Left why -> pure (Left why)
-        Right SheetBuilt {soPdf = path} -> Right . Just <$> BS.readFile path
-        Right (SheetNeedsFonts _) -> pure (Right Nothing)
+    sheet keys = sheetPdf horizontalStyle keys "# 二章\n\n前[ruby かんじ: 漢字]後[ruby あと: 後]。\n"
+
+-- | The sheet b.gm of a book of two, of the style and the text given, with its font approved: why it is refused, or its PDF.
+sheetPdf :: BS.ByteString -> BS.ByteString -> T.Text -> IO (Either [T.Text] (Maybe BS.ByteString))
+sheetPdf style keys text = withSystemTempDirectory "golem-ruby-sheet" $ \tmp -> do
+  noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+  let manifest = TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = []}) <> pdfTable keys
+      request = SheetRequest {srRoot = tmp, srFiles = diskFiles tmp, srTexts = Map.empty, srSheet = "b.gm", srOutputDir = tmp </> "sheet", srPageValues = Nothing, srApproved = Set.singleton (T.pack (concatMap (printf "%02x") (BS.unpack (sha256 noto))), 0)}
+  writeProject tmp manifest (style <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n") "前[ruby まえ: 前]後。\n" [("b.gm", TE.encodeUtf8 text), ("fonts/ja.otf", noto)]
+  evaluated <- evaluateProject Dev tmp >>= either (\_ -> fail "the project is not read") pure
+  outcome <- buildSheetPdf request evaluated
+  case outcome of
+    Left why -> pure (Left why)
+    Right SheetBuilt {soPdf = path} -> Right . Just <$> BS.readFile path
+    Right (SheetNeedsFonts _) -> pure (Right Nothing)
+
+{- | How long the base of each ruby is along the line to PDFKit, in pt (root
+ADR 0891): from the PDF of "both", whose readings are in the RT, and the
+bases of the rubies in the order drawn. The end of a character is its
+origin and the size of its font.
+-}
+baseLengths :: [T.Text] -> BS.ByteString -> IO [Rational]
+baseLengths bases both = concat . snd . mapAccumL page bases <$> pageContents both
+  where
+    page left content =
+      let glyphs = markedGlyphs content
+          starts = [i | (i, g, before) <- zip3 [0 ..] glyphs (Nothing : map Just glyphs), "/RT <<" `BS.isPrefixOf` mdIn g, fmap mdIn before /= Just (mdIn g)]
+          (mine, rest) = splitAt (length starts) left
+       in (rest, zipWith (lengthAt glyphs) starts mine)
+    lengthAt glyphs at base =
+      let from = at - T.length base
+          (first, final, reading) = (glyphs !! from, glyphs !! (at - 1), glyphs !! at)
+          start = case drop (from - 1) glyphs of
+            before : _ | from > 0, abs (axis before - axis first) < 1, end before > along first -> (end before + along first) / 2
+            _ -> along first
+          stop = if along reading < end final then (end final + along reading) / 2 else end final
+       in stop - start
+    along = negate . ptToRational . dY . mdGlyph
+    axis = ptToRational . dX . mdGlyph
+    end g = along g + ptToRational (dSize (mdGlyph g))
+
+-- | The children of an RT whose reading is kept, and those of one that has its text alone.
+keptRT, silentRT :: T.Text -> [T.Text]
+keptRT reading = ["RT", "\"" <> reading <> "\""]
+silentRT reading = ["RT ActualText=\"" <> reading <> "\""]
+
+-- | Checks I1, I2, I4 and I5 of root ADR 0891 for a source of one vertical PDF, and gives the lengths of the bases.
+checkKept :: BS.ByteString -> T.Text -> [(T.Text, T.Text)] -> IO [Rational]
+checkKept style source rubies = do
+  base <- printWith "base" style source
+  both <- printWith "both" style source
+  lengths <- baseLengths (map fst rubies) both
+  length lengths @?= length rubies
+  let kept = [abs l <= 1 / 100 | l <- lengths]
+      drawn = T.filter (/= ' ')
+  map summary (rubyElements base) @?= [Just (b, if k then keptRT (drawn r) else silentRT r) | ((b, r), k) <- zip rubies kept]
+  map summary (rubyElements both) @?= [Just (b, keptRT (drawn r)) | (b, r) <- rubies]
+  glyphs <- glyphsOf base
+  reference <- glyphsOf both
+  map place glyphs @?= map place reference
+  T.filter hiragana (textOf [g | g <- glyphs, "/RT <<" `BS.isPrefixOf` mdIn g]) @?= T.filter hiragana (T.concat [r | ((_, r), True) <- zip rubies kept])
+  pure lengths
+  where
+    place g = (mdColour g, mdGlyph g)
+
+{- | The table of the boundary inputs of root ADR 0891 with one ruby: what it
+is, the source, the ruby, and what the length of its base is.
+-}
+keptInputs :: [(String, T.Text, (T.Text, T.Text), Rational -> Bool)]
+keptInputs =
+  [ ("a ruby at the end of a paragraph, of no length", "飯だ[ruby のこぎり: 鋸]\n", ("鋸", "のこぎり"), none),
+    ("a ruby before a character, of a length over 0", "飯だ[ruby のこぎり: 鋸]は\n", ("鋸", "のこぎり"), (> 1)),
+    ("a ruby of a length under 0", "飯だ[ruby のこぎりび: 鋸]\n", ("鋸", "のこぎりび"), (< (-1))),
+    ("a length of 0.01pt", "飯だ[ruby のこぎり size=4.995pt: 鋸]\n", ("鋸", "のこぎり"), (== 1 / 100)),
+    ("a length over 0.01pt", "飯だ[ruby のこぎり size=4.994pt: 鋸]\n", ("鋸", "のこぎり"), \l -> l > 1 / 100 && l < 13 / 1000),
+    ("a length of a twenty-thousandth of a point under -0.01pt", "飯だ[ruby のこぎり size=5.005pt: 鋸]\n", ("鋸", "のこぎり"), (== (-201) / 20000)),
+    ("a ruby after a closing bracket set close", T.replicate 10 "字" <> "「飯だ！」[ruby まかない: 賄]がドアーから身体の上半分をつき出して、口をあけた。\n", ("賄", "まかない"), none),
+    ("a ruby at the start of a line, of a length over 0", "[ruby のこぎり: 鋸]は\n", ("鋸", "のこぎり"), (> 1)),
+    ("a ruby at the start of the second line", T.replicate 25 "字" <> "「飯だ！」[ruby まかない: 賄]が出た、次。\n", ("賄", "まかない"), (> 1)),
+    ("a ruby with a reading on the other side", "飯だ[ruby のこぎり other=き: 鋸]\n", ("鋸", "のこぎり き"), none)
+  ]
+  where
+    none l = abs l <= 1 / 1000
+
+keptTests :: [TestTree]
+keptTests =
+  [ testCase ("root ADR 0891 I1, I2, I4, I5: " <> what <> ": the reading is in the RT where the base has no length, and an artifact elsewhere") $ do
+      lengths <- checkKept vertical source [ruby]
+      assertBool (show lengths) (all expected lengths)
+  | (what, source, ruby, expected) <- keptInputs
+  ]
+    <> [ testCase "root ADR 0891 I1, I2: each of 675 rubies of readings of one to nine characters has its reading in the RT where its base has no length, and nowhere else" $ do
+           lengths <- checkKept vertical (T.intercalate "\n" [source | (source, _) <- many]) (map snd many)
+           let kept = length (filter ((<= 1 / 100) . abs) lengths)
+           assertBool (show kept) (kept > 0 && kept < length many),
+         testCase "root ADR 0891 I3: the same rubies in horizontal text have an RT of no children with the reading as ActualText, and readings that are artifacts" $ do
+           let sources = [(source, ruby) | (_, source, ruby, _) <- keptInputs] <> many
+           pdf <- printWith "base" horizontalStyle (T.intercalate "\n" (map fst sources))
+           map summary (rubyElements pdf) @?= [Just (base, silentRT reading) | (_, (base, reading)) <- sources]
+           glyphs <- glyphsOf pdf
+           T.filter hiragana (textOf [g | g <- glyphs, "/RT <<" `BS.isPrefixOf` mdIn g]) @?= "",
+         testCase "root ADR 0891 I5: the PDF of \"both\" is the one recorded before root ADR 0891" $ do
+           both <- printWith "both" vertical (T.intercalate "\n" [source | (_, source, _, _) <- keptInputs])
+           recorded <- BS.readFile "test/golden/adr-0891-i5.vertical.pdf"
+           assertBool "the PDFs differ" (withoutIds both == withoutIds recorded),
+         testCase "root ADR 0891 I1, root ADR 0589 I1: a ruby of no length has no RT where a rectangle is over a part of its reading, and keeps its reading where the rectangle is elsewhere" $ do
+           let hidden rect = printWith "base" vertical ("飯だ[ruby のこぎり: 鋸]\n\n@hide page=1 " <> rect <> "\n")
+           apart <- hidden "x=20mm y=150mm width=5mm height=5mm"
+           map summary (rubyElements apart) @?= [Just ("鋸", keptRT "のこぎり")]
+           over <- hidden "x=82mm y=24mm width=1mm height=1mm"
+           let tree = map T.strip (T.lines (pdfStructureText over))
+           assertEqual "the RT" [] (filter ("RT" `T.isPrefixOf`) tree)
+           assertBool "the base stays" ("\"鋸\"" `elem` tree)
+           glyphs <- glyphsOf over
+           let readings = filter (T.any hiragana . textOf . pure) glyphs
+           assertBool "a part of the reading is drawn" (T.length (textOf readings) > 1)
+           T.filter (/= 'だ') (textOf (filter (not . artifact) readings)) @?= "",
+         testCase "root ADR 0891 I1, I2, root ADR 0830: a sheet set alone keeps the reading of a ruby of no length, and not that of a ruby before a character" $ do
+           let text = "# 二章\n\n飯だ[ruby のこぎり: 鋸]\n\n飯だ[ruby のこぎり: 鋸]は\n"
+           base <- sheetPdf vertical (speech "base") text >>= either (assertFailure . show) (maybe (assertFailure "no PDF") pure)
+           map summary (rubyElements base) @?= [Just ("鋸", keptRT "のこぎり"), Just ("鋸", silentRT "のこぎり")]
+       ]
+  where
+    vertical = snd (modes !! 1)
+    many =
+      [ (preceding <> "[ruby " <> reading <> ": " <> base <> "]" <> following <> "\n", (base, reading))
+      | base <- ["志", "身体", "蟹工船"],
+        n <- [1 .. 9],
+        let reading = T.take n "あいうえおかきくけこ",
+        preceding <- ["「だ！」", "だ", "漢", "、", ""],
+        following <- ["が続く。", "", "。", "」と、", "漢字。"]
+      ]

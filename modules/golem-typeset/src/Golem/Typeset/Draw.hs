@@ -129,6 +129,7 @@ import Golem.Typeset.PageSummary
 import Golem.Typeset.PdfColor (repaintPlates)
 import Golem.Typeset.PlainRun (DrawnUse (..), PlainBox, PlainLine (..), glyphUses, phoneticCharacter, plainBox, plainReplacements, plainRows)
 import Golem.Typeset.Positioned qualified as Positioned
+import Golem.Typeset.RubyExtent (dropsRubyBase)
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathExtent, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, readingLeaves, structureTree, withRubySpeech)
 import Golem.Typeset.Svg (paintSwatch)
@@ -1005,9 +1006,32 @@ data DrawEnv = DrawEnv
     and every glyph run with the box of its ink, so that the ground under
     a box is known
     -} deFlatten :: !Bool,
-    -- | whether the glyphs of the readings of ruby are drawn as leaves of the structure tree (root ADR 0888)
-    deReadingLeaves :: !Bool
+    deReadings :: !ReadingsAs
   }
+
+-- | How the glyphs of the readings of ruby are drawn (root ADR 0888).
+data ReadingsAs
+  = -- | as leaves of the structure tree
+    ReadingsSpoken
+  | -- | as artifacts, but as leaves where PDFKit drops the base (root ADR 0891)
+    ReadingsSilent
+  | {- | as leaves, those to keep where PDFKit drops the base under their
+    'keptReading': for pages that lose some of them before the others
+    become artifacts
+    -}
+    ReadingsTracked
+
+{- | The leaf that a reading to keep has until the pages have lost what they
+do not show: no leaf of the tree has a number under 0 in its path.
+-}
+keptReading :: P.LeafId -> P.LeafId
+keptReading (P.LeafId path) = P.LeafId (path <> [-1])
+
+-- | The reading of a 'keptReading'.
+readingKept :: P.LeafId -> Maybe P.LeafId
+readingKept (P.LeafId path) = case reverse path of
+  -1 : rest -> Just (P.LeafId (reverse rest))
+  _ -> Nothing
 
 {- | What the drawing of a document gives: the glyphs used in each font and
 their text, the roles of each font, the errors that stop the PDF, the lines
@@ -1110,7 +1134,9 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
             deTikz = plTikz layout,
             dePlain = compactGlyphs,
             deFlatten = flatten,
-            deReadingLeaves = speech == SpeakRubyBoth || tracksReadings
+            deReadings = case speech of
+              SpeakRubyBoth -> ReadingsSpoken
+              SpeakRubyBase -> if tracksReadings then ReadingsTracked else ReadingsSilent
           }
       flatten = not screen && tgPdfColorGlyphs (manifestTargets (projectManifest (piProject inp))) == ColorGlyphsFlatten
       -- what of ruby the PDF gives to readers aloud (root ADR 0888)
@@ -1123,12 +1149,14 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       readings
         | tracksReadings = Set.fromList (readingLeaves (fst (structureTree (plFlowEnv layout) (plUnits layout) (const []) (const []) (const "") (const []))))
         | otherwise = Set.empty
-      drawnReadings = Set.difference (Set.fromList [leaf | tracksReadings, page <- concealed, leaf <- P.contentLeaves (pdContent page), Set.member leaf readings]) affectedLeaves
+      drawnReadings = Set.difference (Set.fromList [leaf | tracksReadings, page <- concealed, drawnLeaf <- P.contentLeaves (pdContent page), let leaf = fromMaybe drawnLeaf (readingKept drawnLeaf), Set.member leaf readings]) affectedLeaves
       silenced
         | tracksReadings = [pd {pdContent = map silence (pdContent pd)} | pd <- concealed]
         | otherwise = concealed
       silence = \case
-        P.Tagged leaf marks | Set.member leaf readings -> P.Artifact P.Layout marks
+        P.Tagged leaf marks
+          | Just reading <- readingKept leaf -> if Set.member reading affectedLeaves then P.Artifact P.Layout marks else P.Tagged reading marks
+          | Set.member leaf readings -> P.Artifact P.Layout marks
         P.Moved move contents -> P.Moved move (map silence contents)
         content -> content
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
@@ -1136,7 +1164,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       beforeHide = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       (hideErrors, concealed, affectedLeaves) = case concealPages (pw, ph) resourceIdentity hideSites beforeHide of
         Left d -> ([d], [], Set.empty)
-        Right (pages, leaves) -> ([], ofShown pages, leaves)
+        Right (pages, leaves) -> ([], ofShown pages, Set.map (\leaf -> fromMaybe leaf (readingKept leaf)) leaves)
       -- of a sheet laid out alone, only the pages with something of it are drawn (root ADR 0830)
       alone = isJust (piScope inp)
       shownNumbers = if alone then shownPages inp layout else [1 ..]
@@ -1279,8 +1307,12 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       safeAnnotation aid = Set.notMember aid affectedAnnotations
       linkContents = Map.filterWithKey (\aid _ -> safeAnnotation aid) originalLinkContents
       structure
-        | null hideSites && not alone = withRubySpeech speech originalStructure
-        | otherwise = withRubySpeech speech (concealStructure survivingLeaves survivingAnnots originalStructure)
+        | null hideSites && not alone = withRubySpeech speech spokenReadings originalStructure
+        | otherwise = withRubySpeech speech spokenReadings (concealStructure survivingLeaves survivingAnnots originalStructure)
+      -- the readings drawn as leaves (root ADR 0891)
+      spokenReadings =
+        let owners = Set.fromList (readingLeaves originalStructure)
+         in Set.fromList [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page), Set.member leaf owners]
       survivingLeaves = Set.union drawnReadings . Set.fromList $ [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page)]
       survivingAnnots = Set.fromList [aid | page <- pdfPages, ann <- P.pageAnnots page, Just aid <- [P.annotLink ann]]
       dests = destinations origin vertical' drawn layout
@@ -2717,8 +2749,9 @@ noteSpan env nid = case [lid | (lid, sl) <- Map.toList (plLines layout), (nid', 
 
 {- | A line from its start point: its tagged content and artifacts
 (docs/adr ADR 0183). The boxes of one leaf next to each other are one
-piece of tagged content; the reading of a ruby is the leaf after its base;
-the mark of kenten and the backgrounds of inline code are artifacts.
+piece of tagged content; the reading of a ruby is the leaf after its base,
+or an artifact ('ReadingsAs'); the mark of kenten and the backgrounds of
+inline code are artifacts.
 -}
 drawLineAt :: DrawEnv -> (Sp, Sp) -> SetLine -> ([P.Content], [DrawnUse])
 drawLineAt env (x0, y0) sl =
@@ -2822,7 +2855,14 @@ drawLineAt env (x0, y0) sl =
                                   centre = beside (origin along) distance,
                               Just shape <- [kentenShapeFromName shapeName]
                             ]
-                          readingLeaf = if deReadingLeaves env then leafOf (rubyTextLeaf (bcLeaf c)) else Nothing
+                          -- the marks of the items before it, the last first
+                          marksBefore = [concatMap snd (fst (snd (listedRun item))) | item <- reverse (take i (zip [0 ..] placed))]
+                          dropped = vertical && dropsRubyBase marksBefore (concatMap fst placed1) (concatMap fst placed2)
+                          readingLeaf =
+                            leafOf (rubyTextLeaf (bcLeaf c)) >>= \owner -> case deReadings env of
+                              ReadingsSpoken -> Just owner
+                              ReadingsSilent -> if dropped then Just owner else Nothing
+                              ReadingsTracked -> Just (if dropped then keptReading owner else owner)
                           bases = zipWith (\lk marks -> (leafOf (rubyBaseLeaf (bcLeaf c) lk), marks)) baseLooks placed1
                        in ([(owner, fst marks) | (owner, marks) <- bases] <> [(readingLeaf, concatMap fst placed2), (Nothing, concatMap fst marked)], concatMap (snd . snd) bases <> concatMap snd placed2 <> concatMap snd marked)
                 KindKenten ->
