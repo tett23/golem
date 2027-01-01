@@ -4,7 +4,21 @@ a process in a temporary directory (golem-cli ADR 0001, ADR 0003, ADR
 network: golem new runs with --no-fonts, and the plugin commands use URLs
 that are rejected or artifacts that are already in the cache.
 -}
-module CommandsSpec (commandsTests) where
+module CommandsSpec
+  ( commandsTests,
+    -- the book checked by a fake ktav, for FontBomSpec
+    ApprovalReply (..),
+    approvedExchange,
+    checkedFixture,
+    filesUnder,
+    fontHash,
+    fontPath,
+    golemAt,
+    treeOf,
+    writeUtf8,
+    appendUtf8,
+  )
+where
 
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
@@ -154,7 +168,8 @@ ktavFontTests =
           assertEqual errs ExitSuccess code
           calls <- lines <$> readFile (project </> "calls")
           root <- canonicalizePath project
-          let args = words <$> calls
+          -- what ktav is asked about each font, and not the lists of fonts that it writes (root ADR 0895)
+          let args = filter ("bom" `notElem`) (words <$> calls)
           sort (nub (concatMap (argumentValue "--format") args)) @?= ["epub", "html", "pdf"]
           forM_ args $ \call -> do
             let use = if argumentValue "--format" call == ["pdf"] then "embedded" else "bundled"
@@ -279,6 +294,21 @@ fakeKtav =
   unlines
     [ "#!/bin/sh",
       "printf '%s\\n' \"$*\" >> calls",
+      "mode=$(cat mode)",
+      -- license bom keeps what it reads and what it writes in boms/ (root ADR 0895)
+      "case \" $* \" in",
+      "  *' license bom '*)",
+      "    mkdir -p boms; n=$(ls boms | grep -c in); cat > boms/$n.in",
+      "    case $mode in",
+      "      bom-refused) echo '{\"error\":{\"code\":\"font_not_approved\"}}' >&2; exit 1;;",
+      "      bom-killed) printf '{\"bomFormat\":'; kill -9 $$;;",
+      "      bom-unknown) echo \"error: unrecognized subcommand 'bom'\" >&2; exit 2;;",
+      "      bom-empty) exit 0;;",
+      "    esac",
+      "    printf '{ \"bomFormat\" : \"CycloneDX\", \"of\":\"%s\" }\\r\\n\\n' \"$(cksum < boms/$n.in)\" > boms/$n.out",
+      "    cat boms/$n.out; exit 0;;",
+      "  *' --version '*) if [ \"$mode\" = bom-unknown ]; then echo 'ktav 1.0.0-rc9'; else echo 'ktav 1.0.0'; fi; exit 0;;",
+      "esac",
       "format= use= digest= face= path=",
       "while [ \"$#\" -gt 0 ]; do",
       "  case \"$1\" in",
@@ -291,7 +321,6 @@ fakeKtav =
       "  shift",
       "done",
       "selection=enabled reason=none docs='[]'",
-      "mode=$(cat mode)",
       "case $mode in",
       "  invalid) echo invalid; exit 0;;",
       "  process-failed) exit 1;;",
@@ -328,7 +357,11 @@ and the fonts of the plan when one came, stderr and the files of the stage.
 The build waits for the reply after its plan, so the stage is read then too.
 -}
 approvedBuild :: FilePath -> ApprovalReply -> [String] -> IO (ExitCode, Maybe ([String], [PlanItem]), String, [(FilePath, BS.ByteString)])
-approvedBuild project reply args =
+approvedBuild project reply args = (\(code, plan, _, errs, staged) -> (code, plan, errs, staged)) <$> approvedExchange project reply args
+
+-- | 'approvedBuild' with what the build writes after the reply, before stderr.
+approvedExchange :: FilePath -> ApprovalReply -> [String] -> IO (ExitCode, Maybe ([String], [PlanItem]), BS.ByteString, String, [(FilePath, BS.ByteString)])
+approvedExchange project reply args =
   withSystemTempDirectory "golem-stage" $ \stage -> do
     let command = (proc "golem" (["build", "--font-approval", "--staging-dir", stage, "--format", "json"] <> args)) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
     withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
@@ -347,11 +380,11 @@ approvedBuild project reply args =
                 _ -> BL.hPutStr stdin (J.encode (J.object ["type" J..= ("font-approval" :: T.Text), "version" J..= (1 :: Int), "planId" J..= if reply == WrongPlan then "different" else ident, "approved" J..= (reply /= Reject)]) <> "\n")
               pure (Just (targets, fonts))
         hClose stdin
-        _ <- BS.hGetContents stdout
+        rest <- BS.hGetContents stdout
         errors <- T.unpack . TE.decodeUtf8 <$> BS.hGetContents stderr
         exit <- waitForProcess process
         staged <- treeOf stage
-        pure (exit, plan, errors, staged)
+        pure (exit, plan, rest, errors, staged)
       _ -> assertFailure "approval transport pipes were not created"
   where
     parsePlan = J.withObject "font-plan" $ \o -> do
@@ -368,6 +401,10 @@ writeBitmapEmoji project = do
   style <- readUtf8 (project </> "style.toml")
   writeUtf8 (project </> "style.toml") (concatMap (\l -> l <> "\n" <> (if "latin-license" `isPrefixOf` l then "unicode-fonts = [{ match = [\"emoji\"], font = \"fonts/colour.ttf\" }]\n" else "")) (lines style))
   writeUtf8 (project </> "chapters/01.gm") "Smile \x1F600 now.\n"
+
+-- | The files but the lists of fonts, which an unchecked build does not write (root ADR 0895).
+withoutBoms :: [(FilePath, BS.ByteString)] -> [(FilePath, BS.ByteString)]
+withoutBoms = filter (not . isSuffixOf "fonts.cdx.json" . fst)
 
 -- | Every file under a directory with its bytes; none when the directory is missing.
 treeOf :: FilePath -> IO [(FilePath, BS.ByteString)]
@@ -425,7 +462,7 @@ ktavPublicationTests =
           (code, _, errs) <- golemAt project (checked ktav)
           assertEqual errs ExitSuccess code
           BS.readFile (project </> lockFile) >>= (@?= lock)
-          treeOf (project </> "build") >>= (@?= tree),
+          treeOf (project </> "build") >>= (@?= tree) . withoutBoms,
       posixCase "root_adr0778_i2_i3_unused_font: a refusal of the font that the file replaces does not stop the build" $
         checkedFixture False $ \project ktav -> do
           writePublication project
@@ -451,7 +488,7 @@ ktavPublicationTests =
         checkedFixture False $ \project ktav -> do
           (code, out, errs) <- golemAt project (["build", "--check-font-licenses", "--ktav", ktav] <> targets)
           assertEqual errs ExitSuccess code
-          tree <- treeOf (project </> "build")
+          tree <- withoutBoms <$> treeOf (project </> "build")
           -- a call for each of the PDF, the HTML and the EPUB, and again before publication, as each has a permission of its own
           ktavFaces project >>= (@?= replicate 6 (fontPath, "0", fontHash))
           golemAt project ("build" : targets) >>= (@?= (code, out, errs))
@@ -498,7 +535,7 @@ ktavPublicationTests =
     assertBuildsAsUnchecked project ktav = do
       (code, _, errs) <- golemAt project (checked ktav)
       assertEqual errs ExitSuccess code
-      tree <- treeOf (project </> "build")
+      tree <- withoutBoms <$> treeOf (project </> "build")
       lock <- lockOf project
       assertBool "the lock is written" (isJust lock)
       faces <- ktavFaces project
@@ -591,7 +628,7 @@ namedPlanTests =
           -- and again before publication, as each has a permission of its own
           faces @?= concat (replicate 2 (map itemKey items))
           built <- treeOf (project </> "build")
-          assertUnchecked project chosen [("build/" <> path, bytes) | (path, bytes) <- built],
+          assertUnchecked project chosen [("build/" <> path, bytes) | (path, bytes) <- withoutBoms built],
       posixCase "root_adr0775_i5_one_refused: a refusal of the face of the named PDF alone keeps build/ as it was" $
         namedFixture $ \project ktav -> do
           writePrevious project
@@ -620,7 +657,7 @@ namedPlanTests =
             built <- treeOf (project </> "build")
             let outside = filter (not . isPrefixOf folder . fst)
             outside built @?= outside before
-            assertUnchecked project [chosen] [("build/" <> path, bytes) | (path, bytes) <- built, folder `isPrefixOf` path],
+            assertUnchecked project [chosen] [("build/" <> path, bytes) | (path, bytes) <- withoutBoms built, folder `isPrefixOf` path],
       testCase "root_adr0775_i7_unnamed: the plan and the files of a build without named PDFs" $
         namedFixture $ \project _ -> do
           (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs ["pdf", "html", "epub"])

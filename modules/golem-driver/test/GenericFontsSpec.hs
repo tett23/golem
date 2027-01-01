@@ -347,7 +347,7 @@ approvalTests =
       withProjectOf (manifestOf "[targets.pdf]\n") style [("fonts/body.otf", noto), ("fonts/emoji.ttf", emoji)] $ \tmp -> do
         BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 "本文\x1F600\n")
         withSystemTempDirectory "golem-font-stage" $ \stage -> do
-          r <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+          (r, _) <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
           map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08132"],
     testCase "root ADR 0596 I5: a build with approved fonts stops at a colour glyph drawn as an image (G08132), not at one in vectors" $ do
       noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
@@ -357,7 +357,7 @@ approvalTests =
         withProjectOf (manifestOf "[targets.pdf]\n") style [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)] $ \tmp -> do
           BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 ("本文" <> glyph <> "\n"))
           withSystemTempDirectory "golem-font-stage" $ \stage -> do
-            r <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+            (r, _) <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
             map diagCode (filter isError (brDiagnostics r)) @?= expected,
     testCase "root ADR 0591 I1: generic outputs send an empty plan" $
       withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp ->
@@ -366,7 +366,7 @@ approvalTests =
                 targets @?= [TargetHtml, TargetEpub]
                 fonts @?= []
                 pure True
-          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          (r, _) <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
           filter isError (brDiagnostics r) @?= []
           assertNoFonts stage,
     testCase "root ADR 0591 I1, I3: whole-file Web bundling names every collection face"
@@ -382,7 +382,7 @@ approvalTests =
                 identities @?= [(target, "fonts/collection.ttc", face) | target <- ["epub", "html"], face <- [0, 1]]
                 length (nub (map pfSha256 fonts)) @?= 1
                 pure True
-          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          (r, _) <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
           filter isError (brDiagnostics r) @?= []
           BS.readFile (stage </> "build/html/fonts/collection.ttc") >>= (@?= collectionHeader),
     testCase "root ADR 0591 I1, I3: the PDF plan distinguishes a subset from a whole program" $
@@ -403,7 +403,7 @@ approvalTests =
                   nub [(pfTarget f, pfPath f, pfFace f, pfUse f) | f <- fonts] @?= [("pdf", "fonts/b.otf", 0, expected)]
                   pure True
                 opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = provider}
-            r <- buildWithFontApproval stage verify opts
+            (r, _) <- buildWithFontApproval stage verify opts
             filter isError (brDiagnostics r) @?= [],
     testCase "root ADR 0591 I3, I4, root ADR 0600 I2: a font or license changed after approval is not published, with G08126 only" $
       forM_ ["fonts/b.otf", "fonts/OFL.txt"] $ \path ->
@@ -420,7 +420,7 @@ approvalTests =
                     writeIORef accepted False
                   pure before
                 approve _ _ = writeIORef accepted True >> pure True
-            r <- buildWithFontApproval stage approve opts {optFiles = disk {filesRead = readThenReplace}}
+            (r, _) <- buildWithFontApproval stage approve opts {optFiles = disk {filesRead = readThenReplace}}
             map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08126"]
             filter ((== DiagnosticCode "G08128") . diagCode) (brDiagnostics r) @?= []
             brWritten r @?= []
@@ -440,7 +440,7 @@ embeddingTests =
                 sort (nub [(pfTarget f, pfPath f, pfUse f) | f <- fonts])
                   @?= [("epub", "fonts/ebook.otf", "epub-bundle"), ("html", "fonts/web.otf", "html-bundle"), ("pdf", "fonts/print.ttf", "pdf-subset")]
                 pure True
-          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
+          (r, _) <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
           filter isError (brDiagnostics r) @?= [],
     testCase "root ADR 0587 I1, I3, A1: PDF retains its face and each Web target embeds the permitted face" $
       withEmbeddingProject rules $ \tmp -> do

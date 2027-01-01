@@ -264,7 +264,7 @@ keptPdfTests =
           let run reply name = do
                 createDirectory (stage </> name)
                 buildWithFontApprovalAndPublish (stage </> name) (\_ _ -> pure reply) (publish (stage </> name)) (options dir Prod)
-              publish from r = pure . Right . forM_ (brWritten r) $ \path -> do
+              publish from _ r = pure . Right . ([],) . forM_ (brWritten r) $ \path -> do
                 createDirectoryIfMissing True (takeDirectory (dir </> path))
                 BS.readFile (from </> path) >>= BS.writeFile (dir </> path)
           r <- run True "a"
@@ -298,7 +298,7 @@ keptPdfTests =
             ],
           (how, run) <-
             [ ("a build", const build),
-              ("a build whose fonts are approved", \stage -> buildWithFontApproval stage (\_ _ -> pure True))
+              ("a build whose fonts are approved", \stage -> fmap fst . buildWithFontApproval stage (\_ _ -> pure True))
             ]
         ],
       testCase "root ADR 0800 I5: a file read from outside the project is named as not compared" $

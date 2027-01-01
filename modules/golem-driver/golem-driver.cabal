@@ -61,6 +61,7 @@ library
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
   other-modules:    Golem.Driver.FontApproval
+                    Golem.Driver.FontBom
                     Golem.Driver.FontEmbedding
                     Golem.Driver.PageMap.Alignment
   build-depends:

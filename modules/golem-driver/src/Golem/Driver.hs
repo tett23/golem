@@ -21,6 +21,10 @@ module Golem.Driver
     buildWithFontApprovalAndPublish,
     PlannedFont (..),
     PlannedDocument (..),
+    FontBom (..),
+    encodeFontBomInput,
+    encodePlannedFont,
+    htmlFontBomDir,
     targetName,
     targetOutputDir,
     outputParents,
@@ -100,7 +104,7 @@ import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
 import Data.Foldable (toList)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
+import Data.List (find, groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -133,10 +137,11 @@ import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Driver.FontApproval
+import Golem.Driver.FontBom
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
 import Golem.Driver.Html
-import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), keepPdf, keptFacts, keptMessage, readShownKept)
+import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), bookPdfOf, keepPdf, keptFacts, keptMessage, readShownKept)
 import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.PageValues (pageValuesJson)
@@ -205,7 +210,7 @@ import Golem.Typeset.TextArt (textArtWebBook)
 import Golem.Typeset.Tikz (tikzWebBook)
 import Golem.Typeset.Timings
 import Numeric (showHex)
-import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
+import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectory, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, dropExtension, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.FilePath qualified as FilePath
 import System.FilePath.Windows qualified as Windows
@@ -726,6 +731,7 @@ buildLocked opts = do
           unless publishFailed $ do
             _ <- try (cleanDir dir) :: IO (Either IOException ())
             pure ()
+        TargetHtml -> cleanDir dir >> cleanHtmlFontBom opts
         _ -> cleanDir dir
   -- a PDF of --force-print is there only when every error left is passed (root ADR 0798)
   (,selectedTargets)
@@ -819,19 +825,30 @@ data FontApproval = FontApproval
   { approvalStage :: !FilePath,
     approvalReply :: [Target] -> [PlannedFont] -> IO Bool,
     changedInputs :: IO [FilePath],
-    prepareApprovalStage :: IO ()
+    prepareApprovalStage :: IO (),
+    -- | the outputs of an approved plan that get a list of their fonts (root ADR 0895)
+    listedOutputs :: [ListedOutput] -> IO ()
   }
 
-{- | Stage an explicitly approved build without using or cleaning the project's
-ordinary output directories (root ADR 0591).
--}
-buildWithFontApproval :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> BuildOptions -> IO BuildResult
-buildWithFontApproval stage reply = buildWithFontApprovalAndPublish stage reply (const (pure (Right (pure ()))))
+-- | An output with a list of its fonts: the fonts of the plan and those inside its PDF figures.
+data ListedOutput = ListedOutput !Target ![PlannedFont] ![FigureFonts]
 
-{- | Prepare publication while output is staged. The driver checks frozen inputs
+{- | Stage an explicitly approved build without using or cleaning the project's
+ordinary output directories (root ADR 0591). The lists of fonts are for the
+caller to have ktav write (root ADR 0895).
+-}
+buildWithFontApproval :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> BuildOptions -> IO (BuildResult, [FontBom])
+buildWithFontApproval stage reply opts = do
+  listed <- newIORef []
+  result <- buildWithFontApprovalAndPublish stage reply (\boms _ -> Right ([], pure ()) <$ writeIORef listed boms) opts
+  (result,) <$> readIORef listed
+
+{- | Prepare publication while output is staged, with the lists of fonts of
+the outputs (root ADR 0895): the files that it adds to those of the build,
+and the action that publishes them all. The driver checks frozen inputs
 after preparation, then calls the prepared publication action.
 -}
-buildWithFontApprovalAndPublish :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
+buildWithFontApprovalAndPublish :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> ([FontBom] -> BuildResult -> IO (Either Text ([FilePath], IO ()))) -> BuildOptions -> IO BuildResult
 buildWithFontApprovalAndPublish stage reply preparePublish opts = do
   readFiles <- newIORef (pure [])
   conflict <- maybe (pure Nothing) (editionConflict (optRoot opts)) (optEdition opts)
@@ -843,7 +860,7 @@ buildWithFontApprovalAndPublish stage reply preparePublish opts = do
       settleKeptPdfs opts (join (readIORef readFiles)) Nothing result
 
 -- | 'buildWithFontApprovalAndPublish' that leaves how to get the files it read in the reference.
-approvedBuild :: IORef (IO [(FilePath, BS.ByteString)]) -> FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
+approvedBuild :: IORef (IO [(FilePath, BS.ByteString)]) -> FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> ([FontBom] -> BuildResult -> IO (Either Text ([FilePath], IO ()))) -> BuildOptions -> IO BuildResult
 approvedBuild readFiles stage reply preparePublish opts = do
   let at = mkSpan (FileId 0) 0 0
       failed why = BuildResult [fontApprovalError at why] Map.empty []
@@ -862,6 +879,7 @@ approvedBuild readFiles stage reply preparePublish opts = do
       (files, stale, contents) <- frozenFiles (optFiles opts)
       writeIORef readFiles contents
       owned <- newIORef False
+      listed <- newIORef []
       let outputDirectory = canonical </> "build"
           prepare = do
             entries <- listDirectory canonical
@@ -873,7 +891,7 @@ approvedBuild readFiles stage reply preparePublish opts = do
           discard = do
             created <- readIORef owned
             when created (cleanDir outputDirectory)
-          approval = FontApproval canonical reply stale prepare
+          approval = FontApproval canonical reply stale prepare (writeIORef listed)
           run = do
             result <- case optGalley opts of
               Just req -> buildGalleyWithApproval (Just approval) req opts {optFiles = files}
@@ -887,15 +905,29 @@ approvedBuild readFiles stage reply preparePublish opts = do
                   pure result {brDiagnostics = nub (brDiagnostics result <> ds), brWritten = []}
             if hasErrors (brDiagnostics result)
               then stop []
-              else
-                preparePublish staged >>= \case
+              else do
+                boms <- mapM (fontBomOf canonical (edName <$> optEdition opts) (brWritten staged)) =<< readIORef listed
+                preparePublish boms staged >>= \case
                   Left why -> stop [fontApprovalError at why]
-                  Right publish -> do
+                  Right (added, publish) -> do
                     ds <- changeDiagnostics at <$> stale
-                    if null ds then publish >> pure staged else stop ds
+                    if null ds then publish >> pure staged {brWritten = brWritten staged <> added} else stop ds
       run `Exception.catch` \(e :: IOException) -> do
         discard
         pure (failed ("作業先に出力できません: " <> T.pack (show e)))
+
+{- | The list of fonts of an output in the stage (root ADR 0895), with the
+SHA-256 of its PDF or its EPUB among the files written there.
+-}
+fontBomOf :: FilePath -> Maybe EditionName -> [FilePath] -> ListedOutput -> IO FontBom
+fontBomOf stage edition written (ListedOutput target fonts figures) = do
+  let dir = targetOutputDir edition target
+      names = [takeFileName path | path <- written, FilePath.normalise (takeDirectory path) == FilePath.normalise dir]
+      place = if target == TargetHtml then htmlFontBomDir edition else dir
+  artifact <- forM (if target == TargetHtml then Nothing else Just (if target == TargetEpub then find ((== ".epub") . takeExtension) names else bookPdfOf names)) $ \case
+    Just name -> (T.pack name,) . digest <$> BS.readFile (stage </> dir </> name)
+    Nothing -> ioError (userError ("フォントの一覧に書く成果物がありません: " <> dir))
+  pure (FontBom (targetName target) (map (\c -> if c == '\\' then '/' else c) (place </> "fonts.cdx.json")) artifact fonts figures)
 
 fontApprovalError :: SrcSpan -> Text -> Diagnostic
 fontApprovalError = diagnostic "G08126" Error
@@ -941,6 +973,26 @@ targetOutputDir edition target =
     TargetPdf -> "pdf"
     TargetPdfScreen -> "pdf-screen"
     TargetNamedPdf name -> "pdf-outputs" </> T.unpack (pdfOutputNameText name)
+
+{- | The folder of the list of the fonts of the HTML (root ADR 0895): not that
+of the HTML, which is served as it is.
+-}
+htmlFontBomDir :: Maybe EditionName -> FilePath
+htmlFontBomDir edition = buildDirOf edition <> "/font-bom/html"
+
+{- | Remove the list of the fonts of an earlier HTML, so that it does not stay
+next to an HTML whose fonts nothing checked (root ADR 0895). The list of a
+PDF or of an EPUB goes with the folder of the output.
+-}
+cleanHtmlFontBom :: BuildOptions -> IO ()
+cleanHtmlFontBom opts = do
+  let dir = optRoot opts </> htmlFontBomDir (editionNameOf opts)
+      parent = takeDirectory dir
+  cleanDir dir
+  there <- doesDirectoryExist parent
+  when there $ do
+    others <- listDirectory parent
+    when (null others) (removeDirectory parent)
 
 editionNameOf :: BuildOptions -> Maybe EditionName
 editionNameOf = fmap edName . optEdition
@@ -2078,10 +2130,10 @@ writeTargets approval inMemory opts e diagFid book missing styleFor settings tar
 
 {- | The output folders, relative to the root, that are symbolic links (to
 anywhere, or nowhere) or files that are not folders: @build@ and the folder
-of each target.
+of each target, and of the list of the fonts of the HTML.
 -}
 unsafeOutputDirs :: BuildOptions -> FilePath -> [Target] -> IO [(FilePath, Text, Text)]
-unsafeOutputDirs opts root = unsafeFolders root . map (outputDirOf opts)
+unsafeOutputDirs opts root targets = unsafeFolders root (map (outputDirOf opts) targets <> [htmlFontBomDir (editionNameOf opts) | TargetHtml `elem` targets])
 
 {- | The folders on the way to an output folder, from @build@, whichever
 separators its path has: on Windows the name of a named PDF follows a
@@ -2187,7 +2239,9 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
                 pure (written, ds <> writeDiags, pdf)
               else cleanDir (root </> outputDirOf opts t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
-        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (listRemaining TargetHtml (web TargetHtml (writeHtmlTarget root opts)))
+        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] $ do
+          when (isNothing approval) (cleanHtmlFontBom opts)
+          listRemaining TargetHtml (web TargetHtml (writeHtmlTarget root opts))
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
         TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root opts e bib ft webBase)
         TargetMarkdown
@@ -2211,18 +2265,26 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
           let withheld = map withheldNamedPdf prepared
               namedFonts = [(TargetNamedPdf (npName p), f) | p <- prepared, Right (_, fonts) <- [npOutput p], f <- fonts]
               selected = targets <> map (TargetNamedPdf . fst) named
-              confirm pdfFonts
+              at = mkSpan diagFid 0 0
+              -- the PDFs, and the HTML and the EPUB that bundle fonts (root ADR 0895)
+              listed = [t | t <- selected, isPdfTarget t || isJust (targetEmbedding declared t)]
+              namedViews = [(TargetNamedPdf (npName p), view) | p <- prepared, Right ((_, _, view, _), _) <- [npOutput p]]
+              confirm views pdfFonts
                 -- a named PDF that cannot be made stops them all, and reports why itself
                 | any namedPdfStopped prepared = pure (Left [])
-                | otherwise = confirmFontPlan handshake (optFiles opts) styleFor declared sites (mkSpan diagFid 0 0) selected (map unnamedFontUse pdfFonts <> namedFonts)
+                | otherwise = do
+                    figures <- forM (views <> namedViews) $ \(t, view) -> figureFontsOf (optFiles opts) (bookImages book) (targetName t) view
+                    case sequence figures of
+                      Left why -> pure (Left [fontApprovalError at why])
+                      Right found -> confirmFontPlan handshake (optFiles opts) styleFor declared sites at selected listed (concat found) (map unnamedFontUse pdfFonts <> namedFonts)
               other =
                 (,)
                   <$> mapM (write Nothing) (filter (not . isPdfTarget) targets)
                   <*> mapM (publishNamedPdf root inMemory) prepared
           case filter isPdfTarget targets of
-            [] -> confirm [] >>= either (\ds -> pure ([([], ds, Nothing)], withheld)) (const other)
+            [] -> confirm [] [] >>= either (\ds -> pure ([([], ds, Nothing)], withheld)) (const other)
             pdf : pdfs -> do
-              r@(written, ds, _) <- write (Just confirm) (if TargetPdf `elem` pdfs then TargetPdf else pdf)
+              r@(written, ds, _) <- write (Just (\view -> confirm [(t, view) | t <- targets, isPdfTarget t])) (if TargetPdf `elem` pdfs then TargetPdf else pdf)
               if null written || hasErrors ds then pure ([r], withheld) else first (r :) <$> other
   let rawDiags = concat [d | (_, d, _) <- results]
       otherDiags = if null webTargets then rawDiags else nub rawDiags
@@ -2232,10 +2294,12 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
 
 {- | Sends the one plan of a build with font approval and waits for the reply
 (root ADR 0591): Right when the outputs may be written, in the stage made
-ready for them, and otherwise the diagnostics of the refusal.
+ready for them, and otherwise the diagnostics of the refusal. The targets
+after those of the plan get a list of their fonts, with the fonts inside
+their PDF figures (root ADR 0895).
 -}
-confirmFontPlan :: FontApproval -> Files -> (Target -> Style) -> Targets -> [(Target, (HtmlConfig, XhtmlSite))] -> SrcSpan -> [Target] -> [(Target, PdfFontUse)] -> IO (Either [Diagnostic] ())
-confirmFontPlan handshake files styleFor declared sites at targets pdfFonts
+confirmFontPlan :: FontApproval -> Files -> (Target -> Style) -> Targets -> [(Target, (HtmlConfig, XhtmlSite))] -> SrcSpan -> [Target] -> [Target] -> [FigureFonts] -> [(Target, PdfFontUse)] -> IO (Either [Diagnostic] ())
+confirmFontPlan handshake files styleFor declared sites at targets listed figures pdfFonts
   -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
   | (target, f) : _ <- filter (pfuColourImages . snd) pdfFonts =
       let refusal = diagnostic "G08132" Error at (colourImageRefusal f)
@@ -2249,6 +2313,7 @@ confirmFontPlan handshake files styleFor declared sites at targets pdfFonts
           accepted <- approvalReply handshake targets fonts
           if accepted
             then do
+              listedOutputs handshake [ListedOutput t [f | f <- fonts, pfTarget f == targetName t] [f | f <- figures, ffTarget f == targetName t] | t <- listed]
               ds <- changeDiagnostics at <$> changedInputs handshake
               if null ds then Right <$> prepareApprovalStage handshake else pure (Left ds)
             else pure (Left [fontApprovalError at "フォントの出力計画が許可されませんでした"])
@@ -2703,7 +2768,7 @@ PDF for the screen of the same layout to build/pdf-screen when @screen@
 (root ADR 0431), or keeps the PDF for print in memory with its view for
 golem preflight (@inMemory@), with the notices of the PDF.
 -}
-writePdfTarget :: FilePath -> Maybe ([PdfFontUse] -> IO (Either [Diagnostic] ())) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writePdfTarget :: FilePath -> Maybe (View -> [PdfFontUse] -> IO (Either [Diagnostic] ())) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writePdfTarget root approve shared inMemory printed screen opts e diagFid book bib = do
   let project = evProject e
       style = evStyle e
@@ -2757,7 +2822,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
           when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
           pure ([], notices <> fontNotice <> glyphs <> productionReports, Nothing)
       | otherwise -> do
-          confirmed <- maybe (pure (Right ())) (\confirm -> confirm fonts) approve
+          confirmed <- maybe (pure (Right ())) (\confirm -> confirm view fonts) approve
           case confirmed of
             Left refused -> pure ([], notices <> fontNotice <> glyphs <> productionReports <> refused, Nothing)
             Right () -> do
@@ -3049,7 +3114,7 @@ buildGalleyWithApproval approval request opts = do
                   dir = maybe (optRoot opts) approvalStage approval </> galleyDir (editionNameOf opts)
                   out = dir </> draftName (evDiagnostics e) (pdfFileName (mdId (manifestMetadata (projectManifest project))))
                   confirmApproval handshake pdfFonts =
-                    confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] (map unnamedFontUse pdfFonts)
+                    confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] [] [] (map unnamedFontUse pdfFonts)
               r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
                 Left ds -> stop (found <> ds)
