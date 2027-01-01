@@ -63,6 +63,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import InitialRowsSpec (initialRowsTests)
 import InseparableSpec (inseparableTests)
 import InsideTrackingSpec qualified
 import ItemWorkSpec (itemWorkTests)
@@ -475,6 +476,7 @@ tests =
       balanceColumnsTests,
       pageBreakingOptTests,
       putLinesTests,
+      initialRowsTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

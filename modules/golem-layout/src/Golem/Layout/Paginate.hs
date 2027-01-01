@@ -71,7 +71,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1146,14 +1146,22 @@ placeLinesFrom targetP env pid kp0 st0 isStart0 ls0 = go kp0 st0 isStart0 ls0
         k0 = fitting env st ls
         emptyish = isEmpty st || (sHeadingOnly st && roomForLine env st ls)
         k2 = splitAtBreak kp isStart n k0
-        forced = k2 == 0 && emptyish
+        forced = emptyish && (k2 == 0 || initialRowsSplit)
+        -- The widow line kept would split the initial rows here and in every empty column after this one: the rows
+        -- that fit are placed (root ADR 0476 I1, I2). A longer column on the way takes the paragraph as it asks.
+        initialRowsSplit = case hard of
+          Just (required, _) -> k0 >= required && all ((< required) . splitAtBreak kp isStart n) (k0 : map (\column -> fitting env column ls) (normal : later))
+          Nothing -> False
         selected = if forced then max 1 (min n k0) else k2
         -- A cut may not enter a later paragraph's hard prefix in a wrapped run.
         k
           | Map.null (envHardPrefixes env) = selected
           | otherwise = minimum (selected : [offset | (offset, line) <- zip [0 ..] (take selected ls), Just (required, _) <- [Map.lookup (lbId line) (envHardPrefixes env)], selected < offset + required, offset > 0 || roomForLine env normal ls])
         hard = listToMaybe ls >>= (\line -> Map.lookup (lbId line) (envHardPrefixes env))
-        normal = openBox ((initialState env) {sBox = sBox st})
+        normal = normalOf (sCapacity st)
+        later = map normalOf (maybeToList (sNextCapacity st))
+        -- An empty column of a master frame with so many grid lines, which the pages gone on to may have changed (root ADR 0530).
+        normalOf capacity = openBox ((initialState env) {sBox = sBox st, sCapacity = capacity})
 
 {- | The verse lines of a stanza (docs/adr/0180): a verse line is not
 broken between columns, and a column neither ends with the first verse
