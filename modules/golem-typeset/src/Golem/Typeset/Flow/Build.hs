@@ -17,7 +17,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
-import Control.DeepSeq (rnf)
+import Control.DeepSeq (force, rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
@@ -2178,7 +2178,7 @@ composeUnits cacheDir globalKey fe images prev = do
         UKeepNext _ -> True
         UHeldNeedLines {} -> True
         UMaster _ -> True
-        -- code blocks are set by codeBlocks (golem-driver ADR 0017)
+        -- code blocks are set by codeBlockOfUnit (golem-driver ADR 0017)
         UCode {} -> True
         UColumns _ -> True
         USetColumns {} -> True
@@ -2200,12 +2200,15 @@ composeUnits cacheDir globalKey fe images prev = do
   -- 2. every other unit on its own
   let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
       tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
+      codeUnits = [(i, u, lead, code) | (i, u@Unit {uKind = UCode lead code}) <- units]
   _ <- mapper (\(_, (pf, _, _, _)) -> evaluate (length (show (map (lineRatio . ptLine) (pfCaption pf))))) (Map.toList figures)
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
   singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (Map.lookup i diskSingles)) pure (reused cuSingles i)) rest
   tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (Map.lookup i diskTables)) (pure . (i,)) (reused cuTables i)) tableUnits
+  -- the code blocks (golem-driver ADR 0017), each evaluated where it is set
+  codes <- Map.fromList <$> mapper (\(i, u, lead, code) -> (i,) <$> maybe (evaluate (force (codeBlockOfUnit fe u lead code))) pure (reused cuCodeBlocks i)) codeUnits
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -2214,7 +2217,7 @@ composeUnits cacheDir globalKey fe images prev = do
           else
             Set.fromList
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
-      composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
+      composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
       free = freeAlignment inp
   forM_ cacheDir $ \dir ->
     if free && not (null jobs)
@@ -2229,6 +2232,7 @@ composeUnits cacheDir globalKey fe images prev = do
         Set.fromList
           ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]
               <> [i | (i, _, _, _, _, _) <- tableUnits, isJust (reused cuTables i) || Map.member i diskTables]
+              <> [i | (i, _, _, _) <- codeUnits, isJust (reused cuCodeBlocks i)]
               <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
           )
   pure (units, widths, map fst jobs, composed, takenOver)
