@@ -9,6 +9,7 @@ emetBookEmblemTests :: TestTree
 emetBookEmblemTests =
   describe "samples/emet-book/cover/case/emblem" [
     drawn "it is on the front cover" [] pointsOff spreadOf,
+    drawn "it is in the middle of the front cover, within half a circle" True centered spreadOf,
     fitsFrame spreadOf,
     drawn "the circles do not touch" [] touches spreadOf,
     noItem "every circle is a closed outline with a fill" notDisc spreadOf,
@@ -55,6 +56,10 @@ allPoints d = List.concatMap pointsOf (itemsOf d)
 
 pointsOff :: Drawing -> List (Rat, Rat)
 pointsOff d = List.select offFront (allPoints d)
+
+-- The middle of the front cover is 812.15.
+centered :: Drawing -> Bool
+centered d = near 4.2 812.15 (mid (List.map Tuple.fst (allPoints d)))
 
 touches :: Drawing -> List ((Rat, Rat), (Rat, Rat))
 touches d = List.select touching (pairs (List.map middleOf (itemsOf d)))

@@ -35,7 +35,8 @@ experimentsTests =
     ],
     describe "eclipseSteps" [
       sameInt "twelve stages" 12 (count (eclipseSteps 571)),
-      noSeed "in no stage does the moving disc cover the lit one" (some isTotal eclipseSteps) someSeeds
+      noSeed "in no stage does the moving disc cover the lit one" (some isTotal eclipseSteps) someSeeds,
+      noSeed "no moving disc reaches a stage before its own" reachesEarlier (149 : someSeeds)
     ],
     describe "lunarDial" [
       noSeed "the ticks and the markers stay inside the dial" dialLeft someSeeds
@@ -111,7 +112,8 @@ experimentsTests =
       noSeed "the joints descend with a growing step" cascadeSlows someSeeds
     ],
     describe "hingedAperture" [
-      noSeed "the two sides lean in opposite directions" leansAlike someSeeds
+      noSeed "the two sides lean in opposite directions" leansAlike someSeeds,
+      noSeed "an opening separates the two sides" closesUp someSeeds
     ]
   ]
 
@@ -376,3 +378,27 @@ wrongSide item = isLeftSide (hinge item) /= List.all isPositive (leans item)
 
 isLeftSide :: (Rat, Rat) -> Bool
 isLeftSide (x, _) = x < 300
+
+-- The lit disc comes first in a stage, then the moving one. The radius of both is 52.
+reachesEarlier :: Int -> Bool
+reachesEarlier seed = coversOne [] (List.map discsOf (eclipseSteps seed))
+
+discsOf :: DrawingItem -> List (Rat, Rat)
+discsOf stage = List.map centerOf (pathsOf stage)
+
+coversOne :: List (Rat, Rat) -> List (List (Rat, Rat)) -> Bool
+coversOne _ [] = False
+coversOne earlier (stage : rest) = List.any (meetsOne earlier) (List.drop 1 stage) || coversOne (stage ++ earlier) rest
+
+meetsOne :: List (Rat, Rat) -> (Rat, Rat) -> Bool
+meetsOne earlier disc = List.any (closerThan 104 disc) earlier
+
+closerThan :: Rat -> (Rat, Rat) -> (Rat, Rat) -> Bool
+closerThan gap p q = apart2 p q < gap * gap
+
+-- The middle of the slabs is 300.5. The two sides leave at least 10 on each side of it.
+closesUp :: Int -> Bool
+closesUp seed = List.any inOpening (List.concatMap points (List.concatMap pathsOf (hingedAperture seed)))
+
+inOpening :: (Rat, Rat) -> Bool
+inOpening (x, _) = x > 290.5 && x < 310.5
