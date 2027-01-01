@@ -2,7 +2,7 @@
 {-# LANGUAGE TupleSections #-}
 
 {- | Embedded tett23/emet runtime and Golem prelude wrapper (root ADR 0659).
-Provides 'loadEntry', 'callEntry', 'appendPrelude', 'relocateDiagnostic',
+Provides 'loadEntry', 'callEntryWithConfig', 'appendPrelude', 'relocateDiagnostic',
 and 'closeEntry' over the pinned @libemet.a@ C ABI.
 -}
 module Golem.Emet.Embed
@@ -57,11 +57,11 @@ module Golem.Emet.Embed
     ideInlayHints,
     resolveExportKind,
     resolveCallArgs,
-    callEntry,
     callEntryWithConfig,
     callEntryWithWarnings,
     callEntryCollecting,
     callEntryData,
+    callEntryShown,
     parseRationalText,
     callEntryNamed,
     callEntryNamedWithConfig,
@@ -885,11 +885,6 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
 
     part name = maybe (TyOther "unknown") parseTypeStruct . lookupField name
 
--- | Call an exported function in the loaded entry module.
-callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
-callEntry entry fnName args =
-  fmap fst <$> callEntryWithConfig entry defaultEmbedCallConfig fnName args
-
 -- | Call an exported function in the loaded entry module with an explicit 'EmbedCallConfig'.
 callEntryWithConfig :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
 callEntryWithConfig entry cfg fnName args =
@@ -912,6 +907,13 @@ the user as 'ValData', for the expressions of .gm (root ADR 0583).
 -}
 callEntryData :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
 callEntryData entry cfg fnName args = fst <$> callEntryCollectingUsing (termToEmbedDataWith True) entry cfg fnName args
+
+{- | Like 'callEntryWithConfig', but gives every value that a session can show (root ADR
+0348): the values of the data types of the user as 'ValCon', and the functions
+as 'ValFunction'.
+-}
+callEntryShown :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
+callEntryShown entry fnName args = fmap fst . fst <$> callEntryCollectingUsing decodeShownValue entry defaultEmbedCallConfig fnName args
 
 callEntryCollectingUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 -- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
@@ -1242,6 +1244,7 @@ embedValueToTerm = \case
   ValData m ty ctor fields -> dataTerm m ty ctor Nothing (map embedValueToTerm fields)
   ValInlines _ -> TList []
   ValBlocks _ -> TList []
+  ValFunction -> TNull
 
 {- | The name before the index of what a node carries (Golem.Emet.IR) in the
 names of its fields. The constructors of the nodes have no names of fields,
@@ -1363,6 +1366,18 @@ decodeEmbedValueWith decodeIr = \case
   TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
   TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM (decodeEmbedValueWith decodeIr) xs
   other -> Left (EmbedDecodeFailed ("unsupported CBOR value: " <> T.pack (show other)))
+
+decodeShownValue :: Term -> Either EmbedError EmbedValue
+decodeShownValue term = case term of
+  TMap [(TString "$function", _)] -> Right ValFunction
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM decodeShownValue xs
+  TList xs | not (all isGolemInlineTerm xs || all isGolemBlockTerm xs) -> ValList <$> mapM decodeShownValue xs
+  TMap [(TString "$data", obj)]
+    | not (isGolemInlineObj obj || isGolemBlockObj obj),
+      Just ctor <- lookupString "ctor" obj,
+      Just (TList fields) <- lookupField "fields" obj ->
+        ValCon ctor <$> mapM decodeShownValue fields
+  _ -> decodeEmbedValue term
 
 isGolemInlineTerm :: Term -> Bool
 isGolemInlineTerm (TMap [(TString "$data", obj)]) = isGolemInlineObj obj
@@ -1830,8 +1845,26 @@ data EmbedIdeInlayHint = EmbedIdeInlayHint
   }
   deriving stock (Eq, Show)
 
+-- | A query on a file and the files that it imports.
 runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
-runIdeQuery sources entryPath kind extraFields = do
+runIdeQuery sources path = runIdeQueryFrom path Map.empty sources path
+
+{- | A query that needs every file of the project: the uses of a name are in
+the files that import the one that declares it (docs/adr/0170). emet reads the
+files that the entry reaches, so the entry imports them all, and none of their
+names.
+-}
+runProjectIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
+runProjectIdeQuery sources = runIdeQueryFrom projectEntry (Map.singleton (T.pack projectEntry) entry) sources
+  where
+    entry = T.concat ["import " <> quoteToml (T.pack p) <> " ()\n" | p <- Map.keys sources]
+
+-- | The entry of 'runProjectIdeQuery', a name that no file of a project has.
+projectEntry :: FilePath
+projectEntry = "<project>.emet"
+
+runIdeQueryFrom :: FilePath -> Map Text Text -> Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
+runIdeQueryFrom entryPath entrySources sources path kind extraFields = do
   ensurePegHsEnv
   bracket c_engineNew (\e -> unless (e == nullPtr) (c_engineFree e)) $ \engine ->
     if engine == nullPtr
@@ -1861,11 +1894,11 @@ runIdeQuery sources entryPath kind extraFields = do
                       ]
                   allFiles =
                     Map.insert "emet.toml" manifest $
-                      Map.union userMap golemPreludeFiles
+                      Map.unions [userMap, entrySources, golemPreludeFiles]
                   reqTerm =
                     TMap $
                       [ (TString "kind", TString kind),
-                        (TString "file", TString (T.pack entryPath)),
+                        (TString "file", TString (T.pack path)),
                         (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
                         (TString "closure_only", TBool True),
                         (TString "allowed_effects", TList (map TString golemAllowedEffects))
@@ -1887,7 +1920,7 @@ runIdeQuery sources entryPath kind extraFields = do
 
 isUserVirtualFile :: FilePath -> Bool
 isUserVirtualFile p =
-  p /= "emet.toml" && not ("deps/golem/" `isPrefixOf` p) && not ("golem:" `isPrefixOf` p)
+  p `notElem` ["emet.toml", projectEntry] && not ("deps/golem/" `isPrefixOf` p) && not ("golem:" `isPrefixOf` p)
 
 parseIdePosition :: Term -> Maybe EmbedIdePosition
 parseIdePosition t = do
@@ -1925,11 +1958,12 @@ parseIdeTextEdit t = do
   txt <- lookupString "new_text" t
   pure (EmbedIdeTextEdit r txt)
 
+-- | The findings of emet in every file, whether or not another imports it.
 ideLint :: Map FilePath Text -> IO (Either EmbedError [EmbedDiagnostic])
 ideLint sources = case Map.keys sources of
   [] -> pure (Right [])
-  (entry : _) ->
-    runIdeQuery sources entry "lint" [] >>= \case
+  _ ->
+    runProjectIdeQuery sources projectEntry "lint" [] >>= \case
       Left err -> pure (Left err)
       Right (TList items, preparedByFile) ->
         let origByFile = Map.mapKeys T.pack sources
@@ -2004,7 +2038,7 @@ ideTypeDefinition sources path line char =
 
 ideReferences :: Map FilePath Text -> FilePath -> Int -> Int -> Bool -> IO (Either EmbedError [EmbedIdeLocation])
 ideReferences sources path line char includeDecl =
-  runIdeQuery sources path "references" [("line", TInt line), ("character", TInt char), ("include_declaration", TBool includeDecl)] >>= \case
+  runProjectIdeQuery sources path "references" [("line", TInt line), ("character", TInt char), ("include_declaration", TBool includeDecl)] >>= \case
     Left err -> pure (Left err)
     Right (TList items, _) -> pure (Right [loc | loc <- mapMaybe parseIdeLocation items, isUserVirtualFile (eilFile loc)])
     Right _ -> pure (Right [])
@@ -2023,7 +2057,7 @@ ideCompletions sources path line char =
 
 ideRename :: Map FilePath Text -> FilePath -> Int -> Int -> Text -> IO (Either EmbedError (Map FilePath [EmbedIdeTextEdit]))
 ideRename sources path line char newName =
-  runIdeQuery sources path "rename" [("line", TInt line), ("character", TInt char), ("new_name", TString newName)] >>= \case
+  runProjectIdeQuery sources path "rename" [("line", TInt line), ("character", TInt char), ("new_name", TString newName)] >>= \case
     Left err -> pure (Left err)
     Right (TMap kvs, _) ->
       let pairs =

@@ -31,7 +31,7 @@ import Data.Either (isRight, partitionEithers)
 import Data.Functor.Const (Const (..))
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
-import Data.List (find, sortOn)
+import Data.List (find, nub, sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -471,7 +471,8 @@ loadEmbedProgram source roots = do
           let off = emetOffset li (Embed.exDeclarationLine ex) 1
               sp = mkSpan fid off off
         ]
-      diags = reverse <$> readIORef diagsRef
+      -- the findings of a file that several roots import are the same
+      diags = nub . reverse <$> readIORef diagsRef
       commandDiags =
         [ diagnostic "E05110" Error sp ("要求 command は @filter の関数と種類の注釈の無い関数にだけ書けます: @" <> kind <> " " <> Embed.exName ex)
         | (root, _, resolvedList, _) <- entriesAndExports,

@@ -54,6 +54,8 @@ module Golem.Lsp.Features
     semanticTokens,
     semanticTokensOf,
     emetSemanticTokens,
+    writtenIn,
+    nameTypeVariables,
   )
 where
 
@@ -67,14 +69,17 @@ import Data.Foldable (asum)
 import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Ord (Down (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet.Embed
   ( EmbedDiagnostic (..),
+    EmbedError (..),
     EmbedExportKind (..),
     EmbedIdeCompletion (..),
+    EmbedIdeDocSymbol (..),
     EmbedIdeHover (..),
     EmbedIdeLocation (..),
     EmbedIdePosition (..),
@@ -93,6 +98,7 @@ import Golem.Emet.Embed
     ideTypeDefinition,
   )
 import Golem.Emet.Embed qualified as Embed
+import Golem.Emet.Embed.Prelude (golemAllowedEffects)
 import Golem.Emet.Gm (EmbedProgram (..), embedFunctionNamespaces)
 import Golem.Emet.Host (noHandlers)
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
@@ -1236,22 +1242,38 @@ referencesIO ws path off
           let emetRefs = case res of
                 Right locs -> mapMaybe (\(EmbedIdeLocation f r) -> emetRangeToLocation files f r) locs
                 _ -> []
-              gmCalls =
-                [ l
-                | Just prog <- [programOf ws],
-                  e <- Map.findWithDefault [] path (programExports prog),
-                  let Location _ s eOff = exLocation e,
-                  s <= off && off <= eOff,
-                  l <- callsOf ws e
-                ]
-          pure (nub (emetRefs <> gmCalls))
+          exports <- maybe (pure []) (exportsAt files path line col) (programOf ws)
+          pure (nub (emetRefs <> concatMap (callsOf ws) exports))
   | otherwise = pure (references ws path off)
+
+-- | The exports that the name at a position of a .emet declares or uses: those of the file that declares it.
+exportsAt :: Map.Map FilePath Text -> FilePath -> Int -> Int -> EmbedProgram -> IO [Export]
+exportsAt files path line col prog =
+  ideDefinition files path line col >>= \case
+    Right (Just (EmbedIdeLocation f r))
+      | Just (Location _ s _) <- emetRangeToLocation files f r,
+        Just text <- Map.lookup f files ->
+          let (before, rest) = BS.splitAt s (TE.encodeUtf8 text)
+              lead = BS.takeWhileEnd (/= 10) before
+              -- a local name of the same spelling is not at the head of a line
+              declares e = lead `elem` ["", "pub "] && startsWithName (TE.encodeUtf8 (exFunction e)) rest
+           in pure (filter declares (Map.findWithDefault [] f (programExports prog)))
+    _ -> pure []
+  where
+    startsWithName name rest = case BS.stripPrefix name rest of
+      Just after -> not (maybe False (isEmetNameByte . fst) (BS.uncons after))
+      Nothing -> False
+    isEmetNameByte b = b == 95 || b == 39 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
 
 -- ------------------------------------------------------------------ rename
 
 data EmetRenameError
   = RenameNotAName
   | RenameFailed !Text
+  | -- | the new name gives the project an error of .emet that it did not have
+    RenameTaken !Text
+  | -- | a function that .gm calls by its name, and the new name is no name of a command of .gm
+    RenameNotCommand !Text
   deriving stock (Eq, Show)
 
 data RenameTargetIO = RenameTargetIO
@@ -1321,6 +1343,8 @@ renameMessage = \case
   EmetRename e -> case e of
     RenameNotAName -> "関数、型、コンストラクタ、局所の名前の上で名前を変更してください"
     RenameFailed msg -> msg
+    RenameTaken n -> "同じ有効範囲の名前と重なります: " <> n
+    RenameNotCommand n -> ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: " <> n
   NotAVariable -> "変数の上で名前を変更してください"
   NotASetVariable n -> "@set の変数ではないので、名前を変えられません: " <> n
   ReservedVariable n -> "予約語は @set の変数の名前に使えません: " <> n
@@ -1490,43 +1514,49 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
                       (Location path start end)
                       name
                       ( \new -> do
-                          rnRes <- ideRename files path line col new
-                          pure $ case rnRes of
-                            Left err -> Left (EmetRename (RenameFailed (T.pack (show err))))
-                            Right editsMap ->
-                              let emetEdits =
-                                    [ (l, eiteNewText ed)
-                                    | (fp, eds) <- Map.toList editsMap,
-                                      ed <- eds,
-                                      Just l <- [emetRangeToLocation files fp (eiteRange ed)]
-                                    ]
-                                  gmEdits = case lastProgramOf ws of
-                                    Nothing -> []
-                                    Just prog ->
-                                      [ (l, new)
-                                      | e <- Map.findWithDefault [] path (programExports prog),
-                                        exFunction e == name,
-                                        exKind e `elem` [KindFn, KindInline, KindBlock],
-                                        new /= name,
-                                        Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))
-                                      ]
-                                        <> [ (l, new)
-                                           | e <- Map.findWithDefault [] path (programExports prog),
-                                             exFunction e == name,
-                                             exKind e == KindFilter,
-                                             l <- filterNames "[[filters]]" manifest path name
-                                           ]
-                                        <> [ (l, new)
-                                           | e <- Map.findWithDefault [] path (programExports prog),
-                                             exFunction e == name,
-                                             exKind e == KindBook,
-                                             l <- filterNames "[[book-filters]]" manifest path name
-                                           ]
-                               in Right (emetEdits <> gmEdits)
+                          exports <- maybe (pure []) (exportsAt files path line col) (lastProgramOf ws)
+                          if any (unwritable name new) exports
+                            then pure (Left (EmetRename (RenameNotCommand new)))
+                            else
+                              ideRename files path line col new >>= \case
+                                Left err -> pure (Left (EmetRename (RenameFailed (failureText err))))
+                                Right editsMap -> do
+                                  let emetEdits =
+                                        [ (l, eiteNewText ed)
+                                        | (fp, eds) <- Map.toList editsMap,
+                                          ed <- eds,
+                                          Just l <- [emetRangeToLocation files fp (eiteRange ed)]
+                                        ]
+                                  taken <- if new == name then pure False else addsErrors files emetEdits
+                                  pure $
+                                    if taken || any (sameCommand new) exports
+                                      then Left (EmetRename (RenameTaken new))
+                                      else Right (emetEdits <> [(l, new) | new /= name, l <- concatMap (gmNames name) exports])
                       )
                   )
         _ -> pure (Left (EmetRename RenameNotAName))
   where
+    -- a function whose name .gm writes: not one with a name of its own in a string
+    named name e = exFunction e == name && exName e == name
+    unwritable name new e = named name e && exKind e /= KindFn && isCommandName name && not (isCommandName new)
+    isCommandName t = case T.uncons t of
+      Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
+      Nothing -> False
+    -- two functions of a kind and a name are an error of the declarations, not of emet (E06106)
+    sameCommand new e =
+      exFunction e == exName e
+        && new /= exName e
+        && or [exKind o == exKind e && exName o == new | Just prog <- [lastProgramOf ws], o <- Map.findWithDefault [] (exPath e) (programExports prog)]
+    failureText = \case
+      EmbedCallFailed _ ds@(_ : _) -> T.intercalate "\n" (map edMessage ds)
+      EmbedCallFailed msg [] -> msg
+      err -> T.pack (show err)
+    gmNames name e
+      | not (named name e) = []
+      | otherwise = case exKind e of
+          KindFilter -> filterNames "[[filters]]" manifest (exPath e) name
+          KindBook -> filterNames "[[book-filters]]" manifest (exPath e) name
+          _ -> [l | Just prog <- [lastProgramOf ws], Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))]
     identifierAtByte text bOff =
       let bytes = TE.encodeUtf8 text
           isIdByte b = b == 95 || b == 45 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
@@ -1553,6 +1583,21 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
             | BS.null rest || maybe False (isNameByte . fst) (BS.uncons after) = Nothing
             | otherwise = Just (Location p (s + BS.length pre + 1) (s + BS.length pre + BS.length needle))
       found
+
+{- | Whether edits give the .emet of a project errors that they did not have:
+the names that a file imports may meet the new name even if the file does not
+write it (E02108 of docs/adr/0160).
+-}
+addsErrors :: Map.Map FilePath Text -> [(Location, Text)] -> IO Bool
+addsErrors files edits = do
+  before <- errorCounts files
+  after <- errorCounts (Map.mapWithKey edited files)
+  pure (not (Map.null (Map.differenceWith (\a b -> if a > b then Just a else Nothing) after before)))
+  where
+    errorCounts texts = either (const Map.empty) counts <$> ideLint texts
+    counts ds = Map.fromListWith (+) [(edCode d, 1 :: Int) | d <- ds, edSeverity d == "Error"]
+    edited path text = TE.decodeUtf8Lenient (foldl' replace (TE.encodeUtf8 text) (sortOn (Down . locStart . fst) [x | x <- edits, locPath (fst x) == path]))
+    replace bytes (Location _ s e, new) = BS.take s bytes <> TE.encodeUtf8 new <> BS.drop e bytes
 
 -- | The program of the last evaluation that checked the functions (docs/adr/0170).
 lastProgramOf :: Workspace -> Maybe EmbedProgram
@@ -2338,17 +2383,28 @@ completionsIO :: Workspace -> FilePath -> Int -> IO [Completion]
 completionsIO ws path off
   | isEmet path = case emetText ws path of
       Nothing -> pure []
+      Just text | inRequirements text off -> pure (map (`Completion` CkStyleKind) golemAllowedEffects)
       Just text -> case emetByteToPos text off of
         Nothing -> pure []
         Just (line, col) -> do
           res <- ideCompletions (emetProjectFiles ws) path line col
           pure $ case res of
             Right items ->
-              [ maybe (Completion (eicLabel it) (emetKind (eicKind it))) (Described (eicLabel it) (emetKind (eicKind it))) (eicDetail it)
+              [ maybe (Completion (eicLabel it) (emetKind (eicKind it))) (Described (eicLabel it) (emetKind (eicKind it)) . nameTypeVariables) (eicDetail it)
               | it <- items
               ]
             _ -> []
   | otherwise = pure (completions ws path off)
+
+{- | Whether a position of a .emet is in a row of requirements that its line
+opens after ::, as in @f :: Nat -> <@ (docs/adr/0162).
+-}
+inRequirements :: Text -> Int -> Bool
+inRequirements text off = "::" `T.isInfixOf` line && "<" `T.isInfixOf` signature && not (">" `T.isInfixOf` row)
+  where
+    line = T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 text)))
+    signature = T.replace "->" "" (snd (T.breakOnEnd "::" line))
+    row = snd (T.breakOnEnd "<" signature)
 
 {- | The functions of a namespace of a .emet after its name and a dot
 (docs/adr/0162): the block commands after @ at the start of a line, the
@@ -2673,9 +2729,24 @@ hoverIO ws path off
         Just (line, col) -> do
           res <- ideHover (emetProjectFiles ws) path line col
           pure $ case res of
-            Right (Just h) -> Just (eihContents h)
+            Right (Just h) -> Just (nameTypeVariables (eihContents h))
             _ -> Nothing
   | otherwise = pure (hover ws path off)
+
+{- | A text of a type of emet with the names a, b and so on for the variables
+that emet names inside (@__g0@, @?t0@), in the order of the text and without a
+name that the text has (docs/adr/0170).
+-}
+nameTypeVariables :: Text -> Text
+nameTypeVariables shown = T.concat (map (\w -> Map.findWithDefault w w names) ws)
+  where
+    ws = T.groupBy (\x y -> isWordChar x && isWordChar y) shown
+    names = Map.fromList (zip (nub (filter internal ws)) (filter (`notElem` ws) letters))
+    letters = map T.singleton ['a' .. 'z'] <> [T.pack ('t' : show n) | n <- [1 :: Int ..]]
+    isWordChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c `elem` ['_', '?', '\'']
+    internal w =
+      let (name, digits) = T.span (not . isDigit) w
+       in not (T.null digits) && T.all isDigit digits && name `elem` ["__g", "__re", "?t", "?e"]
 
 -- ------------------------------------------------------------------ formatting
 
@@ -2788,10 +2859,11 @@ emetSemanticTokens enc text = do
   res <- ideSemanticTokens (Map.singleton "main.emet" text) "main.emet"
   pure $ case res of
     Left _ -> []
-    Right raw -> decodeDeltas raw 0 0
+    Right raw -> filter ((< fromIntegral (writtenLines text)) . tokenLine) (decodeDeltas raw 0 0)
   where
+    tokenLine (SemanticTokenAbsolute l _ _ _ _) = l
     li = mkLineIndex text
-    decodeDeltas (dl : dc : len : tyIdx : _mods : rest) prevL prevC =
+    decodeDeltas (dl : dc : len : tyIdx : mods : rest) prevL prevC =
       let line = prevL + dl
           char = if dl == 0 then prevC + dc else dc
           col = case enc of
@@ -2806,9 +2878,18 @@ emetSemanticTokens enc text = do
               _ -> len
           tok = do
             t <- emetTokenType tyIdx
-            pure (SemanticTokenAbsolute (fromIntegral line) (fromIntegral col) (fromIntegral tokLen) t [])
+            pure (SemanticTokenAbsolute (fromIntegral line) (fromIntegral col) (fromIntegral tokLen) t [SemanticTokenModifiers_Declaration | odd mods])
        in maybe id (:) tok (decodeDeltas rest line char)
     decodeDeltas _ _ _ = []
+
+{- | Whether a declaration is one of the text itself, and not of the imports of
+the Golem library that are added after its end (root ADR 0733 I2).
+-}
+writtenIn :: Text -> EmbedIdeDocSymbol -> Bool
+writtenIn text o = eipLine (eirStart (eidsRange o)) < writtenLines text
+
+writtenLines :: Text -> Int
+writtenLines = length . T.lines
 
 emetTokenType :: Int -> Maybe SemanticTokenTypes
 emetTokenType = \case

@@ -4,7 +4,7 @@ import Control.Exception (AsyncException (UserInterrupt), throwIO, try, tryJust)
 import Control.Monad (unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAlpha, isAlphaNum, isControl, ord)
+import Data.Char (isAlpha, isAlphaNum, isControl, isDigit, ord)
 import Data.Either (fromRight)
 import Data.IORef
 import Data.List (intercalate, isPrefixOf, nub, partition, sort)
@@ -22,13 +22,15 @@ import Golem.Emet.Embed
     EmbedIdeDocSymbol (..),
     EmbedIdeImport (..),
     EmbedValue (..),
-    callEntry,
+    callEntryShown,
     closeEntry,
     ideCompletions,
     ideDocumentSymbols,
     ideImports,
     loadEntry,
   )
+import Golem.Eval.Expr (valueText)
+import Golem.Eval.Value (Value (..))
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (normalizeRelative, resolveEntryInRoot)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), Severity (..), mkSpan, spanEnd, spanStart)
@@ -72,20 +74,28 @@ collectSessionSources files sessionSrc = go Map.empty [(sessionFile, sessionSrc)
             Left _ -> pure []
             Right bytes -> pure [(rel, TE.decodeUtf8Lenient bytes)]
 
-embedDiagToRepl :: T.Text -> EmbedDiagnostic -> Diagnostic
-embedDiagToRepl src ed =
-  let linesList = T.splitOn "\n" src
-      lineIdx = max 0 (edLine ed - 1)
-      colIdx = max 0 (edColumn ed - 1)
-      lineOffset = sum (map (\l -> BS.length (TE.encodeUtf8 l) + 1) (take lineIdx linesList))
-      lineTxt = if lineIdx < length linesList then linesList !! lineIdx else ""
-      colOffset = BS.length (TE.encodeUtf8 (T.take colIdx lineTxt))
-      off = min (BS.length (TE.encodeUtf8 src)) (lineOffset + colOffset)
-      sev
-        | edSeverity ed == "Warning" = Warning
-        | edSeverity ed == "Notice" = Notice
-        | otherwise = Error
-   in Diagnostic (DiagnosticCode (edCode ed)) sev (mkSpan (FileId 0) off off) (edMessage ed) [] [] []
+{- | A diagnostic of a module of the session at its place in the input, in
+UTF-8 bytes from the head (root ADR 0348). The input starts at a line of the
+module, and each of its lines has a prefix of a number of columns; the first
+line may have another. A place outside the input, as of a call that stops or
+of another file, is the whole input.
+-}
+embedDiagToRepl :: Int -> (Int, Int) -> T.Text -> EmbedDiagnostic -> Diagnostic
+embedDiagToRepl firstLine (firstPrefix, prefix) input ed = Diagnostic (DiagnosticCode (edCode ed)) sev place (edMessage ed) [] [] []
+  where
+    inputLines = T.splitOn "\n" input
+    lineIdx = edLine ed - firstLine
+    bytes = BS.length . TE.encodeUtf8
+    place
+      | lineIdx < 0 || edFile ed `notElem` ["", T.pack sessionFile] = mkSpan (FileId 0) 0 (bytes input)
+      | otherwise = mkSpan (FileId 0) offset offset
+    offset = case splitAt lineIdx inputLines of
+      (before, line : _) -> sum (map ((+ 1) . bytes) before) + bytes (T.take (edColumn ed - 1 - (if lineIdx == 0 then firstPrefix else prefix)) line)
+      _ -> bytes input
+    sev
+      | edSeverity ed == "Warning" = Warning
+      | edSeverity ed == "Notice" = Notice
+      | otherwise = Error
 
 declare :: Files -> IORef Session -> BS.ByteString -> IO Bool
 declare files ref input = do
@@ -108,7 +118,10 @@ declare files ref input = do
       sourceTxt = TE.decodeUtf8Lenient source
   sources <- collectSessionSources files sourceTxt
   loadEntry sessionFile sources >>= \case
-    Left (EmbedLoadFailed eds) -> mapM_ (report . embedDiagToRepl sourceTxt) eds >> pure False
+    Left (EmbedLoadFailed eds) -> do
+      let firstLine = 1 + sum (map ((+ 1) . B8.count '\n' . snd) (init entries))
+      mapM_ (report . embedDiagToRepl firstLine (0, 0) inputTxt) eds
+      pure False
     Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure False
     Right entry -> do
       closeEntry entry
@@ -118,7 +131,7 @@ declare files ref input = do
 showEmbedValue :: EmbedValue -> String
 showEmbedValue = \case
   ValInt n -> show n
-  ValRat r -> show (fromRational r :: Double)
+  ValRat r -> T.unpack (valueText (VRat r))
   ValBool b -> if b then "True" else "False"
   ValChar c -> quoted '\'' [c]
   ValString s -> quoted '"' (T.unpack s)
@@ -131,6 +144,7 @@ showEmbedValue = \case
   ValSymbol s -> ":" <> T.unpack s
   ValInlines _ -> "<inlines>"
   ValBlocks _ -> "<blocks>"
+  ValFunction -> "<function>"
   where
     quoted q cs = q : concatMap (escape q) cs ++ [q]
     escape q c | c == q || c == '\\' = ['\\', c]
@@ -156,10 +170,22 @@ extractUnboundType sigLine ed
       Just name
   | otherwise = Nothing
 
-trimHorizSpaces :: T.Text -> T.Text
-trimHorizSpaces = T.dropWhile isHorizSpace . T.dropWhileEnd isHorizSpace
+{- | The types to write for the type that emet found. Its variables have names
+that cannot be written: they are named, or, for a type whose variables have
+constraints, taken as natural numbers. The value shown is the same.
+-}
+writableTypes :: T.Text -> (T.Text, Maybe T.Text)
+writableTypes found
+  | T.any (== '?') found = (T.filter (/= '?') found, Just (concrete found))
+  | otherwise = (found, Nothing)
   where
-    isHorizSpace c = c == ' ' || c == '\t'
+    concrete ty = case T.breakOn "?" ty of
+      (before, rest)
+        | T.null rest -> before
+        | "?t" `T.isPrefixOf` rest -> before <> "Nat" <> concrete (afterName rest)
+        -- the variable of the rest of a row of effects
+        | otherwise -> T.dropWhileEnd (`elem` [' ', '|']) before <> concrete (afterName rest)
+    afterName = T.dropWhile isDigit . T.drop 2
 
 -- Read one line from non-interactive stdin without losing whether LF terminated it.
 -- Only a single CR byte immediately preceding LF is removed (root ADR 0755).
@@ -188,9 +214,14 @@ submit files (Session declarations _) interactive input
   | BS.all (`elem` [32, 9, 10]) input = pure (True, Ready)
   | otherwise = do
       let declsTxt = TE.decodeUtf8Lenient (B8.unlines (map snd declarations))
-          exprBody = T.intercalate " " (map trimHorizSpaces (T.lines (TE.decodeUtf8Lenient input)))
-          probeSrc = declsTxt <> "pub replEval :: Unit\nreplEval = " <> exprBody <> "\n"
-      probeSources <- collectSessionSources files probeSrc
+          inputTxt = TE.decodeUtf8Lenient input
+          equation = "replEval = "
+          indent = "  "
+          expr = T.intercalate ("\n" <> indent) (map blankTabs (T.splitOn "\n" inputTxt))
+          sigLine = length (T.splitOn "\n" declsTxt)
+          evalSource ty = declsTxt <> "replEval :: " <> ty <> "\n" <> equation <> expr <> "\n"
+          inInput = embedDiagToRepl (sigLine + 1) (T.length equation, T.length indent) inputTxt
+      probeSources <- collectSessionSources files (evalSource "Unit")
       (inferredType, readsSettings) <-
         loadEntry sessionFile probeSources >>= \case
           Right entry -> closeEntry entry >> pure ("Unit", False)
@@ -209,59 +240,83 @@ submit files (Session declarations _) interactive input
                 onlyEffects = if null others then "Unit" else "Nat"
              in pure (fromMaybe onlyEffects (listToMaybe (mapMaybe (extractFound . edMessage) others)), any (("found `<GolemSetting>`" `T.isInfixOf`) . edMessage) effects)
           Left _ -> pure ("Nat", False)
-      let sigLine = length (T.splitOn "\n" declsTxt)
-          baseExprSrc = declsTxt <> "pub replEval :: " <> (if readsSettings then "<GolemSetting> " else "") <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
-          tryLoad extraTypes = do
+      let tryLoad ty extraTypes = do
             let suffix =
                   if null extraTypes
                     then ""
                     else "import golem::types::{" <> T.intercalate ", " extraTypes <> "}\n"
                 -- the settings of a book without a style.toml are given to an expression (root ADR 0614)
-                host = if readsSettings && "import golem_host" `notElem` map trimHorizSpaces (T.lines declsTxt) then "import golem_host\n" else ""
-                src = baseExprSrc <> host <> suffix
-            sources <- collectSessionSources files src
-            res <- loadEntry sessionFile sources
-            pure (src, res)
-          loadWithPreludeTypes origEds extraTypes = do
-            (src, res) <- tryLoad extraTypes
-            case res of
-              Right entry -> pure (src, Right entry)
+                host = if readsSettings && "import golem_host" `notElem` map T.strip (T.lines declsTxt) then "import golem_host\n" else ""
+                effects = if readsSettings then "<GolemSetting> " else ""
+            sources <- collectSessionSources files (evalSource (effects <> ty) <> host <> suffix)
+            loadEntry sessionFile sources
+          loadWithPreludeTypes ty origEds extraTypes =
+            tryLoad ty extraTypes >>= \case
               Left (EmbedLoadFailed eds) ->
                 let newNames = [n | n <- nub (mapMaybe (extractUnboundType sigLine) eds), n `notElem` extraTypes]
                     firstErr = fromMaybe eds origEds
                  in if null newNames
-                      then pure (baseExprSrc, Left (EmbedLoadFailed firstErr))
-                      else loadWithPreludeTypes (Just firstErr) (extraTypes <> newNames)
-              Left err -> pure (baseExprSrc, Left err)
-      (exprSrc, loadRes) <- loadWithPreludeTypes Nothing []
-      case loadRes of
+                      then pure (Left (EmbedLoadFailed firstErr))
+                      else loadWithPreludeTypes ty (Just firstErr) (extraTypes <> newNames)
+              res -> pure res
+          (named, other) = writableTypes inferredType
+      loaded <-
+        loadWithPreludeTypes named Nothing [] >>= \case
+          failed@(Left (EmbedLoadFailed _)) | Just ty <- other -> either (const failed) Right <$> loadWithPreludeTypes ty Nothing []
+          res -> pure res
+      case loaded of
         Left (EmbedLoadFailed eds) -> do
-          let ds = map (embedDiagToRepl exprSrc) eds
-          if incomplete input exprSrc eds
+          let ds = map inInput eds
+          if incomplete input ds
             then pure (True, More input ds)
             else mapM_ report ds >> pure (False, Ready)
         Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure (False, Ready)
         Right entry -> do
-          res <- callEntry entry "replEval" []
+          res <- callEntryShown entry "replEval" []
           closeEntry entry
           case res of
-            Left (EmbedCallFailed _ eds) -> mapM_ (report . embedDiagToRepl exprSrc) eds >> pure (False, Ready)
+            Left (EmbedCallFailed _ eds) -> mapM_ (report . inInput) eds >> pure (False, Ready)
             Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure (False, Ready)
             Right value -> do
               when interactive (TIO.putStr "=> ")
               LTIO.hPutStrLn stdout (LT.pack (showEmbedValue value))
               hFlush stdout
               pure (True, Ready)
+  where
+    -- a tab around the text of a line is no error in a session; the places stay
+    blankTabs line =
+      let (lead, rest) = T.span isHorizSpace line
+          body = T.dropWhileEnd isHorizSpace rest
+          spaces t = T.replicate (T.length t) " "
+       in spaces lead <> body
+    isHorizSpace c = c == ' ' || c == '\t'
 
-incomplete :: BS.ByteString -> T.Text -> [EmbedDiagnostic] -> Bool
-incomplete rawInput src eds =
-  let totalLines = max 1 (length (T.splitOn "\n" src))
-      trimmed = T.stripEnd (TE.decodeUtf8Lenient rawInput)
-      endsOpen = not (T.null trimmed) && T.last trimmed `elem` ("+-*/(=[{," :: String)
-      atEnd ed =
-        let code = edCode ed
-         in (code `elem` ["emet/E01001", "emet/E01002"] || (code == "emet/E01009" && endsOpen)) && edLine ed >= totalLines - 1
-   in not (null eds) && any atEnd eds
+{- | Whether the parser wants more after the end of the input (root ADR
+0348). For a case without the end of its alternatives, emet gives the place
+of the expression, not that of the end.
+-}
+incomplete :: BS.ByteString -> [Diagnostic] -> Bool
+incomplete input = any atEnd
+  where
+    end = BS.length (B8.dropWhileEnd (`elem` [' ', '\t', '\n']) input)
+    atEnd d = diagCode d `elem` map DiagnosticCode ["emet/E01001", "emet/E01002", "emet/E01009"] && (spanStart (diagSpan d) >= end || openCase (TE.decodeUtf8Lenient (BS.drop (spanStart (diagSpan d)) input)))
+    openCase text =
+      let ws = tokens (T.unpack text)
+       in "case" `elem` ws && (take 1 (reverse ws) == ["of"] || length (filter (== "{") ws) > length (filter (== "}") ws))
+    -- the words and the braces, without strings and comments
+    tokens = \case
+      [] -> []
+      '"' : rest -> tokens (afterString rest)
+      '-' : '-' : rest -> tokens (dropWhile (/= '\n') rest)
+      c : rest
+        | c `elem` ['{', '}'] -> [c] : tokens rest
+        | isAlpha c || c == '_' -> let (more, after) = span (\x -> isAlphaNum x || x `elem` ['_', '\'']) rest in (c : more) : tokens after
+        | otherwise -> tokens rest
+    afterString = \case
+      '\\' : _ : rest -> afterString rest
+      '"' : rest -> rest
+      _ : rest -> afterString rest
+      [] -> []
 
 -- Haskeline supplies the prefix in reverse order, with the suffix left in the editor.
 completeEntry :: FilePath -> Session -> Entry -> H.CompletionFunc IO
@@ -364,7 +419,7 @@ run = do
                 let srcTxt = TE.decodeUtf8Lenient src
                 sources <- collectSessionSources files srcTxt
                 loadEntry sessionFile sources >>= \case
-                  Left (EmbedLoadFailed eds) | incomplete src srcTxt eds -> loop ok (Declaration (src <> "\n" <> s))
+                  Left (EmbedLoadFailed eds) | incomplete src (map (embedDiagToRepl 1 (0, 0) srcTxt) eds) -> loop ok (Declaration (src <> "\n" <> s))
                   _ -> commit ok src
             | otherwise -> loop ok (Declaration (src <> "\n" <> s))
           Ready | "import" : _ <- B8.words s -> commit ok s

@@ -1223,6 +1223,7 @@ embedValueToResult = \case
   ValData _ _ name fields -> RCon name (map embedValueToResult fields)
   ValInlines _ -> RList []
   ValBlocks _ -> RList []
+  ValFunction -> RFun
 
 encodeInlinesValue :: [Inline] -> Enc EmbedValue
 encodeInlinesValue = fmap (stripCarriedVal . resultToEmbedValue) . encodeInlines

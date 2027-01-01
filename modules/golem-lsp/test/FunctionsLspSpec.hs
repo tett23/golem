@@ -8,7 +8,7 @@ import Control.Monad (forM_, void)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString qualified as BS
 import Data.Either (isRight)
-import Data.List (sortOn)
+import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
@@ -97,6 +97,28 @@ withFunctionsOf chapterText act = withSystemTempDirectory "golem-lsp-functions" 
   ws <- openWorkspace tmp
   act tmp ws
 
+twoFilesChapter :: Text
+twoFilesChapter = "@import fn/use.emet * as use\n@import fn/dep.emet * as dep\n\n@use.rule\n\n[= dep.base() + use.cost()]\n"
+
+-- | A project whose two .emet are both used by the chapter, one importing the other, with their texts.
+withTwoFiles :: (Workspace -> Text -> Text -> IO a) -> IO a
+withTwoFiles act = withSystemTempDirectory "golem-lsp-two-files" $ \tmp0 -> do
+  tmp <- canonicalizePath tmp0
+  let use = "import \"dep.emet\"\nimport \"third.emet\"\n\n@block\npub rule :: Blocks\nrule = block::paragraph (inline::text \"-\")\n\npub cost :: Nat\ncost = base\n\npub local :: Nat -> Nat\nlocal cost = cost + third\n"
+      dep = "pub base :: Nat\nbase = 1\n\npub spare :: Nat\nspare = 2\n"
+      files =
+        [ ("manifest.toml", manifestToml testManifest {tmChapters = ["a.gm"]}),
+          ("a.gm", twoFilesChapter),
+          ("fn/use.emet", use),
+          ("fn/dep.emet", dep),
+          ("fn/third.emet", "pub third :: Nat\nthird = 3\n")
+        ]
+  forM_ files $ \(p, text) -> createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 text)
+  ws <- openWorkspace tmp
+  codesOf ws "fn/use.emet" @?= []
+  codesOf ws "a.gm" @?= []
+  act ws use dep
+
 -- | The offset of a needle in a text, and a number of bytes further.
 offsetIn :: Text -> Text -> Int -> Int
 offsetIn text needle k = BS.length (TE.encodeUtf8 (fst (T.breakOn needle text))) + k
@@ -163,6 +185,15 @@ functionsLspTests =
           -- each call in a.gm of the .emet that could not be loaded is G02279 (root ADR 0461)
           codesOf ws'' "a.gm" @?= ["G02279", "G02279", "G02279"]
           assertBool "an error in the .emet" (not (null (codesOf ws'' "fn/book.emet"))),
+      testCase "root ADR 0754, ADR 0733 I3: an error in a .emet of the project gives that error once, and none in the lines without it" $
+        withTwoFiles $ \ws use dep -> do
+          let broken = use <> "\nbad :: Nat\nbad = \"x\"\n"
+              places w path = [(c, spanStart (diagSpan d)) | d <- fromMaybe [] (Map.lookup path (diagnosticsFor w)), diagSeverity d == Error, let DiagnosticCode c = diagCode d]
+          ws1 <- updateFile ws "fn/use.emet" broken
+          places ws1 "fn/use.emet" @?= [("emet/E02101", offsetIn broken "bad = \"x\"" 6)]
+          -- the file that two others of the project reach
+          ws2 <- updateFile ws "fn/dep.emet" (dep <> "\nbad :: Nat\nbad = \"x\"\n")
+          map fst (places ws2 "fn/dep.emet") @?= ["emet/E02101"],
       testCase "formatting of a .emet" $
         withFunctions $ \_ ws -> do
           ws' <- updateFile ws "fn/lib.emet" (libEmet <> "\n\n\n")
@@ -345,6 +376,52 @@ renameTests =
         withFunctions $ \_ ws -> do
           edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double" >>= either (assertFailure . show) pure
           assertBool "edits include fn/book.emet" ("fn/book.emet" `elem` map (locPath . fst) edits),
+      testCase "root ADR 0170: from the declaration, the uses in the files that import it" $
+        withFunctions $ \_ ws -> do
+          let decl = offsetIn libEmet "twice ::" 1
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws (Just manifestText) Nothing "fn/lib.emet" decl "double"
+          applyAll edits [("fn/book.emet", bookEmet), ("fn/lib.emet", libEmet)] @?= [("fn/book.emet", T.replace "twice" "double" bookEmet), ("fn/lib.emet", T.replace "twice" "double" libEmet)]
+          found <- referencesIO ws "fn/lib.emet" decl
+          sortOn locStart (filter ((== "fn/book.emet") . locPath) found) @?= [Location "fn/book.emet" s (s + 5) | s <- [offsetIn bookEmet "twice n" 0]],
+      testCase "root ADR 0170: from a use in another file, the declaration and the calls of .gm" $
+        withTwoFiles $ \ws use _ -> do
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "= base" 2) "ground"
+          lookup "a.gm" (applyAll edits [("a.gm", twoFilesChapter)]) @?= Just (T.replace "[= dep.base()" "[= dep.ground()" twoFilesChapter)
+          calls <- referencesIO ws "fn/use.emet" (offsetIn use "= base" 2)
+          assertBool (show calls) ("a.gm" `elem` map locPath calls),
+      testCase "root ADR 0162: completion in a row of requirements gives the requirements, and only there" $
+        withTwoFiles $ \ws use _ -> do
+          let at w = map cmpLabel <$> completionsIO w "fn/use.emet" (offsetIn use "Nat -> Nat\nlocal" 7)
+              typed row = updateFile ws "fn/use.emet" (T.replace "local :: Nat -> Nat" ("local :: Nat -> " <> row) use)
+          inRow <- typed "<" >>= \w -> map cmpLabel <$> completionsIO w "fn/use.emet" (offsetIn use "Nat -> Nat\nlocal" 8)
+          assertBool (show inRow) (all ("Golem" `T.isPrefixOf`) inRow && all (`elem` inRow) ["GolemCommand", "GolemFile", "GolemSetting"])
+          outside <- at ws
+          assertBool (show outside) (all (`elem` outside) ["Nat", "cost", "base"]),
+      testCase "root ADR 0170: the variables of a type have names in the order a, b" $
+        withTwoFiles $ \ws _ _ -> do
+          let text = "pub use :: Nat\nuse = keep 1\n  where {\n    keep y = y\n  }\n"
+          ws' <- updateFile ws "fn/free.emet" text
+          let shownAt needle = fromMaybe "" <$> hoverIO ws' "fn/free.emet" (offsetIn text needle 0)
+          shown <- shownAt "keep y"
+          assertBool (show shown) ("keep :: a -> " `T.isInfixOf` shown && not ("__" `T.isInfixOf` shown))
+          nameTypeVariables "f :: __g0 -> ?t3 -> <|__re0> __g0" @?= "f :: a -> b -> <|c> a"
+          nameTypeVariables "f :: a -> ?t3 -> my__g0 -> x?t1" @?= "f :: a -> b -> my__g0 -> x?t1",
+      testCase "root ADR 0170: a local name of the spelling of a function leaves the calls of .gm" $
+        withTwoFiles $ \ws use _ -> do
+          edits <- either (assertFailure . show) pure =<< renameAtIO ws Nothing Nothing "fn/use.emet" (offsetIn use "local cost" 7) "price"
+          nub (map (locPath . fst) edits) @?= ["fn/use.emet"],
+      testCase "root ADR 0170: a new name that meets another, a name not of .gm for a command, a reserved word: an error in words" $
+        withTwoFiles $ \ws use dep -> do
+          let refused path text needle k new = either renameMessage (const "") <$> renameAtIO ws Nothing Nothing path (offsetIn text needle k) new
+          -- E02108 of root ADR 0160: the file that imports it has the name, whether or not it uses the function
+          used <- refused "fn/dep.emet" dep "base ::" 0 "cost"
+          assertBool (show used) ("(E02104)" `T.isInfixOf` used && not ("Embed" `T.isInfixOf` used))
+          refused "fn/dep.emet" dep "spare ::" 0 "cost" >>= (@?= "同じ有効範囲の名前と重なります: cost")
+          -- and the names of its other import
+          refused "fn/dep.emet" dep "spare ::" 0 "third" >>= (@?= "同じ有効範囲の名前と重なります: third")
+          refused "fn/use.emet" use "rule ::" 0 "ruleTwo" >>= (@?= ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: ruleTwo")
+          keyword <- refused "fn/use.emet" use "local cost" 7 "case"
+          keyword @?= "`case` is a reserved keyword",
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"
@@ -468,7 +545,10 @@ tokenTests :: TestTree
 tokenTests =
   testGroup
     "semantic tokens of a .emet (docs/adr/0170)"
-    [ testCase "columns after Japanese text in the negotiated unit" $ do
+    [ testCase "root ADR 0170: the names of declarations have the modifier declaration" $ do
+        toks <- emetSemanticTokens Utf8 "f :: Nat\nf = g\n"
+        [(l, c, m) | L.SemanticTokenAbsolute l c _ _ m <- toks, c == 0 || l == 1] @?= [(0, 0, [L.SemanticTokenModifiers_Declaration]), (1, 0, [L.SemanticTokenModifiers_Declaration]), (1, 2, []), (1, 4, [])],
+      testCase "columns after Japanese text in the negotiated unit" $ do
         let src = "f :: String\nf = \"あ😀\" ++ g\n"
             toks enc = do
               allToks <- emetSemanticTokens enc src
@@ -569,12 +649,12 @@ withTypes act = withSystemTempDirectory "golem-type-definition" $ \tmp -> do
 -- | A client session against the server over pipes, in the project of the functions.
 sessionTests :: TestTree
 sessionTests =
-  testCase "a session: semantic tokens, symbols, hover and renaming of a .emet" $
+  testCase "root ADR 0170: a session: semantic tokens, symbols, hover and renaming of a .emet" $
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
       void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
-      (tokens, names, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
+      (tokens, names, kinds, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
         doc <- LT.openDoc "fn/book.emet" "emet"
         rsp <- LT.request M.SMethod_TextDocumentSemanticTokensFull (L.SemanticTokensParams Nothing Nothing doc)
         let tokens = case rsp of
@@ -592,14 +672,18 @@ sessionTests =
         let renamedFiles = case edit of
               M.TResponseMessage _ _ (Right (L.InL (L.WorkspaceEdit (Just changes) _ _))) -> [drop (length dir + 1) p | u <- Map.keys changes, Just p <- [L.uriToFilePath u]]
               _ -> []
+        alias <- LT.createDoc "fn/alias.emet" "emet" "type Price = Nat\ndata K = A | B\nf :: Price -> Nat\nf x = x"
+        kinds <- either (const []) (\ds -> [(n, d, k) | L.DocumentSymbol n d k _ _ _ _ _ <- ds]) <$> LT.getDocumentSymbols alias
         gm <- LT.openDoc "a.gm" "golem"
         items <- LT.getCompletions gm (L.Position 6 8)
         let details = [(n, d) | L.CompletionItem n _ _ _ _ d _ _ _ _ _ _ _ _ _ _ _ _ _ <- items]
         liftIO (pure ())
-        pure (tokens, names, hovered, sortOn id renamedFiles, details)
+        pure (tokens, names, kinds, hovered, sortOn id renamedFiles, details)
       hClose clientOut
       assertBool "tokens" (tokens > 10)
-      assertBool "symbols include taxIncluded and total" (all (`elem` names) ["taxIncluded", "rule", "total"])
+      -- the declarations that the file writes, and no import that Golem adds (root ADR 0170)
+      names @?= ["golem_host", "lib.emet", "taxIncluded", "rule", "total", "tidy", "pages"]
+      kinds @?= [("Price", Just "Nat", L.SymbolKind_TypeParameter), ("K", Nothing, L.SymbolKind_Enum), ("f", Just "Price -> Nat", L.SymbolKind_Function)]
       assertBool "completion includes total" (any ((== "total") . fst) details)
       assertBool "hover non-empty" (isJust hovered)
       renamedFiles @?= ["a.gm", "fn/book.emet"]

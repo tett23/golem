@@ -22,6 +22,10 @@ withTempDir name action = do
   createDirectoryIfMissing True dir
   bracket (pure dir) removeDirectoryRecursive action
 
+-- | The value of a call, without its steps.
+callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
+callEntry entry name args = fmap fst <$> callEntryWithConfig entry defaultEmbedCallConfig name args
+
 withRecipeEntry :: FilePath -> Text -> (EmbedEntry -> IO a) -> IO a
 withRecipeEntry path src action = do
   res <- loadEntry path (Map.singleton path src)

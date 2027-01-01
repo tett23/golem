@@ -44,7 +44,8 @@ lintProject files profile noNotices verbose root = do
         Just prog ->
           ideLint (epSources prog) >>= \case
             Left _ -> pure []
-            Right eds -> pure (mapMaybe (toEmetDiag prog) eds)
+            -- the evaluation reported the bindings of where that are not used
+            Right eds -> pure (mapMaybe (toEmetDiag prog) (filter ((/= "emet/E02109") . edCode) eds))
       let m = projectManifest (evProject e)
           boundaryInfos = concat [commentBoundaryInfos fid (sfCst sf) | (fid, sf) <- Map.toList (projectSources (evProject e))]
           regular = finish (manifestSilencedNotices m) (manifestSilencedInfo m) (evDiagnostics e <> lintEvaluated e <> emetDiags)
@@ -57,7 +58,7 @@ lintProject files profile noNotices verbose root = do
       src <- Map.lookup file (epSources prog)
       let off = lineOffset src (edLine ed) (edColumn ed)
           sev
-            | edCode ed `elem` ["E02109", "emet/E02109"] || edSeverity ed == "Notice" = Notice
+            | edSeverity ed == "Notice" = Notice
             | edSeverity ed == "Warning" = Warning
             | edSeverity ed == "Info" = Info
             | otherwise = Error

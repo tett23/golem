@@ -8,7 +8,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR qualified as D
-import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntry, closeEntry, loadEntry)
+import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntryWithConfig, closeEntry, defaultEmbedCallConfig, loadEntry)
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Plugin (callCommand, loadPlugin, pluginCommands)
@@ -77,7 +77,7 @@ emetCompileTests =
             bracket (pure entry) closeEntry $ \e -> do
               let callSp = mkSpan (FileId 3) 12 34
               forM_ ["", "hello", "本文"] $ \arg -> do
-                evalRes <- callEntry e "prefix" [ArgString arg]
+                evalRes <- fmap fst <$> callEntryWithConfig e defaultEmbedCallConfig "prefix" [ArgString arg]
                 evalInls <- case evalRes of
                   Right (ValInlines ins) -> pure ins
                   other -> assertFailure ("unexpected eval result: " <> show other)
@@ -210,5 +210,23 @@ emetCompileTests =
           createDirectoryIfMissing True (tmp </> "fn")
           writeUtf8Lf (tmp </> "fn/helper.emet") "pub twice :: Nat -> Nat -> Nat\ntwice n unused = n * 2\n"
           (cLint, outLint, errLint) <- golemAt tmp ["lint"]
-          assertBool ("expected emet lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess && "emet/" `isInfixOf` errLint)
+          assertBool ("expected emet lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess && "emet/" `isInfixOf` errLint),
+      testCase "root ADR 0162, ADR 0733 I3: golem lint gives each finding of each .emet once" $
+        withSystemTempDirectory "golem-0162-lint" $ \tmp -> do
+          let manifest = manifestToml testManifest {tmChapters = ["a.gm"]}
+              unusedBinding = "\npub f :: Nat -> Nat\nf n = n\n  where {\n    left = 1\n  }\n"
+              lint = readCreateProcessWithExitCode (proc "golem" ["lint"]) {cwd = Just tmp} ""
+              count code err = length [() | l <- lines err, code `isInfixOf` l]
+          writeUtf8Lf (tmp </> "manifest.toml") manifest
+          writeUtf8Lf (tmp </> "a.gm") "@import a.emet * as a\n@import b.emet * as b\n@import lib.emet * as lib\n\n[= a.f(1) + b.g(1) + lib.f(1)]\n"
+          writeUtf8Lf (tmp </> "lib.emet") ("pub one :: Nat\none = 1\n" <> unusedBinding)
+          writeUtf8Lf (tmp </> "a.emet") "pub f :: Nat -> Nat\nf n = n\n"
+          writeUtf8Lf (tmp </> "b.emet") "import \"lib.emet\"\n\npub g :: Nat -> Nat\ng n = n + one\n\nhidden :: Nat\nhidden = 1\n"
+          (_, _, err) <- lint
+          count "notice[E02109]" err @?= 1
+          -- a finding of a file that is not the first of the project
+          assertBool err (count "b.emet:6:" err == 1 && count "emet/E07103" err == 1)
+          writeUtf8Lf (tmp </> "manifest.toml") (manifest <> "\n[diagnostics]\nsilence-notices = [\"E02109\"]\n")
+          (_, _, silenced) <- lint
+          count "notice[E02109]" silenced @?= 0
     ]

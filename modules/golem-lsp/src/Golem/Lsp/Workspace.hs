@@ -355,10 +355,13 @@ refreshLoose :: Workspace -> Workspace
 refreshLoose ws =
   ws {wsLoose = Map.fromList [(p, loose (sourceSyntax ws) p t) | (p, t) <- Map.toList (wsOverlay ws), takeExtension p == ".gm", not (p `Set.member` projectPaths ws), not (p `Set.member` assetPaths ws)]}
 
--- | Open .emet files that the project did not load (root ADR 0754).
+{- | Open .emet files that the project did not load (root ADR 0754). The
+project loaded a file even if the functions do not check: an error in one of
+them takes none of them out of the project.
+-}
 standaloneEmetPaths :: Workspace -> Map FilePath Text
 standaloneEmetPaths ws =
-  let inProject = maybe Set.empty (Map.keysSet . epFileIds) (wsEvaluated ws >>= evFunctions)
+  let inProject = Set.fromList (maybe [] (map siPath . Map.elems . evFunctionSources) (wsEvaluated ws))
    in Map.filterWithKey (\p _ -> isEmet p && not (p `Set.member` inProject)) (wsOverlay ws)
 
 {- | Suppress the missing-manifest error when only standalone .emet files are
