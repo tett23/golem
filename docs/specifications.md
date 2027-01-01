@@ -998,6 +998,12 @@ CI は、`workflow_dispatch` を動かすことと、その結果を本文に書
 ジョブは、Lean 4.7.0 と GHC 9.10.3 を用意し、`cabal build all` で全パッケージを組んでから `check.sh` を動かし、120 分で打ち切る。
 失敗した夜間の実行は、メンテナーへの知らせになり、その日のマージから原因を探して直す。
 この知らせは、失敗したジョブごとの issue である。
+
+同じジョブは、前の周の区間を使う条件の証明（[root ADR 0893](adr/0893-take-later-intervals-from-the-round-before.md)）を、`experiments/interval-reuse-proof/check.sh` で検査する。
+`check.sh` は、すべての証明に `sorry` が無く、公理が Lean の `propext`、`Classical.choice`、`Quot.sound` だけであることを確かめる。
+続けて、証明のモデルの定義と golem-layout の関数に同じ入力を渡し、結果を比べる。
+仮定、保証の範囲と依存関係は、[`design.md`](../experiments/interval-reuse-proof/design.md) と [Lean の依存関係](lean-dependencies-interval-reuse-proof.md) に書く。
+ジョブは最後に、golem-layout のテストのうちこの ADR のものを、`GOLEM_PAGINATION_DEEP=1` で本の数を増やして動かす。
 ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
 同じ題の開いた issue があれば、そこにコメントを足す。
 省いたジョブは失敗に数えない。
@@ -1808,6 +1814,7 @@ golem-font のテストが、このフォントの `num_charmaps` が元のフ�
 `scripts/wasm/compare.sh` の入力には、ページ番号の参照が三周で落ち着く本 `examples/driver/page-rounds` がある（[root ADR 0894](adr/0894-take-code-page-references-and-figures-from-the-round-before.md)）。
 ページの動く参照と動かない参照を、段落、リスト、表、図版、コードブロックに持つ本で、スレッドの無い `golem.wasm` でも、前の周の組版を使った PDF がネイティブの PDF と同じになることを確かめる。
 この本は、原稿の改ページで 11 の区間に分かれるので、区間ごとの改ページの探索（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)）の結果が、ネイティブと同じになることも確かめる。
+二周めでは、変わった区間の後ろの区間を、行の番号をずらして前の周から使う（[root ADR 0893](adr/0893-take-later-intervals-from-the-round-before.md)）。
 
 `compare.sh` は、入力ごとの組版を `COMPARE_TIMEOUT` 秒（既定は 600 秒）で止め、止めた入力の終了の状態を `exit timeout` と書く。
 止まらない入力で、CI のジョブが時間切れまで待たないためである。
@@ -9860,7 +9867,8 @@ PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（�
 章の始まり、段落スタイルの `page-break` でページを改める段落、奇数ページから始まる見出しも、前のページを必ず閉じるので、その前で区間を終える。
 前の区間で選んだ組み方を閉じた状態（送った図版と続きの脚注を含む）から次の区間を始め、区間をまたいだ最適は求めない。
 格子の本組では、区間を並列に解く（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)、「並列の実行」の節）。
-選ぶ改ページは、前から順に解いたときと同じである。
+ページ番号の参照で組版を繰り返すときは、前の周と番号のほかが同じ区間を、前の周から使う（[root ADR 0893](adr/0893-take-later-intervals-from-the-round-before.md)）。
+どちらの場合も、選ぶ改ページは、前から順に解いたときと同じである。
 
 区間の各ページでは、そのページの始めの状態から今の規則で置いたときに閉じる位置を d = 0 とし、本文の上限を d 行（d = 1 … `page-shortfall`）下げて閉じた位置を候補とする。
 自由な配置では、d 行を版面の格子の行送り（`[page.grid]`）の d 倍の長さとする。
@@ -14309,7 +14317,16 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
   - 回り込むフレームで短くなる行が前の周と同じである。
   - 単位の数とリストの印の幅が前の周と同じである。どちらかが異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。
 - この条件は、段落、見出し、表、コードブロック、図版に同じく当てはまる。ただし、表のキャプションは、本文の流れに並べる段で毎周組む。回り込む図版の横の段落は、その図版、同じ図版の横のほかの段落、その次の単位のどれかが条件を満たさないときも組み直す。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
-- 格子の本組では、設定と本文の流れが前の周と等しければ、前の周のページ割り付けを使う。流れの一部が変わったときは、先頭から続けて一致した改ページ探索の区間を再利用し、残りの区間を探索して現在の本文を配置する。自由配置、回り込み枠、ゲラのディスクキャッシュを使うときは、元の経路で割り付ける。どの経路でも、現在の周の組版データを描画と diagnostics に使う（[root ADR 0822](adr/0822-reuse-grid-pagination-between-s2-rounds.md)）。
+- 格子の本組では、設定と本文の流れが前の周と等しければ、前の周のページ割り付けを使う（[root ADR 0822](adr/0822-reuse-grid-pagination-between-s2-rounds.md)）。流れの一部が変わったときは、改ページの探索の区間（「区間ごとの動的計画法による改ページ」の節）ごとに、前の周の結果を使うかを決める。
+  - 先頭から続けて前の周と一致した区間は、前の周の結果をそのまま使う。
+  - その後ろの区間は、前の周の同じ位置の区間と、行やブロックの番号とページ番号のずれのほかが同じなら、前の周の結果を、ページ番号をずらして使う（[root ADR 0893](adr/0893-take-later-intervals-from-the-round-before.md)）。使うのは、次の条件をすべて満たす区間である。
+    - 後ろに区間が続くかどうかが、前の周と等しい。
+    - 流れが、行とブロックのすべての番号に同じ数を足すと、前の周の流れと等しい。
+    - 始めの状態のうち探索が読む項目が、ページ番号のほかは前の周と等しい。ページ番号の差は偶数で、差があるときは、どちらの始めも 1 ページ目でない。
+    - 番号に足す数が 0 でないときは、本の全体に、ドロップキャップの先頭行の指定が無い。
+    - 番号に足す数が 0 でないときは、前の周の始めと終わりの状態が、探索の読む番号を持たない。次の区間に残る図版があるときと、改ページの無い最後の区間のようにページの途中で終わるときは、番号を持つ。
+  - ほかの区間は探索する。選んだ改ページで、現在の本文の全体を配置する。
+- 自由配置、回り込み枠、ゲラのディスクキャッシュを使うときは、前の周の割り付けを使わない。どの経路でも、現在の周の組版データを描画と diagnostics に使う（[root ADR 0822](adr/0822-reuse-grid-pagination-between-s2-rounds.md)）。
 
 `style.toml` の `[index]` の `columns` が版面の段数と異なる場合、PDF は `@index` の位置で段数を切り替える（[docs/adr/0025](adr/0025-index-columns.md)）。
 `@columns` で段組みを切り替えた本では、版面の段数の代わりに `@index` の位置の今の段組みの段数と比べ、次の規則の「版面」を今の段組みと読み替える（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)、「原稿の途中の段組みの切り替え」の節）。
