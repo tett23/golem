@@ -17514,7 +17514,7 @@ HTML と EPUB では、PDF の図版の代わりに `web` の画像を使うの�
 SVG の図版の中のフォントと、輪郭だけで描いた字のフォントは、どの欄にも入らない。
 
 一覧を一つでも作れなければ、G08126 で止め、成果物も一覧も公開せず、以前の `build/` を保持する。
-`license bom` を持たない古い ktav では、メッセージに、要る版（v1.0.0 以降）と今の版を添える。
+`license bom` を持たない古い ktav では、メッセージに、要る版（v1.0.0 以降）、今の版、ktav を新しくすることを添える。
 
 ktav で確かめないビルドは、書き出したターゲットの一覧を消す。
 フォントを同梱しない設定に変えた HTML と EPUB を組んだときも、その一覧を消す。
@@ -19456,6 +19456,10 @@ release.yml は、週に一度、月曜の 15:17 UTC にも、`schedule` で `ma
 
 タグを付ける前には、そのコミットで `workflow_dispatch` の実行が成功したことを確かめる。
 `schedule` の実行は出力の決定性を比べないので、代わりにはならない。
+
+タグを付ける前には、この `golem` が使うコマンドを持つ ktav がリリースされていることも確かめる。
+フォントの一覧を書く `golem` は `ktav license bom` を使うので、ktav v1.0.0 を先にリリースする（[root ADR 0895](adr/0895-put-the-font-bill-of-materials-beside-the-output.md)）。
+順番が逆になると、ktav でフォントを確かめるビルドが、入れられる ktav の無いまま G08126 で止まる。
 
 配布物のビルドは、CI と同じ用意のスクリプトで wasmtime、sofel、emet を用意する（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 Linux では、Alpine のコンテナに rustup が無いので、sofel と emet を musl の向けにコンテナの外で作り、コンテナの中のビルドがそれを使う。

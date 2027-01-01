@@ -138,7 +138,7 @@ failureTests =
         ("bom-refused", ["font_not_approved"]),
         ("bom-killed", []),
         ("bom-empty", []),
-        ("bom-unknown", ["unrecognized subcommand", "ktav v1.0.0", "1.0.0-rc9"])
+        ("bom-unknown", ["unrecognized subcommand", "ktav v1.0.0", "1.0.0-rc9", "ktav を新しくしてから"])
       ]
     refused project ktav targets said = do
       (code, _, errs) <- golemAt project (["build", "--check-font-licenses", "--ktav", ktav] <> targetArgs targets)

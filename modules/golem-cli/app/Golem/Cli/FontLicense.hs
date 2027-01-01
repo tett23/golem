@@ -46,7 +46,6 @@ import System.Posix.Files (FileStatus, getSymbolicLinkStatus, isDirectory, isReg
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 import System.Process (CreateProcess (..), StdStream (CreatePipe, NoStream), proc, waitForProcess, withCreateProcess)
-import Text.Read (readMaybe)
 #endif
 
 data FontLicenseOptions = FontLicenseOptions
@@ -177,21 +176,14 @@ listFonts ktav root stage = \case
           | Right (J.Object _) <- J.eitherDecodeStrict' list -> pure (Right list)
           | otherwise -> pure (Left "ktav が書いた一覧を読み取れません")
         Right (ExitFailure code, _, err) -> do
-          version <- Exception.try @Exception.IOException (run ["--version"] Nothing)
-          pure (Left ("ktav が終了コード " <> T.pack (show code) <> " で終わりました: " <> T.strip (TE.decodeUtf8Lenient err) <> either (const "") older version))
-    older = \case
-      (ExitSuccess, answer, _)
-        | name : _ <- reverse (T.words (TE.decodeUtf8Lenient answer)),
-          Just version <- ktavVersion name,
-          version < ([1, 0, 0], True) ->
-            "。フォントの一覧には ktav v1.0.0 以降が要ります（今の版は " <> name <> "）"
+          let said = T.strip (TE.decodeUtf8Lenient err)
+          hint <- if "unrecognized subcommand 'bom'" `T.isInfixOf` said then tooOld <$> Exception.try @Exception.IOException (run ["--version"] Nothing) else pure ""
+          pure (Left ("ktav が終了コード " <> T.pack (show code) <> " で終わりました" <> hint <> ": " <> said))
+    -- a ktav from before the command (ktav ADR 0093)
+    tooOld answer = "。フォントの一覧には ktav v1.0.0 以降が要ります" <> current answer <> "。ktav を新しくしてから、もう一度ビルドしてください"
+    current = \case
+      Right (ExitSuccess, answer, _) | name : _ <- reverse (T.words (TE.decodeUtf8Lenient answer)) -> "（今の版は " <> name <> "）"
       _ -> ""
-
--- | The numbers of a version, and whether it is a release, which comes after its pre-releases.
-ktavVersion :: Text -> Maybe ([Int], Bool)
-ktavVersion name = (,T.null pre) <$> traverse (readMaybe . T.unpack) (T.splitOn "." numbers)
-  where
-    (numbers, pre) = T.breakOn "-" (T.takeWhile (/= '+') name)
 
 -- | Run ktav with its standard input, which it need not read to the end.
 runKtav :: FilePath -> FilePath -> [String] -> Maybe BS.ByteString -> IO (ExitCode, BS.ByteString, BS.ByteString)
