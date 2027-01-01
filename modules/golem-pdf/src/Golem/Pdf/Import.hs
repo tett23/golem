@@ -27,6 +27,7 @@ module Golem.Pdf.Import
     SpotDefinitions,
     spotDefinitions,
     importPageFor,
+    importedFontNames,
     readInspectionObjects,
     contentOperand,
     importErrorText,
@@ -1421,6 +1422,32 @@ importPageFor :: PageUse -> Int -> ByteString -> Either ImportError ImportedPage
 importPageFor use n bytes = do
   (page, state) <- runM (importM use n bytes) (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
   pure page {ipDecodedBytes = maxDecodedBytes - stLeft state}
+
+{- | The names of the fonts of a page placed, each once and sorted (root ADR
+0895): every font that its resources reach, as it is copied with them. A
+composite font is counted by its CIDFont, and a font without a name is
+@(unnamed)@.
+-}
+importedFontNames :: ImportedPage -> [Text]
+importedFontNames page = Set.toAscList (Set.fromList (concatMap fonts (ipResources page : maybe [] pure (ipGroup page) <> Map.elems objects)))
+  where
+    objects = Map.fromList (ipObjects page)
+    fonts = \case
+      ODict kv -> [name kv | isFont kv] <> concatMap (fonts . snd) kv
+      OStream kv _ -> concatMap (fonts . snd) kv
+      OArr xs -> concatMap fonts xs
+      _ -> []
+    isFont kv = case lookup "Subtype" kv of
+      Just (OName kind) -> kind `elem` ["Type1", "MMType1", "TrueType", "CIDFontType0", "CIDFontType2", "Type3"] && maybe True (== OName "Font") (lookup "Type" kv)
+      _ -> False
+    name kv = case lookup "BaseFont" kv of
+      Just (OName n) -> written n
+      Just (ORef k) | Just (OName n) <- Map.lookup k objects -> written n
+      _ -> unnamed
+    written n
+      | T.null n = unnamed
+      | otherwise = let bytes = unescapeName (TE.encodeUtf8 n) in fromRight (TE.decodeLatin1 bytes) (TE.decodeUtf8' bytes)
+    unnamed = "(unnamed)"
 
 importM :: PageUse -> Int -> ByteString -> M ImportedPage
 importM use n bytes = do
