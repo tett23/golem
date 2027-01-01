@@ -1,6 +1,6 @@
 # ADR 0895: ktav で確かめたフォントの一覧を成果物の隣に書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
