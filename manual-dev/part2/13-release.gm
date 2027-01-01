@@ -39,6 +39,7 @@ $ gh run rerun <実行の ID> --failed
 + バージョンを上げるプルリクエストを作る。[code: VERSION] を新しいバージョン（例：[code: 0.1.0-rc1]）に書き換え、識別子を除いた [code: X.Y.Z] を全パッケージの cabal ファイルの [code: version] に書く。CI の [code: release-scripts] ジョブが、二つの一致を検査する。[code: VERSION] を書き換えた後に [code: sh scripts/gen-embedded.sh] を走らせ、生成し直した [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] も同じプルリクエストに入れる。
 + プルリクエストを [code: main] にマージする。
 + マージしたコミットで、[code: release.yml] の [code: workflow_dispatch] の実行が成功したことを確かめる。
++ この [code: golem] が使うコマンドを持つ ktav がリリースされていることを確かめる。[code: ktav license bom] を使うので、ktav v1.0.0 より先に [code: golem] のタグを付けない。
 + 確かめたコミットに、[code: v] に [code: VERSION] の内容を続けたタグ（例：[code: v0.1.0-rc1]）を付けて push する。
 + [code: release.yml] が、配布物を作って検査し、下書きのリリースを作る。プレリリースのタグでは、プレリリースの印が付く。
 + 下書きのリリースノートを読み、分類やまとめ方がおかしければ手で直す。
