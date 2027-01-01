@@ -1,25 +1,20 @@
 import IntervalReuse
 
 /-!
-root ADR 0893 (draft): what holds of the intervals with H1 and H2 alone.
-`Valid` of IntervalReuse.lean leaves out whether the column closed last was
-closed in the interval, which `moveSolved` reads; `ValidHead` adds it. It is
-no hypothesis on the placing of a page: every interval that `solveIntervals`
-gives has it (`solveIntervals_validHead`), and the first round has no round
-before. The last theorem, `rounds_shortfalls`, has no hypothesis but H1 and H2.
+root ADR 0893 (draft): what is taken of the round before is what solving
+again gives, with H1 and H2 alone. `ValidHead` is no hypothesis on the placing
+of a page: every interval that `solveIntervals` gives has it
+(`root_adr0893_i1_solveIntervals_valid`), and the first round has no round
+before. So `root_adr0893_i1_rounds` has no hypothesis but H1 and H2.
 -/
 
 namespace IntervalReuse
 
-/-- `Valid`, and the column closed last was closed in the interval in both results or in neither. -/
+/-- An interval kept whose result is that of solving it from its start, the column closed last closed in the interval in
+both or in neither: `moveSolved` reads that. -/
 def ValidHead (g : Placer) (env : Env) (fuel : Nat) (i : GridInterval) : Prop :=
   ∃ r, solveWith g env fuel i.start i.input = some r ∧ SolvedSame i.solved r
     ∧ closedIn i.start.page i.solved.st = closedIn i.start.page r.st
-
-theorem ValidHead.valid {g : Placer} {env : Env} {fuel : Nat} {i : GridInterval} (h : ValidHead g env fuel i) :
-    Valid g env fuel i := by
-  obtain ⟨r, h1, h2, _⟩ := h
-  exact ⟨r, h1, h2⟩
 
 /-- The same d, and states that a page placed reads the same. -/
 def ReadSame (a b : GridSolved) : Prop := a.ds = b.ds ∧ readPart a.st = readPart b.st
@@ -57,6 +52,21 @@ theorem solveFrom_validHead (g : Placer) (wb : WellBehaved g) (env : Env) (fuel 
       rw [h'] at taken
       cases taken
       exact solvedBefore_validHead g wb env fuel st input i _ (valid i rfl) h
+
+/-- root ADR 0893 I1, one interval: what `solvedBefore` gives is what solving the interval again gives. -/
+theorem root_adr0893_i1_solvedBefore (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St)
+    (input : Interval) (old : GridInterval) (r : GridSolved) (valid : ValidHead g env fuel old)
+    (taken : solvedBefore env st input old = some r) :
+    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
+  obtain ⟨r', h1, h2, _⟩ := solvedBefore_validHead g wb env fuel st input old r valid taken
+  exact ⟨r', h1, h2⟩
+
+theorem solveFrom_sound (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St) (input : Interval)
+    (old : Option GridInterval) (r : GridSolved) (valid : ∀ i, old = some i → ValidHead g env fuel i)
+    (taken : solveFrom g env fuel st old input = some r) :
+    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
+  obtain ⟨r', h1, h2, _⟩ := solveFrom_validHead g wb env fuel st input old r valid taken
+  exact ⟨r', h1, h2⟩
 
 /-- `viaGuess` of `solveIntervals`. -/
 def solveStep (g : Placer) (env : Env) (fuel : Nat) (guess : Option St) (st : St) (old : Option GridInterval) (input : Interval) :
@@ -124,7 +134,7 @@ theorem drop_one_mem {α : Type} (xs : List α) (x : α) (h : x ∈ xs.drop 1) :
   | cons y ys => exact List.mem_cons_of_mem _ h
 
 /-- The intervals kept for the next round are results of solving them, round after round. -/
-theorem solveIntervals_validHead (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
+theorem root_adr0893_i1_solveIntervals_valid (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
     (before : List GridInterval) (guesses : List St) (st : St) (intervals : List Interval) (out : List GridInterval)
     (valid : ∀ i, i ∈ before → ValidHead g env fuel i)
     (solved : solveIntervals g env fuel before guesses st intervals = some out) :
@@ -173,7 +183,7 @@ theorem shortfallsOf_read {a b : List GridInterval} (h : AllRel IntervalRead a b
 
 /-- With the round before and any guesses, the d of every page and the shortfalls are those of solving each interval in
 turn without them, and every state is read the same. -/
-theorem solveIntervals_read (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
+theorem root_adr0893_i1_solveIntervals_read (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
     (before : List GridInterval) (guesses : List St) (st st' : St) (intervals : List Interval)
     (out : List GridInterval) (valid : ∀ i, i ∈ before → ValidHead g env fuel i) (same : readPart st = readPart st')
     (solved : solveIntervals g env fuel before guesses st intervals = some out) :
@@ -212,15 +222,15 @@ theorem rounds_validHead (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : N
     (h : Rounds g env fuel before) : ∀ i, i ∈ before → ValidHead g env fuel i := by
   induction h with
   | first => intro i hi; cases hi
-  | next before guesses st intervals out _ solved ih => exact solveIntervals_validHead g wb env fuel before guesses st intervals out ih solved
+  | next before guesses st intervals out _ solved ih => exact root_adr0893_i1_solveIntervals_valid g wb env fuel before guesses st intervals out ih solved
 
-/-- After any number of rounds, taking the intervals of the round before gives the d of every page and the shortfalls of
+/-- root ADR 0893 I1, all the intervals. After any number of rounds, taking the intervals of the round before gives the d of every page and the shortfalls of
 solving each interval in turn. -/
-theorem rounds_shortfalls (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (before : List GridInterval)
+theorem root_adr0893_i1_rounds (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (before : List GridInterval)
     (guesses : List St) (st : St) (intervals : List Interval) (out : List GridInterval) (rounds : Rounds g env fuel before)
     (solved : solveIntervals g env fuel before guesses st intervals = some out) :
     ∃ out', solveIntervals g env fuel [] [] st intervals = some out' ∧ AllRel IntervalRead out out'
       ∧ shortfallsOf out = shortfallsOf out' :=
-  solveIntervals_read g wb env fuel before guesses st st intervals out (rounds_validHead g wb env fuel before rounds) rfl solved
+  root_adr0893_i1_solveIntervals_read g wb env fuel before guesses st st intervals out (rounds_validHead g wb env fuel before rounds) rfl solved
 
 end IntervalReuse

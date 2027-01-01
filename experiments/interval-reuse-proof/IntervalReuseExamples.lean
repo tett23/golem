@@ -1,13 +1,13 @@
-import IntervalReuse
+import IntervalReuseNoWait
 
 /-!
-root ADR 0893 (draft): a placer that reads ids and pages and has H1 and H2,
-and the counterexamples to five statements of IntervalReuse.lean.
+root ADR 0893 (draft): a placer that reads ids and pages and has H1, H2 and
+H3, and the counterexamples to five statements of the first design.
 -/
 
 namespace IntervalReuse
 
-/-! ## H1 and H2 can be had -/
+/-! ## H1, H2 and H3 can be had -/
 
 /-- Places one flow on a page. On an odd page the page after is blank. It reads the ids, the pages and d:
 the column closed holds the ids of the flow; the state keeps the last of them, one on, as `i + 1` of a table part does;
@@ -86,6 +86,17 @@ def env0 : Env := ⟨true, 2, 64, true, 1, []⟩
 
 def startOn (page : Int) (done : List PageOut) : St := ⟨page, [], [], [], [], [], [], none, none, done, [], [], [], [], []⟩
 
+/-- H3 too: the no-break of a flow of shape 2 waits only when the interval goes on. -/
+theorem oneByOne_noWait : NoWaitAtEnd oneByOne := by
+  intro env more v d h
+  simp only [oneByOne] at h ⊢
+  cases hl : v.left with
+  | nil => rfl
+  | cons f rest =>
+    rw [hl] at h
+    have h : rest.isEmpty = true := h
+    simp [h]
+
 /-- Three lines from the id `i`, a figure sent on and a paragraph before a break. -/
 def three (i : Int) : Interval := ⟨[⟨0, some 0, [i, i + 1]⟩, ⟨1, some 0, [i + 2]⟩, ⟨2, some 0, [i + 3, i + 4]⟩], false⟩
 
@@ -102,15 +113,18 @@ theorem oneByOne_solves :
 
 /-! ## Counterexamples
 
-Two things make five statements of IntervalReuse.lean false. Neither changes a d: `rounds_shortfalls` of
-IntervalReuseRounds.lean holds with H1 and H2 alone.
+Two things made five statements of the first design false. Neither changes a d: `root_adr0893_i1_rounds` holds with H1
+and H2 alone. Each theorem `not_…` here is the negation of the statement as it was.
 
-The first is a placer that ends an interval with a no-break waiting and no column closed. `samePlacing` then
-compares the column closed last, which it let differ before. The Haskell code empties `sNoBreak` where an interval ends
-(`stepOnePageGrid`, Paginate.hs:1917-1925), and neither H1 nor H2 says so.
+The first is a placer that ends an interval with a no-break waiting and no column closed. `samePlacing` then compares the
+column closed last, which it let differ before. H3 rules it out (`waits_waits`).
 
 The second is an interval kept for which `Valid` holds but whose column closed last was closed before the interval, where that
-of solving it was closed in it. No round leaves such an interval (`solveIntervals_validHead`). -/
+of solving it was closed in it. `ValidHead` rules it out. -/
+
+/-- `ValidHead` as the first design had it, without the column closed last. -/
+def Valid (g : Placer) (env : Env) (fuel : Nat) (i : GridInterval) : Prop :=
+  ∃ r, solveWith g env fuel i.start i.input = some r ∧ SolvedSame i.solved r
 
 /-- A flow of shape 0 closes a column and turns the page; any other ends the interval on its page with a no-break waiting. -/
 def waits : Placer := fun _ _ v _ =>
@@ -145,6 +159,11 @@ theorem waits_wellBehaved : WellBehaved waits := by
     simp only [View.ids, List.append_eq_nil] at h
     simp only [waits, PageRun.ids, h.1.1.1.1]
     cases (v.left.take 1).any (·.shape == 0) <;> rfl
+
+theorem waits_waits : ¬ NoWaitAtEnd waits := by
+  intro h
+  have := h ⟨true, 0, 64, true, 1, []⟩ true ⟨true, false, none, ⟨0, [], [], [], [], [], [], none, none, [], [], [], [], [], []⟩, []⟩ 0 rfl
+  cases this
 
 def turn (i : Int) : Interval := ⟨[⟨0, some 0, [i]⟩], true⟩
 def wait (i : Int) : Interval := ⟨[⟨1, some 0, [i]⟩], true⟩
@@ -205,6 +224,13 @@ theorem loose_valid : Valid waits env0 9 loose := ⟨_, rfl, rfl, rfl⟩
 
 /-- What is taken of `loose`, and what solving its interval gives. -/
 def taken : GridSolved := ⟨startOn 6 [⟨10, false, 0, []⟩], [(5, 0)]⟩
+
+/-- The `closedIn` of `loose` is not that of solving it. -/
+theorem loose_not_validHead : ¬ ValidHead waits env0 9 loose := by
+  intro ⟨r, h1, _, h3⟩
+  cases h1
+  exact absurd (show closedIn 5 (startOn 6 [⟨4, false, 0, []⟩])
+    = closedIn 5 (startOn 6 [⟨5, false, 0, [1]⟩, ⟨10, false, 0, []⟩]) from h3) (by decide)
 
 theorem taken_not_same (r : GridSolved) (h : solveWith waits env0 9 ahead (turn 1) = some r) : ¬ SolvedSame taken r := by
   cases h

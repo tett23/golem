@@ -3,10 +3,9 @@ import IntervalReuseModel
 /-!
 root ADR 0893 (draft): what is proved of the model in IntervalReuseModel.lean.
 design.md gives the dependencies, the two hypotheses on the placing of a page,
-and what the model leaves to the comparison with the Haskell code. The last
-five statements are false as designed and have no proof; the counterexamples
-are in IntervalReuseExamples.lean, and what holds in their place is in
-IntervalReuseRounds.lean.
+and what the model leaves to the comparison with the Haskell code. This file
+has the search of one interval; IntervalReuseRounds.lean has the results taken
+over, and IntervalReuseNoWait.lean what needs a third hypothesis.
 -/
 
 namespace IntervalReuse
@@ -87,10 +86,6 @@ def NodeMoved (env : Env) (k m : Int) (n n' : Node) : Prop :=
 /-- Two results that the search does not tell apart: the same d of each page,
 and states that place the same. -/
 def SolvedSame (a b : GridSolved) : Prop := a.ds = b.ds ∧ sameState a.st b.st = true
-
-/-- An interval kept whose result is that of solving it from its start. -/
-def Valid (g : Placer) (env : Env) (fuel : Nat) (i : GridInterval) : Prop :=
-  ∃ r, solveWith g env fuel i.start i.input = some r ∧ SolvedSame i.solved r
 
 def IntervalSame (a b : GridInterval) : Prop :=
   a.input = b.input ∧ sameState a.start b.start = true ∧ SolvedSame a.solved b.solved
@@ -1794,47 +1789,5 @@ theorem root_adr0893_i4_solvedBefore_pages (env : Env) (st : St) (input : Interv
   obtain ⟨h1, h2, h3, _⟩ := (movedBy_eq_some _ _ _).1 h
   subst h1
   exact ⟨h2, h3.imp (fun h => by omega) id⟩
-
-/-! ## Statements of the design that are false
-
-No proof uses these. Each waits for a decision on the statement: see design.md.
--/
-
-/-- False: `not_solveWith_sameState`. -/
-theorem root_adr0892_i1_solveWith_sameState (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (a b : St)
-    (input : Interval) (h : sameState a b = true) :
-    OptRel SolvedSame (solveWith g env fuel a input) (solveWith g env fuel b input) := by
-  sorry
-
-/-- False: `not_solvedBefore`. -/
-theorem root_adr0893_i1_solvedBefore (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St)
-    (input : Interval) (old : GridInterval) (r : GridSolved) (valid : Valid g env fuel old)
-    (taken : solvedBefore env st input old = some r) :
-    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
-  sorry
-
-/-- False: `not_solveFrom_sound`. -/
-theorem solveFrom_sound (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St) (input : Interval)
-    (old : Option GridInterval) (r : GridSolved) (valid : ∀ i, old = some i → Valid g env fuel i)
-    (taken : solveFrom g env fuel st old input = some r) :
-    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
-  sorry
-
-/-- False: `not_solveIntervals`. -/
-theorem root_adr0893_i1_solveIntervals (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
-    (before : List GridInterval) (guesses : List St) (st st' : St) (intervals : List Interval)
-    (out : List GridInterval) (valid : ∀ i, i ∈ before → Valid g env fuel i) (same : sameState st st' = true)
-    (solved : solveIntervals g env fuel before guesses st intervals = some out) :
-    ∃ out', solveIntervals g env fuel [] [] st' intervals = some out' ∧ AllRel IntervalSame out out'
-      ∧ shortfallsOf out = shortfallsOf out' := by
-  sorry
-
-/-- False: `not_solveIntervals_valid`. -/
-theorem root_adr0893_i1_solveIntervals_valid (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
-    (before : List GridInterval) (guesses : List St) (st : St) (intervals : List Interval) (out : List GridInterval)
-    (valid : ∀ i, i ∈ before → Valid g env fuel i)
-    (solved : solveIntervals g env fuel before guesses st intervals = some out) :
-    ∀ i, i ∈ out → Valid g env fuel i := by
-  sorry
 
 end IntervalReuse
