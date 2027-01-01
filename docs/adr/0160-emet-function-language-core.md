@@ -1,6 +1,6 @@
 # ADR 0160: 関数を書く言語 Emet の核
 
-Status: superseded [{"part":"実装すること の 型","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"replace"},{"part":"実装すること の 宣言","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"},{"part":"実装から分かったこと の import のパスの決まり","by":["docs/adr/0890-resolve-emet-imports-from-the-importing-file.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の 型","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"replace"},{"part":"実装すること の 宣言","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"},{"part":"実装から分かったこと の import のパスの決まり","by":["docs/adr/0890-resolve-emet-imports-from-the-importing-file.md"],"kind":"replace"},{"part":"実装すること の 型 の `**` の規則","by":["https://github.com/tett23/emet/blob/e11a724dbd3cf2c98e8a2588f5db36c988b460b5/docs/adr/0186-use-the-static-type-of-the-base-of-a-power.md"],"kind":"replace"}]
 
 ## 文脈
 

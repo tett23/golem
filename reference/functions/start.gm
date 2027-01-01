@@ -218,10 +218,6 @@ ai = { cmyk = [90, 60, 0, 20] }
 - [code: strong] のような組み込みの命令と同じ名前を付けて、[code: { }] に並べて取り込んだ関数。
 - [code: style] と [code: color] のほかの、組み込みの文章の命令。
 
-### 渡せない値
-
-今の Golem には、自分で [code: data] を使って決めた型の値を原稿から渡せない不具合があります。
-
 @label functions-language
 ## 関数の中の書き方
 
@@ -269,7 +265,8 @@ pages s = case String.toNat s of {
 |---|---|
 | [code: String.fromNat 数]、[code: String.fromInt 数]、[code: String.fromRat 数] | 数を文字にした文字列 |
 | [code: String.toNat 文字列] | 数の字だけなら [code: Just 数]、ほかは [code: Nothing] |
-| [code: String.length 文字列] | 字の数（[code: Int]） |
+| [code: String.toInt 文字列] | 数の字だけか、その前に [code: -] が一つなら [code: Just 数]、ほかは [code: Nothing] |
+| [code: String.length 文字列] | 字の数（[code: Nat]） |
 | [code: String.join 区切り 並び] | 区切りを挟んでつないだ文字列 |
 | [code: String.split 区切り 文字列] | 区切りで分けた並び |
 | [code: String.lines 文字列] | 行ごとに分けた並び |
@@ -277,7 +274,7 @@ pages s = case String.toNat s of {
 | [code: String.contains 語 文字列] | 語を含むか（[code: Bool]） |
 | [code: List.map 関数 並び] | 一つずつ関数に渡した結果の並び |
 | [code: List.select 関数 並び] | 関数が [code: True] を返したものだけの並び |
-| [code: List.length 並び] | 並びの数（[code: Int]） |
+| [code: List.length 並び] | 並びの数（[code: Nat]） |
 | [code: List.reverse 並び] | 逆の順の並び |
 
 ### Golem の関数を使う

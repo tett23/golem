@@ -64,7 +64,7 @@ nearestState :: Rat -> Int
 nearestState x = x < 90 ? 0 : Ratio.round ((x - 90) / 140)
 
 statesOfChapter :: Int -> <Fail, Rand, Trace> Unit
-statesOfChapter n = shouldBe (List.length (List.nub (rings n))) (n + 1)
+statesOfChapter n = shouldBe (List.length (List.nub (rings n)) - 1) n
 
 rings :: Int -> List Rat
 rings n = List.map ringX (List.select isRing (shapes (opener n)))
@@ -99,7 +99,7 @@ ringsX d = List.sort (List.map ringX (chosen isRing d))
 arrows :: Drawing -> List (Int, Int)
 arrows d = List.sort (List.map arrowEnds (chosen isLine d))
 
-headsOf :: Drawing -> Int
+headsOf :: Drawing -> Nat
 headsOf d = List.length (chosen isHead d)
 
 sameShapes :: Unit -> <Fail> Unit

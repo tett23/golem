@@ -34,7 +34,7 @@ emojiTests =
       same "the first name" (Just "😀") (emojiOf "grinning"),
       same "the name is without colons" Nothing (emojiOf ":tada:"),
       same "every name can be written between colons" [] (List.select unwritable emojiNames),
-      same "no name is there twice" (List.length emojiNames) (Map.size (Map.fromList emojiNames))
+      same "no name is there twice" (List.length emojiNames) (List.length (Map.toList (Map.fromList emojiNames)))
     ]
   ]
 
