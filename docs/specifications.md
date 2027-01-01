@@ -17392,10 +17392,21 @@ pdf-screen	既定で作らない
 
 標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
 許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
-成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
+成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId`、作業先からの出力相対パスの配列 `files`、[フォントの一覧](#フォントの一覧) を書く材料の配列 `fontBoms` を持つ。
 `--source-map` を付けたときは、作業先の印刷用 PDF の隣に書いた `layout-map.json` も `files` に載る（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
 承認がない場合や固定した入力を使えない場合は成功として完了しない。
 診断は標準エラー出力に JSON で書く。
+
+このモードでは、Golem は [フォントの一覧](#フォントの一覧) を書かない。
+フォントを確かめるのも、成果物を公開するのも、呼び出し側だからである（[root ADR 0895](adr/0895-put-the-font-bill-of-materials-beside-the-output.md)）。
+代わりに、一覧が要る出力ごとに、`path` と `input` を持つ要素を `fontBoms` に入れる。
+`path` は、一覧を置く場所を作業先からの相対パスで表す。
+`input` は、`ktav license bom` の標準入力にそのまま渡せる JSON である。
+形は「[フォントの一覧](#フォントの一覧)」の節にある。
+
+`fontBoms` は、一覧が一つも要らないときも、空の配列として書く。
+[ゲラ](#ゲラ) と、フォントを同梱しない HTML と EPUB の要素は無い。
+配列が無ければ、一覧に対応していない Golem である。
 
 #### 単体ビルドのフォント許諾
 
@@ -17418,6 +17429,72 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 新しい成果物は作業先に生成し、使用した個別許可と計画時の入力を公開前に再確認する。
 選択不可、差し替え、許可の取消、判定不能の場合は以前の成果物を保持する。
 外部検査モードでは、外部の呼び出し側の応答で判定する。
+
+#### フォントの一覧
+
+フォントを ktav で確かめる [単体ビルド](#単体ビルドのフォント許諾) は、成果物ごとに、使ったフォントと ktav が確かめた結果の一覧を `fonts.cdx.json` に書く（[root ADR 0895](adr/0895-put-the-font-bill-of-materials-beside-the-output.md)）。
+一覧は CycloneDX 1.6 の JSON で、ktav が作る（[ktav ADR 0093](https://github.com/tett23/ktav/blob/main/docs/adr/0093-write-a-font-bill-of-materials.md)）。
+一覧を切る設定は無い。
+
+| 出力 | 一覧の場所 |
+|---|---|
+| `pdf` | `build/pdf/fonts.cdx.json` |
+| `pdf-screen` | `build/pdf-screen/fonts.cdx.json` |
+| `pdf:<名前>` | `build/pdf-outputs/<名前>/fonts.cdx.json` |
+| `epub`（フォントを同梱） | `build/epub/fonts.cdx.json` |
+| `html`（フォントを同梱） | `build/font-bom/html/fonts.cdx.json` |
+
+[エディション](#エディション) では、`build` を `build/editions/<名前>` に読み替える。
+HTML の一覧だけを `build/html` の外に置くのは、`build/html` を丸ごとサーバーに置いても、一覧を公開しないためである。
+使ったフォントが一つも無い出力にも、一覧を書く。
+ゲラと、フォントを同梱しない HTML と EPUB には書かない。
+
+一覧は、成果物を作業先に書き、個別許可を再確認した後に作り、成果物と一緒に公開する。
+Golem は出力ごとに `ktav --json license bom --project <ルート> --require-approved` を起動し、次の形の JSON を標準入力に渡す。
+`--ktav-state-dir` の値は `--state-dir` として渡す。
+標準出力のバイト列は、変えずに一覧に書く。
+
+```json
+{
+  "version": 1,
+  "target": "pdf",
+  "generator": { "name": "golem", "version": "1.0.0" },
+  "artifact": { "name": "book.pdf", "sha256": "…" },
+  "fonts": [
+    {
+      "target": "pdf", "role": "body", "path": "fonts/NotoSerifJP-Regular.otf",
+      "face": 0, "sha256": "…", "use": "pdf-subset", "documents": []
+    }
+  ],
+  "figureFonts": [
+    { "figure": "figures/chart.pdf", "sha256": "…", "names": ["ABCDEF+Helvetica"] }
+  ]
+}
+```
+
+- `artifact` は、PDF か EPUB のファイル名と SHA-256 である。HTML は一つのファイルに決まらないので `null` とする。
+- `fonts` は、[フォントの計画](#外部からフォントの使用を確認するビルド) の `fonts` のうち、その出力のものである。
+- `figureFonts` は、PDF に置いた PDF の図版の中のフォントである。ktav はこのフォントを確かめない。
+
+`figureFonts` には、図版のファイルごとに一つの要素を入れ、置いたページのリソースからたどれるフォントの `BaseFont` の名前を、重なりを除いて並べる。
+Type0 のフォントは、子孫の CIDFont の名前で数える。
+名前の無いフォントは `(unnamed)` とする。
+フォントの無い図版も、`names` が空の要素として入れる。
+HTML と EPUB では、PDF の図版の代わりに `web` の画像を使うので、`figureFonts` は空になる。
+SVG の図版の中のフォントと、輪郭だけで描いた字のフォントは、どの欄にも入らない。
+
+一覧を一つでも作れなければ、G08126 で止め、成果物も一覧も公開せず、以前の `build/` を保持する。
+`license bom` を持たない古い ktav では、メッセージに、要る版（v1.0.0 以降）と今の版を添える。
+
+ktav で確かめないビルドは、書き出したターゲットの一覧を消す。
+フォントを同梱しない設定に変えた HTML と EPUB を組んだときも、その一覧を消す。
+確かめていない成果物の隣に、以前の一覧を残さないためである。
+選ばなかった出力の一覧は残り、ゲラのビルドはどの一覧も変えない。
+`build/font-bom` か `build/font-bom/html` がシンボリックリンクか通常のファイルのときは、HTML を書かずに止める。
+ktav で確かめるビルドでは G08126、確かめないビルドでは出力先と同じ G08013 か G08104 になる。
+
+一覧は、ビルドの入力に加えて、ktav の版、カタログ、個別許可によって変わる。
+PDF、HTML、EPUB のバイト列は、この三つで変わらない。
 
 ### 紙面に影響しないエラーを通すビルド
 
@@ -17571,7 +17648,7 @@ dev では、印の位置に、原文ではなく**未変換の札**を組む。
   .gitignore            （中身は * の一行）
   pdf/
     0012-prod/
-      <本の PDF>  pages.json  plates.json  layout-map.json
+      <本の PDF>  pages.json  plates.json  layout-map.json  fonts.cdx.json
       kept.json
     0013-dev/
   pdf-outputs/<名前>/
