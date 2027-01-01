@@ -149,6 +149,7 @@ test-suite golem-layout-test
                     Fixtures
                     InitialRowsSpec
                     InseparableSpec
+                    IntervalSpec
                     KinsokuSetSpec
                     ItemWorkSpec
                     KnuthPlassBrute

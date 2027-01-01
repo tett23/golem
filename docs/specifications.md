@@ -1807,6 +1807,7 @@ golem-font のテストが、このフォントの `num_charmaps` が元のフ�
 
 `scripts/wasm/compare.sh` の入力には、ページ番号の参照が三周で落ち着く本 `examples/driver/page-rounds` がある（[root ADR 0894](adr/0894-take-code-page-references-and-figures-from-the-round-before.md)）。
 ページの動く参照と動かない参照を、段落、リスト、表、図版、コードブロックに持つ本で、スレッドの無い `golem.wasm` でも、前の周の組版を使った PDF がネイティブの PDF と同じになることを確かめる。
+この本は、原稿の改ページで 11 の区間に分かれるので、区間ごとの改ページの探索（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)）の結果が、ネイティブと同じになることも確かめる。
 
 `compare.sh` は、入力ごとの組版を `COMPARE_TIMEOUT` 秒（既定は 600 秒）で止め、止めた入力の終了の状態を `exit timeout` と書く。
 止まらない入力で、CI のジョブが時間切れまで待たないためである。
@@ -9858,6 +9859,8 @@ PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（�
 本を、ページを必ず閉じる原稿の改ページ（改ページ、改丁、偶数ページへの改ページと、一段組みで改ページになる改段）で区間に分け、前から順に選ぶ（[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
 章の始まり、段落スタイルの `page-break` でページを改める段落、奇数ページから始まる見出しも、前のページを必ず閉じるので、その前で区間を終える。
 前の区間で選んだ組み方を閉じた状態（送った図版と続きの脚注を含む）から次の区間を始め、区間をまたいだ最適は求めない。
+格子の本組では、区間を並列に解く（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)、「並列の実行」の節）。
+選ぶ改ページは、前から順に解いたときと同じである。
 
 区間の各ページでは、そのページの始めの状態から今の規則で置いたときに閉じる位置を d = 0 とし、本文の上限を d 行（d = 1 … `page-shortfall`）下げて閉じた位置を候補とする。
 自由な配置では、d 行を版面の格子の行送り（`[page.grid]`）の d 倍の長さとする。
@@ -18433,6 +18436,11 @@ diagnostic のファイルのパスは、今のフォルダが根とは限らな
 
 - 段落の組版は、複数の OS のスレッドで同時に進む（[golem-driver ADR 0002](golem-driver/adr/0002-pdf-pipeline.md)）。
   段落と表は、それぞれのスレッドの中で行まで評価してから返す。表は文字列にせずに評価する（[ADR 0299](adr/0299-force-a-composed-table-without-turning-it-into-a-string.md)）。
+- 格子の本組の改ページの探索は、ページを必ず閉じる改ページで区切った区間ごとに、GHC の spark で並列に進む（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)、「区間ごとの動的計画法による改ページ」の節）。
+  区間の始めの状態は、前のどの区間でもページを早く閉じないと仮定して先に求め、その仮の状態から各区間を解く。
+  仮の状態と実際の状態を比べ、探索が読む項目のどれかが違う区間は、実際の状態から解き直す。
+  ただし、違いがページ番号だけで、差が偶数であり、どちらも 1 ページ目でなければ、解いた結果のページ番号をずらして使う。
+  自由な配置、回り込み枠のある本、ゲラのディスクキャッシュを使うビルドでは、区間を前から順に解く。
 - ページの描画と、内容のストリームの直列化と圧縮は、ページごとに GHC の spark で並列に進む（[ADR 0252](adr/0252-draw-and-serialise-the-pages-of-the-pdf-in-parallel.md)、[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。
 
 並列にしても、出力のバイト列はプロセッサの数によらない（[docs/adr/0002](adr/0002-determinism.md)）。

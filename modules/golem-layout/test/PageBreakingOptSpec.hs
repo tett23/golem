@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, solveInterval, splitIntervals)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, solveLayers, splitIntervals)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
@@ -630,7 +630,7 @@ pageBreakingOptTests =
               "low" -> ([], [node "blank" 2 5 [0, 0]])
               "blank" -> ([node "end" 2 5 [0, 0, 0]], [])
               _ -> ([node "end" 2 19 [0, 2]], [])
-            winner = solveInterval 64 expand (node "start" 0 0 [])
+            winner = solveLayers 64 (map expand) (node "start" 0 0 [])
         (dpPages winner, dpCost winner, dpDRev winner) @?= (2, 5, [0, 0, 0]),
       testCase "root ADR 0655: no shortfall is tried on a page where d = 0 ends the interval" $ do
         let node :: Int -> DPNode () () ()

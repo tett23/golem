@@ -37,7 +37,8 @@
 # with colours, each kind of token in a colour of its own (root ADR 0856);
 # and page-rounds, a book of three rounds of page references, whose code
 # blocks, figures and references to pages that did not move are taken from
-# the round before (root ADR 0894 I5).
+# the round before (root ADR 0894 I5), and whose page breaks are searched
+# over the eleven intervals between its forced breaks (root ADR 0892 I6).
 # The lines are `<SHA-256>  <input>/pdf` (- without a PDF),
 # `<SHA-256>  <input>/diagnostics` and `exit <code>  <input>`; `exit timeout
 # <input>` when the build of an input ran past COMPARE_TIMEOUT seconds (600

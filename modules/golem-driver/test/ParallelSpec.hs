@@ -171,7 +171,12 @@ parallelTests race =
         forM_ [2, 10] $ \n -> buildOnCapabilities n >>= assertBool (show n <> " capabilities") . (== one),
       testCase "root ADR 0894 I1, I4: a book of three rounds of page references writes the same bytes on 1, 2 and 10 capabilities" $ do
         sequential <- withSystemTempDirectory "golem-rounds" $ \dir -> pageRounds dir >> buildWithMap False dir >> mappedOutput dir
-        forM_ [1, 2, 10] $ \n -> onCapabilities n pageRounds >>= assertBool (show n <> " capabilities") . (== sequential)
+        forM_ [1, 2, 10] $ \n -> onCapabilities n pageRounds >>= assertBool (show n <> " capabilities") . (== sequential),
+      testCase "root ADR 0892 I1, I2: a book of long chapters between page breaks writes the same bytes on 1, 2 and 10 capabilities" $ do
+        one <- onCapabilities 1 longChapters
+        -- more pages than the chapters: each breaks inside
+        assertBool "20 pages" (any ("\"page\":20," `BS.isInfixOf`) one)
+        forM_ [2, 10] $ \n -> onCapabilities n longChapters >>= assertBool (show n <> " capabilities") . (== one)
     ]
 
 -- | The variable that gives a run of this program the project to build, instead of the tests.
@@ -203,6 +208,29 @@ buildOnCapabilities n = onCapabilities n $ \dir -> do
   BS.writeFile (dir </> "manifest.toml") miniManifest
   writeStyleWithFont dir horizontalStyle
   TIO.writeFile (dir </> "a.gm") (T.intercalate "\n\n" [T.pack (show i) <> T.replicate 5 "吾輩は猫である。名前はまだ無い、どこで生れたかとんと見当がつかぬ。" | i <- [1 .. 60 :: Int]])
+
+{- | Writes a book of six chapters between page breaks, each of several
+pages: their headings, figures and notes leave lines empty at the foot of a
+page, so that the search of page breaks has pages to close early, and the
+references give it a second round (root ADR 0892).
+-}
+longChapters :: FilePath -> IO ()
+longChapters dir = do
+  BS.writeFile (dir </> "manifest.toml") miniManifest
+  writeStyleWithFont dir horizontalStyle
+  tinyImage >>= writeFiles dir
+  TIO.writeFile (dir </> "a.gm") (T.intercalate "\n\n@page-break\n\n" (map chapter [1 .. 6]))
+  where
+    chapter c = T.intercalate "\n\n" (concat [block c i | i <- [1 .. 8 + 3 * c :: Int]])
+    block :: Int -> Int -> [Text]
+    block c i =
+      ["# 章" <> shown c | i == 1]
+        <> ["## 節" <> shown i | i `mod` 4 == 2]
+        <> ["@figure images/tiny.jpg alt=\"t\"\n  図。" | i `mod` 5 == c `mod` 5]
+        <> ["@label p" <> shown c <> "\n" <> sentences 2 <> "[ref-page p" <> shown (c `mod` 6 + 1) <> "]。" | i == 3]
+        <> [sentences (1 + (c * i) `mod` 4) <> (if i `mod` 3 == 0 then "[note: " <> sentences (1 + i `mod` 2) <> "]" else "")]
+    sentences n = T.replicate n "吾輩は猫である。名前はまだ無い、どこで生れたかとんと見当がつかぬ。"
+    shown = T.pack . show
 
 {- | The PDF, layout-map.json and pages.json of the project an action
 writes, built afresh by a run of this program with @+RTS -Nn@: no program
