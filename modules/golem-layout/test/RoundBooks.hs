@@ -189,6 +189,10 @@ chunkG cap = do
       | w < 10 -> pure [FBreak BreakColumn]
       | otherwise -> (: []) <$> flowG cap
 
+-- | A paragraph of so many lines.
+paragraphG :: Int -> Int -> G Flow
+paragraphG few many = FParagraph defaultKeep <$> linesG few many
+
 -- | The flow that ends an interval. A break of the column ends it in a set of one column only.
 endG :: G Flow
 endG = do
@@ -199,9 +203,9 @@ endG = do
       | w < 11 -> pure (FBreak BreakRecto)
       | w < 12 -> pure (FBreak BreakVerso)
       | w < 14 -> pure (FBreak BreakColumn)
-      | w < 15 -> FSection <$> (OfSection <$> range 0 9) <*> pure BreakColumn
-      | w < 16 -> (\sp k -> FSection (OfParagraph sp) k) <$> spanG <*> pick [BreakPage, BreakRecto, BreakVerso]
-      | otherwise -> FSection <$> (OfSection <$> range 0 9) <*> pick [BreakPage, BreakRecto, BreakVerso]
+      | w < 15 -> FSection . OfSection <$> range 0 9 <*> pure BreakColumn
+      | w < 16 -> FSection . OfParagraph <$> spanG <*> pick [BreakPage, BreakRecto, BreakVerso]
+      | otherwise -> FSection . OfSection <$> range 0 9 <*> pick [BreakPage, BreakRecto, BreakVerso]
 
 -- | What is last in an interval: nothing of its own, or what reaches over its end.
 edgeG :: Int -> G [Flow]
@@ -212,25 +216,25 @@ edgeG cap = do
     0 -> do
       n <- range 2 4
       figs <- replicateM n (figureG (cap - 3) (cap - 1))
-      (\p e -> p : figs <> [e]) <$> (FParagraph defaultKeep <$> linesG 3 (cap - 1)) <*> plainEnd
+      (\p e -> p : figs <> [e]) <$> paragraphG 3 (cap - 1) <*> plainEnd
     -- a turned figure or one of a spread that waits
     1 -> do
       fig <- pick [FPageFigure 0 [] [], FSpreadFigure 0 [] []]
-      (\p e -> [p, fig, e]) <$> (FParagraph defaultKeep <$> linesG 1 4) <*> plainEnd
+      (\p e -> [p, fig, e]) <$> paragraphG 1 4 <*> plainEnd
     -- a footnote longer than the page
     2 -> do
       sp <- spanG
       n <- range cap (2 * cap)
-      (\p e -> [p, FParagraph defaultKeep [LineBox 0 [NoteBody (NoteId sp 0) n] [] [] 0], e]) <$> (FParagraph defaultKeep <$> linesG 1 4) <*> plainEnd
+      (\p e -> [p, FParagraph defaultKeep [LineBox 0 [NoteBody (NoteId sp 0) n] [] [] 0], e]) <$> paragraphG 1 4 <*> plainEnd
     -- a start of a section in the empty column of a set begun below the lines of the page
-    3 -> (\p s -> [p, FSetColumns True (ColumnSet 1 300 10 0), FSection (OfSection s) BreakColumn]) <$> (FParagraph defaultKeep <$> linesG 1 4) <*> range 0 9
+    3 -> (\p s -> [p, FSetColumns True (ColumnSet 1 300 10 0), FSection (OfSection s) BreakColumn]) <$> paragraphG 1 4 <*> range 0 9
     -- two columns begun inside a book part: the break of the column does not close the page
     4 -> do
       sp <- spanG
-      p <- FParagraph defaultKeep <$> linesG 1 (cap - 1)
+      p <- paragraphG 1 (cap - 1)
       pure [FBookPart KeepColumn sp "part" [] [FSetColumns True (ColumnSet 2 150 10 0), p], FBreak BreakColumn]
     -- a box
-    5 -> (\b e -> [b, e]) <$> (FBoxed 0 1 1 <$> (range 1 3 >>= \n -> replicateM n (simpleG cap))) <*> endG
+    5 -> (\body e -> [FBoxed 0 1 1 body, e]) <$> (range 1 3 >>= \n -> replicateM n (simpleG cap)) <*> endG
     -- a control of page breaks with the break right after it
     6 -> (\sp n e -> [FKeepNext sp n, e]) <$> spanG <*> range 0 3 <*> endG
     7 -> (\sp e -> [FNoBreak sp, e]) <$> spanG <*> endG
@@ -330,7 +334,7 @@ caseG = do
       then special cap cols at here withNext at' how
       else fmap only $ case how of
         _
-          | how < 4 -> (\p -> ("lines added", changed (p : here))) <$> (FParagraph defaultKeep <$> linesG 1 (3 * cap))
+          | how < 4 -> (\p -> ("lines added", changed (p : here))) <$> paragraphG 1 (3 * cap)
           | how < 6 -> (\k ls -> ("one or two whole pages of lines added", changed (FParagraph (Keep 1 1 False) (take (k * cap) ls) : here))) <$> range 1 2 <*> replicateM (2 * cap) (pure (LineBox 0 [] [] [] 0))
           | how < 7 -> (\k -> ("turned figures added", changed (replicate k (FPageFigure 0 [] []) <> here))) <$> range 1 2
           | how < 9 -> pure ("a flow less", changed (if length here > 2 then drop 1 here else here))
@@ -341,11 +345,11 @@ caseG = do
           | how < 14 -> pure ("flows without an id added", changed (FMaster cap : FRestoreColumns : here))
           | how < 15 -> do
               -- the last interval changes, those before it do not
-              p <- FParagraph defaultKeep <$> linesG 1 cap
+              p <- paragraphG 1 cap
               pure ("lines added in the last interval", init ivs <> [p : last ivs])
           | how < 16 -> pure ("lines added and the last interval gone", changed (FDefTerm [LineBox 0 [] [] [] 0] : here) & init)
           -- what waits before it keeps its ids, the intervals after it do not
-          | otherwise -> (\p -> ("lines added before the end of an interval", changed (init here <> [p, last here]))) <$> (FParagraph defaultKeep <$> linesG 1 3)
+          | otherwise -> (\p -> ("lines added before the end of an interval", changed (init here <> [p, last here]))) <$> paragraphG 1 3
   let spans = [sp | FKeepNext sp _ <- concat olds]
   heldHalf <- oneIn 2
   start <- range 0 5
@@ -408,7 +412,7 @@ special cap cols at here withNext at' how
           texts = [FParagraph (Keep 1 1 False) (replicate (pages * 2 * cap * cols) (LineBox 0 [] [] [] 0))]
           end = [FSection (OfSection 1) BreakPage]
           part = FBookPart KeepSpread sp "part" (replicate big 0) [FParagraph defaultKeep (replicate big (LineBox 0 [] [] [] 0))]
-          following = (if lead then [FParagraph defaultKeep (replicate 3 (LineBox 0 [] [] [] 0))] else []) <> [part]
+          following = [FParagraph defaultKeep (replicate 3 (LineBox 0 [] [] [] 0)) | lead] <> [part]
           rest = [if i == 0 then following <> iv else iv | (i, iv) <- zip [0 :: Int ..] (drop at (withNext id))]
       swap <- oneIn 2
       let a = (opening <> end) : rest
