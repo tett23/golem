@@ -1,9 +1,12 @@
 import IntervalReuseModel
 
 /-!
-root ADR 0893 (draft): what is to be proved of the model in
-IntervalReuseModel.lean. design.md gives the dependencies, the two hypotheses on the placing of
-a page, and what the model leaves to the comparison with the Haskell code.
+root ADR 0893 (draft): what is proved of the model in IntervalReuseModel.lean.
+design.md gives the dependencies, the two hypotheses on the placing of a page,
+and what the model leaves to the comparison with the Haskell code. The last
+five statements are false as designed and have no proof; the counterexamples
+are in IntervalReuseExamples.lean, and what holds in their place is in
+IntervalReuseRounds.lean.
 -/
 
 namespace IntervalReuse
@@ -789,7 +792,7 @@ theorem sumSquares_moved (m : Int) (xs : List (Int × Nat)) : sumSquares (xs.map
   generalize (0 : Nat) = c
   induction xs generalizing c with
   | nil => rfl
-  | cons x xs ih => exact ih _
+  | cons x _ ih => exact ih _
 
 theorem accountClosedPageCosts_moved (env : Env) (m : Int) (even : m % 2 = 0) (finished : Bool)
     (lastFilled : Option Int) (pending : Option Int × Nat) (prevLeft : Option (Int × Nat))
@@ -1512,7 +1515,8 @@ def idle : Placer := fun _ _ _ _ =>
     leftRuled := [], figureCost := 0, lastFilled := none, empties := [], bodies := [], holds := true }
 
 theorem idle_wellBehaved : WellBehaved idle :=
-  ⟨fun _ _ _ _ => ⟨Int.le_refl _, fun _ h => absurd h (List.not_mem_nil _), fun _ h => absurd h (List.not_mem_nil _), fun _ h => absurd h (List.not_mem_nil _), fun _ h => (by cases h),
+  ⟨fun _ _ _ _ => ⟨Int.le_refl _, fun _ h => absurd h (List.not_mem_nil _), fun _ h => absurd h (List.not_mem_nil _),
+    fun _ h => absurd h (List.not_mem_nil _), fun _ h => (by cases h),
     fun _ h => (by cases h)⟩, fun _ _ _ _ _ => rfl⟩
 
 theorem pruneLayer_moved (env : Env) (spreads : Bool) (k m : Int) (maxStates : Nat) (ns ns' : List Node)
@@ -1547,55 +1551,276 @@ theorem solveGridInterval_moved (g : Placer) (wb : WellBehaved g) (env : Env) (f
 
 /-! ## Results taken over -/
 
-/-- root ADR 0892 I1, for states that place the same. -/
-theorem root_adr0892_i1_solveWith_sameState (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (a b : St)
-    (input : Interval) (h : sameState a b = true) :
-    OptRel SolvedSame (solveWith g env fuel a input) (solveWith g env fuel b input) := by
-  sorry
+/-- `closedIn` of `moveSolved`, for an interval that starts on page `p`: the column closed last was closed in it. -/
+def closedIn (p : Int) (st : St) : Bool := (st.done.take 1).any fun po => po.number >= p
+
+/-- `NodeMoved`, and of the two states that the searches started from: both still have the column closed last
+before the search, or both closed one in it. -/
+def Tracked (env : Env) (k m : Int) (a a' : St) (n n' : Node) : Prop :=
+  NodeMoved env k m n n' ∧ a.page ≤ n.state.page
+    ∧ ((n.state.done.take 1 = a.done.take 1 ∧ n'.state.done.take 1 = a'.done.take 1)
+      ∨ ∃ po, n.state.done.take 1 = [po] ∧ n'.state.done.take 1 = [movePageOut k m po] ∧ a.page ≤ po.number)
+
+theorem kept_tracked (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (a a' : St) :
+    Kept g env more k m (Tracked env k m a a') := by
+  refine ⟨fun _ _ h => h.1, fun n n' b h => ⟨(kept_moved g wb env more k m).greedy n n' b h.1, h.2⟩, ?_⟩
+  intro n n' d ⟨h1, h2, h3⟩
+  have hr := runWith_moved g wb env more k m n n' d h1
+  have fw := placePage_forward g wb.forward env more (runStart n.state) n.left d
+  have hstate : (placePage g env more (runStart n'.state) n'.left d).state
+      = mv k m (placePage g env more (runStart n.state) n.left d).state := congrArg PageRun.state hr.1
+  refine ⟨hr.2, Int.le_trans h2 fw.1, ?_⟩
+  cases heads_stepped k m _ _ n.state n'.state hstate with
+  | inl e =>
+    have e1 : (runWith g env more n d).2.state.done.take 1 = n.state.done.take 1 :=
+      (congrArg (List.take 1) (stepped_nil _ n.state e.1)).trans (take_take_one _)
+    have e2 : (runWith g env more n' d).2.state.done.take 1 = n'.state.done.take 1 :=
+      (congrArg (List.take 1) (stepped_nil _ n'.state e.2)).trans (take_take_one _)
+    rw [e1, e2]
+    exact h3
+  | inr e =>
+    obtain ⟨po, hpo, e1, e2⟩ := e
+    exact Or.inr ⟨po, e1, e2, Int.le_trans h2 (fw.2.1 po hpo)⟩
+
+theorem solveGridInterval_tracked (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (more : Bool) (k m : Int)
+    (st st' : St) (flows flows' : List Flow) (h : Moved env k m st flows st' flows') :
+    OptRel (Tracked env k m st st') (solveGridInterval g env fuel more st flows)
+      (solveGridInterval g env fuel more st' flows') :=
+  solveLayers_rel (kept_tracked g wb env more k m st st') wb fuel none (fin := []) (fin' := []) trivial
+    ⟨⟨initNode_moved env k m st st' flows flows' h, Int.le_refl _, Or.inl ⟨rfl, rfl⟩⟩, trivial⟩
+
+/-- Two results of one interval that starts on page `p`: the same d, all that a page placed reads the same, and a
+column closed in the interval in both or in neither. -/
+def Tied (p : Int) (a b : GridSolved) : Prop :=
+  a.ds = b.ds ∧ readPart a.st = readPart b.st ∧ closedIn p a.st = closedIn p b.st
+
+theorem closedIn_moved (k m p : Int) (a b : St) (h : b.done.take 1 = (a.done.take 1).map (movePageOut k m)) :
+    closedIn (p + m) b = closedIn p a := by
+  simp only [closedIn, h]
+  cases a.done with
+  | nil => rfl
+  | cons po t =>
+    simp only [List.take, List.map, List.any, movePageOut, Bool.or_false, decide_eq_decide]
+    omega
+
+theorem closedIn_take (p : Int) (a b : St) (h : b.done.take 1 = a.done.take 1) : closedIn p b = closedIn p a := by
+  simp only [closedIn, h]
+
+theorem not_closed_of_closedIn (st : St) (h : closedIn st.page st = true) : closed st = false := by
+  simp only [closedIn, closed] at *
+  cases hd : st.done with
+  | nil => rw [hd] at h; cases h
+  | cons po t =>
+    rw [hd] at h
+    simp only [List.take, List.any, Bool.or_false, decide_eq_true_eq] at h
+    simp only [List.take, List.all, Bool.and_true, decide_eq_false_iff_not]
+    omega
+
+theorem readPart_of_take (a b : St) (hc : core a = core b) (ht : a.done.take 1 = b.done.take 1) : readPart a = readPart b := by
+  have hp := core_page hc
+  have hw : whole a = whole b := by simp only [whole, ht, hp, core_noBreak hc]
+  have hf : afterPageFigure a = afterPageFigure b :=
+    figure_of_heads 0 0 b a (by rw [hp, Int.add_zero]) (by rw [ht, movePageOut_zero]; simp)
+  rw [readPart_eq, readPart_eq, hc, ht, hw, hf, hp]
+
+theorem holdsNoId_noBreak (st : St) (h : holdsNoId st = true) : st.noBreak = [] := by
+  simp only [holdsNoId, Bool.and_eq_true, isEmpty_iff] at h
+  exact h.1.2
+
+theorem moveSolved_in (m : Int) (guess st : St) (x : GridSolved) (h : closedIn guess.page x.st = true) :
+    (moveSolved m guess st x).st = movePages m x.st := by
+  simp only [closedIn] at h
+  simp only [moveSolved, h, if_true]
+
+theorem moveSolved_out (m : Int) (guess st : St) (x : GridSolved) (h : closedIn guess.page x.st = false) :
+    (moveSolved m guess st x).st = { movePages m x.st with done := st.done.take 1 } := by
+  simp only [closedIn] at h
+  simp only [moveSolved, h]; rfl
+
+/-- The result of an interval solved from `guess`, or one tied to it, taken for the flows `k` ids on and a
+state `m` pages on, is that of solving them. -/
+theorem moveSolved_tied (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (guess st : St) (flows : List Flow)
+    (more : Bool) (k m : Int) (x r : GridSolved) (pages : movedBy guess st = some m)
+    (ids : k = 0 ∨ (env.hardEmpty = true ∧ holdsNoId guess = true ∧ holdsNoId x.st = true))
+    (solved : solveWith g env fuel guess ⟨flows, more⟩ = some r) (tied : Tied guess.page x r) :
+    ∃ r', solveWith g env fuel st ⟨flows.map (moveIds k), more⟩ = some r' ∧ Tied st.page (moveSolved m guess st x) r'
+      ∧ (SolvedSame x r → SolvedSame (moveSolved m guess st x) r') := by
+  have hm : Moved env k m guess flows st (flows.map (moveIds k)) := by
+    refine moved_of_holdsNoId env guess st flows k m pages ?_
+    cases ids with
+    | inl h => exact Or.inl h
+    | inr h => exact Or.inr ⟨h.1, h.2.1⟩
+  have track := solveGridInterval_tracked g wb env fuel more k m guess st flows _ hm
+  have hpage : st.page = guess.page + m := hm.2.2.1
+  simp only [solveWith] at solved ⊢
+  cases hw : solveGridInterval g env fuel more guess flows with
+  | none => rw [hw] at solved; cases solved
+  | some w =>
+    cases hw' : solveGridInterval g env fuel more st (flows.map (moveIds k)) with
+    | none => rw [hw, hw'] at track; cases track
+    | some w' =>
+      rw [hw] at solved
+      rw [hw, hw'] at track
+      cases solved
+      obtain ⟨hn, _, heads⟩ := track
+      obtain ⟨tds, tread, tin⟩ := tied
+      simp only at tds tread tin
+      refine ⟨⟨w'.state, w'.shortfallsRev⟩, rfl, ?_⟩
+      have ds : (moveSolved m guess st x).ds = w'.shortfallsRev := by
+        show x.ds.map (movePair m) = _
+        rw [tds, hn.2.2.2.2.2.2.1]
+      have hread : readPart w'.state = mv k m (readPart w.state) := hn.1.1
+      -- the state taken is read with its ids as they are
+      have hk : mv k m (readPart x.st) = readPart (movePages m x.st) := by
+        rw [← mv_zero m x.st, readPart_mv, mv_zero]
+        cases ids with
+        | inl h => rw [h, mv_zero]
+        | inr h => simp only [mv, read_noId k x.st h.2.2]
+      have hread' : readPart (movePages m x.st) = readPart w'.state := by rw [hread, ← tread, hk]
+      have hnb : SolvedSame x ⟨w.state, w.shortfallsRev⟩ → x.st.noBreak = [] ∨ (k = 0 ∧ x.st.done.take 1 = w.state.done.take 1) := by
+        intro h
+        cases ids with
+        | inr h => exact Or.inl (holdsNoId_noBreak _ h.2.2)
+        | inl h0 =>
+          cases ((sameState_iff _ _).1 h.2).2 with
+          | inl h => exact Or.inl h.1
+          | inr h => exact Or.inr ⟨h0, h⟩
+      cases hc : closedIn guess.page x.st with
+      | true =>
+        have e := moveSolved_in m guess st x hc
+        have hcw : closedIn guess.page w.state = true := tin.symm.trans hc
+        have hd : w'.state.done.take 1 = (w.state.done.take 1).map (movePageOut k m) := by
+          cases heads with
+          | inr h => obtain ⟨po, e1, e2, _⟩ := h; rw [e1, e2]; rfl
+          | inl h =>
+            have hcg : closedIn guess.page guess = true := by rw [← closedIn_take _ _ _ h.1]; exact hcw
+            have := whole_of_not_closed guess (not_closed_of_closedIn guess hcg)
+            rw [h.1, h.2]
+            exact (whole_of_read k m guess st hm.1 this).2
+        have hdx : (movePages m x.st).done.take 1 = (x.st.done.take 1).map (movePageOut 0 m) := by
+          rw [← mv_zero, mv_done, take_one_map]
+        constructor
+        · refine ⟨ds, by rw [e]; exact hread', ?_⟩
+          simp only [e]
+          rw [hpage, closedIn_moved k m guess.page _ _ hd, closedIn_moved 0 m guess.page _ _ hdx, tin]
+        · intro same
+          refine ⟨ds, ?_⟩
+          rw [e]
+          apply sameState_of_read _ _ hread'
+          cases hnb same with
+          | inl h => left; show x.st.noBreak.map _ = []; rw [h]; rfl
+          | inr h => right; rw [hdx, hd, h.1, h.2]
+      | false =>
+        have e := moveSolved_out m guess st x hc
+        have hcw : closedIn guess.page w.state = false := tin.symm.trans hc
+        have hd : w'.state.done.take 1 = st.done.take 1 := by
+          cases heads with
+          | inl h => exact h.2
+          | inr h =>
+            obtain ⟨po, e1, _, hle⟩ := h
+            simp only [closedIn, e1, List.any, Bool.or_false, decide_eq_false_iff_not] at hcw
+            exact absurd hle hcw
+        have ht : (moveSolved m guess st x).st.done.take 1 = w'.state.done.take 1 := by
+          rw [e, hd]; exact take_take_one _
+        have hc' : core (moveSolved m guess st x).st = core w'.state := by
+          rw [e, ← core_readPart w'.state, ← hread', core_readPart]; rfl
+        have hr := readPart_of_take _ _ hc' ht
+        exact ⟨⟨ds, hr, closedIn_take _ _ _ ht⟩, fun _ => ⟨ds, sameState_of_read _ _ hr (Or.inr ht)⟩⟩
+
+theorem solvedSame_refl (r : GridSolved) : SolvedSame r r := ⟨rfl, sameState_refl _⟩
+
+theorem tied_refl (p : Int) (r : GridSolved) : Tied p r r := ⟨rfl, rfl, rfl⟩
+
+theorem flows_moveIds_zero (fs : List Flow) : fs.map (moveIds 0) = fs := map_id_of _ moveIds_zero fs
 
 /-- root ADR 0892 I5: a result moved is that of solving from the state moved. -/
 theorem root_adr0892_i5_moveSolved (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (guess st : St)
     (input : Interval) (m : Int) (r : GridSolved) (pages : movedBy guess st = some m)
     (solved : solveWith g env fuel guess input = some r) :
     ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame (moveSolved m guess st r) r' := by
-  sorry
+  obtain ⟨r', h1, _, h2⟩ := moveSolved_tied g wb env fuel guess st input.flows input.more 0 m r r pages (Or.inl rfl) solved
+    (tied_refl _ r)
+  rw [flows_moveIds_zero] at h1
+  exact ⟨r', h1, h2 (solvedSame_refl r)⟩
 
-/-- root ADR 0893 I1, one interval: what `solvedBefore` gives is what solving the interval again gives. -/
-theorem root_adr0893_i1_solvedBefore (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St)
-    (input : Interval) (old : GridInterval) (r : GridSolved) (valid : Valid g env fuel old)
+theorem solvedBefore_eq_some (env : Env) (st : St) (input : Interval) (old : GridInterval) (r : GridSolved)
     (taken : solvedBefore env st input old = some r) :
-    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
-  sorry
+    ∃ m, input.more = old.input.more
+      ∧ (firstId input.flows - firstId old.input.flows = 0
+        ∨ (env.hardEmpty = true ∧ holdsNoId old.start = true ∧ holdsNoId old.solved.st = true))
+      ∧ movedBy old.start st = some m
+      ∧ input.flows = old.input.flows.map (moveIds (firstId input.flows - firstId old.input.flows))
+      ∧ r = moveSolved m old.start st old.solved := by
+  simp only [solvedBefore] at taken
+  split at taken
+  · rename_i h
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+    split at taken
+    · rename_i m hm
+      split at taken
+      · rename_i hf
+        cases taken
+        refine ⟨m, h.1, ?_, hm, (root_adr0893_i2_sameFlows_iff _ _ _).1 hf, rfl⟩
+        cases h.2 with
+        | inl h => exact Or.inl h
+        | inr h => exact Or.inr ⟨h.1.1, h.1.2, h.2⟩
+      · cases taken
+    · cases taken
+  · cases taken
 
 /-- root ADR 0893 I2 -/
 theorem root_adr0893_i2_solvedBefore_flows (env : Env) (st : St) (input : Interval) (old : GridInterval)
     (r : GridSolved) (taken : solvedBefore env st input old = some r) :
     ∃ k m, old.input.flows.map (moveIds k) = input.flows ∧ input.more = old.input.more
       ∧ movedBy old.start st = some m := by
-  sorry
+  obtain ⟨m, h1, _, h3, h4, _⟩ := solvedBefore_eq_some env st input old r taken
+  exact ⟨_, m, h4.symm, h1, h3⟩
 
 /-- root ADR 0893 I3 -/
 theorem root_adr0893_i3_solvedBefore_ids (env : Env) (st : St) (input : Interval) (old : GridInterval)
     (r : GridSolved) (taken : solvedBefore env st input old = some r)
     (ids : firstId input.flows ≠ firstId old.input.flows) :
     env.hardEmpty = true ∧ holdsNoId old.start = true ∧ holdsNoId old.solved.st = true := by
-  sorry
+  obtain ⟨_, _, h, _⟩ := solvedBefore_eq_some env st input old r taken
+  cases h with
+  | inl h => exact absurd (by omega) ids
+  | inr h => exact h
 
 /-- root ADR 0893 I4 -/
 theorem root_adr0893_i4_solvedBefore_pages (env : Env) (st : St) (input : Interval) (old : GridInterval)
     (r : GridSolved) (taken : solvedBefore env st input old = some r) :
     (st.page - old.start.page) % 2 = 0 ∧ (st.page = old.start.page ∨ (1 < old.start.page ∧ 1 < st.page)) := by
+  obtain ⟨m, _, _, h, _⟩ := solvedBefore_eq_some env st input old r taken
+  obtain ⟨h1, h2, h3, _⟩ := (movedBy_eq_some _ _ _).1 h
+  subst h1
+  exact ⟨h2, h3.imp (fun h => by omega) id⟩
+
+/-! ## Statements of the design that are false
+
+No proof uses these. Each waits for a decision on the statement: see design.md.
+-/
+
+/-- False: `not_solveWith_sameState`. -/
+theorem root_adr0892_i1_solveWith_sameState (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (a b : St)
+    (input : Interval) (h : sameState a b = true) :
+    OptRel SolvedSame (solveWith g env fuel a input) (solveWith g env fuel b input) := by
   sorry
 
+/-- False: `not_solvedBefore`. -/
+theorem root_adr0893_i1_solvedBefore (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St)
+    (input : Interval) (old : GridInterval) (r : GridSolved) (valid : Valid g env fuel old)
+    (taken : solvedBefore env st input old = some r) :
+    ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
+  sorry
+
+/-- False: `not_solveFrom_sound`. -/
 theorem solveFrom_sound (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat) (st : St) (input : Interval)
     (old : Option GridInterval) (r : GridSolved) (valid : ∀ i, old = some i → Valid g env fuel i)
     (taken : solveFrom g env fuel st old input = some r) :
     ∃ r', solveWith g env fuel st input = some r' ∧ SolvedSame r r' := by
   sorry
 
-/-- root ADR 0893 I1, all the intervals: with the round before and any guesses,
-the intervals, the d of every page and the shortfalls are those of solving each
-interval in turn without them. -/
+/-- False: `not_solveIntervals`. -/
 theorem root_adr0893_i1_solveIntervals (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
     (before : List GridInterval) (guesses : List St) (st st' : St) (intervals : List Interval)
     (out : List GridInterval) (valid : ∀ i, i ∈ before → Valid g env fuel i) (same : sameState st st' = true)
@@ -1604,7 +1829,7 @@ theorem root_adr0893_i1_solveIntervals (g : Placer) (wb : WellBehaved g) (env : 
       ∧ shortfallsOf out = shortfallsOf out' := by
   sorry
 
-/-- The intervals kept for the next round are results of solving them: the hypothesis of the theorem above holds round after round. -/
+/-- False: `not_solveIntervals_valid`. -/
 theorem root_adr0893_i1_solveIntervals_valid (g : Placer) (wb : WellBehaved g) (env : Env) (fuel : Nat)
     (before : List GridInterval) (guesses : List St) (st : St) (intervals : List Interval) (out : List GridInterval)
     (valid : ∀ i, i ∈ before → Valid g env fuel i)
