@@ -182,7 +182,7 @@ IR の要素は、次の構造の要素にする。
 | 索引（`@index`） | `Index`、見出しの文字と項目の行は `P`。ページ番号は、項目の行の `P` の中の `Reference` の中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 参考文献（`@bibliography`） | `L`（`/ListNumbering /None`）、項目は `LI`、番号は `Lbl`、項目の文は `LBody` の中の `BibEntry` |
 | プラグインのチャネルの一覧 | `Div`、項目は `P` |
-| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。`ruby-speech` が `"base"` の PDF では、`RT` は子を持たず、`/ActualText` に読みを持つ（この節の「ルビの読み上げ」）。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
+| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。`ruby-speech` が `"base"` の PDF では、読みを残すルビのほかの `RT` は子を持たず、`/ActualText` に読みを持つ（この節の「ルビの読み上げ」）。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
 | 脚注、傍注、章末の注 | 本文の注の印は `Reference`、その直後に `Note`。`Note` は `ID`（`note-1` から文書の順）、注の側の印の `Lbl`、注の本文の段落ごとの `P` を持つ。脚注と章末の注では、本文の印は `Reference` の中の注の本文への `Link`、注の側の印は `Lbl` の中の本文の印への `Link` である。注の本文の中の注の `Note` は、外側の `Note` の `P` の中で、その印の `Reference` の直後に置く（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)、[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)） |
 | 相互参照（`[ref-number]`、`[ref-title]`、`[ref-page]`）、引用の印（`[cite]`） | `Reference`（[docs/adr/0215](adr/0215-ref-number-and-ref-title-as-reference.md)）。相互参照の文字と、`@bibliography` のある本の引用の文献ごとの番号は、その中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 外部のリンク（`[link]`、[docs/adr/0182](adr/0182-external-links.md)） | `Link`。リンクの文字と、行ごとのリンクの注釈の `OBJR` を持つ |
@@ -216,7 +216,7 @@ PDF/X-4 では、上表の `Link` は文字を保持する `Span` になり、�
 | ページをまたいだ表の二ページめからの見出しの行 | `Pagination`。最初の見出しの行だけを `TH` にする |
 | ページをまたいだコードブロックの続きの表示 | `Pagination` |
 | 罫（段落と見出しの罫、表の罫、注と可視の区切りの線）、コードの背景と枠、強調と差分の帯、行の中のコードの背景 | `Layout` |
-| ルビの読みの字形（反対側の読みを含む）。`ruby-speech` が `"base"` の PDF だけ（この節の「ルビの読み上げ」） | `Layout` |
+| ルビの読みの字形（反対側の読みを含む）。`ruby-speech` が `"base"` の PDF だけで、読みを残すルビを除く（この節の「ルビの読み上げ」） | `Layout` |
 | コードの行番号と折り返した印、目次の項目のリーダー、圏点の印、章末の注の一覧の見出し | `Layout` |
 
 `Pagination` には `/Subtype` を書かない。
@@ -258,10 +258,26 @@ ruby-speech = "base"
 `pdfa` も `pdfua` も宣言していない PDF では `"base"`、どちらかを宣言した PDF では `"both"` とする。
 
 `"base"` の PDF では、`Ruby` と `RB` を `"both"` と同じに書き、読みを次のように書く。
+ただし、後に述べる「読みを残すルビ」は、読みも `"both"` と同じに書く。
 
 - 読みの字形は、`Layout` のアーティファクトの中に描く。反対側の読み（`other=`）も同じとする。
 - `RT` は子を持たず、読みの文字列を `/ActualText` に持つ。反対側の読みがあれば、読み、空白一つ、反対側の読みの順につなぐ。
 - `@hide` の矩形が読みの字形に一部でもかかるルビには、`RT` を書かない。隠した読みを `/ActualText` に残さないためである。
+
+**読みを残すルビ**は、縦組みの行にあり、親文字の範囲の長さの絶対値が 0.01 ポイント以下のルビである（[root ADR 0891](adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md)）。
+macOS のプレビュー.app が使う PDFKit は、この長さが 0 の親文字を読み上げのソフトに渡さないことがある。
+読みもアーティファクトにすると語が読み上げから抜けるので、このルビでは、読みの字形を `RT` の子にし、`/ActualText` を書かない。
+反対側の読みも一緒に残す。
+
+親文字の範囲は、描いた字の位置から次のように決め、終わりから始まりを引いた差を長さとする。
+位置は字の進む方向に測り、字の終わりは、字の始まりに文字サイズを足した所とする。
+
+- 範囲の始まりは、親文字の一字目の始まりとする。親文字のすぐ前に描いた字の終わりがそれより後ろなら、二つの中点とする。すぐ前に描いた字は、行の軸からのずれが親文字と 1 ポイント未満のものだけを数える。したがって、行の先頭のルビと、前のルビの読みか圏点の直後に描くルビでは、前の字を使わない。
+- 範囲の終わりは、親文字の最後の字の終わりとする。その直後に描く読みの一字目の始まりがそれより前なら、二つの中点とする。
+- 位置と文字サイズは、PDF に書く桁（小数点以下 4 桁）に丸めた値を使う。
+
+`@hide` の矩形が読みの字形に一部でもかかるルビには、長さによらず `RT` を書かない。
+横組みの行では、どのルビの読みも残さない。
 
 `"base"` と `"both"` の PDF は、字形の位置と色が同じである。
 HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` によらない。
@@ -269,9 +285,9 @@ HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` �
 `"both"` の PDF を macOS のプレビュー.app で開き、VoiceOver で聞くと、ルビのある語は親文字と読みで二回読まれる。
 プレビュー.app が使う PDFKit が、`RB` と `RT` を区別せずに渡すためである。
 `"base"` の PDF でも、`RT` の `/ActualText` を読むソフトでは二回読まれうる。
-縦組みの PDF では、PDFKit が、読みのはみ出しかたによって一部のルビの親文字を渡さない。
-`"both"` では読みが残るが、`"base"` ではその語が読み上げから抜けうる。
-『蟹工船』では、814 個のルビのうち一つだった（[調査の記録](research/ruby-speech-pdfkit.md)）。
+読みを残すルビのうち、PDFKit が親文字も渡すものでは、プレビュー.app でも二回読まれうる。
+読みを残す条件は、PDFKit の振る舞いから推測したものである（[調査の記録](research/ruby-speech-pdfkit.md)）。
+条件が見逃すルビがあれば、`"base"` の PDF ではその語が読み上げから抜ける。
 
 `pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03449 とし、その PDF を書かない。
 読みの字形をアーティファクトにした PDF が PDF/A と PDF/UA に適合すると確かめていないためである。
@@ -1788,6 +1804,10 @@ CI の `wasm` ジョブは、組んだ直後の `golem.wasm` に古い形の例�
 kanikosen を写し、NotoSerifJP-Regular.otf の SHA-256 を確かめてから、Macintosh の format 6 の部分表の `entryCount`（ファイルの先頭から 30205 バイトめからの 2 バイト）を `FF FF` にしたものである。
 SHA-256 が違えば、`compare.sh` は失敗する。
 golem-font のテストが、このフォントの `num_charmaps` が元のフォントより一つ少ないことを確かめる。
+
+`scripts/wasm/compare.sh` の入力には、ページ番号の参照が三周で落ち着く本 `examples/driver/page-rounds` がある（[root ADR 0894](adr/0894-take-code-page-references-and-figures-from-the-round-before.md)）。
+ページの動く参照と動かない参照を、段落、リスト、表、図版、コードブロックに持つ本で、スレッドの無い `golem.wasm` でも、前の周の組版を使った PDF がネイティブの PDF と同じになることを確かめる。
+この本は、原稿の改ページで 11 の区間に分かれるので、区間ごとの改ページの探索（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)）の結果が、ネイティブと同じになることも確かめる。
 
 `compare.sh` は、入力ごとの組版を `COMPARE_TIMEOUT` 秒（既定は 600 秒）で止め、止めた入力の終了の状態を `exit timeout` と書く。
 止まらない入力で、CI のジョブが時間切れまで待たないためである。
@@ -9839,6 +9859,8 @@ PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（�
 本を、ページを必ず閉じる原稿の改ページ（改ページ、改丁、偶数ページへの改ページと、一段組みで改ページになる改段）で区間に分け、前から順に選ぶ（[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
 章の始まり、段落スタイルの `page-break` でページを改める段落、奇数ページから始まる見出しも、前のページを必ず閉じるので、その前で区間を終える。
 前の区間で選んだ組み方を閉じた状態（送った図版と続きの脚注を含む）から次の区間を始め、区間をまたいだ最適は求めない。
+格子の本組では、区間を並列に解く（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)、「並列の実行」の節）。
+選ぶ改ページは、前から順に解いたときと同じである。
 
 区間の各ページでは、そのページの始めの状態から今の規則で置いたときに閉じる位置を d = 0 とし、本文の上限を d 行（d = 1 … `page-shortfall`）下げて閉じた位置を候補とする。
 自由な配置では、d 行を版面の格子の行送り（`[page.grid]`）の d 倍の長さとする。
@@ -9868,7 +9890,10 @@ PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（�
 既定の値（`keep-first-lines` と `keep-last-lines` がどちらも 2）では、段落の最初の 1 行だけを段の末尾に残さず、最後の 1 行だけを次の段の先頭に送らない。
 
 空の段では、この規則で一行も置けなくなる場合は、入るだけの行を置く。
-そのとき、置いた最初の部分が `keep-first-lines` より少ないか、次の段に送った最後の部分が `keep-last-lines` より少なければ、その段落の範囲に notice G07113 を出す。
+ドロップキャップの先頭の `drop-lines` 行は空の段に入るが、2 の規則で減らした行の数がそれより少なくなる場合も、入るだけの行を置く（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
+ただし、通常の空段なら先頭を割らずに 2 の規則を守れる場合は、置かずに次の段へ送る。
+次のページで版面の行数が変わるときは、そのページの空段でも守れるかを見る。
+こうして置いた最初の部分が `keep-first-lines` より少ないか、次の段に送った最後の部分が `keep-last-lines` より少なければ、その段落の範囲に notice G07113 を出す。
 `keep-all-lines` の段落は、今の段に全体が入らなければ、次の段から置く。
 空の段（見出しだけの段を含む）にも入らなければ、`keep-first-lines` と `keep-last-lines` で分け、notice G07112 を出す。
 
@@ -10499,7 +10524,7 @@ Linux では、終わったスレッドの時間が和から消えるので、�
 | --- | --- |
 | `document.node` | 位置を持つ、文書のブロック、インライン、数式の行など |
 | `unit` | 組版の単位。見出し、段落、図版、空きなど |
-| `composition` | 単位を組んだ結果。`made` は組み直した単位、`reused` は使い回した単位の数 |
+| `composition` | 単位を組んだ結果。`made` は組み直した単位、`reused` は使い回した単位の数。コードブロックと図版も数える |
 | `item` | 行に分ける前の、段落の箱、空き、ペナルティ。表とコードは含まない |
 | `line` | 組んだ行。注、傍注、キャプション、表のセルの行を含む |
 | `line.box`、`line.glue`、`line.penalty` | 組んだ行の中の箱、空き、ペナルティ |
@@ -14278,7 +14303,12 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
 - 印のページは、印を含む行が置かれたページとする。ページの下の脚注と傍注の本文の中の印は、その注の印を含む本文の行のページ（注の本文の中の注では、いちばん外の注の印を含む本文の行のページ）、章末の注（`placement = "chapter-end"`）の本文の中の印は、注の一覧のその注の行のページ、図版のキャプションの中の印は図版を置いたページとする。
 - 印のページは、ページ番号への参照と同じくレイアウトを繰り返して収束させ、上限の回数までに収束しなければ G07021 とする。G07021 は、ページの変わり続けたラベルと索引の語を並べ、最初のものの位置（ラベルを付けたブロックか索引の印）を指す（[golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)）。
 - 周は、組むときに仮定したページの表と組んだ結果の表がすべて一致したときのほか、次の周がどの単位も変えないときにも終える（[ADR 0867](adr/0867-stop-rounds-when-no-unit-changes.md)）。後者は、回り込むフレームの切れ目とマスターページが仮定と等しく、単位の中の `[ref-page]` が指すページ（まだ無いページは 1 とする）がすべて等しく、印のページが等しいか、結果の表から作り直した単位の列とリストの印の幅が前と等しいことで判定する。どの単位からも参照されないラベルのページと、一覧の行を変えない印のページは、動いても次の周を起こさない。終えたときは最後に組んだ結果を使い、ページの表は組んだ結果のものとする。
-- 繰り返しの二周め以降は、前の周と同じ位置にあって値の等しい単位のうち、`[ref-page]` を含まないものを組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)）。`[ref-page]` を含む単位と、索引の行のように前の周と値の異なる単位は毎周組み直す。単位の数か、リストの印の幅が前の周と異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
+- 繰り返しの二周め以降は、変わらない単位を組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)、[ADR 0894](adr/0894-take-code-page-references-and-figures-from-the-round-before.md)）。使い回す単位は、次の条件をすべて満たすものである。
+  - 前の周の同じ位置の単位と値が等しい。索引の行のように値の異なる単位は組み直す。
+  - 単位の中の `[ref-page]` が指すページが、どれも前の周に仮定したページと同じである。注のラベルでは、注の印のページを比べる。引用の前後に付ける文の中の `[ref-page]` も比べる。比べ方は、周を終える判定と同じである。
+  - 回り込むフレームで短くなる行が前の周と同じである。
+  - 単位の数とリストの印の幅が前の周と同じである。どちらかが異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。
+- この条件は、段落、見出し、表、コードブロック、図版に同じく当てはまる。ただし、表のキャプションは、本文の流れに並べる段で毎周組む。回り込む図版の横の段落は、その図版、同じ図版の横のほかの段落、その次の単位のどれかが条件を満たさないときも組み直す。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
 - 格子の本組では、設定と本文の流れが前の周と等しければ、前の周のページ割り付けを使う。流れの一部が変わったときは、先頭から続けて一致した改ページ探索の区間を再利用し、残りの区間を探索して現在の本文を配置する。自由配置、回り込み枠、ゲラのディスクキャッシュを使うときは、元の経路で割り付ける。どの経路でも、現在の周の組版データを描画と diagnostics に使う（[root ADR 0822](adr/0822-reuse-grid-pagination-between-s2-rounds.md)）。
 
 `style.toml` の `[index]` の `columns` が版面の段数と異なる場合、PDF は `@index` の位置で段数を切り替える（[docs/adr/0025](adr/0025-index-columns.md)）。
@@ -18483,6 +18513,11 @@ diagnostic のファイルのパスは、今のフォルダが根とは限らな
 
 - 段落の組版は、複数の OS のスレッドで同時に進む（[golem-driver ADR 0002](golem-driver/adr/0002-pdf-pipeline.md)）。
   段落と表は、それぞれのスレッドの中で行まで評価してから返す。表は文字列にせずに評価する（[ADR 0299](adr/0299-force-a-composed-table-without-turning-it-into-a-string.md)）。
+- 格子の本組の改ページの探索は、ページを必ず閉じる改ページで区切った区間ごとに、GHC の spark で並列に進む（[root ADR 0892](adr/0892-search-page-breaks-once-per-page-and-in-parallel.md)、「区間ごとの動的計画法による改ページ」の節）。
+  区間の始めの状態は、前のどの区間でもページを早く閉じないと仮定して先に求め、その仮の状態から各区間を解く。
+  仮の状態と実際の状態を比べ、探索が読む項目のどれかが違う区間は、実際の状態から解き直す。
+  ただし、違いがページ番号だけで、差が偶数であり、どちらも 1 ページ目でなければ、解いた結果のページ番号をずらして使う。
+  自由な配置、回り込み枠のある本、ゲラのディスクキャッシュを使うビルドでは、区間を前から順に解く。
 - ページの描画と、内容のストリームの直列化と圧縮は、ページごとに GHC の spark で並列に進む（[ADR 0252](adr/0252-draw-and-serialise-the-pages-of-the-pdf-in-parallel.md)、[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。
 
 並列にしても、出力のバイト列はプロセッサの数によらない（[docs/adr/0002](adr/0002-determinism.md)）。

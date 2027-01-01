@@ -359,19 +359,22 @@ placeRun env reserve0 step limit st ls0
                         (shown, held) = splitNotes room bodies
                         noteLines' = noteLines + (if null shown && reserve > 0 then 0 else sep) + foldl' (\acc (_, _, c) -> acc + c) 0 shown
                      in go (n + 1) (reserve - step) (used + 1) noteLines' slots' (reverseAppend shown notes) (reverseAppend held pending) labels' marks' rest
-      _ ->
-        ( st
-            { sSlots = slots,
-              sUsed = used,
-              sNoteLines = noteLines,
-              sNotes = notes,
-              sPendingNotes = pending,
-              sLabels = labels,
-              sMarks = marks,
-              sHeadingOnly = False
-            },
-          ls
-        )
+      _ -> (placedRun st used noteLines slots notes pending labels marks, ls)
+
+-- | The state after a run of lines. Apart from the loop, which then does not hold every field of the state.
+placedRun :: St -> Int -> Int -> [(Int, Slotted)] -> [(NoteId, Int, Int)] -> [(NoteId, Int, Int)] -> [Text] -> [SrcSpan] -> St
+placedRun st used noteLines slots notes pending labels marks =
+  st
+    { sSlots = slots,
+      sUsed = used,
+      sNoteLines = noteLines,
+      sNotes = notes,
+      sPendingNotes = pending,
+      sLabels = labels,
+      sMarks = marks,
+      sHeadingOnly = False
+    }
+{-# NOINLINE placedRun #-}
 
 -- | A heading: one block of n grid lines; the notes of its lines as in 'putLine'.
 putBlock :: Env -> St -> Int -> [LineBox] -> St

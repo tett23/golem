@@ -32,7 +32,7 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
       | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (j + 1) offset (distance + sum [gap | FSpace gap <- controls])
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
-      composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
+      composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
   let built = numberComposedFlow inp geom fe units widths composed
 causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Nothing initialBuilt (startPhysicalCursor (settings initialBuilt)) jobs
 EOF2

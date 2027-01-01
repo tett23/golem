@@ -11,6 +11,10 @@ bleed = "3mm"
 binding = "left"
 writing-mode = "horizontal"
 
+# 隠しノンブルは止める：トンボを付けた PDF でも、白ページに番号を出さない
+[hidden-folio]
+enabled = false
+
 [page.grid]
 font-size = "13Q"
 characters = 34
@@ -249,17 +253,25 @@ x-from = "inside"
 paragraph-style = "header"
 markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
 
+# 本文の柱の下の細罫：白ページには柱と一緒に出ないように、柱の下線として引く。
+# 下線は箱のあいだの空きにだけ延びるので、柱の反対の端に改行しない空白（U+00A0）を置き、版面の幅いっぱいに引く。
+[character-styles.header-rule]
+underline = { weight = "0.3pt", color = "rule-gray", offset = "1.5mm" }
+
+[frames.header-ruled]
+x = "17mm"
+y = "11.2mm"
+width = "110.5mm"
+height = "4.5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[style header-rule: [folio][aki 1zw][running-head][fill]\u00a0]", odd = "[style header-rule: \u00a0[fill][running-head][aki 1zw][folio]]" }
+
 # 本文：柱は偶数ページに書名、奇数ページに章。柱の下に灰の細罫。
 [masters.body]
-frames = ["header"]
+frames = ["header-ruled"]
 folio = { position = "frame", format = "{n}" }
 running-head = { position = "frame", even = ["{meta.title}"], odd = ["{heading.1.numbered}"] }
-paths = ["head-rule"]
-
-[paths.head-rule]
-path = "M 17 16 L 127.5 16"
-x-from = "inside"
-line-style = "hair"
 
 # 前付け：柱を置かず、小文字のローマ数字のノンブルだけを本文と同じフレームに置く。
 [masters.front]
@@ -306,10 +318,6 @@ fill = "gradient:cream"
 [paths.hardcover-band]
 path = "M -3 150 L 151 150 L 151 158 L -3 158 Z"
 fill = "gradient:ember"
-
-[line-styles.hair]
-weight = "0.3pt"
-color = "rule-gray"
 
 [line-styles.accent-thick]
 weight = "1.5pt"

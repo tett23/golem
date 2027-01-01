@@ -1,0 +1,227 @@
+@label one
+初め。
+
+@page-break
+
+@label fix
+二頁目。[endnote label=nf: 動かない注。]
+
+[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、[ref-page last]、
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+行。
+
+@label mid
+境目。[endnote label=nm: 動く注。]
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+間。
+
+@page-break
+
+@label last
+終わり。
+
+@page-break
+
+参照の段落。
+
+- 参照の項目。
+
+@nonumber
+@caption 参照の表。
+| 列 |
+| --- |
+| 参照 |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照の図。
+
+@nonumber
+@caption 参照のコード。
+```haskell
+main = pure ()
+```
+
+参照[ref-page one]の段落。
+
+- 参照[ref-page one]の項目。
+
+@nonumber
+@caption 参照[ref-page one]の表。
+| 列 |
+| --- |
+| 参照[ref-page one] |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照[ref-page one]の図。
+
+@nonumber
+@caption 参照[ref-page one]のコード。
+```haskell
+main = pure ()
+```
+
+参照[ref-page fix]の段落。
+
+- 参照[ref-page fix]の項目。
+
+@nonumber
+@caption 参照[ref-page fix]の表。
+| 列 |
+| --- |
+| 参照[ref-page fix] |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照[ref-page fix]の図。
+
+@nonumber
+@caption 参照[ref-page fix]のコード。
+```haskell
+main = pure ()
+```
+
+参照[ref-page one]と[ref-page mid]の段落。
+
+- 参照[ref-page one]と[ref-page mid]の項目。
+
+@nonumber
+@caption 参照[ref-page one]と[ref-page mid]の表。
+| 列 |
+| --- |
+| 参照[ref-page one]と[ref-page mid] |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照[ref-page one]と[ref-page mid]の図。
+
+@nonumber
+@caption 参照[ref-page one]と[ref-page mid]のコード。
+```haskell
+main = pure ()
+```
+
+参照[ref-page nf]の段落。
+
+- 参照[ref-page nf]の項目。
+
+@nonumber
+@caption 参照[ref-page nf]の表。
+| 列 |
+| --- |
+| 参照[ref-page nf] |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照[ref-page nf]の図。
+
+@nonumber
+@caption 参照[ref-page nf]のコード。
+```haskell
+main = pure ()
+```
+
+参照[ref-page nm]の段落。
+
+- 参照[ref-page nm]の項目。
+
+@nonumber
+@caption 参照[ref-page nm]の表。
+| 列 |
+| --- |
+| 参照[ref-page nm] |
+
+@nonumber
+@figure images/figure.svg alt="図"
+  参照[ref-page nm]の図。
+
+@nonumber
+@caption 参照[ref-page nm]のコード。
+```haskell
+main = pure ()
+```
+
+@nonumber
+@figure images/figure.svg alt="図" wrap=end width=3zw
+  図[ref-page mid]。
+
+図の横の段落は、図の頁が動くと組み直す。

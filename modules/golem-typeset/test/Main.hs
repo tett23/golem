@@ -4,6 +4,7 @@ import AttachedNotesSpec (attachedNotesTests)
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
+import CitationPageRefsSpec (citationPageRefsTests)
 import ColourGlyphSpec (colourGlyphTests)
 import DakutenSpec (dakutenTests)
 import DrawGlyphSpec (drawGlyphTests)
@@ -108,6 +109,7 @@ tests =
       colourGlyphTests,
       flattenTests,
       flowSequenceTests,
+      citationPageRefsTests,
       galleyTests,
       runAtSqueezedTests,
       testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadTests,

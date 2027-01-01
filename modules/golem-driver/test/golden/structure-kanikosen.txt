@@ -1062,7 +1062,8 @@ Document /Layout /WritingMode /TbRl
     Ruby
       RB
         "賄"
-      RT ActualText="まかない"
+      RT
+        "まかない"
     "がドアーから身体の上半分をつき出して、口で両手を囲んで叫んだ。「時化てるから汁なし」"
   P
     "「何んだって？」"

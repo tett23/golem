@@ -4,6 +4,10 @@ bleed = "3mm"
 binding = "left"
 writing-mode = "horizontal"
 
+# 隠しノンブルは止める：トンボを付けた PDF でも、白ページに番号を出さない
+[hidden-folio]
+enabled = false
+
 [page.grid]
 font-size = "10pt"
 characters = 40

@@ -71,6 +71,7 @@ library
   other-modules:    Golem.Typeset.Flow.Frames
                     Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
+                    Golem.Typeset.RubyExtent
                     Golem.Typeset.Structure
                     Golem.Typeset.Pages
   build-depends:
@@ -121,6 +122,7 @@ test-suite golem-typeset-test
     BoxSpec
     CcittEncode
     CcittSpec
+    CitationPageRefsSpec
     ColourGlyphSpec
     DakutenSpec
     DrawGlyphSpec

@@ -34,7 +34,11 @@
 # int-width-png (a PNG of IHDR width 2^31), int-width-png-chunk (a PNG
 # with a chunk of length 2^31) and int-width-printing (an edition
 # 2147483648 in printings); and code-colors, a code block of each language
-# with colours, each kind of token in a colour of its own (root ADR 0856).
+# with colours, each kind of token in a colour of its own (root ADR 0856);
+# and page-rounds, a book of three rounds of page references, whose code
+# blocks, figures and references to pages that did not move are taken from
+# the round before (root ADR 0894 I5), and whose page breaks are searched
+# over the eleven intervals between its forced breaks (root ADR 0892 I6).
 # The lines are `<SHA-256>  <input>/pdf` (- without a PDF),
 # `<SHA-256>  <input>/diagnostics` and `exit <code>  <input>`; `exit timeout
 # <input>` when the build of an input ran past COMPARE_TIMEOUT seconds (600
@@ -139,6 +143,8 @@ printf '\n[[metadata.printings]]\nedition = 2147483648\nprinting = 1\ndate = 202
 # stopped. The watcher looks once a second, as scripts/models/check.sh does
 copy "$ROOT/examples/driver/code-colors" code-colors
 fonts "$WORK/in/code-colors"
+copy "$ROOT/examples/driver/page-rounds" page-rounds
+fonts "$WORK/in/page-rounds"
 
 LIMIT=${COMPARE_TIMEOUT:-600}
 stop() { # SIGNAL PID: the process and its children
@@ -173,7 +179,7 @@ native_build() { # DIR
 if [ "$MODE" = wasmtime ]; then sh "$ROOT/scripts/wasm/run-wasmtime.sh" compile "$PROGRAM" "$WORK/wasmtime"; fi
 
 for name in kanikosen determinism pdf complex-vertical complex-horizontal broken-style missing-font broken-cmap \
-  int-width int-width-reference int-width-icc int-width-png int-width-png-chunk int-width-printing code-colors; do
+  int-width int-width-reference int-width-icc int-width-png int-width-png-chunk int-width-printing code-colors page-rounds; do
   dir=$WORK/in/$name
   code=0
   if [ "$MODE" = native ]; then
