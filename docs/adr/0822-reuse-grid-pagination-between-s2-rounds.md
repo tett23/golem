@@ -1,6 +1,6 @@
 # ADR 0822: S2 の二周目から前の周の格子のページ割り付けを再利用する
 
-Status: accepted
+Status: superseded [{"part":"実装しないこと の 一致しなくなった区間より後ろの再利用と、不変条件 の I3","by":["docs/adr/0893-take-later-intervals-from-the-round-before.md"],"kind":"replace"}]
 
 ## 文脈
 
