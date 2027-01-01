@@ -1,15 +1,18 @@
 # PDFKit が読み上げに渡すルビ
 
 調査した日は 2027-01-01、環境は macOS 27.0 である。
-[root ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の受けいれ条件 A1 を確かめた。
-VoiceOver は動かしていないので、音は確かめていない。
+[root ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の受けいれ条件 A1 を確かめ、親文字が現れないルビを見つけた。
+そのルビの読みを残すと決めた [root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) の受けいれ条件 A1 と A2 も、実装した後に確かめた。
+この調査では VoiceOver を動かしていないので、音は確かめていない。
+
+「読みを残した後の結果」の節のほかは、[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) を実装する前の版の結果である。
 
 ## 結果
 
 『蟹工船』では、`ruby-speech = "base"` の PDF の要素に、読みは一つも現れなかった。
 親文字は、814 個のルビのうち 813 個で一度ずつ現れた。
 残る一つ、19 ページの「賄（まかない）」は、親文字も現れない。
-したがって、A1 は「親文字が一度ずつ現れる」の部分を一か所で満たしていない。
+したがって、この版は、[root ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の A1 の「親文字が一度ずつ現れる」の部分を一か所で満たしていなかった。
 
 | 調べたこと | `"both"` | `"base"` |
 | --- | --- | --- |
@@ -25,7 +28,7 @@ VoiceOver は動かしていないので、音は確かめていない。
 
 ## 親文字が現れないルビ
 
-「賄」の親文字が現れないのは、`"both"` の PDF と、この ADR を実装する前の版で組んだ PDF でも同じだった。
+「賄」の親文字が現れないのは、`"both"` の PDF と、[root ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) を実装する前の版で組んだ PDF でも同じだった。
 どちらでも読みの「まかない」が現れるので、語は聞こえる。
 `"base"` の PDF では、この語が読み上げから抜けるとみられる。
 
@@ -103,16 +106,41 @@ PDFKit がページの上の範囲をまとめて渡すためとみられるが�
 | 読みを親文字の前に描く | 20 個とも親文字 | 43 ページのうち 6 ページで変わる |
 | 読みを残す（`"both"` と同じ） | 20 個とも読みだけ | 43 ページすべてで同じ |
 
-どちらを採るかは、新しい ADR で決める。
+[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) は、抽出した文字列が変わらない、読みを残す方法を採った。
+縦組みの行で、計算した差の絶対値が 0.01 ポイント以下のルビだけ、読みを `RT` の子に残す。
+
+## 読みを残した後の結果
+
+[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) を実装した版で `"base"` の PDF を組み、読みの字形をすべて取り除いた PDF と要素を比べた。
+取り除くと現れる親文字を、現れない親文字として数えた。
+
+| PDF | ルビ | 読みを残したルビ | 現れない親文字 | 親文字も読みも現れないルビ |
+| --- | --- | --- | --- | --- |
+| `kanikosen` | 814 | 1（19 ページ） | 1 | 0 |
+| `pd-taira-no-masakado` | 1399 | 4（6、9、22、49 ページ） | 1 | 0 |
+| 675 個のルビの縦組みの原稿 | 675 | 20 | 20 | 0 |
+
+`kanikosen` と `pd-taira-no-masakado` では、どのルビも親文字か読みの少なくとも一方が現れたので、[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) の A1 を満たす。
+675 個の原稿では、現れない 20 個の親文字の所に、どれも読みが現れたので、A2 を満たす。
+
+`pd-taira-no-masakado` の残りの三つ、6 ページの「抑（そも〳〵）」、9 ページの「苟（いやしく）」、49 ページの「恣（ほしいまゝ）」では、親文字と読みの両方が現れた。
+この三つは、プレビュー.app では二回読まれるとみられる。
+
+直前の字が欧文や数字のルビも、縦組みの 405 個で調べた。
+読みは 1 字から 9 字、親文字は「志」「身体」「蟹工船」、直前は `A`、`だi`、`だHAT`、`Was`、`だ12` である。
+読みを残したルビは 15 個で、現れない親文字 12 個をすべて含んでいた。
+余分に残した三つは、どれも直前が `A` だけのルビである。
 
 ## 確かめていないこと
 
-- VoiceOver、Acrobat Reader、NVDA の音（[ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の A2 と A4）
+- VoiceOver で「まかない」が一度読まれること（[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) の A3）。VoiceOver での『蟹工船』の聞き取り（[root ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の A2）は、[root ADR 0891](../adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md) の前の PDF で行った（[聞き取りの記録](../audits/2027-01-01-adr0888-voiceover-check.md)）。
+- Acrobat Reader と NVDA の音（[ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の A4）
+- 文字サイズの違う字の直後のルビと、`other=` のあるルビで、計算と結果が合うこと
 - Acrobat Reader での検索とコピー（[ADR 0888](../adr/0888-give-pdf-readers-ruby-bases-once.md) の A4）
 
 ## 再現の手順
 
-`samples/kanikosen` を写し、`[targets.pdf]` に `ruby-speech` を書かないものと `"both"` を書いたものを、`golem build --target pdf` で組む。
+`samples/kanikosen` か、`pd-taira-no-masakado` の元の `examples/driver/pd/taira-no-masakado` を写し、`[targets.pdf]` に `ruby-speech` を書かないものと `"both"` を書いたものを、`golem build --target pdf` で組む。
 次のプログラムを `swiftc` でコンパイルし、PDF のパスを渡すと、`PDFView` が公開する要素を全ページぶん書き出す。
 
 ```swift

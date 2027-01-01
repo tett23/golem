@@ -182,7 +182,7 @@ IR の要素は、次の構造の要素にする。
 | 索引（`@index`） | `Index`、見出しの文字と項目の行は `P`。ページ番号は、項目の行の `P` の中の `Reference` の中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 参考文献（`@bibliography`） | `L`（`/ListNumbering /None`）、項目は `LI`、番号は `Lbl`、項目の文は `LBody` の中の `BibEntry` |
 | プラグインのチャネルの一覧 | `Div`、項目は `P` |
-| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。`ruby-speech` が `"base"` の PDF では、`RT` は子を持たず、`/ActualText` に読みを持つ（この節の「ルビの読み上げ」）。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
+| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。`ruby-speech` が `"base"` の PDF では、読みを残すルビのほかの `RT` は子を持たず、`/ActualText` に読みを持つ（この節の「ルビの読み上げ」）。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
 | 脚注、傍注、章末の注 | 本文の注の印は `Reference`、その直後に `Note`。`Note` は `ID`（`note-1` から文書の順）、注の側の印の `Lbl`、注の本文の段落ごとの `P` を持つ。脚注と章末の注では、本文の印は `Reference` の中の注の本文への `Link`、注の側の印は `Lbl` の中の本文の印への `Link` である。注の本文の中の注の `Note` は、外側の `Note` の `P` の中で、その印の `Reference` の直後に置く（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)、[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)） |
 | 相互参照（`[ref-number]`、`[ref-title]`、`[ref-page]`）、引用の印（`[cite]`） | `Reference`（[docs/adr/0215](adr/0215-ref-number-and-ref-title-as-reference.md)）。相互参照の文字と、`@bibliography` のある本の引用の文献ごとの番号は、その中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 外部のリンク（`[link]`、[docs/adr/0182](adr/0182-external-links.md)） | `Link`。リンクの文字と、行ごとのリンクの注釈の `OBJR` を持つ |
@@ -216,7 +216,7 @@ PDF/X-4 では、上表の `Link` は文字を保持する `Span` になり、�
 | ページをまたいだ表の二ページめからの見出しの行 | `Pagination`。最初の見出しの行だけを `TH` にする |
 | ページをまたいだコードブロックの続きの表示 | `Pagination` |
 | 罫（段落と見出しの罫、表の罫、注と可視の区切りの線）、コードの背景と枠、強調と差分の帯、行の中のコードの背景 | `Layout` |
-| ルビの読みの字形（反対側の読みを含む）。`ruby-speech` が `"base"` の PDF だけ（この節の「ルビの読み上げ」） | `Layout` |
+| ルビの読みの字形（反対側の読みを含む）。`ruby-speech` が `"base"` の PDF だけで、読みを残すルビを除く（この節の「ルビの読み上げ」） | `Layout` |
 | コードの行番号と折り返した印、目次の項目のリーダー、圏点の印、章末の注の一覧の見出し | `Layout` |
 
 `Pagination` には `/Subtype` を書かない。
@@ -258,10 +258,26 @@ ruby-speech = "base"
 `pdfa` も `pdfua` も宣言していない PDF では `"base"`、どちらかを宣言した PDF では `"both"` とする。
 
 `"base"` の PDF では、`Ruby` と `RB` を `"both"` と同じに書き、読みを次のように書く。
+ただし、後に述べる「読みを残すルビ」は、読みも `"both"` と同じに書く。
 
 - 読みの字形は、`Layout` のアーティファクトの中に描く。反対側の読み（`other=`）も同じとする。
 - `RT` は子を持たず、読みの文字列を `/ActualText` に持つ。反対側の読みがあれば、読み、空白一つ、反対側の読みの順につなぐ。
 - `@hide` の矩形が読みの字形に一部でもかかるルビには、`RT` を書かない。隠した読みを `/ActualText` に残さないためである。
+
+**読みを残すルビ**は、縦組みの行にあり、親文字の範囲の長さの絶対値が 0.01 ポイント以下のルビである（[root ADR 0891](adr/0891-keep-readings-where-pdfkit-drops-the-ruby-base.md)）。
+macOS のプレビュー.app が使う PDFKit は、この長さが 0 の親文字を読み上げのソフトに渡さないことがある。
+読みもアーティファクトにすると語が読み上げから抜けるので、このルビでは、読みの字形を `RT` の子にし、`/ActualText` を書かない。
+反対側の読みも一緒に残す。
+
+親文字の範囲は、描いた字の位置から次のように決め、終わりから始まりを引いた差を長さとする。
+位置は字の進む方向に測り、字の終わりは、字の始まりに文字サイズを足した所とする。
+
+- 範囲の始まりは、親文字の一字目の始まりとする。親文字のすぐ前に描いた字の終わりがそれより後ろなら、二つの中点とする。すぐ前に描いた字は、行の軸からのずれが親文字と 1 ポイント未満のものだけを数える。したがって、行の先頭のルビと、前のルビの読みか圏点の直後に描くルビでは、前の字を使わない。
+- 範囲の終わりは、親文字の最後の字の終わりとする。その直後に描く読みの一字目の始まりがそれより前なら、二つの中点とする。
+- 位置と文字サイズは、PDF に書く桁（小数点以下 4 桁）に丸めた値を使う。
+
+`@hide` の矩形が読みの字形に一部でもかかるルビには、長さによらず `RT` を書かない。
+横組みの行では、どのルビの読みも残さない。
 
 `"base"` と `"both"` の PDF は、字形の位置と色が同じである。
 HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` によらない。
@@ -269,9 +285,9 @@ HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` �
 `"both"` の PDF を macOS のプレビュー.app で開き、VoiceOver で聞くと、ルビのある語は親文字と読みで二回読まれる。
 プレビュー.app が使う PDFKit が、`RB` と `RT` を区別せずに渡すためである。
 `"base"` の PDF でも、`RT` の `/ActualText` を読むソフトでは二回読まれうる。
-縦組みの PDF では、PDFKit が、読みのはみ出しかたによって一部のルビの親文字を渡さない。
-`"both"` では読みが残るが、`"base"` ではその語が読み上げから抜けうる。
-『蟹工船』では、814 個のルビのうち一つだった（[調査の記録](research/ruby-speech-pdfkit.md)）。
+読みを残すルビのうち、PDFKit が親文字も渡すものでは、プレビュー.app でも二回読まれうる。
+読みを残す条件は、PDFKit の振る舞いから推測したものである（[調査の記録](research/ruby-speech-pdfkit.md)）。
+条件が見逃すルビがあれば、`"base"` の PDF ではその語が読み上げから抜ける。
 
 `pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03449 とし、その PDF を書かない。
 読みの字形をアーティファクトにした PDF が PDF/A と PDF/UA に適合すると確かめていないためである。
