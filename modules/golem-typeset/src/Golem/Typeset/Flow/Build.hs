@@ -2193,8 +2193,8 @@ composeUnits cacheDir globalKey fe images prev = do
         _ -> False
       mapper :: (a -> IO b) -> [a] -> IO [b]
       mapper = if piParallel inp then mapConcurrently else mapM
-      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
-      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
+      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005); of the pages assumed, a figure reads only those its caption refers to
+      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [reused cuFigures i <|> (placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images)]]
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
@@ -2234,6 +2234,7 @@ composeUnits cacheDir globalKey fe images prev = do
           ( [i | (i, _) <- rest, isJust (reused cuSingles i) || Map.member i diskSingles]
               <> [i | (i, _, _, _, _, _) <- tableUnits, isJust (reused cuTables i) || Map.member i diskTables]
               <> [i | (i, _, _, _) <- codeUnits, isJust (reused cuCodeBlocks i)]
+              <> [i | i <- Map.keys figures, isJust (reused cuFigures i)]
               <> [j | (i, _) <- jobs, Just paras <- [reusedBeside i <|> reusedBesideDisk i], (j, _) <- paras]
           )
   pure (units, widths, map fst jobs, composed, takenOver)
