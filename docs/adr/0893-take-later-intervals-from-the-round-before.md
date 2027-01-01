@@ -1,6 +1,6 @@
 # ADR 0893: 前の周で解いた後ろの区間を、ずらして使う
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
