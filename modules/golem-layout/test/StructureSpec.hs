@@ -46,7 +46,7 @@ rubyBaseReferences parts = do
       base = IR.Text sp "a" : map part parts
       (_, _, nodes) = composeInlinesTree env [IR.Ruby sp () (IR.RubyAnnotation base "reading" Nothing IR.defaultRubyOptions)]
       inRb = [rb | NodeElem RoleRuby ruby <- nodes, NodeElem RoleRubyBase rb <- ruby]
-      inRt = [rt | NodeElem RoleRuby ruby <- nodes, NodeElem RoleRubyText rt <- ruby]
+      inRt = [rt | NodeElem RoleRuby ruby <- nodes, NodeElem (RoleRubyText _) rt <- ruby]
       references ns = [() | NodeElem RoleReference _ <- ns]
   assertEqual (show parts) [length (filter (/= Nothing) parts)] (map (length . references) inRb)
   assertEqual (show parts) [0] (map (length . references) inRt)
@@ -162,12 +162,20 @@ structureTests =
       testCase "a ruby with a reading is a Ruby of its base and reading; the text after it is a new leaf" $ do
         let ruby = IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions)
             (items, _, nodes) = composeInlinesTree env [txt "あ", ruby, txt "い"]
-        nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem RoleRubyText [NodeLeaf 2]], NodeLeaf 3]
+        nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem (RoleRubyText "かん") [NodeLeaf 2]], NodeLeaf 3]
         leaves items @?= [("あ", Leaf [7, 0] 0), ("漢|かん", Leaf [7, 0] 1), ("い", Leaf [7, 0] 3)],
       testCase "a segment without a reading stays in the content" $ do
         let ruby = IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions)
             (_, _, nodes) = composeInlinesTree env [ruby, txt "字"]
-        nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem RoleRubyText [NodeLeaf 2]], NodeLeaf 3],
+        nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem (RoleRubyText "かん") [NodeLeaf 2]], NodeLeaf 3],
+      testCase "root ADR 0888 I1: the RT of a ruby carries its reading, and the reading on the other side after a space" $ do
+        let ruby base reading other = IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp base] reading other IR.defaultRubyOptions)
+            readings inls = let (_, _, nodes) = composeInlinesTree env inls in [reading | NodeElem RoleRuby ruby' <- nodes, NodeElem (RoleRubyText reading) _ <- ruby']
+        readings [ruby "漢" "か" (Just "な")] @?= ["か な"]
+        -- each on its base, then set as one group ruby
+        readings [ruby "漢" "かん" Nothing, ruby "字" "じ" Nothing] @?= ["かん", "じ"]
+        readings [ruby "漢" "かなかなかな" Nothing, ruby "字" "じ" Nothing] @?= ["かなかなかなじ"]
+        readings [ruby "漢" "かなかなかな" (Just "ひ"), ruby "字" "じ" (Just "ふ")] @?= ["かなかなかなじ ひふ"],
       testCase "a note mark is a Reference, then the note; two notes of one span count apart" $ do
         let nsp = mkSpan (FileId 1) 3 9
             note = IR.Note nsp 1 Nothing (IR.noteBody nsp [txt "注"])
@@ -189,7 +197,7 @@ structureTests =
           @?= [ NodeLeaf 0,
                 NodeElem RoleReference [NodeLeaf 1],
                 NodeLeaf 2,
-                NodeElem RoleReference [NodeLeaf 3, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 4], NodeElem RoleRubyText [NodeLeaf 5]], NodeLeaf 6],
+                NodeElem RoleReference [NodeLeaf 3, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 4], NodeElem (RoleRubyText "せっけい") [NodeLeaf 5]], NodeLeaf 6],
                 NodeLeaf 7
               ]
         leaves items @?= [("第", Leaf [7, 0] 0), ("2", Leaf [7, 0] 1), ("章", Leaf [7, 0] 2), ("「", Leaf [7, 0] 2), ("設計|せっけい", Leaf [7, 0] 4), ("」", Leaf [7, 0] 7)],

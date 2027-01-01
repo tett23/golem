@@ -60,7 +60,8 @@ outputs :: Text -> Int -> IO (BL.ByteString, BL.ByteString, BL.ByteString)
 outputs mode k = withSystemTempDirectory "golem-0511" $ \tmp -> do
   let vertical = T.replace "lines = 30" "lines = 12" . T.replace "characters = 12" "characters = 30" . T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\""
       style = TE.encodeUtf8 ((if mode == "vertical" then vertical else id) (TE.decodeUtf8 horizontalStyle))
-  writeProject tmp miniManifest style (source k) []
+  -- the PDFs were recorded before root ADR 0888, which left "both" as it was
+  writeProject tmp (miniManifest <> "ruby-speech = \"both\"\n") style (source k) []
   r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetText], optFonts = fakeProvider}
   case (filter isError (brDiagnostics r), sort (filter (".pdf" `isSuffixOf`) (brWritten r)), sort (filter (".html" `isSuffixOf`) (brWritten r)), sort (filter (".txt" `isSuffixOf`) (brWritten r))) of
     ([], [pdf], html, txt@(_ : _)) -> do
@@ -87,7 +88,7 @@ rubyAdjacentTests =
     goldenAt :: Int -> String -> FilePath
     goldenAt k ext = "test/golden/adr-0511-i4-k" <> show k <> "." <> ext
     -- the PDF but the instance ID, a hash of the source, whose notation differs
-    pdfCase k mode = testCase ("root ADR 0511 I4: " <> show k <> " adjacent rubies set the " <> mode <> " PDF of one ruby of " <> show k <> " segments") $ do
+    pdfCase k mode = testCase ("root ADR 0888 I3, root ADR 0511 I4: " <> show k <> " adjacent rubies set the " <> mode <> " PDF of one ruby of " <> show k <> " segments") $ do
       (p, _, _) <- outputs (T.pack mode) k
       recorded <- BS.readFile (goldenAt k (mode <> ".pdf"))
       assertBool "the PDFs differ" (withoutInstanceId (BL.toStrict p) == withoutInstanceId recorded)

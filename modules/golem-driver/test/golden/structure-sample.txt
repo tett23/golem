@@ -24,13 +24,11 @@ Document /Layout /WritingMode /TbRl
     Ruby
       RB
         "組"
-      RT
-        "くみ"
+      RT ActualText="くみ"
     Ruby
       RB
         "版"
-      RT
-        "はん"
+      RT ActualText="はん"
     "の結果を、同じ入力から常に同じバイト列として出力する"
     Reference
       Link

@@ -1149,7 +1149,7 @@ drawingManifest chapters =
   Manifest
     { manifestMetadata = Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [],
       manifestChapters = chapters,
-      manifestTargets = Targets Nothing Nothing False [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric,
+      manifestTargets = Targets Nothing Nothing False [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Nothing Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric,
       manifestCheckFontLicenses = False,
       manifestPdfOutputs = Map.empty,
       manifestProduction = Nothing,

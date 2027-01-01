@@ -104,7 +104,7 @@ import Data.List (groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
 import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -990,6 +990,13 @@ namedDeclarationDiagnostics project name setting =
   | isJust (resolvedPdfA setting),
     isNothing (resolvedPdfIntent setting)
   ]
+    -- at the value written, its own or that of its target (root ADR 0888)
+    <> [ rubySpeechError (fromMaybe (namedPdfSite project name "ruby-speech") (listToMaybe (mapMaybe (manifestValueSpan (projectManifestFile project) (projectManifestText project)) [["pdf-outputs", pdfOutputNameText name, "ruby-speech"], ["targets", table, "ruby-speech"]])))
+       | resolvedPdfRubySpeech setting == SpeakRubyBase,
+         isJust (resolvedPdfA setting) || isJust (resolvedPdfUa setting)
+       ]
+  where
+    table = if resolvedPdfBase setting == PdfBaseScreen then "pdf-screen" else "pdf"
 
 -- | The PDF of a project built from its files in memory (docs/adr/0199).
 data BuildInMemory = BuildInMemory
@@ -1048,6 +1055,7 @@ printInput opts e = do
       evaluated =
         errorsOf $
           evDiagnostics e
+            <> maybeToList (rubySpeechConflict e TargetPdf)
             <> snd (runningVars e)
             <> maybe [] (chapterNoteDiagnostics (evStyle e) [TargetPdf] (diagnosticSources hasStyle e)) (evBook e)
             <> maybe [] (pageNumberingDiagnostics (evStyle e) [TargetPdf]) (evBook e)
@@ -1110,6 +1118,7 @@ buildCoreIn approval inMemory opts0 = do
           checkAll = optCheckOnly opts0 && maybe True (== allTargets) (optTargets opts0)
           versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), TargetPdfScreen `notElem` targets]
           versionConflicts = [(t, d) | t <- versionTargets, Just d <- [pdfVersionConflict e t]]
+          speechConflicts = [(t, d) | t <- versionTargets, Just d <- [rubySpeechConflict e t]]
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` bases then opts0 else opts0 {optMarks = NoMarks}
           pdfAny = any isPdfTarget targets
@@ -1209,12 +1218,12 @@ buildCoreIn approval inMemory opts0 = do
               ]
             ds = files <> [d | isPdfTarget t, d <- fontDiags <> hashDiags] <> hideErrors
         pure (t, map (adjustForProfile (optProfile opts)) ds)
-      let fileDiags = nub (forcedUnchecked <> outputFailures <> map snd versionConflicts <> concatMap snd perTarget)
+      let fileDiags = nub (forcedUnchecked <> outputFailures <> map snd (versionConflicts <> speechConflicts) <> concatMap snd perTarget)
           checkHide = optCheckOnly opts && pdfAny && maybe False (not . null . pageHides) (evBook e)
           -- G07001, G07155 to G07159, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
           canWrite t = case t of
             TargetNamedPdf name -> Map.member name settings
-            _ -> isNothing (lookup t versionConflicts) && null (layoutStops t)
+            _ -> isNothing (lookup t (versionConflicts <> speechConflicts)) && null (layoutStops t)
           writable = [t | null forcedUnchecked, (t, ds) <- perTarget, canWrite t, not (hasErrors ds)]
           -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
           evDiags =
@@ -1344,6 +1353,26 @@ pdfVersionConflict e target
       ["pdfa" | not screen && isJust (tgPdfA declared)]
         <> ["pdfua" | isJust ua]
         <> ["style.toml の intent" | not screen && isJust (stIntent (evStyle e))]
+
+-- | Reject ruby-speech = "base" with a conformance declaration of the selected output (root ADR 0888).
+rubySpeechConflict :: Evaluated -> Target -> Maybe Diagnostic
+rubySpeechConflict e target
+  | target `elem` [TargetPdf, TargetPdfScreen],
+    rubySpeechFor declared screen == SpeakRubyBase,
+    declares =
+      Just (rubySpeechError (fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) ["targets", if screen then "pdf-screen" else "pdf", "ruby-speech"])))
+  | otherwise = Nothing
+  where
+    project = evProject e
+    fid = projectManifestFile project
+    declared = manifestTargets (projectManifest project)
+    screen = target == TargetPdfScreen
+    declares
+      | screen = isJust (join (tgPdfScreen declared))
+      | otherwise = isJust (tgPdfA declared) || isJust (tgPdfUa declared)
+
+rubySpeechError :: SrcSpan -> Diagnostic
+rubySpeechError site = diagnostic "G03449" Error site "pdfa か pdfua を宣言した PDF では、ruby-speech に \"base\" を書けません"
 
 {- | The same condition may recur at the same source site when a chapter is
 reused. Remove only as many later reports as the source pass supplied.
@@ -2975,7 +3004,8 @@ buildGalleyWithApproval approval request opts = do
           styleFid = evStyleFile e
           infos = diagnosticSources hasStyle e
           diagFid = if hasStyle then styleFid else projectManifestFile project
-          found = evDiagnostics e <> editionDiagnostics opts e
+          errors = evDiagnostics e <> maybeToList (rubySpeechConflict e TargetPdf)
+          found = errors <> editionDiagnostics opts e
           manifestSpan = mkSpan (projectManifestFile project) 0 0
           stop ds = pure (BuildResult (finish ds) infos [])
           sources = [(T.pack (map (\c -> if c == '\\' then '/' else c) (sfPath sf)), fid) | (fid, sf) <- Map.toList (projectSources project)]
@@ -3040,7 +3070,7 @@ buildGalleyWithApproval approval request opts = do
                           BS.writeFile (dir </> "layout-map.json") json
                           BS.writeFile out bytes
                           pure (BuildResult (finish baseDiags) infos [out, dir </> "layout-map.json"])
-        _ -> stop (evDiagnostics e)
+        _ -> stop errors
   where
     finish = finishDiagnostics (optProfile opts) (if optNoNotices opts then Nothing else Just Set.empty) Set.empty (optVerbose opts)
 
@@ -3166,7 +3196,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
     manifest = projectManifest project
     declared = manifestTargets manifest
     withSettings (name, setting) =
-      let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting, tgPdfFinishing = FinishingInPdf}
+      let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting, tgPdfFinishing = FinishingInPdf, tgPdfRubySpeech = Just (resolvedPdfRubySpeech setting), tgPdfScreenRubySpeech = Just (resolvedPdfRubySpeech setting)}
           namedProject = project {projectManifest = manifest {manifestTargets = targets}}
           effectiveStyle = style {stIntent = resolvedPdfIntent setting}
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))

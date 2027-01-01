@@ -6,6 +6,8 @@ gives the boxes it composes.
 module Golem.Typeset.Structure
   ( structureTree,
     linksOfLeaves,
+    readingLeaves,
+    withRubySpeech,
   )
 where
 
@@ -24,6 +26,7 @@ import Golem.Layout.Look (LinkDest (..), LinkTarget (..), Look (..))
 import Golem.Layout.Paginate (NoteId (..))
 import Golem.LayoutSpec (PageGeometry (..))
 import Golem.Pdf qualified as P
+import Golem.Project (RubySpeech (..))
 import Golem.Project.Style.Types (CaptionPosition (..), Style (..))
 import Golem.Syntax
 import Golem.Typeset.Flow.Figures (captionEnv, tableEnv)
@@ -79,6 +82,8 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
       NodeElem RoleHide ns -> P.KidElem (hideFigure [toKid (site, m) | m <- ns])
       -- a unit with a reading: a Span with it as its /Alt (root ADR 0602)
       NodeElem (RoleAlt alt) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
+      -- a reading of ruby, with its text for the PDFs that do not have its glyphs in the tree (root ADR 0888)
+      NodeElem (RoleRubyText reading) ns -> P.KidElem ((P.structElem P.SRT [toKid (site, m) | m <- ns]) {P.seActualText = Just reading})
       NodeElem RoleStrikethrough ns -> P.KidElem (decorated "LineThrough" [toKid (site, m) | m <- ns])
       NodeElem (RoleFormula alt) ns -> P.KidElem ((P.structElem P.SFormula [toKid (site, m) | m <- ns]) {P.seActualText = Just alt})
       -- a picture in the line: a Figure with its box (root ADR 0786)
@@ -107,7 +112,7 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
       RoleLabel -> P.SLbl
       RoleRuby -> P.SRuby
       RoleRubyBase -> P.SRB
-      RoleRubyText -> P.SRT
+      RoleRubyText _ -> P.SRT
       RoleReference -> P.SReference
       RoleCode -> P.SCode
       RoleLang _ -> P.SSpan
@@ -312,3 +317,22 @@ numberNotes = snd . go 1
 
 hideFigure :: [P.StructKid] -> P.StructElem
 hideFigure kids = (P.structElem P.SFigure kids) {P.seAlt = Just "黒塗り"}
+
+-- | The leaves of the readings of ruby.
+readingLeaves :: P.StructElem -> [P.LeafId]
+readingLeaves e
+  | P.seType e == P.SRT = [l | P.KidLeaf l <- P.seKids e]
+  | otherwise = concat [readingLeaves k | P.KidElem k <- P.seKids e]
+
+{- | The readings of ruby as the PDF gives them to readers aloud (root ADR
+0888): the glyphs in the tree, or the text alone, for a PDF whose readings
+are artifacts.
+-}
+withRubySpeech :: RubySpeech -> P.StructElem -> P.StructElem
+withRubySpeech speech = go
+  where
+    go e
+      | P.seType e == P.SRT = case speech of
+          SpeakRubyBase -> e {P.seKids = []}
+          SpeakRubyBoth -> e {P.seActualText = Nothing}
+      | otherwise = e {P.seKids = [case k of P.KidElem el -> P.KidElem (go el); _ -> k | k <- P.seKids e]}

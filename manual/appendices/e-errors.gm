@@ -862,7 +862,7 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
   キーは、[code: 知らないキーです: page.bindng] のように、テーブルとキーをつなげた名前で示します。
   綴りを直すか、そのキーを書ける表に移してください。
 = [strong: G03137 [code: 役割は語で書きます。…]] など
-  [code: manifest.toml] の値の種類が違うか、[code: role]、[code: pdfa]、[code: color-glyphs] に書けない値を書いています。
+  [code: manifest.toml] の値の種類が違うか、[code: role]、[code: pdfa]、[code: color-glyphs]、[code: ruby-speech] に書けない値を書いています。
   値を付録B と見比べてください。
 = [strong: G03138 [code: 出力ターゲットが一つもありません]]
   [code: \[targets\]] を書くときは、形式を一つ以上置きます。
@@ -967,6 +967,10 @@ G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --prof
 = [strong: G03113 [code: PDF/A には \[color\] の intent が要ります]]
   [code: \[targets.pdf\]] に [code: pdfa] を書いたのに、[code: style.toml] の [code: \[color\]] に [code: intent] がありません。
   [code: intent] に CMYK の ICC プロファイルを書くか、PDF/A が要らなければ [code: pdfa] を消してください。
+  PDF は書きません。
+= [strong: G03449 [code: pdfa か pdfua を宣言した PDF では、ruby-speech に "base" を書けません]]
+  規格への準拠を宣言した PDF で、ルビの読みを読み上げから外しています。
+  [code: ruby-speech] を消すか [code: "both"] にします。宣言が要らなければ、[code: pdfa] と [code: pdfua] を消してください。
   PDF は書きません。
 = [strong: G03119 [code: language を言語のタグの形で書きます: …]]
   [code: \[metadata\]] の [code: language] が言語のタグの形ではありません。

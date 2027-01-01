@@ -132,7 +132,7 @@ joinedRunsPdfTests =
             ("a box of another size", "\n[character-styles.big]\nsize = \"1.5zw\"\n", "あ[style big: い]う", "<P[あ][い][う]><Artifact[1]>"),
             ("a box of another colour", "\n[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n", "あ[color red: い]う", "<P[あ]k[い][う]><Artifact[1]>"),
             ("a box in a link", "", "あい[link \"https://example.com/\": うえ]おか", "<P[あい]><Link[うえ]><P[おか]><Artifact[1]>"),
-            ("a box of the general path", "", "あい[ruby き: 木]うえ", "<P[あい]><RB[木]><RT[き]><P[うえ]><Artifact[1]>"),
+            ("a box of the general path", "", "あい[ruby き: 木]うえ", "<P[あい]><RB[木]><Artifact[き]><P[うえ]><Artifact[1]>"),
             ("turned text between upright", "", "あいab cdうえ", "<P[あい][abcd][うえ]><Artifact[1]>")
           ]
       ]

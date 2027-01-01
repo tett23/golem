@@ -130,7 +130,7 @@ import Golem.Typeset.PdfColor (repaintPlates)
 import Golem.Typeset.PlainRun (DrawnUse (..), PlainBox, PlainLine (..), glyphUses, phoneticCharacter, plainBox, plainReplacements, plainRows)
 import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathExtent, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
-import Golem.Typeset.Structure (linksOfLeaves, structureTree)
+import Golem.Typeset.Structure (linksOfLeaves, readingLeaves, structureTree, withRubySpeech)
 import Golem.Typeset.Svg (paintSwatch)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
@@ -1004,7 +1004,9 @@ data DrawEnv = DrawEnv
     "flatten" of the PDF for print, root ADR 0644): each in its glyph box,
     and every glyph run with the box of its ink, so that the ground under
     a box is known
-    -} deFlatten :: !Bool
+    -} deFlatten :: !Bool,
+    -- | whether the glyphs of the readings of ruby are drawn as leaves of the structure tree (root ADR 0888)
+    deReadingLeaves :: !Bool
   }
 
 {- | What the drawing of a document gives: the glyphs used in each font and
@@ -1107,9 +1109,28 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
             deScreen = screen,
             deTikz = plTikz layout,
             dePlain = compactGlyphs,
-            deFlatten = flatten
+            deFlatten = flatten,
+            deReadingLeaves = speech == SpeakRubyBoth || tracksReadings
           }
       flatten = not screen && tgPdfColorGlyphs (manifestTargets (projectManifest (piProject inp))) == ColorGlyphsFlatten
+      -- what of ruby the PDF gives to readers aloud (root ADR 0888)
+      speech = rubySpeechFor (manifestTargets (projectManifest (piProject inp))) screen
+      {- where part of the book is not drawn, the readings given as text alone
+      are drawn as leaves first, so that the tree has the text of those that
+      are drawn whole and no other -}
+      tracksReadings = speech == SpeakRubyBase && (alone || not (null hideSites))
+      -- the leaves of the tree without what the drawing gives it
+      readings
+        | tracksReadings = Set.fromList (readingLeaves (fst (structureTree (plFlowEnv layout) (plUnits layout) (const []) (const []) (const "") (const []))))
+        | otherwise = Set.empty
+      drawnReadings = Set.difference (Set.fromList [leaf | tracksReadings, page <- concealed, leaf <- P.contentLeaves (pdContent page), Set.member leaf readings]) affectedLeaves
+      silenced
+        | tracksReadings = [pd {pdContent = map silence (pdContent pd)} | pd <- concealed]
+        | otherwise = concealed
+      silence = \case
+        P.Tagged leaf marks | Set.member leaf readings -> P.Artifact P.Layout marks
+        P.Moved move contents -> P.Moved move (map silence contents)
+        content -> content
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
       hideSites = concatMap (pageHideCommands . docBlocks) (bookDocs (piBook inp))
       beforeHide = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
@@ -1126,8 +1147,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       {- the colour glyphs of emoji flattened onto their grounds, and the
       glyphs whose ground is not one colour, by page (root ADR 0644) -}
       (flattened, groundIssues)
-        | flatten = unzip [let (cs, issues) = flattenContents (pdContent pd) in (pd {pdContent = cs}, issues) | pd <- concealed]
-        | otherwise = (concealed, [])
+        | flatten = unzip [let (cs, issues) = flattenContents (pdContent pd) in (pd {pdContent = cs}, issues) | pd <- silenced]
+        | otherwise = (silenced, [])
       -- the line numbers and the redlines of the galley over the pages (root ADR 0662)
       (drawnRaw, galleyStops) = maybe (flattened, []) (galleyPages env flattened) galley
       -- with a source map or without one, so that the bytes of the PDF do not depend on it (root ADR 0868)
@@ -1258,9 +1279,9 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       safeAnnotation aid = Set.notMember aid affectedAnnotations
       linkContents = Map.filterWithKey (\aid _ -> safeAnnotation aid) originalLinkContents
       structure
-        | null hideSites && not alone = originalStructure
-        | otherwise = concealStructure survivingLeaves survivingAnnots originalStructure
-      survivingLeaves = Set.fromList [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page)]
+        | null hideSites && not alone = withRubySpeech speech originalStructure
+        | otherwise = withRubySpeech speech (concealStructure survivingLeaves survivingAnnots originalStructure)
+      survivingLeaves = Set.union drawnReadings . Set.fromList $ [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page)]
       survivingAnnots = Set.fromList [aid | page <- pdfPages, ann <- P.pageAnnots page, Just aid <- [P.annotLink ann]]
       dests = destinations origin vertical' drawn layout
       vertical' = pgVertical geom
@@ -2801,7 +2822,7 @@ drawLineAt env (x0, y0) sl =
                                   centre = beside (origin along) distance,
                               Just shape <- [kentenShapeFromName shapeName]
                             ]
-                          readingLeaf = leafOf (rubyTextLeaf (bcLeaf c))
+                          readingLeaf = if deReadingLeaves env then leafOf (rubyTextLeaf (bcLeaf c)) else Nothing
                           bases = zipWith (\lk marks -> (leafOf (rubyBaseLeaf (bcLeaf c) lk), marks)) baseLooks placed1
                        in ([(owner, fst marks) | (owner, marks) <- bases] <> [(readingLeaf, concatMap fst placed2), (Nothing, concatMap fst marked)], concatMap (snd . snd) bases <> concatMap snd placed2 <> concatMap snd marked)
                 KindKenten ->

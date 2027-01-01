@@ -566,7 +566,17 @@ pdfScreenTableTests =
         map (codes . pdf) ["finishing-plate-tints = \"any\"\n", "finishing-plates = \"in-pdf\"\nfinishing-plate-tints = \"solid\"\n"] @?= [["G03344"], ["G03344"]]
         map (codes . pdf) ["finishing-plates = \"layers\"\n", "finishing-plates = true\n", "finishing-plates = \"separate\"\nfinishing-plate-tints = \"half\"\n"] @?= replicate 3 ["G03137"]
         manifestChoiceValues ["targets", "pdf", "finishing-plates"] False @?= ["in-pdf", "separate"]
-        manifestChoiceValues ["targets", "pdf", "finishing-plate-tints"] False @?= ["solid", "any"]
+        manifestChoiceValues ["targets", "pdf", "finishing-plate-tints"] False @?= ["solid", "any"],
+      testCase "root ADR 0888 I5: ruby-speech of [targets.pdf] and [targets.pdf-screen] is base or both, any other value G03137, and is completed" $
+        forM_ [("pdf", False), ("pdf-screen", True)] $ \(table, screen) -> do
+          let target extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets." <> table <> "]\n" <> extra) (manifest ["\"a.gm\""]))
+              spoken = fmap ((`rubySpeechFor` screen) . manifestTargets) . target
+          map spoken ["", "ruby-speech = \"base\"\n", "ruby-speech = \"both\"\n"] @?= map Right [SpeakRubyBase, SpeakRubyBase, SpeakRubyBoth]
+          map spoken ["pdfua = \"1\"\n", "pdfua = \"1\"\nruby-speech = \"both\"\n"] @?= map Right [SpeakRubyBoth, SpeakRubyBoth]
+          map (codes . target) ["ruby-speech = \"reading\"\n", "ruby-speech = true\n", "ruby-speech = [\"base\"]\n"] @?= replicate 3 ["G03137"]
+          manifestChoiceValues ["targets", table, "ruby-speech"] False @?= ["base", "both"],
+      testCase "root ADR 0888 I5: a PDF with pdfa has both without ruby-speech" $
+        fmap ((`rubySpeechFor` False) . manifestTargets) (parseManifest (FileId 0) (T.replace "[targets.html]" "[targets.pdf]\npdfa = \"2a\"\n" (manifest ["\"a.gm\""]))) @?= Right SpeakRubyBoth
     ]
   where
     alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf-screen]\n" <> extra) (manifest ["\"a.gm\""]))

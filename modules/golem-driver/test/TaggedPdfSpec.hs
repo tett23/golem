@@ -10,7 +10,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isSpace)
 import Data.List (isInfixOf, isSuffixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, mapMaybe)
+import Data.Maybe (isJust, mapMaybe, maybeToList)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
@@ -106,7 +106,8 @@ the text of its boxes, from test/golden/leaf-texts-NAME.txt: a line for
 each leaf, empty for a leaf of no glyph (an image) (docs/adr ADR 0227, R1;
 root ADR 0495). The goldens were made from the texts that golem-typeset
 gave for the leaves before root ADR 0495; a changed or new fixture has its
-golden checked and written by hand.
+golden checked and written by hand. The readings of ruby, artifacts since
+root ADR 0888, were taken out of them.
 -}
 fixtureLeafTexts :: FilePath -> IO ([T.Text], [T.Text])
 fixtureLeafTexts name = withSystemTempDirectory "golem-structure" $ \tmp -> do
@@ -126,12 +127,15 @@ orderStyle = horizontal30 (fakeBody <> "\n[fonts.wide]\nlatin = \"fonts/w.otf\"\
 treeLines :: T.Text -> [T.Text]
 treeLines = map T.strip . T.lines
 
--- | The lines inside the first RB of a structure tree, and inside the RT after it, without their indentation (docs/adr/0360).
+{- | The lines inside the first RB of a structure tree, without their
+indentation (docs/adr/0360), and the reading of the RT after it: its
+ActualText, or the lines inside it.
+-}
 rubyParts :: T.Text -> ([T.Text], [T.Text])
 rubyParts t =
   let indented = [(T.length (T.takeWhile (== ' ') l), T.strip l) | l <- T.lines t]
-      inside name ls = case dropWhile ((/= name) . snd) ls of
-        (d, _) : xs -> let (kids, after) = span ((> d) . fst) xs in (map snd kids, after)
+      inside name ls = case dropWhile ((/= name) . T.takeWhile (/= ' ') . snd) ls of
+        (d, own) : xs -> let (kids, after) = span ((> d) . fst) xs in (maybeToList (T.stripPrefix (name <> " ActualText=") own) <> map snd kids, after)
         [] -> ([], [])
       (base, rest) = inside "RB" indented
    in (base, fst (inside "RT" rest))
@@ -233,17 +237,17 @@ structureTests =
       h <- treeLines <$> fixtureStructure "conformance" Nothing Nothing
       let has t = assertBool (T.unpack t) (t `elem` h)
           hasPrefix t = assertBool (T.unpack t) (any (t `T.isPrefixOf`) h)
-      mapM_ has ["Document", "TOC", "TOCI", "H1", "H2", "H3", "P", "Ruby", "RB", "RT", "Reference", "Code", "LI", "Lbl", "LBody", "Table", "TR", "TD", "Div", "Caption", "Index", "BibEntry"]
-      mapM_ hasPrefix ["L /List /ListNumbering /Disc", "L /List /ListNumbering /Decimal", "L /List /ListNumbering /None", "TH /Table /Scope /Column", "Note ID=note-1", "Note ID=note-2"],
+      mapM_ has ["Document", "TOC", "TOCI", "H1", "H2", "H3", "P", "Ruby", "RB", "Reference", "Code", "LI", "Lbl", "LBody", "Table", "TR", "TD", "Div", "Caption", "Index", "BibEntry"]
+      mapM_ hasPrefix ["RT ActualText=", "L /List /ListNumbering /Disc", "L /List /ListNumbering /Decimal", "L /List /ListNumbering /None", "TH /Table /Scope /Column", "Note ID=note-1", "Note ID=note-2"],
     testCase "root ADR 0495 I4: a vertical book's Document has WritingMode TbRl; a horizontal one's has none" $ do
       v <- fixtureStructure "conformance" (Just "style-vertical.toml") (Just "manifest-vertical.toml")
       take 1 (T.lines v) @?= ["Document /Layout /WritingMode /TbRl"]
       h <- miniStructure horizontalStyle "本文。\n"
       take 1 (T.lines h) @?= ["Document"],
-    testCase "root ADR 0495 I4: a ruby is RB then RT, the RT the reading" $ do
+    testCase "root ADR 0888 I1, root ADR 0495 I4: a ruby is RB then RT, the RT the reading" $ do
       t <- treeLines <$> miniStructure horizontalStyle "前[ruby かんじ: 漢字]後。\n"
       let after = drop 1 (dropWhile (/= "Ruby") t)
-      take 4 after @?= ["RB", "\"漢字\"", "RT", "\"かんじ\""],
+      take 3 after @?= ["RB", "\"漢字\"", "RT ActualText=\"かんじ\""],
     -- docs/adr/0360: the references in a ruby base are References under its RB
     testCase "ADR 0360 I1, root ADR 0495 I4: inv1_ruby_base_references_property: the RB holds one Reference per valid reference of the base, in source order" $
       forM_ (concatMap (`replicateM` baseParts) [0 .. 3]) $ \parts -> do
@@ -265,25 +269,25 @@ structureTests =
     -- docs/adr/0393: a reference in a segment without a reading is a Reference outside the Ruby
     testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_1: a title in a segment without a reading after one with a reading is a Reference after the Ruby" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby まえ: 前][ref-title a]後")
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
     testCase "root ADR 0379 I1, root ADR 0393 I2, root ADR 0495 I4: partial readings keep unread references outside Ruby even beside a long reading" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby まえまえまえまえまえ: 前][ref-title a]後")
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえまえまえまえまえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえまえまえまえまえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
     testCase "ADR 0393 I2, root ADR 0495 I4: inv2_ruby_references_case_2: a number in the first segment without a reading is a Reference before the Ruby" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ref-number a][ruby あと: 後]")
-      p @?= [(0, "Reference"), (1, "Link"), (2, "\"1\""), (2, "OBJR 1"), (0, "Ruby"), (1, "RB"), (2, "\"後\""), (1, "RT"), (2, "\"あと\""), (0, "\"。\"")],
+      p @?= [(0, "Reference"), (1, "Link"), (2, "\"1\""), (2, "OBJR 1"), (0, "Ruby"), (1, "RB"), (2, "\"後\""), (1, "RT ActualText=\"あと\""), (0, "\"。\"")],
     testCase "ADR 0393 I3, root ADR 0495 I4: inv3_ruby_references_case_3: a title in a segment with a reading stays a Reference under its RB" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby まえ: 前][ruby えー: [ref-title a]]")
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Ruby"), (1, "RB"), (2, "Reference"), (3, "Link"), (4, "\"一章\""), (4, "OBJR 1"), (1, "RT"), (2, "\"えー\""), (0, "\"。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえ\""), (0, "Ruby"), (1, "RB"), (2, "Reference"), (3, "Link"), (4, "\"一章\""), (4, "OBJR 1"), (1, "RT ActualText=\"えー\""), (0, "\"。\"")],
     testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_4: two references in a segment without a reading are two References in source order" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby まえ: 前][ref-title a][ref-title b]")
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "Reference"), (1, "Link"), (2, "\"二章\""), (2, "OBJR 1"), (0, "\"。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "Reference"), (1, "Link"), (2, "\"二章\""), (2, "OBJR 1"), (0, "\"。\"")],
     testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_5: a ruby without references has no Reference" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby まえ: 前]後")
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "\"後。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえ\""), (0, "\"後。\"")],
     testCase "ADR 0393 I2, root ADR 0495 I4: inv2_ruby_references_case_6: under PDF/X-4 a reference in a segment without a reading is a Reference of a Span, without an annotation" $ do
       p <- lastParagraph <$> miniStructureWith intentStyle (labelledRuby "[ruby まえ: 前][ref-title a]後") intentFiles
-      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Span"), (2, "\"一章\""), (0, "\"後。\"")],
+      p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT ActualText=\"まえ\""), (0, "Reference"), (1, "Span"), (2, "\"一章\""), (0, "\"後。\"")],
     testCase "root ADR 0495 I4: a Note follows the lbl Reference of its mark; their IDs are one each" $ do
       t <- treeLines <$> miniStructure horizontalStyle "前[note: 一。]中[note: 二。]後。\n"
       let refs = [i | (i, l) <- zip [0 :: Int ..] t, l == "Reference"]

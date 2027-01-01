@@ -182,7 +182,7 @@ IR の要素は、次の構造の要素にする。
 | 索引（`@index`） | `Index`、見出しの文字と項目の行は `P`。ページ番号は、項目の行の `P` の中の `Reference` の中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 参考文献（`@bibliography`） | `L`（`/ListNumbering /None`）、項目は `LI`、番号は `Lbl`、項目の文は `LBody` の中の `BibEntry` |
 | プラグインのチャネルの一覧 | `Div`、項目は `P` |
-| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
+| ルビ（読みのあるまとまり一つ。熟語をグループに組み直した場合はグループ全体） | `Ruby`、親文字は `RB`、読みは `RT`。`ruby-speech` が `"base"` の PDF では、`RT` は子を持たず、`/ActualText` に読みを持つ（この節の「ルビの読み上げ」）。親文字の中の `[ref-number]` と `[ref-title]` は、`RB` の中に原稿の順に並ぶ `Reference` で、その参照の文字だけを持つ（文字は相互参照の行と同じく、その中の `Link` に入る）。参照の前後の親文字の字は `RB` の直下に残り、読みは `Reference` に入らない（[ADR 0360](adr/0360-ruby-base-references.md)） |
 | 脚注、傍注、章末の注 | 本文の注の印は `Reference`、その直後に `Note`。`Note` は `ID`（`note-1` から文書の順）、注の側の印の `Lbl`、注の本文の段落ごとの `P` を持つ。脚注と章末の注では、本文の印は `Reference` の中の注の本文への `Link`、注の側の印は `Lbl` の中の本文の印への `Link` である。注の本文の中の注の `Note` は、外側の `Note` の `P` の中で、その印の `Reference` の直後に置く（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)、[root ADR 0875](adr/0875-place-notes-inside-page-notes-after-the-outer-note.md)） |
 | 相互参照（`[ref-number]`、`[ref-title]`、`[ref-page]`）、引用の印（`[cite]`） | `Reference`（[docs/adr/0215](adr/0215-ref-number-and-ref-title-as-reference.md)）。相互参照の文字と、`@bibliography` のある本の引用の文献ごとの番号は、その中の `Link`（[ADR 0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)） |
 | 外部のリンク（`[link]`、[docs/adr/0182](adr/0182-external-links.md)） | `Link`。リンクの文字と、行ごとのリンクの注釈の `OBJR` を持つ |
@@ -216,6 +216,7 @@ PDF/X-4 では、上表の `Link` は文字を保持する `Span` になり、�
 | ページをまたいだ表の二ページめからの見出しの行 | `Pagination`。最初の見出しの行だけを `TH` にする |
 | ページをまたいだコードブロックの続きの表示 | `Pagination` |
 | 罫（段落と見出しの罫、表の罫、注と可視の区切りの線）、コードの背景と枠、強調と差分の帯、行の中のコードの背景 | `Layout` |
+| ルビの読みの字形（反対側の読みを含む）。`ruby-speech` が `"base"` の PDF だけ（この節の「ルビの読み上げ」） | `Layout` |
 | コードの行番号と折り返した印、目次の項目のリーダー、圏点の印、章末の注の一覧の見出し | `Layout` |
 
 `Pagination` には `/Subtype` を書かない。
@@ -238,6 +239,44 @@ PDF/X-4 では、上表の `Link` は文字を保持する `Span` になり、�
 取り込んだ PDF の図版は、`Figure` の印付きの内容の中に、ページの中身の Form として描く。
 取り込んだ PDF の図版の内容のストリームからは、アーティファクトの印付きの内容と、`MCID` を持つ印付きの内容の、印の演算子（`BMC`、`BDC`、`EMC`）を取り除く。
 中の内容は残すので、図版の見た目は変わらない。
+
+#### ルビの読み上げ
+
+`manifest.toml` の `[targets.pdf]`、`[targets.pdf-screen]`、`[pdf-outputs.<name>]` の `ruby-speech` は、ルビのうち読み上げのソフトに渡すものを選ぶ（[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
+
+```toml
+[targets.pdf]
+ruby-speech = "base"
+```
+
+| 値 | 意味 |
+| --- | --- |
+| `"base"` | 親文字だけを読み上げの対象にする |
+| `"both"` | 親文字と読みの両方を対象にする |
+
+キーを省いたときの値は、適合の宣言で決まる。
+`pdfa` も `pdfua` も宣言していない PDF では `"base"`、どちらかを宣言した PDF では `"both"` とする。
+
+`"base"` の PDF では、`Ruby` と `RB` を `"both"` と同じに書き、読みを次のように書く。
+
+- 読みの字形は、`Layout` のアーティファクトの中に描く。反対側の読み（`other=`）も同じとする。
+- `RT` は子を持たず、読みの文字列を `/ActualText` に持つ。反対側の読みがあれば、読み、空白一つ、反対側の読みの順につなぐ。
+- `@hide` の矩形が読みの字形に一部でもかかるルビには、`RT` を書かない。隠した読みを `/ActualText` に残さないためである。
+
+`"base"` と `"both"` の PDF は、字形の位置と色が同じである。
+HTML、EPUB、プレーンテキスト、Markdown の出力は、`ruby-speech` によらない。
+
+`"both"` の PDF を macOS のプレビュー.app で開き、VoiceOver で聞くと、ルビのある語は親文字と読みで二回読まれる。
+プレビュー.app が使う PDFKit が、`RB` と `RT` を区別せずに渡すためである。
+`"base"` の PDF でも、`RT` の `/ActualText` を読むソフトでは二回読まれうる。
+縦組みの PDF では、PDFKit が、読みのはみ出しかたによって一部のルビの親文字を渡さない。
+`"both"` では読みが残るが、`"base"` ではその語が読み上げから抜けうる。
+『蟹工船』では、814 個のルビのうち一つだった（[調査の記録](research/ruby-speech-pdfkit.md)）。
+
+`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` を書けば G03449 とし、その PDF を書かない。
+読みの字形をアーティファクトにした PDF が PDF/A と PDF/UA に適合すると確かめていないためである。
+位置は `ruby-speech` の値である。
+`"base"` と `"both"` のほかの値と、文字列でない値は、値の位置に G03137 を出す。
 
 ### PDF/A と PDF/UA の宣言
 
@@ -278,6 +317,9 @@ dev と prod の両方で同じである。
 `pdfua = "1"` の PDF には、XMP に `pdfuaid:part`（`1`）を書く。
 `pdfa` もある PDF では、`pdfuaid:part` も拡張スキーマで定義する。
 `intent` のない PDF にも、`pdfua` があれば XMP（題名、日時、文書 ID とインスタンス ID、Producer）を書く。
+
+宣言した PDF では、ルビの親文字と読みの両方を読み上げの対象にする。
+`ruby-speech = "base"` と合わせて書けば G03449 とし、PDF を書かない（「タグ付き PDF」の節の「ルビの読み上げ」、[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
 
 インスタンス ID は入力全体のハッシュから作るので、宣言を変えればインスタンス ID も変わる。
 文書 ID はマニフェストの `id` から作るので、宣言によらない（「識別子」の節）。
@@ -327,7 +369,9 @@ Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時
 `pdfa` と `pdfua` は `"none"` でそれぞれの宣言を解除する。
 `from = "pdf"` では `intent = "none"` で印刷用の出力インテントを解除する。
 `from = "pdf-screen"` には `pdfa = "2a"` や `intent` を指定できない。
-版と適合宣言の組み合わせは、継承と解除を適用してから検査する。
+`ruby-speech` は、省けば `from` のターゲットに書いた値を継承し、どちらにも書いていなければ、継承と解除を適用した後の適合宣言から決める（「タグ付き PDF」の節の「ルビの読み上げ」、[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
+版と適合宣言の組み合わせと、`ruby-speech` と適合宣言の組み合わせは、継承と解除を適用してから検査する。
+継承した `ruby-speech` のエラーの位置は、`from` のターゲットに書いた値である。
 
 `golem build --target pdf:<name>` は、指定した PDF を `build/pdf-outputs/<name>/` に書く。
 同じ名前を複数回指定すると一つにまとめ、未定義の名前があれば書き出しの前にエラーにする。
@@ -574,19 +618,20 @@ SHA-256: 0123…
 | `[figures]` の `color` で色を置き換えた SVG の図版 | DeviceCMYK に塗り直した PDF のページ | HTML の SVG と同じ色の sRGB の描画 |
 | `[figures]` の `color` で色を置き換えた PNG と JPEG の図版 | DeviceCMYK の画像 | HTML の PNG と同じ画素の sRGB の画像。透明度は HTML の PNG のアルファと同じ値の SMask |
 | PDF/UA の宣言 | `[targets.pdf]` の `pdfua` | `[targets.pdf-screen]` の `pdfua` |
+| ルビの読み上げ（「タグ付き PDF」の節） | `[targets.pdf]` の `ruby-speech` | `[targets.pdf-screen]` の `ruby-speech` |
 | 絵文字のカラーグリフ（「PDF のカラーグリフ」の節） | `[targets.pdf]` の `color-glyphs = "flatten"` なら DeviceCMYK で soft mask を持たない。既定では sRGB で、画像で描くものは soft mask を持つ | `color-glyphs` によらず sRGB で、画像で描くものは soft mask を持つ |
 | インスタンス ID | 入力全体のハッシュ | 入力全体に `target pdf-screen` を足したもののハッシュ |
 
 スウォッチの色の各成分は、`cmykToRgb` の 0 から 255 の整数を 255 で割り、内容のストリームのほかの数と同じ小数第四位までの桁で書く。
 `cmykToRgb` は golem-html の関数の写しを golem-pdf に置き、二つの写しが同じ値を返すことをテストで確かめる。
 色を指定しない文字は、`pdf` と同じく色を設定せずに描く。
-画像の元の色、透明の扱い（不透明度と描画モード）、タグ、`/Lang`、`DisplayDocTitle`、しおり、文書 ID は、`pdf` と変えない。
+画像の元の色、透明の扱い（不透明度と描画モード）、`ruby-speech` が選ぶルビの読みを除くタグ、`/Lang`、`DisplayDocTitle`、しおり、文書 ID は、`pdf` と変えない。
 ただし、`pdf` で `color-glyphs = "flatten"` にした絵文字のカラーグリフの色と透明は、表のとおり `pdf-screen` と違う（[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)）。
 `[figures]` の `color` で置き換えた PDF の図版の色だけは、PDF の閲覧ソフトが DeviceCMYK を画面の色に変えるので、同じページのスウォッチの文字と少し違って見えることがある。
 
 `manifest.toml` の `[targets.pdf-screen]` は、画面で読む PDF の設定の表である。
 書いても、`--target` を省いたビルドのターゲットは変わらない（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)）。
-書けるキーは `pdfua` と `pdf-version` である。
+書けるキーは `pdfua`、`pdf-version`、`ruby-speech` である。
 `pdfua` は `[targets.pdf]` と同じく `"1"` だけを受け付ける。
 `pdfua = "1"` を書けば、XMP に `pdfuaid:part`（`1`）を書いて PDF/UA-1 を宣言し、`pdfua` を書いた `pdf` と同じく G07103 を検査する。
 `pdfa` を含むほかのキーは G03136、`"1"` でない `pdfua` の文字列は G03001 とし、PDF を書かない。
@@ -17738,6 +17783,7 @@ G03131 から G03134 の四つのコードは、パスの先頭（`<パス>:1:1`
 
 `golem check` は、原稿とスタイルから静的に決まる PDF の誤り（G07026、G07032、G07034、G07035、G07137、G07147）と、ルビの親文字の圏点の notice（G07045）も報告する。
 PDF/A に出力インテントがなければ G03113 を報告する（[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)）。
+`pdfa` か `pdfua` を宣言した PDF に `ruby-speech = "base"` があれば G03449 を報告する（[root ADR 0888](adr/0888-give-pdf-readers-ruby-bases-once.md)）。
 LSP は、マニフェストに PDF のターゲットがあるときに同じ静的な検査をする。
 ファイルの監視に対応するエディタでは、マニフェストまたは `style.toml` を保存すると、LSP は設定を読み直して検査する。
 
