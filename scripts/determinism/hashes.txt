@@ -66,9 +66,9 @@ d0d8f2e0585cb7c8d45c849030eb1ba8223d851f8203af2c3d9db4566469f17d  bundled/build/
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  bundled/stdout
 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570  bundled/stderr
 exit 0  bundled
-3752c91958a72159f58ce0c325565692b24cc8e8da045ed275aa2133bf997f40  pdf/build/pdf-screen/urn-uuid-11111111-2222-4333-8444-555555555555.pdf
+177e3dd0788076fa74fa916609ff2732ac79398303a38a09a44bc3edd050d777  pdf/build/pdf-screen/urn-uuid-11111111-2222-4333-8444-555555555555.pdf
 85a0121d87c758bee3aead33a0f0b70d4f0d8737e613cd84bba6c485a151a3a5  pdf/build/pdf/pages.json
-e7a9b05cd8ba6c1a7e845fb72ab418e90fbcd62e8d37dfd333d91a420dfea6da  pdf/build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf
+e116dc3e01cb59a4c816feac7902501d5ede1afdf7196eec70dad4851fad0a60  pdf/build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  pdf/stdout
 bdc8b0d736d88a5d5f75c8823d14859bdb396c947983e9f1e2f4c2bed654a3d9  pdf/stderr
 exit 0  pdf
@@ -85,7 +85,7 @@ b1c6105d041106efb182f86e2bddf323847a329e2cfb6622a28a3b4ec4e2e091  complex-vertic
 532e54984d8b7cac208695ca67e20f60f62188015d5d31133cce64fed3f0dc9b  complex-vertical/build/html/index.html
 c81ae063f8b39d02f6d4542e08a70503359803d08830cc62d3db82fb5fdb40d0  complex-vertical/build/html/style.css
 3cfba4b8cf882c37880a0bcada2132d51e1ef9540457008b2df6799a1d9f65bc  complex-vertical/build/pdf/pages.json
-e686ed58c98863d301744f7e8bbda3b88cd51a813abe4ae32b639c94b05f23d5  complex-vertical/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000175.pdf
+e165b07882f3eb27b450111c73ac905534af49d90710db6e54a08966fe4db8d1  complex-vertical/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000175.pdf
 bf616205608c6cf270f499c0cd692938a21604e910baeb75b7ffcc5964e79d1b  complex-vertical/build/text/horizontal/back.txt
 b83791975f11ba1a43ecdb3cc513ab98762d7d4cb651e3b1e5149e14a5f0fd15  complex-vertical/build/text/horizontal/chapters/01.txt
 3e0e1ff49b35e582d544497aa7d9cc7c9a5a89ab1c38edf882d340dcbf7ecaa9  complex-vertical/build/text/horizontal/chapters/02.txt
@@ -111,7 +111,7 @@ afa74434efc8dfd81c4abfb5b567d4a4297dfcd1ed7b9d16a0ca446c874956b5  complex-horizo
 6915e59d54fe04eaac0eb4c9bb9629dbf8062cabbf05e176ece9b7f7fb13edcb  complex-horizontal/build/html/index.html
 c2aea043eb6a2e5ea8528a07beb3614b7f070080b43674b2b9ba885783923370  complex-horizontal/build/html/style.css
 551e6c6479de161c04146ef7612ade9ec2bfa6d5712df7347d3b7c1bdfd31d52  complex-horizontal/build/pdf/pages.json
-d11145a95d0945b8fac1924bc29566ad9070a3322764994d3f23b0c393002873  complex-horizontal/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000176.pdf
+53fed7152a6a226893fa2d3a8902e04f03cc90842421c5c3b577e3ac6ec252a0  complex-horizontal/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000176.pdf
 bf616205608c6cf270f499c0cd692938a21604e910baeb75b7ffcc5964e79d1b  complex-horizontal/build/text/horizontal/back.txt
 efc50fa822c801a401ab5187c7e225caa64fbe72f4bd2d3f70c7376acfc7a9e8  complex-horizontal/build/text/horizontal/chapters/01.txt
 4b2a5d15601e262c02e97de4cfd85292fc36fc94719a2d071610ab0ef0386175  complex-horizontal/build/text/horizontal/chapters/02.txt
@@ -136,7 +136,7 @@ f265a04ef86e9e6ddf2cdf06e2c6b7c6fc3e095aa8d9a7737a3365c27aa93ccd  complex-vertic
 809d95f66fcd580fa2b215f30ac4ff4073ff85c7d8e30c9db4a96d6c42cc3ecc  complex-vertical-multicol/build/html/index.html
 1accd11eba0a8331d768dcd0542a8cc4aca5d8c9f9b1134e835b62fcf70469e8  complex-vertical-multicol/build/html/style.css
 a1daac879d272a68dff1ef9353c71b793e1104299201f041fc2e9eca7147d644  complex-vertical-multicol/build/pdf/pages.json
-c703c00e6f7ce3d1fc06d630be9082e881a5276f1fd3833b3c0aa0b78f1fc905  complex-vertical-multicol/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000747.pdf
+4ab1c6ee07b5abd17bea22bf7bff171da0097c4bff0019a2fe6cd7f918840baf  complex-vertical-multicol/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000747.pdf
 622516f56f6eec3fe67429e0c99f7dbb8d09d130cb3fa4f0cb3c7cd5baf32a30  complex-vertical-multicol/build/text/horizontal/back.txt
 ee994e6ac9477ed6033dfa77e831a3f9aca941180cd424bc101185e4026149f8  complex-vertical-multicol/build/text/horizontal/chapters/01.txt
 3192b0419f72bbb0d5d9cd30d8f0a39c21b7b5655a1b2d0c310d797806486a10  complex-vertical-multicol/build/text/horizontal/chapters/02.txt
@@ -161,7 +161,7 @@ d975bc8de7e307188cd70d3c11dd99ecf527e2b2bbd48871694e13f8fcb19d56  complex-mixed-
 532ed2a32ce633c5d821388e0652f6ea08fe740a5255c4126562399b66662973  complex-mixed-direction/build/html/index.html
 4d9a3389612b35e2e20d868442856e04d93119b87712169ccbdd4c3f14d5c8cb  complex-mixed-direction/build/html/style.css
 5e69f4a4531f16a6bc41704b79b6c8c3fa37c1e1e0f81eae93312c73173de19d  complex-mixed-direction/build/pdf/pages.json
-5b649cab1f9dd8d3168a56952ea7584622d2d122b0cb2f8ab193487c28486c2e  complex-mixed-direction/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000748.pdf
+2511fd6a3a57dd5937ab218d0c09f977aef14ef19e40e3956d8ba36a9f376ae7  complex-mixed-direction/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000748.pdf
 9204e35756b19240d6c46c15d6824b2227c763df1a72ae6283397d8ce225f77a  complex-mixed-direction/build/text/horizontal/back.txt
 3ec3c0c8766895058a1b23e6b975b44267ffeadd5dc88196d4a1da5cf6d10bd5  complex-mixed-direction/build/text/horizontal/chapters/01.txt
 0efdced2ed1e3339babb2fb4514dcce7e49f162021f2c6aa39671e962c3e677b  complex-mixed-direction/build/text/horizontal/chapters/02.txt
@@ -184,7 +184,7 @@ f2fdce6f9cec4b8b5b6963f502cd3412c02787c4e22038480605209be0cdbe7b  book-filters/b
 e9d7e94f6f9b6d0ef55bf8c6282c0277b63479cb91e7508829545d0a381a4736  book-filters/build/html/index.html
 627eb08c46d3a3146eefbe95d6d5e32b68ebbd7503eba6c4393233364c852a99  book-filters/build/html/style.css
 024774f0871cbaaaa54fd1a34ecd4b4a5b050cb2eba4815743caafe9f5983e5b  book-filters/build/pdf/pages.json
-1d79eff4b67a4aadfa665210166ec43c248e0496c94f6bcfe04195138be53039  book-filters/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000610.pdf
+293f1820eea6df2d8266ef5590a35a52888c24a94c37c05f9a0eb5531f2d70c4  book-filters/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000610.pdf
 8df440a9cc9728231e5d227ca7e04c592ec9fe6d5812b805bd0508a7e4e85ec1  book-filters/build/text/horizontal/01.txt
 dcca567a43c01ef4e7b884af330feb5a7afe686790009aa2909fcf346154376c  book-filters/build/text/horizontal/02.txt
 d6cd5448e7e732cd83f7f5018e667acf18879b8d5bf6d58193ca73525eaba924  book-filters/build/text/horizontal/03.txt
