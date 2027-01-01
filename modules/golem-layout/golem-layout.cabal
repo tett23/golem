@@ -147,6 +147,7 @@ test-suite golem-layout-test
                     FreeGeometrySpec
                     LinePitchGapSpec
                     Fixtures
+                    InitialRowsSpec
                     InseparableSpec
                     KinsokuSetSpec
                     ItemWorkSpec

@@ -9871,7 +9871,10 @@ PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（�
 既定の値（`keep-first-lines` と `keep-last-lines` がどちらも 2）では、段落の最初の 1 行だけを段の末尾に残さず、最後の 1 行だけを次の段の先頭に送らない。
 
 空の段では、この規則で一行も置けなくなる場合は、入るだけの行を置く。
-そのとき、置いた最初の部分が `keep-first-lines` より少ないか、次の段に送った最後の部分が `keep-last-lines` より少なければ、その段落の範囲に notice G07113 を出す。
+ドロップキャップの先頭の `drop-lines` 行は空の段に入るが、2 の規則で減らした行の数がそれより少なくなる場合も、入るだけの行を置く（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
+ただし、通常の空段なら先頭を割らずに 2 の規則を守れる場合は、置かずに次の段へ送る。
+次のページで版面の行数が変わるときは、そのページの空段でも守れるかを見る。
+こうして置いた最初の部分が `keep-first-lines` より少ないか、次の段に送った最後の部分が `keep-last-lines` より少なければ、その段落の範囲に notice G07113 を出す。
 `keep-all-lines` の段落は、今の段に全体が入らなければ、次の段から置く。
 空の段（見出しだけの段を含む）にも入らなければ、`keep-first-lines` と `keep-last-lines` で分け、notice G07112 を出す。
 
