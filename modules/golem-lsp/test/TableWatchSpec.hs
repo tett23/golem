@@ -206,8 +206,7 @@ importingEmet :: BS.ByteString
 importingEmet =
   TE.encodeUtf8 $
     T.unlines
-      [ "import golem_host",
-        "import \"./style.emet\"",
+      [ "import \"./style.emet\"",
         "@block",
         "pub mark :: Blocks",
         "mark = shown"
@@ -218,7 +217,7 @@ unknownStyle = shownAs "block::styled :nonexistent (inline::text \"v\")"
 plainStyle = shownAs "block::paragraph (inline::text \"h\")"
 
 shownAs :: Text -> BS.ByteString
-shownAs body = TE.encodeUtf8 (T.unlines ["import golem_host", "pub shown :: Blocks", "shown = " <> body])
+shownAs body = TE.encodeUtf8 (T.unlines ["pub shown :: Blocks", "shown = " <> body])
 
 settingEmet :: BS.ByteString
 settingEmet =

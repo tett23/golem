@@ -18,6 +18,7 @@ module Golem.Emet.Gm
     embedFilterOf,
     embedBookFilterOf,
     embedDiagToGolem,
+    lintProgram,
   )
 where
 
@@ -590,6 +591,13 @@ scanSourceCalls fid = go 0
       Just (_, rest) | "'" `T.isPrefixOf` rest -> Just (T.take 2 t)
       _ -> Nothing
 
+{- | The findings of the lint in every .emet of the program (docs/adr/0162).
+The evaluation reported the bindings of where that are not used.
+-}
+lintProgram :: EmbedProgram -> IO [Diagnostic]
+lintProgram prog =
+  either (const []) (map (embedDiagToGolem (epFileIds prog) "") . filter ((/= "emet/E02109") . edCode)) <$> ideLint (epSources prog)
+
 embedDiagToGolem :: Map FilePath (FileId, LineIndex) -> FilePath -> EmbedDiagnostic -> Diagnostic
 embedDiagToGolem fileIdx fallbackPath ed =
   let path = if T.null (edFile ed) then fallbackPath else T.unpack (edFile ed)
@@ -608,6 +616,8 @@ embedDiagToGolem fileIdx fallbackPath ed =
         | otherwise = "emet/" <> rawCode
       sev
         | code == "E02109" || edSeverity ed == "Notice" = Notice
+        -- the rules of the lint are errors (docs/adr/0162); emet calls them warnings
+        | rawCode `elem` ["emet/E07101", "emet/E07102", "emet/E07103"] = Error
         | edSeverity ed == "Warning" = Warning
         | otherwise = Error
    in diagnostic code sev sp (edMessage ed)

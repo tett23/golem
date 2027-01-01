@@ -1337,7 +1337,7 @@ unusedPatternAction enc li uri version versioned ds (F.Location _ s e) replaceme
         if versioned
           then WorkspaceEdit Nothing (Just [InL document]) Nothing
           else WorkspaceEdit (Just (Map.singleton uri [edit])) Nothing Nothing
-      matching = [d | d@(Diagnostic r _ (Just (InR "E07102")) _ _ _ _ _ _) <- ds, r == range]
+      matching = [d | d@(Diagnostic r _ (Just (InR "emet/E07102")) _ _ _ _ _ _) <- ds, r == range]
       linked = if null matching then Nothing else Just matching
    in CodeAction
         ("使っていない変数の名前を " <> replacement <> " に変える")

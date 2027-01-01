@@ -8,17 +8,11 @@ module Golem.Evaluate.Lint
   )
 where
 
-import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
-import Data.Text (Text)
-import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LabelTarget (..))
-import Golem.Emet.Embed (EmbedDiagnostic (..), ideLint)
-import Golem.Emet.Gm (EmbedProgram (..))
+import Golem.Emet.Gm (lintProgram)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Evaluate
 import Golem.Evaluate.TitleFormats (titleFormatVariables)
@@ -39,44 +33,19 @@ lintProject files profile noNotices verbose root = do
   case ev of
     Left f -> pure (pfSources f, finish Set.empty Set.empty (pfDiagnostics f))
     Right e -> do
-      emetDiags <- case evFunctions e of
-        Nothing -> pure []
-        Just prog ->
-          ideLint (epSources prog) >>= \case
-            Left _ -> pure []
-            -- the evaluation reported the bindings of where that are not used
-            Right eds -> pure (mapMaybe (toEmetDiag prog) (filter ((/= "emet/E02109") . edCode) eds))
+      emetDiags <- maybe (pure []) lintProgram (evFunctions e)
       let m = projectManifest (evProject e)
           boundaryInfos = concat [commentBoundaryInfos fid (sfCst sf) | (fid, sf) <- Map.toList (projectSources (evProject e))]
           regular = finish (manifestSilencedNotices m) (manifestSilencedInfo m) (evDiagnostics e <> lintEvaluated e <> emetDiags)
           visible = silenceInfo (manifestSilencedInfo m) boundaryInfos
       pure (withEvaluatedSources e (sourceInfos (evProject e)), sortDiagnostics (regular <> visible))
   where
-    toEmetDiag prog ed = do
-      let file = T.unpack (edFile ed)
-      (fid, _) <- Map.lookup file (epFileIds prog)
-      src <- Map.lookup file (epSources prog)
-      let off = lineOffset src (edLine ed) (edColumn ed)
-          sev
-            | edSeverity ed == "Notice" = Notice
-            | edSeverity ed == "Warning" = Warning
-            | edSeverity ed == "Info" = Info
-            | otherwise = Error
-      pure (diagnostic (edCode ed) sev (mkSpan fid off off) (edMessage ed))
-    lineOffset :: Text -> Int -> Int -> Int
-    lineOffset src line1 col1 =
-      let ls = T.splitOn "\n" src
-          idx = max 0 (line1 - 1)
-          lineBytes = sum [BS.length (TE.encodeUtf8 l) + 1 | l <- take idx ls]
-          colBytes = BS.length (TE.encodeUtf8 (T.take (max 0 (col1 - 1)) (fromMaybe "" (listToMaybe (drop idx ls)))))
-       in lineBytes + colBytes
     finish silenced silencedInfo =
       finishDiagnostics profile (if noNotices then Nothing else Just silenced) silencedInfo verbose
 
 {- | The rules on an evaluated project. G05001 of a file that defines styles
 uses the paragraph styles that keep their lines in that file (docs/adr
-ADR 0005, 0014). The rules of .emet (E07100 to E07102) apply to the .emet
-the project uses, when they load (docs/adr/0162).
+ADR 0005, 0014). The rules of .emet are in 'lintProgram' (docs/adr/0162).
 -}
 lintEvaluated :: Evaluated -> [Diagnostic]
 lintEvaluated = lintGm
