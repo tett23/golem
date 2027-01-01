@@ -2,8 +2,7 @@ import IntervalReuseModel
 
 /-!
 root ADR 0893 (draft): what is to be proved of the model in
-IntervalReuseModel.lean. This is the design: every proof is `by sorry`.
-design.md gives the planned dependencies, the two hypotheses on the placing of
+IntervalReuseModel.lean. design.md gives the dependencies, the two hypotheses on the placing of
 a page, and what the model leaves to the comparison with the Haskell code.
 -/
 
@@ -95,69 +94,598 @@ def IntervalSame (a b : GridInterval) : Prop :=
 
 /-! ## Moving ids and pages -/
 
+theorem comp_eq {α β γ : Type} (f : β → γ) (g : α → β) : f ∘ g = fun x => f (g x) := rfl
+
+theorem movePair_eq (k : Int) : movePair k = fun p => (p.1 + k, p.2) := rfl
+
+theorem isEmpty_iff {α : Type} (xs : List α) : xs.isEmpty = true ↔ xs = [] := by
+  cases xs <;> simp [List.isEmpty]
+
+theorem map_add_map (k l : Int) (xs : List Int) : (xs.map (· + l)).map (· + k) = xs.map (· + (l + k)) := by
+  simp [List.map_map, comp_eq, Int.add_assoc]
+
+theorem map_add_zero (xs : List Int) : xs.map (· + 0) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [ih]
+
+theorem map_id_of {α : Type} (f : α → α) (h : ∀ x, f x = x) (xs : List α) : xs.map f = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [h, ih]
+
 theorem root_adr0893_i2_moveIds_ids (k : Int) (f : Flow) :
-    (moveIds k f).ids = f.ids.map (· + k) ∧ (moveIds k f).shape = f.shape ∧ (moveIds k f).slot = f.slot := by
-  sorry
+    (moveIds k f).ids = f.ids.map (· + k) ∧ (moveIds k f).shape = f.shape ∧ (moveIds k f).slot = f.slot :=
+  ⟨rfl, rfl, rfl⟩
 
 theorem root_adr0893_i2_moveIds_add (k l : Int) (f : Flow) : moveIds k (moveIds l f) = moveIds (l + k) f := by
-  sorry
+  simp only [moveIds, map_add_map]
+
+theorem moveIds_zero (f : Flow) : moveIds 0 f = f := by
+  simp only [moveIds, map_add_zero]
 
 theorem root_adr0893_i2_moveIds_back (k : Int) (f : Flow) : moveIds (-k) (moveIds k f) = f := by
-  sorry
+  rw [root_adr0893_i2_moveIds_add, Int.add_right_neg, moveIds_zero]
 
 theorem root_adr0892_i5_movePages_add (k l : Int) (st : St) : movePages k (movePages l st) = movePages (l + k) st := by
-  sorry
+  simp [movePages, movePair_eq, List.map_map, comp_eq, Int.add_assoc, Option.map_map]
 
 theorem root_adr0893_i2_sameFlows_iff (k : Int) (old new : List Flow) :
     sameFlows k old new = true ↔ new = old.map (moveIds k) := by
-  sorry
+  simp only [sameFlows, beq_iff_eq]
+  exact eq_comm
+
+theorem movePages_zero (st : St) : movePages 0 st = st := by
+  have hp : movePair 0 = id := by funext p; simp [movePair]
+  simp [movePages, hp]
+
+/-- Ids `k` on and pages `m` on. -/
+def mv (k m : Int) (st : St) : St := movePages m (st.moveIds k)
+
+theorem mv_mv (k m l n : Int) (st : St) : mv k m (mv l n st) = mv (l + k) (n + m) st := by
+  simp [mv, movePages, St.moveIds, movePair_eq, List.map_map, comp_eq, Int.add_assoc, Option.map_map]
+
+theorem mv_zero (m : Int) (st : St) : mv 0 m st = movePages m st := by
+  simp [mv, movePages, St.moveIds]
 
 /-! ## States that place the same -/
 
-theorem sameState_refl (a : St) : sameState a a = true := by
-  sorry
+theorem samePlacing_iff (a b : St) : samePlacing a b = true ↔
+    (bare a = bare b ∧ afterPageFigure a = afterPageFigure b)
+      ∧ ((a.noBreak = [] ∧ closed a = true ∧ closed b = true) ∨ a.done.take 1 = b.done.take 1) := by
+  simp [samePlacing, and_assoc, isEmpty_iff]
+
+theorem afterPageFigure_unsectioned (a : St) : afterPageFigure (unsectioned a) = afterPageFigure a := rfl
+
+theorem closed_unsectioned (a : St) : closed (unsectioned a) = closed a := rfl
+
+/-- The state without its columns closed, its sections and what each page placed sets anew. -/
+def core (st : St) : St := bare (unsectioned st)
+
+theorem sameState_iff (a b : St) : sameState a b = true ↔
+    (core a = core b ∧ afterPageFigure a = afterPageFigure b)
+      ∧ ((a.noBreak = [] ∧ closed a = true ∧ closed b = true) ∨ a.done.take 1 = b.done.take 1) :=
+  samePlacing_iff _ _
+
+theorem core_noBreak {a b : St} (h : core a = core b) : a.noBreak = b.noBreak :=
+  show (core a).noBreak = (core b).noBreak from congrArg _ h
+theorem core_page {a b : St} (h : core a = core b) : a.page = b.page :=
+  show (core a).page = (core b).page from congrArg _ h
+
+theorem sameState_refl (a : St) : sameState a a = true :=
+  (sameState_iff a a).2 ⟨⟨rfl, rfl⟩, Or.inr rfl⟩
 
 theorem sameState_symm (a b : St) (h : sameState a b = true) : sameState b a = true := by
-  sorry
+  rw [sameState_iff] at h ⊢
+  obtain ⟨⟨hc, hf⟩, h⟩ := h
+  refine ⟨⟨hc.symm, hf.symm⟩, ?_⟩
+  cases h with
+  | inl h => exact Or.inl ⟨(core_noBreak hc).symm.trans h.1, h.2.2, h.2.1⟩
+  | inr h => exact Or.inr h.symm
+
+theorem closed_of_take (a b : St) (hp : a.page = b.page) (h : a.done.take 1 = b.done.take 1) : closed a = closed b := by
+  simp only [closed, hp, h]
 
 theorem sameState_trans (a b c : St) (ab : sameState a b = true) (bc : sameState b c = true) :
     sameState a c = true := by
-  sorry
+  rw [sameState_iff] at ab bc ⊢
+  obtain ⟨⟨hc, hf⟩, h⟩ := ab
+  obtain ⟨⟨hc', hf'⟩, h'⟩ := bc
+  refine ⟨⟨hc.trans hc', hf.trans hf'⟩, ?_⟩
+  cases h with
+  | inl h =>
+    cases h' with
+    | inl h' => exact Or.inl ⟨h.1, h.2.1, h'.2.2⟩
+    | inr h' => exact Or.inl ⟨h.1, h.2.1, (closed_of_take b c (core_page hc') h').symm.trans h.2.2⟩
+  | inr h =>
+    cases h' with
+    | inl h' => exact Or.inl ⟨(core_noBreak hc).trans h'.1, (closed_of_take a b (core_page hc) h).trans h'.2.1, h'.2.2⟩
+    | inr h' => exact Or.inr (h.trans h')
 
-theorem holdsNoId_of_sameState (a b : St) (h : sameState a b = true) : holdsNoId a = holdsNoId b := by
-  sorry
+theorem closed_of_sameState (a b : St) (h : sameState a b = true) : closed a = closed b := by
+  rw [sameState_iff] at h
+  cases h.2 with
+  | inl g => exact g.2.1.trans g.2.2.symm
+  | inr g => exact closed_of_take a b (core_page h.1.1) g
+
+theorem holdsNoId_of_core (a b : St) (hc : core a = core b) (cl : closed a = closed b) : holdsNoId a = holdsNoId b := by
+  have h1 : a.heldKey = b.heldKey :=
+    show (core a).heldKey = (core b).heldKey from congrArg _ hc
+  have h2 : a.heldRest = b.heldRest :=
+    show (core a).heldRest = (core b).heldRest from congrArg _ hc
+  have h3 : a.deferredOrigins = b.deferredOrigins :=
+    show (core a).deferredOrigins = (core b).deferredOrigins from congrArg _ hc
+  have h4 : a.noBreak = b.noBreak :=
+    show (core a).noBreak = (core b).noBreak from congrArg _ hc
+  simp only [holdsNoId, h1, h2, h3, h4, cl]
+
+theorem holdsNoId_of_sameState (a b : St) (h : sameState a b = true) : holdsNoId a = holdsNoId b :=
+  holdsNoId_of_core a b ((sameState_iff a b).1 h).1.1 (closed_of_sameState a b h)
+
+theorem movedBy_eq_some (a b : St) (m : Int) : movedBy a b = some m ↔
+    m = b.page - a.page ∧ m % 2 = 0 ∧ (m = 0 ∨ (1 < a.page ∧ 1 < b.page))
+      ∧ samePlacing (unsectioned (movePages m a)) (unsectioned b) = true := by
+  simp only [movedBy]
+  constructor
+  · intro h
+    split at h
+    · rename_i hc
+      cases h
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+      exact ⟨rfl, hc.1.1, hc.1.2, hc.2⟩
+    · cases h
+  · rintro ⟨rfl, h1, h2, h3⟩
+    rw [if_pos]
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
+    exact ⟨⟨h1, h2⟩, h3⟩
 
 theorem movedBy_zero_iff (a b : St) : movedBy a b = some 0 ↔ sameState a b = true := by
-  sorry
+  rw [movedBy_eq_some, movePages_zero]
+  constructor
+  · intro h; exact h.2.2.2
+  · intro h
+    have hp : a.page = b.page := core_page ((sameState_iff a b).1 h).1.1
+    exact ⟨by omega, rfl, Or.inl rfl, h⟩
+
+/-- `whole` of `readPart`: a page placed reads all of the column closed last. -/
+def whole (st : St) : Bool :=
+  (st.done.take 1).any fun po => !(po.number < st.page) || st.noBreak.any (· ≤ po.number)
+
+theorem readPart_eq (st : St) : readPart st = { core st with
+    done := if whole st then st.done.take 1 else if afterPageFigure st then [⟨st.page - 1, true, 0, []⟩] else [] } := rfl
+
+theorem readPart_ext {a b : St} (hc : core a = core b) (hd : (readPart a).done = (readPart b).done) :
+    readPart a = readPart b := by
+  rw [readPart_eq, readPart_eq] at *
+  simp only at hd
+  rw [hd, hc]
+
+theorem core_readPart (st : St) : core (readPart st) = core st := rfl
+
+theorem core_mv (k m : Int) (st : St) : core (mv k m st) = mv k m (core st) := rfl
+
+theorem take_one_map {α β : Type} (f : α → β) (xs : List α) : (xs.map f).take 1 = (xs.take 1).map f := by
+  cases xs <;> rfl
+
+theorem mv_done (k m : Int) (st : St) : (mv k m st).done = st.done.map (movePageOut k m) := by
+  simp only [mv, movePages, St.moveIds, List.map_map, comp_eq]
+  rfl
+
+theorem afterPageFigure_mv (k m : Int) (st : St) : afterPageFigure (mv k m st) = afterPageFigure st := by
+  have hp : (mv k m st).page = st.page + m := rfl
+  simp only [afterPageFigure, mv_done, hp]
+  cases st.done with
+  | nil => rfl
+  | cons po _ =>
+    simp only [List.map, movePageOut]
+    congr 1
+    rw [Bool.eq_iff_iff]
+    simp only [beq_iff_eq]
+    omega
+
+theorem any_le_shift (m n : Int) (xs : List Int) : (xs.map (· + m)).any (· ≤ n + m) = xs.any (· ≤ n) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map, List.any, ih]
+    congr 1
+    simp only [decide_eq_decide]
+    omega
+
+theorem whole_mv (k m : Int) (st : St) : whole (mv k m st) = whole st := by
+  have hp : (mv k m st).page = st.page + m := rfl
+  have hn : (mv k m st).noBreak = st.noBreak.map (· + m) := rfl
+  simp only [whole, mv_done, hp, hn]
+  cases st.done with
+  | nil => rfl
+  | cons po _ =>
+    simp only [List.map, List.take, List.any, movePageOut, any_le_shift]
+    have : decide (po.number + m < st.page + m) = decide (po.number < st.page) := by
+      simp only [decide_eq_decide]; omega
+    rw [this]
+
+theorem readPart_mv (k m : Int) (st : St) : readPart (mv k m st) = mv k m (readPart st) := by
+  rw [readPart_eq, readPart_eq, whole_mv, afterPageFigure_mv, core_mv]
+  have hp : (mv k m st).page = st.page + m := rfl
+  have key : (if whole st = true then List.take 1 (mv k m st).done
+        else if afterPageFigure st = true then [⟨(mv k m st).page - 1, true, 0, []⟩] else [])
+      = (if whole st = true then st.done.take 1 else if afterPageFigure st then [⟨st.page - 1, true, 0, []⟩] else []).map
+          (movePageOut k m) := by
+    rw [mv_done, take_one_map, hp]
+    split
+    · rfl
+    · split
+      · simp only [List.map, movePageOut]
+        have : st.page + m - 1 = st.page - 1 + m := by omega
+        rw [this]
+      · rfl
+  rw [key]
+  generalize (if whole st = true then st.done.take 1 else if afterPageFigure st then [(⟨st.page - 1, true, 0, []⟩ : PageOut)] else []) = d
+  have := mv_done k m { core st with done := d }
+  rw [← this]
+  rfl
+
+theorem not_whole (st : St) (h : whole st = false) : closed st = true := by
+  simp only [whole, closed] at *
+  cases hd : st.done.take 1 with
+  | nil => rfl
+  | cons po t =>
+    have ht : t = [] := by
+      cases hs : st.done with
+      | nil => rw [hs] at hd; cases hd
+      | cons x y => rw [hs] at hd; simp only [List.take] at hd; cases hd; rfl
+    subst ht
+    rw [hd] at h
+    simp only [List.any, Bool.or_false, Bool.or_eq_false_iff] at h
+    simp only [List.all, Bool.and_true]
+    simpa using h.1
+
+theorem whole_of_not_closed (st : St) (h : closed st = false) : whole st = true := by
+  cases hw : whole st with
+  | true => rfl
+  | false => rw [not_whole st hw] at h; cases h
+
+theorem not_whole_of (st : St) (hn : st.noBreak = []) (hc : closed st = true) : whole st = false := by
+  simp only [whole, closed, hn] at *
+  cases hd : st.done with
+  | nil => rfl
+  | cons po t =>
+    rw [hd] at hc
+    simp only [List.take, List.all, Bool.and_true] at hc
+    simp [List.take, List.any]
+    simpa using hc
+
+theorem afterPageFigure_readPart (st : St) : afterPageFigure (readPart st) = afterPageFigure st := by
+  rw [readPart_eq]
+  split
+  · simp only [afterPageFigure]
+    cases st.done <;> rfl
+  · split
+    · rename_i h
+      rw [h]
+      simp [afterPageFigure, core, bare, unsectioned]
+    · rename_i h
+      simp only [Bool.not_eq_true] at h
+      rw [h]; rfl
+
+/-- The column closed last of a state read as another moved: the same moved, or read whole in neither. -/
+theorem whole_of_read (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) (hw : whole a = true) :
+    whole b = true ∧ b.done.take 1 = (a.done.take 1).map (movePageOut k m) := by
+  have hc : core b = mv k m (core a) := by rw [← core_readPart b, h, core_mv, core_readPart]
+  have hd : (readPart b).done = (a.done.take 1).map (movePageOut k m) := by
+    rw [h, mv_done, readPart_eq a, hw]; rfl
+  have hp : b.page = a.page + m := by show (core b).page = _; rw [hc]; rfl
+  have hn : b.noBreak = a.noBreak.map (· + m) := by show (core b).noBreak = _; rw [hc]; rfl
+  cases hwb : whole b with
+  | true =>
+    rw [readPart_eq b, hwb] at hd
+    exact ⟨rfl, hd⟩
+  | false =>
+    exfalso
+    rw [readPart_eq b, hwb] at hd
+    simp only [whole] at hw hwb
+    cases ha : a.done with
+    | nil => rw [ha] at hw; cases hw
+    | cons po t =>
+      rw [ha] at hd hw
+      simp only [List.take, List.map, List.any, Bool.or_false] at hd hw
+      cases hf : afterPageFigure b with
+      | false => simp [hf] at hd
+      | true =>
+        simp only [hf, if_true, movePageOut] at hd
+        have hnum : b.page - 1 = po.number + m := by
+          simp at hd; exact hd.1
+        simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hw
+        cases hw with
+        | inl hw => omega
+        | inr hw =>
+          cases hb : b.done with
+          | nil => rw [afterPageFigure, hb] at hf; cases hf
+          | cons qo s =>
+            rw [hb] at hwb
+            rw [afterPageFigure, hb] at hf
+            simp only [List.take, List.any, Bool.or_false, Bool.or_eq_false_iff] at hwb
+            simp only [Bool.and_eq_true, beq_iff_eq] at hf
+            have e : qo.number = po.number + m := by omega
+            rw [hn, e, any_le_shift, hw] at hwb
+            cases hwb.2
+
+theorem read_back (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) : readPart a = mv (-k) (-m) (readPart b) := by
+  rw [h, mv_mv, Int.add_right_neg, Int.add_right_neg, mv_zero, movePages_zero]
+
+theorem whole_eq_of_read (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) : whole b = whole a := by
+  cases ha : whole a with
+  | true => exact (whole_of_read k m a b h ha).1
+  | false =>
+    cases hb : whole b with
+    | false => rfl
+    | true => rw [(whole_of_read _ _ b a (read_back k m a b h) hb).1] at ha; cases ha
+
+theorem heads_of_read (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) :
+    b.done.take 1 = (a.done.take 1).map (movePageOut k m)
+      ∨ (whole a = false ∧ whole b = false ∧ closed a = true ∧ closed b = true) := by
+  cases ha : whole a with
+  | true => exact Or.inl (whole_of_read k m a b h ha).2
+  | false =>
+    have hb := (whole_eq_of_read k m a b h).trans ha
+    exact Or.inr ⟨rfl, hb, not_whole a ha, not_whole b hb⟩
+
+theorem core_of_read (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) : core b = mv k m (core a) := by
+  rw [← core_readPart b, h, core_mv, core_readPart]
+
+theorem figure_of_read (k m : Int) (a b : St) (h : readPart b = mv k m (readPart a)) :
+    afterPageFigure b = afterPageFigure a := by
+  rw [← afterPageFigure_readPart b, h, afterPageFigure_mv, afterPageFigure_readPart]
+
+/-- What is read of a state moved, from its parts. -/
+theorem read_of_parts (k m : Int) (a b : St) (hc : core b = mv k m (core a))
+    (hf : afterPageFigure b = afterPageFigure a)
+    (hd : b.done.take 1 = (a.done.take 1).map (movePageOut k m) ∨ (whole a = false ∧ whole b = false)) :
+    readPart b = mv k m (readPart a) := by
+  rw [← readPart_mv]
+  have hc' : core b = core (mv k m a) := hc
+  have hp : b.page = (mv k m a).page := core_page hc'
+  have hn : b.noBreak = (mv k m a).noBreak := core_noBreak hc'
+  apply readPart_ext hc'
+  rw [readPart_eq, readPart_eq]
+  simp only
+  rw [hf, afterPageFigure_mv, whole_mv, hp]
+  cases hd with
+  | inl hd =>
+    rw [← take_one_map, ← mv_done] at hd
+    have : whole b = whole a := by rw [← whole_mv k m a]; simp only [whole, hd, hp, hn]
+    rw [this, hd]
+  | inr hd => rw [hd.1, hd.2]; rfl
+
+theorem movePageOut_zero : movePageOut 0 0 = id := by
+  funext po; simp [movePageOut, map_add_zero]
+
+theorem mv_zero_zero (st : St) : mv 0 0 st = st := by rw [mv_zero, movePages_zero]
+
+theorem read_of_sameState (a b : St) (h : sameState a b = true) : readPart a = readPart b := by
+  rw [sameState_iff] at h
+  obtain ⟨⟨hc, hf⟩, h⟩ := h
+  have := read_of_parts 0 0 b a (by rw [mv_zero_zero]; exact hc) hf (by
+    cases h with
+    | inl h => exact Or.inr ⟨not_whole_of b ((core_noBreak hc).symm.trans h.1) h.2.2, not_whole_of a h.1 h.2.1⟩
+    | inr h => left; rw [h, movePageOut_zero]; simp)
+  rwa [mv_zero_zero] at this
+
+/-- Two states read the same place the same when no no-break waits, or the column closed last is the same. -/
+theorem sameState_of_read (a b : St) (h : readPart a = readPart b)
+    (hn : a.noBreak = [] ∨ a.done.take 1 = b.done.take 1) : sameState a b = true := by
+  rw [← mv_zero_zero (readPart b)] at h
+  rw [sameState_iff]
+  have hc := core_of_read 0 0 b a h
+  rw [mv_zero_zero] at hc
+  refine ⟨⟨hc, figure_of_read 0 0 b a h⟩, ?_⟩
+  cases heads_of_read 0 0 b a h with
+  | inl g => right; rw [g, movePageOut_zero]; simp
+  | inr g =>
+    cases hn with
+    | inl hn => exact Or.inl ⟨hn, g.2.2.2, g.2.2.1⟩
+    | inr hn => exact Or.inr hn
 
 /-! ## What a page placed reads -/
 
 theorem moved_of_sameState (env : Env) (a b : St) (left : List Flow) (h : sameState a b = true) :
     Moved env 0 0 a left b left := by
-  sorry
+  refine ⟨?_, (map_id_of _ moveIds_zero left).symm, ?_, rfl, Or.inl rfl, Or.inl rfl⟩
+  · show _ = mv 0 0 _
+    rw [mv_zero_zero]; exact (read_of_sameState a b h).symm
+  · rw [core_page ((sameState_iff a b).1 h).1.1]; omega
 
 theorem moved_of_movedBy (env : Env) (guess st : St) (left : List Flow) (m : Int) (h : movedBy guess st = some m) :
     Moved env 0 m guess left st left := by
-  sorry
+  rw [movedBy_eq_some] at h
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨?_, (map_id_of _ moveIds_zero left).symm, by omega, h2, h3, Or.inl rfl⟩
+  show _ = mv 0 m _
+  rw [← readPart_mv, mv_zero]
+  exact (read_of_sameState _ _ h4).symm
+
+theorem mv_ids_of_empty (k : Int) (st : St) (h1 : st.heldKey = []) (h2 : st.heldRest = []) (h3 : st.deferredOrigins = [])
+    (h4 : ∀ po, po ∈ st.done → po.ids = []) (h5 : st.unmet = []) : st.moveIds k = st := by
+  have : st.done.map (fun po => { po with ids := po.ids.map (· + k) }) = st.done := by
+    have gen : ∀ xs : List PageOut, (∀ po, po ∈ xs → po.ids = []) →
+        xs.map (fun po => { po with ids := po.ids.map (· + k) }) = xs := by
+      intro xs
+      induction xs with
+      | nil => intro _; rfl
+      | cons x xs ih =>
+        intro h
+        have hx := h x (List.mem_cons_self _ _)
+        rw [List.map, ih (fun po hp => h po (List.mem_cons_of_mem _ hp)), hx]
+        congr 1
+        cases x; simp_all
+    exact gen _ h4
+  cases st
+  simp_all [St.moveIds]
+
+/-- Of a state that holds no id, a page placed reads no id. -/
+theorem read_noId (k : Int) (st : St) (h : holdsNoId st = true) : (readPart st).moveIds k = readPart st := by
+  simp only [holdsNoId, Bool.and_eq_true, isEmpty_iff] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  apply mv_ids_of_empty k (readPart st) h1 h2 h3 _ rfl
+  rw [readPart_eq, not_whole_of st h4 h5]
+  intro po hp
+  cases hf : afterPageFigure st <;> simp [hf] at hp
+  rw [hp]
 
 /-- Conditions 2 to 5 of the ADR give `Moved`. -/
 theorem moved_of_holdsNoId (env : Env) (old st : St) (left : List Flow) (k m : Int)
     (pages : movedBy old st = some m) (ids : k = 0 ∨ (env.hardEmpty = true ∧ holdsNoId old = true)) :
     Moved env k m old left st (left.map (moveIds k)) := by
-  sorry
+  have h := moved_of_movedBy env old st left m pages
+  cases ids with
+  | inl hk => subst hk; exact ⟨h.1, rfl, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, Or.inl rfl⟩
+  | inr hk =>
+    refine ⟨?_, rfl, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, Or.inr hk.1⟩
+    rw [read_noId k old hk.2, ← mv_zero]
+    exact h.1
 
-theorem view_of_moved (env : Env) (k m : Int) (st st' : St) (left left' : List Flow)
-    (h : Moved env k m st left st' left') : view env st' left' = view env st left := by
-  sorry
+theorem join_ids_map {α : Type} (k : Int) (f : α → List Int) (g : α → α) (hg : ∀ x, f (g x) = (f x).map (· + k)) (xs : List α) :
+    ((xs.map g).map f).join = ((xs.map f).join).map (· + k) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.map, List.join, ih, hg, List.map_append]
+
+theorem reachIds_moved (k m : Int) (st st' : St) (left : List Flow) (h : readPart st' = mv k m (readPart st)) :
+    reachIds st' (left.map (moveIds k)) = (reachIds st left).map (· + k) := by
+  simp only [reachIds, h, List.map_append]
+  rw [join_ids_map k Flow.ids (moveIds k) (fun _ => rfl), mv_done,
+    join_ids_map k PageOut.ids (movePageOut k m) (fun _ => rfl)]
+  congr 2
+  simp only [mv, movePages, St.moveIds, List.map_map, comp_eq]
+
+theorem headD_map (k : Int) (xs : List Int) (h : xs ≠ []) : (xs.map (· + k)).headD 0 = xs.headD 0 + k := by
+  cases xs with
+  | nil => exact absurd rfl h
+  | cons x xs => rfl
 
 theorem baseOf_of_moved (env : Env) (k m : Int) (st st' : St) (left left' : List Flow)
     (h : Moved env k m st left st' left') (some : reachIds st left ≠ []) : baseOf st' left' = baseOf st left + k := by
-  sorry
+  obtain ⟨h1, h2, _⟩ := h
+  subst h2
+  simp only [baseOf]
+  rw [reachIds_moved k m st st' left h1, headD_map k _ some]
+
+theorem nil_of_map_nil {α β : Type} {f : α → β} {xs : List α} (h : xs.map f = []) : xs = [] := by
+  cases xs with
+  | nil => rfl
+  | cons x xs => cases h
+
+theorem false_ne_true : (false = true) = False := by simp
+
+theorem join_nil {α : Type} (f : α → List Int) (xs : List α) (h : (xs.map f).join = []) : ∀ x, x ∈ xs → f x = [] := by
+  induction xs with
+  | nil => intro x hx; cases hx
+  | cons y ys ih =>
+    simp only [List.map, List.join, List.append_eq_nil] at h
+    intro x hx
+    cases hx with
+    | head => exact h.1
+    | tail _ hx => exact ih h.2 x hx
+
+theorem map_eq_self {α : Type} (f : α → α) (xs : List α) (h : ∀ x, x ∈ xs → f x = x) : xs.map f = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.map, h x (List.mem_cons_self _ _), ih fun y hy => h y (List.mem_cons_of_mem _ hy)]
+
+theorem moveIds_noId (k : Int) (f : Flow) (h : f.ids = []) : moveIds k f = f := by
+  cases f; simp only at h; subst h; rfl
+
+theorem flows_noId (k : Int) (fs : List Flow) (h : (fs.map (·.ids)).join = []) : fs.map (moveIds k) = fs :=
+  map_eq_self _ _ fun f hf => moveIds_noId k f (join_nil _ fs h f hf)
+
+theorem view_of_moved (env : Env) (k m : Int) (st st' : St) (left left' : List Flow)
+    (h : Moved env k m st left st' left') : view env st' left' = view env st left := by
+  have hb := baseOf_of_moved env k m st st' left left' h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  have h1 : readPart st' = mv k m (readPart st) := h1
+  subst h2
+  have hr := reachIds_moved k m st st' left h1
+  have first : (st'.page == 1) = (st.page == 1) := by
+    rw [Bool.eq_iff_iff]; simp only [beq_iff_eq]; omega
+  have odd' : (st'.page % 2 == 1) = (st.page % 2 == 1) := by
+    rw [Bool.eq_iff_iff]; simp only [beq_iff_eq]; omega
+  -- the three parts that hold ids
+  have parts : (if env.hardEmpty then none else some (baseOf st' (left.map (moveIds k))))
+        = (if env.hardEmpty then none else some (baseOf st left))
+      ∧ mv (-baseOf st' (left.map (moveIds k))) (-st'.page) (readPart st') = mv (-baseOf st left) (-st.page) (readPart st)
+      ∧ (left.map (moveIds k)).map (moveIds (-baseOf st' (left.map (moveIds k)))) = left.map (moveIds (-baseOf st left)) := by
+    by_cases hn : reachIds st left = []
+    · have hn' : reachIds st' (left.map (moveIds k)) = [] := by rw [hr, hn]; rfl
+      have b0 : baseOf st left = 0 := by simp only [baseOf, hn]; rfl
+      have b0' : baseOf st' (left.map (moveIds k)) = 0 := by simp only [baseOf, hn']; rfl
+      rw [b0, b0', h1, mv_mv]
+      simp only [reachIds, List.append_eq_nil] at hn
+      obtain ⟨⟨⟨⟨i1, i2⟩, i3⟩, i4⟩, i5⟩ := hn
+      have hm : ∀ j, (readPart st).moveIds j = readPart st := fun j =>
+        mv_ids_of_empty j _ i2 i3 (nil_of_map_nil i4) (join_nil _ _ i5) rfl
+      refine ⟨rfl, ?_, ?_⟩
+      · simp only [mv, hm]
+        congr 1; omega
+      · rw [flows_noId k left i1]
+    · rw [hb hn, h1, mv_mv]
+      refine ⟨?_, ?_, ?_⟩
+      · cases h6 with
+        | inl h6 => rw [h6, Int.add_zero]
+        | inr h6 => rw [h6]; rfl
+      · congr 1 <;> omega
+      · have e : k + -(baseOf st left + k) = -baseOf st left := by omega
+        simp only [List.map_map, comp_eq, root_adr0893_i2_moveIds_add, e]
+  show View.mk _ _ _ _ _ = View.mk _ _ _ _ _
+  rw [odd', first, parts.1]
+  have p2 := parts.2.1
+  simp only [mv] at p2
+  rw [p2, parts.2.2]
+
+theorem PageRun.move_eq (k m : Int) (r : PageRun) : r.move k m =
+    { r with
+      state := mv k m r.state
+      left := r.left.map (moveIds k)
+      unmets := r.unmets.map (moveIds k)
+      drawn := r.drawn.map (moveIds k)
+      leftRuled := r.leftRuled.map (· + k)
+      lastFilled := r.lastFilled.map (· + m)
+      empties := r.empties.map (movePair m)
+      bodies := r.bodies.map (movePair m) } := rfl
+
+theorem PageRun.move_move (k m l n : Int) (r : PageRun) : (r.move l n).move k m = r.move (l + k) (n + m) := by
+  simp only [PageRun.move_eq, mv_mv, List.map_map, comp_eq, root_adr0893_i2_moveIds_add, Int.add_assoc, Option.map_map,
+    movePair_eq]
+
+theorem PageRun.move_noId (k l m : Int) (r : PageRun) (h : r.ids = []) : r.move k m = r.move l m := by
+  simp only [PageRun.ids, List.append_eq_nil] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨i1, i2⟩, i3⟩, i4⟩, i5⟩, i6⟩, i7⟩, i8⟩, i9⟩ := h
+  have hm : ∀ j, r.state.moveIds j = r.state := fun j =>
+    mv_ids_of_empty j _ i1 i2 (nil_of_map_nil i3) (join_nil _ _ i4) i5
+  simp only [PageRun.move_eq, mv, hm, flows_noId _ _ i6, flows_noId _ _ i7, flows_noId _ _ i8, i9, List.map]
+
+theorem view_noId (env : Env) (st : St) (left : List Flow) (h : reachIds st left = []) : (view env st left).ids = [] := by
+  simp only [reachIds, List.append_eq_nil] at h
+  obtain ⟨⟨⟨⟨i1, i2⟩, i3⟩, i4⟩, i5⟩ := h
+  have hm : ∀ j, (readPart st).moveIds j = readPart st := fun j =>
+    mv_ids_of_empty j _ i2 i3 (nil_of_map_nil i4) (join_nil _ _ i5) rfl
+  have e : ((movePages (-st.page) (readPart st)).done.map (·.ids)) = (readPart st).done.map (·.ids) := by
+    simp only [movePages, List.map_map, comp_eq]
+  have e1 : (movePages (-st.page) (readPart st)).heldKey = [] := i2
+  have e2 : (movePages (-st.page) (readPart st)).heldRest = [] := i3
+  have e3 : (movePages (-st.page) (readPart st)).deferredOrigins = [] := by
+    show (readPart st).deferredOrigins.map _ = []
+    rw [nil_of_map_nil i4]; rfl
+  simp only [view, View.ids, hm, flows_noId _ _ i1, i1, e, i5, e1, e2, e3, List.map, List.append_nil]
 
 theorem placePage_moved (g : Placer) (wb : WellBehaved g) (env : Env) (more : Bool) (k m : Int) (st st' : St)
     (left left' : List Flow) (d : Nat) (h : Moved env k m st left st' left') :
     placePage g env more st' left' d = (placePage g env more st left d).move k m := by
-  sorry
+  simp only [placePage]
+  rw [view_of_moved env k m st st' left left' h, PageRun.move_move, h.2.2.1]
+  by_cases hn : reachIds st left = []
+  · exact PageRun.move_noId _ _ _ _ (wb.noNewIds env more _ d (view_noId env st left hn))
+  · rw [baseOf_of_moved env k m st st' left left' h hn]
 
 /-! ## Costs -/
 
@@ -165,7 +693,103 @@ theorem accountSpreadMismatch_moved (env : Env) (m : Int) (even : m % 2 = 0) (pr
     (bodies : List (Int × Nat)) :
     accountSpreadMismatch env (prevLeft.map (movePair m)) (bodies.map (movePair m))
       = ((accountSpreadMismatch env prevLeft bodies).1.map (movePair m), (accountSpreadMismatch env prevLeft bodies).2) := by
-  sorry
+  simp only [accountSpreadMismatch]
+  cases env.balanceSpreads with
+  | false => rfl
+  | true =>
+    simp only [Bool.not_true, false_ne_true, if_false]
+    generalize (0 : Nat) = c
+    induction bodies generalizing prevLeft c with
+    | nil => rfl
+    | cons b bs ih =>
+      simp only [List.map, List.foldl]
+      have hodd : ((movePair m b).1 % 2 == 0) = (b.1 % 2 == 0) := by
+        rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, movePair]; omega
+      rw [hodd]
+      cases (b.1 % 2 == 0) with
+      | true =>
+        simp only [if_true]
+        exact ih (some b) c
+      | false =>
+        simp only [false_ne_true, if_false]
+        cases prevLeft with
+        | none => exact ih none c
+        | some l =>
+          simp only [Option.map]
+          have hl : ((movePair m l).1 == (movePair m b).1 - 1) = (l.1 == b.1 - 1) := by
+            rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, movePair]; omega
+          rw [hl]
+          cases (l.1 == b.1 - 1) with
+          | true => exact ih none _
+          | false => exact ih none _
+
+theorem ltOpt_moved (m p : Int) (o : Option Int) : ltOpt (p + m) (o.map (· + m)) = ltOpt p o := by
+  cases o with
+  | none => rfl
+  | some q => simp only [Option.map, ltOpt, decide_eq_decide]; omega
+
+theorem gtOpt_moved (m p : Int) (o : Option Int) : gtOpt (p + m) (o.map (· + m)) = gtOpt p o := by
+  cases o with
+  | none => rfl
+  | some q => simp only [Option.map, gtOpt, decide_eq_decide]; omega
+
+theorem leOpt_moved (m p : Int) (o : Option Int) : leOpt (p + m) (o.map (· + m)) = leOpt p o := by
+  cases o with
+  | none => rfl
+  | some q => simp only [Option.map, leOpt, decide_eq_decide]; omega
+
+theorem maxOpt_moved (m : Int) (a b : Option Int) : maxOpt (a.map (· + m)) (b.map (· + m)) = (maxOpt a b).map (· + m) := by
+  cases a with
+  | none => cases b <;> rfl
+  | some a =>
+    cases b with
+    | none => rfl
+    | some b =>
+      simp only [Option.map, maxOpt]
+      by_cases h : a < b
+      · rw [if_pos h, if_pos (by omega)]
+      · rw [if_neg h, if_neg (by omega)]
+
+theorem takeWhile_moved (f : Int × Nat → Int × Nat) (p q : Int × Nat → Bool)
+    (h : ∀ x, q (f x) = p x) (xs : List (Int × Nat)) :
+    (xs.map f).takeWhile q = (xs.takeWhile p).map f := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map, List.takeWhile, h]
+    cases p x with
+    | true => simp only [List.map, ih]
+    | false => rfl
+
+theorem dropWhile_moved (f : Int × Nat → Int × Nat) (p q : Int × Nat → Bool)
+    (h : ∀ x, q (f x) = p x) (xs : List (Int × Nat)) :
+    (xs.map f).dropWhile q = (xs.dropWhile p).map f := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map, List.dropWhile, h]
+    cases p x with
+    | true => exact ih
+    | false => rfl
+
+theorem filter_moved {α β : Type} (f : α → β) (p : α → Bool) (q : β → Bool) (xs : List α)
+    (h : ∀ x, x ∈ xs → q (f x) = p x) :
+    (xs.map f).filter q = (xs.filter p).map f := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have ih' := ih fun y hy => h y (List.mem_cons_of_mem _ hy)
+    simp only [List.map, List.filter, h x (List.mem_cons_self _ _)]
+    cases p x with
+    | true => simp only [List.map, ih']
+    | false => exact ih'
+
+theorem sumSquares_moved (m : Int) (xs : List (Int × Nat)) : sumSquares (xs.map (movePair m)) = sumSquares xs := by
+  simp only [sumSquares]
+  generalize (0 : Nat) = c
+  induction xs generalizing c with
+  | nil => rfl
+  | cons x xs ih => exact ih _
 
 theorem accountClosedPageCosts_moved (env : Env) (m : Int) (even : m % 2 = 0) (finished : Bool)
     (lastFilled : Option Int) (pending : Option Int × Nat) (prevLeft : Option (Int × Nat))
@@ -174,7 +798,21 @@ theorem accountClosedPageCosts_moved (env : Env) (m : Int) (even : m % 2 = 0) (f
         (prevLeft.map (movePair m)) (empties.map (movePair m)) (bodies.map (movePair m))
       = let c := accountClosedPageCosts env finished lastFilled pending prevLeft empties bodies
         (c.1.map (movePair m), c.2.1, (c.2.2.1.map (· + m), c.2.2.2)) := by
-  sorry
+  have hlt : ∀ x : Int × Nat, ltOpt (movePair m x).1 (lastFilled.map (· + m)) = ltOpt x.1 lastFilled :=
+    fun x => ltOpt_moved m x.1 lastFilled
+  have hnlt : ∀ x : Int × Nat, (!ltOpt (movePair m x).1 (lastFilled.map (· + m))) = !ltOpt x.1 lastFilled :=
+    fun x => by rw [hlt]
+  simp only [accountClosedPageCosts]
+  rw [takeWhile_moved (movePair m) _ _ hlt, dropWhile_moved (movePair m) _ _ hlt,
+    filter_moved (movePair m) _ _ empties (fun x _ => hlt x), filter_moved (movePair m) _ _ empties (fun x _ => hnlt x),
+    sumSquares_moved, sumSquares_moved, accountSpreadMismatch_moved env m even prevLeft]
+  simp only
+  rw [accountSpreadMismatch_moved env m even, maxOpt_moved]
+  cases lastFilled with
+  | none => cases finished <;> rfl
+  | some l =>
+    simp only [Option.map_some', gtOpt_moved]
+    cases finished <;> rfl
 
 /-! ## The search of one interval -/
 
