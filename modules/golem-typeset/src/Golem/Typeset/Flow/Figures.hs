@@ -17,7 +17,7 @@ module Golem.Typeset.Flow.Figures
     maxTableCells,
     forceTable,
     tableCaptionOf,
-    codeBlocksOf,
+    codeBlockOfUnit,
     deepListErrors,
     figureKey,
     fitFigure,
@@ -683,10 +683,10 @@ captionLinesOf fe u lead number = \case
     fs = pgFontSize (feGeom fe)
     pitch = pgLinePitch (feGeom fe)
 
--- | The code blocks of the units, set line by line, by the index of their units (golem-driver ADR 0017).
-codeBlocksOf :: FlowEnv -> [(Int, Unit)] -> Map Int SetCode
-codeBlocksOf fe units =
-  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
+-- | The code block of a unit, set line by line (golem-driver ADR 0017): how far it starts from the line start, and its code.
+codeBlockOfUnit :: FlowEnv -> Unit -> Sp -> Code -> SetCode
+codeBlockOfUnit fe u lead code =
+  codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)
 
 -- | G07027: the text of a list item leaves 8 characters of the type area (golem-driver ADR 0013).
 listTooDeep :: SrcSpan -> Diagnostic

@@ -2,7 +2,7 @@
 small books, as they were recorded with the lists before the change (I1),
 and the allocation of the stage that makes the flow (I2).
 -}
-module FlowSequenceSpec (flowSequenceTests) where
+module FlowSequenceSpec (flowSequenceTests, bookInput) where
 
 import Control.Exception (evaluate)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -14,7 +14,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Assemble (AssembleConfig (..), assemble)
 import Golem.Doc.IR
 import Golem.Layout.Paginate (FlowAt (..), Keep (..), LineBox (..))
-import Golem.LayoutSpec (pageGeometry)
+import Golem.LayoutSpec (PageGeometry, pageGeometry)
 import Golem.Length (Sp)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser (noDelimiters)
@@ -67,14 +67,22 @@ manifestText =
       "paragraph-separator = \"blank-line\""
     ]
 
--- | The flow of a book of one chapter of the blocks, and the bytes that the stage of the flow allocates.
-flowOf :: [Block] -> IO (Built, Int64)
-flowOf blocks = do
+-- | The input of a book of one chapter of the blocks, its page geometry, and the diagnostics of its assembly.
+bookInput :: [Block] -> IO (PdfInput, PageGeometry, [Diagnostic])
+bookInput blocks = do
   style <- either (assertFailure . show) pure (parseStyle (FileId 9) styleText)
   geom <- either (assertFailure . show) pure (pageGeometry (FileId 9) False style)
   let files = memoryFiles (Map.fromList [("manifest.toml", TE.encodeUtf8 manifestText), ("a.gm", "")])
   project <- loadProjectWith noDelimiters files Map.empty "" >>= either (const (assertFailure "the project")) pure
   let (book, diagnostics) = assemble config (\_ _ _ -> Right "") [Document (FileId 1) blocks]
+  pure (PdfInput files project style book False [] Map.empty Nothing Map.empty Map.empty (FileId 9) Map.empty Map.empty styleText Map.empty Nothing, geom, diagnostics)
+  where
+    config = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty maxBound NumberPerChapter Map.empty "({n})"
+
+-- | The flow of a book of one chapter of the blocks, and the bytes that the stage of the flow allocates.
+flowOf :: [Block] -> IO (Built, Int64)
+flowOf blocks = do
+  (input, geom, diagnostics) <- bookInput blocks
   diagnostics @?= []
   spent <- newIORef 0
   let stages = StageRunner $ \phase force _ act -> do
@@ -86,11 +94,8 @@ flowOf blocks = do
           PhaseLayoutFlow -> modifyIORef' spent (+ (atStart - atEnd))
           _ -> pure ()
         pure made
-      input = PdfInput files project style book False [] Map.empty Nothing Map.empty Map.empty (FileId 9) Map.empty Map.empty styleText Map.empty Nothing
   built <- buildFlowCached stages Nothing "" input geom testFonts Map.empty Nothing emptyAssumed
   (built,) <$> readIORef spent
-  where
-    config = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty maxBound NumberPerChapter Map.empty "({n})"
 
 at :: Int -> SrcSpan
 at n = mkSpan (FileId 1) n (n + 1)

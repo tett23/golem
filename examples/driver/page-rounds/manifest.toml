@@ -1,0 +1,12 @@
+chapters = ["page-rounds.gm"]
+
+[metadata]
+id = "urn:uuid:55555555-6666-4777-8888-999999999999"
+title = "三周で落ち着く本"
+language = "ja"
+date = 2027-01-01
+
+[targets.pdf]
+
+[source]
+paragraph-separator = "blank-line"
