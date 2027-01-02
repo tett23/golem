@@ -103,6 +103,23 @@ masterPagesTests =
     testCase "root ADR 0530 I2: @master right after @page-break selects the master page of the page after the break" $ do
       (_, pl) <- layoutOk (masterStyle "") (longPara 10 <> "@page-break\n\n@master b\n\n" <> longPara 10) []
       mastersOf pl @?= ["本", "乙"],
+    testGroup
+      "golem-driver ADR 0014, root ADR 0530 I2: a page whose first line goes on from beside the wrapped figure of the file before has the master page of the file of the line"
+      [ testCase (T.unpack alignment <> ", " <> what) $ do
+          let style = replaceIn "[page.grid]" ("[page.grid]\nalignment = \"" <> alignment <> "\"") (masterStyle "")
+              figure = "@nonumber\n@figure box.svg alt=\"t\" wrap=end width=2zw\n"
+          (_, pl) <- layoutHeads (twoChapters ["\"a.gm\"", "{ file = \"b.gm\", master = \"a\" }"]) style [("a.gm", before <> figure), ("b.gm", source), ("box.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\"/></svg>")]
+          let ms = mastersOf pl
+          assertBool "the figure is the last of a.gm, and b.gm goes on for a page or more" (length ms > length expected)
+          ms @?= take (length ms) (expected <> repeat rest)
+      | alignment <- ["grid", "free"],
+        (what, before, source, expected, rest) <-
+          [ ("one paragraph", longPara 10, longPara 80, ["本"], "甲"),
+            ("two paragraphs beside the figure", longPara 10, "本\n\n" <> longPara 80, ["本"], "甲"),
+            ("the figure at the top of a page", longPara 10 <> "@page-break\n\n", longPara 80, ["本"], "甲"),
+            ("@master in the file of the line", longPara 10, "@master b\n\n" <> longPara 80, ["本"], "乙")
+          ]
+      ],
     testCase "root ADR 0530 I2: @master does not reach the next file, which has the master page of the manifest" $ do
       pl <- layoutTwo ["\"a.gm\"", "\"b.gm\""] (masterStyle "") ("@master b\n\n" <> longPara 10) ("@page-break\n\n" <> longPara 10)
       mastersOf pl @?= ["乙", "本"]

@@ -105,6 +105,9 @@ sheetPdfTests =
                   drawnOn sheet = [n | (n, (_, runs)) <- numbered, any (ofSheet sheet) runs]
               [(sheet, recorded sheet values) | (sheet, _) <- sheets] @?= [(sheet, (minimum ns, maximum ns - minimum ns + 1)) | (sheet, _) <- sheets, let ns = drawnOn sheet]
               [at ["startsPage"] s | Just (J.Array ss) <- [at ["sheets"] values], s <- toList ss] @?= map (Just . J.Bool) starts
+              -- each page with text starts in a sheet whose text is on it (docs/adr/0195)
+              starting <- readJson (root </> "build/pdf/pages.json")
+              [(n, file) | J.Array ps <- [starting], p <- toList ps, Just (J.Success n) <- [J.fromJSON <$> at ["page"] p], Just file <- [textAt ["file"] p], n `notElem` drawnOn (T.unpack file)] @?= []
               inServer root $ \client -> forM_ (map fst sheets) $ \sheet -> do
                 r <- ask client root sheet (Just (valuesPath root)) >>= built
                 assertEqual sheet (Just "current", Just "current") (textAt ["pageNumbers"] r, textAt ["position"] r)
