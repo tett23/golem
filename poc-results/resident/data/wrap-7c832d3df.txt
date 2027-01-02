@@ -1,0 +1,12 @@
+first layout-map.json DIFF
+first page-values.json DIFF
+first pages.json same
+first urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf DIFF
+char layout-map.json DIFF
+char page-values.json DIFF
+char pages.json same
+char urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf DIFF
+control layout-map.json same
+control page-values.json same
+control pages.json same
+control urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same

@@ -1,0 +1,6 @@
+first diagnostics same
+moved diagnostics DIFF
+1c1
+< [{\"code\":\"G07105\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":11,\"end\":17,\"line\":3,\"column\":1},\"message\":\"行が行長から 179.57mm はみ出しています（PDF の 1 ページ目）\",\"related\":[{\"span\":{\"file\":\"wide.emet\",\"start\":27,\"end\":27,\"line\":2,\"column\":10},\"message\":\"フィルタがこのノードを作った\"}],\"fixes\":[],\"facts\":{\"overfull\":\"179.57mm\",\"pdf-pages\":[1]}},{\"code\":\"G07105\",\"severity\":\"war
+---
+> [{\"code\":\"G07105\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":11,\"end\":17,\"line\":3,\"column\":1},\"message\":\"行が行長から 179.57mm はみ出しています（PDF の 1 ページ目）\",\"related\":[{\"span\":{\"file\":\"wide.emet\",\"start\":41,\"end\":41,\"line\":4,\"column\":1},\"message\":\"フィルタがこのノードを作った\"}],\"fixes\":[],\"facts\":{\"overfull\":\"179.57mm\",\"pdf-pages\":[1]}},{\"code\":\"G07105\",\"severity\":\"warn

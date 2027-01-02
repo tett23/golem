@@ -1,0 +1,5 @@
+bytes of the outputs of the manual (582 pages), set by 7c832d3df at the end of edits.sh
+99640302 layout-map.json
+127419 page-values.json
+39411 pages.json
+8888606 PDF

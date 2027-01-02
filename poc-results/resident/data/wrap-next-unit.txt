@@ -1,0 +1,12 @@
+first layout-map.json same
+first page-values.json same
+first pages.json same
+first urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same
+char layout-map.json same
+char page-values.json same
+char pages.json same
+char urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same
+control layout-map.json same
+control page-values.json same
+control pages.json same
+control urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same

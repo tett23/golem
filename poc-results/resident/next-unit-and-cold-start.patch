@@ -1,0 +1,215 @@
+diff --git a/modules/golem-cli/app/Golem/Cli/Resident.hs b/modules/golem-cli/app/Golem/Cli/Resident.hs
+index 152e7fffe..41ba6721a 100644
+--- a/modules/golem-cli/app/Golem/Cli/Resident.hs
++++ b/modules/golem-cli/app/Golem/Cli/Resident.hs
+@@ -21,6 +21,7 @@ import Foreign.Marshal.Alloc (alloca)
+ import Foreign.Ptr (Ptr)
+ import Foreign.Storable (peek)
+ import GHC.Clock (getMonotonicTimeNSec)
++import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
+ import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult)
+ import Golem.Cli.Commit (golemCommit)
+ import Golem.Cli.RunnableTime (runnableTimeNs)
+@@ -32,6 +33,7 @@ import System.CPUTime (getCPUTime)
+ import System.Environment (lookupEnv)
+ import System.Exit (ExitCode (..))
+ import System.IO (hFlush, isEOF, stdout)
++import System.Mem (performMajorGC)
+ 
+ residentBuilds :: IO ExitCode
+ residentBuilds = do
+@@ -63,16 +65,23 @@ answer request = do
+   cpu' <- getCPUTime
+   (instructions', footprint, peak) <- usage
+   counts <- R.takeCounts
++  enabled <- getRTSStatsEnabled
++  before <- getMonotonicTimeNSec
++  live <- if enabled then performMajorGC >> gcdetails_live_bytes . gc <$> getRTSStats else pure 0
++  after <- getMonotonicTimeNSec
++  reports <- lookupEnv "GOLEM_REPORT"
+   BL8.putStrLn . J.encode . J.object $
+     [ "ok" J..= (code == ExitSuccess),
+       "G" J..= (fromIntegral (instructions' - instructions) / 1e9 :: Double),
+       "cpu" J..= (fromIntegral (cpu' - cpu) / 1e12 :: Double),
+       "real" J..= (fromIntegral (clock' - clock) / 1e9 :: Double),
+       "footprint" J..= footprint,
++      "live" J..= live,
++      "gcMs" J..= (fromIntegral (after - before) / 1e6 :: Double),
+       "rss" J..= peak
+     ]
+       <> [K.fromString name J..= ns | (name, ns) <- Map.toList (Map.fromListWith (flip (<>)) counts)]
+-      <> ["report" J..= T.take 2000 report | code /= ExitSuccess]
++      <> ["report" J..= T.take 2000 report | code /= ExitSuccess || reports == Just "1"]
+   hFlush stdout
+   where
+     options = (buildOptions "." (WriteTargets [TargetPdf] True) Dev NoMarks True False) {optGolemCommit = golemCommit}
+diff --git a/modules/golem-cli/cbits/startup.c b/modules/golem-cli/cbits/startup.c
+index 7d72def0e..40d1b3c68 100644
+--- a/modules/golem-cli/cbits/startup.c
++++ b/modules/golem-cli/cbits/startup.c
+@@ -2,6 +2,7 @@
+ #include <Rts.h>
+ #include <rts/Main.h>
+ #include <rts/OSThreads.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ extern StgClosure ZCMain_main_closure;
+@@ -58,6 +59,8 @@ int main(int argc, char *argv[])
+         config.rts_opts = getNumberOfProcessors() == 1 ? "-N1 -A64m" : "-N2 -A64m";
+     } else if (strcmp(command, "build") == 0 && detailed_timings(argc, argv)) {
+         config.rts_opts = "-N -A64m -T";
++    } else if (strcmp(command, "resident") == 0) {
++        config.rts_opts = getenv("GOLEM_N2") ? "-N2 -A64m -T" : "-N -A64m -T";
+     }
+     return hs_main(argc, argv, &ZCMain_main_closure, config);
+ }
+diff --git a/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs b/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
+index 827b912d9..021e590ac 100644
+--- a/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
++++ b/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
+@@ -94,6 +94,7 @@ import Golem.Typeset.TextArt (textArtBook, textArtSource)
+ import Golem.Typeset.Tikz (isTikzSource, tikzBook)
+ import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
+ import System.CPUTime (getCPUTime)
++import System.Environment (lookupEnv)
+ 
+ {- | Composition, line breaking and pagination, with page references
+ resolved (S2): the pages settled ('settlePages'), then the notes numbered
+@@ -166,6 +167,7 @@ layoutFigures stages cacheDir printed inp geom fonts resolutions digests tikzMap
+   -- what the build before left, in a resident process (proof of concept)
+   resident <- (&& isNothing cacheDir && isNothing (piScope inp)) <$> R.keeps R.PartLayout
+   before <- if resident then readIORef layoutMemory else pure Nothing
++  coldStart <- isJust <$> lookupEnv "GOLEM_COLD"
+   let carried = before >>= \old -> (,lkBuilt old) <$> carriesOver old inp geom fonts digests tikzMap printed
+   roundCache <-
+     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
+@@ -214,7 +216,7 @@ layoutFigures stages cacheDir printed inp geom fonts resolutions digests tikzMap
+       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
+       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
+       settled built assumed actual = if settledUnits resident inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
+-  result <- fixpointFrom (maybe (assumedBefore inp) (`assumedNow` inp) before) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
++  result <- fixpointFrom (if coldStart then assumedBefore inp else maybe (assumedBefore inp) (`assumedNow` inp) before) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+   when resident $ do
+     readIORef rounds >>= R.count "rounds"
+     case result of
+@@ -1743,8 +1745,8 @@ numberOther fe cu nb (i, u)
+   | Set.member i (cuBesideControls cu) = nb
+   | Map.member i (cuBesides cu) = nb -- set beside its figure
+   | Just Unit {uKind = UGap _} <- Map.lookup i (cuUnits cu),
+-    Map.member (i - 1) (cuBesides cu) || Map.member (i - 1) (cuFigures cu),
+-    Map.member (i + 1) (cuBesides cu) =
++    Map.member (unitBefore (cuUnits cu) i) (cuBesides cu) || Map.member (unitBefore (cuUnits cu) i) (cuFigures cu),
++    Map.member (unitAfter (cuUnits cu) i) (cuBesides cu) =
+       nb -- included in the figure's side job
+   | otherwise = case uKind u of
+       UHide width height -> numberHide fe u width height nb
+@@ -2217,7 +2219,7 @@ composeUnits resident cacheDir globalKey fe images before' = do
+         let before = cuBesides (bComposed p)
+             js = besideParagraphs unitAt before i
+             -- the figure, the paragraphs beside it, and the unit after them, if there is one
+-            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], if resident then Map.member k unitAt else k < length units]
++            around = i : takeWhile (<= unitAfter unitAt (fromMaybe i (listToMaybe (reverse js)))) (Map.keys (snd (Map.split i unitAt)))
+         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
+       reusedBesideDisk i =
+         case Map.lookup i figures of
+@@ -2277,7 +2279,7 @@ composeUnits resident cacheDir globalKey fe images before' = do
+           then Set.empty
+           else
+             Set.fromList
+-              [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
++              [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), (k, u) <- Map.toAscList (fst (Map.split lastPara (snd (Map.split i unitAt)))), isJust (besideControlFlow u)]
+       composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
+       free = freeAlignment inp
+   forM_ cacheDir $ \dir ->
+@@ -2560,7 +2562,7 @@ causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Not
+           paras = besideParagraphs (cuUnits composed) (cuBesides composed) job
+       (placedBuilt, placedCursor) <- paragraphs job pf origin region job built anchored paras
+       Right (placedBuilt, endPhysicalWrap (Just region) placedCursor)
+-    controlsBetween composed prior index = concat [flows | i <- [prior + 1 .. index - 1], Just u <- [Map.lookup i (cuUnits composed)], Just flows <- [besideControlFlow u]]
++    controlsBetween composed prior index = concat [flows | u <- unitsBetween (cuUnits composed) prior index, Just flows <- [besideControlFlow u]]
+     bindingAfter index composed styleWanted =
+       let later = takeWhile (isJust . besideControlFlow . snd) (Map.toAscList (Map.filterWithKey (\i _ -> i > index) (cuUnits composed)))
+           controls = concat [flows | (_, u) <- later, Just flows <- [besideControlFlow u]]
+diff --git a/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs b/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs
+index 86a669932..6ca4b47b0 100644
+--- a/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs
++++ b/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs
+@@ -520,7 +520,7 @@ at. A paragraph with rules is not set beside a figure (golem-driver ADR
+ 0027).
+ -}
+ composeBeside :: FlowEnv -> Map Int Sp -> Map Int Unit -> Int -> PlacedFigure -> IO [(Int, (Composed, Int))]
+-composeBeside fe widths unitAt i pf = go (i + 1) 0 0
++composeBeside fe widths unitAt i pf = go (unitAfter unitAt i) 0 0
+   where
+     itemPath u = case [take (n + 1) (uFrames u) | (n, Frame _ FItem _) <- zip [0 ..] (uFrames u)] of
+       [] -> []
+@@ -550,8 +550,8 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
+               -- each line's width once: the line breaking asks for it again and again (root ADR 0464)
+               lineWidths = [feMeasure fe - uncurry (+) (lineCuts !! k) - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
+           c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
+-          ((j, (c, offset)) :) <$> go (j + 1) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
+-      | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (j + 1) offset (distance + sum [gap | FSpace gap <- controls])
++          ((j, (c, offset)) :) <$> go (unitAfter unitAt j) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
++      | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (unitAfter unitAt j) offset (distance + sum [gap | FSpace gap <- controls])
+       | otherwise = pure []
+ 
+ {- | The cuts of the frames of wrap around of line k of the paragraph j
+diff --git a/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs b/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs
+index 8e713f118..fabbed8e3 100644
+--- a/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs
++++ b/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs
+@@ -785,7 +785,7 @@ besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
+     pagePitch = pgLinePitch (feGeom fe)
+     unitPitch j = fromMaybe pagePitch (unitParaStyle (unitAt Map.! j) >>= resolvedParagraphPitch (uStyle (unitAt Map.! j)))
+     paras = [(j, c, off) | j <- besideParagraphs unitAt besides i, let (c, off) = besides Map.! j]
+-    gapBetween prior j = sum [gap | k <- [prior + 1 .. j - 1], Just Unit {uKind = UGap gap} <- [Map.lookup k unitAt]]
++    gapBetween prior j = sum [gap | Unit {uKind = UGap gap} <- unitsBetween unitAt prior j]
+     step (prior, distance) (j, c, off) =
+       let gap = gapBetween prior j
+           start = distance + gap
+@@ -810,11 +810,11 @@ besideTake fe ex u offset distance k = lineTake ex start size
+ 
+ -- | Paragraphs in one figure's side job; physical paragraph gaps may lie between them.
+ besideParagraphs :: Map Int Unit -> Map Int (Composed, Int) -> Int -> [Int]
+-besideParagraphs units beside = go . (+ 1)
++besideParagraphs units beside = go . unitAfter units
+   where
+     go j
+-      | Map.member j beside = j : go (j + 1)
+-      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (j + 1)
++      | Map.member j beside = j : go (unitAfter units j)
++      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (unitAfter units j)
+       | otherwise = []
+ 
+ {- | Controls with no shaped content preserve an active exclusion. Hard
+diff --git a/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs b/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs
+index fc6b3207c..996914e57 100644
+--- a/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs
++++ b/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs
+@@ -74,6 +74,9 @@ module Golem.Typeset.Flow.Types
+     unitEnv,
+     withFileExceptions,
+     madeByGolem,
++    unitAfter,
++    unitBefore,
++    unitsBetween,
+     TableRefusal (..),
+     ComposedUnits (..),
+     Numbered (..),
+@@ -1503,3 +1506,15 @@ figure cannot be drawn for, G08011, G08016, G08017 and G08101 (golem-pdf ADR
+ it names cannot have, and why (root ADR 0837).
+ -}
+ data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | Unplated ![Text] !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64
++
++-- | The number of the unit after, where the numbers of the units may have gaps; the one after the last is no unit's.
++unitAfter :: Map Int Unit -> Int -> Int
++unitAfter units i = maybe maxBound fst (Map.lookupGT i units)
++
++-- | The number of the unit before; the one before the first is no unit's.
++unitBefore :: Map Int Unit -> Int -> Int
++unitBefore units i = maybe (-1) fst (Map.lookupLT i units)
++
++-- | The units between two others.
++unitsBetween :: Map Int Unit -> Int -> Int -> [Unit]
++unitsBetween units i j = Map.elems (fst (Map.split j (snd (Map.split i units))))

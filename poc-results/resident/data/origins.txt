@@ -1,0 +1,8 @@
+first layout-map.json same
+first page-values.json same
+first pages.json same
+first urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same
+origins layout-map.json same
+origins page-values.json same
+origins pages.json same
+origins urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf same
