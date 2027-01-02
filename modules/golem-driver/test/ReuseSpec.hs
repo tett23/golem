@@ -33,7 +33,7 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
-import Golem.Typeset.Flow.Build (buildFlowCached, layoutPdfCached)
+import Golem.Typeset.Flow.Build (buildFlowCached, layoutPdfCached, lineSpacing)
 import Golem.Typeset.Flow.Figures (loadFigures)
 import Golem.Typeset.Flow.Types (Assumed (..), Built (..), PlacedFigure (..), emptyAssumed)
 import Support
@@ -333,7 +333,7 @@ reuseTests =
       withInput horizontalStyle referringBook img $ \inp -> do
         geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
         figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
-        let flowOf = buildFlowCached (stagesFor Nothing []) Nothing "" inp geom fakeFonts figures
+        let flowOf = buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts figures
             -- the pages of the three labels, each 1 or 2
             assumptions = [emptyAssumed {asLabels = Map.fromList (zip ["one", "fix", "mid"] (map plainLabel [a, b, c]))} | a <- [1, 2], b <- [1, 2], c <- [1, 2]]
             shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap placed) (Map.toList (bFigures b)), show (bCodes b))

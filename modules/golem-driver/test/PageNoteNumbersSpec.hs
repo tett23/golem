@@ -14,7 +14,7 @@ import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Length (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
-import Golem.Typeset.Flow.Build (Settled (..), numberPages, settlePages)
+import Golem.Typeset.Flow.Build (Settled (..), lineSpacing, numberPages, settlePages)
 import Golem.Typeset.Flow.Types (Built (..))
 import Support
 import System.FilePath ((</>))

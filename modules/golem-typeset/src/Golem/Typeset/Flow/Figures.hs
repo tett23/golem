@@ -96,6 +96,7 @@ import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId, unitAfter)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
@@ -519,8 +520,8 @@ its exclusion: each by its index, with the line of the exclusion it starts
 at. A paragraph with rules is not set beside a figure (golem-driver ADR
 0027).
 -}
-composeBeside :: FlowEnv -> Map Int Sp -> Map Int Unit -> Int -> PlacedFigure -> IO [(Int, (Composed, Int))]
-composeBeside fe widths unitAt i pf = go (i + 1) 0 0
+composeBeside :: FlowEnv -> Map Int Sp -> Map UnitId Unit -> UnitId -> PlacedFigure -> IO [(UnitId, (Composed, Int))]
+composeBeside fe widths unitAt i pf = after i 0 0
   where
     itemPath u = case [take (n + 1) (uFrames u) | (n, Frame _ FItem _) <- zip [0 ..] (uFrames u)] of
       [] -> []
@@ -536,6 +537,7 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
       if free
         then intersects (rowExtent (distance + fromIntegral k * unitPitch u) (unitPitch u) (lkSize (uLook u))) outside
         else distance + fromIntegral k * pagePitch < fromIntegral (exLines ex) * pagePitch
+    after j offset distance = maybe (pure []) (\next -> go next offset distance) (unitAfter unitAt j)
     go j offset distance
       | not free && offset >= exLines ex = pure []
       | Just u@Unit {uKind = UPara _, uRules = (Nothing, Nothing), uBox = Nothing} <- Map.lookup j unitAt,
@@ -550,8 +552,8 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
               -- each line's width once: the line breaking asks for it again and again (root ADR 0464)
               lineWidths = [feMeasure fe - uncurry (+) (lineCuts !! k) - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
           c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
-          ((j, (c, offset)) :) <$> go (j + 1) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
-      | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (j + 1) offset (distance + sum [gap | FSpace gap <- controls])
+          ((j, (c, offset)) :) <$> after j (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
+      | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = after j offset (distance + sum [gap | FSpace gap <- controls])
       | otherwise = pure []
 
 {- | The cuts of the frames of wrap around of line k of the paragraph j
@@ -559,7 +561,7 @@ set beside the wrapped figure of the unit i, from line @offset@ of its
 side lines (root ADR 0456): by the unit of the paragraph in free
 placement, by the unit of the figure on the grid, whose lines follow it.
 -}
-besideCut :: FlowEnv -> Int -> Int -> Int -> Int -> (Sp, Sp)
+besideCut :: FlowEnv -> UnitId -> UnitId -> Int -> Int -> (Sp, Sp)
 besideCut fe i j offset k =
   let free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
       (unit, line) = if free then (j, k) else (i, offset + k + 1)
@@ -573,7 +575,7 @@ forceComposed c = evaluate (length (show (map lineRatio (cLines c))) + length (c
 (golem-driver ADR 0008), with the notes, sidenotes and index marks of each
 line of each row, the header row first.
 -}
-composeTable :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
+composeTable :: FlowEnv -> UnitId -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTable fe i fid st lang t
   -- counted before any cell is composed (docs/adr/0224)
   | cells > maxTableCells = Left (TooManyCells cells)
@@ -607,7 +609,7 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
     spine :: [b] -> ()
     spine = foldr seq ()
 
-composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
+composeTableCells :: FlowEnv -> UnitId -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTableCells fe i fid st lang t =
   let env = withFileExceptions fe fid (tableEnv fe st lang t)
       h = tableHeader t
@@ -693,7 +695,7 @@ listTooDeep :: SrcSpan -> Diagnostic
 listTooDeep sp = diagnostic "G07027" Error sp "リストの入れ子が深く、項目の本文の行長が足りません。行長を本文の文字の大きさの 8 字分以上残してください"
 
 -- | G07027 for each paragraph and term in lists too deep for the measure.
-deepListErrors :: FlowEnv -> Map Int Sp -> [(Int, Unit)] -> [Diagnostic]
+deepListErrors :: FlowEnv -> Map Int Sp -> [(UnitId, Unit)] -> [Diagnostic]
 deepListErrors fe widths units =
   nub
     [ listTooDeep (uSpan u)

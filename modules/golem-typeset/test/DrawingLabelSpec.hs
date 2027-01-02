@@ -45,7 +45,7 @@ drawingLabelTests =
       testCase "root ADR 0808 I3, I10: the glyphs of the page are where the outlines of the SVG are, under every group" $
         forM_ drawings $ \(order, drawing) -> do
           let labels = placedLabels (drawingParts fonts style drawing)
-              pageGlyphs = concat [markGlyphs ms | (m, label) <- labels, let (ms, _) = labelMarks fonts P.FontRef (const "") (90, 40) page m label]
+              pageGlyphs = concat [markGlyphs ms | (m, label) <- labels, let (ms, _) = labelMarks fonts P.FontRef (90, 40) page m label]
               svgCorners = outlineCorners (outlinedDrawing fonts style drawing)
           -- two glyphs in each label
           (length pageGlyphs, length svgCorners) @?= (2 * length (filter fst order), 2 * length (filter fst order))
@@ -57,7 +57,7 @@ drawingLabelTests =
         forM_ drawings $ \(order, drawing) ->
           [ T.pack (show swatch)
           | (m, label) <- placedLabels (drawingParts fonts style drawing),
-            P.Saved (P.SetColor swatch : rest) <- fst (labelMarks fonts P.FontRef (const "") (90, 40) page m label),
+            P.Saved (P.SetColor swatch : rest) <- fst (labelMarks fonts P.FontRef (90, 40) page m label),
             null [() | P.SetColor _ <- rest]
           ]
             @?= [T.pack (show (paintSwatch (D.processPaint (inkOf n)))) | (True, n) <- order],
@@ -118,6 +118,7 @@ markGlyphs :: [P.Mark] -> [[(Rational, Rational)]]
 markGlyphs = concatMap $ \case
   P.Saved ms -> markGlyphs ms
   P.ActualText _ ms -> markGlyphs ms
+  P.PendingText _ ms -> markGlyphs ms
   P.GlyphRun _ size gs -> [[at x y, at (x + size) y] | (_, x, y) <- gs]
   P.TransformedGlyphRun _ (Sp size) _ gs -> [[at x y, (sp x + a * fromInteger size, sp y + b * fromInteger size)] | ((a, b, _, _), _, x, y) <- gs]
   _ -> []

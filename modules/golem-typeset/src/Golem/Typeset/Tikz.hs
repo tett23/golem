@@ -150,13 +150,13 @@ mathGlyphs box = mapMaybe glyph (ML.bItems box)
 {- | The labels in the order their items were written. A broken formula has
 several consecutive pieces carrying the same source and is read once.
 -}
-tikzFigureLabelTexts :: PdfInput -> TikzFigure -> [Text]
-tikzFigureLabelTexts inp tf =
+tikzFigureLabelTexts :: (FileId -> Style) -> TikzFigure -> [Text]
+tikzFigureLabelTexts styleOf tf =
   [ T.concat (map (textOf . lrPart) (tlContent label))
   | LabelItem label <- tfItems tf
   ]
   where
-    macros = fst (parseStyleMacros (stMathMacros (docStyle inp (tfFile tf))))
+    macros = fst (parseStyleMacros (stMathMacros (styleOf (tfFile tf))))
     expanded source = mathExprToTex (nodesToMathExpr (fst (parseMathWithDiags macros source)))
     textOf = \case
       Literal t -> t
@@ -313,7 +313,7 @@ tikzWebBook provider inp
     book = piBook inp
     missingOf fonts fontSize at tf =
       [ (at, t, fst (lfFaceFile fonts (ix `div` 2)))
-      | (P.FontRef ix, 0, t, _) <- snd (tikzFigureMarks fonts inp False fontSize (Rect 0 0 (ptToSp (tfWidth tf)) (ptToSp (tfHeight tf))) tf)
+      | (P.FontRef ix, 0, t, _) <- snd (tikzFigureMarks fonts (docStyle inp) False fontSize (Rect 0 0 (ptToSp (tfWidth tf)) (ptToSp (tfHeight tf))) tf)
       ]
     ptToSp pt = Sp (round (pt * 65536))
     -- a picture in a line, also turned as a whole in a vertical book (root ADR 0786); its words are on its element
@@ -377,8 +377,8 @@ hexLower = TE.encodeUtf8 . T.concatMap (\c -> let n = fromEnum c in T.pack [hexD
       | otherwise = toEnum (fromEnum 'a' + i - 10)
 
 -- | Convert a TikzFigure into PDF marks and used glyphs within a target rectangle.
-tikzFigureMarks :: LoadedFonts -> PdfInput -> Bool -> Sp -> Rect -> TikzFigure -> ([P.Mark], [(P.FontRef, Int, Text, Rect)])
-tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
+tikzFigureMarks :: LoadedFonts -> (FileId -> Style) -> Bool -> Sp -> Rect -> TikzFigure -> ([P.Mark], [(P.FontRef, Int, Text, Rect)])
+tikzFigureMarks fonts styleOf isScreen size (Rect rx ry rw rh) tf
   | tfWidth tf <= 0 || tfHeight tf <= 0 = ([], [])
   | otherwise =
       let sx = toRational (unSp rw) / toRational (tfWidth tf)
@@ -388,7 +388,7 @@ tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
           ptPt (x, y) = (ptX x, ptY y)
           scaleLen v = Sp (max 0 (round (toRational v * sx)))
           ref ix = P.FontRef (2 * ix)
-          style = docStyle inp (tfFile tf)
+          style = styleOf (tfFile tf)
           -- of an item: once one of its colours sets an overprint, the others set theirs back (root ADR 0837)
           toPdfColor inks (TikzColor (CmykColor c m y k) printPaint)
             | isScreen =

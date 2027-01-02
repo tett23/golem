@@ -52,6 +52,7 @@ import RunningHeadSpec (runningHeadTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
 import Test.Tasty
+import TextPassSpec (textPassTests)
 import UnicodeFontsSpec (unicodeFontTests)
 import WrapMarkSpec (wrapMarkTests)
 
@@ -102,6 +103,7 @@ tests =
       fitCharactersTests,
       dropCapsTests,
       testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
+      textPassTests,
       unicodeFontTests,
       dakutenTests,
       drawGlyphTests,

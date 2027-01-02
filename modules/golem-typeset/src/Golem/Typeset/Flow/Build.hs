@@ -1,6 +1,8 @@
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
+    layoutPdfSpaced,
+    lineSpacing,
     layoutPdfCached,
     layoutPrintPdfCached,
     Settled (..),
@@ -81,6 +83,7 @@ import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId, numberUnits, unitAfter, unitBefore, unitsBetween, unnumbered)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
@@ -98,15 +101,27 @@ resolved (S2): the pages settled ('settlePages'), then the notes numbered
 per page on them and the layout finished ('numberPages').
 -}
 layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
+layoutPdf = layoutPdfSpaced lineSpacing
+
+{- | 'layoutPdf' with the lines of each file of the book numbered from a
+multiple of a spacing, or from after the lines before when those go past it.
+The pages do not depend on the spacing (root ADR 0898 I4): with 1 the numbers
+of the book follow one another.
+-}
+layoutPdfSpaced :: Int -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPdfSpaced spacing inp geom fonts = (>>= numberPages) <$> settlePages spacing inp geom fonts
+
+-- | How far apart the lines of the files are numbered, so that a change to one file does not move the numbers of another (root ADR 0898).
+lineSpacing :: Int
+lineSpacing = 1048576
 
 -- | Like 'layoutPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
 layoutPdfCached :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdfCached stages cacheDir inp geom fonts = (>>= numberPages) <$> settlePagesWithCached stages cacheDir False inp geom fonts
+layoutPdfCached stages cacheDir inp geom fonts = (>>= numberPages) <$> settlePagesWithCached lineSpacing stages cacheDir False inp geom fonts
 
 -- | 'layoutPdfCached' for the PDF for print, whose layout guards the original screen input before decoding PNG.
 layoutPrintPdfCached :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdfCached stages cacheDir inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWithCached stages cacheDir True inp geom fonts
+layoutPrintPdfCached stages cacheDir inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWithCached lineSpacing stages cacheDir True inp geom fonts
 
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
@@ -119,20 +134,20 @@ data Settled = Settled PdfInput PageGeometry Built [PageOutAt Sp]
 out until the page references settle (S2), the compositions of the units
 that did not change reused between the rounds (docs/adr ADR 0251).
 -}
-settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePages = settlePagesWithCached (stagesFor Nothing []) Nothing False
+settlePages :: Int -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePages spacing = settlePagesWithCached spacing (stagesFor Nothing []) Nothing False
 
-settlePagesWithCached :: StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWithCached stages cacheDir printed inp1 geom fonts =
+settlePagesWithCached :: Int -> StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesWithCached spacing stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
     Right drawn -> case tikzBook printed inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
-      Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
+      Right (drawn2, tikzMap) -> settlePagesOf spacing stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
-settlePagesOf :: StageRunner -> Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
+settlePagesOf :: Int -> StageRunner -> Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesOf spacing stages cacheDir printed tikzMap inp0 geom fonts =
   let inp = codeInput inp0
       mathErrors
         | not (bookHasMath (piBook inp)) = []
@@ -154,13 +169,13 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
-                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures spacing stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
   where
     withNotices notices (Settled i g built ps) = Settled i g built {bFigureNotices = notices} ps
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
-layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+layoutFigures :: Int -> StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures spacing stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
@@ -179,7 +194,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
-        built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
+        built <- buildFlowCached spacing stages cacheDir globalKey inp geom fonts figures prev assumed
         (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reuse) -> either (const []) (\pages -> paginateCounts built pages reuse) result) $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
@@ -443,7 +458,7 @@ hardPrefixes built =
     composedUnits = bComposed built
 
 -- | The first line of each paragraph set beside a wrapped figure, from the first lines of the other units.
-firstsBeside :: ComposedUnits -> Map Int Int -> Map Int Int
+firstsBeside :: ComposedUnits -> Map UnitId Int -> Map UnitId Int
 firstsBeside composed firsts =
   Map.fromList
     ( concat
@@ -501,7 +516,7 @@ styleAtSpan built sp = fromMaybe "body" (listToMaybe [n | (_, u) <- bUnits built
 {- | G07160: a need-lines in a separator hold that no column fits with the
 lines of the hold before it (root ADR 0398 I7).
 -}
-heldNeedNotices :: [(Int, Unit)] -> [Diagnostic]
+heldNeedNotices :: [(UnitId, Unit)] -> [Diagnostic]
 heldNeedNotices units =
   [ diagnostic "G07160" Warning (uSpan u) ("区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show columnLines) <> " を超えます")
   | (_, u@Unit {uKind = UHeldNeedLines before k columnLines}) <- units
@@ -613,7 +628,7 @@ The rounds stop too when @settledWith@, given the value of the round, the
 pages assumed and the pages laid out, gives the value to end with: the next
 round would change no unit (root ADR 0867).
 -}
-fixpointWith :: (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointWith :: (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map UnitId (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
 fixpointWith settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
@@ -674,9 +689,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
           start =
-            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just st <- [Map.lookup k sections]]
+            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just st <- [Map.lookup k sections]]
               -- a file starts with the master frame of the manifest; @master of another file does not reach it (root ADR 0530)
-              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just linesOf <- [masterLinesOf]]
+              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just linesOf <- [masterLinesOf]]
        in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
@@ -711,11 +726,11 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
               bodyStyle = stNotesBodyStyle style
               look = noteBodyLook style geom
               source = noteBodySource style
-           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing IntMap.empty Nothing
+           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] unnumbered Nothing Nothing Nothing documentIndex Nothing IntMap.empty Nothing
                 -- the first paragraph after the mark, the others without one and without space between (docs/adr/0263)
                 : concat
-                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing IntMap.empty Nothing
-                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing IntMap.empty Nothing | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
+                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] unnumbered Nothing Nothing (noteContext k nsp n 0) k Nothing IntMap.empty Nothing
+                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] unnumbered Nothing Nothing (noteContext k nsp n offset) k Nothing IntMap.empty Nothing | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
                   | (k, nsp, n, para0 : rest) <- ns
                   ]
           where
@@ -828,7 +843,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       Just (Block _ _ _ a)
         | g <- gapLines style ctx spaced a b,
           g > 0 ->
-            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing]
+            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing]
       _ -> []
     {- the grid lines between two blocks (docs/adr/0189): only the blank
     lines across them; none before a forced break or a control of page
@@ -889,7 +904,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx spaced n b = withBlockLang (blockLang b) <$> blockUnits style ctx spaced n b
     blockUnits style ctx spaced n (Block sp lbl blang body) =
-      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing
+      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] unnumbered Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
           setParagraph st is = case paragraphParts is of
@@ -1032,7 +1047,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                         (face, ind) = paraLook style geom st
                      in (unit (UTocEntry (teLevel e) (teSpan e) ind 0) Nothing (bookNumberedTitle book (Just (teLevel e)) lang (teSpan e) (teNumber e) (teTitle e)) face {lkLink = Just (LinkTo (DestHeading (teSpan e)))} SourceGrid) {uParaStyle = st, uRules = paraRules style st}
                   spaceOf key dimKey st = paragraphSpace style st key dimKey
-                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | g > 0]
+                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | g > 0]
                   -- the spaces before the first entry, between the entries and after the last (docs/adr/0264)
                   between a b
                     | styleOf' a == styleOf' b = spaceOf psSpaceBetween psSpaceBetweenDim (styleOf' b)
@@ -1215,8 +1230,8 @@ flowEnv inp geom fonts assumed = fe
 {- | The units of the body in order, numbered from 0, and the marker width
 M of each list; a unit in lists is indented by them (golem-driver ADR 0013).
 -}
-flowUnits :: FlowEnv -> ([(Int, Unit)], Map Int Sp)
-flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] (withColumnSets style geom rawUnits)], widths)
+flowUnits :: FlowEnv -> ([(UnitId, Unit)], Map Int Sp)
+flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- numberUnits uDocumentIndex (withColumnSets style geom rawUnits)], widths)
   where
     -- Split off the initial grapheme without losing its inline wrappers.
     withDrop u = case (uKind u, unitDropLines u, splitInitialText (uInlines u)) of
@@ -1425,7 +1440,7 @@ mathLineRoom fe u l
 pitch (G08803) (root ADR 0640), and for pictures of TikZ in the lines that
 are wider than the line (G08802, root ADR 0786).
 -}
-mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+mathLayoutDiagnostics :: FlowEnv -> [(UnitId, Unit)] -> [Diagnostic]
 mathLayoutDiagnostics fe = concatMap perUnit
   where
     pitch = pgLinePitch (feGeom fe)
@@ -1559,7 +1574,7 @@ spaceAfterCode pitch fs infos = \case
       _ -> Nothing
 
 -- | Numbers the lines of the next unit in document order.
-numberUnit :: FlowEnv -> ComposedUnits -> Numbered -> (Int, Unit) -> Numbered
+numberUnit :: FlowEnv -> ComposedUnits -> Numbered -> (UnitId, Unit) -> Numbered
 numberUnit fe cu nb (i, u) = case uKind u of
   UTable t -> maybe nb (\r -> numberTable fe u t r nb) (Map.lookup i (cuTables cu))
   _ -> headingAndTocLines (pgFontSize (feGeom fe)) cu (nuNext nb) i u (numberOther fe cu nb (i, u))
@@ -1734,7 +1749,7 @@ groupInto ns xs = case ns of
   n : rest -> let (a, b) = splitAt n xs in a : groupInto rest b
 
 -- | Headings and table of contents entries by their lines (golem-driver ADR 0009); @fs@ is the font size of the grid.
-headingAndTocLines :: Sp -> ComposedUnits -> Int -> Int -> Unit -> Numbered -> Numbered
+headingAndTocLines :: Sp -> ComposedUnits -> Int -> UnitId -> Unit -> Numbered -> Numbered
 headingAndTocLines fs cu nextId i u nb = case uKind u of
   UHeading {} -> nb {nuHeadingSpans = Map.insert nextId (uSpan u) (nuHeadingSpans nb)}
   UTocEntry _ hs _ _
@@ -1747,13 +1762,15 @@ headingAndTocLines fs cu nextId i u nb = case uKind u of
   _ -> nb
 
 -- | Numbers the lines of a unit that is not a table: figures, code blocks, the controls of the flow and the units of text.
-numberOther :: FlowEnv -> ComposedUnits -> Numbered -> (Int, Unit) -> Numbered
+numberOther :: FlowEnv -> ComposedUnits -> Numbered -> (UnitId, Unit) -> Numbered
 numberOther fe cu nb (i, u)
   | Set.member i (cuBesideControls cu) = nb
   | Map.member i (cuBesides cu) = nb -- set beside its figure
   | Just Unit {uKind = UGap _} <- Map.lookup i (cuUnits cu),
-    Map.member (i - 1) (cuBesides cu) || Map.member (i - 1) (cuFigures cu),
-    Map.member (i + 1) (cuBesides cu) =
+    Just before <- unitBefore (cuUnits cu) i,
+    Map.member before (cuBesides cu) || Map.member before (cuFigures cu),
+    Just after <- unitAfter (cuUnits cu) i,
+    Map.member after (cuBesides cu) =
       nb -- included in the figure's side job
   | otherwise = case uKind u of
       UHide width height -> numberHide fe u width height nb
@@ -1804,7 +1821,7 @@ numberHide fe u width height nb =
 {- | Numbers a figure; a wrapped figure with the lines beside it, and the
 rest of a paragraph cut short continues after it.
 -}
-numberFigure :: FlowEnv -> ComposedUnits -> Int -> Unit -> (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]) -> Numbered -> Numbered
+numberFigure :: FlowEnv -> ComposedUnits -> UnitId -> Unit -> (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]) -> Numbered -> Numbered
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
   -- a figure of no rows does not reach the pagination; it has its error (root ADR 0440 I1)
   _
@@ -1903,12 +1920,12 @@ G07024.
 of a paragraph of a style that keeps its lines share the span of the
 paragraph (docs/adr/0261).
 -}
-partsAround :: ComposedUnits -> Int -> Unit -> (Bool, Bool)
+partsAround :: ComposedUnits -> UnitId -> Unit -> (Bool, Bool)
 partsAround cu i u
   | Just place <- uPart u = (ppFirst place, ppLast place)
   | otherwise =
-      let same j = maybe False (\v -> uSpan v == uSpan u && isParaKind (uKind v)) (Map.lookup j (cuUnits cu))
-       in (not (same (i - 1)), not (same (i + 1)))
+      let same next = maybe False (\v -> uSpan v == uSpan u && isParaKind (uKind v)) (next (cuUnits cu) i >>= (`Map.lookup` cuUnits cu))
+       in (not (same unitBefore), not (same unitAfter))
   where
     isParaKind = \case
       UPara _ -> True
@@ -2070,7 +2087,7 @@ joinBoxes boxes flow =
 one line do not fit an empty column, at the first paragraph of its
 paragraph style, once for each paragraph style.
 -}
-boxErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+boxErrors :: FlowEnv -> [(UnitId, Unit)] -> [Diagnostic]
 boxErrors fe units =
   let geom = feGeom fe
       capacity = length (pgLineGrid geom)
@@ -2107,15 +2124,18 @@ units made from the pages of the index read the pages assumed.
 The lines are numbered in the stage of the flow, and so are the lines set
 beside wrapped figures on a page of free alignment, which is laid out while
 its lines are numbered ('causalFreeFlow', root ADR 0801).
+
+The lines of each file are numbered from a multiple of the spacing
+('layoutPdfSpaced').
 -}
-buildFlowCached :: StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
-buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do
+buildFlowCached :: Int -> StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
+buildFlowCached spacing stages cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed
   (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits cacheDir globalKey fe images prev)
-  let built = numberComposedFlow inp geom fe units widths composed
+  let built = numberComposedFlow spacing inp geom fe units widths composed
   runStage stages PhaseLayoutFlow (forceNumbered (null jobs)) flowCounts . pure $
     if freeAlignment inp && not (null jobs)
-      then case causalFreeFlow inp geom fe units widths jobs built of
+      then case causalFreeFlow spacing inp geom fe units widths jobs built of
         Left err -> built {bFreePages = Just (Left err)}
         Right final -> final
       else built
@@ -2148,7 +2168,7 @@ wrapped, and the units composed: a unit at a time, in parallel. The last are
 the units whose composition is that of the round before or of the cache,
 which only the counts of the detailed timings ask for (root ADR 0831).
 -}
-composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits, Set.Set Int)
+composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(UnitId, Unit)], Map Int Sp, [UnitId], ComposedUnits, Set.Set UnitId)
 composeUnits cacheDir globalKey fe images prev = do
   let inp = feInput fe
       assumed = feAssumed fe
@@ -2190,7 +2210,7 @@ composeUnits cacheDir globalKey fe images prev = do
           Map.unions [b | Just (Right (_, b, _)) <- loaded],
           Map.unions [t | Just (Right (_, _, t)) <- loaded]
         )
-  let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
+  let reused :: (ComposedUnits -> Map UnitId a) -> UnitId -> Maybe a
       reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
       -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
       reusedBeside i = do
@@ -2198,12 +2218,13 @@ composeUnits cacheDir globalKey fe images prev = do
         let before = cuBesides (bComposed p)
             js = besideParagraphs unitAt before i
             -- the figure, the paragraphs beside it, and the unit after them, if there is one
-            around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
+            end = unitAfter unitAt (fromMaybe i (listToMaybe (reverse js)))
+            around = takeWhile (\k -> maybe True (k <=) end) (Map.keys (Map.dropWhileAntitone (< i) unitAt))
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
       reusedBesideDisk i =
         case Map.lookup i figures of
           Just _ ->
-            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
+            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) (Map.keys (Map.dropWhileAntitone (<= i) unitAt))
                 cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
              in if not (null cached) && length cached == length afterIds then Just cached else Nothing
           Nothing -> Nothing
@@ -2254,7 +2275,7 @@ composeUnits cacheDir globalKey fe images prev = do
           then Set.empty
           else
             Set.fromList
-              [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
+              [uIndex u | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), u <- unitsBetween unitAt i lastPara, isJust (besideControlFlow u)]
       composed = ComposedUnits unitAt besides figures singles tables codes ownedControls
       free = freeAlignment inp
   forM_ cacheDir $ \dir ->
@@ -2276,8 +2297,8 @@ composeUnits cacheDir globalKey fe images prev = do
           )
   pure (units, widths, map fst jobs, composed, takenOver)
 
-numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built
-numberComposedFlow inp geom fe units widths composed =
+numberComposedFlow :: Int -> PdfInput -> PageGeometry -> FlowEnv -> [(UnitId, Unit)] -> Map Int Sp -> ComposedUnits -> Built
+numberComposedFlow spacing inp geom fe units widths composed =
   let unitAt = cuUnits composed
       besides = cuBesides composed
       figures = cuFigures composed
@@ -2305,8 +2326,10 @@ numberComposedFlow inp geom fe units widths composed =
              ]
       {- the block (and so the file) of each unit that has an id, by its first
       id (golem-driver ADR 0014), and the first id of each such unit (docs/adr/0267) -}
-      stepFiles (nb, spans, firsts) iu@(i, u) =
-        let nb' = numberUnit fe composed nb iu
+      stepFiles (before, spans, firsts) iu@(i, u) =
+        let -- the lines beside a figure go on from the figure, into the next file too (root ADR 0898)
+            nb = before {nuNext = max (nuNext before) (uDocumentIndex u * spacing)}
+            nb' = numberUnit fe composed nb iu
          in if nuNext nb' > nuNext nb then (nb', Map.insert (nuNext nb) (uSpan u) spans, Map.insert i (nuNext nb) firsts) else (nb', spans, firsts)
       lineFiles = Map.map spanFile lineSpans
       separatorErrors =
@@ -2449,11 +2472,11 @@ itemAfterBreak source index = skip (index + 1) (drop (index + 1) (cItems source)
 from the current placement snapshot; moving to another column rebreaks
 only the original source suffix that has not been committed.
 -}
-causalFreeFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> [Int] -> Built -> Either PhysicalFailure Built
-causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Nothing initialBuilt (startPhysicalCursor (settings initialBuilt)) jobs
+causalFreeFlow :: Int -> PdfInput -> PageGeometry -> FlowEnv -> [(UnitId, Unit)] -> Map Int Sp -> [UnitId] -> Built -> Either PhysicalFailure Built
+causalFreeFlow spacing inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Nothing initialBuilt (startPhysicalCursor (settings initialBuilt)) jobs
   where
     settings = physicalSettings inp geom (length (pgLineGrid geom))
-    rebuild = numberComposedFlow inp geom fe units widths
+    rebuild = numberComposedFlow spacing inp geom fe units widths
     keepUnit = compKeepParts (stComposition (piStyle inp))
     retaining = keepUnit /= KeepColumn
     -- the retention groups of page and spread (root ADR 0401); column keeps the flow as it was
@@ -2517,7 +2540,7 @@ causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Not
           paras = besideParagraphs (cuUnits composed) (cuBesides composed) job
       (placedBuilt, placedCursor) <- paragraphs job pf origin region job built anchored paras
       Right (placedBuilt, endPhysicalWrap (Just region) placedCursor)
-    controlsBetween composed prior index = concat [flows | i <- [prior + 1 .. index - 1], Just u <- [Map.lookup i (cuUnits composed)], Just flows <- [besideControlFlow u]]
+    controlsBetween composed prior index = concat [flows | u <- unitsBetween (cuUnits composed) prior index, Just flows <- [besideControlFlow u]]
     bindingAfter index composed styleWanted =
       let later = takeWhile (isJust . besideControlFlow . snd) (Map.toAscList (Map.filterWithKey (\i _ -> i > index) (cuUnits composed)))
           controls = concat [flows | (_, u) <- later, Just flows <- [besideControlFlow u]]
@@ -2746,7 +2769,7 @@ itemPaths u = [(spanFile (uSpan u), take (n + 1) (uFrames u)) | (n, Frame _ FIte
 {- | The unit each flow belongs to. A control between two flows of the same
 outermost list item belongs to that item.
 -}
-itemOwners :: [(Int, Unit)] -> Map Int Int -> [FlowAt position] -> [(Maybe Unit, FlowAt position)]
+itemOwners :: [(UnitId, Unit)] -> Map UnitId Int -> [FlowAt position] -> [(Maybe Unit, FlowAt position)]
 itemOwners units firsts flows = annotated
   where
     owners = Map.fromList [(leading, u) | (i, u) <- units, Just leading <- [Map.lookup i firsts]]
@@ -2764,7 +2787,7 @@ itemOwners units firsts flows = annotated
        in (u <|> previous, (u <|> inherited, f))
 
 -- | Build retention groups without changing the original flow used by painting and links.
-markBookParts :: KeepParts -> [(Int, Unit)] -> Map Int Int -> [FlowAt position] -> [FlowAt position]
+markBookParts :: KeepParts -> [(UnitId, Unit)] -> Map UnitId Int -> [FlowAt position] -> [FlowAt position]
 markBookParts unit units firsts flows = special (wrapLists 0 annotated)
   where
     owners = Map.fromList [(leading, u) | (i, u) <- units, Just leading <- [Map.lookup i firsts]]
@@ -2820,7 +2843,7 @@ index mark at the line or the figure it is placed with, a heading at its
 first line, an entry of a @bibliography at the first line of its unit,
 each the first in the order of the flow.
 -}
-destAnchors :: Book -> [(Int, Unit)] -> Map Int Int -> Map Int PlacedFigure -> Map Int SrcSpan -> [FlowAt Sp] -> Map LinkDest DestAnchor
+destAnchors :: Book -> [(UnitId, Unit)] -> Map UnitId Int -> Map Int PlacedFigure -> Map Int SrcSpan -> [FlowAt Sp] -> Map LinkDest DestAnchor
 destAnchors book units firsts figs headingSpans flow =
   Map.fromListWith (\_ old -> old) (concatMap ofFlow flow <> headings <> entries)
   where

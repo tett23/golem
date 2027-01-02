@@ -25,6 +25,7 @@ import Golem.Math.Syntax (mathExprToNodes, mathExprToTex)
 import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Typeset.Flow.Types (Composed (..), Unit (..), UnitKind (..))
+import Golem.Typeset.Flow.UnitId (unnumbered)
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, getMathBox, getMathExpr, loadChapterFlowCache, putMathBox, putMathExpr, saveChapterFlowCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathBoxDisplayPosition, mathBoxSourceText, mathSlotKey, numberMathBox, phantomMathBox)
 import System.Directory (createDirectoryIfMissing, removeDirectoryRecursive)
@@ -178,7 +179,7 @@ mathTests =
           _ -> assertFailure "expected V2 ChapterFlowCache hit"
 
         -- Units that differ only in their math boxes have different cache keys
-        let unitWith = Unit (UGap 1) Nothing [MathInline (mkSpan (FileId 0) 0 1) (mathSlotKey 0) (MathAtom "")] (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing
+        let unitWith = Unit (UGap 1) Nothing [MathInline (mkSpan (FileId 0) 0 1) (mathSlotKey 0) (MathAtom "")] (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing
             keyOf mathBoxes = chapterFlowKey BS.empty Map.empty [] [unitWith mathBoxes Nothing]
             displayOf x = IntMap.singleton 0 (MathBoxDisplay 0 "equation" [[MathAtom x]] x)
         assertBool "units differing only in uMathBoxes share a cache key" (keyOf (displayOf "a") /= keyOf (displayOf "b"))
@@ -197,7 +198,7 @@ mathTests =
             body = [Text (at 0) "a", Cite (at 1) [], Lang (at 0) "en" [Text (at 0) "b", Note (at 2) 1 Nothing [Block (at 0) Nothing Nothing (Paragraph Nothing [Cite (at 3) []])]]]
             anchors = [AnchorNote 0 1 (at 4) [body], AnchorSidenote 0 1 (at 5) [body], AnchorIndex 0 (at 6)]
             comp = (Composed [] [] [] [] [] [] 0 [] 0 False Nothing Nothing 0 []) {cAnchors = anchors}
-            unitOf ins = Unit (UGap 1) Nothing ins (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing mempty Nothing
+            unitOf ins = Unit (UGap 1) Nothing ins (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] unnumbered Nothing Nothing Nothing 0 Nothing mempty Nothing
             keyOf n = chapterFlowKey BS.empty Map.empty [] [unitOf [Cite (at n) []]]
         createDirectoryIfMissing True tmpDir
         saveChapterFlowCache tmpDir (BS.pack [8, 1, 0]) (ChapterFlowCache [(0, comp)] [] [])

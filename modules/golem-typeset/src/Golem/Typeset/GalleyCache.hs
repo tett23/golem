@@ -47,13 +47,14 @@ import Golem.Project.Style.Types (RuleStyle (..))
 import Golem.Syntax (SrcSpan (spanNth))
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Typeset.Flow.Types (Composed (..), PartLine (..), TableRefusal (..), Unit (..), UnitKind (..))
+import Golem.Typeset.Flow.UnitId (unitPath)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, renameFile)
 import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V8"
+flowMagic = "GOLEM_GALLEY_FLOW_V9"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -91,7 +92,7 @@ putUnitKey u = do
   putList putInt (uLists u)
   putMaybe putInlines (uMarker u)
   putMaybe putText (uParaStyle u)
-  putInt (uIndex u)
+  putList putInt (unitPath (uIndex u))
   putMaybe putText (uLang u)
   putMaybe (putText . T.pack . show) (uBox u)
   putInt (uDocumentIndex u)

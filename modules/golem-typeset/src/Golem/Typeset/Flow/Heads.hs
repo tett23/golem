@@ -87,6 +87,7 @@ import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Fonts
 import Golem.Typeset.SheetScope (SheetScope (..))
 
@@ -714,7 +715,7 @@ pagesWithFolio inp geom layout =
     [ n
     | (ps@(p : _), Just (name, m)) <- zip (pagesOf (plPages layout)) (pageMasterNames inp geom layout),
       let n = poNumber p,
-      drawsFolio (poBlank p) (Just m) || (inMarkup name m n && not (poBlank p) && not (coveredByFigure layout ps))
+      drawsFolio (poBlank p) (Just m) || (inMarkup name m n && not (poBlank p) && not (coveredByFigure (plFigures layout) ps))
     ]
   where
     inMarkup name m n = case mgFolio m of
@@ -722,8 +723,8 @@ pagesWithFolio inp geom layout =
       _ -> False
 
 -- | Whether a figure covers a page, given by its columns: it has no running head, folio or frames of its master page (root ADR 0509).
-coveredByFigure :: PdfLayout -> [PageOutAt Sp] -> Bool
-coveredByFigure layout ps = or [isJust (pfPageFigure pf) | p <- ps, (_, SPageFigure fid) <- poSlots p, Just pf <- [Map.lookup fid (plFigures layout)]]
+coveredByFigure :: Map Int PlacedFigure -> [PageOutAt Sp] -> Bool
+coveredByFigure figures ps = or [isJust (pfPageFigure pf) | p <- ps, (_, SPageFigure fid) <- poSlots p, Just pf <- [Map.lookup fid figures]]
 
 {- | The folio of a page of a master page with a folio (docs/adr/0213,
 docs/adr/0260): its format filled with the number of the page label, @{n}@
@@ -840,7 +841,7 @@ less the larger indent of a line, the end indent and R) is less than a
 character of its style; at the table of toc-<l> in style.toml when it is
 written there, at the @toc otherwise.
 -}
-tocLineErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+tocLineErrors :: FlowEnv -> [(UnitId, Unit)] -> [Diagnostic]
 tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),

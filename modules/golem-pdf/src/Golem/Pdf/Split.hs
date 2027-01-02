@@ -176,6 +176,7 @@ keptMark keep@(Kept part forms images) shown mark = case mark of
   Turned turn rect ms -> within (Turned turn rect) ms
   ActualText t ms -> around (ActualText t) ms
   ConcealableGlyphs rect uses ms -> around (ConcealableGlyphs rect uses) ms
+  PendingText clusters ms -> around (PendingText clusters) ms
   ColourGlyphBox rect uses ms -> around (ColourGlyphBox rect uses) ms
   OutlineCluster d r t ms -> around (OutlineCluster d r t) ms
   PdfKitFormula d r t ms -> around (PdfKitFormula d r t) ms

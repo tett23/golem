@@ -45,6 +45,7 @@ places = concatMap $ \case
   P.Saved marks -> places marks
   P.ActualText _ marks -> places marks
   P.ConcealableGlyphs _ _ marks -> places marks
+  P.PendingText _ marks -> places marks
   P.PdfKitFormula _ _ _ marks -> places marks
   _ -> []
   where

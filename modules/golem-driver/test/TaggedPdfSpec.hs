@@ -388,7 +388,7 @@ ADR 0495): 'orphanLeaves' finds the leaves the tree lost and
 'orphanErrors' places them, with the spans of the units and the start of
 manifest.toml as the fallback.
 -}
-orphansOf :: (StructElem -> StructElem) -> StructElem -> [LeafId] -> Map.Map Int SrcSpan -> [Diagnostic]
+orphansOf :: (StructElem -> StructElem) -> StructElem -> [LeafId] -> Map.Map [Int] SrcSpan -> [Diagnostic]
 orphansOf broken tree drawn units = orphanErrors (mkSpan (FileId 0) 0 0) units (orphanLeaves (broken tree) drawn)
 
 -- | The tree without its last element under the Document.
@@ -437,9 +437,9 @@ orphanTests =
         hasPdf d @?= True
       -- S2 and S3: the tree of the two paragraphs without the second; the check takes no profile nor declaration (S4)
       let spanOf t = mkSpan (FileId 1) (offsetOf t source) (offsetOf t source + BS.length (TE.encodeUtf8 t))
-          units = Map.fromList [(0, spanOf "一つめ。"), (1, spanOf "二つめの段落。")]
-          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0])]), KidElem (structElem SP [KidLeaf (LeafId [1, 0, 0])])]
-          drawn = [LeafId [0, 0, 0], LeafId [1, 0, 0]]
+          units = Map.fromList [([0, 0], spanOf "一つめ。"), ([0, 1], spanOf "二つめの段落。")]
+          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0, 0])]), KidElem (structElem SP [KidLeaf (LeafId [0, 1, 0, 0])])]
+          drawn = [LeafId [0, 0, 0, 0], LeafId [0, 1, 0, 0]]
       orphansOf id tree drawn units @?= []
       [(diagCode d, diagSeverity d, diagSpan d, diagMessage d) | d <- orphansOf withoutLast tree drawn units]
         @?= [(DiagnosticCode "G07107", Error, spanOf "二つめの段落。", orphanMessage 1)],
@@ -448,18 +448,18 @@ orphanTests =
           start = offsetOf "[note:" source
           end = offsetOf "の後" source
           note = LeafId [-8, 1, start, end, 0, 0]
-          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0]), KidElem (structElem SNote [KidLeaf note])])]
-      [(diagCode d, diagSpan d) | d <- orphansOf withoutNotes tree [LeafId [0, 0, 0], note] Map.empty] @?= [(DiagnosticCode "G07107", mkSpan (FileId 1) start end)],
+          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0, 0]), KidElem (structElem SNote [KidLeaf note])])]
+      [(diagCode d, diagSpan d) | d <- orphansOf withoutNotes tree [LeafId [0, 0, 0, 0], note] Map.empty] @?= [(DiagnosticCode "G07107", mkSpan (FileId 1) start end)],
     testCase "G07107 S2 S3: the count is of the different leaves; a leaf of no place found is at the start of manifest.toml" $ do
       let manifestSpan = mkSpan (FileId 0) 0 0
           unitSpan = mkSpan (FileId 3) 10 20
           noteSpan = mkSpan (FileId 4) 5 9
           at = map (\d -> (diagCode d, diagSpan d, diagMessage d))
-      at (orphanErrors manifestSpan (Map.fromList [(2, unitSpan)]) []) @?= []
-      at (orphanErrors manifestSpan (Map.fromList [(2, unitSpan)]) [LeafId [2, 0, 1], LeafId [7, 0, 0]]) @?= [(DiagnosticCode "G07107", unitSpan, orphanMessage 2)]
+      at (orphanErrors manifestSpan (Map.fromList [([0, 2], unitSpan)]) []) @?= []
+      at (orphanErrors manifestSpan (Map.fromList [([0, 2], unitSpan)]) [LeafId [0, 2, 0, 1], LeafId [0, 7, 0, 0]]) @?= [(DiagnosticCode "G07107", unitSpan, orphanMessage 2)]
       at (orphanErrors manifestSpan Map.empty [LeafId [-8, 4, 5, 9, 0, 1]]) @?= [(DiagnosticCode "G07107", noteSpan, orphanMessage 1)]
       at (orphanErrors manifestSpan Map.empty [LeafId [-9, 4, 5, 9, 1, 0]]) @?= [(DiagnosticCode "G07107", noteSpan, orphanMessage 1)]
-      at (orphanErrors manifestSpan Map.empty [LeafId [7, 0, 0]]) @?= [(DiagnosticCode "G07107", manifestSpan, orphanMessage 1)]
+      at (orphanErrors manifestSpan Map.empty [LeafId [0, 7, 0, 0]]) @?= [(DiagnosticCode "G07107", manifestSpan, orphanMessage 1)]
       at (orphanErrors manifestSpan Map.empty [LeafId []]) @?= [(DiagnosticCode "G07107", manifestSpan, orphanMessage 1)],
     testCase "G07107 S5: no fixture book draws content missing from its tree" $ do
       books <- fixtureBooks

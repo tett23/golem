@@ -61,6 +61,7 @@ import Golem.Typeset.Flow.FrameMarkup (fillMarkup)
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId, unitAfter, unitsBetween)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -448,7 +449,7 @@ size of the grid is G07138 at its block, beside a wrapped figure at its
 paragraph once the exclusion of the figure is taken on its side too
 (root ADR 0456).
 -}
-aroundCuts :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> (Map Int (Map Int (Sp, Sp)), [Diagnostic])
+aroundCuts :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> (Map UnitId (Map Int (Sp, Sp)), [Diagnostic])
 aroundCuts inp geom built pages =
   let framesOf = aroundFramesByPage inp geom built pages
       tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
@@ -777,7 +778,7 @@ by its index, its composition, the line of the exclusion it starts at, its
 distance from the top of the exclusion (in free placement, the gaps
 between them counted) and the gap before it.
 -}
-besideRows :: FlowEnv -> ComposedUnits -> Int -> [(Int, Composed, Int, Sp, Sp)]
+besideRows :: FlowEnv -> ComposedUnits -> UnitId -> [(UnitId, Composed, Int, Sp, Sp)]
 besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
   where
     besides = cuBesides cu
@@ -785,7 +786,7 @@ besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
     pagePitch = pgLinePitch (feGeom fe)
     unitPitch j = fromMaybe pagePitch (unitParaStyle (unitAt Map.! j) >>= resolvedParagraphPitch (uStyle (unitAt Map.! j)))
     paras = [(j, c, off) | j <- besideParagraphs unitAt besides i, let (c, off) = besides Map.! j]
-    gapBetween prior j = sum [gap | k <- [prior + 1 .. j - 1], Just Unit {uKind = UGap gap} <- [Map.lookup k unitAt]]
+    gapBetween prior j = sum [gap | Unit {uKind = UGap gap} <- unitsBetween unitAt prior j]
     step (prior, distance) (j, c, off) =
       let gap = gapBetween prior j
           start = distance + gap
@@ -809,12 +810,13 @@ besideTake fe ex u offset distance k = lineTake ex start size
       | otherwise = fromIntegral (offset + k) * pgLinePitch geom
 
 -- | Paragraphs in one figure's side job; physical paragraph gaps may lie between them.
-besideParagraphs :: Map Int Unit -> Map Int (Composed, Int) -> Int -> [Int]
-besideParagraphs units beside = go . (+ 1)
+besideParagraphs :: Map UnitId Unit -> Map UnitId (Composed, Int) -> UnitId -> [UnitId]
+besideParagraphs units beside = after
   where
+    after = maybe [] go . unitAfter units
     go j
-      | Map.member j beside = j : go (j + 1)
-      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (j + 1)
+      | Map.member j beside = j : after j
+      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = after j
       | otherwise = []
 
 {- | Controls with no shaped content preserve an active exclusion. Hard
