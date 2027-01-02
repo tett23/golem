@@ -136,7 +136,9 @@ pageContents inp layout =
       SFigure i -> figureFile i
       SWrapped i -> figureFile i
       SPageFigure i -> figureFile i
-    lineFile l = snd <$> Map.lookupLE l (plLineFiles layout)
+    lineFile l = snd <$> Map.lookupLE l lineFiles
+    -- a paragraph beside a wrapped figure may be of the document after that of the figure
+    lineFiles = Map.union (plBesideFiles layout) (plLineFiles layout)
     figureFile i = Map.lookup i (plFigures layout) >>= \f -> Map.lookup (pfUnit f) unitFiles
     unitFiles = Map.fromList [(i, spanFile (uSpan u)) | (i, u) <- plUnits layout]
     pathsIn = concatMap $ \b -> case blockBody b of

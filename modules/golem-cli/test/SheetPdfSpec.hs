@@ -92,6 +92,26 @@ sheetPdfTests =
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             at ["firstPage"] r @?= Just (J.object ["physical" J..= (2 :: Int), "shown" J..= ("2" :: Text)])
             pagesOf (outDir root </> "layout-map.json") >>= samePages "b.gm" (drop 1 whole),
+      testGroup
+        "root ADR 0830 I1, I9: a sheet whose paragraphs are beside the wrapped figure of the sheet before has its pages"
+        [ testCase (what <> ", " <> T.unpack alignment) $
+            withBook sheets $ \root -> do
+              copyFile "../golem-driver/test/fixtures/figure-plates/images/gray.png" (root </> "figure.png")
+              style <- TE.decodeUtf8 <$> BS.readFile (root </> "style.toml")
+              BS.writeFile (root </> "style.toml") (TE.encodeUtf8 (T.replace "[page.grid]\n" ("[page.grid]\nalignment = \"" <> alignment <> "\"\n") style))
+              whole <- buildWhole root
+              values <- valuesOf root
+              let numbered = zip [1 :: Int ..] whole
+                  drawnOn sheet = [n | (n, (_, runs)) <- numbered, any (ofSheet sheet) runs]
+              [(sheet, recorded sheet values) | (sheet, _) <- sheets] @?= [(sheet, (minimum ns, maximum ns - minimum ns + 1)) | (sheet, _) <- sheets, let ns = drawnOn sheet]
+              [at ["startsPage"] s | Just (J.Array ss) <- [at ["sheets"] values], s <- toList ss] @?= map (Just . J.Bool) starts
+              inServer root $ \client -> forM_ (map fst sheets) $ \sheet -> do
+                r <- ask client root sheet (Just (valuesPath root)) >>= built
+                assertEqual sheet (Just "current", Just "current") (textAt ["pageNumbers"] r, textAt ["position"] r)
+                pagesOf (outDir root </> "layout-map.json") >>= samePages sheet [p | (n, p) <- numbered, n `elem` drawnOn sheet]
+        | alignment <- ["grid", "free"],
+          (what, starts, sheets) <- besideSheets
+        ],
       testCase "root ADR 0830 I2: without the values of the whole book the page numbers are none, and the sheet is drawn" $
         withBook severalSheets $ \root -> inServer root $ \client -> do
           r <- ask client root "b.gm" Nothing >>= built
@@ -257,6 +277,20 @@ sheetPdfTests =
 -- | A paragraph of a number of lines of the type area, 16 characters each.
 linesOf :: Int -> Text
 linesOf n = T.replicate (4 * n) "本文文字" <> "\n"
+
+{- | Books whose first sheet ends with a wrapped figure, with the sheets of
+each that start a page: what follows the figure is of the sheets after it.
+-}
+besideSheets :: [(String, [Bool], [(FilePath, Text)])]
+besideSheets =
+  [ ("one paragraph that goes on past the figure", [True, False], [figure, ("b.gm", linesOf 14)]),
+    ("two paragraphs", [True, False], [figure, ("b.gm", "本文\n\n文字\n\n" <> linesOf 14)]),
+    ("every paragraph, and the next sheet beside the figure too", [True, False, False], [figure, ("b.gm", "本文\n"), ("c.gm", linesOf 14)]),
+    ("every paragraph, and the next sheet after a heading", [True, False, False], [figure, ("b.gm", "本文\n\n文字\n"), ("c.gm", "# 本文\n\n" <> linesOf 14)]),
+    ("every paragraph, and the next sheet on a page of its own", [True, False, True], [figure, ("b.gm", "本文\n"), ("c.gm", "@page-break recto\n\n" <> linesOf 14)])
+  ]
+  where
+    figure = ("a.gm", linesOf 3 <> "\n@nonumber\n@figure figure.png alt=\"本\" wrap=end width=4zw\n")
 
 {- | A table of contents, a sheet that ends in the middle of a page, one that
 starts there and ends on the page after, one that starts there too, and one
