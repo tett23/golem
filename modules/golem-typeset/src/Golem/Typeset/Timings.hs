@@ -41,7 +41,7 @@ module Golem.Typeset.Timings
 where
 
 import Control.DeepSeq (rnf)
-import Control.Exception (evaluate, mask, onException)
+import Control.Exception (SomeException, evaluate, mask, throwIO, try)
 import Control.Monad (join, unless, when)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
@@ -95,6 +95,13 @@ data TimingsPhase
   | PhaseMeasureWalk
   | -- | the counting of the values of the stage before it (root ADR 0831)
     PhaseMeasureCount
+  | -- | golem preflight, its one check, and a page of it (root ADR 0899)
+    PhasePreflight
+  | PhasePreflightFonts
+  | PhasePreflightChecks
+  | PhasePreflightAreas
+  | PhasePreflightCheck !Text
+  | PhasePreflightPage !Int !Int
   deriving stock (Eq, Ord, Show)
 
 data TimingsTarget
@@ -109,6 +116,7 @@ data TimingsTarget
 data TimingsResult
   = ResultOk
   | ResultError
+  | ResultInterrupted
   deriving stock (Eq, Show)
 
 {- | What a session measures: the phases of root ADR 0683, which evaluate
@@ -130,7 +138,8 @@ of a process whose RTS keeps its statistics (root ADR 0831).
 -}
 data GcTime = GcTime
   { gtElapsedNs :: !(Maybe Word64),
-    gtCpuNs :: !(Maybe Word64)
+    gtCpuNs :: !(Maybe Word64),
+    gtAllocated :: !(Maybe Word64)
   }
   deriving stock (Eq, Show)
 
@@ -148,6 +157,7 @@ data TimingsSpan = TimingsSpan
     tsGc :: !GcTime,
     -- | the values the stage was given and made (root ADR 0831)
     tsIr :: ![IrCount],
+    tsFinished :: !Bool,
     tsChildren :: ![TimingsSpan]
   }
   deriving stock (Eq, Show)
@@ -157,7 +167,10 @@ data RtsStatsSnapshot = RtsStatsSnapshot
     rssGcs :: !Word32,
     rssMajorGcs :: !Word32,
     rssGcCpuNs :: !Int64,
-    rssGcElapsedNs :: !Int64
+    rssGcElapsedNs :: !Int64,
+    rssCopiedBytes :: !Word64,
+    rssMaxLiveBytes :: !Word64,
+    rssMaxMemInUseBytes :: !Word64
   }
   deriving stock (Eq, Show)
 
@@ -165,7 +178,10 @@ data RtsDelta = RtsDelta
   { rdAllocatedBytes :: !Word64,
     rdGcs :: !Word32,
     rdMajorGcs :: !Word32,
-    rdGcCpuNs :: !Word64
+    rdGcCpuNs :: !Word64,
+    rdCopiedBytes :: !Word64,
+    rdMaxLiveBytes :: !Word64,
+    rdMaxMemInUseBytes :: !Word64
   }
   deriving stock (Eq, Show)
 
@@ -252,7 +268,10 @@ realTimingsClock runnable =
                   rssGcs = gcs st,
                   rssMajorGcs = major_gcs st,
                   rssGcCpuNs = gc_cpu_ns st,
-                  rssGcElapsedNs = gc_elapsed_ns st
+                  rssGcElapsedNs = gc_elapsed_ns st,
+                  rssCopiedBytes = copied_bytes st,
+                  rssMaxLiveBytes = max_live_bytes st,
+                  rssMaxMemInUseBytes = max_mem_in_use_bytes st
                 }
 
 observerOfSession :: TimingsSession -> TimingsObserver
@@ -353,10 +372,15 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
   let frame = ActiveFrame fid phase (sortTimingsTargets rawTargets) t0 cpu0 runnable0 gc0 childrenRef
   atomicModifyIORef' (tsStack session) (\fs -> (frame : fs, ()))
   res <-
-    restore act `onException` do
-      -- Mark aborted so an interrupted build never publishes a partial report.
-      recordFailure session "計測が中断されました"
-      atomicModifyIORef' (tsStack session) (\fs -> (filter ((/= fid) . afId) fs, ()))
+    try (restore act) >>= \case
+      Right a -> pure (Right a)
+      Left (e :: SomeException) -> do
+        -- Mark aborted so an interrupted build never publishes a partial report; the spans of a preflight so far are told (root ADR 0899).
+        bottom <- listToMaybe . reverse <$> readIORef (tsStack session)
+        unless (maybe False ((== PhasePreflight) . afPhase) bottom) $ do
+          recordFailure session "計測が中断されました"
+          atomicModifyIORef' (tsStack session) (\fs -> (filter ((/= fid) . afId) fs, ()))
+        pure (Left e)
   t1 <- tcNowNs (tsClock session)
   cpu1 <- readCpu
   runnable1 <- readRunnable
@@ -402,11 +426,12 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
                       tsCpu = (\c -> CpuTime {ctNs = c, ctSelfNs = c - childCpuSum}) <$> cpu,
                       tsRunnableNs = join (since <$> afStartRunnableNs me <*> runnable1),
                       -- each on its own: the RTS may take back the one and not the other
-                      tsGc = GcTime {gtElapsedNs = gcSince gtElapsedNs, gtCpuNs = gcSince gtCpuNs},
+                      tsGc = GcTime {gtElapsedNs = gcSince gtElapsedNs, gtCpuNs = gcSince gtCpuNs, gtAllocated = gcSince gtAllocated},
                       tsIr = [],
+                      tsFinished = either (const False) (const True) res,
                       tsChildren = children
                     }
-  pure res
+  either throwIO pure res
   where
     readCpu = case tsDetail session of
       PhasesOnly -> pure Nothing
@@ -415,8 +440,8 @@ withTimingsSpan session phase rawTargets act = mask $ \restore -> do
       PhasesOnly -> pure Nothing
       WithStages -> tcRunnableNs (tsClock session)
     readGc = case tsDetail session of
-      PhasesOnly -> pure (GcTime Nothing Nothing)
-      WithStages -> (\rts -> GcTime (told . rssGcElapsedNs <$> rts) (told . rssGcCpuNs <$> rts)) <$> tcRts (tsClock session)
+      PhasesOnly -> pure (GcTime Nothing Nothing Nothing)
+      WithStages -> (\rts -> GcTime (told . rssGcElapsedNs <$> rts) (told . rssGcCpuNs <$> rts) (rssAllocatedBytes <$> rts)) <$> tcRts (tsClock session)
     told = fromIntegral . max 0
     -- the system and the RTS may take back a little of what they told: such a span has no value
     since before after = if after >= before then Just (after - before) else Nothing
@@ -458,7 +483,10 @@ computeRtsDelta (Just a) (Just b)
           { rdAllocatedBytes = rssAllocatedBytes b - rssAllocatedBytes a,
             rdGcs = rssGcs b - rssGcs a,
             rdMajorGcs = rssMajorGcs b - rssMajorGcs a,
-            rdGcCpuNs = fromIntegral (rssGcCpuNs b - rssGcCpuNs a)
+            rdGcCpuNs = fromIntegral (rssGcCpuNs b - rssGcCpuNs a),
+            rdCopiedBytes = rssCopiedBytes b - rssCopiedBytes a,
+            rdMaxLiveBytes = rssMaxLiveBytes b,
+            rdMaxMemInUseBytes = rssMaxMemInUseBytes b
           }
 computeRtsDelta _ _ = Nothing
 
@@ -506,16 +534,22 @@ renderPhaseName = \case
   PhasePdfSourceMap -> "pdf.sourceMap"
   PhaseMeasureWalk -> "measure.walk"
   PhaseMeasureCount -> "measure.count"
+  PhasePreflight -> "preflight"
+  PhasePreflightFonts -> "preflight.fonts"
+  PhasePreflightChecks -> "preflight.checks"
+  PhasePreflightAreas -> "preflight.areas"
+  PhasePreflightCheck _ -> "preflight.check"
+  PhasePreflightPage {} -> "preflight.page"
 
 -- | The report as JSON: v3 when it is of a session 'WithStages' (root ADR 0801, root ADR 0831), else v1 (root ADR 0683).
 encodeTimingsReport :: TimingsReport -> BL.ByteString
 encodeTimingsReport r =
   B.toLazyByteString $
     jsonObj
-      ( [ ("schema", jsonStr (maybe "golem.build.timings.v1" (const "golem.build.timings.v3") (trCapabilities r))),
+      ( [ ("schema", jsonStr (maybe (if tsPhase (trRoot r) == PhasePreflight then "golem.preflight.timings.v1" else "golem.build.timings.v1") (const (if tsPhase (trRoot r) == PhasePreflight then "golem.preflight.timings.v1" else "golem.build.timings.v4")) (trCapabilities r))),
           ("golemVersion", jsonStr (trGolemVersion r)),
           ("profile", jsonStr (trProfile r)),
-          ("result", jsonStr (case trResult r of ResultOk -> "ok"; ResultError -> "error"))
+          ("result", jsonStr (case trResult r of ResultOk -> "ok"; ResultError -> "error"; ResultInterrupted -> "interrupted"))
         ]
           <> [("capabilities", B.intDec n) | Just n <- [trCapabilities r]]
           <> [ ("root", encodeSpan (trRoot r)),
@@ -531,6 +565,8 @@ encodeTimingsReport r =
           ("elapsedNs", B.word64Dec (tsElapsedNs sp)),
           ("selfNs", B.word64Dec (tsSelfNs sp))
         ]
+          <> (case tsPhase sp of PhasePreflightCheck name -> [("check", jsonStr name)]; PhasePreflightPage page areas -> [("page", B.intDec page), ("areas", B.intDec areas)]; _ -> [])
+          <> [("finished", B.string7 (if tsFinished sp then "true" else "false")) | tsPhase (trRoot r) == PhasePreflight]
           <> maybe [] (encodeUse sp) (tsCpu sp)
           <> [("children", jsonArr (map encodeSpan (tsChildren sp)))]
     -- the keys of a detailed report
@@ -540,6 +576,7 @@ encodeTimingsReport r =
         ("runnableNs", orNull B.word64Dec (tsRunnableNs sp)),
         ("gcElapsedNs", orNull B.word64Dec (gtElapsedNs (tsGc sp))),
         ("gcCpuNs", orNull B.word64Dec (gtCpuNs (tsGc sp))),
+        ("allocatedBytes", orNull B.word64Dec (gtAllocated (tsGc sp))),
         ("parallelism", perElapsed (Just (ctNs c))),
         ("runnableParallelism", perElapsed (tsRunnableNs sp)),
         ("ir", jsonArr (map encodeCount (tsIr sp)))
@@ -562,7 +599,8 @@ encodeTimingsReport r =
     orNull = maybe (B.string7 "null")
     encodeRts d =
       jsonObj
-        [ ("allocatedBytes", B.word64Dec (rdAllocatedBytes d)),
+        [ ("copiedBytes", B.word64Dec (rdCopiedBytes d)), ("maxLiveBytes", B.word64Dec (rdMaxLiveBytes d)), ("maxMemInUseBytes", B.word64Dec (rdMaxMemInUseBytes d)),
+          ("allocatedBytes", B.word64Dec (rdAllocatedBytes d)),
           ("gcs", B.word32Dec (rdGcs d)),
           ("majorGcs", B.word32Dec (rdMajorGcs d)),
           ("gcCpuNs", B.word64Dec (rdGcCpuNs d))

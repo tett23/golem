@@ -91,6 +91,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
+import Control.DeepSeq (rnf)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, zipWithM, (<=<))
@@ -171,7 +172,7 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Replace (pageTrimSizes)
-import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, colouredEdges, missingGlyphs, missingInPictures, pageChecks, pagesFact)
+import Golem.Preflight (CheckRun (..), PageWork (..), checkRuns, MissingGlyph (..), characterText, checkBleed, colouredEdges, missingGlyphs, missingInPictures, pageChecks, pagesFact)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
@@ -1796,11 +1797,12 @@ data PreflightOptions = PreflightOptions
     -- | --force-print: as optForcePrint (root ADR 0798)
     poForcePrint :: !(Set.Set ForceCode),
     -- | --publication: as optEdition (root ADR 0848)
-    poEdition :: !(Maybe Edition)
+    poEdition :: !(Maybe Edition),
+    poTimings :: !(Maybe TimingsObserver)
   }
 
 defaultPreflightOptions :: FilePath -> PreflightOptions
-defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing id Set.empty Nothing
+defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing id Set.empty Nothing Nothing
 
 data PreflightResult = PreflightResult
   { prDiagnostics :: ![Diagnostic],
@@ -1820,7 +1822,7 @@ here), then the PDF as golem build --target pdf --profile prod makes it,
 kept in memory, then the checks of the rules on its view.
 -}
 preflight :: PreflightOptions -> IO PreflightResult
-preflight po = do
+preflight po = observeSpan (poTimings po) PhasePreflight [] $ do
   let path = fromMaybe (poRoot po </> "preflight.toml") (poRules po)
       rulesFid = FileId 0
   exists <- doesFileExist path
@@ -1845,17 +1847,20 @@ preflight po = do
       let redlinesOn = ruRedlines rules /= LevelOff
       redlinesBefore <- if redlinesOn then readRedlines (poRoot po) else pure []
       manuscripts <- readTargets (poRoot po) (ticketTargets redlinesBefore)
-      let opts = (defaultOptions (poRoot po)) {optFiles = poFiles po (diskFiles (poRoot po)), optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po, optForcePrint = poForcePrint po, optEdition = poEdition po}
+      let opts = (defaultOptions (poRoot po)) {optFiles = poFiles po (diskFiles (poRoot po)), optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po, optForcePrint = poForcePrint po, optEdition = poEdition po, optTimings = poTimings po}
       (r, pdf, pageBleedInput, _) <- buildCore Nothing True opts
       -- the files of the fonts embedded, for G09112 (root ADR 0676)
-      embeddedFonts <- case pdf of
+      embeddedFonts <- observeSpan (poTimings po) PhasePreflightFonts [] $ case pdf of
         Just (_, view, _) | ruFontTables rules /= LevelOff -> traverse (readFontFile (poRoot po)) (nub (map fvPath (vwFonts view)))
         _ -> pure []
       (sources, bleed) <- case (pdf, pageBleedInput) of
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
         _ -> pure (brSources r, pageBleedInput)
+      checked <- case pdf of
+        Just (_, view, _) -> observeChecks (poTimings po) (checkRuns rules view <> [CheckRun "font-tables" False [] (fontTables rules (vwStyleSpan view) embeddedFonts)])
+        Nothing -> pure []
       let (diagnostics, skipped) = case pdf of
-            Just (_, view, _) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view <> fontTables rules (vwStyleSpan view) embeddedFonts, [])
+            Just _ -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> checked, [])
             Nothing ->
               ( brDiagnostics r <> maybe [] (uncurry (checkBleed rules)) bleed,
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
@@ -1867,6 +1872,21 @@ preflight po = do
           reported = filter ((/= DiagnosticCode adjustmentCode) . diagCode) diagnostics <> redlineDs
           tagged = maybe reported (\name -> map (forNamedPdf name) reported) (poTarget po)
       pure (PreflightResult (sortDiagnostics (map plainRanges tagged)) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+
+-- | What the checks find, in spans when they are measured (root ADR 0899).
+observeChecks :: Maybe TimingsObserver -> [CheckRun] -> IO [Diagnostic]
+observeChecks Nothing runs = pure (concatMap ckFound runs)
+observeChecks observer runs = observeSpan observer PhasePreflightChecks [] $ do
+  when (measuresStages observer) $
+    forM_ runs $ \run -> observeSpan observer (PhasePreflightCheck (ckName run)) [] $ do
+      when (ckByPage run) $ observeSpan observer PhasePreflightAreas [] (void (Exception.evaluate (length (ckPages run))))
+      forM_ (ckPages run) $ \work -> do
+        areas <- Exception.evaluate (pwAreas work)
+        observeSpan observer (PhasePreflightPage (pwPage work) areas) [] (Exception.evaluate (pwDone work))
+      Exception.evaluate (rnf (ckFound run))
+  let found = concatMap ckFound runs
+  Exception.evaluate (rnf found)
+  pure found
 
 {- | Whether a redline is one of the book: with a manifest of its own, an
 edition has those of the sheets of that manifest and of the files they read,

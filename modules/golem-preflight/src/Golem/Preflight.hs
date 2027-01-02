@@ -5,6 +5,9 @@ reports a cause once, at its first place, with every page in the fact
 -}
 module Golem.Preflight
   ( check,
+    CheckRun (..),
+    PageWork (..),
+    checkRuns,
     checkBleed,
     printImageNotice,
     pageChecks,
@@ -51,38 +54,60 @@ import Golem.Syntax
 import Golem.Syntax.Text (tshow)
 
 check :: Rules -> View -> [Diagnostic]
-check r v =
-  concat
-    [ glyphMissing r v,
-      fontFormats r v,
-      typeSize r v,
-      imageResolution r v,
-      imageResolutionMax r v,
-      imageColorSpace r v,
-      imageIcc r v,
-      bleedSize r v,
-      trimHazard r v,
-      liveArea r v,
-      overfullLines r v,
-      pdfX r v,
-      inkCoverage r v,
-      pageCount r v,
-      blankPages r v,
-      strokeWeight r v,
-      fontEmbedding r v,
-      spotColors r v,
-      cmyPlates r v,
-      pageImageColorSpace r v,
-      pageRgbPaint r v,
-      transparency r v,
-      fontSubset r v,
-      fontMetrics r v,
-      unusedPlates r v,
-      finishingPlates r v,
-      finishingLimits r v,
-      dieClearance r v,
-      dieBleed r v
-    ]
+check r = concatMap ckFound . checkRuns r
+
+-- | One check, by its name in preflight.toml, with the pages whose shapes it compares.
+data CheckRun = CheckRun
+  { ckName :: !Text,
+    -- | whether it goes page by page through the paints, which the checks share
+    ckByPage :: !Bool,
+    ckPages :: [PageWork],
+    ckFound :: [Diagnostic]
+  }
+
+-- | What a check does on one page: evaluating 'pwDone' does the part of 'ckFound' that is of the page.
+data PageWork = PageWork
+  { pwPage :: !Int,
+    pwAreas :: Int,
+    pwDone :: ()
+  }
+
+-- | The checks in the order of their diagnostics.
+checkRuns :: Rules -> View -> [CheckRun]
+checkRuns r v =
+  [ CheckRun "glyph-missing" False [] (glyphMissing r v),
+    CheckRun "font-formats" False [] (fontFormats r v),
+    CheckRun "type-size" False [] (typeSize r v),
+    CheckRun "image-resolution" False [] (imageResolution r v),
+    CheckRun "image-resolution-max" False [] (imageResolutionMax r v),
+    CheckRun "image-color-space" False [] (imageColorSpace r v),
+    CheckRun "image-icc" False [] (imageIcc r v),
+    CheckRun "bleed-size" False [] (bleedSize r v),
+    CheckRun "bleed-trim-hazard" False [] (trimHazard r v),
+    CheckRun "live-area" False [] (liveArea r v),
+    CheckRun "overfull-lines" False [] (overfullLines r v),
+    CheckRun "pdf-x" False [] (pdfX r v),
+    CheckRun "ink-coverage" False [] (inkCoverage r v),
+    CheckRun "page-count" False [] (pageCount r v),
+    CheckRun "blank-pages" False [] (blankPages r v),
+    CheckRun "stroke-weight" False [] (strokeWeight r v),
+    CheckRun "font-embedding" False [] (fontEmbedding r v),
+    CheckRun "spot-colors" False [] (spotColors r v),
+    CheckRun "cmy-plates" False [] (cmyPlates r v),
+    CheckRun "page-image-color-space" False [] (pageImageColorSpace r v),
+    CheckRun "page-rgb-paint" False [] (pageRgbPaint r v),
+    CheckRun "transparency" False [] (transparency r v),
+    CheckRun "font-subset" False [] (fontSubset r v),
+    CheckRun "font-metrics" False [] (fontMetrics r v),
+    CheckRun "unused-plates" False [] (unusedPlates r v),
+    CheckRun "finishing-plates" (ruFinishingPlates r /= LevelOff) (if ruFinishingPlates r == LevelOff then [] else map snd covered) (finishingPlates r v (concatMap fst covered)),
+    CheckRun "finishing-limits" (ruFinishingLimits r /= LevelOff) (if ruFinishingLimits r == LevelOff then [] else map snd clearances) (finishingLimits r v (concatMap fst clearances)),
+    CheckRun "die-clearance" False [] (dieClearance r v),
+    CheckRun "die-bleed" False [] (dieBleed r v)
+  ]
+  where
+    covered = coveredPages v
+    clearances = clearancePages r v
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
 pageChecks :: Rules -> [Text]
@@ -830,14 +855,14 @@ isPrint v a = case parColorants a of
 transparently, or with print over it later on its page; one per plate and
 kind, with their pages (root ADR 0838).
 -}
-finishingPlates :: Rules -> View -> [Diagnostic]
-finishingPlates r v
+finishingPlates :: Rules -> View -> [(Text, Int)] -> [Diagnostic]
+finishingPlates r v covered
   -- off reads no content stream (the view is lazy)
   | ruFinishingPlates r == LevelOff = []
   | otherwise =
       report "G09118" "加工版が下の印刷を抜きます" "スウォッチの overprint-fill と overprint-stroke を true にします" (painted' (not . parOverprint))
         <> report "G09119" "加工版を透明に塗っています" "不透明度を 1 に、描画モードを Normal にし、soft mask を外します" (painted' parTransparent)
-        <> report "G09120" "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" (coveredFinishing v)
+        <> report "G09120" "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" covered
   where
     areas = finishingAreas v
     painted' wrong = [(plate, parPage a) | (a, plates) <- areas, not (null plates), wrong a, plate <- plates]
@@ -874,24 +899,34 @@ splitFaults solid v =
 
 -- | The plates of finishing with print over them later on the page, with the page.
 coveredFinishing :: View -> [(Text, Int)]
-coveredFinishing v =
-  [ (plate, page)
-  | (page, onPage) <- byPage,
-    (plate, _) <- paintedFinishing v,
-    or [overlap (parRegion a) (parRegion b) | (a, plates) : later <- tails onPage, plate `elem` plates, (b, _) <- later, isPrint v b]
+coveredFinishing = concatMap fst . coveredPages
+
+-- | 'coveredFinishing' page by page, each with what it takes.
+coveredPages :: View -> [([(Text, Int)], PageWork)]
+coveredPages v =
+  [ (found, pageWork page (map fst onPage) (foldr (\(a, plates) rest -> (null plates || (parOverprint a `seq` parTransparent a)) `seq` rest) (length found `seq` ()) onPage))
+  | (page, onPage) <- areasByPage v,
+    let found = [(plate, page) | (plate, _) <- paintedFinishing v, or [overlap (parRegion a) (parRegion b) | (a, plates) : later <- tails onPage, plate `elem` plates, (b, _) <- later, isPrint v b]]
   ]
-  where
-    byPage = Map.toAscList (Map.fromListWith (flip (<>)) [(parPage a, [area]) | area@(a, _) <- finishingAreas v])
+
+areasByPage :: View -> [(Int, [(PaintArea, [Text])])]
+areasByPage v = Map.toAscList (Map.map reverse (Map.fromListWith (<>) [(parPage a, [area]) | area@(a, _) <- finishingAreas v]))
+
+pageWork :: Int -> [PaintArea] -> () -> PageWork
+pageWork page areas = PageWork page (length areas)
+
+data Clearance = EdgeClearance | FoldClearance
+  deriving stock (Eq)
 
 {- | G09121: a line of a plate of finishing thinner than the min-line of its
 role, or a paint of it nearer than its clearances to an edge of the
 trimmed page or to a fold; and G09122, a notice for each role painted
 without a value of the printer (root ADR 0838).
 -}
-finishingLimits :: Rules -> View -> [Diagnostic]
-finishingLimits r v
+finishingLimits :: Rules -> View -> [(Clearance, Text, Int, Sp)] -> [Diagnostic]
+finishingLimits r v clearances
   | ruFinishingLimits r == LevelOff = []
-  | otherwise = thinRules <> thinDrawings <> near "加工版が仕上がりの線に近すぎます" flEdgeClearance fromEdges <> near "加工版が折りの位置に近すぎます" flFoldClearance fromFolds <> unwritten
+  | otherwise = thinRules <> thinDrawings <> near "加工版が仕上がりの線に近すぎます" flEdgeClearance EdgeClearance <> near "加工版が折りの位置に近すぎます" flFoldClearance FoldClearance <> unwritten
   where
     painted' = paintedFinishing v
     frames = Map.fromList (zip [1 ..] (vwFrames v))
@@ -913,14 +948,47 @@ finishingLimits r v
           ((sp, path), ps, ws@(_ : _)) <- groups [((ivSpan iv, ivPath iv), n, w) | (n, iv) <- images v, SvgFigure drawing <- [ivContent iv], Just w <- [drawingLine (plate `elem`) iv drawing], w < least]
         ]
     -- the paints of a plate nearer than a clearance, the nearest with the pages of them all
-    near what clearance distances =
+    near what clearance kind =
       concat
         [ warn (vwStyleSpan v) what plate role (minimum ds) least ps
         | (plate, role, limit) <- limits,
           not (onEdges role),
           Just least <- [clearance limit],
-          (_, ps, ds@(_ : _)) <- groups [((), parPage a, Sp (floor d)) | (a, plates) <- finishingAreas v, plate `elem` plates, Just frame <- [Map.lookup (parPage a) frames], Just d <- [nearer (fromInteger (L.unSp least)) (distances frame) (parRegion a)]]
+          (_, ps, ds@(_ : _)) <- groups [((), page, d) | (kind', plate', page, d) <- clearances, kind' == kind, plate' == plate]
         ]
+    folded role = or [True | (a, plates) <- finishingAreas v, any ((== Just role) . finishingRole v) plates, Just frame <- [Map.lookup (parPage a) frames], Just (Folds xs ys) <- [pfFolds frame], not (null xs && null ys)]
+    unwritten =
+      [ (notice "G09122" (vwStyleSpan v) ("加工版の用途に印刷所の値がありません: " <> role <> "（" <> T.intercalate "、" keys <> "）。印刷所に確かめて、preflight.toml の [finishing-limits] の roles に書きます")) {diagFacts = [("role", FactText role), ("keys", FactTexts keys)]}
+      | role <- finishingRoles,
+        plate : _ <- [[plate | (plate, role') <- painted', role' == role]],
+        let written field = maybe False (isJust . field) (limitOf r v plate)
+            keys = ["min-line" | not (written flMinLine)] <> ["edge-clearance" | not (written flEdgeClearance), not (onEdges role)] <> ["fold-clearance" | not (written flFoldClearance), not (onEdges role), folded role],
+        not (null keys)
+      ]
+
+-- the lines that cut, crease and perforate are on the edges and the folds (root ADR 0843)
+onEdges :: Text -> Bool
+onEdges = (`elem` ["cut", "crease", "perforate"])
+
+-- | The paints of finishing nearer than a clearance of their plate, page by page, each with what it takes.
+clearancePages :: Rules -> View -> [([(Clearance, Text, Int, Sp)], PageWork)]
+clearancePages r v =
+  [ (found, pageWork page [a | (a, _ : _) <- onPage] (foldr (\(_, _, _, d) rest -> d `seq` rest) () found))
+  | (page, onPage) <- areasByPage v,
+    let found =
+          [ (kind, plate, page, Sp (floor d))
+          | (plate, role) <- paintedFinishing v,
+            not (onEdges role),
+            Just limit <- [limitOf r v plate],
+            (kind, Just least, distances) <- [(EdgeClearance, flEdgeClearance limit, fromEdges), (FoldClearance, flFoldClearance limit, fromFolds)],
+            (a, plates) <- onPage,
+            plate `elem` plates,
+            Just frame <- [Map.lookup page frames],
+            Just d <- [nearer (fromInteger (L.unSp least)) (distances frame) (parRegion a)]
+          ]
+  ]
+  where
+    frames = Map.fromList (zip [1 ..] (vwFrames v))
     -- the distance when it is under the least; the box that the paint can reach is tried first, as the parts of a stroke take long
     nearer least distance covered = do
       let below d = if d < least then Just d else Nothing
@@ -935,18 +1003,7 @@ finishingLimits r v
       case [d | Just (Folds xs ys) <- [pfFolds frame], Box x0 y0 x1 y1 <- covered, d <- [away (inSp x) x0 x1 | x <- xs] <> [away (inSp y) y0 y1 | y <- ys]] of
         [] -> Nothing
         ds -> Just (minimum ds)
-    -- the lines that cut, crease and perforate are on the edges and the folds (root ADR 0843)
-    onEdges = (`elem` ["cut", "crease", "perforate"])
     away line low high = maximum [0, low - line, line - high]
-    folded role = or [True | (a, plates) <- finishingAreas v, any ((== Just role) . finishingRole v) plates, Just frame <- [Map.lookup (parPage a) frames], Just (Folds xs ys) <- [pfFolds frame], not (null xs && null ys)]
-    unwritten =
-      [ (notice "G09122" (vwStyleSpan v) ("加工版の用途に印刷所の値がありません: " <> role <> "（" <> T.intercalate "、" keys <> "）。印刷所に確かめて、preflight.toml の [finishing-limits] の roles に書きます")) {diagFacts = [("role", FactText role), ("keys", FactTexts keys)]}
-      | role <- finishingRoles,
-        plate : _ <- [[plate | (plate, role') <- painted', role' == role]],
-        let written field = maybe False (isJust . field) (limitOf r v plate)
-            keys = ["min-line" | not (written flMinLine)] <> ["edge-clearance" | not (written flEdgeClearance), not (onEdges role)] <> ["fold-clearance" | not (written flFoldClearance), not (onEdges role), folded role],
-        not (null keys)
-      ]
 
 {- | G09021: a colour of the content of a page on the C, M or Y plate, one
 per colour space and components in the order they first appear, with

@@ -56,7 +56,7 @@ int main(int argc, char *argv[])
     if (strcmp(command, "lsp") == 0 || strcmp(command, "check") == 0 ||
         strcmp(command, "--version") == 0) {
         config.rts_opts = getNumberOfProcessors() == 1 ? "-N1 -A64m" : "-N2 -A64m";
-    } else if (strcmp(command, "build") == 0 && detailed_timings(argc, argv)) {
+    } else if ((strcmp(command, "build") == 0 || strcmp(command, "preflight") == 0) && detailed_timings(argc, argv)) {
         config.rts_opts = "-N -A64m -T";
     }
     return hs_main(argc, argv, &ZCMain_main_closure, config);

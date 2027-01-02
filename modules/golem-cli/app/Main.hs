@@ -3,7 +3,7 @@ module Main (main) where
 
 import Aleph (AlephAnchorCommand (..), AlephCommand (..), runAleph)
 import AozoraImport qualified
-import Control.Exception (IOException, SomeException, bracketOnError, evaluate, finally, try)
+import Control.Exception (IOException, SomeException, bracketOnError, evaluate, finally, throwIO, try)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseMaybe)
@@ -106,7 +106,7 @@ data Command
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format (Maybe FilePath)
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath) (Set ForceCode)
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath) (Set ForceCode) ([FilePath], [()])
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
@@ -318,7 +318,7 @@ commands =
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> ((,) <$> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> many (flag' () (long "timings-detail" <> help "評価と組版の段ごとの時間と CPU 時間も --timings の JSON に書く（ビルドは遅くなる）"))) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）") <*> forcePrintOpt "紙面に影響しないエラーを通し、build/pdf-forced に PDF を書く（G07107、G07120、G08134。複数指定可）") "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> checkPublicationOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt <*> forcePrintOpt "build の --force-print と同じエラーを通して検査する") "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt <*> forcePrintOpt "build の --force-print と同じエラーを通して検査する" <*> ((,) <$> many (strOption (long "timings" <> metavar "FILE" <> help "検査の処理時間を新規 JSON ファイルに書く")) <*> many (flag' () (long "timings-detail" <> help "検査ごと、ページごとの時間も --timings の JSON に書く")))) "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -588,10 +588,10 @@ run = \case
     let base = buildOptions "." CheckOnly profile marks quiet verbose
     withPublication fmt WithoutLock (optFiles base) publication (const pure) $ \inputs ->
       report fmt . atChosen inputs =<< build (ofPublication inputs base)
-  Preflight rules target marks fmt publication forced
+  Preflight rules target marks fmt publication forced timingsArgs
     | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt (FixInputs golemVersion) (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced
+    | otherwise -> withPublication fmt (FixInputs golemVersion) (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced timingsArgs
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -932,9 +932,9 @@ refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> PublicationInputs -> Maybe PdfOutputName -> CropMarks -> Format -> Set ForceCode -> IO ExitCode
-preflightRun rules inputs target marks fmt forced = do
-  checked <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = publicationFiles inputs, poForcePrint = forced, poEdition = publicationEdition inputs}
+preflightRun :: Maybe FilePath -> PublicationInputs -> Maybe PdfOutputName -> CropMarks -> Format -> Set ForceCode -> ([FilePath], [()]) -> IO ExitCode
+preflightRun rules inputs target marks fmt forced timingsArgs = validateTimings timingsArgs >>= either refuseOptions (\timings -> withTimings Prod timings $ \obs -> do
+  checked <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = publicationFiles inputs, poForcePrint = forced, poEdition = publicationEdition inputs, poTimings = obs}
   let (sources, found) = publicationSites inputs (prSources checked, prDiagnostics checked)
       r = checked {prSources = sources, prDiagnostics = found}
   let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
@@ -974,7 +974,7 @@ preflightRun rules inputs target marks fmt forced = do
             <> formatSummary
             <> "検査した PDF の SHA-256: "
             <> T.pack (concatMap (printf "%02x") (BS.unpack (sha256 pdf)))
-  pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
+  pure (if hasErrors ds then ExitFailure 1 else ExitSuccess))
 
 {- | golem inspect (golem-cli ADR 0001, ADR 0007): the CST, the AST or
 the semantic IR of one file on stdout, and the diagnostics in the human
@@ -1120,18 +1120,20 @@ withTimings :: Profile -> Maybe (FilePath, TimingsDetail) -> (Maybe TimingsObser
 withTimings _ Nothing k = k Nothing
 withTimings profile (Just (outPath, detail)) k = do
   session <- startTimingsSession detail (realTimingsClock runnableTimeNs)
-  exitCode <- k (Just (observerOfSession session))
-  let resultTag = if exitCode == ExitSuccess then ResultOk else ResultError
+  ran <- try (k (Just (observerOfSession session)))
+  let exitCode = either (\(_ :: SomeException) -> ExitFailure 1) id ran
+      resultTag = case ran of Left _ -> ResultInterrupted; Right ExitSuccess -> ResultOk; Right _ -> ResultError
       profileName = case profile of Dev -> "dev"; Prod -> "prod"
   reportResult <- finishTimingsSession session golemVersion profileName resultTag
   case reportResult of
     Left why -> do
+      either throwIO (const (pure ())) ran
       TIO.hPutStrLn stderr ("golem build: " <> why)
       pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
     Right rep -> do
       written <- try (writeNew outPath (BL.toStrict (encodeTimingsReport rep))) :: IO (Either SomeException ())
       case written of
-        Right () -> pure exitCode
+        Right () -> either throwIO pure ran
         Left err -> do
           TIO.hPutStrLn stderr ("golem build: 計測ファイルを書けません: " <> T.pack (takeWhile (/= '\n') (show err)))
           pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
