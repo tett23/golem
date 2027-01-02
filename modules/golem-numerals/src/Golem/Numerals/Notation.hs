@@ -5,6 +5,7 @@ module Golem.Numerals.Notation
   ( Notation,
     notationName,
     Rule (..),
+    Writer,
     notationRule,
     notations,
     notationNamed,
@@ -32,7 +33,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Numerals (kanji, kanjiDigits)
-import Golem.Syntax.SameKey (SameKey)
 
 {- | How a notation writes a number: the systems of CSS Counter Styles
 Level 3 that the table needs, and a function for the notations data
@@ -54,7 +54,7 @@ data Rule
   | -- | a function with an explicit inclusive lower bound
     FunctionFrom !Integer !Writer
   deriving stock (Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 -- | A row of the table: its name and its rule.
 data Notation = Notation
@@ -62,7 +62,7 @@ data Notation = Notation
     notationRule :: Rule
   }
   deriving stock (Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 -- | Notations are one by their name: the names of the table differ.
 instance Eq Notation where
@@ -154,7 +154,7 @@ ordinalEnNotation = Notation "ordinal-en" (FunctionFrom 1 WriteOrdinal)
 -- | The functions of the notations data cannot write, by name, so that two notations can be compared (root ADR 0898).
 data Writer = WriteKanji | WriteKanjiDigits | WriteOrdinal
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 writeWith :: Writer -> Integer -> Text
 writeWith = \case

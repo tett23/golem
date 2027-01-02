@@ -34,7 +34,8 @@ import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
 import Golem.Typeset.Flow.Build (buildFlowCached, layoutPdfCached, lineSpacing)
-import Golem.Typeset.Flow.Built (Built (..))
+import Golem.Typeset.Flow.Built (Built (bCodes, bFigures, bFlow, bLines, bTableLines))
+import Golem.Typeset.Flow.Built qualified as Flow
 import Golem.Typeset.Flow.Figures (loadFigures)
 import Golem.Typeset.Flow.Input (Images (..), noImages)
 import Golem.Typeset.Flow.Types (Assumed (..), PlacedFigure (..), emptyAssumed)
@@ -102,19 +103,21 @@ kind of the unit after those beside it, which takes their place beside it.
 -}
 editedBooks :: [Text]
 editedBooks =
-  [ "aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
-    "aw aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
-    "aw\n\n" <> figure <> "bw bw\n\ncw\n\ndw\n",
-    "aw\n\n" <> figure <> long <> "\n\ncw\n\ndw\n",
-    "aw\n\n" <> figure <> "bw\n\ncw cw\n\ndw\n",
-    "aw\n\n" <> figure <> "bw\n\n" <> long <> "\n\ndw\n",
-    "aw\n\n" <> figure <> "bw\n\n| a | b |\n|---|---|\n| c | d |\n\ndw\n",
-    "aw\n\n" <> figure <> "bw\n\n# hw\n\ndw\n",
-    "aw\n\n" <> figure <> "bw\n",
-    "aw\n\n" <> wrappedCaption "ew ew ew" <> "bw\n\ncw\n\ndw\n",
-    "aw\n\n" <> T.replace "4zw" "6zw" figure <> "bw\n\ncw\n\ndw\n",
-    "aw\n\nbw\n\ncw\n\ndw\n"
-  ]
+  map
+    ("# tw\n\n" <>)
+    [ "aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
+      "aw aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
+      "aw\n\n" <> figure <> "bw bw\n\ncw\n\ndw\n",
+      "aw\n\n" <> figure <> long <> "\n\ncw\n\ndw\n",
+      "aw\n\n" <> figure <> "bw\n\ncw cw\n\ndw\n",
+      "aw\n\n" <> figure <> "bw\n\n" <> long <> "\n\ndw\n",
+      "aw\n\n" <> figure <> "bw\n\n| a | b |\n|---|---|\n| c | d |\n\ndw\n",
+      "aw\n\n" <> figure <> "bw\n\n## hw\n\ndw\n",
+      "aw\n\n" <> figure <> "bw\n",
+      "aw\n\n" <> wrappedCaption "ew ew ew" <> "bw\n\ncw\n\ndw\n",
+      "aw\n\n" <> T.replace "4zw" "6zw" figure <> "bw\n\ncw\n\ndw\n",
+      "aw\n\nbw\n\ncw\n\ndw\n"
+    ]
   where
     figure = wrappedCaption "ew"
     long = T.replicate 60 "bw "
@@ -376,7 +379,7 @@ reuseTests =
           figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
           pure (\before -> buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts noImages {imContents = figures} before emptyAssumed)
       alone <- mapM ($ Nothing) flows
-      let shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap (\f -> (pfAlong f, pfAcross f, show (pfCaption f), pfLines f))) (Map.toList (bFigures b)), show (bCodes b), bErrors b, bNotices b)
+      let shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap (\f -> (pfAlong f, pfAcross f, show (pfCaption f), pfLines f))) (Map.toList (bFigures b)), show (bCodes b), Flow.bErrors b, Flow.bNotices b)
       forM_ (zip3 editedBooks flows alone) $ \(source, flowOf, expected) ->
         forM_ (zip editedBooks alone) $ \(before, built) -> do
           reusing <- flowOf (Just built)

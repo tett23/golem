@@ -44,7 +44,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Numerals.Notation
-import Golem.Syntax.SameKey (SameKey)
 
 -- | What a name in braces is, by the table of a format.
 data Slot a
@@ -61,7 +60,7 @@ data Piece a
   | PText a
   | PNumber a !(Maybe Notation)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 {- | How braces themselves are written: by the escapes only, or also as
 @{{@ and @}}@, which are read so that style.toml can report them as the retired forms G03250 and G03252 (ADR 0344).
@@ -199,7 +198,7 @@ data MarkFormat = MarkFormat
     mfSuffix :: !Text
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 -- | @*{n}@.
 defaultMarkFormat :: MarkFormat

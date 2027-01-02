@@ -25,7 +25,6 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Numerals.Format
 import Golem.Numerals.Notation
-import Golem.Syntax.SameKey (SameKey)
 
 {- | How a number of a list is written: @{n}@ is the book's notation, the
 others a notation of the table (docs/adr/0177).
@@ -34,7 +33,7 @@ data ListNumberStyle
   = NsBook
   | NsNotation !Notation
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 -- | A number format: the text before the number, its notation and the text after it.
 data NumberFormat = NumberFormat
@@ -43,7 +42,7 @@ data NumberFormat = NumberFormat
     nfSuffix :: !Text
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 {- | The samples of the notations in braces (golem-driver ADR 0013), read
 until they are retired (G03115, docs/adr/0177).

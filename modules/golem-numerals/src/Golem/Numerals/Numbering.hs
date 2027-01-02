@@ -18,7 +18,6 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
-import Golem.Syntax.SameKey (SameKey)
 
 {- | The text between a number and its title, from the language of the book
 (a BCP 47 tag) and the number: an ideographic space when the primary
@@ -52,7 +51,7 @@ data TitlePiece
   | TitleTitle
   | TitleSeparator
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)
 
 {- | What @{separator}@ stands for (root ADR 0463): number-title-separator
 when it is written, the separator of the language otherwise; it is there
@@ -87,4 +86,4 @@ the pages are known: the book numbers them before as it does the book.
 -}
 data NoteNumbering = NumberPerFile | NumberPerChapter | NumberPerBook | NumberPerPage
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, SameKey)
+  deriving anyclass (NFData)

@@ -368,7 +368,7 @@ cutTo u refs =
     -- the marks prepared have inlines of their own, from the bibliography
     names
       | Map.null citations && not (brNotesPrepared refs) = own
-      | otherwise = inlineNames own [i | ps <- map snd (concatMap ciPieces (toList citations)) <> [ps | sp <- naNotes own <> map nccNoteSpan (maybeToList (uNoteCitationContext u)), (_, _, ps) <- maybe [] toList (Map.lookup sp (brNotePieces refs))], CiteInlines _ is <- ps, i <- is]
+      | otherwise = inlineNames own [i | ps <- map snd (concatMap ciPieces citations) <> [ps | sp <- naNotes own <> map nccNoteSpan (maybeToList (uNoteCitationContext u)), (_, _, ps) <- maybe [] toList (Map.lookup sp (brNotePieces refs))], CiteInlines _ is <- ps, i <- is]
 
 {- | The text of the manuscripts at spans: of the block of a unit, and of the
 spans outside it, those that touch each other in one piece.

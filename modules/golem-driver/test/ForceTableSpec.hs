@@ -13,10 +13,10 @@ import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass (Line)
-import Golem.Layout.Look (Look (..), NoteId)
+import Golem.Layout.Look (NoteId)
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.LayoutSpec (PageGeometry)
-import Golem.Syntax (SrcSpan, spanFile)
+import Golem.Syntax (SrcSpan)
 import Golem.Typeset (LoadedFonts, PartLine, PdfInput, TableRefusal (..), forceTable)
 import Golem.Typeset.Flow.Build (flowEnv, flowUnits, withWidths)
 import Golem.Typeset.Flow.Figures (composeTable)
