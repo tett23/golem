@@ -250,11 +250,12 @@ numberPagesWith printed (Settled inp geom built0 pages) =
           Just l <- [headingPage hs]
         ]
       tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
+      besideFiles = Map.fromList [(ident, spanFile (uSpan u)) | (i, ident) <- Map.toList (firstsBeside built), Just u <- [Map.lookup i unitsAt]]
       -- the page number of each entry as set, for the text of its link (docs/adr/0267)
       tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
-          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bFigureNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
+          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bFigureNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0) besideFiles
               bleed = if printed then maybe 0 pageBleed (stPage (piStyle inp)) else 0
               origin = P.frameOrigin (piMarks inp) bleed (pgPageSize geom)
               -- the text frames, once, on the settled pages (root ADR 0438)
@@ -434,23 +435,29 @@ hardPrefixes :: Built -> Map Int (Int, SrcSpan)
 hardPrefixes built =
   Map.fromList
     [ (ident, (n, uSpan (cuUnits composedUnits Map.! index)))
-    | (index, ident) <- Map.toList firsts,
-      Just composed <- [fmap fst (Map.lookup index (cuBesides (bComposed built))) <|> Map.lookup index (cuSingles (bComposed built))],
+    | (index, ident) <- Map.toList (Map.union (bUnitFirsts built) (firstsBeside built)),
+      Just composed <- [fmap fst (Map.lookup index (cuBesides composedUnits)) <|> Map.lookup index (cuSingles composedUnits)],
       Just (n, _) <- [cDropInset composed]
     ]
   where
     composedUnits = bComposed built
-    firsts =
-      Map.union
-        (bUnitFirsts built)
-        ( Map.fromList
-            ( concat
-                [ snd (mapAccumL (\ident index -> let (c, _) = cuBesides composedUnits Map.! index in (ident + length (cLines c), (index, ident))) (firstId + 1) (besideParagraphs (cuUnits composedUnits) (cuBesides composedUnits) figure))
-                | figure <- Map.keys (cuFigures composedUnits),
-                  Just firstId <- [Map.lookup figure (bUnitFirsts built)]
-                ]
-            )
-        )
+
+{- | The first line of each paragraph set beside a wrapped figure that
+'bUnitFirsts' does not have: on the grid the lines beside a figure are
+numbered with it.
+-}
+firstsBeside :: Built -> Map Int Int
+firstsBeside built =
+  Map.fromList
+    ( concat
+        [ snd (mapAccumL (\ident index -> let (c, _) = cuBesides composedUnits Map.! index in (ident + length (cLines c), (index, ident))) (firstId + 1) (besideParagraphs (cuUnits composedUnits) (cuBesides composedUnits) figure))
+        | figure <- Map.keys (cuFigures composedUnits),
+          Just firstId <- [Map.lookup figure (bUnitFirsts built)]
+        ]
+    )
+    `Map.difference` bUnitFirsts built
+  where
+    composedUnits = bComposed built
 
 -- | Resolve the same physical geometry for a causal trial and final pagination.
 physicalSettings :: PdfInput -> PageGeometry -> Int -> Built -> PhysicalSettings
