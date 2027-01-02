@@ -15,6 +15,7 @@ import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector.Unboxed qualified as U
@@ -39,12 +40,12 @@ ofContent found = \case
 ofMark :: Map P.FontRef IntSet -> P.Mark -> Map P.FontRef IntSet
 ofMark found = \case
   P.GlyphSlice buf from to _ -> foldl' (run buf) found (P.runsIn buf from to)
-  P.PendingText clusters _ -> foldl' (\m (font, glyph) -> Map.insertWith IntSet.union font (IntSet.singleton glyph) m) found (concatMap P.tcGlyphs clusters)
+  P.PendingText clusters _ -> foldl' (foldl' (\m (font, glyph) -> Map.alter (Just . maybe (IntSet.singleton glyph) (IntSet.insert glyph)) font m)) found (map P.tcGlyphs clusters)
   mark -> foldl' ofMark found (fst (P.marksWithin mark))
   where
     run buf m (r, from, to) =
-      let glyphs = foldl' (\s i -> IntSet.insert (fromIntegral (P.gbGlyph buf U.! i)) s) IntSet.empty [from .. to - 1]
-       in Map.insertWith IntSet.union (P.FontRef (fromIntegral (P.gbRunFont buf U.! r))) glyphs m
+      let insertAll s = foldl' (\s' i -> IntSet.insert (fromIntegral (P.gbGlyph buf U.! i)) s') s [from .. to - 1]
+       in Map.alter (Just . insertAll . fromMaybe IntSet.empty) (P.FontRef (fromIntegral (P.gbRunFont buf U.! r))) m
 
 -- | Content with the text of its clusters settled by the entries of its glyphs ('entriesFor').
 settleText :: TextEntries -> P.Content -> P.Content
@@ -73,7 +74,11 @@ settleText entries = \case
                 (own, others) = takeGlyphs (glyphCount same) marks
              in own <> cut rest' others
     glyphCount = sum . map (length . P.tcGlyphs)
-    replaced cluster = T.concat [Map.findWithDefault "" glyph (Map.findWithDefault Map.empty font entries) | (font, glyph) <- P.tcGlyphs cluster] /= P.tcText cluster
+    replaced cluster =
+      P.tcText cluster /= case P.tcGlyphs cluster of
+        [glyph] -> entry glyph
+        glyphs -> T.concat (map entry glyphs)
+    entry (font, glyph) = fromMaybe "" (Map.lookup font entries >>= Map.lookup glyph)
 
 -- | The first glyphs of the runs of glyphs, and the rest of them.
 takeGlyphs :: Int -> [P.Mark] -> ([P.Mark], [P.Mark])
