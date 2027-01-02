@@ -1,6 +1,6 @@
 # ADR 0897: 本の全体の PDF を `golem lsp` が組み、変わったページを挙げる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

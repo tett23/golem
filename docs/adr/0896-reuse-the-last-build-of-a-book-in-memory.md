@@ -1,6 +1,6 @@
 # ADR 0896: 前のビルドから変わらない所を使い回して、本の全体を組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

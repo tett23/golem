@@ -1,6 +1,6 @@
 # ADR 0893: 前の周で解いた後ろの区間を、ずらして使う
 
-Status: accepted
+Status: superseded [{"part":"実装しないこと の、探索の結果をビルドの間で残さないこと（`golem lsp` のメモリに限る）","by":["docs/adr/0896-reuse-the-last-build-of-a-book-in-memory.md"],"kind":"replace"}]
 
 ## 文脈
 
