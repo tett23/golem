@@ -1672,7 +1672,7 @@ jobs:
       # the pinned Claude Code of mise.toml, as in the notes job of
       # release.yml, for the check of claude --help; no API key
       # (docs/adr/0044, docs/adr/0058)
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         env:
           MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
         with:
@@ -1718,7 +1718,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: haskell-actions/run-fourmolu@1b9df64b784203126500372730b9725c97e4040b # v13
+      - uses: haskell-actions/run-fourmolu@555a08e20ae4278c5200cc377cedf73fa4699e1b # v14
         with:
           version: "0.21.0.0"
           pattern: |
