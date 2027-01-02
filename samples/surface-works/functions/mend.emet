@@ -26,6 +26,7 @@ solid polygon = List.length polygon > 2
 strayItems :: Int -> List DrawingItem
 strayItems seed =
   [filled (:"glaze-flat") (closed (List.map fling (shard seed (shardSite seed) 700 (ring radius)))),
+   filled (:"gold") (closed (List.map fling (shard seed (shardSite seed) 0 (ring radius))) ++ hole (List.map fling (shard seed (shardSite seed) 700 (ring radius)))),
    filled (:"gloss") (closed (List.map fling (shard seed (shardSite seed) 1000 (ring (radius - 300)))))]
 
 bowl :: (Int, Int)
@@ -113,7 +114,7 @@ hole polygon = closed (List.reverse polygon)
 coat :: List (Int, Int) -> DrawingItem
 coat polygon = filled (:"gloss") (closed polygon)
 
--- One piece lies apart, on the facing page.
+-- One piece lies apart, on the facing page, its edge already gilt.
 shardSite :: Int -> (Int, (Int, Int))
 shardSite seed = site seed missing
 

@@ -13,7 +13,7 @@ import "../../../../samples/surface-works/functions/strata.emet"
 surfaceWorksTests :: TestTree
 surfaceWorksTests =
   describe "samples/surface-works" [
-    keeps "the foil of Strata" [(:"gold"), (:"film")] 3 strata,
+    keeps "the foil of Strata" [(:"gold"), (:"silver"), (:"copper"), (:"film")] 3 strata,
     keeps "the dies of Fold" [(:"raise"), (:"sink")] 5 foldFront
   ]
 

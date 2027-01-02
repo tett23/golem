@@ -9,7 +9,24 @@ heart = (88000, 112000)
 
 @block("iris")
 pub iris :: Int -> String -> Drawing
-iris seed alt = page alt (filled (:"iris-ground") (ground trimW) : List.map (fibre seed) (List.range 0 539) ++ [filled (:"black") (closed (List.map (pupil seed) (List.range 0 89))), filled (:"paper") (circle (94500, 104500) 2400)])
+iris seed alt =
+  page alt (filled (:"iris-ground") (ground trimW) : List.map (fibre seed) (List.range 0 539)
+    ++ [filled (:"black") (closed (rim seed)), filled (:"paper") (circle (94500, 104500) 2400),
+        filled (:"matte") (ground trimW ++ closed (List.reverse (rim seed))), filled (:"sheen") (closed (rim seed))]
+    ++ List.map (spoke seed) (List.range 0 239))
+
+rim :: Int -> List (Int, Int)
+rim seed = List.map (pupil seed) (List.range 0 89)
+
+-- Fibres of foil over the printed ones: copper around the pupil, and silver
+-- farther out, which ends before the trimmed edges.
+spoke :: Int -> Int -> DrawingItem
+spoke seed i
+  | i < 96 = line (:"copper") (pick seed 10 8 i 340 560) (strand seed (600 + i) (i * 375) (15600 + pick seed 10 9 i 0 1200) (pick seed 10 10 i 25000 43000))
+  | otherwise = line (:"silver") (pick seed 10 8 i 340 620) (beam (250 * (i - 96) + 90) (pick seed 10 9 i 46000 56000) (pick seed 10 10 i 60000 80000))
+
+beam :: Int -> Int -> Int -> List Segment
+beam a from to = open [polar heart from a, polar heart to a]
 
 pupil :: Int -> Int -> (Int, Int)
 pupil seed k = polar heart (13000 + along 500 (sin (1200 * k + pick seed 10 0 0 0 35999))) (400 * k)

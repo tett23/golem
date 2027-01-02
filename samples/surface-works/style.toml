@@ -63,6 +63,18 @@ material = "グロス"
 cmyk = [0, 0, 9830, 0]
 
 [[plate]]
+name = "Silver Foil"
+role = "foil"
+material = "銀、つや"
+cmyk = [0, 0, 0, 22937]
+
+[[plate]]
+name = "Copper Foil"
+role = "foil"
+material = "銅、つや"
+cmyk = [9830, 39321, 45874, 16383]
+
+[[plate]]
 name = "Hologram Foil"
 role = "foil"
 material = "ホログラム"
@@ -79,6 +91,12 @@ name = "Overprint Varnish"
 role = "op-varnish"
 material = "グロス"
 cmyk = [0, 0, 6553, 3276]
+
+[[plate]]
+name = "Overprint Matte"
+role = "op-varnish"
+material = "マット"
+cmyk = [0, 0, 3276, 6553]
 
 [[plate]]
 name = "Relief"
@@ -164,12 +182,15 @@ plume-heart = { cmyk = [90, 85, 20, 20] }
 
 # 加工の版は、どれも下の印刷を抜かずに重ねる。
 gold = { plates = { "Gold Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+silver = { plates = { "Silver Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
+copper = { plates = { "Copper Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
 raise = { plates = { "Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
 sink = { plates = { "Deboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
 gloss = { plates = { "Spot Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
 film = { plates = { "Hologram Foil" = 65535 }, overprint-stroke = true, overprint-fill = true }
 drop = { plates = { "Raised UV" = 65535 }, overprint-stroke = true, overprint-fill = true }
 sheen = { plates = { "Overprint Varnish" = 65535 }, overprint-stroke = true, overprint-fill = true }
+matte = { plates = { "Overprint Matte" = 65535 }, overprint-stroke = true, overprint-fill = true }
 swell = { plates = { "Pseudo Emboss" = 65535 }, overprint-stroke = true, overprint-fill = true }
 height-1 = { plates = { "Relief" = 3276 }, overprint-stroke = true, overprint-fill = true }
 height-2 = { plates = { "Relief" = 6553 }, overprint-stroke = true, overprint-fill = true }

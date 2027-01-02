@@ -49,12 +49,28 @@ rock i
   | i == 6 = (:"rock-4")
   | otherwise = (:"rock-5")
 
--- The lowest two beds are ink alone. The others carry one finish each.
+-- A part of a bed, between two heights in thousandths of it.
+seam :: Int -> Int -> Int -> Int -> Int -> List (List Segment)
+seam seed i gap low high =
+  [slab seed i low high (gap - bleed) (fault seed - gap), slab seed i low high (fault seed + gap + 1) (trimW + bleed - gap)]
+
+slab :: Int -> Int -> Int -> Int -> Int -> Int -> List Segment
+slab seed i low high from to =
+  closed (List.map (within seed i high from to) (List.range 0 60) ++ List.reverse (List.map (within seed i low from to) (List.range 0 60)))
+
+within :: Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int)
+within seed i share from to k = mix (upper seed i 0 from to k) (lower seed i 0 from to k) share
+
+mix :: (Int, Int) -> (Int, Int) -> Int -> (Int, Int)
+mix (x, above) (_, below) share = (x, below + div ((above - below) * share) 1000)
+
+-- The lowest two beds are ink alone. One bed holds both varnishes of the
+-- press, one holds three foils, and the others carry one finish each.
 finished :: Int -> Int -> List DrawingItem
 finished seed i
-  | i == 2 = List.map (filled (:"sheen")) (bed seed i 500)
+  | i == 2 = List.map (filled (:"matte")) (seam seed i 500 40 490) ++ List.map (filled (:"sheen")) (seam seed i 500 510 960)
   | i == 3 = List.map (filled (:"swell")) (bed seed i 1600)
-  | i == 4 = List.map (filled (:"gold")) (vein seed i)
+  | i == 4 = List.map (filled (:"copper")) (lode seed i 90 330) ++ List.map (filled (:"silver")) (lode seed i 390 630) ++ List.map (filled (:"gold")) (lode seed i 690 930)
   | i == 5 = List.map (filled (:"film")) (vein seed i)
   | i == 6 = List.map (filled (:"gloss")) (bed seed i 500)
   | otherwise = []
@@ -62,6 +78,9 @@ finished seed i
 -- Foil stops short of the trimmed edge, where the knife would tear it.
 vein :: Int -> Int -> List (List Segment)
 vein seed i = [block seed i 1600 4000 (fault seed - 1600), block seed i 1600 (fault seed + 1601) (trimW - 4000)]
+
+lode :: Int -> Int -> Int -> Int -> List (List Segment)
+lode seed i low high = [slab seed i low high 4000 (fault seed - 1600), slab seed i low high (fault seed + 1601) (trimW - 4000)]
 
 -- Drops of clear varnish that have fallen on the top bed.
 rainfall :: Int -> Int -> List DrawingItem

@@ -5,7 +5,7 @@ import "./base.emet"
 
 @block("feathers")
 pub feathers :: Int -> String -> Drawing
-feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : List.concatMap (plume seed) fan ++ List.concatMap shine fan)
+feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : List.concatMap (plume seed) fan ++ List.concatMap (wet seed) fan ++ List.concatMap shine fan)
 
 -- Each feather grows from one point below the fold: its number, its distance
 -- and its angle there, and its size in percent. No eye comes near the fold.
@@ -32,6 +32,17 @@ barb :: Symbol -> (Int, Int) -> Int -> Int -> Int -> Int -> Int -> DrawingItem
 barb swatch p s lean way a far =
   line swatch 320 [m (eggPoint p s lean 15000 (way * a)), curve (eggPoint p s lean 20000 (way * a)) (eggPoint p s lean 25000 (way * (a - div a 18))) (eggPoint p s lean far (way * (a - div a 7)))]
 
+-- The barbs again in the varnish of the press, out to where the eye begins.
+wet :: Int -> (Int, (Int, Int), Int, Int) -> List DrawingItem
+wet seed (n, p, s, lean) = List.map (gleam seed n p s lean) (List.range 0 169)
+
+gleam :: Int -> Int -> (Int, Int) -> Int -> Int -> Int -> DrawingItem
+gleam seed n p s lean i = tip p s lean (i < 85 ? 1 : 0 - 1) (18000 - div ((i % 85) * 17600) 84) (28000 + pick seed 13 1 (300 * n + i) 0 5500)
+
+tip :: (Int, Int) -> Int -> Int -> Int -> Int -> Int -> DrawingItem
+tip p s lean way a far =
+  line (:"sheen") 320 [m (eggPoint p s lean 18500 (way * a)), curve (eggPoint p s lean 22000 (way * (a - div a 40))) (eggPoint p s lean 26000 (way * (a - div a 14))) (eggPoint p s lean far (way * (a - div a 7)))]
+
 -- The loose barbs below the eye, a pair at each step of the quill.
 loose :: Int -> Int -> (Int, Int) -> Int -> Int -> Int -> List DrawingItem
 loose seed n p s lean i = List.map (hair (ink seed n (200 + i)) p s lean (17000 + i * 2100) (pick seed 13 2 (300 * n + i) 20000 27000)) [0 - 1, 1]
@@ -54,14 +65,15 @@ barbInk n
 put :: (Int, Int) -> Int -> Int -> (Int, Int) -> (Int, Int)
 put (x, y) s lean (u, v) = (x + div (s * (along u (cos lean) - along v (sin lean))) 100, y + div (s * (along u (sin lean) + along v (cos lean))) 100)
 
--- A wet halo, a ring of gold, a ring of changing colour, and a drop. The
--- varnish leaves out the gold and the drop.
+-- A wet halo, a ring of copper, of gold and of changing colour, and a drop.
+-- The varnish leaves out the foils and the drop.
 shine :: (Int, (Int, Int), Int, Int) -> List DrawingItem
 shine (_, p, s, lean) =
   [filled (:"plume-deep") (egg p s lean 17500), filled (:"plume-heart") (egg p s lean 9200),
-   filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 15200 ++ egg p s lean 13600 ++ inner p s lean 8600),
-   filled (:"gold") (egg p s lean 15200 ++ inner p s lean 13600),
-   filled (:"film") (egg p s lean 12600 ++ inner p s lean 9900),
+   filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 16400 ++ egg p s lean 14900 ++ inner p s lean 14300 ++ egg p s lean 12800 ++ inner p s lean 12200 ++ egg p s lean 9700 ++ inner p s lean 8600),
+   filled (:"copper") (egg p s lean 16400 ++ inner p s lean 14900),
+   filled (:"gold") (egg p s lean 14300 ++ inner p s lean 12800),
+   filled (:"film") (egg p s lean 12200 ++ inner p s lean 9700),
    filled (:"drop") (egg p s lean 8600)]
 
 egg :: (Int, Int) -> Int -> Int -> Int -> List Segment
