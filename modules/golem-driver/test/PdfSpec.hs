@@ -2005,9 +2005,27 @@ codeTests =
       assertBool (show looks) (all (\(t, col) -> t == "where" || isNothing col) looks)
       plain <- miniPdf fakeProvider True horizontalStyle "```haskell\nf x = y where y = x\n```\n" [] >>= pageContents
       assertBool "no colour" (not (any (" K\n" `BS.isInfixOf`) plain)),
+    testCase "root ADR 0873 I5: the code of an added language in its swatch, in PDF and HTML, and its grammar is an input of the file" $ do
+      let style = horizontalStyle <> "\n[color.swatches]\nkw = { cmyk = [100, 50, 0, 0] }\n\n[code.colors]\nkeyword = \"kw\"\n\n[code.grammars]\nnim = \"g/nim.hpeg\"\n"
+          grammar = "%module Nim\n%import Kinds.hpeg\nToks <- (Kw<'proc'> / Pl<.>)*\n"
+          source = "```Nim\nproc x\n```\n"
+          pdfOf g = miniPdf fakeProvider True style source [("g/nim.hpeg", g)]
+      (_, pl) <- layoutOk style source [("g/nim.hpeg", grammar)]
+      [bcText c | sl <- Map.elems (plLines pl), Box _ c <- lineItems (slLine sl), lkColor (bcLook c) == Just "kw"] @?= ["proc"]
+      a <- pdfOf grammar
+      b <- pdfOf grammar
+      a @?= b
+      -- a change of the file alone is another instance (golem-pdf ADR 0004)
+      c <- pdfOf (grammar <> "# a comment\n")
+      assertBool "another instance ID" (a /= c)
+      withSystemTempDirectory "golem-0873" $ \tmp -> do
+        writeProject tmp (miniManifest <> "\n[targets.html]\n") style source [("g/nim.hpeg", grammar)]
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        pages <- mapM BS.readFile (filter (".html" `isSuffixOf`) (brWritten r))
+        assertBool "a keyword" (any ("<span class=\"kw\">proc</span>" `BS.isInfixOf`) pages),
     testCase "root ADR 0856 I4: a warning at the language of each block without colours, with the name it may be a slip of" $ do
       uncoloured "```nosuchlanguage\nwhere\n```\n"
-        @?=> [(Warning, 3, 17, "言語 nosuchlanguage の色分けはありません。コードを色なしで組みます")]
+        @?=> [(Warning, 3, 17, "言語 nosuchlanguage の色分けはありません。コードを色なしで組みます。文法のファイルを style.toml の [code.grammars] に書くと、色が付きます")]
       -- a letter put for another, put in, left out, and two that changed places
       forM_ ["rsut", "rist", "rrust", "rut", "RSUT"] $ \name ->
         (map (\(_, _, _, m) -> m) <$> uncoloured ("```" <> name <> "\nx\n```\n"))
@@ -2015,7 +2033,7 @@ codeTests =
       -- a name of two characters is near too many
       forM_ ["zz", "rt", "xyzzy"] $ \name ->
         (map (\(_, _, _, m) -> m) <$> uncoloured ("```" <> name <> "\nx\n```\n"))
-          @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます"]
+          @?=> ["言語 " <> name <> " の色分けはありません。コードを色なしで組みます。文法のファイルを style.toml の [code.grammars] に書くと、色が付きます"]
       -- one for each block, those in a list and in a quotation too
       (map (\(_, s, _, _) -> s) <$> uncoloured "```nope\na\n```\n\n```nope\nb\n```\n\n- x\n\n  ```nope\n  c\n  ```\n")
         @?=> [3, 18, 40],

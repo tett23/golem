@@ -49,6 +49,7 @@ test-suite golem-html-test
     , golem-assemble
     , golem-bibliography
     , golem-doc
+    , golem-highlight
     , golem-html
     , golem-numerals
     , golem-syntax

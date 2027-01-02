@@ -277,6 +277,8 @@ styleSchema =
           ("wrap-mark", str),
           ("continued", str),
           ("plain-languages", NArray str),
+          -- the paths of the grammars are checked by the decoder and read later (root ADR 0873)
+          ("grammars", NNamed Nothing str),
           -- the kinds are checked by the decoder, with its own message (golem-driver ADR 0023)
           ("colors", NNamed Nothing (ref Swatches))
         ]

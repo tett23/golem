@@ -1,0 +1,124 @@
+%module Julia
+%import Kinds.hpeg
+
+# Julia 1.13: the documentation of the language (https://docs.julialang.org/en/v1/):
+# "Essentials", Keywords (base/base/), "Punctuation" (base/punctuation/), and
+# of the manual "Variables", "Integers and Floating-Point Numbers",
+# "Mathematical Operations and Elementary Functions", "Strings", "Types",
+# "Metaprogramming" and "Running External Programs".
+Toks <- Tok*
+
+Tok <- [ \t\r\n]+
+     / Co<Block / '#' Char*>
+     / Text
+     / Word
+     / Number Postfix
+     / Pp<'@' (Plain ('.' Plain)* / '.')>
+     / Cn<':' Plain>
+     / Member
+     / [)\]}] Postfix
+     / Ch<'\'' (Escape / !['\\\n] .) '\''>
+     / Op<Operator>
+     / .
+
+Char <- !'\n' .
+Gap <- [ \t]+
+
+# "Variables", Allowed Variable Names. A character beyond ASCII is a letter,
+# but for the blocks of the arrows and of the mathematical operators, of which
+# these are letters: the signs of a derivative, a sum, an integral and infinity.
+Beyond <- [\u{A1}-\u{AB}\u{AD}-\u{B0}\u{B2}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{218F}]
+        / [\u{2202}\u{2205}-\u{2207}\u{220F}-\u{2211}\u{221E}\u{222B}-\u{2233}]
+        / [\u{2300}-\u{27EF}\u{2980}-\u{29FF}\u{2B00}-\u{10FFFF}]
+IdStart <- [A-Za-z_] / Beyond
+IdPart <- [A-Za-z0-9_] / Beyond / '!' !'='
+Plain <- IdStart IdPart*
+End <- !IdPart
+
+Word <- &IdStart ( Cf<ControlWord End>
+                 / Im<('import' / 'using') End>
+                 / Kw<'end' End> Postfix
+                 / Kw<KeyWord End / ContextWord>
+                 / Cn<Value End> Postfix
+                 / Dt<BasicType End>
+                 / Prefixed
+                 / Fu<Plain> &'('
+                 / Plain Postfix )
+
+# "Punctuation": after a value "'" is the adjoint, and ":" makes a range. In
+# another place they begin a character and a symbol.
+Postfix <- Op<'\''+>? Op<':' ![:=]>?
+Member <- Op<'.'> &IdStart (Fu<Plain> &'(' / Plain Postfix)
+
+# "Keywords": the reserved words, the pairs of words, and the words that are
+# keywords in some places.
+ControlWord <- 'break' / 'catch' / 'continue' / 'do' / 'elseif' / 'else' / 'finally' / 'for' / 'if'
+  / 'return' / 'try' / 'while'
+
+KeyWord <- 'baremodule' / 'begin' / 'const' / 'export' / 'function' / 'global' / 'let' / 'local'
+  / 'macro' / 'module' / 'quote' / 'struct'
+
+ContextWord <- ('abstract' / 'primitive') Gap 'type' End
+             / 'mutable' Gap 'struct' End
+             / 'where' End &(Gap (IdStart / '{'))
+             / ('in' / 'isa') End &([ \t\r\n]+ !([=,)] / '\n'))
+             / ('as' / 'outer') End &(Gap IdStart)
+             / 'public' End &(Gap (IdStart / '@'))
+
+# "Integers and Floating-Point Numbers", Special floating-point values; "Types";
+# and pi of "Numbers" (base/numbers/).
+Value <- &'I' ('Inf16' / 'Inf32' / 'Inf')
+  / &'N' ('NaN16' / 'NaN32' / 'NaN')
+  / 'false' / 'missing' / 'nothing' / 'pi' / 'true'
+
+# The types that "Types" and "Integers and Floating-Point Numbers" name,
+# Complex and Missing of base/base/, BigInt and BigFloat of base/numbers/, and
+# Dict of base/collections/.
+BasicType <- &'A' ('AbstractArray' / 'AbstractChar' / 'AbstractFloat' / 'AbstractString' / 'Any' /
+        'Array')
+  / &'B' ('BigFloat' / 'BigInt' / 'Bool')
+  / 'Char' / 'Complex' / 'DataType' / 'Dict'
+  / &'F' ('Float16' / 'Float32' / 'Float64' / 'Function')
+  / &'I' ('IO' / 'Int128' / 'Int16' / 'Int32' / 'Int64' / 'Int8' / 'Integer' / 'Int')
+  / 'Matrix' / 'Missing'
+  / &'N' ('NTuple' / 'NamedTuple' / 'Nothing' / 'Number')
+  / 'Ptr' / 'Rational' / 'Real'
+  / &'S' ('Set' / 'Signed' / 'String' / 'Symbol')
+  / 'Tuple' / 'Type'
+  / &'U' ('UInt128' / 'UInt16' / 'UInt32' / 'UInt64' / 'UInt8' / 'UInt' / 'UnionAll' / 'Union' /
+        'Unsigned')
+  / &'V' ('Val' / 'Vararg' / 'Vector')
+
+# "Mathematical Operations" and "Punctuation".
+Operator <- '::' / '<:' / '>:' / ':=' / ':' / Sign+
+Sign <- !('.' [0-9]) ( [+\-*/\\^%&|!~<>=?$.\u{AC}\u{B1}\u{D7}\u{F7}]
+                     / !Beyond [\u{2190}-\u{22FF}\u{27F0}-\u{297F}\u{2A00}-\u{2AFF}] )
+
+# "Integers and Floating-Point Numbers". A name may follow a number, which
+# multiplies it.
+Number <- Fl<'0x' HexDigit* ('.' HexDigit*)? 'p' [+\-]? [0-9]+>
+        / Bn<'0' ('x' HexDigit+ / 'b' [01_]+ / 'o' [0-7_]+)>
+        / Fl<(Digits? '.' Digits / Digits '.' ![.+\-*/\\^A-Za-z_]) Exponent? / Digits Exponent>
+        / Dv<Digits>
+Digits <- [0-9] ('_'? [0-9])*
+HexDigit <- [0-9A-Fa-f_]
+Exponent <- [eEf] [+\-]? [0-9]+
+
+# "Strings", and "Running External Programs": the commands.
+Text <- St<'"""'> (Sc<Escape> / Splice / St<(!'"""' ![\\$] .)+ / '$'>)* St<'"""'>?
+      / St<'"'> (Sc<Escape> / Splice / St<(!["\\$] .)+ / '$'>)* St<'"'>?
+      / Ss<'`'> (Splice / Ss<(![`\\$] .)+ / '\\' .? / '$'>)* Ss<'`'>?
+Escape <- '\\' ('x' Hex Hex? / 'u' Hex Hex? Hex? Hex? / 'U' Hex Hex? Hex? Hex? Hex? Hex? Hex? Hex?
+                / [0-7] [0-7]? [0-7]? / .)?
+Hex <- [0-9A-Fa-f]
+Splice <- Ss<'$('> Inner* Ss<')'>?
+        / Ss<'$' Plain>
+Inner <- '(' Inner* (')' Postfix)? / !')' Tok
+
+# "Strings", Non-Standard String Literals: a name before the quote, and flags after it.
+Prefixed <- Ss<'r' Literal> / Vs<Plain Literal>
+Literal <- '"""' ('\\' . / !'"""' .)* ('"""' [A-Za-z0-9]*)?
+         / '"' ('\\' . / !'"' .)* ('"' [A-Za-z0-9]*)?
+
+# "Punctuation": comments of more than one line nest.
+Block <- '#=' (Block / !'=#' .)* '=#'?

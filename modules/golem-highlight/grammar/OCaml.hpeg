@@ -1,0 +1,152 @@
+%module Golem.Highlight.Grammar.OCaml
+%import Kinds.hpeg
+%language OverloadedStrings
+%nomemo Tok
+%nomemo Blank
+%nomemo Letter
+%nomemo IdentPart
+%nomemo Ident
+%nomemo StringRest
+%nomemo Documentation
+%nomemo DocumentationPart
+%nomemo Tag
+%nomemo Character
+%nomemo CharacterText
+%nomemo Escape
+%nomemo Hex
+%nomemo Number
+%nomemo Digits
+%nomemo Hexes
+%nomemo Exponent
+%nomemo Power
+%nomemo Path
+%nomemo Word
+%nomemo Text
+%nomemo TextPart
+%nomemo QuotedString
+%nomemo Identifier
+%nomemo Closing
+%nomemo Extension
+%nomemo Attribute
+%nomemo CommentPart
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- lex.html, "Keywords", with effect of effects.html; core.html, "Built-in
+-- types and predefined exceptions".
+wordKinds :: Map Text TokenKind
+wordKinds =
+  Map.fromList $
+    [ (w, Keyword)
+    | w <-
+        T.words
+          "and as asr assert begin class constraint do done downto effect else end exception external for fun function functor \
+          \if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of \
+          \open or private rec sig struct then to try type val virtual when while with"
+    ]
+      <> [(w, Constant) | w <- T.words "false true"]
+      <> [(w, DataType) | w <- T.words "array bool bytes char exn float format6 int int32 int64 lazy_t list nativeint option string unit"]
+      <> [ (w, DataType)
+         | w <-
+             T.words
+               "Assert_failure Division_by_zero End_of_file Failure Invalid_argument Match_failure Not_found Out_of_memory \
+               \Stack_overflow Sys_blocked_io Sys_error Undefined_recursive_module"
+         ]
+}%
+
+# The specification: the OCaml manual, release 5.4, https://ocaml.org/manual/5.4/;
+# the comments name the page and the section.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<Blank+>
+     / Pp<&'#' &{ _col == 0 } '#' Ident>
+     / Documentation
+     / Co<CommentText>
+     / Character
+     / Number
+     / Path
+     / Word
+     / Text
+     / QuotedString
+     / Extension
+     / Pl<'\'' Ident / '`' Ident / [~?] [a-z_] IdentPart* ':'? / '[|' / '|]' / '{<' / '>}' / '[<' / '[>' / '>]' / '.' !'.'>
+     / Op<';;' / [!$%&*+\-./:<=>?@^|~#]>
+     / Pl<.>
+
+# lex.html, "Blanks", "Identifiers"
+Blank <- [ \t\r\n]
+Letter <- [a-zA-Z_\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{17F}\u{1E9E}]
+IdentPart <- Letter / [0-9'\u{300}-\u{36F}]
+Ident <- Letter IdentPart*
+
+# lex.html, "Comments": they nest, and none starts within a string or a
+# character. A string that ends on
+# its line is read as one, and a quote with no end there as text.
+CommentText <- '(*' CommentPart* '*)'?
+CommentPart <- CommentText / '"' StringRest '"' / CharacterText / !'*)' .
+StringRest <- (!["\\\n] . / '\\' !'\n' .)*
+
+# ocamldoc.html, "Syntax of documentation comments": exactly two asterisks, and
+# "Documentation tags (@-tags)"
+Documentation :: Pieces
+Documentation <- o:Do<'(**' ![*)]> ps:DocumentationPart* c:Do<'*)'>? { o <> mconcat ps <> fold c }
+DocumentationPart :: Pieces
+DocumentationPart <- An<'@' [a-z] [a-z_]*>
+                   / Do<(!'*)' !Tag (CommentText / '\\@' / .))+>
+Tag <- '@' [a-z]
+
+# lex.html, "Character literals"
+Character :: Pieces
+Character <- Ch<CharacterText>
+CharacterText <- '\'' (Escape / !['\\\n] .) '\''
+Escape <- '\\' ('u{' [0-9a-fA-F_]* '}' / 'x' Hex Hex / 'o' [0-3] [0-7] [0-7] / [0-9] [0-9] [0-9] / .)
+Hex <- [0-9a-fA-F]
+
+# lex.html, "Integer literals", "Floating-point literals". The sign is an
+# operator, as it also is after a value.
+Number :: Pieces
+Number <- Fl<'0' [xX] Hexes (('.' Hexes?) Power? / Power) / Digits (('.' !'.' Digits?) Exponent? / Exponent)>
+        / Bn<'0' ([xX] Hexes / [oO] [0-7_]+ / [bB] [01_]+) [lLn]?>
+        / Dv<Digits [lLn]?>
+Digits <- [0-9] [0-9_]*
+Hexes <- Hex (Hex / '_')*
+Exponent <- [eE] [+\-]? Digits
+Power <- [pP] [+\-]? Digits
+
+# names.html: the modules before the name of a value, a type or a constructor
+Path :: Pieces
+Path <- Dt<&[A-Z] Ident &'.'>
+# lex.html, "Keywords"; bindingops.html; extensionnodes.html, for let%id
+Word :: Pieces
+Word <- Kw<('let' / 'and') [$&*+\-/=>@^|<] [!?%<:.$&*+\-/=>@^|~]*>
+      / k:Kw<('open' / 'include' / 'module') '!'? &Blank> b:Pl<Blank+> n:Dt<&[A-Z] Ident>? { k <> b <> fold n }
+      / w:$Ident e:At<'%' &Letter Attribute>? { piece (Piece (Map.lookup w wordKinds) w) <> fold e }
+
+# lex.html, "String literals"
+Text :: Pieces
+Text <- o:St<'"'> ps:TextPart* c:St<'"'>? { o <> mconcat ps <> fold c }
+TextPart :: Pieces
+TextPart <- Sc<Escape> / St<(!["\\] .)+>
+
+# lex.html, "String literals", for {id| ... |id}, and extensionnodes.html, for
+# {%name id| ... |id}
+QuotedString :: Pieces
+QuotedString <- '{' e:$('%' '%'? Attribute Blank*)? i:Identifier '|' t:$(!Closing(i) .)* c:$('|' Identifier '}')?
+                { piece (Piece (Just (if T.null e then VerbatimString else Attribute)) ("{" <> e)) <> piece (Piece (Just VerbatimString) (i <> "|" <> t <> c)) }
+Identifier :: Text
+Identifier <- $[a-z_\u{DF}-\u{F6}\u{F8}-\u{FF}]*
+Closing(identifier :: Text) :: ()
+Closing <- '|' i:Identifier '}' &{ i == identifier } { () }
+
+# attributes.html, extensionnodes.html
+Extension :: Pieces
+Extension <- At<'[' ('@@@' / '@@' / '@' / '%%' / '%') Blank* Attribute>
+Attribute <- Ident ('.' Ident)*

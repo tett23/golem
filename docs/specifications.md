@@ -1419,7 +1419,7 @@ golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ
 golem-evaluate は golem-emet に依存し、関数の要求を処理するハンドラを持ち、`.gm` が使う関数の表を golem-emet から作る（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 関数の表の型は golem-eval が持ち、golem-eval は golem-emet に依存しない。
 
-golem-driver は、リポジトリの根の `VERSION` を、golem-evaluate は `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Driver.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
+golem-evaluate は、リポジトリの根の `VERSION` と `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Evaluate.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 golem-layout は、分綴のパターンと例外のファイル（`data/hyphenation/` の `.pat.txt` と `.hyp.txt`）を、同じスクリプトが生成してコミットした言語ごとのモジュール（`Golem.Layout.Hyphenation.<言語>.Embedded`）で埋め込む（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 生成したモジュールが元のファイルとバイト単位で一致することは、golem-driver と golem-layout のテストと、CI の `build` ジョブが確かめる。
 golem のどのパッケージも、Template Haskell を使わない（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
@@ -1654,7 +1654,7 @@ CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`script
 
 golem-project は、プロジェクトのファイルの読み方を表す値 `Files` を持つ（[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
 `Files` は、パスの解決、バイト列の読み込み、バイト数の三つの関数を持つレコードである。
-マニフェスト、章と import のファイル、`style.toml`、`plugins.lock`、図版、表、書誌、関数、フォント、出力インテントは、`Files` を通して読む。
+マニフェスト、章と import のファイル、`style.toml`、`plugins.lock`、`[code.grammars]` の文法のファイル、図版、表、書誌、関数、フォント、出力インテントは、`Files` を通して読む。
 書き込み（`build/` の掃除と書き出し）は `Files` を通さない。
 
 `Files` には、ディスクのルートの下から読む `diskFiles` と、パスとバイト列の表から読む `memoryFiles` がある。
@@ -2706,8 +2706,9 @@ HTML とプレーンテキストにはページ一覧を出さない。
 - **文書 ID**（XMP の DocumentID と PDF のトレーラー `/ID` の第一要素）：マニフェストの `id` から名前ベースの UUID（v5）で導出する。
   文書 ID は同じ文書の版をまたいで変わらない値なので、本の識別子から作る。
 - **インスタンス ID**（XMP の InstanceID と `/ID` の第二要素）：入力全体のハッシュから導出する。
-  入力全体とは、全ソースファイル、マニフェスト、`style.toml`、`plugins.lock`、使ったフォントのバイト列、出力を変える CLI のオプション（`--marks` と `--profile`）、Golem のバージョンである。
+  入力全体とは、全ソースファイル、マニフェスト、`style.toml`、`[code.grammars]` の文法のファイル、`plugins.lock`、使ったフォントのバイト列、出力を変える CLI のオプション（`--marks` と `--profile`）、Golem のバージョンである。
   `style.toml` はマニフェストの直後に置き、ないときは空のバイト列とする。
+  文法のファイルは、`style.toml` の後にパスの順に置く（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
   CLI のオプションは、ソースファイルの後に `options marks=<値> profile=<値>` の形の一つの要素として置き、既定の値も省かない（[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)）。
   Golem の版は `golem-` に `VERSION` の内容を続けた文字列とし、入力の末尾に加える（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
   画面で読む PDF（`pdf-screen`）のインスタンス ID は、CLI のオプションの要素の直後に `target pdf-screen` の一つの要素を足した入力から作る（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。
@@ -5768,6 +5769,7 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 | `wrap-mark` | 文字列 | `""` | 折り返した行の行末に描く印 |
 | `continued` | 文字列 | `""` | 改ページで分かれたコードブロックの、分かれる側の末尾に描く文言 |
 | `plain-languages` | 文字列の配列 | `[]` | 色分けが無くても警告（G04109）を出さない言語の名前（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)） |
+| `grammars` | 表 | なし | 足す言語の名前から、文法のファイルのパスへの表（「足した言語の色分け」、[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)） |
 
 `[code.colors]` は、字句の種類からスウォッチの名前への表であり、PDF と HTML の色分けに使う。
 字句の種類は、`keyword`、`data-type`、`comment`、`string` など 30 種であり、言語ごとの使い方は「コードの色分け」に示す。
@@ -5777,7 +5779,7 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 ただし、強調の網の既定だけは、名前を持たないプロセスカラーの墨 15% とする。
 強調には行番号や印のような別の手がかりがなく、色を設定しない本で強調が見えなくなるのを避けるためである。
 `[code]` の未知のキーは G03136、真偽値でない `line-numbers` は G03142、`[code.colors]` の未知の字句の種類は G03136、差し込みを含まない `number` は G03006、`[color.swatches]` にないスウォッチは G03013 とする。
-文字列の配列でない `plain-languages` は G03142、色分けのある言語を含む `plain-languages` は G03439 とする。
+文字列の配列でない `plain-languages` は G03142、色分けのある言語か `[code.grammars]` の名前を含む `plain-languages` は G03439 とする。
 
 PDF では、コードブロックを次のように組む。
 
@@ -5809,7 +5811,12 @@ PDF では、コードブロックを次のように組む。
 
 #### コードの色分け
 
-コードの色分けは、golem-highlight が、peg-hs の文法から生成したパーサーでコードを字句に分けて行う（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+コードの色分けは、golem-highlight が、peg-hs の文法でコードを字句に分けて行う（[root ADR 0856](adr/0856-colour-code-with-peg-hs-grammars.md)）。
+文法には二つの形がある（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
+生成する文法は、パーサーの Haskell のコードを文法から生成し、`golem` に組み込む。
+データの文法は、文法のテキストを `golem` に埋め込み、その言語を初めて使うときに一度だけ peg-hs のインタプリタで読む。
+表の INI より後の言語のうち、Django のテンプレート、Dockerfile、mdoc と man のマニュアル、OCaml、Perl、roff、Terraform、Vue は生成する文法で、INI とほかはデータの文法である。
+INI より前の言語は、すべて生成する文法である。
 HTML、EPUB、PDF は、同じ字句を使う。
 字句の文字を順につなぐと、元のコードになる。
 どのコードも字句に分けられ、文法に合わない字は、色の無い字句にする。
@@ -5845,21 +5852,162 @@ HTML、EPUB、PDF は、同じ字句を使う。
 | Kotlin | `kotlin`、`kt`、`kts` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`annotation`、`comment-var`、`variable`、`control-flow`、`operator`、`attribute` |
 | XML | `xml`、`svg`、`brd`、`dae`、`daml`、`docbook`、`fb2`、`kcfg`、`page`、`qrc`、`rdf`、`rss`、`sch`、`scxml`、`ui`、`wsdl`、`xbel`、`xsd`、`xspf` | `keyword`、`data-type`、`dec-val`、`base-n`、`string`、`comment`、`other`、`function` |
 | Ruby | `ruby`、`rb`、`gemspec`、`rake`、`rjs`、`rxml` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`operator`、`warning` |
+| INI | `ini` | `keyword`、`data-type`、`string`、`comment`、`operator` |
+| Ada | `ada`、`adb`、`ads` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`operator`、`preprocessor`、`attribute` |
+| Clojure | `clojure`、`clj`、`cljc`、`cljs`、`edn` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| CMake | `cmake` | `keyword`、`dec-val`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`variable`、`control-flow`、`built-in` |
+| COBOL | `cobol`、`cbl`、`cob` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`variable`、`operator`、`built-in`、`preprocessor` |
+| Common Lisp | `commonlisp`、`common-lisp`、`lisp`、`cl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Dart | `dart` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Django のテンプレート | `djangotemplate`、`django`、`django html template` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`import`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Dockerfile | `dockerfile`、`docker`、`containerfile` | `keyword`、`dec-val`、`string`、`comment`、`special-char`、`comment-var`、`variable`、`operator` |
+| Windows のバッチファイル | `dosbat`、`bat`、`batch`、`cmd` | `keyword`、`dec-val`、`base-n`、`string`、`comment`、`other`、`special-char`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Elixir | `elixir`、`ex`、`exs` | `keyword`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Erlang | `erlang`、`erl`、`hrl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`documentation`、`variable`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| FASM | `fasm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`control-flow`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Fortran（固定形式） | `fortran-fixed`、`fortranfixed`、`f77` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| Fortran（自由形式） | `fortran-free`、`fortranfree`、`fortran`、`f90`、`f95`、`f03`、`f08` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| F# | `fsharp`、`f#`、`fs`、`fsi`、`fsx` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| GDScript | `gd-script`、`gdscript`、`gd` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`region-marker`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| GLSL | `glsl`、`frag`、`vert` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`comment`、`function`、`constant`、`operator`、`built-in`、`preprocessor` |
+| GNU アセンブラ | `gnuassembler`、`gas` | `keyword`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`preprocessor`、`attribute` |
+| GraphQL | `graphql`、`gql` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`constant`、`special-char`、`variable`、`attribute` |
+| Groovy | `groovy`、`gradle` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`documentation`、`annotation`、`comment-var`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Jinja | `jinja`、`jinja2`、`j2` | `keyword`、`dec-val`、`float`、`string`、`comment`、`function`、`region-marker`、`constant`、`import`、`control-flow`、`operator`、`built-in` |
+| Julia | `julia`、`jl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`control-flow`、`operator`、`preprocessor` |
+| Makefile | `makefile`、`make`、`mk` | `keyword`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`built-in` |
+| mdoc と man のマニュアル | `mandoc`、`mdoc` | `keyword`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`import`、`variable`、`control-flow`、`operator`、`attribute` |
+| MATLAB | `matlab` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`variable`、`operator` |
+| MIPS のアセンブリ | `mips` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`other`、`special-char`、`variable`、`operator`、`built-in`、`preprocessor` |
+| Visual Basic | `monobasic`、`vb`、`vbnet` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`special-string`、`documentation`、`operator`、`preprocessor` |
+| NASM | `nasm`、`asm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`special-char`、`variable`、`control-flow`、`operator`、`built-in`、`preprocessor` |
+| Nix | `nix` | `keyword`、`dec-val`、`float`、`string`、`comment`、`constant`、`special-char`、`special-string`、`variable`、`operator`、`built-in` |
+| Objective-C | `objectivec`、`objective-c`、`objc` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`import`、`operator`、`preprocessor`、`attribute` |
+| OCaml | `ocaml`、`ml`、`mli` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`documentation`、`annotation`、`operator`、`extension`、`preprocessor`、`attribute` |
+| Octave | `octave` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`control-flow`、`operator` |
+| Pascal | `pascal`、`pas`、`delphi` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`operator`、`preprocessor` |
+| Perl | `perl`、`pl`、`pm` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`attribute` |
+| Protocol Buffers | `protobuf`、`proto` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`constant`、`special-char`、`operator` |
+| R | `r` | `keyword`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`variable`、`control-flow`、`operator`、`attribute` |
+| roff | `roff`、`groff`、`troff` | `keyword`、`dec-val`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`import`、`variable`、`control-flow`、`operator` |
+| Scala | `scala`、`sc` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`documentation`、`annotation`、`comment-var`、`control-flow`、`operator`、`built-in`、`attribute` |
+| SCSS | `scss` | `keyword`、`data-type`、`dec-val`、`float`、`char`、`string`、`comment`、`function`、`constant`、`special-char`、`import`、`documentation`、`annotation`、`variable`、`control-flow`、`operator`、`built-in`、`extension`、`preprocessor`、`attribute`、`information` |
+| Swift | `swift` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`verbatim-string`、`special-string`、`import`、`variable`、`control-flow`、`operator`、`built-in`、`preprocessor`、`attribute` |
+| Terraform | `terraform`、`hcl`、`tf`、`tfvars` | `keyword`、`data-type`、`dec-val`、`float`、`string`、`comment`、`function`、`constant`、`special-char`、`special-string`、`variable`、`control-flow`、`operator`、`built-in`、`attribute` |
+| Vue | `vue` | `keyword`、`data-type`、`dec-val`、`string`、`comment`、`other`、`special-string`、`operator`、`attribute` |
+| XSLT | `xslt`、`xsl` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`string`、`comment`、`other`、`function`、`special-char`、`variable`、`operator`、`built-in` |
+| Zig | `zig`、`zon` | `keyword`、`data-type`、`dec-val`、`base-n`、`float`、`char`、`string`、`comment`、`constant`、`special-char`、`verbatim-string`、`documentation`、`control-flow`、`operator`、`built-in` |
 
-HTML の中の JavaScript と CSS、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
-Markdown の中のコードの言語が表に無ければ、その部分を色なしとし、diagnostic は出さない。
+HTML の中の JavaScript と CSS、Vue のブロックの中のコード、Markdown のコードブロックの中のコードは、その言語の文法で分ける。
+Markdown の中のコードの言語が表にも `[code.grammars]` にも無ければ、その部分を色なしとし、diagnostic は出さない。
 
-表に無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04108 を出す。
+データの文法は、書き手が決める印の長さを数えられない。
+そのため、次の構文は、表の範囲の長さだけを読む。
+範囲を超えるものは、その構文としては読まず、ほかの規則で字句に分ける。
+たとえば、`=` が 9 個の CMake の注釈は、行末までの注釈になる。
+
+| 言語 | 印 | 読む範囲 |
+| --- | --- | --- |
+| CMake | 角括弧の引数と注釈の `=` の数 | 0 から 8 |
+| Erlang | 三重引用符の文字列の引用符の数 | 3 から 8 |
+| F# | 補間する三重引用符の文字列の `$` の数 | 1 から 6 |
+| Fortran | ホレリス定数の文字の数 | 1 から 20 |
+| R | 生の文字列のダッシュの数 | 0 から 10 |
+| Swift | 文字列と正規表現の `#` の数 | 0 から 6 |
+
+表にも `[code.grammars]` にも無い言語をコードブロックか `@listing` に書くと、コードを色なしで組み、`[code.colors]` に色を書いた本では警告 G04109 を出す。
 言語が `text` か `plain` のとき、`plain-languages` にある名前のとき、言語を書かないときは、警告を出さない。
 警告の位置は言語の名前であり、コードブロックごとに一つ出す。
-名前が、一字の追加、削除、置き換えか、隣り合う二字の入れ替えで表の名前になれば、その名前をメッセージに添える。
+名前が、一字の追加、削除、置き換えか、隣り合う二字の入れ替えで表か `[code.grammars]` の名前になれば、その名前をメッセージに添える。
 当たる名前が二つ以上あれば、文字の順で最初のものにする。
 ただし、どちらかの名前が二字以下のときは添えない。
+添える名前が無いときは、文法のファイルを `[code.grammars]` に書けば色が付くことをメッセージに続ける。
 この警告は評価の段階で出すので、出力の形によらず、LSP と `golem check` も出す。
 
-文法は `modules/golem-highlight/grammar/` に置き、生成したパーサーをコミットする。
+生成する文法は `modules/golem-highlight/grammar/` に置き、生成したパーサーをコミットする。
+データの文法は `modules/golem-highlight/grammar/data/` に置き、テキストを埋め込んだモジュールをコミットする。
+どちらも `scripts/gen-parser.sh` が作る。
 peg-hs は `[^x]` を「`^` か `x` の一字」と読むので、文法には `[^` で始まる文字クラスを書かない。
 `scripts/gen-parser.sh` は、生成の前に `scripts/ci/negated-classes.sh` でこの形を探し、見つければ失敗する。
+
+##### 足した言語の色分け
+
+golem に色分けの無い言語は、文法のファイルをプロジェクトに置き、`style.toml` に書いて足せる（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
+
+```toml
+[code.grammars]
+nim = "grammars/nim.hpeg"
+```
+
+キーは、コードブロックに書く言語の名前であり、大文字と小文字を区別しない。
+別名は、同じファイルを指すキーをもう一つ書いて付ける。
+値は、プロジェクトのルートからの相対パスである。
+足した言語は、HTML、EPUB、PDF のコードブロックと、Markdown の中のコードに使える。
+ブラウザ版の golem でも同じに読む。
+同梱の言語の名前を書くと、同梱の文法を使い、警告 G03446 を出す。
+
+ファイルは、peg-hs の文法のうち、次の決まりを守るデータの文法である。
+
+- `%module` を持つ。名前は使わない。
+- 取り込めるのは、組み込みの `Kinds.hpeg` だけである。
+- アクションと `%{ … }%` を書けない。
+- 述語は、整数、整数の引数、桁の位置の比較に限る。
+- `%nomemo` と `%nomemo-repeat` を書けない。時間がコードの長さに対して指数的に増えうるからである。
+- `[^` で始まる文字クラスを使わない。peg-hs は `[^x]` を「`^` か `x` の一字」と読み、エラーにしない。`x` でない一字は `(![x] .)` と書く。
+- 規則に、`Kinds.hpeg` の雛形と同じ名前を付けない。
+
+`Kinds.hpeg` は、字句の種類ごとに一つの雛形を持つ。
+`Kw<p>` は、`p` が読む文字を `keyword` の字句にする。
+雛形が入れ子になれば、最も外の雛形の種類にする。
+雛形の外の文字と、`Pl<p>` の中の文字は、色の無い字句になる。
+`%syntax`、`%token`、`%trivia`、`%inline` を書いても、字句は変わらない。
+
+雛形の名前と字句の種類は、次のとおりである。
+
+| 雛形 | 種類 | 雛形 | 種類 | 雛形 | 種類 |
+| --- | --- | --- | --- | --- | --- |
+| `Kw` | `keyword` | `Fu` | `function` | `Cv` | `comment-var` |
+| `Dt` | `data-type` | `Re` | `region-marker` | `Va` | `variable` |
+| `Dv` | `dec-val` | `Er` | `error` | `Cf` | `control-flow` |
+| `Bn` | `base-n` | `Cn` | `constant` | `Op` | `operator` |
+| `Fl` | `float` | `Sc` | `special-char` | `Bu` | `built-in` |
+| `Ch` | `char` | `Vs` | `verbatim-string` | `Ex` | `extension` |
+| `St` | `string` | `Ss` | `special-string` | `Pp` | `preprocessor` |
+| `Co` | `comment` | `Im` | `import` | `At` | `attribute` |
+| `Ot` | `other` | `Do` | `documentation` | `In` | `information` |
+| `Al` | `alert` | `An` | `annotation` | `Wa` | `warning` |
+
+`[code.grammars]` のファイルは、本で使わないものも含めて、評価の始めにすべて読んで検査する。
+誤りは、次の diagnostic で知らせる。
+
+| 誤り | コード | 重大度 | 位置 |
+| --- | --- | --- | --- |
+| パスの形が違うか、ルートの外を指す | G03003 | エラー | `style.toml` の値 |
+| ファイルが無い | G03448 | エラー | `style.toml` の値 |
+| 同じ名前を大文字と小文字を変えて二度書いたか、`text` か `plain` を書いた | G03445 | エラー | `style.toml` のキー |
+| 同梱の言語の名前を書いた | G03446 | 警告 | `style.toml` のキー |
+| 文法に誤りがあるか、使えない機能を使った | G03447 | エラー | 文法のファイルの行と桁 |
+| 文法がコードを最後まで読めない | G04110 | 警告 | コードブロックの言語の名前 |
+
+G03447 のメッセージの終わりには、読めなかった golem の版と、golem と一緒に配られた文法なら同じ版のものに替えることを書く（[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
+
+G04110 は、G04109 と同じく `[code.colors]` に色を書いた本で、コードブロックごとに一つ出す。
+そのコードブロックは、全体を色なしで組む。
+Markdown の中のコードが読めないときは、その部分だけを色なしとし、警告は出さない。
+
+golem に同梱しない言語の文法は、リポジトリの `extensions/grammars/<名前>.hpeg` に置き、リリースのアーカイブの `share/golem/grammars/` で配る（[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)、「配布物」の節）。
+使う人は、ファイルをプロジェクトに写し、`[code.grammars]` に一行を書く。
+golem は、プロジェクトの外にある文法を読まない。
+今ある文法の一覧は、`extensions/README.md` にある。
+
+配る文法には版の番号を付けず、golem のタグを版とする。
+同じタグの golem と文法は、必ず組み合わせて使える。
+CI は、どの文法も同じコミットの golem で読み、`extensions/grammars/test/` の見本のコードの字句を確かめる。
+文法の初めには、ライセンス（MIT）、書いた人、もとにした公式の文書を、一行ずつコメントで書く。
+書き方と寄せ方は、`extensions/README.md` にある。
+
+文法のファイルは本の入力である。
+PDF のインスタンス ID の入力と `layout-map.json` の `inputs` に含め、LSP は、まだ無いものと誤りのあるものも監視して、変われば評価し直す。
 
 #### 本文の中のコード
 
@@ -10403,7 +10551,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 - `version`：1 である。
 - `pdfSha256`：同じディレクトリの PDF のバイト列の SHA-256 を、小文字の十六進で書いたものである。
 - `mode`：本組の組版結果では `final`、[ゲラ](#ゲラ) では `galley` である。
-- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
+- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、`[code.grammars]` の文法のファイルが `grammar:<パス>`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
 - `pages`：PDF の物理ページの順に、白ページと生成物だけのページも含めて、ページごとに一つのオブジェクトを並べる。
 - `runs`：描いたクラスタの列である。後に述べる。
 
@@ -13413,6 +13561,7 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 `[vars]` の値を変えれば、`vars` を使う原稿の diagnostics とホバーが新しい値になる。
 `manifest.toml` はエディタで開いていてもディスクの内容を読み、エディタの未保存の内容は使わない。
 `plugins.lock` も同じに監視し、変わればプロジェクトを読み直す（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
+`[code.grammars]` の文法のファイルも同じに監視する（[root ADR 0873](adr/0873-read-colouring-grammars-at-run-time.md)）。
 
 動的な登録を申し出ないクライアントでは監視せず、原稿を編集したときに評価し直す。
 図版と `@listing` のファイルは監視しない。
@@ -15716,16 +15865,17 @@ HTML と EPUB を組むときも、絵を SVG にするためにフォントを�
 
 ### extensions の構成
 
-リポジトリの `extensions/` は、利用者が選んでプロジェクトに足す見本の Emet の関数とフィルタ、Rust で書いた見本のプラグインを、一か所にまとめて置く（[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+リポジトリの `extensions/` は、利用者が選んでプロジェクトに足す見本の Emet の関数とフィルタ、Rust で書いた見本のプラグイン、コードの色分けの文法を、一か所にまとめて置く（[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 見本は Golem に組み込まれていない。
 
 - 直下に、すべての Emet の見本（`.emet`）と、作った `.wasm`（`<名前>.wasm`）を置く。
+- 色分けの文法は `extensions/grammars/` に、そのテストの見本は `extensions/grammars/test/` に置く（「足した言語の色分け」の節、[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
 - Rust のプラグインのクレート、共有のクレート `ruby-common`、SDK の `golem-plugin-sdk` は、`extensions/<名前>/` のディレクトリに置く。Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh` と、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
 - ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。プラグインに入るクレートのライセンスの文書は `licenses/plugins/` にある（下の「見本のプラグイン」）。
 
 直下の Emet の見本は、下の三つの節の三つの関数と四つのフィルタ、くの字点の `kunoji.emet`、数、日付、奥付、文字の加工の関数（`numbers.emet`、`dates.emet`、`colophon.emet`、`text.emet`）である。
 後の四つのファイルの関数の例は、各ファイルの関数の前のコメントの `-- >>> ` の行にあり、golem-driver のテストが、例を組んだプレーンテキストを確かめる。
-見本の一覧、使い方、自分で関数やプラグインを作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
+見本の一覧、使い方、自分で関数、プラグイン、色分けの文法を作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
 
 ### extensions の関数
 
@@ -19530,7 +19680,7 @@ Golem のバージョンは、`X.Y.Z` か、プレリリースの識別子を付
 1.0.0 の後のバージョンの付け方と、1.0.0 から互換を守る範囲は、互換性の文書 [docs/compatibility.md](compatibility.md) にある（[docs/adr/0174](adr/0174-compatibility-promises-for-1-0.md)）。
 
 バージョンの正本は、リポジトリの根の `VERSION` である。
-golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれを埋め込む。
+golem-evaluate の `Golem.Evaluate.Version` が、コンパイルの時点にこれを埋め込む。
 全パッケージの cabal ファイルの `version` は、`VERSION` から識別子を除いた `X.Y.Z` と同じにする。
 `scripts/release/check-version.sh` が、この一致と、タグと `VERSION` の一致を検査する。
 
@@ -19544,8 +19694,10 @@ golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれ�
 - 静的にリンクしたものと同梱したデータのライセンスの文書 `THIRD_PARTY_LICENSES/`
 - ビルドの情報 `BUILDINFO`
 - エディタ向けの構文の定義 `share/golem/editors/`
+- golem に同梱しない言語の色分けの文法 `share/golem/grammars/`
 
 `share/golem/editors/` には、`tools/editors/` の `README.md`、`textmate/` の二つの文法、二つの tree-sitter の文法の `grammar.js`、`tree-sitter.json`、`src/`、`queries/` を写す（「エディタ向けの構文の定義」の節、[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+`share/golem/grammars/` には、`extensions/grammars/` のすべての `.hpeg` と、golem の `LICENSE` を写す（「足した言語の色分け」の節、[root ADR 0887](adr/0887-share-colouring-grammars-in-extensions.md)）。
 
 リリースには、三つのアーカイブのほかに、次のファイルを添える。
 

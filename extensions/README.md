@@ -1,6 +1,6 @@
 # extensions
 
-このディレクトリは、Golem の見本の Emet の関数、Emet のフィルタ、Rust で書いたプラグインを、一か所にまとめて置く（[root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+このディレクトリは、Golem の見本の Emet の関数、Emet のフィルタ、Rust で書いたプラグイン、コードの色分けの文法を、一か所にまとめて置く（[root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)、[root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)）。
 英語の同じ文書は [README.en.md](./README.en.md) にある。
 
 ## このディレクトリについて
@@ -9,11 +9,12 @@
 利用者が、必要な見本を選んで、自分のプロジェクトに足す。
 Golem の本体の命令と文法は、見本が無くても変わらない。
 
-見本には、Emet の関数とプラグインの二種類がある。
+見本には、Emet の関数、プラグイン、コードの色分けの文法の三種類がある。
 Emet の関数（拡張子 `.emet`）は、出版社や編集部で本を作る人と組版のオペレーターが、自分たちの本のために書くものである（使い手のマニュアルの付録 J「関数を書く言語 Emet」）。
 関数には配布の仕組みが無いので、使うときはファイルをプロジェクトに写す。
 一方、プラグイン（拡張子 `.wasm`）は、プログラムを書く技術者が作り、ほかの人に配って使ってもらうものである。
 プラグインは、`manifest.toml` で URL かパスを宣言して読み込む（使い手のマニュアルの第 10 章「プラグイン」）。
+色分けの文法（拡張子 `.hpeg`）は、Golem に色分けの無い言語のコードブロックに色を付けるもので、ファイルをプロジェクトに写して使う（[root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)）。
 
 Emet は、Golem の 1.x のあいだ実験的な機能である。
 二つ目の数が上がったバージョンで、ここの関数が動かなくなることがある。
@@ -22,6 +23,7 @@ Emet は、Golem の 1.x のあいだ実験的な機能である。
 
 - 直下に、すべての Emet の見本（`.emet`）と、作ったプラグイン（`<名前>.wasm`）を置く。
 - Rust のプラグインのクレート、共有のクレート `ruby-common`、プラグインを書く補助のクレート `golem-plugin-sdk` は、`<名前>/` のディレクトリに置く。
+- 色分けの文法は `grammars/` に、そのテストの見本は `grammars/test/` に置く。
 - Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、プラグインを作るスクリプト `build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh`、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
 - ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。
 
@@ -88,6 +90,16 @@ Golem のリリースにも、同じ `.wasm` が添えてある。
 | `dollar-math.wasm` | 数式を `$…$` と `$$…$$` で書けるようにする | `半開区間 $[0,1)$` | `[plugins.dollar-math]` だけ |
 
 各プラグインの引数、データの形、出す diagnostic は、仕様書の「[見本のプラグイン](../docs/specifications.md#見本のプラグイン)」の節と、使い手のマニュアルの第 10 章にある。
+
+### 色分けの文法
+
+Golem に組み込んでいない言語の文法である。
+ライセンスは、どれも [MIT License](../LICENSE) である。
+Golem のリリースのアーカイブの `share/golem/grammars/` にも、同じファイルとライセンス文が入っている。
+
+| ファイル | 言語 | もとにした文書 |
+| --- | --- | --- |
+| `grammars/nim.hpeg` | Nim | [Nim Manual](https://nim-lang.org/docs/manual.html) 2.4.4 の字句の章 |
 
 ## 使い方
 
@@ -247,6 +259,20 @@ $$
 コードの中の `$` は、そのまま書ける。
 `math` と `tikz` の囲みには、この拡張を使う本でも `@math` を前に置く。
 
+### 色分けの文法を使う
+
+1. 使っている golem と同じ版の文法を、プロジェクトに写す。アーカイブの `share/golem/grammars/` か、GitHub の同じタグの `extensions/grammars/` から取る。
+2. `style.toml` の `[code.grammars]` に、コードブロックに書く言語の名前と、写したファイルのパスを書く。
+
+```toml
+[code.grammars]
+nim = "grammars/nim.hpeg"
+```
+
+色は、ほかの言語と同じく `[code.colors]` で決める。
+golem を別の版に替えて、文法が読めないというエラー（G03447）が出たら、その版の文法に写し替える。
+プロジェクトを人に渡すときは、文法のライセンス文（[LICENSE](../LICENSE)）も一緒に入れる。
+
 ## 自分で作るときの案内
 
 ### Emet のインラインとブロックの命令
@@ -310,6 +336,33 @@ cabal test golem-driver:test:golem-driver-cli-test --test-option=-p --test-optio
 ```
 
 ほかの見本は、それぞれ golem-driver のテストが確かめる（`KaomojiAaEmojiSpec.hs`、`SugarFiltersSpec.hs`、`KunojiSpec.hs`、`PluginsSpec.hs`）。
+
+### 色分けの文法を書く
+
+足りない言語の文法は、プルリクエストで寄せられる。
+書き方は、仕様書の「[足した言語の色分け](../docs/specifications.md#足した言語の色分け)」の節にある。
+
+1. `extensions/grammars/<名前>.hpeg` に文法を書く。`<名前>` は、「[資料の一覧](../docs/research/highlight-language-sources.md)」にある名前とする。初めの三行には、次のコメントを書く。
+
+   ```text
+   # SPDX-License-Identifier: MIT
+   # Copyright (c) <年> <書いた人>
+   # Source: <公式の文書の名前、版、URL>
+   ```
+
+2. `extensions/grammars/test/<名前>.txt` に見本のコードを、`extensions/grammars/test/<名前>.tokens` にその字句を書く。`.tokens` には、一つの字句を一行として、種類、タブ、文字を書く。種類の無い字句は種類を `-` とし、見本の一行が終わるごとに空の行を置く。`.tokens` を空のファイルにしてテストを走らせると、実際の字句がこの形で出る。一つずつ確かめてから写し、各行の頭に付いた字下げを除き、落ちた終わりの空の行を足す。
+3. この文書と `README.en.md` の表に足す。
+4. 下のテストを走らせる。
+
+```sh
+cabal test golem-highlight:test:golem-highlight-extensions-test
+sh scripts/ci/grammar-headers.sh extensions/grammars/*.hpeg
+```
+
+文法は、その言語の公式の仕様と文書だけから書く（[root ADR 0856](../docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
+ほかの道具の色分けの定義や文法は、ライセンスを問わず、見ることも写すこともしない。
+プルリクエストには、参照した文書の一覧と、ほかの道具の定義を見ていないことを書く。
+これを言えない文法は受け入れない。
 
 ## 作り直し
 

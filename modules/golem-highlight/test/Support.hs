@@ -1,5 +1,5 @@
 -- | Checks of the tokens of a language.
-module Support (gives, plain) where
+module Support (gives, plain, tokensOf) where
 
 import Data.List (isSubsequenceOf)
 import Data.Text (Text)
@@ -12,15 +12,19 @@ import Test.Tasty.HUnit (assertBool, testCase)
 neighbours of one kind joined) of the kind. Tokens without a kind and tokens
 between them need not be listed.
 -}
-gives :: Language -> TestName -> Text -> [(TokenKind, Text)] -> TestTree
+gives :: Bundled -> TestName -> Text -> [(TokenKind, Text)] -> TestTree
 gives language name code expected =
   testCase name (assertBool (unlines ["expected " <> show expected, "within   " <> show actual]) (expected `isSubsequenceOf` actual))
   where
-    actual = [(k, t) | line <- tokenize language code, Token (Just k) t <- line]
+    actual = [(k, t) | line <- tokensOf language code, Token (Just k) t <- line]
 
 -- | None of these texts is in a token with a kind.
-plain :: Language -> TestName -> Text -> [Text] -> TestTree
+plain :: Bundled -> TestName -> Text -> [Text] -> TestTree
 plain language name code texts =
   testCase name (assertBool (show actual) (and [not (t `T.isInfixOf` c) | t <- texts, c <- actual]))
   where
-    actual = [t | line <- tokenize language code, Token (Just _) t <- line]
+    actual = [t | line <- tokensOf language code, Token (Just _) t <- line]
+
+-- | The tokens of a language of golem, whose grammar reads every code (I2).
+tokensOf :: Bundled -> Text -> [[Token]]
+tokensOf language code = either (error . show) id (tokenize builtIn (Bundled language) code)

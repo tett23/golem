@@ -295,7 +295,7 @@ IO の中で回すのは一回の組版が [code: mapConcurrently] を使うか�
 
 Golem は、コンパイルの時点でファイルを読まない。
 実行ファイルに埋め込むファイルの中身は、[code: scripts/gen-embedded.sh] がファイルから生成してコミットしたモジュールが持つ（第[ref-number build-test]章）。
-golem-driver の [code: Golem.Driver.Version] はリポジトリの [code: VERSION] を、golem-evaluate の [code: Golem.Evaluate.Explain] は diagnostic のコードの説明を埋め込んでいる。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+golem-evaluate は、[code: Golem.Evaluate.Version] にリポジトリの [code: VERSION] を、[code: Golem.Evaluate.Explain] に diagnostic のコードの説明を埋め込んでいる。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
 golem-layout の [code: Golem.Layout.Hyphenation.EnUs] など、言語ごとの分綴のモジュールは、hyph-utf8 のパターンを埋め込んでいる。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md]（root ADR 0779「分綴のパターンを、Template Haskell でなく、生成してコミットしたモジュールで埋め込む」）]
 ファイルが変わったのに生成し直していなければ、CI が止める。
 

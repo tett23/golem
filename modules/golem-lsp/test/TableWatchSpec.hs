@@ -124,6 +124,24 @@ tableWatchTests =
             LT.sendNotification M.SMethod_WorkspaceDidChangeWatchedFiles (L.DidChangeWatchedFilesParams [L.FileEvent (L.filePathToUri (dir </> "data/words.tsv")) L.FileChangeType_Created])
             waitDiagnostics dir "manifest.toml" (notElem "G03102")
           cleared @?= ["G03023"],
+      testCase "root ADR 0873: the files of [code.grammars] are watched, and creating or correcting one publishes the diagnostics again" $
+        withProject [("a.gm", "一。\n"), ("style.toml", "[code.grammars]\nnim = \"g/nim.hpeg\"\n")] $ \dir -> do
+          ws <- openWorkspace dir
+          codesOf ws "style.toml" @?= ["G03448"]
+          assertBool "one that is not there" (Set.member "g/nim.hpeg" (tablesToWatch ws))
+          (broken, fixed, again) <- lspSession True dir $ do
+            _ <- waitDiagnostics dir "style.toml" (elem "G03448")
+            let write kind bytes = do
+                  liftIO (createDirectoryIfMissing True (dir </> "g") >> BS.writeFile (dir </> "g/nim.hpeg") bytes)
+                  LT.sendNotification M.SMethod_WorkspaceDidChangeWatchedFiles (L.DidChangeWatchedFilesParams [L.FileEvent (L.filePathToUri (dir </> "g/nim.hpeg")) kind])
+            write L.FileChangeType_Created "%module Nim\nToks <- Nowhere\n"
+            broken <- waitDiagnostics dir "g/nim.hpeg" (not . null)
+            write L.FileChangeType_Changed "%module Nim\nToks <- .*\n"
+            fixed <- waitDiagnostics dir "g/nim.hpeg" null
+            write L.FileChangeType_Changed "%module Nim\nToks <- .*\n%{ }%\n"
+            again <- waitDiagnostics dir "g/nim.hpeg" (not . null)
+            pure (broken, fixed, again)
+          (broken, fixed, again) @?= (["G03447"], [], ["G03447"]),
       -- docs/adr/0185
       testCase "manifest.toml is watched; a change of [vars] on the disk evaluates again" $
         withProject [("a.gm", "[= vars.product]\n")] $ \dir -> do

@@ -1,0 +1,97 @@
+%module Ada
+%import Kinds.hpeg
+
+# Ada: the Ada Reference Manual, 2022 Edition, clause 2 "Lexical Elements",
+# https://ada-rapporteur-group.github.io/ARM/Ada_2022/RM-2.html
+# (a clause such as 2.4.1 is the page RM-2-4-1.html).
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Tok*
+Tok <- Pl<[ \t\r\n]+>
+     / Word
+     / Number
+     / Comment
+     / String
+     / Pl<[)\]]> Tick?
+     / Character
+     / Operator
+     / Pl<.>
+
+# 2.3 "Identifiers": letters, digits and underlines, also outside ASCII. Letter case does not matter.
+IdStart <- [A-Za-z\u{80}-\u{10FFFF}]
+IdPart <- [A-Za-z0-9_\u{80}-\u{10FFFF}]
+Name <- IdStart IdPart*
+
+# An apostrophe right after a name or a closing bracket begins no character literal:
+# it is the one of an attribute (4.1.4 "Attributes") or of a qualified expression (4.7 "Qualified
+# Expressions").
+# Access, Delta, Digits, Mod and Range are reserved words that name attributes too.
+Word <- (Pragma / Kw<Reserved !IdPart> / Cn<Truth !IdPart> / Dt<Standard !IdPart> / Pl<Name>) Tick?
+Tick <- Pl<'\''> At<Name>?
+
+# 2.8 "Pragmas": the name of a pragma follows the word.
+Pragma <- Kw<[Pp][Rr][Aa][Gg][Mm][Aa] !IdPart> Pl<[ \t]+> Pp<Name>
+
+# 2.9 "Reserved Words".
+Reserved <- [Aa] ([Bb][Oo][Rr][Tt] / [Bb][Ss][Tt][Rr][Aa][Cc][Tt] / [Bb][Ss] / [Cc][Cc][Ee][Pp][Tt]
+                / [Cc][Cc][Ee][Ss][Ss] / [Ll][Ii][Aa][Ss][Ee][Dd] / [Ll][Ll] / [Nn][Dd] / [Rr][Rr][Aa][Yy] / [Tt])
+          / [Bb] ([Ee][Gg][Ii][Nn] / [Oo][Dd][Yy])
+          / [Cc] ([Aa][Ss][Ee] / [Oo][Nn][Ss][Tt][Aa][Nn][Tt])
+          / [Dd] ([Ee][Cc][Ll][Aa][Rr][Ee] / [Ee][Ll][Aa][Yy] / [Ee][Ll][Tt][Aa] / [Ii][Gg][Ii][Tt][Ss] / [Oo])
+          / [Ee] ([Ll][Ss][Ee] / [Ll][Ss][Ii][Ff] / [Nn][Dd] / [Nn][Tt][Rr][Yy] / [Xx][Cc][Ee][Pp][Tt][Ii][Oo][Nn]
+                / [Xx][Ii][Tt])
+          / [Ff] ([Oo][Rr] / [Uu][Nn][Cc][Tt][Ii][Oo][Nn])
+          / [Gg] ([Ee][Nn][Ee][Rr][Ii][Cc] / [Oo][Tt][Oo])
+          / [Ii] ([Ff] / [Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee] / [Nn] / [Ss])
+          / [Ll] ([Ii][Mm][Ii][Tt][Ee][Dd] / [Oo][Oo][Pp])
+          / [Mm][Oo][Dd]
+          / [Nn] ([Ee][Ww] / [Oo][Tt] / [Uu][Ll][Ll])
+          / [Oo] ([Ff] / [Rr] / [Tt][Hh][Ee][Rr][Ss] / [Uu][Tt] / [Vv][Ee][Rr][Rr][Ii][Dd][Ii][Nn][Gg])
+          / [Pp] ([Aa][Cc][Kk][Aa][Gg][Ee] / [Aa][Rr][Aa][Ll][Ll][Ee][Ll] / [Rr][Aa][Gg][Mm][Aa]
+                / [Rr][Ii][Vv][Aa][Tt][Ee] / [Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee] / [Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd])
+          / [Rr] ([Aa][Ii][Ss][Ee] / [Aa][Nn][Gg][Ee] / [Ee][Cc][Oo][Rr][Dd] / [Ee][Mm] / [Ee][Nn][Aa][Mm][Ee][Ss]
+                / [Ee][Qq][Uu][Ee][Uu][Ee] / [Ee][Tt][Uu][Rr][Nn] / [Ee][Vv][Ee][Rr][Ss][Ee])
+          / [Ss] ([Ee][Ll][Ee][Cc][Tt] / [Ee][Pp][Aa][Rr][Aa][Tt][Ee] / [Oo][Mm][Ee] / [Uu][Bb][Tt][Yy][Pp][Ee]
+                / [Yy][Nn][Cc][Hh][Rr][Oo][Nn][Ii][Zz][Ee][Dd])
+          / [Tt] ([Aa][Gg][Gg][Ee][Dd] / [Aa][Ss][Kk] / [Ee][Rr][Mm][Ii][Nn][Aa][Tt][Ee] / [Hh][Ee][Nn]
+                / [Yy][Pp][Ee])
+          / [Uu] ([Nn][Tt][Ii][Ll] / [Ss][Ee])
+          / [Ww] ([Hh][Ee][Nn] / [Hh][Ii][Ll][Ee] / [Ii][Tt][Hh])
+          / [Xx][Oo][Rr]
+
+# A.1 "The Package Standard": the predefined types and subtypes, and the values of Boolean.
+Standard <- [Bb][Oo][Oo][Ll][Ee][Aa][Nn]
+          / [Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr]
+          / [Dd][Uu][Rr][Aa][Tt][Ii][Oo][Nn]
+          / [Ff][Ll][Oo][Aa][Tt]
+          / [Ii][Nn][Tt][Ee][Gg][Ee][Rr]
+          / [Nn][Aa][Tt][Uu][Rr][Aa][Ll]
+          / [Pp][Oo][Ss][Ii][Tt][Ii][Vv][Ee]
+          / [Ss][Tt][Rr][Ii][Nn][Gg]
+          / [Ww] ([Ii][Dd][Ee] '_' [Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr] / [Ii][Dd][Ee] '_' [Ss][Tt][Rr][Ii][Nn][Gg]
+                / [Ii][Dd][Ee] '_' [Ww][Ii][Dd][Ee] '_' [Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr]
+                / [Ii][Dd][Ee] '_' [Ww][Ii][Dd][Ee] '_' [Ss][Tt][Rr][Ii][Nn][Gg])
+Truth <- [Ff][Aa][Ll][Ss][Ee]
+       / [Tt][Rr][Uu][Ee]
+
+# 2.4.2 "Based Literals" and 2.4.1 "Decimal Literals": a literal with a point is real, and so is
+# one with a negative exponent. Two points after a number are the delimiter of a range.
+Number <- Bn<Numeral '#' BasedNumeral ('.' BasedNumeral)? ('#' Exponent?)?>
+        / Fl<Numeral ('.' Numeral Exponent? / [Ee] '-' Numeral)>
+        / Dv<Numeral Exponent?>
+Numeral <- [0-9]+ ('_' [0-9]+)*
+BasedNumeral <- [0-9A-Fa-f]+ ('_' [0-9A-Fa-f]+)*
+Exponent <- [Ee] [+\-]? Numeral
+
+# 2.7 "Comments".
+Comment <- Co<'--' (!'\n' .)*>
+
+# 2.6 "String Literals": on one line; two quotation marks are one in the string.
+String <- St<'"' ('""' / !["\n] .)* '"'?>
+
+# 2.5 "Character Literals": any one graphic character, an apostrophe too.
+Character <- Ch<'\'' !'\n' . '\''>
+
+# 2.2 "Lexical Elements, Separators, and Delimiters": the delimiters of 4.5 "Operators
+# and Expression Evaluation", the
+# assignment, and the compound ones. The brackets, points, commas, colons and semicolons have no kind.
+Operator <- Op<'=>' / '..' / '**' / ':=' / '/=' / '>=' / '<=' / '<<' / '>>' / '<>' / [&*+\-/<=>|@]>

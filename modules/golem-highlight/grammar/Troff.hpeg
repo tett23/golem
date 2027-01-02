@@ -1,0 +1,116 @@
+%library
+# The tokens that the roff of groff and that of mandoc share (root ADR 0856).
+#
+# "groff" is groff(7) of groff 1.25,
+# https://man7.org/linux/man-pages/man7/groff.7.html; "mandoc" is roff(7) of
+# mandoc, https://mandoc.bsd.lv/man/roff.7.html.
+#
+# The grammar that imports this gives requestKind, the kind of the name of a
+# request or a macro, and argumentKind, that of a word after a name; and is
+# and plain, a piece with a kind and one without.
+#
+# Every token ends before a line feed, so that the next one starts a line.
+# The characters that .cc and .ec put in the place of . and \ are not known.
+TroffTok :: Pieces
+TroffTok <- '\n' { plain "\n" }
+          / Control
+          / ps:TextPart+ { mconcat ps }
+
+# mandoc, "LANGUAGE SYNTAX", groff, "Control characters": a control line. The
+# rest of it goes by its name.
+Control :: Pieces
+Control <- t:$(Mark Prefix ["#] (!'\n' .)*) { is Comment t }
+         / m:$Mark '.' &End { is Keyword (m <> ".") }
+         / m:$Mark n:$TroffName r:Rest(n) { is (requestKind n) (m <> n) <> r }
+Mark <- [.'] TroffBlank*
+TroffBlank <- [ \t\r]
+End <- TroffBlank / '\n' / !.
+TroffName <- (![ \t\r\n\\] .)+
+Name1 :: Text
+Name1 <- $TroffName
+
+# groff, "Request short reference": ig, whose text goes on to a line of .. or
+# of the macro it names; those that take the name of a macro, of a string or
+# of a register; those that take a text, in which a " is no quote; and the
+# conditional ones.
+Rest(name :: Text) :: Pieces
+Rest <- &{ name == "ig" } s:$TroffBlank* e:$TroffName? as:Argument(name)* t:$Ignored(if T.null e then "." else e)*
+        { plain s <> is Function e <> mconcat as <> is Comment t }
+      / &{ name `elem` T.words "de de1 am am1" } s:$TroffBlank+ n:Name1 b:$TroffBlank* e:$TroffName? as:Argument(name)*
+        { plain s <> is Function n <> plain b <> is Function e <> mconcat as }
+      / &{ name `elem` T.words "ds ds1 as as1" } s:$TroffBlank+ n:Name1 ps:TextPart* { plain s <> is Variable n <> mconcat ps }
+      / &{ name `elem` T.words "nr rr aln af rnn length chop substring" } s:$TroffBlank+ n:Name1 as:Argument(name)* { plain s <> is Variable n <> mconcat as }
+      / &{ name `elem` T.words "if ie while" } s:$TroffBlank* n:$'!'* c:Condition t:Then { plain s <> is Operator n <> c <> t }
+      / &{ name `elem` T.words "el nop" } Then
+      / &{ name `elem` T.words "ab tm tm1 tmc" } ps:TextPart* { mconcat ps }
+      / as:Argument(name)* { mconcat as }
+Ignored(end :: Text) :: ()
+Ignored <- '\n' !IgnoredEnd(end) (!'\n' .)*
+IgnoredEnd(end :: Text) :: ()
+IgnoredEnd <- '.' TroffBlank* n:Name1 &{ n == end } &End { () }
+
+# groff, "Control structures", mandoc, "REQUEST REFERENCE", if: the condition, which
+# has no space outside of its strings, and the text or the control line after it
+Condition :: Pieces
+Condition <- c:$([etnov] &(TroffBlank / '\\{')) { is Keyword c }
+           / c:$[cdrmFS] s:$TroffBlank+ n:Name1 { is Keyword c <> plain (s <> n) }
+           / d:$(![a-zA-Z0-9(+\-.|\\ \t\r\n] .) as:Compared(d)* m:$. &{ m == d } bs:Compared(d)* e:Closing(d)? { is String' d <> mconcat as <> is String' m <> mconcat bs <> foldMap (is String') e }
+           / ps:Expression* { mconcat ps }
+Compared(delimiter :: Text) :: Pieces
+Compared <- !Closing(delimiter) p:(TroffEscape / StringCharacter) { p }
+Character1 :: Text
+Character1 <- $(!'\n' .)
+Closing(delimiter :: Text) :: Text
+Closing <- c:Character1 &{ c == delimiter } { c }
+Expression :: Pieces
+Expression <- !'\\{' TroffEscape
+            / Measure
+            / o:$[+\-*/%<>=&:?|!]+ { is Operator o }
+            / t:$(![\\ \t\r\n] .) { plain t }
+Then :: Pieces
+Then <- s:$TroffBlank* bs:Brace* r:(Control / TextRest) { plain s <> mconcat bs <> r }
+Brace :: Pieces
+Brace <- b:$'\\{' s:$TroffBlank* { is SpecialChar b <> plain s }
+
+# groff, "Numeric expressions" and "Measurements": a number and its unit
+Measure :: Pieces
+Measure <- i:$[0-9]* '.' f:$([0-9]+ Unit?) { is Float' (i <> "." <> f) }
+         / n:$([0-9]+ Unit?) { is DecVal n }
+Unit <- [uicpPzsfmnvM] ![a-zA-Z0-9]
+
+# groff, "Calling macros": the arguments, which spaces divide and double quotes hold together
+Argument(name :: Text) :: Pieces
+Argument <- s:$TroffBlank+ a:FirstWord(name)? { plain s <> fold a }
+          / TroffEscape
+          / t:$(![\\ \t\r\n] .)+ { plain t }
+FirstWord(name :: Text) :: Pieces
+FirstWord <- '"' ps:QuotedPart* c:$'"'? { is String' "\"" <> mconcat ps <> is String' c }
+           / s:$[+\-]? n:Measure &(End / '\\') { is Operator s <> n }
+           / w:Name1 &{ argumentKind name w /= Nothing } &End { piece (Piece (argumentKind name w) w) }
+QuotedPart :: Pieces
+QuotedPart <- TroffEscape / t:$('""' / !["\\\n] .)+ { is String' t }
+
+TextPart :: Pieces
+TextPart <- TroffEscape / t:$(![\\\n] .)+ { plain t }
+
+# groff, "Escape sequence short reference", mandoc, "ESCAPE SEQUENCE
+# REFERENCE". In the definition of a macro they have more than one backslash
+# or \E.
+TroffEscape :: Pieces
+TroffEscape <- t:$(Prefix ["#] (!'\n' .)*) { is Comment t }
+             / t:$(Prefix ([*$gkV] / 'n' [+\-]?) EscapeName) { is Variable t }
+             / t:$(Prefix ([fFmMY] EscapeName / 's' [+\-]? ('(' [+\-]? Two / Bracket / '\'' (!['\n] .)* '\''? / [1-3] [0-9] / !'\n' .))) { is Other t }
+             / o:$(Prefix [ABbCDHhlLNoRSvwXxZ]) d:$(![a-zA-Z0-9 \\\n] .) ps:EscapePart(d)* c:Closing(d)? { is SpecialChar (o <> d) <> mconcat ps <> foldMap (is SpecialChar) c }
+             / t:$(Prefix ('(' Two / Bracket / !'\n' .)?) { is SpecialChar t }
+Prefix <- '\\'+ ('E' &[*$nfs(\[])?
+EscapeName <- '(' Two / Bracket / !'\n' .
+Two <- (!'\n' .)? (!'\n' .)?
+Bracket <- '[' (Bracket / ![\]\n] .)* ']'?
+EscapePart(delimiter :: Text) :: Pieces
+EscapePart <- !Closing(delimiter) p:(TroffEscape / Measure / PlainCharacter) { p }
+StringCharacter :: Pieces
+StringCharacter <- t:Character1 { is String' t }
+PlainCharacter :: Pieces
+PlainCharacter <- t:Character1 { plain t }
+TextRest :: Pieces
+TextRest <- ps:TextPart* { mconcat ps }

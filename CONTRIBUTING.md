@@ -338,7 +338,7 @@ ghcup を上げるときは、`scripts/release/build-linux.sh` の ghcup のバ�
 Haskell のコードは fourmolu 0.21.0.0 で整形し、hlint 3.10 の指摘をなくす。
 どちらも CI の `format` ジョブで検査する。
 生成したパーサー（`modules/golem-parser/src/Golem/Parser/Generated.hs`）、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）、`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）は対象外である。
-`scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の三つのモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs`、`modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs`、`modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
+`scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の三つのモジュール（`modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs`、`modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs`、`modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
 同じスクリプトが生成する golem-layout の分綴のパターンのモジュール（`modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs`）も対象外である。
 
 文法（`modules/golem-parser/grammar/Golem.hpeg`）を変えたら、`scripts/gen-parser.sh` で生成し直して、生成物もコミットする。
@@ -347,7 +347,7 @@ golem-parser のテストは、二つの文法が同じ入力を受理するこ�
 文法にラベルを足すときは、ラベルを外しても受理する言語が変わらないことを確かめ、理由のコメントを添えて `%safe` を書く。
 `scripts/gen-parser.sh` は peg-hs の警告を誤りとして扱うので、`%safe` のないラベルがあると生成が失敗する（[golem-parser ADR 0007](./docs/golem-parser/adr/0007-grammar-label-safety.md)）。
 
-コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg`）は、言語の公式の仕様だけから書く（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
+コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg` と `modules/golem-highlight/grammar/data/*.hpeg`）は、言語の公式の仕様だけから書く（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
 skylighting、KDE、TextMate、tree-sitter など、ほかの道具の定義は、ライセンスによらず、見ることも写すこともしない。
 PR の説明には、見た仕様の一覧と、ほかの道具の定義を見ていないことを書く。
 
@@ -507,7 +507,7 @@ CI の `textlint` ジョブ（`docs.yml`）も同じスクリプトを走らせ�
 リリースの手順は次のとおりである（[docs/adr/0004](./docs/adr/0004-binary-distribution-and-release.md)）。
 
 1. セキュリティ監査をする（[docs/adr/0035](./docs/adr/0035-security-hardening.md)）。プレリリース（`rc` などの識別子が付くタグ）を含め、`v` で始まるタグのリリースのたびに行う。前の監査からの変更を中心に、信頼できない入力（原稿、TOML、画像、フォント、CSL-JSON、プラグイン、シンボリックリンク）と CI のワークフローを調べる。結果は `docs/audits/<日付>-security-audit.md` に日本語で記録し、プルリクエストで `main` に入れる。記録はコミットしたあとは変更しない。見つかった問題は、失敗するテストを先に書いてから直す。仕様を変える修正には ADR を書く。監査の記録と修正が `main` に入るまで、タグを付けない。
-2. バージョンを上げるプルリクエストを作る。リポジトリの根の `VERSION` を新しいバージョン（例：`0.1.0-rc1`）に書き換え、識別子を除いた `X.Y.Z` を全パッケージの cabal ファイルの `version` に書く。CI の `release-scripts` ジョブが、二つの一致を検査する。`VERSION` を書き換えた後に `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` も同じプルリクエストに入れる（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
+2. バージョンを上げるプルリクエストを作る。リポジトリの根の `VERSION` を新しいバージョン（例：`0.1.0-rc1`）に書き換え、識別子を除いた `X.Y.Z` を全パッケージの cabal ファイルの `version` に書く。CI の `release-scripts` ジョブが、二つの一致を検査する。`VERSION` を書き換えた後に `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs` も同じプルリクエストに入れる（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 3. プルリクエストを `main` にマージする。
 4. マージしたコミットで、`.github/workflows/release.yml` の `workflow_dispatch` の実行が成功したことを確かめる（[root ADR 0781](./docs/adr/0781-restore-the-release-workflow.md)）。`gh workflow run release.yml --ref <ブランチ>` で、そのコミットを指すブランチから起動し、`gh run view <実行の ID> --json headSha,conclusion` で、`headSha` がそのコミットで、`conclusion` が `success` であることを見る。週に一度の `schedule` の実行は、`ci` と `determinism` を省くので、代わりにはならない。成功するまで、タグを付けない。
 5. この `golem` が使うコマンドを持つ ktav がリリースされていることを確かめる。`ktav license bom` を使うので、ktav v1.0.0 より先に `golem` のタグを付けない（[root ADR 0895](./docs/adr/0895-put-the-font-bill-of-materials-beside-the-output.md)）。順番が逆になると、`--check-font-licenses` のビルドが、入れられる ktav の無いまま止まる。

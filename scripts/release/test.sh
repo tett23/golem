@@ -1721,6 +1721,10 @@ for f in $EDITOR_FILES tree-sitter-emet/test/corpus/blocks.txt; do
   mkdir -p "$(dirname "$PK/root/tools/editors/$f")"
   printf '%s\n' "$f" >"$PK/root/tools/editors/$f"
 done
+# the grammars of colours (root ADR 0887), and a sample that the archive leaves out
+mkdir -p "$PK/root/extensions/grammars/test"
+for f in nim solidity; do printf '%s\n' "$f" >"$PK/root/extensions/grammars/$f.hpeg"; done
+printf 'a sample\n' >"$PK/root/extensions/grammars/test/nim.txt"
 printf 'v99.0.0\n' >"$PK/root/third_party/wasmtime/VERSION"
 # the prepared directories of sofel and emet, whose VERSION goes to
 # BUILDINFO (root ADR 0781)
@@ -1756,6 +1760,11 @@ for f in $EDITOR_FILES; do
   if [ "$(cat "$PK/x/golem-v1.2.3-linux-x86_64/share/golem/editors/$f" 2>/dev/null)" = "$f" ]; then ok; else ng "package: the archive has share/golem/editors/$f"; fi
 done
 if [ ! -e "$PK/x/golem-v1.2.3-linux-x86_64/share/golem/editors/tree-sitter-emet/test" ]; then ok; else ng "package: the archive has no tests of the grammars"; fi
+PG=$PK/x/golem-v1.2.3-linux-x86_64/share/golem/grammars
+if [ "$(cd "$PG" 2>/dev/null && ls -A | sort | tr '\n' ' ')" = "LICENSE nim.hpeg solidity.hpeg " ] &&
+  cmp -s "$PG/LICENSE" "$PK/root/LICENSE" &&
+  cmp -s "$PG/nim.hpeg" "$PK/root/extensions/grammars/nim.hpeg" &&
+  cmp -s "$PG/solidity.hpeg" "$PK/root/extensions/grammars/solidity.hpeg"; then ok; else ng "root ADR 0887 I4: share/golem/grammars/ of the archive has each grammar of extensions/grammars/ as it is, and the license"; fi
 if grep -qx 'commit: 0123456789abcdef0123456789abcdef01234567' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO" 2>/dev/null &&
   grep -qx 'gmp: 6.3.0' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO" &&
   grep -qx 'wasmtime: v99.0.0' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO"; then ok; else ng "package: BUILDINFO"; fi
@@ -2153,7 +2162,7 @@ SMOKE_NAME=golem-v1.2.3-linux-x86_64
 # smoke_archive [MISSING]: the archive and its .sha256, without MISSING
 smoke_archive() {
   rm -rf "$SM"
-  mkdir -p "$SM/$SMOKE_NAME/THIRD_PARTY_LICENSES"
+  mkdir -p "$SM/$SMOKE_NAME/THIRD_PARTY_LICENSES" "$SM/$SMOKE_NAME/share/golem/grammars"
   fake "$SM/$SMOKE_NAME" golem '
 case $1 in
   --version) echo "golem 1.2.3" ;;
@@ -2172,7 +2181,7 @@ case $1 in
     case " $* " in *" --target "*) ;; *) for t in html epub text pdf; do mkdir -p "build/$t" && echo out >"build/$t/out"; done ;; esac
     while [ $# -gt 0 ]; do
       case $1 in
-        --target) mkdir -p "build/$2" && echo out >"build/$2/out"; shift 2 ;;
+        --target) mkdir -p "build/$2" && printf "%s\n" "${FAKE_OUT-<span class=\"kw\">proc</span>}" >"build/$2/out"; shift 2 ;;
         --format) if [ "$2" = json ]; then json=1; fi; shift 2 ;;
         *) shift ;;
       esac
@@ -2199,6 +2208,7 @@ esac'
   : >"$SM/$SMOKE_NAME/LICENSE"
   : >"$SM/$SMOKE_NAME/BUILDINFO"
   : >"$SM/$SMOKE_NAME/THIRD_PARTY_LICENSES/README"
+  : >"$SM/$SMOKE_NAME/share/golem/grammars/nim.hpeg"
   if [ $# -gt 0 ]; then rm -f "$SM/$SMOKE_NAME/$1"; fi
   tar -C "$SM" -czf "$SM/$SMOKE_NAME.tar.gz" "$SMOKE_NAME"
   printf '%s  %s\n' "$(sha "$SM/$SMOKE_NAME.tar.gz")" "$SMOKE_NAME.tar.gz" >"$SM/$SMOKE_NAME.tar.gz.sha256"
@@ -2228,9 +2238,11 @@ expect "root ADR 0829 A2: smoke: a preflight that writes a diagnostic" 1
 if grep -q G09014 "$WORK/err"; then ok; else ng "root ADR 0829 A2: smoke: the diagnostic of the preflight is shown"; fi
 run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
 expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
+run env FAKE_OUT=proc sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+expect "root ADR 0887 A1: smoke: a grammar of the archive that gives no colours" 1
 run smoke 1.2.4
 expect "smoke: another version" 1
-for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README; do
+for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README share/golem/grammars/nim.hpeg; do
   smoke_archive "$f"
   run smoke 1.2.3
   expect "smoke: an archive without $f" 1

@@ -1,0 +1,120 @@
+%module Scss
+%import Kinds.hpeg
+
+# SCSS, the syntax of Sass that extends CSS. "Sass": the Sass documentation,
+# https://sass-lang.com/documentation/ (its pages are named below), over CSS
+# Syntax Module Level 3 (https://www.w3.org/TR/css-syntax-3/), Selectors Level
+# 4 (https://www.w3.org/TR/selectors-4/), CSS Values and Units Level 4
+# (https://www.w3.org/TR/css-values-4/) and CSS Color Level 4
+# (https://www.w3.org/TR/css-color-4/).
+Toks <- Tok*
+Tok <- Space / AtRule / Assignment / Declaration / Selector / Op<';'> / Pl<.>
+
+# Sass, Syntax, Comments: "//" up to the end of the line, and "///" for the
+# documentation. CSS Syntax 4.3.2.
+Space <- Pl<White+> / Do<'///'> DocPart* / Co<Comment>
+Comment <- '//' (![\n] .)* / '/*' (!'*/' .)* '*/'?
+DocPart <- An<'@' [a-zA-Z]+> / Do<(![@\n] .)+> / Do<'@'>
+White <- [ \t\n\r\u{C}]
+Skip <- White / Comment
+
+# Sass, Interpolation: #{...} can stand in names, selectors, strings and
+# values.
+Interpolation <- Op<'#{'> Value* Op<'}'>?
+
+# Sass, Variables: "$name: value" and "namespace.$name: value".
+Assignment <- Pl<Ident '.'>? Variable (Space* Ch<':'> Value*)?
+Variable <- Va<'$' Ident>
+
+# Sass, At-Rules. The flow control rules, and @return, are apart from the
+# others. An expression follows those of the second alternative.
+AtRule <- Cf<'@' ('if' / 'else' [ \t]+ 'if' / 'else' / 'each' / 'for' / 'while') !IdentPart> Prelude*
+        / (Cf<'@return' !IdentPart> / Im<'@' ('debug' / 'warn' / 'error') !IdentPart>) Value*
+        / Im<'@' Ident> Prelude*
+
+# The words of @use, @forward, @include, @for, @each and @at-root, and those of the
+# media queries (Media Queries Level 4,
+# https://www.w3.org/TR/mediaqueries-4/, 2.2 and 2.5).
+Prelude <- Kw<('as' / 'without' / 'with' / 'hide' / 'show' / 'using' / 'from' / 'through' / 'to' / 'in' / 'only') !IdentPart>
+         / Placeholder
+         / Class
+         / Pseudo
+         / Cn<('true' / 'false' / 'null') !IdentPart>
+         / !(Logic / Key / Namespace / Url) Pl<Ident !'('>
+         / Value
+
+# Sass, Style Rules, Property Declarations: "a:b" is a declaration unless a
+# block follows it, and "a: {" and "a: b {" nest others. CSS Syntax 5.5.6.
+Declaration <- &(![0-9] NamePart+ Skip* ':' (White / !BlockAhead)) Property Space* Ch<':'> Value*
+             / &('--' NamePart* Skip* ':') Property Space* Ch<':'> Value*
+Property <- Va<'--' IdentPart*> (Interpolation / Va<IdentPart+>)*
+          / (Interpolation / Kw<IdentPart+>)+
+NamePart <- Interpolation / IdentPart+
+BlockAhead <- '{' / Interpolation BlockAhead / Comment BlockAhead / Quoted BlockAhead / ![;{}] . BlockAhead
+
+# Sass, Values and Operators. CSS Values 4: 4 Textual Data Types,
+# 5.4 Dimensions, 5.5 Percentages, 10.8 Syntax (of the operators). CSS Color 4, 5.2: the hexadecimal notations.
+Value <- Space
+       / Interpolation
+       / Variable
+       / Quoted
+       / Number
+       / Logic
+       / Key
+       / Url
+       / Namespace
+       / Fu<Ident? '('> (!')' Value)* Fu<')'>?
+       / Va<'--' IdentPart*>
+       / Cn<Ident / '#' IdentPart+>
+       / At<'!' Skip* Ident>
+       / Op<[+\-*/%,<>=!&|~] / '...'>
+       / Ch<':'>
+       / Pl<![;{}] .>
+Logic <- Op<('and' / 'or' / 'not') !IdentPart !'('>
+
+# A name before ":" in brackets: the key of a map (Sass, Values, Maps), or a
+# media feature.
+Key <- Kw<Ident> &(Skip* ':' !':')
+
+# Sass, At-Rules, @use: a member is after the name of its module.
+Namespace <- Pl<Ident '.'> &('$' / Ident '(')
+
+# Sass, Syntax, Special Functions, url(): without quotation marks and
+# variables it is a token of CSS. CSS Syntax 4.3.6.
+Url <- Fu<[uU] [rR] [lL] '(' !(White* ["'$])> (Interpolation / St<(!('#{') ![)\n] .)+>)* Fu<')'>?
+
+# Selectors 4, and Sass, Style Rules: Parent Selector and Placeholder
+# Selectors. A name can go on after an interpolation or after "&".
+Selector <- Interpolation
+          / Pseudo
+          / Placeholder
+          / Class
+          / Pp<'#' (IdentPart+ / &'#{')> (Interpolation Pp<IdentPart+>?)*
+          / Number
+          / Ex<'['> Space* At<([*]? '|')? Ident>? InAttribute* Ex<']'>?
+          / Pl<Ident>
+          / Quoted
+          / Op<'&'> Pl<IdentPart+>?
+          / Op<[>+~*|,]>
+Pseudo <- In<':' ':'? Ident '('> InPseudo* In<')'>? / In<':' ':'? Ident>
+InPseudo <- Space / Selector / Pl<![;{})] .>
+InAttribute <- Space / Interpolation / Op<[~|^$*]? '='> / Quoted / St<Ident> / Pl<![\]{};] .>
+Class <- Fu<'.' (IdentPart+ / &'#{')> (Interpolation Fu<IdentPart+>?)*
+Placeholder <- Bu<'%' (!'-' Ident / &'#{')> (Interpolation Bu<IdentPart+>?)*
+
+# Sass, Values, Numbers. CSS Syntax 4.3.13: a number with "." or an exponent is
+# not an integer. The unit follows it.
+Number <- (Fl<[\-+]? ([0-9]* '.' [0-9]+ Exponent? / [0-9]+ Exponent)> / Dv<[\-+]? [0-9]+>) Dt<'%' / Ident>?
+Exponent <- [eE] [\-+]? [0-9]+
+
+# Sass, Values, Strings. CSS Syntax 4.3.5 and 4.3.7: a string that is not
+# closed ends at the end of the line.
+Quoted <- St<'"'> (Interpolation / Sc<Escape> / St<(![\\"\n#] .)+ / '#'>)* St<'"'>?
+        / St<"'"> (Interpolation / Sc<Escape> / St<(![\\'\n#] .)+ / '#'>)* St<"'">?
+Escape <- '\\' (Hex Hex? Hex? Hex? Hex? Hex? [ \t\n]? / .)?
+Hex <- [0-9a-fA-F]
+
+# CSS Syntax 4.3.8, 4.3.9 and 4.3.12: ident sequences.
+Ident <- '-'* IdentStart IdentPart*
+IdentStart <- [a-zA-Z_\u{80}-\u{10FFFF}] / '\\' ![\n] .
+IdentPart <- [a-zA-Z0-9_\-\u{80}-\u{10FFFF}] / '\\' ![\n] .

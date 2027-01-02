@@ -71,6 +71,15 @@ layoutMapTests =
           let names = [n | Just (J.Array is) <- [m >>= at ["inputs"]], J.Object i <- toList is, Just (J.String n) <- [KeyMap.lookup "name" i]]
           names @?= sort names
           forM_ ["manuscript:a.gm", "settings:manifest.toml", "settings:style.toml", "font:fonts/latin.otf", "typesetter:golem"] $ \n -> assertBool (T.unpack n) (n `elem` names),
+      testCase "root ADR 0873: the grammars of [code.grammars] are inputs by their paths, each file once" $
+        withProject "horizontal" 1 $ \root -> do
+          createDirectoryIfMissing True (root </> "g")
+          BS.writeFile (root </> "g/nim.hpeg") "%module Nim\n%import Kinds.hpeg\nToks <- Kw<.*>\n"
+          BS.appendFile (root </> "style.toml") "\n[code.grammars]\nnim = \"g/nim.hpeg\"\nnims = \"g/nim.hpeg\"\n"
+          (c, _, err) <- golem root Nothing ["build", "--target", "pdf", "--source-map"]
+          assertEqual err ExitSuccess c
+          m <- decode <$> BS.readFile (root </> "build/pdf/layout-map.json")
+          [n | Just (J.Array is) <- [m >>= at ["inputs"]], J.Object i <- toList is, Just (J.String n) <- [KeyMap.lookup "name" i], "grammar:" `T.isPrefixOf` n] @?= ["grammar:g/nim.hpeg"],
       testCase "root_adr0663_i3_column_geometry: each page has its columns in reading order, inside its trim, as long as the other two arrays" $
         forM_ [("horizontal", 1), ("horizontal", 2), ("horizontal", 3), ("vertical", 2), ("vertical", 3)] $ \(mode, columns) ->
           withProject mode columns $ \root -> do

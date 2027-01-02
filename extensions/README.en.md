@@ -1,6 +1,6 @@
 # extensions
 
-This directory gathers Golem's sample Emet functions, Emet filters and plugins written in Rust in one place ([root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)).
+This directory gathers Golem's sample Emet functions, Emet filters, plugins written in Rust and grammars that colour code in one place ([root ADR 0604](../docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md), [root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)).
 The same document in Japanese is [README.md](./README.md).
 
 ## About this directory
@@ -9,11 +9,12 @@ The samples here are not built into Golem.
 A user picks the samples they need and adds them to their own project.
 The commands and the grammar of the Golem core stay the same without them.
 
-There are two kinds of samples: Emet functions and plugins.
+There are three kinds of samples: Emet functions, plugins, and grammars that colour code.
 Emet functions (extension `.emet`) are what the people who make books at a publisher or an editorial office, and typesetting operators, write for their own books (appendix J "関数を書く言語 Emet" of the user manual).
 Functions have no way of distribution, so to use one, copy its file into the project.
 Plugins (extension `.wasm`), on the other hand, are what programmers make and hand to others to use.
 A plugin is loaded by declaring its URL or path in `manifest.toml` (chapter 10 "プラグイン" of the user manual).
+A grammar (extension `.hpeg`) colours the code blocks of a language that Golem has no colours for; to use one, copy its file into the project ([root ADR 0887](../docs/adr/0887-share-colouring-grammars-in-extensions.md)).
 
 Emet is an experimental feature during Golem 1.x.
 A version that raises the second number may break the functions here.
@@ -21,6 +22,7 @@ A version that raises the second number may break the functions here.
 The directory is laid out as follows.
 
 - At the top: every Emet sample (`.emet`) and the built plugins (`<name>.wasm`).
+- In `grammars/`: the grammars that colour code, with the samples of their tests in `grammars/test/`.
 - In a directory `<name>/`: each crate of a Rust plugin, the shared crate `ruby-common`, and `golem-plugin-sdk`, the helper crate plugins are written with.
 - At the top: `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml` of the Cargo workspace, `build.sh`, `rustc-wrapper.sh` and `rustc-wrapper-test.sh`, which build the plugins, and `gen-emoji-names.sh`, which makes the table of emoji shortcodes.
 - At the top: the license texts, each named after its sample (`gemoji-LICENSE`).
@@ -88,6 +90,16 @@ When you hand a `.wasm` to others, hand these with it.
 | `dollar-math.wasm` | Lets a formula be written as `$…$` and `$$…$$` | `半開区間 $[0,1)$` | `[plugins.dollar-math]` alone |
 
 The arguments, the forms of the data and the diagnostics of each plugin are in the section "[見本のプラグイン](../docs/specifications.md#見本のプラグイン)" of the specification and in chapter 10 of the user manual.
+
+### Grammars that colour code
+
+These are grammars of languages that are not built into Golem.
+All of them are under the [MIT License](../LICENSE).
+The release archives of Golem hold the same files and the license in `share/golem/grammars/`.
+
+| File | Language | Written from |
+| --- | --- | --- |
+| `grammars/nim.hpeg` | Nim | The chapter on lexical analysis of the [Nim Manual](https://nim-lang.org/docs/manual.html) 2.4.4 |
 
 ## Usage
 
@@ -246,6 +258,20 @@ In a book with this plugin, a `$` that is a character of the text is written `\$
 A `$` in code needs no escape.
 A fence of `math` or `tikz` needs `@math` before it in such a book too.
 
+### Using a grammar that colours code
+
+1. Copy the grammar of the version of golem you use into the project, from `share/golem/grammars/` of the archive or from `extensions/grammars/` of the same tag on GitHub.
+2. In `[code.grammars]` of `style.toml`, write the name of the language as the code blocks have it, and the path of the copy.
+
+```toml
+[code.grammars]
+nim = "grammars/nim.hpeg"
+```
+
+`[code.colors]` sets the colours, as for every other language.
+If another version of golem reports that it cannot read the grammar (G03447), replace the copy with the grammar of that version.
+When you hand out the project, include the license of the grammar ([LICENSE](../LICENSE)).
+
 ## Making your own
 
 ### Inline and block commands of Emet
@@ -308,6 +334,33 @@ cabal test golem-driver:test:golem-driver-cli-test --test-option=-p --test-optio
 ```
 
 The tests of golem-driver check the other samples (`KaomojiAaEmojiSpec.hs`, `SugarFiltersSpec.hs`, `KunojiSpec.hs`, `PluginsSpec.hs`).
+
+### Writing a grammar that colours code
+
+A grammar of a language that is missing can be contributed in a pull request.
+The section "[足した言語の色分け](../docs/specifications.md#足した言語の色分け)" of the specification tells how to write one.
+
+1. Write the grammar in `extensions/grammars/<name>.hpeg`, with the `<name>` of the [list of sources](../docs/research/highlight-language-sources.md). Its first three lines are these comments.
+
+   ```text
+   # SPDX-License-Identifier: MIT
+   # Copyright (c) <year> <author>
+   # Source: <name, version and URL of the official document>
+   ```
+
+2. Write a sample of code in `extensions/grammars/test/<name>.txt` and its tokens in `extensions/grammars/test/<name>.tokens`. The latter has one line for each token: its kind, a tab and its text. The kind of a token without one is `-`, and an empty line ends each line of the sample. With an empty `.tokens` file, the test prints the actual tokens in this form. Check each of them before you copy them, remove the indentation the test runner adds to every line, and restore the empty lines at the end.
+3. Add the grammar to the tables of this document and of `README.md`.
+4. Run the tests below.
+
+```sh
+cabal test golem-highlight:test:golem-highlight-extensions-test
+sh scripts/ci/grammar-headers.sh extensions/grammars/*.hpeg
+```
+
+Write a grammar only from the official specification and documents of the language ([root ADR 0856](../docs/adr/0856-colour-code-with-peg-hs-grammars.md)).
+Do not look at or copy the definitions or grammars of other tools, whatever their license.
+The pull request lists the documents consulted and says that no definition of another tool was looked at.
+A grammar whose author cannot say so is not accepted.
 
 ## Regenerating
 

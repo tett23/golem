@@ -1,0 +1,110 @@
+%module Makefile
+%import Kinds.hpeg
+
+# Makefiles: the GNU Make Manual, version 4.4.1,
+# https://www.gnu.org/software/make/manual/make.html
+# A makefile holds rules, variable definitions, directives and comments, by the line.
+# The tables of words are in alphabetical order, but a word comes after the longer ones that begin with it.
+Toks <- Line ('\n' Line)*
+Line <- Recipe / Blank? (Directive / Assignment Text*) / Rule / Pl<[ \t]+> RecipePart* / Text*
+Blank <- Pl<' '+>
+Space <- Pl<([ \t] / Continued)+>
+Continued <- '\\' '\r'? '\n'
+
+# 5.1 "Recipe Syntax": a line that begins with a tab goes to the shell; make reads only the references.
+# 5.2 "Recipe Echoing", 5.5 "Errors in Recipes", 5.7.1 "How the MAKE Variable Works": the prefixes.
+# Here a line of spaces that is nothing else is read in the same way, since a book often has no tabs.
+Recipe <- Pl<'\t' [ \t]*> RecipeText
+RecipeText <- (Op<[@+\-]> Space?)* RecipePart*
+RecipePart <- Pl<([ \t] / Continued)+> ShellComment?
+            / ShellComment
+            / Reference
+            / Quoted
+            / Pl<'\\' !'\n' .>
+            / Pl<(![ \t\n\\$"'] .)+>
+            / Pl<!'\n' .>
+ShellComment <- Co<'#' (!'\n' .)*>
+Quoted <- St<'"'> (Reference / St<Continued / '\\' !'\n' . / (!["\\$\n] .)+ / !["\n] .>)* St<'"'>?
+        / St<'\''> (Reference / St<Continued / (!['\\$\n] .)+ / !['\n] .>)* St<'\''>?
+
+# Other text: a "#" begins a comment, which a backslash continues on the next line; "\#" is no comment.
+Text <- Reference / Comment / Sc<'\\#'> / Pl<Continued> / Pl<(![#$\\\n] .)+> / Pl<!'\n' .>
+Comment <- Co<'#' (Continued / !'\n' .)*>
+
+# Appendix A "Quick Reference": the directives. A name of a directive before "=" or ":" is a variable or a target.
+Directive <- Kw<Prefix End> (Blank (Directive / Assignment))? Text*
+           / Kw<Named End> (Space (Reference / Va<NameChar+>)+ (Space? Op<Assign>)?)? Text*
+           / Kw<Plain End> Text*
+           / Cf<IfNamed End> (Space (Reference / Va<NameChar+>)+)? Text*
+           / Cf<IfEqual (End / &["'(])> (Quoted / Condition)*
+           / Cf<'else' End> (Blank Directive)? Text*
+           / Cf<'endif' End> Text*
+End <- &([ \t] / '\r'? '\n' / !. / Continued) !([ \t]+ (Assign / ':'))
+Prefix <- 'override' / 'export' / 'unexport' / 'private'
+Named <- 'define' / 'undefine'
+Plain <- 'endef' / '-include' / 'include' / 'sinclude' / 'vpath' / '-load' / 'load'
+IfNamed <- 'ifdef' / 'ifndef'
+IfEqual <- 'ifeq' / 'ifneq'
+
+# 7.2 "Syntax of Conditionals": two arguments in parentheses, or each in quotation marks.
+Condition <- Reference / Comment / Pl<Continued> / Pl<(![#$\\\n"'] .)+> / Pl<!'\n' .>
+
+# 6.5 "Setting Variables", 6.6 "Appending More Text to Variables".
+Assignment <- (Reference / Va<NameChar+>)+ Space? Op<Assign>
+NameChar <- !(Assign / [ \t\r\n:#$\\]) .
+Assign <- ':::=' / '::=' / ':=' / '?=' / '+=' / '!=' / '='
+
+# Rules are in chapter 4 "Writing Rules", also of the manual of version 3.80,
+# https://ftp.gnu.org/old-gnu/Manuals/make-3.80/html_chapter/make_4.html
+# The targets, a colon, the prerequisites, and a recipe after a semicolon or in the next lines. "&:" groups
+# the targets, a second colon begins the patterns of the prerequisites, and "|" the order-only ones.
+# 6.11 "Target-specific Variable Values": an assignment can stand in the place of the prerequisites.
+Rule <- Target+ Op<'&'? ('::' / ':') !'='> (Space? Specific / Prerequisite* (Pl<';'> Space? RecipeText)?)
+Target <- Reference / Bu<Special !TargetChar> / Fu<TargetChar+> / Space
+TargetChar <- !('&:' / [ \t\r\n:#;=$\\]) . / '\\' ![\r\n] .
+Specific <- (Kw<Prefix End> Space)* Assignment Text*
+Prerequisite <- Reference / Comment / Pl<Continued> / Op<'::' / [:|]> / Pl<(![#$\\\n:|;] .)+> / Pl<![\n;] .>
+
+# 4.9 "Special Built-in Target Names", without .WAIT, which is only a prerequisite.
+Special <- '.PHONY' / '.SUFFIXES' / '.DEFAULT' / '.PRECIOUS' / '.INTERMEDIATE' / '.NOTINTERMEDIATE'
+         / '.SECONDARY' / '.SECONDEXPANSION' / '.DELETE_ON_ERROR' / '.IGNORE' / '.LOW_RESOLUTION_TIME'
+         / '.SILENT' / '.EXPORT_ALL_VARIABLES' / '.NOTPARALLEL' / '.ONESHELL' / '.POSIX'
+
+# 6.1 "Basics of Variable References": $(name), ${name}, or "$" and one character; "$$" is a dollar sign.
+# The automatic variables have such names too. 6.3.1 "Substitution References",
+# $(name:a=b) or ${name:a=b}.
+Reference <- Sc<'$$'>
+           / Va<'$('> (FunctionName ParenPart* / Va<RefChar+>? ParenRest*) Va<')'>?
+           / Va<'${'> (FunctionName BracePart* / Va<RefChar+>? BraceRest*) Va<'}'>?
+           / Va<'$' ![ \t\r\n] .>
+RefChar <- ![ \t\r\n:=$(){}\\] .
+ParenRest <- Reference / Va<RefChar+> / Substitution ParenPart* / Pl<!')' InnerChar>
+BraceRest <- Reference / Va<RefChar+> / Substitution BracePart* / Pl<!'}' InnerChar>
+Substitution <- Op<':'>
+InnerChar <- Continued / !'\n' .
+
+# 8.1 "Function Call Syntax": the name, white space, and arguments between commas, in which the same
+# parentheses or braces come in pairs. The first argument of call is a name.
+FunctionName <- Bu<'call'> Space Fu<RefCallChar+> / Bu<Function> &([ \t] / Continued)
+RefCallChar <- ![ \t\r\n,$(){}\\] .
+ParenPart <- Reference / Pl<'('> ParenPart* Pl<')'>? / Op<'='> / Pl<(![()$\\\n=] .)+> / Pl<!')' InnerChar>
+BracePart <- Reference / Pl<'{'> BracePart* Pl<'}'>? / Op<'='> / Pl<(![{}$\\\n=] .)+> / Pl<!'}' InnerChar>
+
+# Appendix A "Quick Reference": the functions, and guile.
+Function <- 'a' ('bspath' / 'ddprefix' / 'ddsuffix' / 'nd')
+          / 'basename'
+          / 'call'
+          / 'dir'
+          / 'e' ('rror' / 'val')
+          / 'f' ('ile' / 'ilter-out' / 'ilter' / 'indstring' / 'irstword' / 'lavor' / 'oreach')
+          / 'guile'
+          / 'i' ('f' / 'nfo' / 'ntcmp')
+          / 'join'
+          / 'l' ('astword' / 'et')
+          / 'notdir'
+          / 'o' ('rigin' / 'r')
+          / 'patsubst'
+          / 'realpath'
+          / 's' ('hell' / 'ort' / 'trip' / 'ubst' / 'uffix')
+          / 'value'
+          / 'w' ('arning' / 'ildcard' / 'ordlist' / 'ords' / 'ord')

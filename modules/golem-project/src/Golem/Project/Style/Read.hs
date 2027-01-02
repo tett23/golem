@@ -5,6 +5,7 @@ module Golem.Project.Style.Read
     reqKeyAt,
     textAt,
     keyPosition,
+    keyAnn,
     validStyleName,
     kentenShapeNames,
     enumKey,
@@ -68,6 +69,12 @@ textAt = optKeyAt
 keyPosition :: Value' l -> Text -> l
 keyPosition v k = case v of
   Table' l (MkTable t) -> maybe l (valueAnn . snd) (Map.lookup k t)
+  _ -> valueAnn v
+
+-- | The position of the name of a key of a table (root ADR 0873).
+keyAnn :: Value' l -> Text -> l
+keyAnn v k = case v of
+  Table' l (MkTable t) -> maybe l fst (Map.lookup k t)
   _ -> valueAnn v
 
 -- | Style names are used as HTML classes: [a-z][a-z0-9-]*.

@@ -1,0 +1,125 @@
+%module Golem.Highlight.Grammar.Terraform
+%import Kinds.hpeg
+%language OverloadedStrings
+
+%{
+import Data.Foldable (fold)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- "Expressions" of the specification, for the words of the literal values and
+-- of the for expressions, and "Type Constraints" of the Terraform language.
+wordKinds :: Map Text TokenKind
+wordKinds =
+  Map.fromList $
+    [(w, Constant) | w <- T.words "true false null"]
+      <> [(w, ControlFlow) | w <- T.words "for in if"]
+      <> [(w, DataType) | w <- T.words "string number bool any list map set object tuple optional"]
+
+-- "References to Named Values" of the Terraform language.
+namedValues :: [Text]
+namedValues = T.words "var local module data path terraform count each self"
+
+-- "Built-in Functions" of the Terraform language, without list and map, which
+-- are types too.
+functions :: Map Text TokenKind
+functions =
+  Map.fromList
+    [ (w, BuiltIn)
+    | w <-
+        T.words
+          "ceil floor log max min parseint pow signum \
+          \chomp endswith format formatlist indent join lower regex regexall replace split startswith strcontains strrev \
+          \substr templatestring title trim trimprefix trimsuffix trimspace upper \
+          \alltrue anytrue chunklist coalesce coalescelist compact concat contains distinct element flatten index keys \
+          \length lookup matchkeys merge one range reverse setintersection setproduct setsubtract setunion slice sort sum \
+          \transpose values zipmap \
+          \base64decode base64encode base64gzip csvdecode jsondecode jsonencode textdecodebase64 textencodebase64 \
+          \urlencode yamldecode yamlencode \
+          \abspath basename dirname file fileexists fileset filebase64 pathexpand templatefile \
+          \formatdate plantimestamp timeadd timecmp timestamp \
+          \base64sha256 base64sha512 bcrypt filebase64sha256 filebase64sha512 filemd5 filesha1 filesha256 filesha512 md5 \
+          \rsadecrypt sha1 sha256 sha512 uuid uuidv5 \
+          \cidrhost cidrnetmask cidrsubnet cidrsubnets \
+          \can ephemeralasnull issensitive nonsensitive sensitive try tobool tolist tomap tonumber toset tostring type"
+    ]
+}%
+
+# The specifications: the HCL Native Syntax Specification
+# (https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md), whose
+# sections the comments name, and the Terraform language
+# (https://developer.hashicorp.com/terraform/language: "Configuration Syntax",
+# "Strings and Templates", "Type Constraints", "References to Named Values",
+# "For Expressions", "Built-in Functions"); both read on 2027-01-01.
+Toks :: Pieces
+Toks <- ts:Tok* { mconcat ts }
+
+Tok :: Pieces
+Tok <- Pl<[ \t\r\n]+>
+     / Comment
+     / Heredoc
+     / Quoted
+     / Number
+     / Block
+     / Word
+     / Pl<'.' !'..' Sp* (Identifier / [0-9]+)>
+     / Op<'...' / '=>' / '&&' / '||' / [=!<>] '=' / [=+\-*/%!<>?]>
+     / Pl<.>
+Sp <- [ \t]
+
+# "Comments and Whitespace"
+Comment :: Pieces
+Comment <- Co<('#' / '//') (!'\n' .)* / '/*' (!'*/' .)* '*/'?>
+
+# "Identifiers": those of Unicode, with "-". Every letter outside ASCII is one here.
+Identifier <- [a-zA-Z_\u{80}-\u{10FFFF}] [a-zA-Z0-9_\-\u{80}-\u{10FFFF}]*
+
+# "Numeric Literals"
+Number :: Pieces
+Number <- Fl<[0-9]+ ('.' [0-9]+ Exponent? / Exponent)> / Dv<[0-9]+>
+Exponent <- [eE] [+\-]? [0-9]+
+
+# "Blocks": a type, labels and "{" on one line. Only three labels are looked at,
+# so that a long line is not read again from each of its words.
+Block :: Pieces
+Block <- &(Identifier Sp+ (Label Sp*)? (Label Sp*)? (Label Sp*)? '{') k:Kw<Identifier> ls:(Pl<Sp+> / St<LabelString> / Pl<Identifier>)* { k <> mconcat ls }
+Label <- LabelString / Identifier
+LabelString <- '"' (!["\n] .)* '"'
+
+# "Attribute Definitions" and the keys of "Collection Values", "Function
+# Calls", "Variables and Variable Expressions".
+Word :: Pieces
+Word <- At<Identifier &(Sp* '=' ![=>])>
+      / w:$Identifier &{ Map.member w wordKinds } { piece (Piece (Map.lookup w wordKinds) w) }
+      / w:$Identifier &'.' &{ w `elem` namedValues } { piece (Piece (Just Variable) w) }
+      / w:$(Identifier ('::' Identifier)*) &(Sp* '(') { piece (Piece (Just (Map.findWithDefault Function w functions)) w) }
+      / Pl<Identifier>
+
+# "Template Expressions": the quoted ones, on one line, with escapes, "Template
+# Interpolations" and "Template Directives".
+Quoted :: Pieces
+Quoted <- o:St<'"'> ps:(Sc<'\\' ('u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex / [nrt"\\])> / Template / St<(!["\\$%\n] .)+> / St<!["\n] .>)* c:St<'"'>?
+          { o <> mconcat ps <> fold c }
+Hex <- [0-9a-fA-F]
+Template :: Pieces
+Template <- Sc<'$${' / '%%{'>
+          / o:Ss<'${' '~'?> ts:Inner* c:Ss<'~'? '}'>? { o <> mconcat ts <> fold c }
+          / o:Ss<'%{' '~'?> s:Pl<Sp+>? w:Cf<('if' / 'else' / 'endif' / 'for' / 'endfor') ![a-zA-Z0-9_\-]>? ts:Inner* c:Ss<'~'? '}'>? { o <> fold s <> fold w <> mconcat ts <> fold c }
+Inner :: Pieces
+Inner <- o:Pl<'{'> ts:Inner* c:Pl<'}'>? { o <> mconcat ts <> fold c }
+       / !('~'? '}') Tok
+
+# "Template Expressions": the heredocs, whose end the writer names, without
+# escapes. With "<<-", the end may be indented.
+Heredoc :: Pieces
+Heredoc <- o:$('<<' '-'?) n:$Identifier s:Pl<'\r'? '\n'> ls:HeredocLine(o == "<<-", n)* e:HeredocEnd(o == "<<-", n)? { piece (Piece (Just Operator) (o <> n)) <> s <> mconcat ls <> fold e }
+HeredocEnd(indented :: Bool, name :: Text) :: Pieces
+HeredocEnd <- s:$[ \t]* w:$Identifier &(Sp* '\r'? '\n' / Sp* !.) &{ w == name && (indented || T.null s) } { piece (Piece (Just Operator) (s <> w)) }
+HeredocLine(indented :: Bool, name :: Text) :: Pieces
+HeredocLine <- !HeredocEnd(indented, name) ps:HeredocPart* n:Pl<'\n'> { mconcat ps <> n }
+             / !HeredocEnd(indented, name) ps:HeredocPart+ { mconcat ps }
+HeredocPart :: Pieces
+HeredocPart <- Template / St<(![$%\n] .)+> / St<!'\n' .>

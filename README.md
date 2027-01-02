@@ -82,6 +82,8 @@ ca-certificates の入っていない最小構成のコンテナでは、ca-cert
 - `BUILDINFO`：ビルドしたコミットと環境の記録。
 - `share/golem/editors/`：エディタが `.gm` と `.emet` を色付けするための TextMate と tree-sitter の構文の定義。
   使い方は、同じディレクトリの `README.md`（[tools/editors/README.md](./tools/editors/README.md)）にある。
+- `share/golem/grammars/`：Golem に入っていない言語のコードを色分けするための文法。
+  使い方は、[extensions/README.md](./extensions/README.md) にある。
 
 見本のプラグイン（`<名前>.wasm`）に入るクレートと Rust の標準ライブラリのライセンスは、リリースに添えた `golem-plugins-licenses-<タグ>.tar.gz` にある（[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）。
 
@@ -324,12 +326,13 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 `%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）も生成し、テストは、二つのパーサーが同じ構文木と構文エラーを返すことを確かめる（[golem-parser ADR 0015](./docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
 
 コードの色分けの文法（`modules/golem-highlight/grammar/*.hpeg`）からは、言語ごとのパーサー（`modules/golem-highlight/src/Golem/Highlight/Grammar/`）を生成する（[root ADR 0856](./docs/adr/0856-colour-code-with-peg-hs-grammars.md)）。
+実行時に読む文法（`modules/golem-highlight/grammar/data/*.hpeg`）は、テキストのまま同じ場所のモジュール（`Data<言語>.hs`）に埋め込む（[root ADR 0873](./docs/adr/0873-read-colouring-grammars-at-run-time.md)）。
 
 ```bash
 scripts/gen-parser.sh
 ```
 
-golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics/` の文書も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
+golem-evaluate が埋め込む `VERSION` と `docs/diagnostics/` の文書も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-evaluate/src/Golem/Evaluate/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
 golem-layout が埋め込む分綴のパターン（`modules/golem-layout/data/hyphenation/` の `.pat.txt` と `.hyp.txt`）も、同じスクリプトで生成したモジュール（`modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs`）をコミットする（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 これらのファイルを変えたら、同じ変更で生成し直す。
 golem のパッケージは、Template Haskell を使わない（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。

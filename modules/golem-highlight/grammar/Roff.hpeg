@@ -1,0 +1,76 @@
+%module Golem.Highlight.Grammar.Roff
+%import Troff.hpeg
+%language OverloadedStrings
+%nomemo Mark
+%nomemo TroffBlank
+%nomemo End
+%nomemo TroffName
+%nomemo Name1
+%nomemo Control
+%nomemo Rest
+%nomemo Ignored
+%nomemo IgnoredEnd
+%nomemo Condition
+%nomemo Compared
+%nomemo Character1
+%nomemo StringCharacter
+%nomemo PlainCharacter
+%nomemo Closing
+%nomemo Expression
+%nomemo Then
+%nomemo Brace
+%nomemo Measure
+%nomemo Unit
+%nomemo Argument
+%nomemo FirstWord
+%nomemo QuotedPart
+%nomemo TextPart
+%nomemo TextRest
+%nomemo TroffEscape
+%nomemo Prefix
+%nomemo EscapeName
+%nomemo Two
+%nomemo EscapePart
+%nomemo TroffTok
+
+%{
+import Data.Foldable (fold)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- A piece with a kind, and one without; none if the text is empty.
+is :: TokenKind -> Text -> Pieces
+is kind t = if T.null t then mempty else piece (Piece (Just kind) t)
+
+plain :: Text -> Pieces
+plain t = if T.null t then mempty else piece (Piece Nothing t)
+
+-- groff(7) of groff 1.25, "Request short reference". Any other name is that of
+-- a macro.
+requestKind :: Text -> TokenKind
+requestKind name
+  | name `elem` T.words "break continue el ie if return while" = ControlFlow
+  | name `elem` T.words "mso msoquiet so soquiet" = Import
+  | name `elem` T.words requests = Keyword
+  | otherwise = Function
+
+requests :: Text
+requests =
+  "ab ad af aln als am am1 ami ami1 as as1 asciify backtrace bd blm box boxa bp br brp c2 cc ce cf cflags ch char chop class \
+  \close color composite cp cs cu da de de1 defcolor dei dei1 device devicem di do ds ds1 dt ec ecr ecs em eo ev evc ex fam fc \
+  \fchar fcolor fi fl fp fschar fspecial ft ftr fzoom gcolor hc hcode hla hlm hpf hpfa hw hy hydefault hym hys ig in it itc \
+  \kern lc length lf lg linetabs ll ls lsm lt mc mk na ne nf nh nm nn nop nr nroff ns nx open opena os output pc pchar pcolor \
+  \pcomposite pev pfp pftr phw pi pl pline pm pn pnr po ps psbb pso pstream pvs pwh rchar rd rfschar rhw rj rm rn rnn rr rs rt \
+  \schar shc shift sizes sp special spreadwarn ss stringdown stringup sty substring sv sy ta tag taga tc ti tkf tl tm tm1 tmc tr trf \
+  \trin trnt troff uf ul unformat vpt vs warn warnscale wh write writec writem"
+
+-- The words after a name have no kind.
+argumentKind :: Text -> Text -> Maybe TokenKind
+argumentKind _ _ = Nothing
+}%
+
+# groff(7) of groff 1.25, https://man7.org/linux/man-pages/man7/groff.7.html.
+# The rules are in Troff.hpeg.
+Toks :: Pieces
+Toks <- ts:TroffTok* { mconcat ts }

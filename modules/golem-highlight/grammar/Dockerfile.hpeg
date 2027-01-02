@@ -1,0 +1,132 @@
+%module Golem.Highlight.Grammar.Dockerfile
+%import Kinds.hpeg
+%language OverloadedStrings
+
+%{
+import Data.Foldable (fold)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- A here-document: whether its lines lose their leading tabs, whether its
+-- delimiter was quoted, and the delimiter.
+type Doc = (Bool, Bool, Text)
+
+ends :: Doc -> Text -> Text -> Bool
+ends (strip, _, name) tabs line = line == name && (strip || T.null tabs)
+}%
+
+# The specification: the Dockerfile reference
+# (https://docs.docker.com/reference/dockerfile/, read on 2027-01-01); the
+# comments name its sections.
+#
+# The argument b is True when the directive escape made ` the escape character
+# ("escape"); directives are at the top alone ("Parser directives").
+Toks :: Pieces
+Toks <- ds:Directive* ts:Line(any snd ds)* { foldMap fst ds <> mconcat ts }
+
+Directive :: (Pieces, Bool)
+Directive <- o:Co<[ \t]* '#' [ \t]*> n:$([sS] [yY] [nN] [tT] [aA] [xX] / [eE] [sS] [cC] [aA] [pP] [eE] / [cC] [hH] [eE] [cC] [kK]) e:$([ \t]* '=' [ \t]*) v:$(![\r\n] .)* s:Pl<'\r'? '\n'?>
+             { (o <> piece (Piece (Just CommentVar) (n <> e <> v)) <> s, T.toLower n == "escape" && T.strip v == "`") }
+
+# "Format": a comment is a line that starts with #, and an instruction is in any case.
+Line(b :: Bool) :: Pieces
+Line <- Pl<[ \t\r]* '\n'>
+      / CommentLine
+      / s:Pl<[ \t]+>? i:Instruction(b) { fold s <> i }
+      / Pl<(!'\n' .)+>
+CommentLine :: Pieces
+CommentLine <- s:Pl<[ \t]+>? c:Co<'#' (!'\n' .)*> n:Pl<'\n'>? { fold s <> c <> fold n }
+
+# One rule for the instructions whose arguments read alike.
+Instruction(b :: Bool) :: Pieces
+Instruction <- k:Word("RUN") fs:Flag(b)* c:Command(b) { k <> mconcat fs <> c }
+             / k:Word("CMD ENTRYPOINT") s:Blank(b)* c:Command(b) { k <> mconcat s <> c }
+             / k:Word("COPY") fs:Flag(b)* r:Rest(b, []) { k <> mconcat fs <> r }
+             / k:Word("ONBUILD HEALTHCHECK") fs:Flag(b)* i:(Instruction(b) / Word("NONE"))? as:Argument(b)* { k <> mconcat fs <> fold i <> mconcat as }
+             / k:Word("ENV") s:Blank(b)* n:Va<Name !'='>? as:(!{ null n } Argument(b) / Assignment(b) / Argument(b))* { k <> mconcat s <> fold n <> mconcat as }
+             / k:Word("ARG") as:(Assignment(b) / Argument(b))* { k <> mconcat as }
+             / k:Word("LABEL") as:(Op<'='> / Quote(b) / Variable(b) / Blank(b) / Pl<(!['"$`\\= \t\r\n] .)+> / Pl<!'\n' .>)* { k <> mconcat as }
+             / k:Word("FROM") fs:Flag(b)* as:(Word("AS") / Argument(b))* { k <> mconcat fs <> mconcat as }
+             / k:Word("EXPOSE") as:(Dv<[0-9]+> / Argument(b))* { k <> mconcat as }
+             / k:Word("ADD MAINTAINER SHELL STOPSIGNAL USER VOLUME WORKDIR") fs:Flag(b)* as:Argument(b)* { k <> mconcat fs <> mconcat as }
+Word(names :: Text) :: Pieces
+Word <- w:$[a-zA-Z]+ &([ \t\r\n`\\] / !.) &{ T.toUpper w `elem` T.words names } { piece (Piece (Just Keyword) w) }
+Name <- [a-zA-Z_] [a-zA-Z0-9_]*
+
+# "escape": the escape character at the end of a line; "Format": the lines of
+# comments between the lines of an instruction.
+Blank(b :: Bool) :: Pieces
+Blank <- Pl<[ \t\r]+>
+       / e:Sc<Escape(b)> n:Pl<'\r'? '\n'> cs:CommentLine* { e <> n <> mconcat cs }
+Escape(b :: Bool) :: ()
+Escape <- &{ b } '`' / !{ b } '\\'
+
+# The options --name=value before the arguments.
+Flag(b :: Bool) :: Pieces
+Flag <- Blank(b)
+      / o:Op<'--' [a-z]> vs:FlagPart(b)* { o <> mconcat vs }
+FlagPart(b :: Bool) :: Pieces
+FlagPart <- Variable(b) / Op<![ \t\r\n] !Escape(b) .>
+
+# "ENV", "ARG": <key>=<value>
+Assignment(b :: Bool) :: Pieces
+Assignment <- n:Va<Name> e:Op<'='>? vs:(!Blank(b) Argument(b))* { n <> fold e <> mconcat vs }
+Argument(b :: Bool) :: Pieces
+Argument <- Blank(b)
+          / Quote(b)
+          / Variable(b)
+          / Pl<(!['"$`\\ \t\r\n<0-9] .) (!['"$`\\ \t\r\n<] .)*>
+          / Pl<!'\n' .>
+
+# "ENV", "LABEL": quotes; nothing is replaced between single quotes. A string
+# goes on over an escaped line feed.
+Quote(b :: Bool) :: Pieces
+Quote <- o:St<'"'> ps:(Sc<Escape(b) (["'$`\\] / '\r'? '\n')> / Variable(b) / St<(!["$`\\\n] .)+> / St<!["\n] .>)* c:St<'"'>? { o <> mconcat ps <> fold c }
+       / St<'\'' (!['\n] .)* '\''?>
+
+# "Environment replacement", with its modifiers.
+Variable(b :: Bool) :: Pieces
+Variable <- Sc<Escape(b) ["'$`\\]>
+          / Va<'$' Name / '${' Name '}'>
+          / v:Va<'${' Name> o:Op<':'? [\-+] / '##' / '#' / '%%' / '%' / '//' / '/'> ps:(Variable(b) / Quote(b) / Op<'/'> / Pl<!'}' !'\n' .>)* c:Va<'}'>?
+            { v <> o <> mconcat ps <> fold c }
+
+# "Shell and exec form": the exec form is a JSON array. The shell form is the
+# code of the shell; where the escape character is `, the shell is one of
+# Windows ("escape"), which this does not name.
+Command(b :: Bool) :: Pieces
+Command <- &('[' [ \t]* ('"' (!["\n] .)* '"' [ \t]* (',' / ']' [ \t\r]* ('\n' / !.)) / ']')) ps:ExecPart(b)* { mconcat ps }
+         / !{ b } c:$Rest(b, []) { piece (Embedded "sh" c) }
+         / &{ b } Rest(b, [])
+ExecPart(b :: Bool) :: Pieces
+ExecPart <- o:St<'"'> ps:(Sc<'\\' ('u' [0-9a-fA-F]+ / ["\\/bfnrt])> / St<(!["\\\n] .)+> / St<!["\n] .>)* c:St<'"'>? { o <> mconcat ps <> fold c }
+          / Blank(b)
+          / Pl<!'\n' .>
+
+# "Here-documents": the rest of the line of RUN and COPY, in which there can be
+# more than one, then the bodies in their order. The argument ds has the last
+# one first.
+Rest(b :: Bool, ds :: [Doc]) :: Pieces
+Rest <- h:DocStart r:Rest(b, snd h : ds) { fst h <> r }
+      / !{ null ds } n:Pl<'\n'> bs:Bodies(reverse ds) { n <> bs }
+      / a:Argument(b) r:Rest(b, ds) { a <> r }
+      / { mempty }
+DocStart :: (Pieces, Doc)
+DocStart <- '<<' !'<' m:$'-'? q:$['"]? n:$Name c:$['"]? { (piece (Piece (Just Operator) ("<<" <> m <> q <> n <> c)), (m /= "", q /= "", n)) }
+Bodies(ds :: [Doc]) :: Pieces
+Bodies <- !{ null ds } b:Body(take 1 ds) n:Pl<'\r'? '\n'> r:Bodies(drop 1 ds) { b <> n <> r }
+        / !{ null ds } Body(take 1 ds)
+        / { mempty }
+Body(d :: [Doc]) :: Pieces
+Body <- ls:BodyLine(d)* e:BodyEnd(d)? { mconcat ls <> fold e }
+BodyEnd(d :: [Doc]) :: Pieces
+BodyEnd <- s:$'\t'* w:$(![\r\n] .)* &{ any (\x -> ends x s w) d } { piece (Piece (Just Operator) (s <> w)) }
+BodyLine(d :: [Doc]) :: Pieces
+BodyLine <- !BodyEnd(d) ps:BodyPart(any (\(_, raw, _) -> raw) d)* n:Pl<'\n'> { mconcat ps <> n }
+          / !BodyEnd(d) ps:BodyPart(any (\(_, raw, _) -> raw) d)+ { mconcat ps }
+BodyPart(raw :: Bool) :: Pieces
+BodyPart <- &{ raw } St<(!'\n' .)+>
+          / Variable(False)
+          / St<(![$\\\n] .)+>
+          / St<!'\n' .>
