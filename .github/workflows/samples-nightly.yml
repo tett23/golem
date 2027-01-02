@@ -14,7 +14,8 @@ name: Samples nightly
 # shem rip (root ADR 0771), and has shem read one of them after golem pdf
 # replace replaced a page of it (root ADR 0799), a PDF written by golem
 # build --force-print (root ADR 0798), and one kept in .golem/kept-pdf (root
-# ADR 0800).
+# ADR 0800). The job book-pdf compares golem/bookPdf of golem lsp with golem
+# build over the edits of four books (root ADR 0896, 0897).
 on:
   schedule:
     - cron: "47 19 * * *"
@@ -81,6 +82,77 @@ jobs:
           name: samples
           if-no-files-found: ignore
           path: samples-dist/golem-samples-*.zip
+
+  # Four books set by one golem lsp in the 16 states of scripts/samples/edits.sh,
+  # one on the other: the files and the diagnostics are those of golem build,
+  # and no page that shem draws otherwise is left out of `changed` (root ADR
+  # 0896 A5, root ADR 0897 I1)
+  book-pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: manual, book: manual, fonts: scripts/manual/fetch-fonts.sh }
+          # its fonts are in the repository
+          - { name: kanikosen, book: samples/kanikosen, fonts: "" }
+          - { name: logic, book: samples/math/logic, fonts: samples/math/prepare-fonts.sh }
+          - { name: slides, book: samples/golem-suite-slides, fonts: samples/golem-suite-slides/prepare-fonts.sh }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # a scheduled run compares its commit with the head of the last
+      # successful run; a run started by hand always builds the books
+      - id: needed
+        name: Whether main has changed since the last successful run (root ADR 0075)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" samples-nightly.yml); fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      # the last successful push to main whose run still has the golem of
+      # x86-64 Linux; a push that changed docs only builds nothing
+      - name: The golem of the last successful ci.yml of main (root ADR 0234)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUN=
+          for id in $(gh run list --workflow ci.yml --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
+            names=" $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
+            case "$names" in *" golem-linux-x86_64 "*) RUN=$id; break ;; esac
+          done
+          test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
+          echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"
+      - name: shem 0.1.0-rc13 (root ADR 0897)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          VERSION: 0.1.0-rc13
+          SHA: 38cf456046b114aa6f645803ac6b1d246a216ae95b0bc87140dd62156abebecb
+        run: |
+          NAME=shem-v$VERSION-x86_64-unknown-linux-musl
+          sh scripts/ci/fetch-url.sh "$RUNNER_TEMP/$NAME.tar.gz" "$SHA" "https://github.com/tett23/shem/releases/download/v$VERSION/$NAME.tar.gz"
+          tar -xzf "$RUNNER_TEMP/$NAME.tar.gz" -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/$NAME/shem" --version)" = "shem $VERSION"
+          echo "SHEM=$RUNNER_TEMP/$NAME/shem" >> "$GITHUB_ENV"
+      - name: "root ADR 0896 I1, root ADR 0897 I1: 16 states of a book"
+        if: steps.needed.outputs.run == 'true'
+        env:
+          NAME: ${{ matrix.name }}
+          BOOK: ${{ matrix.book }}
+          FONTS: ${{ matrix.fonts }}
+        run: |
+          [ -z "$FONTS" ] || sh "$FONTS"
+          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
+          test -n "$GOLEM"
+          chmod +x "$GOLEM"
+          GOLEM=$GOLEM sh scripts/samples/book-pdf.sh "$NAME" "$BOOK"
 
   # Every RIP input of samples/ (a PDF beside plates.json and job.json) put
   # through shem rip of shem 0.1.0-rc13, the first version that checks the

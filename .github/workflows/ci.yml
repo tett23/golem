@@ -727,6 +727,23 @@ jobs:
       - name: Japanese locales for tests-rest-b (root ADR 0748)
         if: matrix.tests && matrix.suites == 'rest-b'
         run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP
+      # it draws the pages that golem/bookPdf says are not changed; that of the
+      # visual regression test does not draw halftones
+      - name: shem 0.1.0-rc13 for golem-cli-test (root ADR 0897)
+        if: matrix.tests && matrix.suites == 'rest-d'
+        timeout-minutes: 5
+        env:
+          VERSION: 0.1.0-rc13
+        run: |
+          case "$(uname -m)" in
+            x86_64) SHA=38cf456046b114aa6f645803ac6b1d246a216ae95b0bc87140dd62156abebecb ;;
+            aarch64) SHA=d7d241463d9dc8f69fc11780a9af9a2ca459e563eccb4bfbad72fa33b6bc9eb4 ;;
+          esac
+          NAME=shem-v$VERSION-$(uname -m)-unknown-linux-musl
+          sh scripts/ci/fetch-url.sh "$RUNNER_TEMP/$NAME.tar.gz" "$SHA" "https://github.com/tett23/shem/releases/download/v$VERSION/$NAME.tar.gz"
+          tar -xzf "$RUNNER_TEMP/$NAME.tar.gz" -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/$NAME/shem" --version)" = "shem $VERSION"
+          echo "SHEM=$RUNNER_TEMP/$NAME/shem" >> "$GITHUB_ENV"
       - name: The rest test suites of the runner (root ADR 0481)
         if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c' || matrix.suites == 'rest-d')
         timeout-minutes: 20

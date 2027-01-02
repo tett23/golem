@@ -42,14 +42,20 @@
 
 ## 手元のマシンで測る予算
 
-次の予算は、空いた M1 Max の壁時計で決めたので、CI では確かめない。
-シートの組版か言語サーバーを速さに関わる形で変えたときに、手元で測る。
+次の予算は、M1 Max の壁時計、命令数、メモリで決めたので、CI では確かめない。
+シートか本の全体の組版か、言語サーバーを、速さに関わる形で変えたときに、手元で測る。
+時間の予算は、空いたマシンで測る。
 計測のコマンドは、最後の行に `median` と中央値の秒を出す。
+`book-pdf.sh --measure` は、秒の後に命令数（10 億）の中央値も出し、その前の行に `golem build` の秒と命令数を出す。
+`book-pdf.sh` は、変更を測らないとき、最後の行に最大 RSS を出す。
 
 | 名前 | 上限 | 計測のコマンド | ADR | 最後の計測 |
 | --- | --- | --- | --- | --- |
 | シートだけの組版の時間 | 30 ページまでのシートで一文を直した後の `golem/sheetPdf` が、5 回の中央値で 2.5 秒 | `sh scripts/samples/sheet-pdf.sh --measure 5 <本のフォルダ> <シート>` | [root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md) A2、A3 | [2026-12-31](benchmarks/2026-12-31-sheet-pdf-time.md)：0.75 秒から 1.16 秒 |
 | 起動した直後の一回目のシートの組版の時間 | `samples/chemistry` の 30 ページまでのシートで、起動した直後の `golem/sheetPdf` が、5 回の中央値で、6 秒に一緒に割り付けるシートの評価の CPU 時間を足した時間（`chapters/05.gm` は 7 秒、`chapters/04.gm` は 14 秒） | `sh scripts/samples/sheet-pdf.sh --first 5 <本のフォルダ> <シート>` | [root ADR 0872](adr/0872-set-the-open-sheet-before-the-whole-book-is-evaluated.md) A2、A3 | [2027-01-01](benchmarks/2027-01-01-first-sheet-pdf-time.md)：`chapters/05.gm` は 1.84 秒、`chapters/04.gm` は 4.80 秒 |
+| 本の全体を組み直す命令数 | 『golem ユーザーマニュアル』で文字を足す、段落を足す、見出しを足す、図の幅を変えるとき、`golem/bookPdf` の命令数が、5 回の中央値で、同じ原稿の `golem build --target pdf --no-notices --source-map` の 45% | `sh scripts/samples/book-pdf.sh --measure 5 <変更> manual manual`（`<変更>` は `char`、`para-add`、`heading`、`figure`） | [root ADR 0896](adr/0896-reuse-the-last-build-of-a-book-in-memory.md) A1 | まだ無い |
+| 本の全体を組み直すメモリ | 『golem ユーザーマニュアル』の 16 の状態を組むあいだの `golem lsp` の最大 RSS が、5,000 MiB | `sh scripts/samples/book-pdf.sh manual manual` | [root ADR 0896](adr/0896-reuse-the-last-build-of-a-book-in-memory.md) A4 | まだ無い |
+| 本の全体を組み直す時間 | 『golem ユーザーマニュアル』で 1 文字を足した後の `golem/bookPdf` が、5 回の中央値で 8 秒 | `sh scripts/samples/book-pdf.sh --measure 5 char manual manual` | [root ADR 0897](adr/0897-build-the-whole-book-in-the-language-server.md) A3 | まだ無い |
 
 ## テストと CI の中で強制する上限
 
