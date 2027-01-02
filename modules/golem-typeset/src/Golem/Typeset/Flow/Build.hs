@@ -251,12 +251,11 @@ numberPagesWith printed (Settled inp geom built0 pages) =
           Just l <- [headingPage hs]
         ]
       tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
-      besideFiles = Map.fromList [(ident, spanFile (uSpan u)) | (i, ident) <- Map.toList (firstsBeside built), Just u <- [Map.lookup i unitsAt]]
       -- the page number of each entry as set, for the text of its link (docs/adr/0267)
       tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
-          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bFigureNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0) besideFiles
+          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bTikz built) (bNotices built <> bFigureNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
               bleed = if printed then maybe 0 pageBleed (stPage (piStyle inp)) else 0
               origin = P.frameOrigin (piMarks inp) bleed (pgPageSize geom)
               -- the text frames, once, on the settled pages (root ADR 0438)
@@ -436,29 +435,23 @@ hardPrefixes :: Built -> Map Int (Int, SrcSpan)
 hardPrefixes built =
   Map.fromList
     [ (ident, (n, uSpan (cuUnits composedUnits Map.! index)))
-    | (index, ident) <- Map.toList (Map.union (bUnitFirsts built) (firstsBeside built)),
+    | (index, ident) <- Map.toList (Map.union (bUnitFirsts built) (firstsBeside composedUnits (bUnitFirsts built))),
       Just composed <- [fmap fst (Map.lookup index (cuBesides composedUnits)) <|> Map.lookup index (cuSingles composedUnits)],
       Just (n, _) <- [cDropInset composed]
     ]
   where
     composedUnits = bComposed built
 
-{- | The first line of each paragraph set beside a wrapped figure that
-'bUnitFirsts' does not have: on the grid the lines beside a figure are
-numbered with it.
--}
-firstsBeside :: Built -> Map Int Int
-firstsBeside built =
+-- | The first line of each paragraph set beside a wrapped figure, from the first lines of the other units.
+firstsBeside :: ComposedUnits -> Map Int Int -> Map Int Int
+firstsBeside composed firsts =
   Map.fromList
     ( concat
-        [ snd (mapAccumL (\ident index -> let (c, _) = cuBesides composedUnits Map.! index in (ident + length (cLines c), (index, ident))) (firstId + 1) (besideParagraphs (cuUnits composedUnits) (cuBesides composedUnits) figure))
-        | figure <- Map.keys (cuFigures composedUnits),
-          Just firstId <- [Map.lookup figure (bUnitFirsts built)]
+        [ snd (mapAccumL (\ident index -> let (c, _) = cuBesides composed Map.! index in (ident + length (cLines c), (index, ident))) (firstId + 1) (besideParagraphs (cuUnits composed) (cuBesides composed) figure))
+        | figure <- Map.keys (cuFigures composed),
+          Just firstId <- [Map.lookup figure firsts]
         ]
     )
-    `Map.difference` bUnitFirsts built
-  where
-    composedUnits = bComposed built
 
 -- | Resolve the same physical geometry for a causal trial and final pagination.
 physicalSettings :: PdfInput -> PageGeometry -> Int -> Built -> PhysicalSettings
@@ -2331,17 +2324,11 @@ numberComposedFlow inp geom fe units widths composed =
       start = Numbered 0 Seq.empty Map.empty Map.empty Map.empty (Seq.fromList (deepListErrors fe widths units <> codeErrors <> internalSpacingErrors <> tocLineErrors fe units <> boxErrors fe units <> separatorErrors)) Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
       (numbered, baseSpans, baseFirsts) = foldl stepFiles (start, Map.empty, Map.empty) units
       free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
-      besideFirsts =
-        if not free
-          then []
-          else
-            concat
-              [ snd (mapAccumL (\ident j -> let (c, _) = cuBesides composed Map.! j in (ident + length (cLines c), (j, ident))) (firstId + 1) (besideParagraphs unitAt besides i))
-              | (i, firstId) <- Map.toList baseFirsts,
-                Map.member i figures
-              ]
-      unitFirsts = Map.union (Map.fromList besideFirsts) baseFirsts
-      lineSpans = Map.union (Map.fromList [(ident, uSpan (unitAt Map.! i)) | (i, ident) <- besideFirsts]) baseSpans
+      besideFirsts = firstsBeside composed baseFirsts
+      -- on the grid the cuts of the lines beside a figure are counted from the figure (root ADR 0456)
+      unitFirsts = if free then Map.union besideFirsts baseFirsts else baseFirsts
+      -- a paragraph beside a figure may be of the file after that of the figure
+      lineSpans = Map.union (Map.fromList [(ident, uSpan (unitAt Map.! i)) | (i, ident) <- Map.toList besideFirsts]) baseSpans
       flow = toList (nuFlow numbered)
       -- the code blocks of the flow are those of the units, in order
       codeInfos = Map.fromList [(lbId b, (cbInfo cb) {ciFirst = lbId b0}) | (bs@(b0 : _), cb) <- zip [fcRows f | f@FCode {} <- flow] (Map.elems codeBlocks), b <- bs]

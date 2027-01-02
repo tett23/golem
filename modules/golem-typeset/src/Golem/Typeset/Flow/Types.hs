@@ -475,9 +475,7 @@ data PdfLayout = PdfLayout
     plTocNumbers :: !(Map Int Text),
     -- | the text frames by page number (root ADR 0438)
     plFrames :: !(Map Int [PlacedFrame]),
-    plFigureDigests :: !(Map Text ByteString),
-    -- | the file of each paragraph set beside a wrapped figure by its first line, where 'plLineFiles' has the file of the figure alone
-    plBesideFiles :: !(Map Int FileId)
+    plFigureDigests :: !(Map Text ByteString)
   }
 
 {- | What a destination of a link inside the document is drawn as first
