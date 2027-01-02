@@ -4,7 +4,6 @@
 -- surrounding text. It reaches headings, tables and footnotes, but not
 -- sidenotes, endnotes or emphasis dots. A filter may not return a changed figure
 -- (E06104), so the captions of figures use the styles by hand.
-import golem_host
 
 @filter("formula")
 pub formula :: Blocks -> Blocks
@@ -81,7 +80,7 @@ flush [] = []
 flush plain = [Text (String.fromChars (List.reverse plain))]
 
 level :: Symbol -> (Char -> Maybe String) -> List Char -> String -> Inlines
-level style read [] acc = [CharStyle style [Text acc]]
+level style _ [] acc = [CharStyle style [Text acc]]
 level style read (c : rest) acc = case read c of {
   Just s -> level style read rest (String.append acc s)
   Nothing -> CharStyle style [Text acc] : runs (c : rest) []

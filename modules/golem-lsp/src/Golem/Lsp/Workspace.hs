@@ -47,7 +47,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedError (..), ideLint, isUserVirtualFile, relocateDiagnostic)
-import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem)
+import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem, lintProgram)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
@@ -111,6 +111,9 @@ data Workspace = Workspace
     wsLastFunctions :: !(Maybe EmbedProgram),
     -- | diagnostics of standalone .emet files outside the project (root ADR 0754)
     wsLooseEmetDiags :: !(Map FilePath [Diagnostic]),
+    {- | the findings of the lint in the .emet of the project (docs/adr/0162),
+    with the files and the texts that they are of
+    -} wsEmetLint :: !(Maybe ((Map FilePath FileId, Map FilePath Text), [Diagnostic])),
     -- | the publication file that golem/setPublication chose, from the root (root ADR 0848)
     wsPublication :: !(Maybe FilePath),
     -- | the files that the publication reads as manifest.toml and as style.toml, by those names and the other way
@@ -163,7 +166,7 @@ openWorkspaceWith = opened . Just
 opened :: Maybe (IO (Workspace -> SheetRunner)) -> FilePath -> IO Workspace
 opened runner root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Map.empty (diskFiles root) id runner)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty Nothing Nothing Map.empty (diskFiles root) id runner)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -208,7 +211,21 @@ fullEvaluate ws0 = do
       ws'' = rememberFunctions . rebuildLines $ case r of
         Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = snd (wsSites ws (pfSources f, pfDiagnostics f)), wsProjectSources = pfSources f}
         Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
-  refreshLooseEmet ws''
+  refreshLooseEmet =<< refreshEmetLint ws''
+
+{- | Run the lint of the .emet of the project (docs/adr/0162), unless they are
+as they were.
+-}
+refreshEmetLint :: Workspace -> IO Workspace
+refreshEmetLint ws = case wsEvaluated ws >>= evFunctions of
+  Nothing -> pure ws {wsEmetLint = Nothing}
+  Just prog
+    | (fst <$> wsEmetLint ws) == Just key -> pure ws
+    | otherwise -> do
+        ds <- lintProgram prog
+        pure ws {wsEmetLint = Just (key, ds)}
+    where
+      key = (Map.map fst (epFileIds prog), epSources prog)
 
 {- | The project read by a publication file, from the root, or by its own
 manifest.toml and style.toml again (root ADR 0848).
@@ -547,7 +564,7 @@ diagnosticsFor ws =
             pdfDiags =
               [d | isJust (tgPdf declared) || isJust (tgPdfScreen declared), d <- pdfStaticDiagnostics e]
                 <> [d | isJust (tgPdf declared), d <- evPdfaIntentDiagnostics e]
-            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (plainRanges . adjustForProfile Dev) (sited (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags)))
+            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (plainRanges . adjustForProfile Dev) (sited (evDiagnostics e <> lintDiags <> maybe [] snd (wsEmetLint ws) <> licenseDiags <> pdfDiags)))
             sited ds = snd (wsSites ws (Map.singleton (evStyleFile e) (SourceInfo "style.toml" (mkLineIndex "")), ds))
             -- a file read for @table or @listing is where its diagnostics point too (golem-eval ADR 0004)
             pathOf fid = lookupPath fid ft <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)

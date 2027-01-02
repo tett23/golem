@@ -1,5 +1,4 @@
 import golem::layout::*
-import golem::types::*
 import "./studies.emet"
 import "./experiments.emet"
 import "./shape.emet"

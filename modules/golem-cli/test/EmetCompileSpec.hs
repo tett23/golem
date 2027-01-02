@@ -225,7 +225,7 @@ emetCompileTests =
           (_, _, err) <- lint
           count "notice[E02109]" err @?= 1
           -- a finding of a file that is not the first of the project
-          assertBool err (count "b.emet:6:" err == 1 && count "emet/E07103" err == 1)
+          assertBool err (count "b.emet:6:" err == 1 && count "error[emet/E07103]" err == 1)
           writeUtf8Lf (tmp </> "manifest.toml") (manifest <> "\n[diagnostics]\nsilence-notices = [\"E02109\"]\n")
           (_, _, silenced) <- lint
           count "notice[E02109]" silenced @?= 0

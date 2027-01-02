@@ -142,6 +142,19 @@ functionsLspTests =
               assertBool "another place" (not (null (diagRelated d)))
               filter (/= 0) (map spanNth (diagSpan d : map fst (diagRelated d))) @?= []
             other -> assertFailure (show (other, diagnosticsFor ws)),
+      testCase "root ADR 0162: the findings of the lint in a .emet of the project are errors on it" $
+        withFunctions $ \_ ws -> do
+          let found w = [(c, diagSeverity d, spanStart (diagSpan d)) | d <- fromMaybe [] (Map.lookup "fn/book.emet" (diagnosticsFor w)), let DiagnosticCode c = diagCode d, "emet/E07" `T.isPrefixOf` c]
+              text = "import std::Map\n" <> bookEmet <> "\nspare :: String -> Nat -> Nat\nspare \"本\" left = 1\nspare _ _ = 2\n"
+          found ws @?= []
+          ws' <- updateFile ws "fn/book.emet" text
+          found ws'
+            @?= [ ("emet/E07101", Error, 0),
+                  ("emet/E07102", Error, offsetIn text "left =" 0),
+                  ("emet/E07103", Error, offsetIn text "spare ::" 0)
+                ]
+          mended <- updateFile ws' "fn/book.emet" bookEmet
+          found mended @?= [],
       testCase "completion in a .emet: the variables of the patterns and module functions" $
         withFunctions $ \_ ws -> do
           let names o = map cmpLabel <$> completionsIO ws "fn/book.emet" o
@@ -787,7 +800,7 @@ quickFixTests =
           unusedRange = L.Range (L.Position 1 8) (L.Position 1 9)
           caret = L.Range (L.Position 1 8) (L.Position 1 8)
           outside = L.Range (L.Position 1 6) (L.Position 1 7)
-          diag = L.Diagnostic unusedRange (Just L.DiagnosticSeverity_Error) (Just (L.InR "E07102")) Nothing (Just "golem") "unused binding" Nothing Nothing Nothing
+          diag = L.Diagnostic unusedRange (Just L.DiagnosticSeverity_Error) (Just (L.InR "emet/E07102")) Nothing (Just "golem") "unused binding" Nothing Nothing Nothing
           edit = L.WorkspaceEdit Nothing (Just [L.InL (L.TextDocumentEdit (L.OptionalVersionedTextDocumentIdentifier uri (L.InL 41)) [L.InL (L.TextEdit unusedRange "_x")])]) Nothing
           fix ds = [(L.CodeActionKind_QuickFix, ds, edit)]
       outcomes <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
