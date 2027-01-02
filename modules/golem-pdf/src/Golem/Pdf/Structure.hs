@@ -18,6 +18,7 @@ import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Pdf.Object (Obj)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | A leaf of the structure tree: the content of one element that the
 pages draw as marked content. The caller names leaves; only their equality
@@ -25,7 +26,7 @@ and order matter.
 -}
 newtype LeafId = LeafId [Int]
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The link annotations of a link (docs/adr ADR 0182): those of the
 pages that name it, one for each line of the link. The caller names

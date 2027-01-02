@@ -21,6 +21,7 @@ module Golem.Geometry.Polygon
     stripInside,
     coversPoint,
     EdgeIndex,
+    Keyed,
     indexPolygons,
     reachInIndex,
   )
@@ -29,6 +30,7 @@ where
 import Data.Function (on)
 import Data.List (groupBy, sort, sortOn, tails)
 import Data.Ratio (denominator, numerator, (%))
+import GHC.Generics (Generic)
 import Golem.Geometry (FillRule (..), Path (..), Point, Segment (..), SubPath (..))
 import Golem.Length (Sp (..))
 
@@ -330,6 +332,7 @@ data EdgeIndex = EdgeIndex
     -- | the vertices by their y
     eiVertices :: !(Keyed Rational)
   }
+  deriving stock (Generic)
 
 -- | The index of the edges and the vertices of polygons.
 indexPolygons :: [[RPoint]] -> EdgeIndex
@@ -397,6 +400,7 @@ reachInIndex rule ix (x0, x1) (y0, y1)
 range: a search tree built once from the sorted keys (base has no map).
 -}
 data Keyed a = KLeaf | KNode !(Keyed a) !Rational [a] !(Keyed a)
+  deriving stock (Generic)
 
 -- | The tree of values by their keys, balanced by splitting the sorted keys in the middle.
 keyed :: [(Rational, a)] -> Keyed a

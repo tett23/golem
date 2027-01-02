@@ -9,7 +9,8 @@ way out; with full-text sync the package never interprets positions
 itself.
 -}
 module Golem.Lsp.Server
-  ( runGolemLsp,
+  ( Typesetters (..),
+    runGolemLsp,
     runGolemLspWithHandles,
     rewriteInitializeResponse,
     lspSeverity,
@@ -25,7 +26,7 @@ import Control.Concurrent (forkIO, forkIOWithUnmask, threadDelay)
 import Control.Concurrent.MVar (MVar, newMVar, putMVar, takeMVar, withMVar)
 import Control.Concurrent.STM
 import Control.Exception (AsyncException (ThreadKilled), IOException, SomeException, displayException, evaluate, finally, fromException, mask_, try)
-import Control.Monad (filterM, foldM, forM, forM_, forever, guard, join, unless, void, when)
+import Control.Monad (filterM, foldM, forM, forM_, forever, guard, join, unless, void, when, (<=<))
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
@@ -53,6 +54,7 @@ import Golem.Emet.Embed
     ideInlayHints,
   )
 import Golem.Evaluate.Explain (codeDescriptionUrl)
+import Golem.Lsp.BookPdf
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
@@ -86,16 +88,25 @@ findRoot dir0 = do
 debounceMicros :: Int
 debounceMicros = 100000
 
-runGolemLsp :: F.FontMetadataReader -> Maybe SheetTypesetter -> IO Int
-runGolemLsp readMetadata typesetter = runGolemLspWithHandles readMetadata typesetter stdin stdout
+-- | The functions that set PDFs, which the caller of the server gives.
+data Typesetters = Typesetters
+  { -- | one sheet, for golem/sheetPdf (root ADR 0830)
+    tsSheet :: !(Maybe SheetTypesetter),
+    -- | the whole book, for golem/bookPdf (root ADR 0897)
+    tsBook :: !(Maybe BookSetter)
+  }
+
+runGolemLsp :: F.FontMetadataReader -> Typesetters -> IO Int
+runGolemLsp readMetadata typesetters = runGolemLspWithHandles readMetadata typesetters stdin stdout
 
 {- | The server over the given input and output. Messages pass through
 'rewriteInitializeResponse' until the initialize response has been
 rewritten; the header is added afterwards, since the length may change.
-Without a function that sets a sheet, golem/sheetPdf is refused (root ADR 0830).
+Without a function that sets a sheet, golem/sheetPdf is refused (root ADR 0830),
+and without one that sets the book, golem/bookPdf is (root ADR 0897).
 -}
-runGolemLspWithHandles :: F.FontMetadataReader -> Maybe SheetTypesetter -> Handle -> Handle -> IO Int
-runGolemLspWithHandles readMetadata typesetter hin hout = do
+runGolemLspWithHandles :: F.FontMetadataReader -> Typesetters -> Handle -> Handle -> IO Int
+runGolemLspWithHandles readMetadata typesetters hin hout = do
   hSetBuffering hin NoBuffering
   hSetEncoding hin utf8
   hSetBuffering hout NoBuffering
@@ -104,7 +115,8 @@ runGolemLspWithHandles readMetadata typesetter hin hout = do
   initIdVar <- newTVarIO Nothing
   rewritten <- newTVarIO False
   moveWorkspace <- newTVarIO Nothing
-  def <- serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace
+  books <- traverse (newBooks lastMajorCollection) (tsBook typesetters)
+  def <- serverDefinition readMetadata (tsSheet typesetters) books encVar initIdVar moveWorkspace
   let rewrite out = do
         done <- readTVarIO rewritten
         if done
@@ -114,7 +126,7 @@ runGolemLspWithHandles readMetadata typesetter hin hout = do
             enc <- readTVarIO encVar
             registration <- readTVarIO moveWorkspace
             let version = maybe Move.MoveV1 fst registration
-            case mid >>= \i -> rewriteInitializeResponse version (isJust typesetter) i enc out of
+            case mid >>= \i -> rewriteInitializeResponse version typesetters i enc out of
               Just out' -> atomically (writeTVar rewritten True) >> pure out'
               Nothing -> pure out
   runServerWithConfig
@@ -138,18 +150,18 @@ runGolemLspWithHandles readMetadata typesetter hin hout = do
 {- | Sets @capabilities.positionEncoding@ of the initialize response with
 the given id to the negotiated encoding, and announces Golem's
 experimental capabilities, the routing of each document to its project
-among them (root ADR 0595), and the PDF of a sheet when the server can set
-one (root ADR 0830). Anything else is 'Nothing'.
+among them (root ADR 0595), and the PDFs of a sheet and of the book when the
+server can set them (root ADR 0830, root ADR 0897). Anything else is 'Nothing'.
 -}
-rewriteInitializeResponse :: Move.MoveVersion -> Bool -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
-rewriteInitializeResponse version setsSheets lid enc bytes = do
+rewriteInitializeResponse :: Move.MoveVersion -> Typesetters -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
+rewriteInitializeResponse version typesetters lid enc bytes = do
   J.Object msg <- J.decode bytes
   i <- KM.lookup "id" msg
   guard (i == J.toJSON lid)
   J.Object result <- KM.lookup "result" msg
   J.Object caps <- KM.lookup "capabilities" result
   let caps' =
-        KM.insert "experimental" (J.object ["golem" J..= J.object (["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)] <> ["sheetPdf" J..= (1 :: Int) | setsSheets])]) $
+        KM.insert "experimental" (J.object ["golem" J..= J.object (["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)] <> ["sheetPdf" J..= (1 :: Int) | isJust (tsSheet typesetters)] <> ["bookPdf" J..= (1 :: Int) | isJust (tsBook typesetters)])]) $
           KM.insert "positionEncoding" (J.toJSON (F.encodingKind enc)) caps
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
@@ -176,6 +188,8 @@ data Proj = Proj
     pjWiki :: !(TVar (Maybe (FilePath, [(FilePath, Maybe Text)]))),
     -- | the PDF of a sheet that is being made, by its request (root ADR 0830)
     pjSheets :: !(Jobs J.Value),
+    -- | the PDF of the book that is being made, by its request: one of a sheet does not stop it, nor it one of a sheet (root ADR 0897)
+    pjBooks :: !(Jobs J.Value),
     -- | the requests that evaluate their sheets before the whole book (root ADR 0872)
     pjAsked :: !Asked,
     -- | the evaluation of the whole book that goes on, once S0 of it can start
@@ -199,6 +213,7 @@ newProj owner epoch root options =
     <*> newMVar ()
     <*> newTVarIO (options >>= alephPlot root)
     <*> newTVarIO (options >>= alephWiki root)
+    <*> newJobs
     <*> newJobs
     <*> newAsked
     <*> newTVarIO Nothing
@@ -226,8 +241,8 @@ data Conn = Conn
     cnWork :: !(TQueue (IO ()))
   }
 
-serverDefinition :: F.FontMetadataReader -> Maybe SheetTypesetter -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
-serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace = do
+serverDefinition :: F.FontMetadataReader -> Maybe SheetTypesetter -> Maybe Books -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
+serverDefinition readMetadata typesetter books encVar initIdVar moveWorkspace = do
   conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar () <*> newTVarIO False <*> newTQueueIO
   pure $
     ServerDefinition
@@ -257,7 +272,7 @@ serverDefinition readMetadata typesetter encVar initIdVar moveWorkspace = do
               proj <- newProj Nothing 0 root options
               atomically (writeTVar (cnSingle conn) (Just proj))
           pure (Right env),
-        staticHandlers = \caps -> handlers readMetadata typesetter (supportsPrepareRename caps) encVar conn moveWorkspace,
+        staticHandlers = \caps -> handlers readMetadata typesetter books (supportsPrepareRename caps) encVar conn moveWorkspace,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -418,8 +433,8 @@ gatherFacts reg docs = do
           pure (not (any (`P.within` real) bases))
         pure (fromRight True (r :: Either IOException Bool))
 
-handlers :: F.FontMetadataReader -> Maybe SheetTypesetter -> Bool -> TVar F.Encoding -> Conn -> TVar (Maybe (Move.MoveVersion, FilePath)) -> Handlers (LspM ())
-handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
+handlers :: F.FontMetadataReader -> Maybe SheetTypesetter -> Maybe Books -> Bool -> TVar F.Encoding -> Conn -> TVar (Maybe (Move.MoveVersion, FilePath)) -> Handlers (LspM ())
+handlers readMetadata typesetter books prepareSupported encVar conn moveWorkspace =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
         multi <- liftIO (readTVarIO (cnMulti conn))
@@ -448,10 +463,10 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
       notificationHandler SMethod_TextDocumentDidSave $ \_ -> pure (),
       notificationHandler SMethod_WorkspaceDidChangeConfiguration $ \_ -> pure (),
       -- the lsp package does not cancel; nothing to log (golem-lsp ADR 0006)
-      -- only the PDF of a sheet takes long enough to be stopped (root ADR 0830)
+      -- only the PDFs take long enough to be stopped (root ADR 0830, root ADR 0897)
       notificationHandler SMethod_CancelRequest $ \(TNotificationMessage _ _ (CancelParams asked)) -> liftIO $ do
         projects <- currentProjects =<< readTVarIO (cnMulti conn)
-        forM_ projects $ \proj -> stopJobs (pjSheets proj) (== J.toJSON asked),
+        forM_ projects $ \proj -> forM_ [pjSheets proj, pjBooks proj] $ \jobs -> stopJobs jobs (== J.toJSON asked),
       requestHandler (SMethod_CustomMethod (Proxy @"golem/sheetPdf")) $ \(TRequestMessage _ lid _ params) respond -> do
         env <- getLspEnv
         let refuse code message = respond (Left (TResponseError code message Nothing))
@@ -466,6 +481,25 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
                   Right (Right (answer, early)) -> do
                     respond (Right (anResult answer))
                     when (anWritten answer) (forM_ early (oweRefresh proj))
+                  Right (Left reasons) -> respond (Left (TResponseError (InL LSPErrorCodes_RequestFailed) (T.intercalate "\n" reasons) (Just (J.toJSON reasons))))
+                  Left failure -> case fromException failure of
+                    Just ThreadKilled -> refuse (InL LSPErrorCodes_RequestCancelled) "取り消しました"
+                    _ -> refuse (InR ErrorCodes_InternalError) (T.pack (displayException failure)),
+      requestHandler (SMethod_CustomMethod (Proxy @"golem/bookPdf")) $ \(TRequestMessage _ lid _ params) respond -> do
+        env <- getLspEnv
+        let refuse code message = respond (Left (TResponseError code message Nothing))
+        case (books, bookParams params) of
+          (Nothing, _) -> refuse (InR ErrorCodes_MethodNotFound) "golem/bookPdf には対応していません"
+          (_, Left why) -> refuse (InR ErrorCodes_InvalidParams) (T.pack why)
+          (Just shelf, Right ask) -> do
+            found <- maybe (pure Nothing) (projectAt <=< liftIO . normalPath) (uriToFilePath (Uri (bpRoot ask)))
+            case found of
+              Nothing -> refuse (InR ErrorCodes_InvalidRequest) "プロジェクトのフォルダではありません"
+              -- the state is replaced with the response, where the job is not stopped any more: a client that is told it was has the build before
+              Just proj -> liftIO $ replaceJob (pjBooks proj) (J.toJSON lid) (bookJob env shelf proj ask) $ \ended -> do
+                answer <- either (pure . Left) (fmap Right . sequence) ended
+                runLspT env $ case answer of
+                  Right (Right result) -> respond (Right result)
                   Right (Left reasons) -> respond (Left (TResponseError (InL LSPErrorCodes_RequestFailed) (T.intercalate "\n" reasons) (Just (J.toJSON reasons))))
                   Left failure -> case fromException failure of
                     Just ThreadKilled -> refuse (InL LSPErrorCodes_RequestCancelled) "取り消しました"
@@ -486,6 +520,7 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
               (_, Left e) -> invalid ("publication: " <> T.pack (pathErrorMessage e))
               (Just proj, Right publication) -> do
                 liftIO (atomically (writeTVar (pjChosen proj) publication))
+                liftIO (forM_ books (`allowState` bookKey proj))
                 inTurn $ do
                   serially proj $ do
                     flushChanges proj
@@ -944,6 +979,33 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
             Just ws | Just e <- wsEvaluated ws -> fmap (,Nothing) <$> ssSet setter (asked ws (sheetTexts ws) e sheet (spOutputDir ask) (spApprovedFonts ask) NumbersCurrent)
             _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
 
+    {- the changes not yet evaluated are evaluated first, as for a sheet, and
+    the book is set once the whole of it is: never with provisional numbers
+    (root ADR 0897) -}
+    bookJob env shelf proj ask = do
+      first <- readTVarIO (cnFirst conn)
+      evaluated <- newTVarIO False
+      let flush = runLspT env (serially proj (flushChanges proj)) `finally` atomically (writeTVar evaluated True)
+      _ <- if first then Nothing <$ atomically (writeTQueue (cnWork conn) flush) else Just <$> forkIO flush
+      atomically (readTVar evaluated >>= check)
+      workspace <- readTVarIO (pjWs proj)
+      case workspace of
+        Just ws
+          | Just e <- wsEvaluated ws ->
+              setBook shelf (bookKey proj) (bpSince ask) $
+                BookAsk
+                  { baRoot = pjRoot proj,
+                    baPublication = wsPublication ws,
+                    baFiles = wsFiles ws,
+                    baTexts = sheetTexts ws,
+                    baEvaluated = e,
+                    baOutputDir = bpOutputDir ask,
+                    baApprovedFonts = bpApprovedFonts ask
+                  }
+        _ -> pure (Left (map S.diagMessage (foldMap wsProjectErrors workspace)))
+
+    bookKey proj = (pjRoot proj, pjEpoch proj)
+
     {- after a PDF whose numbers are not of the whole book: the client is told
     when the evaluation that it was set before ends, or now when it has ended
     (root ADR 0872) -}
@@ -958,7 +1020,10 @@ handlers readMetadata typesetter prepareSupported encVar conn moveWorkspace =
       when live $ sendNotification (SMethod_CustomMethod (Proxy @"golem/sheetPdfRefresh")) (J.object ["rootUri" J..= filePathToUri (pjRoot proj)])
 
     dropProject proj = do
-      liftIO (stopJobs (pjSheets proj) (const True))
+      liftIO $ do
+        stopJobs (pjSheets proj) (const True)
+        -- what the book left goes once the job that may still put it there has ended
+        replaceJob (pjBooks proj) J.Null (pure ()) (const (forM_ books (`forgetBook` bookKey proj)))
       serially proj $ do
         old <- liftIO $ atomically $ do
           writeTVar (pjWs proj) Nothing

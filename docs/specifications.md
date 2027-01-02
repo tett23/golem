@@ -13101,6 +13101,7 @@ LSP は次の機能を持つ。
 - semantic tokens による `.gm` と `.emet` の色付け（[golem-lsp ADR 0006](golem-lsp/adr/0006-semantic-tokens-highlighting.md)、[docs/adr/0170](adr/0170-emet-editor-support.md)）
 - `.emet` の型のインレイヒント（`textDocument/inlayHint`、[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。`.gm`、`style.toml`、`manifest.toml`、および未登録の URI には空配列を返す。
 - 開いているシートだけの PDF（`golem/sheetPdf`、「[シートの PDF](#シートの-pdf)」の節、[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）
+- 本の全体の PDF と、変わったページの番号（`golem/bookPdf`、「[本の全体の PDF](#本の全体の-pdf)」の節、[root ADR 0897](adr/0897-build-the-whole-book-in-the-language-server.md)）
 
 本の全体の組版と、組版結果を画面に出すことは LSP の範囲外とする。
 
@@ -13497,6 +13498,89 @@ PDF には、指定されたシートの中身があるページだけを出す�
 組版は別のスレッドで走るので、そのあいだも補完と diagnostics は待たずに返る。
 言語サーバーは、`outputDir` の外にファイルを書かない。
 PDF と対応表は一時フォルダに書き終えてから置き換え、途中で失敗すれば前の二つに戻す。
+
+### 本の全体の PDF
+
+`golem/bookPdf` は、本の全体を印刷用の PDF に組み、前に組んだものから変わったページの番号を返す要求である（[root ADR 0897](adr/0897-build-the-whole-book-in-the-language-server.md)）。
+`initialize` の応答は、`capabilities.experimental.golem.bookPdf` に契約の版 `1` を返す。
+
+引数は次のとおりである。
+
+| キー | 値 |
+| --- | --- |
+| `root` | プロジェクトの URI |
+| `outputDir` | 4 つのファイルを書くフォルダの絶対パス |
+| `approvedFonts` | 使用の許可を得たフォントの配列。各要素は `sha256` と `face` を持つ |
+| `since` | クライアントがページの画像を持っているビルドの `revision`。省ける |
+
+言語サーバーは、待たせている編集を先に評価し、本の全体の評価が終わるのを待ってから、保存していない本文を含む今の評価の結果を組む。
+仮の番号で先に答えることはしない。
+書くファイルは `book.pdf`、`layout-map.json`、`pages.json`、`page-values.json` である。
+中身は、同じ原稿と同じ出版プロファイルで `golem build --target pdf --no-notices --source-map` が書くものと同じである。
+
+組めたときの応答は、次のキーを持つ。
+
+| キー | 値 |
+| --- | --- |
+| `kind` | `built` |
+| `publication` | 組むのに使った出版プロファイルの、ルートからのパス。選んでいなければ `null` |
+| `revision` | このビルドの名前。サーバーを起動し直しても重ならない |
+| `pdf`、`layoutMap`、`pages`、`pageValues` | 書いたファイルの絶対パス |
+| `pageCount` | PDF のページの数 |
+| `changed` | `since` のビルドから変わったページの番号の配列か、`"all"`。番号は 1 から数え、小さい順に並べる |
+| `diagnostics` | 組んだときに出た diagnostics。`golem --json build` と同じ形で並べる |
+
+クライアントは、`changed` にないページの画像を、`since` のビルドのものから使い回せる。
+`pageCount` より後ろの画像は捨てる。
+画像が同じページも、`changed` に入ることがある。
+
+ページが変わったかは、ページごとの SHA-256 で比べる。
+ハッシュには、ページの大きさと箱、描いた中身、そのページが使うフォントの元のファイルとフェイスと軸の値、そのページが使う画像と図版の XObject の全体を入れる。
+XObject の全体には、色空間、ICC プロファイル、`SMask`、フォームのリソースのように、参照でたどれるオブジェクトを含む。
+PDF の中でのオブジェクトの番号、構造木の番号、しおり、リンクの行き先、`/ActualText`、そのページが使わない字形は入れない。
+
+次のどれかのときは、`changed` を `"all"` とする。
+
+- `since` がないか、最後に応答したビルドの `revision` と違う。
+- 出力インテント、特色の定義、PDF の版が変わった。
+
+ハッシュは、プロジェクトを外したときに捨てる。
+
+`font-approval` の応答と `publication` の扱いは、`golem/sheetPdf` と同じである（「[シートの PDF](#シートの-pdf)」の節）。
+書けない要求には次のエラーを返し、`outputDir` のファイルも、残した状態とハッシュも変えない。
+
+| 場合 | エラー |
+| --- | --- |
+| 引数の形が違う、`outputDir` が絶対パスでない | `InvalidParams` |
+| `root` が登録したプロジェクトでない | `InvalidRequest` |
+| 本のどこかにエラーがある、ファイルを書けない | `RequestFailed`。`data` にメッセージの配列を持つ |
+| 同じプロジェクトに次の `golem/bookPdf` が来た、`$/cancelRequest` で取り消された | `RequestCancelled` |
+
+一つのプロジェクトで走る本の全体の組版は、多くて一つである。
+次の要求が来ると、前の組版を止め、その終わりを待ってから次を始める。
+`golem/sheetPdf` の組版とは別に数え、互いに止めない。
+組版は別のスレッドで走るので、そのあいだも補完と diagnostics は待たずに返る。
+4 つのファイルは一時フォルダに書き終えてから置き換え、途中で失敗すれば四つとも前のものに戻す。
+
+### 前のビルドの使い回し
+
+`golem/bookPdf` は、直前のビルドの結果をメモリに残し、入力の同じ所をそこから使う（[root ADR 0896](adr/0896-reuse-the-last-build-of-a-book-in-memory.md)）。
+使い回すのは、フォント、組んだ単位、改ページで閉じる区間の割り付け、描いたページ、圧縮したページとフォントと画像、対応表のページである。
+使い回せるかは、それぞれの結果を決める入力のすべてを値で比べて決める（[root ADR 0898](adr/0898-compare-every-input-of-a-kept-result.md)）。
+仮のページ番号は、一から組むときと同じ値から始める。
+そのため、出力と diagnostics は、一から組んだものと一致する。
+`golem build`、`golem/sheetPdf`、ゲラ、`pdf-screen` は使い回さず、結果をディスクにも書かない。
+
+新しい結果は、組み終えてから、前の結果と丸ごと入れ替える。
+原稿の誤り、取り消し、ファイルの書き込みの失敗で止まったときは、前の結果を残す。
+ヒープかスタックの不足と、ほかの内部の例外で止まったときは捨て、次のビルドを一から組む。
+プロジェクトを外したときも捨てる。
+
+残してよいメモリは、最後の大きな GC の後に生きている、プロセス全体の値で 2 GiB までである。
+応答の後に大きな GC が済むと、この値を比べる。
+判定のために GC を起こすことはしない。
+超えていれば、使われた時が最も古い本の結果を捨て、次の大きな GC の後にもう一度比べる。
+残りが一冊だけなら、その結果を捨て、その本の結果は、プロジェクトを開き直すか出版プロファイルを選び直すまで残さない。
 
 ### 全体の評価が終わる前のシート
 
@@ -18645,6 +18729,7 @@ spark は純粋な値の計算を別の capability に委ねるだけなので�
 `lsp`、`check`、`--version` は `-N2 -A64m` で起動する。
 利用できる論理 CPU が一つと分かる場合は `-N1 -A64m` で起動する。
 ほかのコマンドは `-N -A64m` で起動する（[root ADR 0590](adr/0590-select-rts-capabilities-before-cli-startup.md)）。
+`lsp` には `-T` も付け、大きな GC の後に生きている値の大きさを読めるようにする（「[前のビルドの使い回し](#前のビルドの使い回し)」の節、[root ADR 0896](adr/0896-reuse-the-last-build-of-a-book-in-memory.md)）。
 `-A64m` は、capability ごとの割り当て領域（nursery）を 64 MB にして、世代 0 の GC の回数を減らす（[docs/adr/0249](adr/0249-link-golem-with-a-64-mb-allocation-area.md)）。
 GC の設定の変更を許可する `-rtsopts` は付けない。
 `+RTS -A4m -RTS` のような指定は、「Most RTS options are disabled」で終了コード 1 になる。
@@ -19758,6 +19843,11 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 `--first N` を付けると、サーバーを N 回起動し、起動した直後の要求から応答までの秒数と中央値を書く。
 `--measure N` を付けると、一文を変えては一つのシートを組ませることを N 回繰り返し、要求から応答までの秒数と中央値を書く。
 時間がかかるので CI では動かさない。
+
+`scripts/samples/book-pdf.sh` は、本の写しに `scripts/samples/edits.sh` の 16 の状態の変更を重ね、状態ごとに、`golem lsp` の `golem/bookPdf` が書いた 4 つのファイルと diagnostics が `golem build` のものと同じかを確かめる（[root ADR 0896](adr/0896-reuse-the-last-build-of-a-book-in-memory.md)）。
+`SHEM` を渡すと、画像が変わったページがすべて `changed` に入っているかも確かめる（[root ADR 0897](adr/0897-build-the-whole-book-in-the-language-server.md)）。
+定期の CI（`samples-nightly.yml`）が、`manual/` と見本の本 3 冊で動かす。
+`--measure` は一つの変更の秒と命令数を、`--churn` は続けて組んだときに生きている値の大きさを、`--complete` は組んでいるあいだの補完の待ちを測る。
 
 RIP 入力の `samples/monet-catalog/rip/finish-proof/proof.pdf` は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。

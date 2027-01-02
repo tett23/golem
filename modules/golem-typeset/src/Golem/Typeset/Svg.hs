@@ -30,6 +30,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Doc.Drawing qualified as D
 import Golem.Geometry qualified as G
@@ -41,6 +42,7 @@ import Golem.Pdf.Object qualified as O
 import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PathDef (..), RuleStyle (..), Style (..), Swatch (..))
 import Golem.Svg qualified as S
 import Golem.Svg.Number (cosSinDeg)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Typeset.FigureColor (Cmyk, FigureTint (..), rgbTone)
 import Golem.Typeset.RuleShape (ShapeDrawn (..), printInks, shapeMarks)
 
@@ -254,7 +256,8 @@ layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) 
 
 -- | A matrix [a b c d e f]: a point goes to (ax + cy + e, bx + dy + f).
 data Matrix6 = Matrix6 !Rational !Rational !Rational !Rational !Rational !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The matrix of a transform of a group.
 transformMatrix :: D.Transform -> Matrix6

@@ -27,6 +27,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Layout.Japanese (isExtending)
 import Golem.Length (Sp (..))
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.CharClass (charClass, isLatinClass)
 
 -- | A part of a line of code: a space, a tab, or a cluster of glyphs with its advance.
@@ -133,7 +134,7 @@ data CodeGeometry = CodeGeometry
     cgPadding :: !Sp
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The geometry of code of size @s@ and padding @pad@ on a grid of size
 @fs@ and pitch @p@: the rows keep the body's ratio of pitch to size, as

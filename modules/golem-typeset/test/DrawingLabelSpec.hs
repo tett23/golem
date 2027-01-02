@@ -163,6 +163,7 @@ fonts =
       lfEmbed = unused,
       lfEmBoxCentral = const (38 / 100),
       lfCapHeight = const (7 / 10),
+      lfFaceDigest = const "",
       lfFaceFile = const ("a.otf", "cff"),
       lfInkBox = \_ _ -> Nothing,
       lfRoleFeatures = const [],

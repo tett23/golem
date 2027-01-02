@@ -45,6 +45,7 @@ import Golem.Cli.Syntax (syntaxOfPaths)
 import Golem.Cli.Validate (ValidateFormat (..), ValidateOptions (..), validatePdfX4)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
+import Golem.Driver.BookPdf (BookPdfOutcome (..), BookPdfRequest (..), BookRequest (..), PageHashes (..), buildBookPdf)
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.PageValues (documentsTogether, recordedNumbering)
@@ -63,8 +64,9 @@ import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, preprocess)
 import Golem.Fmt qualified as Fmt
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
+import Golem.Lsp.BookPdf (BookAnswer (..), BookAsk (..), BookFiles (..), BookSetter (..))
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
-import Golem.Lsp.Server (runGolemLsp)
+import Golem.Lsp.Server (Typesetters (..), runGolemLsp)
 import Golem.Lsp.SheetPdf (NumbersAre (..), SheetAnswer (..), SheetAsk (..), SheetSetter (..), SheetTypesetter)
 import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..))
 import Golem.Parser (ParserOptions, parseAst, parseAstWith, parseFile, parseFileWith)
@@ -618,7 +620,7 @@ run = \case
     | input == "-" -> refuseOptions "golem import latex: --snapshot-stdin では INPUT に - を使えません"
     | otherwise -> MarkdownImport.runForEditor putHuman (if unlimited then wasmLimits else importLimits) (MarkdownImport.Editor input project mFigureAlt)
   ImportBibtex input output -> BibtexImport.run input output
-  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata (Just setSheet)
+  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata Typesetters {tsSheet = Just setSheet, tsBook = Just bookSetter}
   Explain code -> explain code
   Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file mode format -> svgRun file mode format
@@ -704,6 +706,26 @@ setSheet recorded = do
                 NumbersProvisional -> "provisional"
                 NumbersNone -> "none"
             ]
+
+-- | The PDF of the book for golem/bookPdf of the language server (root ADR 0897), with states up to 2 GiB of values that live (root ADR 0896).
+bookSetter :: BookSetter
+bookSetter =
+  BookSetter
+    { bkLiveLimit = 2 * 1024 * 1024 * 1024,
+      bkSet = \reuse ask -> fmap (first answer) <$> buildBookPdf reuse (request ask) (baEvaluated ask)
+    }
+  where
+    request ask =
+      BookPdfRequest
+        { bqBook = BookRequest {brRoot = baRoot ask, brFiles = baFiles ask, brPublication = baPublication ask, brTimings = Nothing},
+          bqTexts = baTexts ask,
+          bqOutputDir = baOutputDir ask,
+          bqApproved = Set.fromList (baApprovedFonts ask)
+        }
+    answer = \case
+      BookPdfNeedsFonts fonts -> BookFontApproval (map encodePlannedFont fonts)
+      BookPdfBuilt pdf layoutMap pages pageValues (PageHashes whole hashes) diagnostics ->
+        BookBuilt (BookFiles pdf layoutMap pages pageValues) whole hashes (fromMaybe [] (J.decodeStrict (TE.encodeUtf8 diagnostics)))
 
 svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
 svgRun input mode fmt = case mode of

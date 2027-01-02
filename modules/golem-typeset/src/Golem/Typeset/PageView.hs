@@ -24,6 +24,7 @@ import Data.Maybe (listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Assemble (SeparatorAppearance)
 import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
@@ -37,6 +38,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Style.Local (LocalStyles)
 import Golem.Project.Style.Types (GradientDef, Style)
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint)
 import Golem.Typeset.DrawingLabel (Matrix6, SetLabel)
@@ -71,6 +73,8 @@ data BookView = BookView
     -} bvFlatten :: !Bool,
     bvReadings :: !ReadingsAs
   }
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | The style of a file of the book ('docStyle').
 fileStyle :: BookView -> FileId -> Style
@@ -87,6 +91,8 @@ data ReadingsAs
     become artifacts
     -}
     ReadingsTracked
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | The size of a drawing with labels and its parts: what is between the labels as forms, and the labels (root ADR 0808).
 type LabelledDrawing = ((Rational, Rational), [Either P.FormRef (Matrix6, SetLabel)])
@@ -141,9 +147,13 @@ data PageView = PageView
     pvTikz :: Map Text TikzFigure,
     pvDrawings :: Map Text LabelledDrawing
   }
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | The lines of a footnote (golem-driver ADR 0018), and the block its mark is in.
 data PageNote = PageNote {ntLines :: [Line], ntSpan :: Maybe SrcSpan}
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | A page with nothing on it.
 emptyPageView :: PageView

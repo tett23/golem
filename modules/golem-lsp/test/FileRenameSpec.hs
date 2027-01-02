@@ -15,6 +15,7 @@ import Golem.Project.Paths (normalizeRelative)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import Support (noTypesetters)
 import System.Directory (createDirectory, createFileLink, renameDirectory, renameFile)
 import System.FilePath (joinPath, makeRelative, splitDirectories, takeDirectory, (</>))
 import System.IO (hClose)
@@ -166,7 +167,7 @@ fileRenameTests =
           TIO.writeFile (root </> "旧 章.gm") "# Old\n"
           (serverIn, clientOut) <- createPipe
           (clientIn, serverOut) <- createPipe
-          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
           (edits, noSecondEdit) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} LT.fullLatestClientCaps root $ do
             let L.Uri old = L.filePathToUri (root </> "旧 章.gm")
                 L.Uri new = L.filePathToUri (root </> "新 章.gm")
@@ -231,7 +232,7 @@ fileRenameTests =
           let edits old new = do
                 (serverIn, clientOut) <- createPipe
                 (clientIn, serverOut) <- createPipe
-                void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+                void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
                 changed <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} LT.fullLatestClientCaps root $ do
                   let L.Uri from = L.filePathToUri (root </> old)
                       L.Uri to = L.filePathToUri (root </> new)

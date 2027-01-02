@@ -16,8 +16,9 @@ rtsTests =
     "the runtime of golem"
     [ testCase "root ADR 0590 I1: lsp, check and --version set the small startup profile" $ do
         processors <- getNumProcessors
-        let expected = [if processors == 1 then "-N1" else "-N2", "-A64m"]
         forM_ ["lsp", "check", "--version"] $ \command -> do
+          -- the server reads the statistics of the collector (root ADR 0896)
+          let expected = [if processors == 1 then "-N1" else "-N2", "-A64m"] <> ["-T" | command == "lsp"]
           assertSettings [command, "+RTS", "--info", "-RTS"] expected
           assertSettings ["+RTS", "--info", "-RTS", command] expected,
       testCase "root ADR 0590 I2: build and unrecognized commands set the threaded build profile" $

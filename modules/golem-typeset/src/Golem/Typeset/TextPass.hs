@@ -7,6 +7,8 @@ ActualText where the entries do not give it back (golem-driver ADR 0030).
 module Golem.Typeset.TextPass
   ( TextEntries,
     entriesFor,
+    glyphsToSettle,
+    entriesOfGlyphs,
     settleText,
   )
 where
@@ -29,7 +31,14 @@ type TextEntries = Map P.FontRef (Map Int Text)
 entriesFor :: [P.Content] -> TextEntries -> TextEntries
 entriesFor contents entries
   | Map.null entries = entries
-  | otherwise = Map.intersectionWith (\table glyphs -> Map.fromDistinctAscList [(g, t) | g <- IntSet.toAscList glyphs, Just t <- [Map.lookup g table]]) entries (foldl' ofContent Map.empty contents)
+  | otherwise = entriesOfGlyphs (glyphsToSettle contents) entries
+
+-- | The glyphs whose entries settle content, by their fonts.
+glyphsToSettle :: [P.Content] -> Map P.FontRef IntSet
+glyphsToSettle = foldl' ofContent Map.empty
+
+entriesOfGlyphs :: Map P.FontRef IntSet -> TextEntries -> TextEntries
+entriesOfGlyphs glyphs entries = Map.intersectionWith (\table found -> Map.fromDistinctAscList [(g, t) | g <- IntSet.toAscList found, Just t <- [Map.lookup g table]]) entries glyphs
 
 ofContent :: Map P.FontRef IntSet -> P.Content -> Map P.FontRef IntSet
 ofContent found = \case

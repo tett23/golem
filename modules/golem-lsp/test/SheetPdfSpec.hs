@@ -22,11 +22,12 @@ import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Lsp.Server (runGolemLspWithHandles)
+import Golem.Lsp.Server (Typesetters (..), runGolemLspWithHandles)
 import Golem.Lsp.SheetPdf (SheetAnswer (..), SheetAsk (..), SheetSetter (..), SheetTypesetter)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import Support (noTypesetters)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -162,7 +163,7 @@ sessionWith :: L.ClientCapabilities -> FilePath -> Maybe SheetTypesetter -> LT.S
 sessionWith caps dir typesetter s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) typesetter serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters {tsSheet = typesetter} serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig caps dir s
   hClose clientOut
   pure r

@@ -373,7 +373,7 @@ reuseTests =
         alone <- mapM (flowOf Nothing) assumptions
         forM_ alone $ \before ->
           forM_ (zip assumptions alone) $ \(assumed, expected) -> do
-            reusing <- flowOf (Just before) assumed
+            reusing <- flowOf (Just (Flow.bComposed before)) assumed
             assertBool (show (asLabels assumed)) (shown reusing == shown expected),
     testCase "root ADR 0898 I1, I3: the flow with the compositions of another text of the book is that without them, whichever was edited" $ do
       img <- tinyImage
@@ -386,7 +386,7 @@ reuseTests =
       let shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap (\f -> (pfAlong f, pfAcross f, show (pfCaption f), pfLines f))) (Map.toList (bFigures b)), show (bCodes b), Flow.bErrors b, Flow.bNotices b)
       forM_ (zip3 editedBooks flows alone) $ \(source, flowOf, expected) ->
         forM_ (zip editedBooks alone) $ \(before, built) -> do
-          reusing <- flowOf (Just built)
+          reusing <- flowOf (Just (Flow.bComposed built))
           -- the paragraph after the wrapped figure is set beside it
           assertBool (show source) (T.count "wrap=" source == 0 || not (Map.null (Flow.cuBesides (Flow.bComposed expected))))
           assertBool (show (before, source)) (shown reusing == shown expected),

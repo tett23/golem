@@ -19,6 +19,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM)
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromLeft)
@@ -50,9 +51,13 @@ import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Project.Style.Local (LocalStyles)
 import Golem.Project.Style.Types (Composition (..), FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
 import Golem.Syntax
+import Golem.Syntax.Reuse (Reuse, stateAfter, stateBefore)
+import Golem.Syntax.SameKey (forceKey, sameKey)
+import Golem.Syntax.Sha256 (sha256)
+import Golem.Syntax.Text (tshow)
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
-import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
+import Golem.Typeset.Fonts (ColourFace (..), FontRequest (..), FontsKept (..), InlineFontCheck, bookFontControls)
 import Golem.Typeset.Memo (fromShapingTextKey, memoCharacters, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (ipaWords, isDualCharacter, isLatinClass)
@@ -71,26 +76,70 @@ golemFontProvider :: FontProvider
 golemFontProvider =
   BookFontProvider
     (\files fid style locals -> fmap (fmap fst) (loadWithControls files fid style locals [] []))
-    ( \files fid style locals book ->
+    ( \reuse files fid style locals book ->
         let (scopes, directRoles, glyphs) = bookFontControls book
             -- the nested kagi brackets of "short" are checked too (root ADR 0632)
             nested = compNestedKagiShort (stComposition style)
             keep (fonts, validate) = (fonts, if glyphs || nested || not (null scopes) then Just validate else Nothing)
-         in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
+         in case bodyFontDiagnostics fid style of
+              -- reported by the driver before the fonts are loaded; kept for a provider used alone
+              ds@(_ : _) -> pure (Left ds)
+              [] -> do
+                request <- fontRequest files fid style locals (nubOrd scopes) directRoles
+                fmap (first keep) <$> loadKept reuse request
     )
 
+{- | The fonts of the build before when they would be loaded from the same
+files for the same roles, and else loaded, under the next number of
+'lfGeneration': what was made with others is then not taken either.
+-}
+loadKept :: Reuse FontsKept -> FontRequest -> IO (Either [Diagnostic] ((LoadedFonts, InlineFontCheck), Maybe FontsKept))
+loadKept reuse request = case stateBefore reuse of
+  Just kept@(FontsKept before fonts check) | sameKey before request -> pure (Right ((fonts, check), Just kept))
+  before -> do
+    loaded <- loadRequested request
+    pure $ case loaded of
+      Left ds -> Left ds
+      Right (fonts0, check) ->
+        let generation = maybe 0 (\(FontsKept _ old _) -> lfGeneration old + 1) before
+            fonts = generation `seq` fonts0 {lfGeneration = generation}
+         in Right ((fonts, check), (forceKey request `seq` FontsKept request fonts check) <$ stateAfter reuse ())
+
+fontRequest :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO FontRequest
+fontRequest files fid style locals scopes directRoles = do
+  contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) (requestedFiles roles)
+  pure (FontRequest fid (bodyRole style) roles scopes contents)
+  where
+    scopedRoles = maybe [] (Map.elems . fesScopeRoles) (stFontEmbeddingSelection style)
+    roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles <> scopedRoles), Just fr <- [Map.lookup r (stFonts style)]]
+    err code = diagnostic code Error (mkSpan fid 0 0)
+    read' path = do
+      r <- filesResolve files path
+      case r of
+        -- reported by the driver before the fonts are loaded; kept for a provider used alone
+        Left Missing -> pure (Left (err "G08002" (T.pack ("フォントのファイルがありません: " <> path))))
+        -- a path outside the project is its own cause (docs/adr/0421)
+        Left e -> pure (Left (err "G03279" (T.pack (pathErrorMessage e <> ": " <> path))))
+        Right rel -> Right <$> filesRead files rel
+
+-- | The files of the roles with the instances asked of them, each once.
+requestedKeys :: [(Text, FontRole)] -> [(FilePath, FontInstance)]
+requestedKeys roles = nubOrd (basicKeys <> ruleKeys)
+  where
+    basicKeys = [key | (_, fr) <- roles, key <- map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)]
+    ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
+
+requestedFiles :: [(Text, FontRole)] -> [FilePath]
+requestedFiles = nubOrd . map fst . requestedKeys
+
 loadWithControls :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
-loadWithControls files fid style locals scopes directRoles =
-  let body = bodyRole style
-      err code = diagnostic code Error (mkSpan fid 0 0)
-      read' path = do
-        r <- filesResolve files path
-        case r of
-          -- reported by the driver before the fonts are loaded; kept for a provider used alone
-          Left Missing -> pure (Left (err "G08002" (T.pack ("フォントのファイルがありません: " <> path))))
-          -- a path outside the project is its own cause (docs/adr/0421)
-          Left e -> pure (Left (err "G03279" (T.pack (pathErrorMessage e <> ": " <> path))))
-          Right rel -> Right <$> filesRead files rel
+loadWithControls files fid style locals scopes directRoles = case bodyFontDiagnostics fid style of
+  ds@(_ : _) -> pure (Left ds)
+  [] -> fontRequest files fid style locals scopes directRoles >>= loadRequested
+
+loadRequested :: FontRequest -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
+loadRequested (FontRequest fid body roles scopes contents) =
+  let err code = diagnostic code Error (mkSpan fid 0 0)
       -- a file at the instance of a role (Golem ADR 0358): Left of a file's diagnostic, or Right of why the instance is not in it
       load bytes path inst = do
         loaded <- loadFontAt inst bytes
@@ -99,65 +148,57 @@ loadWithControls files fid style locals scopes directRoles =
           Left Unreadable -> Left (Left (err "G08003" ("フォントを読み込めません: " <> T.pack path)))
           Left (EmbeddingRestricted t) -> Left (Left (restrictedFontDiagnostic fid path t))
           Left (InstanceErrors es) -> Left (Right es)
-   in case bodyFontDiagnostics fid style of
-        -- reported by the driver before the fonts are loaded; kept for a provider used alone
-        ds@(_ : _) -> pure (Left ds)
-        [] -> do
-          let scopedRoles = maybe [] (Map.elems . fesScopeRoles) (stFontEmbeddingSelection style)
-              roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles <> scopedRoles), Just fr <- [Map.lookup r (stFonts style)]]
-              basicKeys = [key | (_, fr) <- roles, key <- map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)]
-              ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
-              keys = nubOrd (basicKeys <> ruleKeys)
-              paths = nubOrd (map fst keys)
-          contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
-          loadedKeys <-
-            Map.fromList
-              <$> mapM
-                ( \k@(p, inst) ->
-                    (k,) <$> case Map.lookup p contents of
-                      Just (Right bytes) -> load bytes p inst
-                      Just (Left d) -> pure (Left (Left d))
-                      Nothing -> pure (Left (Right []))
-                )
-                keys
-          let loadedFace inst p = either (const Nothing) Just =<< Map.lookup (p, inst) loadedKeys
-              side latin fr = case lookup latin (roleFaceKeys fr) of
-                Just (path, inst) -> loadedFace inst path
-                Nothing -> Nothing
-              ipaSide fr = roleIpaKey fr >>= \(path, inst) -> loadedFace inst path
-              roleFiles = [(r, fr, side False fr, side True fr, ipaSide fr) | (r, fr) <- roles]
-              ruleFiles fr = [(ufMatches rule, f) | rule <- frUnicodeFonts fr, Just f <- [loadedFace defaultInstance (ufFont rule)]]
-              -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004)
-              fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
-              -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
-              roleErrors = [d | (r, fr) <- roles, key@(p, _) <- nubOrd (map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)), Just (Left (Right es)) <- [Map.lookup key loadedKeys], d <- instanceDiagnostics fid r p es]
-          case fileErrors <> roleErrors of
-            ds@(_ : _) -> pure (Left ds)
-            [] ->
-              let -- faces in order: body Japanese, body Latin, body IPA, then the other roles by name; the same bytes at the same coordinates are one face
-                  ordered = concat [catMaybes [ja, la, ipa] | (_, _, ja, la, ipa) <- roleFiles] <> [f | (_, fr) <- roles, (_, f) <- ruleFiles fr]
-                  faces = nubOrdOn faceKey ordered
-                  faceKey (b, f, _) = (b, fontCoordinates f)
-                  faceOf x = length (takeWhile (\y -> faceKey y /= faceKey x) faces)
-                  roleFaces = Map.fromList [(r, (faceOf <$> ja, faceOf <$> la, faceOf <$> ipa, normalFeatureTexts (frFeatures fr), frPunctuationProportional fr)) | (r, fr, ja, la, ipa) <- roleFiles]
-                  ruleFaces = Map.fromList [(r, [(predicates, faceOf f) | (predicates, f) <- ruleFiles fr]) | (r, fr) <- roles, not (null (frUnicodeFonts fr))]
-                  clashes =
-                    [ (n, p1, p2)
-                    | ((b1, f1, p1), i) <- zip faces [0 :: Int ..],
-                      ((b2, f2, p2), j) <- zip faces [0 ..],
-                      i < j,
-                      b1 /= b2,
-                      let n = fontPostScriptName f1,
-                      not (T.null n),
-                      n == fontPostScriptName f2
-                    ]
-               in case clashes of
-                    ((n, p1, p2) : _) -> pure (Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")])
-                    [] -> do
-                      (allFaces, variants) <- loadVariants fid faces scopes
-                      -- the faces with colour glyphs, read once (root ADR 0596, root ADR 0594)
-                      coloured <- mapM (\(_, f, _) -> fontHasColour f) allFaces
-                      pure (Right (provide fid [(f, p, c) | ((_, f, p), c) <- zip allFaces coloured] body roleFaces ruleFaces variants))
+      keys = requestedKeys roles
+      paths = requestedFiles roles
+   in do
+        loadedKeys <-
+          Map.fromList
+            <$> mapM
+              ( \k@(p, inst) ->
+                  (k,) <$> case Map.lookup p contents of
+                    Just (Right bytes) -> load bytes p inst
+                    Just (Left d) -> pure (Left (Left d))
+                    Nothing -> pure (Left (Right []))
+              )
+              keys
+        let loadedFace inst p = either (const Nothing) Just =<< Map.lookup (p, inst) loadedKeys
+            side latin fr = case lookup latin (roleFaceKeys fr) of
+              Just (path, inst) -> loadedFace inst path
+              Nothing -> Nothing
+            ipaSide fr = roleIpaKey fr >>= \(path, inst) -> loadedFace inst path
+            roleFiles = [(r, fr, side False fr, side True fr, ipaSide fr) | (r, fr) <- roles]
+            ruleFiles fr = [(ufMatches rule, f) | rule <- frUnicodeFonts fr, Just f <- [loadedFace defaultInstance (ufFont rule)]]
+            -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004)
+            fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
+            -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
+            roleErrors = [d | (r, fr) <- roles, key@(p, _) <- nubOrd (map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)), Just (Left (Right es)) <- [Map.lookup key loadedKeys], d <- instanceDiagnostics fid r p es]
+        case fileErrors <> roleErrors of
+          ds@(_ : _) -> pure (Left ds)
+          [] ->
+            let -- faces in order: body Japanese, body Latin, body IPA, then the other roles by name; the same bytes at the same coordinates are one face
+                ordered = concat [catMaybes [ja, la, ipa] | (_, _, ja, la, ipa) <- roleFiles] <> [f | (_, fr) <- roles, (_, f) <- ruleFiles fr]
+                faces = nubOrdOn faceKey ordered
+                faceKey (b, f, _) = (b, fontCoordinates f)
+                faceOf x = length (takeWhile (\y -> faceKey y /= faceKey x) faces)
+                roleFaces = Map.fromList [(r, (faceOf <$> ja, faceOf <$> la, faceOf <$> ipa, normalFeatureTexts (frFeatures fr), frPunctuationProportional fr)) | (r, fr, ja, la, ipa) <- roleFiles]
+                ruleFaces = Map.fromList [(r, [(predicates, faceOf f) | (predicates, f) <- ruleFiles fr]) | (r, fr) <- roles, not (null (frUnicodeFonts fr))]
+                clashes =
+                  [ (n, p1, p2)
+                  | ((b1, f1, p1), i) <- zip faces [0 :: Int ..],
+                    ((b2, f2, p2), j) <- zip faces [0 ..],
+                    i < j,
+                    b1 /= b2,
+                    let n = fontPostScriptName f1,
+                    not (T.null n),
+                    n == fontPostScriptName f2
+                  ]
+             in case clashes of
+                  ((n, p1, p2) : _) -> pure (Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")])
+                  [] -> do
+                    (allFaces, variants) <- loadVariants fid faces scopes
+                    -- the faces with colour glyphs, read once (root ADR 0596, root ADR 0594)
+                    coloured <- mapM (\(_, f, _) -> fontHasColour f) allFaces
+                    pure (Right (provide fid [sha256 (sha256 bytes <> TE.encodeUtf8 (tshow (fontCoordinates f))) | (bytes, f, _) <- allFaces] [(f, p, c) | ((_, f, p), c) <- zip allFaces coloured] body roleFaces ruleFaces variants))
 
 type Face = (BS.ByteString, Font, FilePath)
 
@@ -389,8 +430,8 @@ faces (root ADR 0601) and its OpenType features. A role that is not loaded is th
 The measures are kept by the shaping too: its features change them
 (docs/adr/0020).
 -}
-provide :: FileId -> [(Font, FilePath, Bool)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> Variants -> (LoadedFonts, InlineFontCheck)
-provide fid colouredFaces body roles ruleFaces variants =
+provide :: FileId -> [BS.ByteString] -> [(Font, FilePath, Bool)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> Variants -> (LoadedFonts, InlineFontCheck)
+provide fid digests colouredFaces body roles ruleFaces variants =
   (fonts, validate)
   where
     fonts =
@@ -410,6 +451,7 @@ provide fid colouredFaces body roles ruleFaces variants =
           lfCapHeight = \ix -> let f = fontAt ix; (_, _, cap) = fontExtents f in toInteger cap % toInteger (fontUnitsPerEm f),
           -- the path in style.toml and the form of a face (golem-cli ADR 0006)
           lfFaceFile = \ix -> let (f, p) = faceAt ix in (p, faceForm f),
+          lfFaceDigest = \ix -> case drop (max 0 ix) digests of digest : _ -> digest; [] -> "",
           -- the ink box of a glyph from FreeType, in em (golem-driver ADR 0019)
           lfInkBox = \ix g ->
             let f = fontAt ix

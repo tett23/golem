@@ -367,7 +367,7 @@ data TableRules = TableRules
     trColumns :: !(Maybe LineStyleDef)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The name of the table style a table is set by (root ADR 0526): its
 own when it is there (the built-in default or a key of [table-styles]),

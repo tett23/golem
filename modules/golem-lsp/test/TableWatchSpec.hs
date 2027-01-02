@@ -23,7 +23,7 @@ import Golem.TestSupport.Manifest (manifestToml, testManifest)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import Support (codesOf)
+import Support (codesOf, noTypesetters)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -246,7 +246,7 @@ lspSession :: Bool -> FilePath -> LT.Session a -> IO a
 lspSession dynamic dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
   let caps = if dynamic then LT.fullLatestClientCaps else noWatching LT.fullLatestClientCaps
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.ignoreRegistrationRequests = False} caps dir s
   hClose clientOut

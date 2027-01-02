@@ -51,6 +51,8 @@ library
                     Golem.Driver.Galley
                     Golem.Driver.Html
                     Golem.Driver.KeptPdf
+                    Golem.Driver.BookPdf
+                    Golem.Driver.BookState
                     Golem.Driver.LayoutMap
                     Golem.Driver.PageMap
                     Golem.Driver.PageValues
@@ -311,6 +313,7 @@ test-suite golem-driver-page-test
     FigureCaptionPlacementSpec
     FigurePageSpec
     SplitFigureVerticalSpec
+    ResidentSpec
     ReuseSpec
     RunningHeadMarkupSpec
     SeparatorSpec
@@ -483,6 +486,7 @@ test-suite golem-driver-parallel-test
   main-is:          ParallelMain.hs
   other-modules:
     ParallelSpec
+    ResidentSpec
     Support
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)

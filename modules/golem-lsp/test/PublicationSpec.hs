@@ -18,7 +18,7 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Lsp.Server (runGolemLspWithHandles)
+import Golem.Lsp.Server (Typesetters (..), runGolemLspWithHandles)
 import Golem.Lsp.SheetPdf (SheetAsk (..), SheetTypesetter)
 import Golem.Lsp.Workspace
 import Golem.Project.Files (Files (..))
@@ -27,6 +27,7 @@ import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
 import SheetPdfSpec (setter)
+import Support (noTypesetters)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (makeRelative, takeDirectory, (</>))
 import System.IO (hClose)
@@ -172,7 +173,7 @@ sessionWith :: Maybe SheetTypesetter -> FilePath -> LT.Session a -> IO a
 sessionWith typesetter dir act = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) typesetter serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters {tsSheet = typesetter} serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 20, LT.initialWorkspaceFolders = Just [L.WorkspaceFolder (L.filePathToUri dir) "book"]} LT.fullLatestClientCaps dir act
   hClose clientOut
   pure r

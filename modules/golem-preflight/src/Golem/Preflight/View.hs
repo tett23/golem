@@ -42,6 +42,7 @@ import Golem.Preflight.PageRuns (PageRuns, RunRole (..), SourceRun (..))
 import Golem.Project.Die (Die)
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | Process colour in percent.
 type Cmyk = (Int, Int, Int, Int)
@@ -146,7 +147,8 @@ data PageFrame = PageFrame
     -- | the folds of the page, when style.toml writes panels or folds (root ADR 0797)
     pfFolds :: !(Maybe Folds)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | An embedded font: its path in style.toml and its form (@cff@, @cff2@ or @truetype@).
 data FontView = FontView

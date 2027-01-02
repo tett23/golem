@@ -1,6 +1,6 @@
 # ADR 0898: 残した結果のキーを、作る関数の引数のすべてから作る
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

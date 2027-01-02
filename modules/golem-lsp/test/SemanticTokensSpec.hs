@@ -27,6 +27,7 @@ import Hedgehog.Range qualified as Range
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import Support (noTypesetters)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -58,7 +59,7 @@ session :: FilePath -> LT.Session a -> IO a
 session dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir s
   hClose clientOut
   pure r
@@ -341,7 +342,7 @@ semanticTokensTests =
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
             expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
-        (decode =<< rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 resp) @?= decode expected,
+        (decode =<< rewriteInitializeResponse MoveV1 noTypesetters (M.IdInt 1) Utf8 resp) @?= decode expected,
       testCase "the server advertises full semantic tokens with a legend, without range or delta" $ withFixture $ \dir -> do
         caps <- session dir $ do
           M.TResponseMessage _ _ r <- LT.initializeResponse

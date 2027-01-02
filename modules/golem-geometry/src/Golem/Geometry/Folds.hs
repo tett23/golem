@@ -6,6 +6,7 @@ module Golem.Geometry.Folds
   )
 where
 
+import GHC.Generics (Generic)
 import Golem.Length (Sp)
 
 {- | The folds of one page, as distances from the lower left corner of the
@@ -15,4 +16,4 @@ data Folds = Folds
   { foldX :: ![Sp],
     foldY :: ![Sp]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)

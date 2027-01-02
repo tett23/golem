@@ -205,7 +205,8 @@ test-suite golem-cli-test
                     PdfReplaceSpec
                     RtsSpec
                     SheetFirstSpec
-                    SheetPdfSpec
+    BookPdfSpec
+    SheetPdfSpec
                     SpecimenSpec
                     SuiteLockCliSpec
                     TheoremImportSpec

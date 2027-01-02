@@ -89,7 +89,7 @@ data LineJoin = MiterJoin | RoundJoin | BevelJoin
 
 -- | The line a path is stroked with: its width, its ends and its corners.
 data Stroke = Stroke {strokeWidth :: !Sp, strokeCap :: !LineCap, strokeJoin :: !LineJoin}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
 
 -- | A line of a width with the defaults of PDF: butt ends and mitred corners.
 solidStroke :: Sp -> Stroke

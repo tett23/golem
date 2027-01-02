@@ -8,6 +8,9 @@ modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey (IntMap 
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey (Set a) # the elements in order
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey [a] # stops at the cells the two share
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey k, SameKey a) => SameKey (Map k a) # the keys and the elements in order
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey (U.Vector Int32) # the numbers
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey (U.Vector Word16) # the numbers
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey (U.Vector Word8) # the numbers
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey ByteString # the bytes
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Char # primitive
 modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Double # the bits: the two zeros print apart

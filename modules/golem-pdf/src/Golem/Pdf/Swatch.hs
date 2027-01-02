@@ -138,7 +138,8 @@ data PlateUses = PlateUses
     puStates :: ![Overprint],
     puShadings :: ![[SpotInk]]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance Semigroup PlateUses where
   PlateUses a b c d <> PlateUses a' b' c' d' = PlateUses (a <> a') (b <> b') (c <> c') (d <> d')

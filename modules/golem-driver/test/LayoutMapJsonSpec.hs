@@ -11,32 +11,33 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
-import Golem.Driver.LayoutMap (layoutMapJsonWith)
+import Golem.Driver.LayoutMap (layoutMapJsonReusing)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.PageRuns (packRuns)
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId (..), mkSpan)
+import Golem.Syntax.Reuse (Reuse (..))
 import Test.Tasty
 import Test.Tasty.HUnit
 
 layoutMapJsonTests :: [TestTree]
 layoutMapJsonTests =
   [ testCase "root ADR 0821 I3: every key, role and null in the order of the keys, with an escaped file name" $
-      layoutMapJsonWith "final" "abc" [("b.gm", ""), (name, "abc")] manuscripts [full, blank, again] @?= BS.concat expected,
+      layoutMap "abc" [("b.gm", ""), (name, "abc")] manuscripts [full, blank, again] @?= BS.concat expected,
     testCase "root ADR 0821 I3: no page and no input" $
-      layoutMapJsonWith "final" "" [] Map.empty []
+      layoutMap "" [] Map.empty []
         @?= "{\"inputs\":[],\"mode\":\"final\",\"pages\":[],\"pdfSha256\":\"" <> emptySha <> "\",\"runs\":[],\"version\":1}",
     testCase "root ADR 0821 I2: the runs of a page with many keep their order, and the ids go on over a blank page" $
-      runsOf (layoutMapJsonWith "final" "" [] Map.empty [page (map numberedRun [0 .. many - 1]), page [], page (map numberedRun [0 .. 2])])
+      runsOf (layoutMap "" [] Map.empty [page (map numberedRun [0 .. many - 1]), page [], page (map numberedRun [0 .. 2])])
         @?= BS.intercalate "," ([numberedJson i i 1 (i `div` 10) | i <- [0 .. many - 1]] <> [numberedJson (many + i) i 3 (many `div` 10) | i <- [0 .. 2]]),
     testCase "root ADR 0880 I1, I2: the runs and the pages of books around the size of a part, with a part of blank pages" $
       forM_ [1, 7, 8, 9, 16, 17, 25] $ \n -> do
         -- the second eight pages are blank: a part without a run
         let count i = if i < 8 || i >= 16 then 2 else 0 :: Int
             pages = [0 .. n - 1] :: [Int]
-            json = layoutMapJsonWith "final" "" [] Map.empty [page (map numberedRun [0 .. count i - 1]) | i <- pages]
+            json = layoutMap "" [] Map.empty [page (map numberedRun [0 .. count i - 1]) | i <- pages]
             firsts = scanl (+) 0 (map count pages)
             lineIds = scanl (+) 0 (map (min 1 . count) pages)
         runsOf json @?= BS.intercalate "," [numberedJson (first + i) i (p + 1) l | (p, first, l) <- zip3 pages firsts lineIds, i <- [0 .. count p - 1]]
@@ -81,6 +82,10 @@ layoutMapJsonTests =
     numberedRun i = SourceRun {srColumn = Nothing, srLine = i `div` 10, srRect = Rect (Sp (fromIntegral i)) (Sp 0) (Sp 0) (Sp 0), srRole = RoleBody, srSources = [], srFirst = Nothing}
     numberedJson i x n l = "{\"column\":null,\"id\":" <> int i <> ",\"lineId\":" <> int l <> ",\"page\":" <> int n <> ",\"rect\":[" <> int x <> ",0," <> int x <> ",0],\"role\":\"body\",\"sources\":[]}"
     int = B8.pack . show
+
+-- | The map of a build that keeps nothing for another.
+layoutMap :: ByteString -> [(Text, ByteString)] -> Map.Map FileId (Text, Text) -> [PageFrame] -> ByteString
+layoutMap pdf inputs manuscripts = fst . layoutMapJsonReusing FromScratch "final" pdf inputs manuscripts
 
 -- | What is between the brackets of @runs@, the last array of the map.
 runsOf :: ByteString -> ByteString

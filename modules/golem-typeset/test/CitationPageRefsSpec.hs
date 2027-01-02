@@ -13,6 +13,7 @@ import Golem.Doc.IR
 import Golem.Layout.PageLabel (plainLabel)
 import Golem.Syntax
 import Golem.Typeset.Flow.Build (buildFlowCached, lineSpacing)
+import Golem.Typeset.Flow.Built (Built (..))
 import Golem.Typeset.Flow.Input (noImages)
 import Golem.Typeset.Flow.Types (Assumed (..), emptyAssumed)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..))
@@ -33,7 +34,7 @@ composedAgain inlines from to = do
       flow prev page = buildFlowCached lineSpacing stages Nothing "" input geom testFonts noImages prev (assuming page)
   first <- flow Nothing from
   readIORef made >>= (@?= 2)
-  _ <- flow (Just first) to
+  _ <- flow (Just (bComposed first)) to
   readIORef made
 
 at :: Int -> SrcSpan

@@ -70,6 +70,11 @@ module Golem.Typeset
     PlatePdf (..),
     finishingPlatesOf,
     preparePdfOutputsTimed,
+    preparePrintPdfReusing,
+    FontsKept,
+    LayoutKept,
+    PagesKept,
+    PageHashes (..),
     PdfFontUse (..),
     RenderedPdf,
     renderPdfOutputsWithVersions,
@@ -93,7 +98,7 @@ where
 
 import Golem.Layout.Look (LinkDest (..))
 import Golem.Typeset.Draw
-import Golem.Typeset.Flow.Build (fixpointWith, layoutPdf)
+import Golem.Typeset.Flow.Build (LayoutKept, fixpointWith, layoutPdf)
 import Golem.Typeset.Flow.Built (PdfLayout (..))
 import Golem.Typeset.Flow.Figures (fitFigure, forceTable, pdfXPeople)
 import Golem.Typeset.Flow.Geometry (sidenoteIndentDiagnostics, styleLayoutDiagnostics)

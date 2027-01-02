@@ -17,6 +17,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | Which glyph of its cluster a glyph is, for ToUnicode (golem-driver ADR 0030).
 data ClusterPart
@@ -27,7 +28,7 @@ data ClusterPart
   | -- | the second and later glyphs of a cluster of several glyphs
     ClusterRest
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The ToUnicode entry of each glyph from the glyphs drawn, in order, with
 their texts and parts: the glyphs of the rest of a cluster have none; a

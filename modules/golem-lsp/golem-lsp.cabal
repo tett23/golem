@@ -16,6 +16,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Lsp.Workspace
+                    Golem.Lsp.BookPdf
                     Golem.Lsp.Features
                     Golem.Lsp.FileRename
                     Golem.Lsp.FileMove
@@ -62,7 +63,7 @@ test-suite golem-lsp-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AliasLspSpec ConflictSpec EditingSpec FileMoveSpec FileRenameSpec FunctionsLspSpec InlayHintSpec MovedReferencesSpec MultiRootSpec PositionEnumSpec PublicationSpec PublishSpec SemanticTokensSpec ScheduleSpec SetRenameSpec SheetFirstSpec SheetPdfSpec StaleS1Spec StandaloneEmetSpec Support TableWatchSpec TomlSpec
+  other-modules:    AliasLspSpec BookPdfSpec ConflictSpec EditingSpec FileMoveSpec FileRenameSpec FunctionsLspSpec InlayHintSpec MovedReferencesSpec MultiRootSpec PositionEnumSpec PublicationSpec PublishSpec SemanticTokensSpec ScheduleSpec SetRenameSpec SheetFirstSpec SheetPdfSpec StaleS1Spec StandaloneEmetSpec Support TableWatchSpec TomlSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
   ghc-options:      -threaded "-with-rtsopts=-N"

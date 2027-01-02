@@ -9,6 +9,7 @@ module Golem.Typeset.Fonts
     FontProvider (..),
     loadPdfFonts,
     loadPdfFontsWithChecks,
+    loadPdfFontsKept,
     bookFontControls,
     bookTextArts,
     runsOf,
@@ -22,6 +23,8 @@ module Golem.Typeset.Fonts
     bookFontFallbacks,
     bookHasUnscopedFontText,
     InlineFontCheck,
+    FontsKept (..),
+    FontRequest (..),
     lookFeatures,
     instanceIdInputs,
     producer,
@@ -89,6 +92,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Vector qualified as V
+import GHC.Generics (Generic)
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Drawing (LabelPart (..), LabelStyle (lsFont), drawingLabels)
@@ -114,6 +118,7 @@ import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousPa
 import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
 import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
+import Golem.Syntax.Reuse (Reuse (..))
 import Golem.Syntax.SameKey (SameKey (..))
 import Golem.Typeset.SheetScope (SheetScope)
 import Golem.Typeset.TextLayer (ClusterPart (..))
@@ -182,6 +187,8 @@ data LoadedFonts = LoadedFonts
     {- | the path of the file of a face number and its form, @cff@, @cff2@ or
     @truetype@ (golem-cli ADR 0006, golem-font ADR 0003)
     -} lfFaceFile :: Int -> (FilePath, Text),
+    -- | a hash of the file of a face number and of its place on the axes (root ADR 0897)
+    lfFaceDigest :: Int -> ByteString,
     {- | the ink box of a glyph of a face number: xMin, yMin, xMax, yMax in
     em (golem-driver ADR 0019)
     -} lfInkBox :: Int -> Int -> Maybe (Rational, Rational, Rational, Rational),
@@ -201,6 +208,7 @@ data LoadedFonts = LoadedFonts
 -- | The other fields are functions; they follow from what the number stands for (root ADR 0898, @scripts/ci/same-key-instances.txt@).
 instance SameKey LoadedFonts where
   sameValue a b = lfGeneration a == lfGeneration b
+  forceKey fonts = lfGeneration fonts `seq` ()
 
 {- | The colour glyphs of a face (root ADR 0596, root ADR 0594): its units
 per em, and for a glyph number its paint, its bitmap image, and its
@@ -260,23 +268,43 @@ offsetOrigin size frame (dx, dy) (gx, gy) = case frame of
 
 type InlineFontCheck = Shaping -> Text -> [Diagnostic]
 
+-- | The fonts that a build left for the next of the same book (root ADR 0896): what they were loaded from, and they.
+data FontsKept = FontsKept !FontRequest !LoadedFonts !InlineFontCheck
+
+{- | All that fonts are loaded from: the place of their diagnostics, the role
+of the body, the roles, the axes of the inline scopes, and the files read.
+-}
+data FontRequest = FontRequest
+  { frqFile :: !FileId,
+    frqBody :: !Text,
+    frqRoles :: ![(Text, FontRole)],
+    frqScopes :: ![[AxisSetting]],
+    frqContents :: !(Map FilePath (Either Diagnostic ByteString))
+  }
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
+
 data FontProvider
   = FontProvider
       { loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts)
       }
   | BookFontProvider
       { loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts),
-        loadBookFonts :: Files -> FileId -> Style -> [LocalStyles] -> Book -> IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck))
+        loadBookFonts :: Reuse FontsKept -> Files -> FileId -> Style -> [LocalStyles] -> Book -> IO (Either [Diagnostic] ((LoadedFonts, Maybe InlineFontCheck), Maybe FontsKept))
       }
 
 loadPdfFonts :: FontProvider -> PdfInput -> IO (Either [Diagnostic] LoadedFonts)
 loadPdfFonts provider = fmap (fmap fst) . loadPdfFontsWithChecks provider
 
 loadPdfFontsWithChecks :: FontProvider -> PdfInput -> IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck))
-loadPdfFontsWithChecks provider inp =
+loadPdfFontsWithChecks provider = fmap (fmap fst) . loadPdfFontsKept provider FromScratch
+
+-- | 'loadPdfFontsWithChecks' with the fonts of the build before. Those of a provider that does not say what it loads are never kept.
+loadPdfFontsKept :: FontProvider -> Reuse FontsKept -> PdfInput -> IO (Either [Diagnostic] ((LoadedFonts, Maybe InlineFontCheck), Maybe FontsKept))
+loadPdfFontsKept provider reuse inp =
   case provider of
-    FontProvider load -> fmap (fmap (,Nothing)) (load files fid style locals)
-    BookFontProvider _ load -> load files fid style locals (piBook inp)
+    FontProvider load -> fmap (fmap ((,Nothing) . (,Nothing))) (load files fid style locals)
+    BookFontProvider _ load -> load reuse files fid style locals (piBook inp)
   where
     files = piFiles inp
     fid = piStyleFile inp

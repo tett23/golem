@@ -66,6 +66,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Void (absurd)
+import GHC.Generics (Generic)
 import Golem.Assemble
 import Golem.Assemble.FrameMarkup (FrameSlot (..), hasSlot, markupOn)
 import Golem.Assemble.Plain (inlineText)
@@ -85,6 +86,7 @@ import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, title
 import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Typeset.Flow.Built
 import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Types
@@ -568,7 +570,8 @@ and how far before the start of the line of text they start (root ADR
 data MasterLine
   = MasterText !Text ![(Sp, Text)]
   | MasterItems ![Item] !Sp
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | A running head or a folio set with the aki set of the paragraph style
 body, and its width. Text alone is set as root ADR 0651 has it; a language

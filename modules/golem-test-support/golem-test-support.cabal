@@ -38,6 +38,7 @@ library
     Golem.TestSupport.Bytes
     Golem.TestSupport.CffRos
     Golem.TestSupport.CssCascade
+    Golem.TestSupport.EditedBook
     Golem.TestSupport.Enum
     Golem.TestSupport.Env
     Golem.TestSupport.ExternalTool
@@ -63,8 +64,10 @@ library
   build-depends:
     , base        >=4.20 && <4.21
     , bytestring  >=0.11 && <0.13
+    , containers  >=0.6  && <0.8
     , directory   >=1.3  && <1.4
     , hedgehog    >=1.4  && <1.6
+    , JuicyPixels ==3.3.9
     , process     >=1.6  && <1.7
     , tasty       >=1.4  && <1.6
     , text        >=2.0  && <2.2

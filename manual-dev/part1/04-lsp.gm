@@ -160,6 +160,24 @@ LSP は保存していない本文も含めて評価し、書き出し先に [co
 一つのプロジェクトで同時に組むシートは、多くて一つである。
 次の要求が来ると、前の要求を取り消す。
 
+## 本の全体の PDF
+
+LSP は、[code: golem/bookPdf] で、保存していない本文を含む本の全体を組む。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0897-build-the-whole-book-in-the-language-server.md]（root ADR 0897「本の全体の PDF を golem lsp が組み、変わったページを挙げる」）]
+この要求に対応する LSP は、初期化の応答に [code: capabilities.experimental.golem.bookPdf] の版 [code: 1] を返す。
+
+クライアントは、プロジェクトの URI（[code: root]）、書き出し先のフォルダ（[code: outputDir]）、使用の許可を得たフォントの一覧（[code: approvedFonts]）を送る。
+LSP は、書き出し先に [code: book.pdf]、[code: layout-map.json]、[code: pages.json]、[code: page-values.json] を書く。
+中身は、[code: golem build --target pdf --no-notices --source-map] が書くものと同じである。
+
+応答の [code: changed] は、前に組んだものから変わったページの番号である。
+クライアントは、ページの画像を持っているビルドの [code: revision] を、次の要求の [code: since] で渡す。
+LSP が最後に返したビルドと違えば、[code: changed] は [code: "all"] になる。
+番号にないページは、画像を描き直さなくてよい。
+
+LSP は、直前に組んだ結果をメモリに残し、入力の同じ所をそこから使う。[note: [style :url : https://github.com/tett23/golem/blob/main/docs/adr/0896-reuse-the-last-build-of-a-book-in-memory.md]（root ADR 0896「前のビルドから変わらない所を使い回して、本の全体を組む」）]
+そのため、二度目からは [code: golem build] より速く返る。
+メモリの使いすぎを避けるため、生きている値が 2 GiB を超えると、古い本の結果から捨てる。
+
 ## 文書の同期と再評価
 
 文書の同期は全文の同期である。[index reading="ぜんぶんのどうき": 全文の同期]

@@ -139,7 +139,7 @@ data SetLine = SetLine
     -} slAcross :: !Sp
   }
   deriving stock (Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | What a code block needs to be drawn (golem-driver ADR 0017): its
 geometry, where its background starts from the line start of the column,
@@ -175,7 +175,7 @@ data CodeInfo = CodeInfo
     ciSize :: !Sp
   }
   deriving stock (Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The caption of a code block as set (golem-driver ADR 0023): its lines, size, pitch, grid lines and index marks.
 data CodeCaption
@@ -204,7 +204,7 @@ data CodeCaption
         ccSidenotes :: [(Int, SrcSpan, [PartLine])]
       }
   deriving stock (Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 captionFootnotes :: CodeCaption -> [(NoteId, [Line])]
 captionFootnotes CodeCaption {} = []
@@ -226,7 +226,7 @@ data PartLine = PartLine
     ptLine :: !Line
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The rows the lines of a part take: one after the row of its last line, none without a line.
 partRows :: [PartLine] -> Int
@@ -266,7 +266,8 @@ data PlacedSidenote = PlacedSidenote
     psTop :: !Sp,
     psLines :: ![PartLine]
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | A text frame as placed on a page (root ADR 0438): its name, where it
 was asked for (the @frame, or the frame of style.toml a master page puts),
@@ -282,7 +283,8 @@ data PlacedFrame = PlacedFrame
     -- | the image of a frame that holds one instead of text (root ADR 0527)
     pfrImage :: !(Maybe FrameImage)
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | A rectangle of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
 instance NFData PlacedFrame where
@@ -298,7 +300,8 @@ data FrameImage = FrameImage
     fiRect :: !Rect,
     fiClip :: !Path
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData FrameImage where
   rnf (FrameImage key content rect clip) = rect `seq` rnf (key, content) `seq` forcePath clip
@@ -355,7 +358,7 @@ data PlacedFigure = PlacedFigure
     pfImageAlign :: !(Maybe FigureCaptionAlign)
   }
   deriving stock (Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A figure on a page of its own (root ADR 0509): what it covers, whether
 it is across a spread, and which half this is (0 on the even page).
@@ -366,7 +369,7 @@ data PageFigure = PageFigure
     pgfHalf :: !Int
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A part of a figure cut into equal parts across the lines (root ADR
 0509): its index from 0, how many there are, where it starts across the
@@ -381,7 +384,7 @@ data FigurePart = FigurePart
     fprBase :: !Int
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A table by its first line (golem-driver ADR 0031): its width, the
 height a of its ink above the baseline and the depth d below it, and the
@@ -407,7 +410,7 @@ data TableGeometry = TableGeometry
     tgHiddenAcross :: ![[(Int, Int)]]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | What a destination of a link inside the document is drawn as first
 (docs/adr/0267): a line by its id (with what is drawn for it: the cells
@@ -429,7 +432,8 @@ data TocPage = TocPage
     -- | the page number as set
     tpNumber :: !Line
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | Inline lists for collecting note sites, including code captions.
 blockNoteInlineLists :: Block -> [[Inline]]
@@ -770,7 +774,7 @@ data BoxInfo = BoxInfo
     bxStyle :: !Text
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A frame of the structure tree of the PDF around units (docs/adr ADR
 0183): a list, an item, the table of contents and so on. Its number tells
@@ -1178,7 +1182,7 @@ data RuledInfo = RuledInfo
     riSpan :: !SrcSpan
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A code block set (golem-driver ADR 0017).
 data SetCode = SetCode

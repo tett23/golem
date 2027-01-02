@@ -24,7 +24,7 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import Support (renameAt)
+import Support (noTypesetters, renameAt)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO (hClose)
@@ -216,7 +216,7 @@ inSessionWith caps act = do
   absRoot <- canonicalizePath root
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} caps absRoot (act absRoot)
   hClose clientOut
   pure r

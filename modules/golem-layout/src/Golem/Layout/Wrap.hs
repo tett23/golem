@@ -13,6 +13,7 @@ and the gap.
 module Golem.Layout.Wrap
   ( Wrap (..),
     Exclusion (..),
+    exEdge,
     exclusion,
     PlacedOutline (..),
     placeOutline,
@@ -21,20 +22,17 @@ module Golem.Layout.Wrap
   )
 where
 
-import Control.DeepSeq (NFData)
+import Control.DeepSeq (NFData (..))
 import GHC.Generics (Generic)
 import Golem.Doc.IR (Wrap (..))
 import Golem.Geometry (FillRule (..))
-import Golem.Geometry.Polygon (RPoint, flattenPathWith, indexPolygons, reachInIndex)
+import Golem.Geometry.Polygon (EdgeIndex, RPoint, flattenPathWith, indexPolygons, reachInIndex)
 import Golem.Layout.KnuthPlass (Sp (..))
 import Golem.Project.PathData (Path)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | An exclusion area: its side, the most a line loses, how many grid
-lines it covers, the wrap gap, and its edge in a band (root ADR 0464):
-given the start and the end of a band across the lines (from the top of
-the area), the text-side edge of the area within it, as a distance from
-the edge of the column on its side, or Nothing where the band does not
-meet the area.
+lines it covers, the wrap gap, and where its edge is ('exEdge').
 -}
 data Exclusion = Exclusion
   { exSide :: !Wrap,
@@ -44,12 +42,39 @@ data Exclusion = Exclusion
     exLines :: !Int,
     -- | the wrap gap
     exGap :: !Sp,
-    -- | the text-side edge within a band across the lines (root ADR 0464): see 'Exclusion'
-    exEdge :: Rational -> Rational -> Maybe Rational
+    exShape :: !AreaShape
   }
   deriving stock (Generic)
-  -- 'exEdge' is evaluated no further than to a function: its results are of the bands asked for (root ADR 0801)
-  deriving anyclass (NFData)
+  deriving anyclass (SameKey)
+
+-- | What the edge of an area is made from: a value, so that two areas can be compared (root ADR 0898).
+data AreaShape
+  = -- | as wide as the figure in every band
+    StraightArea !Sp
+  | -- | as an outline, with its edges indexed once for every band
+    OutlinedArea !PlacedOutline EdgeIndex
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
+
+-- | The outline is evaluated as its bands are asked for (root ADR 0801).
+instance NFData Exclusion where
+  rnf ex = rnf (exSide ex, exWidth ex, exLines ex, exGap ex) `seq` exShape ex `seq` ()
+
+{- | The edge of an area in a band (root ADR 0464): given the start and the
+end of a band across the lines (from the top of the area), the text-side
+edge of the area within it, as a distance from the edge of the column on its
+side, or Nothing where the band does not meet the area.
+-}
+exEdge :: Exclusion -> Rational -> Rational -> Maybe Rational
+exEdge ex b0 b1 = case exShape ex of
+  StraightArea width -> Just (fromInteger (unSp width))
+  OutlinedArea placed edges ->
+    let (imageAlong, imageAcross) = poImage placed
+        image = reachInIndex NonZero edges (0, imageAlong) (max 0 b0, min imageAcross b1)
+        caption = [imageAlong | Just (c0, c1) <- [poCaption placed], max b0 c0 <= min b1 c1]
+     in case maybe caption (: caption) image of
+          [] -> Nothing
+          es -> Just (maximum es)
 
 instance Show Exclusion where
   showsPrec d ex =
@@ -69,7 +94,7 @@ Its edge is the width of the figure in every band.
 -}
 exclusion :: Wrap -> Sp -> Sp -> Sp -> Sp -> Exclusion
 exclusion side pitch gap figWidth figDepth =
-  Exclusion side (figWidth + gap) (areaLines pitch gap figDepth) gap (\_ _ -> Just (fromInteger (unSp figWidth)))
+  Exclusion side (figWidth + gap) (areaLines pitch gap figDepth) gap (StraightArea figWidth)
 
 areaLines :: Sp -> Sp -> Sp -> Int
 areaLines pitch gap figDepth = fromInteger (unSp (figDepth + gap + pitch - 1) `div` unSp pitch)
@@ -86,7 +111,8 @@ data PlacedOutline = PlacedOutline
     -- | the caption: from where to where across the lines, along the lines as the image
     poCaption :: !(Maybe (Rational, Rational))
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | An outline placed on its figure, in horizontal or vertical writing,
 on its side: each point of the path as stored is taken by @toImage@ to the
@@ -117,17 +143,7 @@ along the lines within it.
 -}
 outlinedExclusion :: Wrap -> Sp -> Sp -> Sp -> Sp -> PlacedOutline -> Exclusion
 outlinedExclusion side pitch gap figWidth figDepth placed =
-  (exclusion side pitch gap figWidth figDepth) {exEdge = edge}
-  where
-    (imageAlong, imageAcross) = poImage placed
-    -- the edges indexed once for every band
-    edges = indexPolygons (poPolygons placed)
-    edge b0 b1 =
-      let image = reachInIndex NonZero edges (0, imageAlong) (max 0 b0, min imageAcross b1)
-          caption = [imageAlong | Just (c0, c1) <- [poCaption placed], max b0 c0 <= min b1 c1]
-       in case maybe caption (: caption) image of
-            [] -> Nothing
-            es -> Just (maximum es)
+  (exclusion side pitch gap figWidth figDepth) {exShape = OutlinedArea placed (indexPolygons (poPolygons placed))}
 
 {- | What a line loses on the side of the area (root ADR 0464), its band
 from @start@ for @face@ across the lines, from the top of the area: the

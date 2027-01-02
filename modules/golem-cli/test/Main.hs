@@ -7,6 +7,7 @@ module Main (main) where
 
 import AlephSpec (alephTests)
 import BibtexImportSpec (bibtexImportTests)
+import BookPdfSpec (bookPdfTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 #if defined(mingw32_HOST_OS)
@@ -339,6 +340,7 @@ tests =
       localeTests,
       rtsTests,
       sheetPdfTests,
+      bookPdfTests,
       sheetFirstTests,
       specimenTests,
       suiteLockCliTests,
