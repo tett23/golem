@@ -9,6 +9,7 @@ module ForceTableSpec (forceTableTests) where
 import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
+import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass (Line)
@@ -17,9 +18,10 @@ import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.LayoutSpec (PageGeometry)
 import Golem.Syntax (SrcSpan, spanFile)
 import Golem.Typeset (LoadedFonts, PartLine, PdfInput, TableRefusal (..), forceTable)
-import Golem.Typeset.Flow.Build (flowEnv, flowUnits)
+import Golem.Typeset.Flow.Build (flowEnv, flowUnits, withWidths)
 import Golem.Typeset.Flow.Figures (composeTable)
-import Golem.Typeset.Flow.Types (FlowEnv (..), Unit (..), UnitKind (..), emptyAssumed)
+import Golem.Typeset.Flow.Input (noImages, unitInput)
+import Golem.Typeset.Flow.Types (emptyAssumed)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -29,9 +31,10 @@ import Test.Tasty.HUnit
 numbers assumed (root ADR 0495).
 -}
 composedTables :: PdfInput -> PageGeometry -> LoadedFonts -> [Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])]
-composedTables inp geom fonts = [composeTable fe {feDocumentIndex = uDocumentIndex u} i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t | (i, u@Unit {uKind = UTable t}) <- fst (flowUnits fe)]
+composedTables inp geom fonts = mapMaybe (composeTable . unitInput (withWidths widths fe) . snd) units
   where
-    fe = flowEnv inp geom fonts emptyAssumed
+    (units, widths) = flowUnits fe
+    fe = flowEnv inp geom fonts noImages emptyAssumed
 
 -- | What a table composes to, the lines of its notes left out.
 type Composed = Either TableRefusal SetTable

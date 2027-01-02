@@ -64,6 +64,7 @@ import GHC.Generics (Generic)
 import Golem.Doc.IR (MathExpr)
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
+import Golem.Syntax.SameKey (SameKey)
 
 {- | What a box shows. Golem's composition fills these in; the algorithm
 only reads the microtypography fields.
@@ -130,7 +131,7 @@ data MathBox
   | -- | a picture of TikZ by its name, with its width, height and depth in the size of the type (root ADR 0786)
     MathBoxPicture !Text !Rational !Rational !Rational
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The text of a math box: one object replacement character (root ADR 0761).
 mathBoxMark :: Text
@@ -158,7 +159,7 @@ own, never numbered per page (root ADR 0412).
 -}
 data NoteChannel = ChannelNote | ChannelSidenote | ChannelEndnote
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The number of a mark of a channel (docs/adr/0383): before the pages
 are settled, its place in the book; whether it is the mark in the
@@ -218,7 +219,7 @@ data Hyphen
     -}
     SoftHyphen !Sp
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Whether a break is one found by the patterns.
 isPatternHyphen :: Hyphen -> Bool

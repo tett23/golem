@@ -38,6 +38,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Generics (Generic)
 import Golem.Syntax.Diagnostic (Diagnostic)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Span
 import Numeric.Natural (Natural)
 
@@ -47,7 +48,7 @@ data File = File {fileId :: !FileId, fileBlocks :: ![Located Block]}
 
 data Located a = Located {locSpan :: !SrcSpan, locValue :: !a}
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 type Name = Text
 
@@ -205,7 +206,7 @@ data Expr
     ERange (Located Expr) (Located Expr)
   | EError
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The span of the name of a keyword argument of a call (root ADR 0618):
 from the start of the keyword argument, as long as the name in UTF-8. The
@@ -216,11 +217,11 @@ keywordNameSpan (Located sp (name, _)) = mkSpan (spanFile sp) (spanStart sp) (sp
 
 data UnaryOp = Negate
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data BinaryOp = Add | Sub | Mul | Div | Mod | Pow | OpEq | OpNe | OpLt | OpLe | OpGt | OpGe
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | Escaped characters as text, joined with the text around them
 (golem-parser ADR 0010). Only the top level of the inlines: the slots of

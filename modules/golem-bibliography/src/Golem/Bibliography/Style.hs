@@ -34,6 +34,7 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | The selected name and the writer's declarations.
 data Bibliography d = Bibliography
@@ -41,7 +42,7 @@ data Bibliography d = Bibliography
     bibStyles :: !(Map Text (BibliographyStyle d))
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | One declaration, or the partial declaration of a language override.
 data BibliographyStyle d = BibliographyStyle
@@ -71,7 +72,7 @@ data BibliographyStyle d = BibliographyStyle
     bsLanguages :: !(Map Text (BibliographyStyle d))
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The conditional pieces and per-field character styles of one entry type.
 data BibliographyType = BibliographyType
@@ -79,7 +80,7 @@ data BibliographyType = BibliographyType
     btCharStyles :: !(Map Text Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Citation templates of a type; the legacy entry constructor stays unchanged.
 data BibliographyTypeCitations = BibliographyTypeCitations
@@ -88,7 +89,7 @@ data BibliographyTypeCitations = BibliographyTypeCitations
     btcSubsequent :: !(Maybe [Text])
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 emptyBibliographyTypeCitations :: BibliographyTypeCitations
 emptyBibliographyTypeCitations = BibliographyTypeCitations Nothing Nothing Nothing
@@ -110,7 +111,7 @@ data BibliographyNames = BibliographyNames
     bnLabel :: !(Maybe (Text, Text))
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 defaultBibliography :: Bibliography d
 defaultBibliography = Bibliography "golem" Map.empty

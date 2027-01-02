@@ -29,6 +29,7 @@ import Golem.Geometry (FillRule (..))
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Pdf.Swatch
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Text (tshow)
 
 type Point = (Rational, Rational)
@@ -36,7 +37,7 @@ type Point = (Rational, Rational)
 -- | Coordinates in the user space of the path that clips the shading.
 data GradientGeometry = Axial !Point !Point | Concentric !Point !Rational
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | Each stop has its offset on [0, 1] and either sRGB or process colour.
 The endpoints are present and offsets strictly increase.
@@ -48,7 +49,8 @@ data GradientColors
     for the screen and its tints from 0 to 1 (root ADR 0793)
     -}
     PlateGradient !Overprint ![SpotInk] ![(Rational, (Int, Int, Int, Int), [Rational])]
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData GradientColors where
   rnf = \case

@@ -10,10 +10,11 @@ where
 import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 data Position = PositionNormal | PositionSuperscript | PositionSubscript
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The values of position in style.toml, in the order of 'Position'.
 positionValues :: [(Text, Position)]

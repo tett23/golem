@@ -15,11 +15,14 @@ module Golem.Layout.Align
   )
 where
 
+import GHC.Generics (Generic)
 import Golem.Layout.KnuthPlass
+import Golem.Syntax.SameKey (SameKey)
 
 -- | Where a line that is not justified goes: the start, the centre or the end of the line.
 data LineAlign = LineStart | LineCenter | LineEnd
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | The alignment of a paragraph: every line set as one 'LineAlign', or
 every line but the last justified and the last set as a 'LineAlign', or
@@ -33,7 +36,8 @@ data ParaAlign
     the lines and opens their boxes of [distribute]
     -}
     Distributed
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | Breaks a paragraph of an alignment. A ragged paragraph: the stretch of
 its glue is 0 (its shrink stays), no expansion, 'filStretch' at the end

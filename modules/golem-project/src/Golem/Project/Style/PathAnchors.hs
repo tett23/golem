@@ -1,12 +1,14 @@
 -- | Named nodes and Bézier handles in style.toml (root ADR 0571).
 module Golem.Project.Style.PathAnchors
   ( AnchorIssue (..),
+    anchorScopes,
+    anchorSteps,
     readAnchors,
     applyAnchors,
   )
 where
 
-import Control.DeepSeq (NFData (..))
+import Control.DeepSeq (NFData)
 import Data.Either (lefts, partitionEithers)
 import Data.List (mapAccumL)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -15,25 +17,31 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Geometry (Path (..), Point, Segment (..), SubPath (..), segmentEnd)
 import Golem.Length (Unit, readSp)
 import Golem.Project.Manifest (FailureCause (..), failAtCause)
 import Golem.Project.Style.Read (validStyleName)
+import Golem.Syntax.SameKey (SameKey)
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
 import Toml.Semantics (valueAnn)
 
--- | A diagnostic about one anchor, with a scope relative to the anchors table.
-data AnchorIssue = AnchorIssue !Text ![Scope] !Text !Text
-  deriving stock (Eq, Show)
+-- | A diagnostic about one anchor: its name, its place from the anchors table ('anchorScopes'), the code and the message.
+data AnchorIssue = AnchorIssue !Text ![AnchorStep] !Text !Text
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData, SameKey)
 
--- | A scope is of toml-parser, which has no instance for it.
-instance NFData AnchorIssue where
-  rnf (AnchorIssue code scopes message hint) = rnf (code, map place scopes, message, hint)
-    where
-      place = \case
-        ScopeIndex i -> Left i
-        ScopeKey k -> Right k
+-- | An index or a key: the 'Scope' of toml-parser, which has no instances to evaluate and to compare it by.
+type AnchorStep = Either Int Text
+
+anchorScopes :: [AnchorStep] -> [Scope]
+anchorScopes = map (either ScopeIndex ScopeKey)
+
+anchorSteps :: [Scope] -> [AnchorStep]
+anchorSteps = map $ \case
+  ScopeIndex i -> Left i
+  ScopeKey k -> Right k
 
 type Displacement = (Rational, Rational)
 
@@ -118,7 +126,7 @@ applyAnchors unit path@(Path subpaths) originals specs =
           rangeIssue index kind number =
             AnchorIssue
               name
-              (anchorAtScope spec <> [ScopeIndex index])
+              (anchorSteps (anchorAtScope spec) <> [Left index])
               "G03324"
               ("アンカーポイントの" <> kind <> "が範囲外です: " <> T.pack (show number))
        in case Map.lookup sub indexed of
@@ -129,7 +137,7 @@ applyAnchors unit path@(Path subpaths) originals specs =
 
     checkControl (sub, node, direction) requests =
       -- no segment in the direction G03167, a handle out of the range G03143, two handles G03168 (root ADR 0547)
-      let issue code name = AnchorIssue name [ScopeKey (directionKey direction)] code
+      let issue code name = AnchorIssue name [Right (directionKey direction)] code
           adjacent info =
             implicitReturn info || case direction of
               Incoming -> node > 1

@@ -1,3 +1,6 @@
+{-# LANGUAGE DeriveAnyClass #-}
+{-# LANGUAGE DerivingStrategies #-}
+
 {- | Paths and rectangles of the layout (root ADR 0437): a path is a list
 of subpaths, each a start, lines and cubic curves, and whether it is
 closed; an arc is drawn by cubic curves. Coordinates are sp, with the
@@ -36,14 +39,17 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Length (Sp (..))
+import Golem.Syntax.SameKey (SameKey)
 
 -- | A point: x and y in sp, the origin at the lower left.
 type Point = (Sp, Sp)
 
 -- | A part of a subpath from the end of the one before: a line, or a cubic curve (its two control points and its end).
 data Segment = LineTo !Point | CurveTo !Point !Point !Point
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | Where a segment ends.
 segmentEnd :: Segment -> Point
@@ -53,11 +59,13 @@ segmentEnd = \case
 
 -- | A subpath: its start, its segments, and whether it is closed back to its start.
 data SubPath = SubPath {subStart :: !Point, subSegments :: ![Segment], subClosed :: !Bool}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | A path: its subpaths in order.
 newtype Path = Path {pathSubPaths :: [SubPath]}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | Evaluates a whole path: a function here and not an instance, as this
 package has no deepseq (root ADR 0437, root ADR 0801). The rectangles, the
@@ -76,15 +84,18 @@ forcePath = foldr (seq . subPath) () . pathSubPaths
 winding number not 0 (nonzero, the default) or of an odd one (even-odd).
 -}
 data FillRule = NonZero | EvenOdd
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The ends of a stroked line (ISO 32000-1 8.4.3.3).
 data LineCap = ButtCap | RoundCap | SquareCap
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The corners of a stroked line (ISO 32000-1 8.4.3.4).
 data LineJoin = MiterJoin | RoundJoin | BevelJoin
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The line a path is stroked with: its width, its ends and its corners.
 data Stroke = Stroke {strokeWidth :: !Sp, strokeCap :: !LineCap, strokeJoin :: !LineJoin}
@@ -98,7 +109,8 @@ solidStroke w = Stroke w ButtCap MiterJoin
 origin at the lower left of the page (docs/adr ADR 0088, root ADR 0437).
 -}
 data Rect = Rect {rectX :: !Sp, rectY :: !Sp, rectW :: !Sp, rectH :: !Sp}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The rectangle as a closed path: from its lower left corner counterclockwise.
 rectPath :: Rect -> Path

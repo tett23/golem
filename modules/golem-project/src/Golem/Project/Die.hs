@@ -55,21 +55,22 @@ import Golem.Geometry.Polygon (RPoint)
 import Golem.Length (Sp (..), Unit (..), fromSp, toSp)
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Project.Paper
+import Golem.Syntax.SameKey (SameKey)
 
 -- | The corners a radius rounds.
 data Corners = ForeEdge | AllCorners
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Corners rounded by a radius in mm, the name of a path, or the trimmed rectangle as it is.
 data DieShape = Rounded !Rational !Corners | Outline !Text | PlainRect
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | [page.die]: the shape, and the names of the paths of the windows.
 data DieDef = DieDef {dieShape :: !DieShape, dieWindows :: ![Text]}
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Whether the die has a line to cut along: rounded corners alone are ordered by their radius.
 drawsLine :: DieDef -> Bool

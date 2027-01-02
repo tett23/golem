@@ -33,6 +33,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Doc.IR (MathExpr)
+import Golem.Syntax.SameKey (SameKey)
 
 type DeclaredDrawing = Drawing Text Text ()
 
@@ -50,7 +51,7 @@ data Paint = Paint
     paintPrint :: !(Maybe PrintInks)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The plates of a swatch in the order of their names, each with its
 alternate colour and its tint, both from 0 to 65535, and the overprint of
@@ -64,7 +65,7 @@ data PrintInks = PrintInks
     piOverprintMode :: !Int
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A process colour without overprint.
 processPaint :: ProcessColor -> Paint
@@ -75,7 +76,7 @@ data Drawing color gradient math
   = Drawing !Rational !Rational !Text ![Item color gradient math]
   | PdfProgram !Rational !Rational !Text ![PdfOp color gradient]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 drawingSize :: Drawing color gradient math -> (Rational, Rational)
 drawingSize = \case
@@ -115,7 +116,7 @@ data PdfOp color gradient
   | PdfStrokeColor !color
   | PdfShading !gradient
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Item color gradient math
   = Path !(Maybe (Fill color gradient)) !(Maybe (Stroke color)) ![Segment]
@@ -123,7 +124,7 @@ data Item color gradient math
   | -- | text placed at a point, x and the y of the baseline (root ADR 0808)
     Label !(LabelStyle color) !(Rational, Rational) ![LabelPart math]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | How the type of a label is set (root ADR 0808): the role of its fonts,
 nothing for that of the body, its size in points of the drawing, its
@@ -136,17 +137,17 @@ data LabelStyle color = LabelStyle
     lsAnchor :: !LabelAnchor
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The left end, the middle or the right end of a label.
 data LabelAnchor = AnchorStart | AnchorMiddle | AnchorEnd
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Text, or a formula with its source.
 data LabelPart math = LabelText !Text | LabelMath !Text !math
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The labels of an item, those of its groups too, in the order drawn.
 itemLabels :: Item color gradient math -> [(LabelStyle color, [LabelPart math])]
@@ -162,11 +163,11 @@ drawingLabels = \case
 
 data Fill color gradient = SolidFill !color | GradientFill !gradient
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Stroke color = Stroke !color !Rational
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Segment
   = MoveTo !(Rational, Rational)
@@ -174,20 +175,20 @@ data Segment
   | CurveTo !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
   | ClosePath
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Transform
   = Matrix !Rational !Rational !Rational !Rational !Rational !Rational
   | Rotate !Rational !Rational !Rational
   | Translate !Rational !Rational
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Shading
   = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, Paint)]
   | Concentric !(Rational, Rational) !Rational ![(Rational, Paint)]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The reference to a native drawing placed by an explicit @figure.
 The drawing table also holds drawings produced by standalone block calls.

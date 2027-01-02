@@ -40,6 +40,7 @@ import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
 import Golem.Project.TomlSchema
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey)
 import Toml qualified
 import Toml.Schema
 import Toml.Semantics (valueAnn)
@@ -76,7 +77,7 @@ data SizeSource
   | -- | a label of a drawing of Emet, which has its size (root ADR 0808)
     SourceFigure
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The paragraph style of a based-on chain that writes @size@ (Nothing is
 body); the grid when none of the chain does.

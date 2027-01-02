@@ -15,9 +15,7 @@ module Golem.Typeset.Flow.Types
     FigurePart (..),
     PageFigure (..),
     TableGeometry (..),
-    PdfLayout (..),
     DestAnchor (..),
-    Built (..),
     TocPage (..),
     blockNoteInlineLists,
     Assumed (..),
@@ -34,7 +32,6 @@ module Golem.Typeset.Flow.Types
     kpParams,
     Unit (..),
     ParagraphPlace (..),
-    forUnit,
     UnitBox (..),
     BoxInfo (..),
     Frame (..),
@@ -61,21 +58,18 @@ module Golem.Typeset.Flow.Types
     codeLook,
     codePadding,
     bodyLook,
+    columnMeasure,
+    TitleForms (..),
+    titleForms,
+    figureKey,
     styleLook,
     listMarker,
     Composed (..),
-    FlowEnv (..),
-    noteCitationEnv,
-    labelPageOf,
-    lookEnv,
-    withMath,
-    bookNoteSites,
     withDocStyle,
-    unitEnv,
-    withFileExceptions,
     madeByGolem,
+    unitLabelInlines,
+    unitLabelLink,
     TableRefusal (..),
-    ComposedUnits (..),
     Numbered (..),
     RuledInfo (..),
     SetCode (..),
@@ -85,24 +79,21 @@ where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData (..))
-import Data.ByteString (ByteString)
 import Data.Int (Int64)
 import Data.IntMap.Strict (IntMap)
-import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.Sequence (Seq)
-import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Geometry (Path, forcePath)
-import Golem.Layout.Aki (Aki (akiOptimum), AkiPos (..), AkiSet, akiBetween, noAki, resolveAkiSet, withAkiRule)
+import Golem.Layout.Aki (Aki (akiOptimum), AkiPos (..), AkiSet, akiBetween, resolveAkiSet)
 import Golem.Layout.Code
 import Golem.Layout.Hyphenation.Languages (exceptionPatterns)
 import Golem.Layout.Japanese
@@ -111,29 +102,24 @@ import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Paginate.Physical (PhysicalFailure (..))
 import Golem.Layout.Ruby (RubyStyle (..))
 import Golem.Layout.Ruby qualified as R
-import Golem.Layout.Table (SetTable (..), TableError (..))
+import Golem.Layout.Table (TableError (..))
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Math.Layout (bW)
-import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals.ListMarkers
-import Golem.Numerals.Numbering (NoteNumbering (..))
+import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
 import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
-import Golem.Tikz.IR (TikzFigure)
+import Golem.Syntax.SameKey (SameKey (..))
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Flow.UnitId (DocumentIndex, UnitId, unitPath)
 import Golem.Typeset.Fonts
-import Golem.Typeset.Math (decodeMathSlot, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathFontOf)
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine
@@ -423,62 +409,6 @@ data TableGeometry = TableGeometry
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
--- | The result of the layout, read by the writer and the tests.
-data PdfLayout = PdfLayout
-  { plPages :: ![PageOutAt Sp],
-    plLinePitches :: !(Map Int Sp),
-    plLines :: !(Map Int SetLine),
-    plFigures :: !(Map Int PlacedFigure),
-    -- | heading blocks by their first line (golem-driver ADR 0003)
-    plHeadings :: !(Map Int HeadingBlock),
-    -- | sidenotes by page number (golem-driver ADR 0006)
-    plSidenotes :: !(Map Int [PlacedSidenote]),
-    {- | the cell lines on each grid line of a table, shifted to their
-    columns (golem-driver ADR 0008), each with how far from the top of its
-    grid line it starts: 0 for a cell at the size of the grid, whose lines
-    are on grid lines of their own; the lines of cells of another size are a
-    pitch of their size apart from the top of their row (docs/adr/0262)
-    -} plTableLines :: !(Map Int [(Sp, SetLine)]),
-    -- | the width of each table and its grid lines (golem-driver ADR 0031)
-    plTables :: !(Map Int TableGeometry),
-    -- | the leader and page number of each table of contents entry, by its last line (golem-driver ADR 0009)
-    plTocPages :: !(Map Int TocPage),
-    -- | the file of the unit of each first line (golem-driver ADR 0014)
-    plLineFiles :: !(Map Int FileId),
-    -- | the span of each heading block by its first line
-    plHeadingSpans :: !(Map Int SrcSpan),
-    -- | the code block of each row of code (golem-driver ADR 0017)
-    plCodes :: !(Map Int CodeInfo),
-    -- | compiled TikZ figures by their synthetic source key (root ADR 0642)
-    plTikz :: !(Map Text TikzFigure),
-    -- | the notices of the layout (G07030)
-    plNotices :: ![Diagnostic],
-    -- | the block of the unit of each first line (golem-cli ADR 0006)
-    plLineSpans :: !(Map Int SrcSpan),
-    -- | the rules of each ruled block by its first line (golem-driver ADR 0027)
-    plRules :: !(Map Int RuledInfo),
-    -- | visible rule separators by the id of their occupied line (root ADR 0398)
-    plSeparatorRules :: !(Map Int SeparatorAppearance),
-    -- | the units of the book by their indices, and the composition: what the structure tree is made of (docs/adr ADR 0183)
-    plUnits :: ![(UnitId, Unit)],
-    plFlowEnv :: FlowEnv,
-    -- | the caption of each table by its first grid line (docs/adr/0262)
-    plTableCaptions :: !(Map Int CodeCaption),
-    -- | the boxes of paragraphs by their ids (docs/adr/0271)
-    plBoxes :: !(Map Int BoxInfo),
-    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
-    plHeadingBoxes :: !(Map Int (BoxPaint, Sp)),
-    {- | where each destination of a link inside the document is drawn
-    (docs/adr/0267): the destinations of labels, headings, index marks and
-    entries of the bibliography; those of notes are found from their marks
-    -} plDestAnchors :: !(Map LinkDest DestAnchor),
-    -- | the page number of each entry of the table of contents as set, by its unit (docs/adr/0267)
-    plTocNumbers :: !(Map UnitId Text),
-    -- | the text frames by page number (root ADR 0438)
-    plFrames :: !(Map Int [PlacedFrame]),
-    plFigureDigests :: !(Map Text ByteString)
-  }
-
 {- | What a destination of a link inside the document is drawn as first
 (docs/adr/0267): a line by its id (with what is drawn for it: the cells
 of a row, the caption of a table or a code block above it), or the image
@@ -487,65 +417,6 @@ of a figure by its unit.
 data DestAnchor = AnchorLine !Int | AnchorFigure !UnitId
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
-
-data Built = Built
-  { bFlow :: [FlowAt Sp],
-    bLines :: Map Int SetLine,
-    bFigures :: Map Int PlacedFigure,
-    -- | heading blocks by their first line
-    bHeadings :: Map Int HeadingBlock,
-    -- | errors found while building (G07022, G07023, G07024, G07041, G07042)
-    bErrors :: [Diagnostic],
-    bTableLines :: Map Int [(Sp, SetLine)],
-    bTables :: Map Int TableGeometry,
-    -- | the span of each heading block by its first line (golem-driver ADR 0009)
-    bHeadingSpans :: Map Int SrcSpan,
-    -- | the heading and the end of the title of each table of contents entry, by its last line
-    bTocLines :: Map Int (SrcSpan, Sp, UnitId),
-    -- | the file of each unit by the id of its first line (golem-driver ADR 0014)
-    bLineFiles :: Map Int FileId,
-    -- | the code block of each row of code (golem-driver ADR 0017)
-    bCodes :: Map Int CodeInfo,
-    -- | notices (G07030)
-    bNotices :: [Diagnostic],
-    -- | the block of each unit by the id of its first line (golem-cli ADR 0006)
-    bLineSpans :: Map Int SrcSpan,
-    -- | the rules of each ruled block by its first line (golem-driver ADR 0027)
-    bRules :: Map Int RuledInfo,
-    bSeparatorLines :: Map Int SeparatorAppearance,
-    -- | the span and the name in messages of each heading by its first line (golem-layout ADR 0020)
-    bHeadingNames :: Map Int (SrcSpan, Text),
-    -- | the units by their indices, and the composition (docs/adr ADR 0183)
-    bUnits :: [(UnitId, Unit)],
-    bFlowEnv :: FlowEnv,
-    -- | the units composed and the marker widths of the lists, for the next round of S2 to reuse (docs/adr ADR 0251)
-    bComposed :: ComposedUnits,
-    bWidths :: Map Int Sp,
-    bTableCaptions :: Map Int CodeCaption,
-    -- | the boxes by their ids (docs/adr/0271)
-    bBoxes :: Map Int BoxInfo,
-    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
-    bHeadingBoxes :: Map Int (BoxPaint, Sp),
-    -- | where the destinations of links are drawn (docs/adr/0267)
-    bDestAnchors :: Map LinkDest DestAnchor,
-    {- | G07127: the captions whose indents leave no character, and G07144:
-    the paragraphs of fit-characters not fitted (root ADR 0466), also when
-    the layout stops (docs/adr/0389)
-    -} bCaptionWarnings :: [Diagnostic],
-    bLinePitches :: Map Int Sp,
-    bBoxPadding :: Map Int Sp,
-    bWrappedBefore :: Map Int Sp,
-    bFreePages :: Maybe (Either PhysicalFailure [PageOutAt Sp]),
-    bUnitFirsts :: Map UnitId Int,
-    bRetainedFlow :: [FlowAt Sp],
-    {- | the images the frames may hold, by file and page, each with its
-    size at 100% in sp (root ADR 0527); set once the pages are settled
-    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
-    bFigureDigests :: Map Text ByteString,
-    bTikz :: Map Text TikzFigure,
-    -- | the figures that kept their colours under [figures] color of plates (G08161, root ADR 0837)
-    bFigureNotices :: [Diagnostic]
-  }
 
 -- | The leader and the page number of the last line of an entry.
 data TocPage = TocPage
@@ -840,8 +711,9 @@ data Unit = Unit
     -- | the paragraph with displayed formulas the unit is a part of (root ADR 0783)
     uPart :: !(Maybe ParagraphPlace)
   }
-  -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
-  deriving stock (Eq)
+  -- the units of two rounds of S2 are compared (docs/adr ADR 0251), and the keys of two builds (root ADR 0898)
+  deriving stock (Eq, Generic)
+  deriving anyclass (SameKey)
 
 {- | Without 'uStyle', which is evaluated no further than to a style: it is
 the style of the document, the same value in every unit, and to walk it
@@ -863,7 +735,7 @@ data ParagraphPlace = ParagraphPlace
     ppLast :: !Bool
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The box of a paragraph (docs/adr/0271), resolved in sp: two
 paragraphs one after the other go into one box when theirs are equal.
@@ -883,7 +755,7 @@ data UnitBox = UnitBox
     ubEnd :: !Sp
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A box of the flow by its id (docs/adr/0271): what it paints, from
 where to where along the line of the column it is, the ids of its first
@@ -907,7 +779,7 @@ it from the frames of the same kind next to it, and its language the
 -}
 data Frame = Frame !Int !FrameKind !(Maybe Text)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A frame of no language of its own: its element takes that of the element around it (docs/adr ADR 0187).
 frame :: Int -> FrameKind -> Frame
@@ -943,7 +815,7 @@ data FrameKind
     -}
     FEndNoteMore !SrcSpan
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The place of the text of a unit (docs/adr ADR 0183).
 unitSite :: UnitId -> [Int]
@@ -1008,7 +880,7 @@ paragraph, in place of that of the aki set (root ADR 0788).
 -}
 data Indent = Indent {inStart :: !Sp, inFirst :: !Sp, inEnd :: !Sp, inAlign :: !ParaAlign, inHoldsOpening :: !Bool}
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data UnitKind
   = UPara !Indent
@@ -1053,7 +925,7 @@ data UnitKind
   | -- | the grid lines of each column of the master frame of the pages after it (root ADR 0530)
     UMaster !Int
   deriving stock (Eq, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The look and the indent of a paragraph style (docs/adr ADR 0005, 0006):
 its role, its size, and its kerning, tracking, proportional metrics and
@@ -1151,6 +1023,23 @@ codeLook style geom =
 codePadding :: Style -> Sp -> Sp
 codePadding style size = dimToSp size (fromMaybe (Zw (1 % 2)) (paraStyle style (Just "code") >>= psPadding))
 
+-- | The measure of a column of the page.
+columnMeasure :: PageGeometry -> Sp
+columnMeasure geom = case pgColumns geom of
+  (c : _) -> if pgVertical geom then rectH c else rectW c
+  [] -> 0
+
+-- | The separators and the formats of numbered titles by the file and, of a heading, the level ('bookTitleSeparators', 'bookTitleFormats').
+data TitleForms = TitleForms
+  { tfSeparators :: !(Map (FileId, Maybe Int) Text),
+    tfFormats :: !(Map (FileId, Maybe Int) [TitlePiece])
+  }
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
+
+titleForms :: Book -> TitleForms
+titleForms book = TitleForms (bookTitleSeparators book) (bookTitleFormats book)
+
 -- | The look of the body role at a size, with the keys of the paragraph style body (docs/adr/0020).
 bodyLook :: Style -> Sp -> Look
 bodyLook style = styleLook style Nothing (bodyRole style)
@@ -1204,170 +1093,9 @@ data Composed = Composed
   deriving stock (Generic)
   deriving anyclass (NFData)
 
-{- | The environment in which the units of the body are set (docs/adr/0173):
-the input, the page geometry, the fonts, the pages assumed for the marks,
-and what follows from them for every unit.
--}
-data FlowEnv = FlowEnv
-  { feInput :: PdfInput,
-    feGeom :: PageGeometry,
-    feFonts :: LoadedFonts,
-    feAssumed :: Assumed,
-    feParams :: Params,
-    -- | the measure of a column
-    feMeasure :: Sp,
-    -- | notes at the end of the chapter, not at the foot of the page (golem-driver ADR 0026)
-    feNotesAtEnd :: Bool,
-    -- | the composition of the body size of style.toml
-    feBodyEnv :: ComposeEnv,
-    -- | the reserve for the page number of a table of contents entry: W and two em (golem-driver ADR 0009)
-    feTocReserve :: Sp,
-    -- | where the characters of a text are in the sources (docs/adr ADR 0195)
-    feSourceAt :: SrcSpan -> Text -> Int -> Int,
-    -- | with notes numbered per page, how many notes and sidenotes the book has (docs/adr/0383)
-    feMarkReserve :: Maybe (Int, Int),
-    feDocumentIndex :: Int
-  }
-
--- | Attach one prepared S1 note's immutable structural occurrence lookup.
-noteCitationEnv :: FlowEnv -> NoteCitationContext -> ComposeEnv -> ComposeEnv
-noteCitationEnv fe context env
-  | Map.null (bookNoteCitationPieces book) = env
-  | otherwise = env {ceCiteOrdinal = nccOccurrence context, ceCitePiecesAt = Just (\ordinal -> resolvedNoteCitationPieces book scoped {nccOccurrence = ordinal})}
-  where
-    book = piBook (feInput fe)
-    scoped = case context of
-      NoteCitationContext sp channel number occurrence -> NoteCitationContextInDocument sp channel number occurrence (feDocumentIndex fe)
-      NoteCitationContextInDocument {} -> context
-
--- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
-lookEnv :: FlowEnv -> Look -> ComposeEnv
-lookEnv fe lk =
-  let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = Just . labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
-   in withUnitMathBoxes fe IntMap.empty base
-
--- | 'withMath' in the book and the fonts of the flow.
-withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
-withUnitMathBoxes fe = withMath (piBook (feInput fe)) (feFonts fe)
-
-{- | The math of a composition: a display slot key of 'uInlines' resolved
-in the math boxes of its unit, any other key laid as inline math (root
-ADR 0761).
--}
-withMath :: Book -> LoadedFonts -> IntMap MathBox -> ComposeEnv -> ComposeEnv
-withMath book fonts boxes env =
-  let lookupBox src = decodeMathSlot src >>= (`IntMap.lookup` boxes)
-   in env
-        { ceMathPieces = \lk' src expr -> case mathFontOf fonts (lkFace lk') of
-            Nothing -> []
-            Just mf -> case lookupBox src of
-              Just mb -> [(mb, bW (inlineMathBoxOf mf mb), (0, 0, 0), 10000)]
-              Nothing -> inlineMathPieces mf expr,
-          ceMathAlt = \src expr -> case lookupBox src of
-            Just mb -> mathBoxAltText mb
-            Nothing -> mathExprToTex expr,
-          cePictureSize = linePictureSize book
-        }
-
-{- | The page of a label (docs/adr/0260): of the block it is on, or of the
-mark of the note it is on, followed as an index mark by its span (root
-ADR 0422).
--}
-labelPageOf :: Book -> Assumed -> Text -> PageLabel
-labelPageOf book assumed l = case Map.lookup l (bookLabels book) of
-  Just LabelTarget {ltNote = Just _, ltSpan = sp} -> Map.findWithDefault (asUnplaced assumed) sp (asMarks assumed)
-  _ -> Map.findWithDefault (asUnplaced assumed) l (asLabels assumed)
-
-{- | The channel and the number in the book of the note a label is on, when
-the channel is numbered per page (root ADR 0422): a note or a sidenote;
-the endnotes never are.
--}
-pageNumberedNote :: Book -> Text -> Maybe (NoteChannel, Int)
-pageNumberedNote book l = case Map.lookup l (bookLabels book) >>= ltNote of
-  Just (NoteTarget FootnoteChannel n) -> Just (ChannelNote, n)
-  Just (NoteTarget SidenoteChannel n) -> Just (ChannelSidenote, n)
-  _ -> Nothing
-
-{- | A bibliography first-note target by its source and S1 number (root
-ADR 0470). Page-local footnotes have unique book numbers (root ADR 0383),
-including when a plugin emits several at one source. Endnotes are not
-numbered per page and must not use this reservation.
--}
-pageNumberedCiteNote :: Book -> SrcSpan -> Int -> Maybe (NoteChannel, Int)
-pageNumberedCiteNote book =
-  let targets = Map.fromList [((sp, n), (ChannelNote, n)) | (ChannelNote, n, sp) <- bookNoteSites book]
-   in \sp n -> Map.lookup (sp, n) targets
-
--- | The notes and the sidenotes of the book in its order: the channel, the number and the span of each (docs/adr/0383).
-bookNoteSites :: Book -> [(NoteChannel, Int, SrcSpan)]
-bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlineLists (concat [bs | Document _ bs <- bookDocs book]))
-  where
-    inlineNotes :: InlineF r -> [(NoteChannel, Int, SrcSpan)]
-    inlineNotes = \case
-      Ruby _ _ a -> concatMap inlineNotes (raBase a)
-      Note sp n _ nb -> (ChannelNote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
-      Sidenote sp n _ nb -> (ChannelSidenote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
-      -- the endnotes are not numbered per page: their bodies alone (root ADR 0412)
-      Endnote _ _ _ nb -> concatMap inlineNotes (concat (noteParagraphs nb))
-      Kenten _ _ xs -> concatMap inlineNotes xs
-      Color _ _ xs -> concatMap inlineNotes xs
-      CharStyle _ _ xs -> concatMap inlineNotes xs
-      OpenTypeFeatures _ _ _ xs -> concatMap inlineNotes xs
-      FontAxes _ _ _ xs -> concatMap inlineNotes xs
-      FontFallback _ _ xs -> concatMap inlineNotes xs
-      Outlined _ xs -> concatMap inlineNotes xs
-      Lang _ _ xs -> concatMap inlineNotes xs
-      Link _ _ xs -> concatMap inlineNotes xs
-      Resolved _ _ _ xs -> concatMap inlineNotes xs
-      Distribute _ _ xs -> concatMap inlineNotes xs
-      Boxed _ _ xs -> concatMap inlineNotes xs
-      _ -> []
-
-{- | The link of the number of a cited work (docs/adr/0267): to its entry
-in the @bibliography its mark belongs to; none without @bibliography.
--}
-citeLink :: Book -> SrcSpan -> Text -> Maybe LinkTarget
-citeLink book sp k = case Map.lookup (spanFile sp, sp) (bookCiteMarks book) of
-  Just (Just (_, at), _) | isJust (citeNumber book sp k) -> Just (LinkTo (DestBibEntry at k))
-  _ -> Nothing
-
 -- | A composition with the character styles of the style of a document (docs/adr ADR 0014).
 withDocStyle :: Style -> ComposeEnv -> ComposeEnv
 withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st, ceSizeSourceOf = restyleSource st}
-
--- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
-
-{- | The flow environment of a unit: the measure of a column of its set of
-columns (root ADR 0717).
--}
-forUnit :: FlowEnv -> Unit -> FlowEnv
-forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
-
-unitEnv :: FlowEnv -> Unit -> ComposeEnv
-unitEnv fe u =
-  let base = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSet, ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
-   in if IntMap.null (uMathBoxes u) then base else withUnitMathBoxes fe (uMathBoxes u) base
-  where
-    exceptionsOf = if madeByGolem u then id else withFileExceptions fe (spanFile (uSpan u))
-    -- without the space before the bracket that starts a tight paragraph, which is in its indent (root ADR 0788)
-    akiSet
-      | UPara Indent {inHoldsOpening = True} <- uKind u = withAkiRule [AkiParagraphStart] [AkiChar Opening] noAki paraAkiSet
-      | otherwise = paraAkiSet
-    paraAkiSet = akiSetOf (uStyle u) (unitParaStyle u)
-    -- the paragraph style of the sets: body for a heading
-    unitParaStyle = case uKind u of UHeading {} -> const Nothing; _ -> uParaStyle
-
-{- | The hyphenation exceptions of a file, of its @hyphenation-exceptions
-lines, over those of the book (docs/adr ADR 0272): the text of a block
-takes those of the file it is written in, an imported block those of the
-imported file, the body of a note and a caption those of the file of the
-note and the figure.
--}
-withFileExceptions :: FlowEnv -> FileId -> ComposeEnv -> ComposeEnv
-withFileExceptions fe fid e =
-  let inp = feInput fe
-      file = maybe Map.empty lsHyphenationExceptions (Map.lookup fid (piLocalStyles inp))
-   in e {cePatterns = exceptionPatterns (bookLanguage inp) file (compHyphenationExceptions (stComposition (piStyle inp)))}
 
 {- | Whether Golem makes the lines of a unit (docs/adr ADR 0272): the table
 of contents, the index, the bibliography, the list of a channel and the
@@ -1410,22 +1138,6 @@ data TableRefusal
   = TooManyCells !Int
   | LayoutRefused ![TableError]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
-
--- | The units composed, by their indices: what the numbering of the lines reads.
-data ComposedUnits = ComposedUnits
-  { cuUnits :: Map UnitId Unit,
-    -- | the paragraphs set beside a wrapped figure, with the line of the exclusion they start at
-    cuBesides :: Map UnitId (Composed, Int),
-    -- | the figures with their errors, notices and index marks
-    cuFigures :: Map UnitId (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]),
-    -- | the other units of text
-    cuSingles :: Map UnitId Composed,
-    cuTables :: Map UnitId (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])),
-    cuCodeBlocks :: Map UnitId SetCode,
-    cuBesideControls :: Set.Set UnitId
-  }
-  deriving stock (Generic)
   deriving anyclass (NFData)
 
 {- | The flow numbered so far, in document order (golem-driver ADR 0009):
@@ -1498,3 +1210,7 @@ figure cannot be drawn for, G08011, G08016, G08017 and G08101 (golem-pdf ADR
 it names cannot have, and why (root ADR 0837).
 -}
 data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | Unplated ![Text] !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64
+
+-- | A figure by its file and its page (1 unless a PDF figure says otherwise).
+figureKey :: Figure -> (Text, Int)
+figureKey f = (fromMaybe "" (figureFileSource (figSource f)), maybe 1 fromIntegral (figPage f))

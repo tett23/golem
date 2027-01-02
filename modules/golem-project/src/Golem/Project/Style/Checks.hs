@@ -1353,7 +1353,7 @@ gradientChecks s =
 -- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
 pathAnchorChecks :: Style -> [(Text, Text, [Scope], Text)]
 pathAnchorChecks s =
-  [ (code, "", styleKeys ["paths", path, "anchors", name] <> scope, message)
+  [ (code, "", styleKeys ["paths", path, "anchors", name] <> anchorScopes scope, message)
   | (path, p) <- Map.toList (stPaths s),
     AnchorIssue name scope code message <- pdAnchorIssues p
   ]

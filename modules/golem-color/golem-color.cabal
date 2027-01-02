@@ -14,7 +14,9 @@ extra-source-files:
 library
   hs-source-dirs: src
   exposed-modules: Golem.Color
-  build-depends: base >=4.20 && <4.21
+  build-depends:
+    base >=4.20 && <4.21,
+    golem-syntax
   default-language: GHC2021
   ghc-options: -Wall -Werror=incomplete-patterns -Werror
 

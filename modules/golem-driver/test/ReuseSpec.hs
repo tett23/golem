@@ -34,8 +34,10 @@ import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
 import Golem.Typeset.Flow.Build (buildFlowCached, layoutPdfCached, lineSpacing)
+import Golem.Typeset.Flow.Built (Built (..))
 import Golem.Typeset.Flow.Figures (loadFigures)
-import Golem.Typeset.Flow.Types (Assumed (..), Built (..), PlacedFigure (..), emptyAssumed)
+import Golem.Typeset.Flow.Input (Images (..), noImages)
+import Golem.Typeset.Flow.Types (Assumed (..), PlacedFigure (..), emptyAssumed)
 import Support
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -93,6 +95,29 @@ pagesWith ls = [PageOut n 0 False [] [] l [] [] (ColumnSet 1 0 0 0) [] 10 [] [] 
 -- | A figure wrapped at the end of the lines, 4zw wide, with the caption given.
 wrappedCaption :: Text -> Text
 wrappedCaption caption = "@figure images/tiny.jpg alt=\"t\" wrap=end width=4zw\n  " <> caption <> "\n\n"
+
+{- | Texts of one book, each an edit of the first: of a paragraph before,
+beside and after a wrapped figure, of its caption and its width, and of the
+kind of the unit after those beside it, which takes their place beside it.
+-}
+editedBooks :: [Text]
+editedBooks =
+  [ "aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
+    "aw aw\n\n" <> figure <> "bw\n\ncw\n\ndw\n",
+    "aw\n\n" <> figure <> "bw bw\n\ncw\n\ndw\n",
+    "aw\n\n" <> figure <> long <> "\n\ncw\n\ndw\n",
+    "aw\n\n" <> figure <> "bw\n\ncw cw\n\ndw\n",
+    "aw\n\n" <> figure <> "bw\n\n" <> long <> "\n\ndw\n",
+    "aw\n\n" <> figure <> "bw\n\n| a | b |\n|---|---|\n| c | d |\n\ndw\n",
+    "aw\n\n" <> figure <> "bw\n\n# hw\n\ndw\n",
+    "aw\n\n" <> figure <> "bw\n",
+    "aw\n\n" <> wrappedCaption "ew ew ew" <> "bw\n\ncw\n\ndw\n",
+    "aw\n\n" <> T.replace "4zw" "6zw" figure <> "bw\n\ncw\n\ndw\n",
+    "aw\n\nbw\n\ncw\n\ndw\n"
+  ]
+  where
+    figure = wrappedCaption "ew"
+    long = T.replicate 60 "bw "
 
 -- | 100 paragraphs of the word zq, enough for several pages of horizontalStyle; the words of two letters are not hyphenated.
 bodyParagraphs :: Text
@@ -333,7 +358,7 @@ reuseTests =
       withInput horizontalStyle referringBook img $ \inp -> do
         geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
         figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
-        let flowOf = buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts figures
+        let flowOf = buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts noImages {imContents = figures}
             -- the pages of the three labels, each 1 or 2
             assumptions = [emptyAssumed {asLabels = Map.fromList (zip ["one", "fix", "mid"] (map plainLabel [a, b, c]))} | a <- [1, 2], b <- [1, 2], c <- [1, 2]]
             shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap placed) (Map.toList (bFigures b)), show (bCodes b))
@@ -343,6 +368,19 @@ reuseTests =
           forM_ (zip assumptions alone) $ \(assumed, expected) -> do
             reusing <- flowOf (Just before) assumed
             assertBool (show (asLabels assumed)) (shown reusing == shown expected),
+    testCase "root ADR 0898 I1, I3: the flow with the compositions of another text of the book is that without them, whichever was edited" $ do
+      img <- tinyImage
+      flows <- forM editedBooks $ \source ->
+        withInput horizontalStyle source img $ \inp -> do
+          geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
+          figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
+          pure (\before -> buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts noImages {imContents = figures} before emptyAssumed)
+      alone <- mapM ($ Nothing) flows
+      let shown b = (bFlow b, map (fmap show) (Map.toList (bLines b)), show (bTableLines b), map (fmap (\f -> (pfAlong f, pfAcross f, show (pfCaption f), pfLines f))) (Map.toList (bFigures b)), show (bCodes b), bErrors b, bNotices b)
+      forM_ (zip3 editedBooks flows alone) $ \(source, flowOf, expected) ->
+        forM_ (zip editedBooks alone) $ \(before, built) -> do
+          reusing <- flowOf (Just built)
+          assertBool (show (before, source)) (shown reusing == shown expected),
     testCase "root ADR 0894 I4, I5: the book page-rounds, compared on capabilities and on wasm32, takes three rounds and reuses compositions in two" $ do
       style <- BS.readFile (bookDir "page-rounds" </> "style.toml")
       source <- TE.decodeUtf8 <$> BS.readFile (bookDir "page-rounds" </> "page-rounds.gm")

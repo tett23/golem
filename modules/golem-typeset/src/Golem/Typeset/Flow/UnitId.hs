@@ -23,12 +23,15 @@ import Control.DeepSeq (NFData (..))
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | The place of a file among the files of the book, from 0.
 type DocumentIndex = Int
 
 data UnitId = UnitId !DocumentIndex !Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData UnitId where
   rnf = (`seq` ())

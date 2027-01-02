@@ -39,7 +39,6 @@ module Golem.Typeset.Flow.Heads
     hiddenFolios,
     TocGeometry (..),
     tocPage,
-    columnMeasure,
     pageNumberLine,
     entryGeometry,
     tocLineErrors,
@@ -86,6 +85,8 @@ import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, title
 import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
+import Golem.Typeset.Flow.Built
+import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Fonts
@@ -234,8 +235,8 @@ trimInlines = trimmed reverse T.dropWhileEnd . trimmed id T.dropWhile
 gives for the level of a heading, or for a caption with no level (Golem
 ADR 0372).
 -}
-bookNumberedTitle :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
-bookNumberedTitle book level lang sp = formattedTitle (Map.lookup key (bookTitleSeparators book), Map.lookup key (bookTitleFormats book)) lang sp
+bookNumberedTitle :: TitleForms -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
+bookNumberedTitle forms level lang sp = formattedTitle (Map.lookup key (tfSeparators forms), Map.lookup key (tfFormats forms)) lang sp
   where
     key = (spanFile sp, level)
 
@@ -290,13 +291,13 @@ The number and the separator are in the character style of number-style,
 or the number alone at {number} of a format; each paragraph of the caption
 is in that of title-style (root ADR 0509).
 -}
-numberedParagraphs :: Book -> Text -> SrcSpan -> (Maybe Text, Maybe Text) -> Maybe Text -> [[Inline]] -> [[Inline]]
-numberedParagraphs book lang sp (numberStyle, titleStyle) num paras = case (num, Map.lookup (spanFile sp, Nothing) (bookTitleFormats book)) of
+numberedParagraphs :: TitleForms -> Text -> SrcSpan -> (Maybe Text, Maybe Text) -> Maybe Text -> [[Inline]] -> [[Inline]]
+numberedParagraphs forms lang sp (numberStyle, titleStyle) num paras = case (num, Map.lookup (spanFile sp, Nothing) (tfFormats forms)) of
   (Just n, Just format) ->
-    let ps = fromParagraphs (formatTitle (\t -> toParagraphs [[Text sp t]]) (toParagraphs [inStyle numberStyle [Text sp n]]) (toParagraphs titles) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format)
+    let ps = fromParagraphs (formatTitle (\t -> toParagraphs [[Text sp t]]) (toParagraphs [inStyle numberStyle [Text sp n]]) (toParagraphs titles) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (tfSeparators forms))) format)
      in if null ps then [[]] else ps
   _ ->
-    let prefix = inStyle numberStyle (numberPrefix book Nothing lang sp num (concat paras))
+    let prefix = inStyle numberStyle (numberPrefix forms Nothing lang sp num (concat paras))
      in case titles of
           [] -> [prefix]
           p : ps -> (prefix <> p) : ps
@@ -309,8 +310,8 @@ numberedParagraphs book lang sp (numberStyle, titleStyle) num paras = case (num,
 {- | The number and the separator alone; the separator is left out when the
 title (the last argument, only its text is read) is empty (Golem ADR 0372).
 -}
-numberPrefix :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
-numberPrefix book level lang sp num title = numberedTitleWith (Map.lookup (spanFile sp, level) (bookTitleSeparators book)) lang sp num title []
+numberPrefix :: TitleForms -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
+numberPrefix forms level lang sp num title = numberedTitleWith (Map.lookup (spanFile sp, level) (tfSeparators forms)) lang sp num title []
 
 {- | The inlines of a numbered title (golem-html ADR 0002): the number, the
 separator (of the language of the book without one given) and the inlines
@@ -592,7 +593,7 @@ masterLine inp geom fonts look is = case T.concat <$> traverse plain is of
       _ -> False
     env =
       withMath
-        (piBook inp)
+        (linePictureSize (piBook inp))
         fonts
         IntMap.empty
         (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts emptyAssumed look)
@@ -804,12 +805,6 @@ tocPage tg e number =
       leader = Line [Box u (BoxContent "…" False 0 0 (fromEnum KindText) (tgLook tg) 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing) | _ <- [1 .. k]] 0 (fromInteger k * u) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
    in TocPage (le - fromInteger k * u) leader ns number
 
--- | The measure of a column of the page.
-columnMeasure :: PageGeometry -> Sp
-columnMeasure geom = case pgColumns geom of
-  (c : _) -> if pgVertical geom then rectH c else rectW c
-  [] -> 0
-
 {- | A page number of the table of contents (golem-driver ADR 0009): the
 page label as 'pageLabelInlines' writes it (docs/adr/0260) in the
 character style toc-page-number (docs/adr/0264), its boxes as a line.
@@ -825,15 +820,15 @@ pageNumberLine env l =
 (docs/adr/0264): the reserve W of every level, the gap, and the leader in
 the look of the paragraph style of the entry.
 -}
-entryGeometry :: Sp -> FlowEnv -> Style -> Unit -> TocGeometry
-entryGeometry fs fe style u =
-  let env = unitEnv fe u
+entryGeometry :: Sp -> SetEnv -> Style -> Unit -> TocGeometry
+entryGeometry fs se style u =
+  let env = unitEnv se u
       reserve = case uKind u of
         UTocEntry _ _ _ r -> r - 2 * fs
         _ -> 0
       sp0 = mkSpan (FileId 0) 0 0
       leaderUnit = sum [w | Box w _ <- fst (composeInlines env [Text sp0 "…"])]
-   in TocGeometry (feMeasure (forUnit fe u)) reserve (Sp (unSp fs `div` 2)) leaderUnit (stTocLeader style == "dots") (ceLook env)
+   in TocGeometry (seMeasure (forUnit se u)) reserve (Sp (unSp fs `div` 2)) leaderUnit (stTocLeader style == "dots") (ceLook env)
 
 {- | G07117 (docs/adr/0264): for each level of the entries of the table of
 contents, once, when the length of a line of its entries (the measure
@@ -846,7 +841,7 @@ tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
     UTocEntry _ _ Indent {inStart = st, inFirst = f, inEnd = e} r <- [uKind u],
-    feMeasure (forUnit fe u) - max (st + f) st - e - r < lkSize (uLook u)
+    seMeasure (forUnit (feSet fe) u) - max (st + f) st - e - r < lkSize (uLook u)
   ]
   where
     inp = feInput fe
@@ -856,12 +851,12 @@ tocLineErrors fe units =
 entries of each level from 1 to the depth, with toc-page-number on it, the
 widest; in the style of the document of the table of contents.
 -}
-tocReserveWidth :: FlowEnv -> Style -> Int -> Sp
-tocReserveWidth fe style depth =
+tocReserveWidth :: SetEnv -> Style -> Int -> Sp
+tocReserveWidth se style depth =
   let sp0 = mkSpan (FileId 0) 0 0
       widthAt l =
-        let (lk, _) = paraLook style (feGeom fe) (Just (tocStyleName l))
-            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l)), ceKinsokuSet = kinsokuSetOf style (Just (tocStyleName l))}
+        let (lk, _) = paraLook style (biGeom (seBook se)) (Just (tocStyleName l))
+            env = (withDocStyle style (lookEnv se lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l)), ceKinsokuSet = kinsokuSetOf style (Just (tocStyleName l))}
          in sum [w | Box w _ <- fst (composeInlines env [CharStyle sp0 "toc-page-number" [Number sp0 999 Nothing]])]
    in maximum (0 : map widthAt [1 .. max 1 (min 6 depth)])
 

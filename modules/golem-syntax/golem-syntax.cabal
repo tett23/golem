@@ -26,6 +26,7 @@ library
     Golem.Syntax.OpenType
     Golem.Syntax.Read
     Golem.Syntax.Render
+    Golem.Syntax.SameKey
     Golem.Syntax.Sha256
     Golem.Syntax.ShowTree
     Golem.Syntax.Text

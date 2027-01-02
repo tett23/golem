@@ -22,9 +22,11 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Doc.IR (Inline, InlineF (..))
 import Golem.Numerals.Notation (Notation, writeNumber)
 import Golem.Syntax (SrcSpan)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.Undecided (undecidedText)
 
 data PageLabel = PageLabel
@@ -39,7 +41,8 @@ data PageLabel = PageLabel
     have the same
     -} plSectionFirst :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | A section of the manifest (docs/adr/0260): the number of its first
 page, Nothing to count on from the page before, and its notation,

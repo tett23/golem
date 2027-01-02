@@ -36,10 +36,12 @@ library
                     Golem.Typeset.GalleyCache
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
+                    Golem.Typeset.Flow.Built
                     Golem.Typeset.Flow.Figures
                     Golem.Typeset.Flow.FrameMarkup
                     Golem.Typeset.Flow.Geometry
                     Golem.Typeset.Flow.Heads
+                    Golem.Typeset.Flow.Input
                     Golem.Typeset.Flow.Notes
                     Golem.Typeset.Flow.Types
                     Golem.Typeset.Flow.UnitId
@@ -169,6 +171,7 @@ test-suite golem-typeset-test
     PositionedSpec
     RunAtSqueezedSpec
     RunningHeadSpec
+    SameKeySpec
     SvgColorSpec
     TcySpec
     TextPassSpec

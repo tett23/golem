@@ -13,6 +13,7 @@ import Golem.Doc.IR
 import Golem.Layout.PageLabel (plainLabel)
 import Golem.Syntax
 import Golem.Typeset.Flow.Build (buildFlowCached, lineSpacing)
+import Golem.Typeset.Flow.Input (noImages)
 import Golem.Typeset.Flow.Types (Assumed (..), emptyAssumed)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..))
 import PlainRunSpec (testFonts)
@@ -29,7 +30,7 @@ composedAgain inlines from to = do
         when (phase == PhaseLayoutCompose) $ writeIORef made (sum [icMade c | c <- counts value, icKind c == "composition"])
         pure value
       assuming page = emptyAssumed {asLabels = Map.singleton "x" (plainLabel page)}
-      flow prev page = buildFlowCached lineSpacing stages Nothing "" input geom testFonts Map.empty prev (assuming page)
+      flow prev page = buildFlowCached lineSpacing stages Nothing "" input geom testFonts noImages prev (assuming page)
   first <- flow Nothing from
   readIORef made >>= (@?= 2)
   _ <- flow (Just first) to

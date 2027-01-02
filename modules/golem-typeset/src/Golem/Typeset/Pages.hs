@@ -4,6 +4,7 @@ of each page that golem build writes next to the PDF.
 -}
 module Golem.Typeset.Pages
   ( sourceAt,
+    sourceAtIn,
     pagesJson,
   )
 where
@@ -30,11 +31,14 @@ not in the source: -1. Applied to a span and a text, the offsets are
 found once for all the characters.
 -}
 sourceAt :: Map FileId ByteString -> SrcSpan -> Text -> Int -> Int
-sourceAt sources sp t = case Map.lookup (spanFile sp) sources >>= align . slice of
+sourceAt sources = sourceAtIn (\sp -> BS.take (spanEnd sp - spanStart sp) . BS.drop (spanStart sp) <$> Map.lookup (spanFile sp) sources)
+
+-- | 'sourceAt' with the source of a span, Nothing for one outside the sources.
+sourceAtIn :: (SrcSpan -> Maybe ByteString) -> SrcSpan -> Text -> Int -> Int
+sourceAtIn sourceOf sp t = case sourceOf sp >>= align of
   Just offs -> \i -> spanStart sp + (if i >= 0 && i < U.length offs then offs U.! i else 0)
   Nothing -> const (-1)
   where
-    slice src = BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) src)
     align bs = U.fromList <$> go bs 0 (T.unpack t)
     go _ _ [] = Just []
     -- a soft hyphen is U+00AD in the source, or [shy] (docs/adr ADR 0272): the nearer of the two

@@ -21,6 +21,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Doc.IR
 import Golem.Doc.Plain (inlineTextWith)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Span (SrcSpan)
 
 {- | A piece of a mark: a number and the key it stands for, text, or the
@@ -36,7 +37,7 @@ data CitePiece
   | CiteLocator !Text !Text -- the label of a locator and its value: "pp." "5–7"
   | CiteLocatorFormatted !Text !Text !Text !Bool -- label, literal delimiter, value, and whether the label follows (root ADR 0480)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The pieces of the mark of a citation, from its items with their
 numbers, in the order written:

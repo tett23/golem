@@ -15,7 +15,7 @@ import Golem.Length (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Golem.Typeset.Flow.Build (Settled (..), lineSpacing, numberPages, settlePages)
-import Golem.Typeset.Flow.Types (Built (..))
+import Golem.Typeset.Flow.Built (Built (..))
 import Support
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)

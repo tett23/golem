@@ -33,7 +33,9 @@ import Data.Int (Int64)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Length.Decimal (showRationalDigits)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | Scaled points: 1pt = 65536sp. A newtype, so as not to be taken for
 another integer, of 64 bits (root ADR 0869): a record of lengths holds the
@@ -42,6 +44,8 @@ bits too, on every target.
 -}
 newtype Sp = SpInt Int64
   deriving newtype (Eq, Ord, Show, Num, NFData)
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 {- | A length by its number of sp. A number that 64 bits do not hold loses
 its high bits, unchecked: what a writer writes comes through 'readSp' and

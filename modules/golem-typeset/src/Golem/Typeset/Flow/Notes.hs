@@ -15,7 +15,6 @@ module Golem.Typeset.Flow.Notes
     placePageSidenotes,
     locatorMarks,
     noteLabelSpans,
-    noteCounts,
     noteEnv,
     noteBodyLook,
     noteBodySource,
@@ -63,6 +62,8 @@ import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
 import Golem.Project.Style.Types (Composition (..), LineBreaks (..), NotesPlacement (..), ParaStyleDef (..), Style (..), dimToSp, noteStyleFor, paraStyle)
 import Golem.Syntax
+import Golem.Typeset.Flow.Built
+import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Fonts
 import Golem.Typeset.Pages (sourceAt)
@@ -95,7 +96,7 @@ layout of another numbering has no such marks and is as it is.
 -}
 renumberPageNotes :: [PageOutAt Sp] -> Built -> Built
 renumberPageNotes pages built
-  | isNothing (feMarkReserve fe) = built
+  | isNothing (biMarkReserve (seBook se)) = built
   | otherwise =
       built
         { bLines = Map.map setLine (bLines built),
@@ -105,12 +106,12 @@ renumberPageNotes pages built
           bTableCaptions = Map.map caption (bTableCaptions built)
         }
   where
-    fe = bFlowEnv built
+    se = feSet (bFlowEnv built)
     caption cc@CodeCaptionSidenotes {} = cc {ccLines = map partLine (ccLines cc), ccSidenotes = [(row, sp, map partLine ls) | (row, sp, ls) <- ccSidenotes cc]}
     caption cc = cc {ccLines = map partLine (ccLines cc)}
     numbers = pageNoteNumbers pages built
     numberOf ch n = Map.findWithDefault n (ch, n) numbers
-    env = feBodyEnv fe
+    env = seBodyEnv se
     line l = l {lineItems = map item (lineItems l)}
     item = \case
       Box w c -> Box w (renumberMark env numberOf c)
@@ -386,21 +387,12 @@ locatorMarks = \case
 noteLabelSpans :: Book -> Map SrcSpan Text
 noteLabelSpans book = Map.fromList [(ltSpan t, l) | (l, t@LabelTarget {ltNote = Just _}) <- Map.toList (bookLabels book)]
 
-{- | How many notes and how many sidenotes the book has (docs/adr/0383):
-numbered per page, the book numbers them in its order before the pages
-are known, so the largest number of each is how many there are.
--}
-noteCounts :: Book -> (Int, Int)
-noteCounts book =
-  let found = bookNoteSites book
-   in (maximum (0 : [n | (ChannelNote, n, _) <- found]), maximum (0 : [n | (ChannelSidenote, n, _) <- found]))
-
 {- | The composition of the notes of a unit: the paragraph style of
 [notes] body-style in its document's style, or the body size of its
 document's style without one (docs/adr/0366).
 -}
-noteEnv :: FlowEnv -> Style -> ComposeEnv
-noteEnv fe st0 = let st = noteStyleFor PlaceFoot st0 in (withDocStyle st (lookEnv fe (noteBodyLook st (feGeom fe)))) {ceAkiSet = akiSetOf st (stNotesBodyStyle st), ceKinsokuSet = kinsokuSetOf st (stNotesBodyStyle st), ceSizeSource = noteBodySource st}
+noteEnv :: SetEnv -> Style -> ComposeEnv
+noteEnv se st0 = let st = noteStyleFor PlaceFoot st0 in (withDocStyle st (lookEnv se (noteBodyLook st (biGeom (seBook se))))) {ceAkiSet = akiSetOf st (stNotesBodyStyle st), ceKinsokuSet = kinsokuSetOf st (stNotesBodyStyle st), ceSizeSource = noteBodySource st}
 
 {- | The look of the bodies of footnotes and of notes at the end of a
 chapter (docs/adr/0366): the role, the size and the keys of the paragraph
@@ -477,34 +469,34 @@ attachedMarks :: [(Int, Attached)] -> [(Int, SrcSpan)]
 attachedMarks as = [(i, sp) | (i, AttachedMark sp) <- as]
 
 -- | What the marks of a unit bring, by the item indices of its anchors.
-unitAttached :: FlowEnv -> Unit -> [Golem.Layout.Japanese.Anchor] -> [(Int, Attached)]
-unitAttached fe u =
+unitAttached :: SetEnv -> Unit -> [Golem.Layout.Japanese.Anchor] -> [(Int, Attached)]
+unitAttached se u =
   attachedTo
     NoteBodies
-      { nbFootnote = if feNotesAtEnd fe then Nothing else Just (\key -> footnoteLines feHere (withFileExceptions fe (spanFile (noteIdSpan key)) env) st key),
-        nbSidenote = \sp n body -> sidenoteLines feHere st sp n (concat body),
+      { nbFootnote = if seNotesAtEnd se then Nothing else Just (\key -> footnoteLines here (withFileExceptions se (spanFile (noteIdSpan key)) env) st key),
+        nbSidenote = \sp n body -> sidenoteLines here st sp n (concat body),
         nbAnchors = snd . composeInlines env . concat
       }
   where
     st = uStyle u
-    env = noteEnv fe st
-    feHere = fe {feDocumentIndex = uDocumentIndex u}
+    env = noteEnv se st
+    here = se {seDocumentIndex = uDocumentIndex u}
 
 {- | The lines of the body of a footnote (docs/adr/0263): its paragraphs
 broken one after another at the measure, the mark of its number at the
 start of the first (golem-driver ADR 0018), the others from the start of
 the line without a mark, no indent and no space between them.
 -}
-footnoteLines :: FlowEnv -> ComposeEnv -> Style -> NoteId -> Int -> [[Inline]] -> [Line]
-footnoteLines fe env st0 k n ps =
+footnoteLines :: SetEnv -> ComposeEnv -> Style -> NoteId -> Int -> [[Inline]] -> [Line]
+footnoteLines se env st0 k n ps =
   let st = noteStyleFor PlaceFoot st0
    in concat
-        [ map flattenLine (brLines (breakParagraph (adjustedParams st (stNotesBodyStyle st) (feParams fe)) (const (feMeasure fe)) (labelled (fst (composeInlines env' is)))))
+        [ map flattenLine (brLines (breakParagraph (adjustedParams st (stNotesBodyStyle st) (seParams se)) (const (seMeasure se)) (labelled (fst (composeInlines env' is)))))
         | (j, offset, para) <- zip3 [0 :: Int ..] (scanl (\count paragraph -> count + citationCount paragraph) 0 ps) ps,
           let (env', is) =
                 if j == 0
-                  then (noteCitationEnv fe (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteSite k, ceLabelInlines = noteMarkCount st (ceVertical env) (noteIdSpan k) n, ceLabelLink = Just (LinkTo (DestNoteMark k))}, withNoteMark st (ceVertical env) (noteIdSpan k) n para)
-                  else (noteCitationEnv fe (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteParagraphSite k j, ceLabelInlines = 0}, para),
+                  then (noteCitationEnv se (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteSite k, ceLabelInlines = noteMarkCount st (ceVertical env) (noteIdSpan k) n, ceLabelLink = Just (LinkTo (DestNoteMark k))}, withNoteMark st (ceVertical env) (noteIdSpan k) n para)
+                  else (noteCitationEnv se (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteParagraphSite k j, ceLabelInlines = 0}, para),
           -- numbered per page, the mark at the start is one box of the reserved width (docs/adr/0383); set flat, one box too (docs/adr/0381)
           let labelled = if j == 0 && noteMarkBoxed st (ceVertical env) n then markLabelBox env' ChannelNote n else id
         ]
@@ -514,35 +506,35 @@ first (golem-driver ADR 0006), in the role and size of the paragraph style
 sidenote of the document (docs/adr ADR 0014), set as a paragraph of
 sidenote (docs/adr/0367).
 -}
-sidenoteLines :: FlowEnv -> Style -> SrcSpan -> Int -> [Inline] -> [PartLine]
-sidenoteLines fe st sp n snBody =
-  let geom = feGeom fe
+sidenoteLines :: SetEnv -> Style -> SrcSpan -> Int -> [Inline] -> [PartLine]
+sidenoteLines se st sp n snBody =
+  let geom = biGeom (seBook se)
       (_, snSize', _) = sidenoteMetrics st geom
-      prefix = sidenotePrefix fe sp n
-      snEnv = (withFileExceptions fe (spanFile sp) (sidenoteEnv fe st)) {ceSite = sidenoteSite sp n, ceLabelInlines = length prefix}
+      prefix = sidenotePrefix se sp n
+      snEnv = (withFileExceptions se (spanFile sp) (sidenoteEnv se st)) {ceSite = sidenoteSite sp n, ceLabelInlines = length prefix}
       snParts = if (paraStyle st (Just "sidenote") >>= psLineBreaks) == Just KeepLines then splitAtLineBreaks (prefix <> snBody) else [prefix <> snBody]
       offsets = Map.fromList (zip [0 :: Int ..] (scanl (\count part -> count + citationCount part) 0 snParts))
-      atOccurrence j = noteCitationEnv fe (NoteCitationContext sp SidenoteChannel n (Map.findWithDefault 0 j offsets))
-      snParams = (adjustedParams st (Just "sidenote") (feParams fe)) {pEmergencyStretch = dimToSp snSize' (compEmergencyStretch (stComposition (piStyle (feInput fe))))}
+      atOccurrence j = noteCitationEnv se (NoteCitationContext sp SidenoteChannel n (Map.findWithDefault 0 j offsets))
+      snParams = (adjustedParams st (Just "sidenote") (seParams se)) {pEmergencyStretch = dimToSp snSize' (compEmergencyStretch (stComposition (biStyle (seBook se))))}
       snMeasure = maybe 0 (rectW . fst) (pgSidenotes geom)
       -- numbered per page, the number at the start is one box of the reserved width (docs/adr/0383)
-      labelled j = case ceSidenoteMarker (feBodyEnv fe) of
-        MarkerNumber | j == 0, isJust (feMarkReserve fe) -> markLabelBox snEnv ChannelSidenote n
+      labelled j = case ceSidenoteMarker (seBodyEnv se) of
+        MarkerNumber | j == 0, isJust (biMarkReserve (seBook se)) -> markLabelBox snEnv ChannelSidenote n
         _ -> id
    in -- the paragraph of the body, the number first, in the indents of sidenote (docs/adr/0367)
       partLines st geom "sidenote" snMeasure (\j width is -> map flattenLine (brLines (breakParagraph snParams width (labelled j (fst (composeInlines (atOccurrence j (if j == 0 then snEnv else snEnv {ceLabelInlines = 0})) is)))))) [prefix <> snBody]
 
 -- | The composition of sidenotes: the role and size of the paragraph style sidenote of the document (docs/adr ADR 0014).
-sidenoteEnv :: FlowEnv -> Style -> ComposeEnv
-sidenoteEnv fe st =
-  let (snRole, snSize', _) = sidenoteMetrics st (feGeom fe)
-   in (withDocStyle st (lookEnv fe (styleLook st (Just "sidenote") snRole snSize'))) {ceAkiSet = akiSetOf st (Just "sidenote"), ceKinsokuSet = kinsokuSetOf st (Just "sidenote"), ceSizeSource = paraSizeSource st (Just "sidenote")}
+sidenoteEnv :: SetEnv -> Style -> ComposeEnv
+sidenoteEnv se st =
+  let (snRole, snSize', _) = sidenoteMetrics st (biGeom (seBook se))
+   in (withDocStyle st (lookEnv se (styleLook st (Just "sidenote") snRole snSize'))) {ceAkiSet = akiSetOf st (Just "sidenote"), ceKinsokuSet = kinsokuSetOf st (Just "sidenote"), ceSizeSource = paraSizeSource st (Just "sidenote")}
 
 -- | The number of a sidenote before its body; it is at the sidenote (golem-cli ADR 0008).
-sidenotePrefix :: FlowEnv -> SrcSpan -> Int -> [Inline]
-sidenotePrefix fe sp n = case ceSidenoteMarker (feBodyEnv fe) of
+sidenotePrefix :: SetEnv -> SrcSpan -> Int -> [Inline]
+sidenotePrefix se sp n = case ceSidenoteMarker (seBodyEnv se) of
   -- numbered per page, the number is an inline of its own, the label (docs/adr/0383)
-  MarkerNumber | isJust (feMarkReserve fe) -> [Text sp number, Text sp " "]
+  MarkerNumber | isJust (biMarkReserve (seBook se)) -> [Text sp number, Text sp " "]
   MarkerNumber -> [Text sp (number <> " ")]
   MarkerSymbol -> [Text sp "※ "]
   MarkerNone -> []
@@ -552,15 +544,15 @@ sidenotePrefix fe sp n = case ceSidenoteMarker (feBodyEnv fe) of
 {- | The notes, sidenotes and index marks of composed inlines in the body
 size of a document's style, by the line that holds them.
 -}
-anchoredByLine :: FlowEnv -> Style -> [Item] -> [Golem.Layout.Japanese.Anchor] -> [Line] -> (Map Int [(NoteId, [Line])], Map Int [(SrcSpan, [PartLine])], Map Int [SrcSpan])
-anchoredByLine fe st items anchors ls =
+anchoredByLine :: SetEnv -> Style -> [Item] -> [Golem.Layout.Japanese.Anchor] -> [Line] -> (Map Int [(NoteId, [Line])], Map Int [(SrcSpan, [PartLine])], Map Int [SrcSpan])
+anchoredByLine se st items anchors ls =
   let lineOf = lineIndexOfItems items ls
-      env = withDocStyle st (feBodyEnv fe)
+      env = withDocStyle st (seBodyEnv se)
       attached =
         attachedTo
           NoteBodies
-            { nbFootnote = if feNotesAtEnd fe then Nothing else Just (\key -> footnoteLines fe (withFileExceptions fe (spanFile (noteIdSpan key)) env) (piStyle (feInput fe)) key),
-              nbSidenote = \sp n body -> sidenoteLines fe st sp n (concat body),
+            { nbFootnote = if seNotesAtEnd se then Nothing else Just (\key -> footnoteLines se (withFileExceptions se (spanFile (noteIdSpan key)) env) (biStyle (seBook se)) key),
+              nbSidenote = \sp n body -> sidenoteLines se st sp n (concat body),
               nbAnchors = snd . composeInlines env . concat
             }
           anchors

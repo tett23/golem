@@ -41,13 +41,14 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | Identifies a source file. Ids are assigned in a deterministic order
 (manifest order, then first reference), never per run.
 -}
 newtype FileId = FileId Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A half-open byte range in the UTF-8 encoding of a file, with the order of a
 node among the nodes at that range ('spanNth', root ADR 0810), 0 but where the
@@ -67,7 +68,7 @@ data AnchorStep = AnchorStep
     anchorIndex :: !Int
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The path from the root to the CST node that contains a written token.
 data SourceNode = SourceNode
@@ -75,7 +76,7 @@ data SourceNode = SourceNode
     sourceNodeSpan :: !SrcSpan
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data SrcSpan = MkSrcSpan
   { spanFile :: !FileId,
@@ -88,7 +89,7 @@ data SrcSpan = MkSrcSpan
     spanSourceNode :: !(Maybe SourceNode)
   }
   deriving stock (Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A span of the range alone.
 pattern SrcSpan :: FileId -> Int -> Int -> SrcSpan
@@ -127,7 +128,7 @@ placeless node is put at the construction position.
 -}
 data Made = Unmade | Borrowed !SrcSpan | Placeless !SrcSpan
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The construction position of a node a filter made, Nothing for a node with a range of its own.
 madeBy :: SrcSpan -> Maybe SrcSpan
@@ -148,7 +149,7 @@ node that holds them.
 -}
 data SegmentKind = OneToOneSegment | TokenSegment | NodeSegment
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A segment: its kind, the number of its characters and its range.
 data Segment = Segment
@@ -157,7 +158,7 @@ data Segment = Segment
     segSpan :: !SrcSpan
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 withoutOrigins :: SrcSpan -> SrcSpan
 withoutOrigins sp = sp {spanOrigins = Nothing}

@@ -110,12 +110,14 @@ import Golem.Typeset.Counts (drawCounts, serializeCounts)
 import Golem.Typeset.DrawingLabel (DrawingPart (..), LabelGlyph (..), PartText (..), SetLabel (..), drawingParts, labelMarks, labelOverflows, labelPaints, unoutlined)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdfCached)
+import Golem.Typeset.Flow.Built (PdfLayout (..))
 import Golem.Typeset.Flow.Figures (figureBlocks, figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, coveredByFigure, layoutLabels, masterLook, naturalLine, pageMasterNames, pageStarts, pagesOf, pagesWithFolio, runningHeadNotices, runningHeads)
+import Golem.Typeset.Flow.Input (FlowEnv (..), unitEnv)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
-import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
+import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, titleForms, unitSite)
 import Golem.Typeset.Flow.UnitId (UnitId, unitPath)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.FoldMarks (foldShape)
@@ -370,7 +372,7 @@ masterFlowText provider input = case checkedGeometry inp of
               + sum (map (length . pfCaption) (Map.elems (plFigures layout)))
               + sum (map (length . ccLines) (Map.elems (plTableCaptions layout)))
               + sum [length (ciCaption code) | (i, code) <- Map.toList (plCodes layout), i == ciFirst code]
-       in (concatMap (logicalLines (plFlowEnv layout)) units, toInteger boxes + blank)
+       in (concatMap (logicalLines (feSet (plFlowEnv layout))) units, toInteger boxes + blank)
     logicalLines flow unit = case uKind unit of
       UBlank n -> replicate (fromIntegral n) ""
       UFigure fig -> concatMap (concatMap paragraph . blockInlineLists) (figCaption fig)
@@ -1704,7 +1706,7 @@ the table of contents, its number, the separator and its short title, as
 plain text, ruby its base alone.
 -}
 outlineTitle :: PdfInput -> TocEntry -> Text
-outlineTitle inp e = withQuestionMarks . T.filter (/= '\xAD') $ T.concat (map inlineText (bookNumberedTitle (piBook inp) (Just (teLevel e)) (bookLanguage inp) (teSpan e) (teNumber e) (teTitle e)))
+outlineTitle inp e = withQuestionMarks . T.filter (/= '\xAD') $ T.concat (map inlineText (bookNumberedTitle (titleForms (piBook inp)) (Just (teLevel e)) (bookLanguage inp) (teSpan e) (teNumber e) (teTitle e)))
 
 {- | G08103 (docs/adr/0268): an OpenType feature that a run turns on and
 that none of the faces of its characters has, once for each font file and

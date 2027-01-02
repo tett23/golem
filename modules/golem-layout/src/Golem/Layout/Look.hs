@@ -35,6 +35,7 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle)
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.CharClass (CharClass)
 
 {- | Where the size of a box comes from and where its characters are in the
@@ -72,7 +73,7 @@ readingLook lk =
 -- | Synthetic bold and slant of one side, Japanese or Latin (docs/adr ADR 0005).
 data Synthetic = Synthetic {synBold :: !Bool, synSlant :: !Bool}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 noSynthetic :: Synthetic
 noSynthetic = Synthetic False False
@@ -83,7 +84,7 @@ full-width), none nothing. Optical kerning is rejected before layout.
 -}
 data Kerning = KernMetrics | KernJapaneseEqualWidth | KernNone
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The shape of kenten (golem-driver ADR 0019): the ten of CSS
 text-emphasis-style, filled and open.
@@ -100,7 +101,7 @@ data KentenShape
   | KentenTriangle
   | KentenOpenTriangle
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The character drawn for a shape.
 kentenChar :: KentenShape -> Char
@@ -247,7 +248,8 @@ data Look = Look
     one; set on the look of the box alone
     -} lkBox :: !(Maybe (Sp, Maybe Int))
   }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | Written out because golem-unicode has no 'NFData' (root ADR 0411 I5): a
 'CharClass' has no fields, so that evaluated to its constructor it is
@@ -273,11 +275,11 @@ data InlineGlyph
     -}
     ShortKagiRequest !SrcSpan
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data AxisSetting = AxisSetting !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)]
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | An underline or a strikethrough resolved at the character style that
 writes it, the basis of the line (docs/adr/0270): what the styles inside
@@ -298,14 +300,14 @@ data Decoration = Decoration
     decSideLeft :: !Bool
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | Where a link goes: an external URL as written (docs/adr ADR 0182), or
 a place inside the document (docs/adr/0267).
 -}
 data LinkTarget = LinkUri Text | LinkTo LinkDest
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Where a link inside the document goes (docs/adr/0267).
 data LinkDest
@@ -322,7 +324,7 @@ data LinkDest
   | -- | an entry of the @bibliography at a span, by its key
     DestBibEntry SrcSpan Text
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A footnote in the book (golem-driver ADR 0018): the span of the note,
 and its place among the notes of the same span in one paragraph (from
@@ -330,7 +332,7 @@ and its place among the notes of the same span in one paragraph (from
 -}
 data NoteId = NoteId !SrcSpan !Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | One role for both scripts at a size, upright, regular, default colour,
 metrics kerning, no tracking, no proportional metrics, no baseline shift,

@@ -49,6 +49,7 @@ import PositionedSpec (positionedTests)
 import RuleShapeSpec (ruleShapeTests)
 import RunAtSqueezedSpec (runAtSqueezedTests)
 import RunningHeadSpec (runningHeadTests)
+import SameKeySpec (sameKeyTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
 import Test.Tasty
@@ -115,6 +116,7 @@ tests =
       galleyTests,
       runAtSqueezedTests,
       testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadTests,
+      sameKeyTests,
       testGroup "the markup of the frames of master pages (root ADR 0809)" frameMarkupTests,
       mathTests
     ]

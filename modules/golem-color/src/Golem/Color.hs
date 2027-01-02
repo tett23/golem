@@ -1,3 +1,6 @@
+{-# LANGUAGE DeriveAnyClass #-}
+{-# LANGUAGE DerivingStrategies #-}
+
 -- | Pure arithmetic on color components. Inputs to the constructors are bounded.
 module Golem.Color
   ( Rgb,
@@ -54,6 +57,8 @@ where
 
 import Data.Bits (shiftR)
 import Data.Word (Word64, Word8)
+import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 data Rgb = Rgb !Rational !Rational !Rational deriving (Eq, Show)
 
@@ -62,7 +67,9 @@ data Cmyk = Cmyk !Rational !Rational !Rational !Rational deriving (Eq, Show)
 newtype Gray = Gray Rational deriving (Eq, Show)
 
 -- | Ordered by its components, so that a set can hold the colours of a figure (root ADR 0496).
-data Rgb8 = Rgb8 !Int !Int !Int deriving (Eq, Ord, Show)
+data Rgb8 = Rgb8 !Int !Int !Int
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 data Rgb16 = Rgb16 !Int !Int !Int deriving (Eq, Show)
 

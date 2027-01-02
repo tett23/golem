@@ -45,6 +45,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp)
 import Golem.Project.Style.Types (KeepParts, PageBreakingMode (..))
 import Golem.Syntax (SrcSpan)
+import Golem.Syntax.SameKey (SameKey)
 
 data NoteBody = NoteBody {nbId :: !NoteId, nbLines :: !Int}
   deriving stock (Eq, Ord, Show, Generic)
@@ -266,7 +267,7 @@ data ColumnSetAt position = ColumnSet
     csFirstLine :: !position
   }
   deriving stock (Eq, Ord, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Slotted
   = SLine !Int

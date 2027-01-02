@@ -419,7 +419,8 @@ provide fid colouredFaces body roles ruleFaces variants =
           lfPunctuationProportional = \role -> let (_, _, _, _, allowed) = roleOf role in allowed,
           -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
           lfHasFeature = fontHasFeature . fontAt,
-          lfFontOf = Just . fontAt
+          lfFontOf = Just . fontAt,
+          lfGeneration = 0
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}

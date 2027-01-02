@@ -143,6 +143,7 @@ import Data.Void (Void)
 import GHC.Generics (Generic)
 import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as AST
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Span
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric.Natural (Natural)
@@ -188,7 +189,7 @@ data Block = Block
     blockBody :: !BlockBody
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data BlockBody
   = -- | a paragraph and its paragraph style; Nothing is body (docs/adr ADR 0005)
@@ -232,7 +233,7 @@ data BlockBody
   | -- | a picture drawn with characters, set as a figure of its glyphs' outlines (root ADR 0602)
     TextArtBlock !TextArt
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A picture drawn with characters (root ADR 0602): its lines, one per
 line of the source; the font role of both scripts (Nothing: @code@, or the
@@ -246,7 +247,7 @@ data TextArt = TextArt
     taMinScale :: !Rational
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A display math block in the semantic IR (root ADR 0700).
 data MathBlockBody = MathBlockBody
@@ -255,7 +256,7 @@ data MathBlockBody = MathBlockBody
     mathBlockRows :: ![MathRow]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A row of a display math block (root ADR 0700, root ADR 0702).
 data MathRow = MathRow
@@ -267,7 +268,7 @@ data MathRow = MathRow
     mathRowLabel :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A structured math expression in the semantic IR (root ADR 0700).
 data MathExpr
@@ -277,7 +278,7 @@ data MathExpr
   | MathScript !MathExpr !(Maybe MathExpr) !(Maybe MathExpr)
   | MathMatrix !Text ![[MathExpr]]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The head of a theorem paragraph (root ADR 0700).
 data TheoremHead = TheoremHead
@@ -286,7 +287,7 @@ data TheoremHead = TheoremHead
     thQed :: !Bool
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The word and the number at the head of a theorem (root ADR 0783).
 data TheoremTitle = TheoremTitle
@@ -294,7 +295,7 @@ data TheoremTitle = TheoremTitle
     ttNumber :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
 the evaluation, only its number in its source file is left: the number of
@@ -309,7 +310,7 @@ data PathRef
   | PathDeclared !PathDecl
   | PathPainted !PathDecl !Text
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A path declared by a plugin or Emet (root ADR 0525): the path data
 (d), the unit of its coordinates, where its x is measured from (x-from),
@@ -323,7 +324,7 @@ data PathDecl = PathDecl
     pathDeclStyle :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The numbers of the paths of the blocks in the number form, at any
 depth, in order (root ADR 0525).
@@ -354,12 +355,12 @@ data StyleRef = StyleRef
     styleRefKeys :: !(Map Text StyleValue)
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A value of a key of 'StyleRef', as written: a word or a string (root ADR 0467).
 data StyleValue = StyleWord !Text | StyleString !Text
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A name written as a string literal is the style without keys.
 instance IsString StyleRef where
@@ -425,7 +426,7 @@ in the columns of the page without one (root ADR 0717).
 -}
 data PageControl = NoBreak | NoBreakLines !Natural | NeedLines !Int | AdjustLines !Int | ColumnSwitch !(Maybe Text)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 keepsPageBreak :: PageControl -> Bool
 keepsPageBreak NoBreak = True
@@ -455,14 +456,14 @@ stackRole = \case
 -- | The kind of a forced break (docs/adr ADR 0017).
 data BreakKind = BreakPage | BreakRecto | BreakVerso | BreakColumn
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data ListItem = ListItem
   { itemNumber :: !(Maybe Natural), -- explicit @number (docs/adr ADR 0102)
     itemBlocks :: ![Block]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The numbers of the items of a numbered list (golem-driver ADR 0013):
 an item with @number N is N, and the items after it count on from N.
@@ -478,11 +479,11 @@ data DefGroup = DefGroup
     dgDefs :: [[Block]]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Alignment = AlignDefault | AlignLeft | AlignCenter | AlignRight
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A table (docs/adr/0262): the alignments of its columns, their widths,
 its caption and whether it goes without a table number, the paragraph
@@ -511,7 +512,7 @@ data Table = Table
     -} tableRuleRow :: !Bool
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A table without widths, caption or paragraph style: what a table was before docs/adr/0262.
 plainTable :: [Alignment] -> [[Inline]] -> [[[Inline]]] -> Table
@@ -526,7 +527,7 @@ data ColumnWidth
   | -- | in percent of the width the columns share
     ColumnPercent !Rational
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data HeadingAttrs = HeadingAttrs
   { haTocTitle :: !(Maybe [Inline]),
@@ -535,7 +536,7 @@ data HeadingAttrs = HeadingAttrs
     haNoToc :: !Bool
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 noHeadingAttrs :: HeadingAttrs
 noHeadingAttrs = HeadingAttrs Nothing Nothing False False
@@ -546,7 +547,7 @@ entries (golem-doc ADR 0007).
 -}
 data ChannelBlock = TocOutput !Int | IndexOutput | BibliographyOutput | CustomOutput !Text !(Maybe Text)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | An item a plugin sends to a channel of its own (golem-doc ADR 0007):
 the channel, the key that makes items one entry, the reading of a channel
@@ -559,7 +560,7 @@ data ChannelItem = ChannelItemData
     ciBody :: ![Inline]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | How the entries of a channel of a plugin are ordered (golem-doc ADR 0007).
 data ChannelOrder = OrderDocument | OrderReading
@@ -594,12 +595,12 @@ data Code = Code
     codeNoNumber :: !Bool
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The mark of a line of a diff.
 data DiffMark = DiffAdded | DiffRemoved | DiffContext
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A line of code: its text without the diff mark and the callouts, its
 number (Nothing for a removed line), its diff mark (Nothing when the code
@@ -616,7 +617,7 @@ data CodeLine = CodeLine
     clSpan :: !(Maybe SrcSpan)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The text of the lines of code, joined by newlines.
 codeText :: Code -> Text
@@ -624,14 +625,14 @@ codeText = T.intercalate "\n" . map clText . codeLines
 
 data Wrap = WrapStart | WrapEnd
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data LocatedText = LocatedText
   { locSpan :: !SrcSpan,
     locText :: !Text
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data FigureSource
   = FigureFile !Text
@@ -640,7 +641,7 @@ data FigureSource
         ftOptions :: !(Maybe LocatedText)
       }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 figureFileSource :: FigureSource -> Maybe Text
 figureFileSource = \case
@@ -666,7 +667,7 @@ data Figure = Figure
     figPlacement :: !FigurePlacement
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The arguments of a figure that place it and its caption, as written
 (root ADR 0509): Nothing for an argument not written, which [figures] of
@@ -691,7 +692,7 @@ data FigurePlacement = FigurePlacement
     fpSpaceAfter :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
@@ -700,7 +701,7 @@ noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Noth
 -- | What a figure of a page of its own covers (root ADR 0509): the trimmed page, or the page with its bleed.
 data FigureExtent = ExtentTrim | ExtentBleed
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The values of extent, by their names.
 figureExtentNames :: [(Text, FigureExtent)]
@@ -709,12 +710,12 @@ figureExtentNames = [("trim", ExtentTrim), ("bleed", ExtentBleed)]
 -- | Where the caption of a figure goes (root ADR 0509): before, after or beside the image.
 data FigureCaptionPosition = FigCaptionAbove | FigCaptionBelow | FigCaptionSide
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | How the lines of the caption of a figure are aligned (root ADR 0509).
 data FigureCaptionAlign = FigCaptionStart | FigCaptionCenter | FigCaptionEnd
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The values of caption-position, by their names.
 figureCaptionPositionNames :: [(Text, FigureCaptionPosition)]
@@ -806,12 +807,12 @@ data InlineF r
   | -- | the mark of a table cell joined to the cell above it, the only inline of the cell (root ADR 0636)
     JoinUp !SrcSpan
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The side of a quotation mark placed by [q] (root ADR 0631).
 data QuoteSide = QuoteOpening | QuoteClosing
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | How a 'Unit' is set (root ADR 0602): the font role of both scripts
 (Nothing: the body role), the class it has from outside, its orientation
@@ -824,19 +825,19 @@ data UnitAttrs = UnitAttrs
     unitAlt :: !(Maybe Text)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A unit is one ideograph or one Latin word from outside (root ADR 0602).
 data UnitClass = UnitIdeograph | UnitWestern
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | In vertical text a unit is set horizontally and turned clockwise, or
 each character by the rules of vertical text (root ADR 0602).
 -}
 data UnitVertical = UnitSideways | UnitUpright
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The box of a regex style (root ADR 0661): its kind, its width in the
 em of the body of the paragraph (above 0), and the tracking between its
@@ -848,17 +849,17 @@ data InlineBox = InlineBox
     ibInnerTracking :: !(Maybe Int)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Set along the line, or across it in vertical text (tate-chu-yoko).
 data InlineBoxKind = BoxFit | BoxTcy
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The amount of an [aki]: in zw (the size of the type there), or absolute in sp.
 data AkiAmount = AkiZw !Rational | AkiAbs !Sp
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A width of a column in sp, for a module without golem-length (docs/adr/0262).
 columnAbsolute :: Integer -> ColumnWidth
@@ -889,15 +890,15 @@ The reading on the other side is the annotation's (root ADR 0511).
 -}
 data RubySide = RubyBefore | RubyAfter
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data RubyOverhangSide = RubyOverhangNone | RubyOverhangStart | RubyOverhangEnd | RubyOverhangBoth
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data RubySize = RubySizeAbsolute !Sp | RubySizeRelative !Rational
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data RubyOptions = RubyOptions
   { roSide :: !RubySide,
@@ -908,7 +909,7 @@ data RubyOptions = RubyOptions
     roOtherKenten :: ![Maybe Text]
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 defaultRubyOptions :: RubyOptions
 defaultRubyOptions = RubyOptions RubyBefore RubyOverhangBoth Nothing Nothing [] []
@@ -924,7 +925,7 @@ data RubyAnnotation = RubyAnnotation
     raOptions :: !RubyOptions
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | How adjacent rubies are set, [composition.ruby] adjacent (root ADR 0511).
 data RubyAdjacent = RubyAdjacentJukugo | RubyAdjacentSeparate
@@ -1014,11 +1015,11 @@ data TcyPart = TcyPart
 -- | The shared tate-chu-yoko payload, retaining literal spelling or an exact value.
 data TcyContent = TcyLiteral !Text | TcyNumber !Rational
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data NumberStyle = StyleKanji | StyleKanjiDigits | StyleTcy
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The vertical style of the numbers of a book ([numbers] vertical, golem-parser ADR 0011).
 data VerticalNumbers
@@ -1049,7 +1050,7 @@ verticalNumbersNamed = \case
 -- | What a reference sets; the last two are @[ref-number]@ with @form=full@ and @form=bare@ (root ADR 0851).
 data RefKind = RefNumber | RefTitle | RefPage | RefNumberFull | RefNumberBare
   deriving stock (Eq, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | An entry of the index. A term has the inlines of the text (root ADR
 0789), but no note, index mark, citation, reference, channel item or line
@@ -1063,7 +1064,7 @@ data IndexEntry r = IndexEntry
     ieKind :: !IndexKind
   }
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The kind of an index mark (docs/adr/0265): the page of the mark, the
 begin or the end of a range, or a cross reference to the terms of another
@@ -1075,7 +1076,7 @@ data IndexKind
   | IndexRangeEnd
   | IndexSee !SeeKind ![Text]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The kind of a cross reference (docs/adr/0265): by whether the entry
 has pages (see without pages, see also with them), see, or see also. The
@@ -1083,7 +1084,7 @@ notation makes 'SeeAuto' alone; plugins and Emet functions make the others.
 -}
 data SeeKind = SeeAuto | SeeOnly | SeeAlso
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | An item of a citation (docs/adr/0266): the key of the bibliography,
 where in the work it cites, and the text before and after it. The fields
@@ -1104,7 +1105,7 @@ data CiteItem r
         citSuffix :: ![InlineF r]
       }
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Whether the source explicitly requested the year-only citation form.
 citationYearOnly :: CiteItem r -> Bool
@@ -1121,7 +1122,7 @@ data Locator = Locator
     locValue :: !LocatorValue
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The 26 locator terms of CSL 1.0.2, one constructor each (docs/adr/0266).
 data LocatorLabel
@@ -1152,7 +1153,7 @@ data LocatorLabel
   | LocatorVerse
   | LocatorVolume
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The CSL term of a kind of locator, as the CDDL writes it.
 locatorLabelName :: LocatorLabel -> Text
@@ -1197,14 +1198,14 @@ data LocatorValue
   | LocRange !Integer !Integer
   | LocText !Text
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | An expression whose only free name is @doc@, evaluated at S1. S0
 values have already been substituted.
 -}
 newtype DeferredExpr = DeferredExpr (AST.Located AST.Expr)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Forget that an inline may contain ruby, if it does not.
 noRuby :: Inline -> Maybe InlineNoRuby

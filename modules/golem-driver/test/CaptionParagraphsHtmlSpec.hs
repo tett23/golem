@@ -20,6 +20,7 @@ import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (PdfInput (..))
 import Golem.Typeset.Flow.Heads (numberedParagraphs)
+import Golem.Typeset.Flow.Types (titleForms)
 import Golem.Typeset.Fonts (bookLanguage)
 import Support
 import System.FilePath ((</>))
@@ -51,7 +52,7 @@ pdfParagraphs style source = do
   r <- withMiniInput fakeProvider webManifest style source wideSvg $ \inp _ _ ->
     let book = piBook inp
      in pure
-          [ map (foldMap inlineText) (numberedParagraphs book (bookLanguage inp) sp (Nothing, Nothing) (Map.lookup sp (bookFigures book)) [is | Block _ _ _ (Paragraph _ is) <- figCaption fig])
+          [ map (foldMap inlineText) (numberedParagraphs (titleForms book) (bookLanguage inp) sp (Nothing, Nothing) (Map.lookup sp (bookFigures book)) [is | Block _ _ _ (Paragraph _ is) <- figCaption fig])
           | Document _ bs <- bookDocs book,
             Block sp _ _ (FigureBlock fig) <- bs
           ]

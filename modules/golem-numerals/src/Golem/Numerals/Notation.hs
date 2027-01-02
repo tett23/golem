@@ -32,6 +32,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Numerals (kanji, kanjiDigits)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | How a notation writes a number: the systems of CSS Counter Styles
 Level 3 that the table needs, and a function for the notations data
@@ -49,12 +50,11 @@ data Rule
   | -- | a symbol as many times as the number; 1 and up
     Repeat !Text
   | -- | a function that writes 0 and up
-    Function (Integer -> Text)
+    Function !Writer
   | -- | a function with an explicit inclusive lower bound
-    FunctionFrom !Integer (Integer -> Text)
+    FunctionFrom !Integer !Writer
   deriving stock (Generic)
-  -- the functions are evaluated no further than to functions: their results are of the numbers asked for (root ADR 0801)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A row of the table: its name and its rule.
 data Notation = Notation
@@ -62,7 +62,7 @@ data Notation = Notation
     notationRule :: Rule
   }
   deriving stock (Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Notations are one by their name: the names of the table differ.
 instance Eq Notation where
@@ -97,11 +97,11 @@ arabic = Notation "arabic" (Numeric "0123456789")
 
 -- | Positional kanji (十二); the rule of [number-text] style kanji.
 kanjiNotation :: Notation
-kanjiNotation = Notation "kanji" (Function kanji)
+kanjiNotation = Notation "kanji" (Function WriteKanji)
 
 -- | Digit-by-digit kanji (一二); the rule of [number-text] style kanji-digits.
 kanjiDigitsNotation :: Notation
-kanjiDigitsNotation = Notation "kanji-digits" (Function kanjiDigits)
+kanjiDigitsNotation = Notation "kanji-digits" (Function WriteKanjiDigits)
 
 -- | ① to ㊿ (golem-driver ADR 0023): U+2460 for 1 to 20, U+3251 for 21 to 35, U+32B1 for 36 to 50.
 circledNotation :: Notation
@@ -149,10 +149,23 @@ noteSymbolsNotation = Notation "note-symbols" (Fixed ["*", "\x2020", "\x2021", "
 This row is not in the common table: only bibliography formats opt in.
 -}
 ordinalEnNotation :: Notation
-ordinalEnNotation = Notation "ordinal-en" (FunctionFrom 1 ordinal)
+ordinalEnNotation = Notation "ordinal-en" (FunctionFrom 1 WriteOrdinal)
+
+-- | The functions of the notations data cannot write, by name, so that two notations can be compared (root ADR 0898).
+data Writer = WriteKanji | WriteKanjiDigits | WriteOrdinal
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData, SameKey)
+
+writeWith :: Writer -> Integer -> Text
+writeWith = \case
+  WriteKanji -> kanji
+  WriteKanjiDigits -> kanjiDigits
+  WriteOrdinal -> ordinal
+
+ordinal :: Integer -> Text
+ordinal n = T.pack (show n) <> suffix
   where
-    ordinal n = T.pack (show n) <> suffix n
-    suffix n
+    suffix
       | n `mod` 100 `elem` [11, 12, 13] = "th"
       | otherwise = case n `mod` 10 of
           1 -> "st"
@@ -183,8 +196,8 @@ writeNumber n k
       Additive _ ws -> additive ws k
       Fixed syms -> syms !! fromInteger (k - 1)
       Repeat s -> T.replicate (fromInteger k) s
-      Function f -> f k
-      FunctionFrom _ f -> f k
+      Function f -> writeWith f k
+      FunctionFrom _ f -> writeWith f k
   where
     (lo, hi) = notationRange n
     positional ds m =
