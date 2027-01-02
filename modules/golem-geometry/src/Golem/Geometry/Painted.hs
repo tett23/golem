@@ -30,8 +30,8 @@ module Golem.Geometry.Painted
 where
 
 import Data.List (sort, sortOn, tails)
-import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Ratio (denominator)
+import Data.Maybe (fromMaybe)
+import Data.Ratio (denominator, numerator, (%))
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Geometry.Polygon (Bezier, RPoint, chordDistance2, flatPieces, splitCurve)
 
@@ -265,14 +265,16 @@ unit p@(x, y) q@(u, v) = let l = distance p q in if l == 0 then (1, 0) else ((u 
 root :: Rational -> Rational
 root v
   | v <= 0 = 0
-  | otherwise = fromInteger (integerRoot (floor scaled)) / up
+  | otherwise = integerRoot scaled % up
   where
-    (scaled, up) = until ((>= 2 ^ (60 :: Int)) . fst) (\(s, u) -> (s * 4, u * 2)) (v, 1)
+    -- whole numbers, so that no fraction is reduced on the way
+    (high, up) = until ((>= 2 ^ (60 :: Int) * denominator v) . fst) (\(n, u) -> (n * 4, u * 2)) (numerator v, 1)
+    scaled = high `div` denominator v
 
 integerRoot :: Integer -> Integer
 integerRoot n
   | n < 2 = n
-  | otherwise = go n
+  | otherwise = go (until (\x -> x * x >= n) (* 2) 1)
   where
     go x = let y = (x + n `div` x) `div` 2 in if y >= x then x else go y
 
@@ -342,15 +344,28 @@ essential = go []
       | isBox s, Just b <- shapeBox s, others@(_ : _) <- kept <> rest, Just o <- commonBox others, o `within` b = go kept rest
       | otherwise = go (s : kept) rest
 
--- | Whether two regions share a positive area.
+{- | Whether two regions share a positive area. They do when a convex piece
+of each does, and the pieces whose boxes are apart share none, so a stroke
+is looked at one piece at a time and not as the outline of all of them.
+-}
 overlap :: Region -> Region -> Bool
-overlap (Region a) (Region b) = case regionReach (Region (a <> b)) >> commonBox (a <> b) of
+overlap (Region a) (Region b) = case regionReach (Region shapes) >> commonBox shapes of
   Nothing -> False
-  Just _ -> let shapes = essential (a <> b) in all isBox shapes || any (anywhere shapes) (slabs shapes)
+  Just box -> any anywhere (pieceByPiece box shapes)
   where
-    anywhere shapes slab@(low, high, edges) =
+    shapes = a <> b
+    anywhere = covered . essential
+    covered only = all isBox only || any (inSlab only) (slabs only)
+    inSlab only slab@(low, high, edges) =
       let middle = (low + high) / 2
-       in not (null (spans shapes middle (inOrder middle edges))) || any (\(l, u, es) -> not (null (spans shapes ((l + u) / 2) es))) (uncrossed slab)
+       in not (null (spans only middle (inOrder middle edges))) || any (\(l, u, es) -> not (null (spans only ((l + u) / 2) es))) (uncrossed slab)
+
+-- | The shapes with one convex piece of each at a time, those left out whose boxes have no area in common in the box.
+pieceByPiece :: Box -> [Shape] -> [[Shape]]
+pieceByPiece box = \case
+  [] -> [[]]
+  Pieces ps _ _ : rest -> [Pieces [(p, b)] (Just b) (Just b) : others | (p, b) <- ps, let here = common b box, hasArea here, others <- pieceByPiece here rest]
+  shape : rest -> (shape :) <$> pieceByPiece box rest
 
 {- | Boxes around convex pieces that make up the region: their union
 reaches as far as the region in each of the four directions, and each is
@@ -425,11 +440,14 @@ uncrossed (low, high, edges)
   where
     sorted = inOrder ((low + high) / 2) edges
     ordered y = let xs = map (`xAt` y) sorted in and (zipWith (<=) xs (drop 1 xs))
-    cuts = low : sort (mapMaybe crossing [(e, f) | e : rest <- tails edges, f <- rest]) <> [high]
-    crossing (e, f) =
-      let a = xAt e low - xAt f low
-          b = xAt e high - xAt f high
-       in if a * b < 0 then Just (low + (high - low) * a / (a - b)) else Nothing
+    -- an edge meets many others, so its ends are worked out once
+    ends = [(xAt e low, xAt e high) | e <- edges]
+    cuts = low : sort [crossing e f | e : rest <- tails ends, f <- rest, crossed e f] <> [high]
+    crossed (a, b) (a', b') = case compare a a' of
+      LT -> b > b'
+      GT -> b < b'
+      EQ -> False
+    crossing (a, b) (a', b') = low + (high - low) * (a - a') / (a - a' - (b - b'))
 
 -- | The edges on the left and on the right of what every shape covers at a height, from the edges in order there.
 spans :: [Shape] -> Rational -> [Edge] -> [(Edge, Edge)]
