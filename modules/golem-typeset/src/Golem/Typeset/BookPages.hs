@@ -25,7 +25,7 @@ import Golem.Doc.IR
 import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
 import Golem.Layout.Paginate (NoteId (..), PageOutAt (..), Slotted (..), labelPages, markPages)
 import Golem.Syntax (FileId, SrcSpan (..))
-import Golem.Typeset.Flow.Build (paraStartAndKeep)
+import Golem.Typeset.Flow.Build (paraStartAndKeep, unitHasContent)
 import Golem.Typeset.Flow.Frames (placedPage)
 import Golem.Typeset.Flow.Heads (bookSections, headingPages, layoutLabels, masterBlockSites, pageInBook, pagesOf)
 import Golem.Typeset.Flow.Types (PdfLayout (..), PlacedFigure (..), PlacedFrame (..), Unit (..), UnitKind (..))
@@ -96,22 +96,10 @@ openingDocuments = go Nothing True
     -- the document of the last unit with content, and whether the page is closed since it
     go _ _ [] = Set.empty
     go before closed (u : us)
-      | not (hasContent u) = go before (closed || closes u) us
+      | not (unitHasContent u) = go before (closed || closes u) us
       | otherwise = (if before /= Just at && (closed || closes u) then Set.insert at else id) (go (Just at) False us)
       where
         at = uDocumentIndex u
-    hasContent u = case uKind u of
-      UBreak _ -> False
-      USection {} -> False
-      UMaster _ -> False
-      UGap _ -> False
-      UBlank _ -> False
-      UKeepNext _ -> False
-      UPageControl _ -> False
-      UHeldNeedLines {} -> False
-      UColumns _ -> False
-      USetColumns {} -> False
-      _ -> True
     closes u = case uKind u of
       UBreak k -> k /= BreakColumn
       USection {} -> True
