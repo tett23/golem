@@ -2493,6 +2493,7 @@ htmlConfig dev embed e book missing bib resolver =
         Zw r -> WidthZw r,
       -- [figures] align for the figures that do not write their own (root ADR 0641)
       hcFigureAlign = fromMaybe FigCaptionStart (lookup (stFigureAlign style) figureCaptionAlignNames),
+      hcFigureSpaces = figureSpaces style,
       hcFigureNumberStyle = stFigureNumberStyle style,
       hcFigureTitleStyle = stFigureTitleStyle style,
       hcIndexSectionHeadings = indexSectionHeadings style,

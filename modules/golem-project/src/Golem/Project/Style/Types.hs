@@ -12,6 +12,7 @@ module Golem.Project.Style.Types
     ParagraphSpacing (..),
     resolvedParagraphPitch,
     resolvedParagraphSpacing,
+    figureSpacing,
     GridPosition (..),
     PageLayout (..),
     pageBindingRight,
@@ -440,6 +441,16 @@ resolvedParagraphSpacing s d spacing = do
   pure $ case spacing of
     SpacingLines n -> L.linesSp n pitch
     SpacingDim x -> dimToSp size x
+
+{- | The space before or after a figure: that of its argument, as written,
+before that of [figures], a number of lines or a length (root ADR 0641).
+-}
+figureSpacing :: Maybe Text -> Maybe Int -> Maybe Dim -> Maybe ParagraphSpacing
+figureSpacing written count dimension = (written >>= parsed) <|> (SpacingDim <$> dimension) <|> (SpacingLines <$> count)
+  where
+    parsed t = case reads (T.unpack t) :: [(Int, String)] of
+      [(k, "")] | k >= 0 -> Just (SpacingLines k)
+      _ -> SpacingDim <$> parseDim t
 
 -- | The physical reference edge of the type area (root ADR 0400).
 data GridPosition = GutterPosition !Dim | LeftPosition !Dim | RightPosition !Dim

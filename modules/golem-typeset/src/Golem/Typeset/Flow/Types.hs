@@ -126,7 +126,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, figureSpacing, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure)
@@ -1074,14 +1074,8 @@ paragraphSpace style name countOf dimOf = fromMaybe 0 $ do
 
 figureSpace :: Style -> Maybe Text -> (Style -> Maybe Int) -> (Style -> Maybe Dim) -> Sp
 figureSpace style written countOf dimOf = fromMaybe 0 $ do
-  let parsed = written >>= parseSpacingText
-      amount = parsed <|> (SpacingDim <$> dimOf style) <|> (SpacingLines <$> countOf style)
-  amt <- amount
-  resolvedParagraphSpacing style (fromMaybe noParaDef (paraStyle style (Just "body"))) amt
-  where
-    parseSpacingText t = case reads (T.unpack t) :: [(Int, String)] of
-      [(k, "")] | k >= 0 -> Just (SpacingLines k)
-      _ -> SpacingDim <$> parseDim t
+  amount <- figureSpacing written (countOf style) (dimOf style)
+  resolvedParagraphSpacing style (fromMaybe noParaDef (paraStyle style (Just "body"))) amount
 
 {- | The indent of a paragraph that starts with an opening bracket
 (docs/adr/0374, root ADR 0788). With f the first-line indent, h half the

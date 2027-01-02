@@ -47,10 +47,17 @@ figcaptionTag = htmlTag "<figcaption"
 
 -- | The start tag that begins with the text, in the HTML of the figure with its [figures] and its arguments.
 htmlTag :: T.Text -> T.Text -> T.Text -> IO T.Text
-htmlTag begin figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
+htmlTag = htmlTagWith horizontal24
+
+-- | The style with lines placed freely (root ADR 0397).
+freeGrid :: BS.ByteString
+freeGrid = replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" horizontal24
+
+htmlTagWith :: BS.ByteString -> T.Text -> T.Text -> T.Text -> IO T.Text
+htmlTagWith style begin figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
   img <- tinyImage
   BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\n")
-  BS.writeFile (tmp </> "style.toml") (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24)
+  BS.writeFile (tmp </> "style.toml") (replaceIn "[figures]" ("[figures]\n" <> figures) style)
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 (figureWith args))
   writeFiles tmp img
   r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
@@ -107,6 +114,15 @@ defaultAlignTests =
       htmlTag "<figure" "align = \"end\"\n" "" >>= (@?= "<figure style=\"text-align:end\">")
       htmlTag "<figure" "align = \"center\"\n" " align=start" >>= (@?= "<figure>")
       htmlTag "<figure" "" "" >>= (@?= "<figure>"),
+    testCase "root ADR 0641: the spaces of [figures] and of the figure are on the figure in HTML" $ do
+      let spaces = "space-before = 2\nspace-after = 1\n"
+      htmlTag "<figure" spaces "" >>= (@?= "<figure style=\"margin-block-start: 2em; margin-block-end: 1em\">")
+      htmlTag "<figure" spaces " space-before=3 space-after=0" >>= (@?= "<figure style=\"margin-block-start: 3em; margin-block-end: 0\">")
+      -- a length on the grid takes the lines it reaches into, as in the PDF
+      htmlTag "<figure" "" " space-before=16pt" >>= (@?= "<figure style=\"margin-block-start: 2em\">")
+      htmlTag "<figure" "space-before = 0\n" "" >>= (@?= "<figure>")
+      -- lengths in free placement
+      htmlTagWith freeGrid "<figure" "space-before = \"12pt\"\n" " space-after=1" >>= (@?= "<figure style=\"margin-block-start: 12pt; margin-block-end: 15pt\">"),
     testCase "root ADR 0645 I1: HTML writes text-align: center on the figcaption of a figure without caption-align" $ do
       figcaptionTag "" "" >>= (@?= "<figcaption style=\"text-align: center\">")
       figcaptionTag "" " caption-position=above" >>= (@?= "<figcaption style=\"text-align: center\">"),

@@ -14,6 +14,7 @@ module Golem.Html
     HtmlParaStyle (..),
     HtmlHeadingStyle (..),
     HtmlPhysicalParagraph (..),
+    HtmlSpace (..),
     HtmlIndent (..),
     HtmlOpening (..),
     HtmlBox (..),
@@ -172,6 +173,8 @@ data HtmlConfig = HtmlConfig
     hcFigureCaptionGap :: !FigureWidth,
     -- | [figures] align: the alignment of the image of a figure that does not write its own (root ADR 0641)
     hcFigureAlign :: !FigureCaptionAlign,
+    -- | the spaces before and after a figure, Nothing for one neither the figure nor [figures] asks for (root ADR 0641)
+    hcFigureSpaces :: !(FigurePlacement -> (Maybe HtmlSpace, Maybe HtmlSpace)),
     -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
     hcFigureNumberStyle :: !(Maybe Text),
     hcFigureTitleStyle :: !(Maybe Text),
@@ -413,6 +416,19 @@ data HtmlPhysicalParagraph = HtmlPhysicalParagraph
     hppBetween :: !L.Sp
   }
   deriving stock (Eq)
+
+{- | A space between blocks: grid lines, or a length in free placement. A
+book has one of the two (root ADR 0397).
+-}
+data HtmlSpace = SpaceLines !Int | SpaceLength !L.Sp
+  deriving stock (Eq, Ord, Show)
+
+htmlSpaceText :: HtmlSpace -> Text
+htmlSpaceText = \case
+  SpaceLines 0 -> "0"
+  SpaceLines n -> tshow n <> "em"
+  SpaceLength 0 -> "0"
+  SpaceLength n -> L.ptText n <> "pt"
 
 spaceBefore :: HtmlParaStyle -> L.Sp
 spaceBefore ps = maybe (fromIntegral (hpsSpaceBefore ps)) hppBefore (hpsPhysical ps)
@@ -709,6 +725,18 @@ addAttrs extra = \case
   x : rest -> x : addAttrs extra rest
   [] -> []
 
+-- | The declarations added at the end of the style of the first start tag of nodes.
+addStyle :: [Text] -> [Node] -> [Node]
+addStyle [] = id
+addStyle decls = \case
+  nodes@(Element _ as _ : _)
+    | any ((== "style") . fst) as -> mapFirstAttr "style" (<> "; " <> added) nodes
+    | otherwise -> addAttrs [("style", added)] nodes
+  x : rest -> x : addStyle decls rest
+  [] -> []
+  where
+    added = T.intercalate "; " decls
+
 -- | The value of an attribute of the first start tag of nodes changed.
 mapFirstAttr :: Text -> (Text -> Text) -> [Node] -> [Node]
 mapFirstAttr name f = \case
@@ -792,7 +820,7 @@ between two blocks, and nothing before the first block, after a break or
 after the last block (docs/adr ADR 0046).
 -}
 topBlocks :: Ctx -> [Block] -> [Node]
-topBlocks c = go Nothing Nothing 0 False
+topBlocks c = go Nothing Nothing 0 False Nothing
   where
     -- These boundaries are semantic, so inline margins take precedence over
     -- global and file-local paragraph rules, including their physical spacing.
@@ -813,25 +841,40 @@ topBlocks c = go Nothing Nothing 0 False
     styledBoundary before after html = case ["margin-block-start:0" | before] <> ["margin-block-end:0" | after] of
       [] -> html
       declarations -> addAttrs [("style", T.intercalate ";" declarations)] html
-    render before after b@(Block _ _ _ (Paragraph _ _)) = styledBoundary before after (block c b)
-    render _ _ b = block c b
-    -- the break pending, and the blank lines pending after a block (Nothing before one)
-    go _ _ _ _ [] = []
-    go _ _ _ _ (Block _ _ _ (ForcedBreak k) : rest) = go (breakName k) Nothing 0 False rest
-    go _ blanks after previous (Block _ _ _ (PageControl control) : rest) | keepsPageBreak control = go (Just "avoid") blanks after previous rest
-    go pending blanks after previous (Block _ _ _ (PageControl _) : rest) = go pending blanks after previous rest
+    render before after prior b = case b of
+      Block _ _ _ (Paragraph _ _) -> styledBoundary before after (block c b)
+      Block _ _ _ (FigureBlock f) -> addStyle (figureMargins before after prior (hcFigureSpaces (cCfg c) (figPlacement f))) (block c b)
+      _ -> block c b
+    {- the margins of a figure with a space before or after (root ADR 0641):
+    none beside blank lines and separators, as of a paragraph. The space
+    after the paragraph before is a margin of this element that the style
+    of the element would hide, so the greater of the two is written; the
+    margin of the block after collapses with the one at the end. -}
+    figureMargins before after prior (start, end) =
+      ["margin-block-start: " <> (if before then "0" else htmlSpaceText (maybe x (max x) prior)) | Just x <- [start]]
+        <> ["margin-block-end: " <> (if after then "0" else htmlSpaceText x) | Just x <- [end]]
+    -- the space the rules of a paragraph style write on the block after the paragraph
+    spaceAfterOf b = case styleOf b of
+      Just (_, ps) | n <- spaceAfter ps, n > 0 -> Just (if isJust (hpsPhysical ps) then SpaceLength n else SpaceLines (fromIntegral (L.unSp n)))
+      _ -> Nothing
+    -- the break pending, the blank lines pending after a block (Nothing
+    -- before one), and the space after the paragraph before
+    go _ _ _ _ _ [] = []
+    go _ _ _ _ _ (Block _ _ _ (ForcedBreak k) : rest) = go (breakName k) Nothing 0 False Nothing rest
+    go _ blanks after previous prior (Block _ _ _ (PageControl control) : rest) | keepsPageBreak control = go (Just "avoid") blanks after previous prior rest
+    go pending blanks after previous prior (Block _ _ _ (PageControl _) : rest) = go pending blanks after previous prior rest
     -- a path of the manuscript writes nothing (root ADR 0525)
-    go pending blanks after previous (Block _ _ _ (PathBlock _) : rest) = go pending blanks after previous rest
-    go pending blanks after previous (Block _ _ _ (BlankLines n) : rest) = go pending ((+ toInteger n) <$> blanks) after previous rest
+    go pending blanks after previous prior (Block _ _ _ (PathBlock _) : rest) = go pending blanks after previous prior rest
+    go pending blanks after previous prior (Block _ _ _ (BlankLines n) : rest) = go pending ((+ toInteger n) <$> blanks) after previous prior rest
     -- the paragraphs of one box in its div (docs/adr/0271)
-    go pending blanks after previous (b : rest)
+    go pending blanks after previous prior (b : rest)
       | Just (name, key) <- boxOf b =
           let (more, rest') = span (\x -> fmap snd (boxOf x) == Just key && not (startsPage x)) rest
               lastIndex = length more
               followingSeparator = nextSeparator rest' || blankFollows rest'
               blanksBefore = max 0 (fromMaybe 0 blanks - after)
               start = previous || blanksBefore > 0
-           in blankLines blanksBefore <> withBreak pending (styledBoundary start followingSeparator [el "div" [("class", "box box-" <> name <> anonymousClass b)] (nl : concat [render (start && i == 0) (followingSeparator && i == lastIndex) x | (i, x) <- zip [0 ..] (b : more)]), nl]) <> go Nothing (Just 0) 0 False rest'
+           in blankLines blanksBefore <> withBreak pending (styledBoundary start followingSeparator [el "div" [("class", "box box-" <> name <> anonymousClass b)] (nl : concat [render (start && i == 0) (followingSeparator && i == lastIndex) Nothing x | (i, x) <- zip [0 ..] (b : more)]), nl]) <> go Nothing (Just 0) 0 False Nothing rest'
       | Just (before, after') <- separatorSpace b =
           let explicit = fromMaybe 0 blanks
               extra = if not previous && explicit > max after before then explicit - after else 0
@@ -847,10 +890,10 @@ topBlocks c = go Nothing Nothing 0 False
                       . T.replace ("margin-block-start:" <> tshow before <> "lh") ("margin-block-start:" <> tshow marginBefore <> "lh")
                   )
                   (block c b)
-           in blankLines extra <> withBreak pending html <> go Nothing (Just 0) after' True rest
+           in blankLines extra <> withBreak pending html <> go Nothing (Just 0) after' True Nothing rest
       | otherwise =
           let blanksBefore = max 0 (fromMaybe 0 blanks - after)
-           in blankLines blanksBefore <> withBreak pending (render (previous || blanksBefore > 0) (nextSeparator rest || blankFollows rest) b) <> go Nothing (Just 0) 0 False rest
+           in blankLines blanksBefore <> withBreak pending (render (previous || blanksBefore > 0) (nextSeparator rest || blankFollows rest) prior b) <> go Nothing (Just 0) 0 False (spaceAfterOf b) rest
     separatorSpace (Block sp _ _ (Separator name)) = case Map.lookup (sp, name) (bookSeparators (cBook c)) of
       Just (SeparatorTextAppearance before after _ _ _) -> Just (toInteger before, toInteger after)
       Just (SeparatorRuleAppearance before after _ _ _ _ _) -> Just (toInteger before, toInteger after)

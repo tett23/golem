@@ -8,6 +8,7 @@ module Golem.Driver.Html
     htmlHeadingStyles,
     htmlBox,
     htmlAnonymousStyle,
+    figureSpaces,
     anonymousValues,
     htmlRule,
     htmlTableRules,
@@ -24,7 +25,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR (StyleRef (..), StyleValue (..))
+import Golem.Doc.IR (FigurePlacement (..), StyleRef (..), StyleValue (..))
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
@@ -36,7 +37,7 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Checks (fitCharacters)
 import Golem.Project.Style.Local (LocalValue (..), anonymousParaDef)
 import Golem.Project.Style.Resolve (TableRules (..), charStyleBackground)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), DecorationSpec (..), Dim (..), Grid (..), GridAlignment (..), Kerning (..), LineBreaks (..), LineStyleDef (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleName, builtinParaStyles, charStyle, dimToSp, hasBox, headingParaName, headingParaStyle, isCodeCharStyle, pageBindingRight, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), DecorationSpec (..), Dim (..), Grid (..), GridAlignment (..), Kerning (..), LineBreaks (..), LineStyleDef (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleName, builtinParaStyles, charStyle, dimToSp, figureSpacing, hasBox, headingParaName, headingParaStyle, isCodeCharStyle, pageBindingRight, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
 
 -- | The character styles of a style, resolved for CSS (docs/adr ADR 0005).
 htmlCharStyles :: Style -> Map Text HtmlCharStyle
@@ -135,6 +136,33 @@ htmlParaStyles style =
           pure (HtmlPhysicalParagraph pitch before after between)
       | otherwise = Nothing
     spacing d count dimension = resolvedParagraphSpacing style d (maybe (SpacingLines (fromMaybe 0 count)) SpacingDim dimension)
+
+{- | The spaces before and after a figure (root ADR 0641): its arguments
+before [figures], lines on the grid, where a length takes the lines it
+reaches into as in the PDF, and lengths in free placement. Nothing for a
+space of 0 the figure does not write.
+-}
+figureSpaces :: Style -> FigurePlacement -> (Maybe HtmlSpace, Maybe HtmlSpace)
+figureSpaces style placement =
+  ( side (fpSpaceBefore placement) (stFigureSpaceBefore style) (stFigureSpaceBeforeDim style),
+    side (fpSpaceAfter placement) (stFigureSpaceAfter style) (stFigureSpaceAfterDim style)
+  )
+  where
+    side written count dimension = do
+      amount <- figureSpacing written count dimension
+      space <- resolved amount
+      if isNothing written && space `elem` [SpaceLines 0, SpaceLength 0] then Nothing else Just space
+    resolved amount
+      | maybe False ((== AlignFree) . gridAlignment) (stPage style >>= pageGrid) = SpaceLength <$> inSp amount
+      | otherwise = case amount of
+          SpacingLines n -> Just (SpaceLines n)
+          SpacingDim _ -> do
+            pitch <- inSp (SpacingLines 1)
+            n <- inSp amount
+            pure (SpaceLines (fromInteger ((unSp n + unSp pitch - 1) `div` unSp pitch)))
+    inSp amount = do
+      d <- paraStyle style (Just "body")
+      resolvedParagraphSpacing style d amount
 
 {- | The box of a paragraph style that has one (docs/adr/0271): the key of
 its settings resolved, in sp where the size of the grid is known, and the

@@ -8534,6 +8534,8 @@ HTML と EPUB は、次のように書く。
 - `align` の `center` と `end` は、`<figure>` の `text-align` に書く。`@figure` の引数が無ければ `[figures]` の値を使い、`side` の図版と `wrap` を指定した図版には PDF と同じく当てない（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。このとき `caption-align` が `start` なら、`<figcaption>` に `text-align: start` を書き、画像の揃えを引き継がせない。
 - `caption-gap` は、`<figcaption>` の画像の側の余白に書く。`below` は `margin-block-start`、`above` は `margin-block-end`、`side` は `margin-inline-start` である。長さは、`width` と同じく `pt` か `em` にする。
 - `align` が `start` の図版では、`start` の揃えと 0 の空きは何も書かない。
+- `space-before` と `space-after` は、`<figure>` の `margin-block-start` と `margin-block-end` に書く（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。`@figure` の引数が無ければ `[figures]` の値を使う。長さは段落の前後のアキと同じく、格子への配置では行の数を `em` にし、自由な配置では pt にする。格子への配置で引数に寸法を書いた図版は、その寸法に届く行の数に切り上げる。
+- 図版の前の段落が `space-after` を持つときは、図版の `space-before` と大きいほうを `margin-block-start` に書く。行アキや可視の区切りと隣り合う側は 0 にする。どちらの引数も `[figures]` の欄も書かないか、`[figures]` の値が 0 の図版には、空きを何も書かず、ブラウザーと読書環境の既定の余白が残る。リストなどの中の図版にも、PDF と同じく書かない。
 
 ### 図番号と題の文字スタイル
 

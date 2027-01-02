@@ -73,6 +73,7 @@ cfg0 =
       hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureAlign = FigCaptionStart,
+      hcFigureSpaces = const (Nothing, Nothing),
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
       hcIndexSectionHeadings = True,
@@ -1111,6 +1112,23 @@ tests =
           out centred Nothing beside @?= out cfg0 Nothing beside
           out centred (Just WrapStart) noPlacement @?= out cfg0 (Just WrapStart) noPlacement
           out cfg0 (Just WrapStart) noPlacement {fpAlign = Just FigCaptionEnd} @?= out cfg0 (Just WrapStart) noPlacement,
+        testCase "root ADR 0641: the spaces before and after a figure, beside paragraphs and blank lines" $ do
+          let fig = FigureBlock (Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [] Nothing False True Nothing noPlacement)
+              spaces b a = cfg0 {hcFigureSpaces = const (b, a)}
+              -- the start tag of the figure between these blocks
+              tag cfg earlier later = (<> ">") (T.takeWhile (/= '>') (snd (T.breakOn "<figure" (bodyA cfg (bookOf ([Block (at 0) Nothing Nothing b | b <- earlier] <> [Block (at 1) Nothing Nothing fig] <> [Block (at 2) Nothing Nothing b | b <- later]))))))
+              para' = Paragraph Nothing [txt "本文"]
+              spacious cfg n = cfg {hcParaStyles = Map.singleton "body" plainPara {hpsSpaceAfter = n}}
+          tag cfg0 [para'] [para'] @?= "<figure>"
+          tag (spaces (Just (SpaceLines 2)) Nothing) [para'] [para'] @?= "<figure style=\"margin-block-start: 2em\">"
+          tag (spaces (Just (SpaceLength (12 * 65536))) (Just (SpaceLines 0))) [para'] [para'] @?= "<figure style=\"margin-block-start: 12pt; margin-block-end: 0\">"
+          -- after the alignment of the image
+          tag (spaces Nothing (Just (SpaceLines 1))) {hcFigureAlign = FigCaptionCenter} [] [] @?= "<figure style=\"text-align:center; margin-block-end: 1em\">"
+          -- the greater of the space after the paragraph before and the space before the figure
+          tag (spacious (spaces (Just (SpaceLines 1)) Nothing) 3) [para'] [] @?= "<figure style=\"margin-block-start: 3em\">"
+          tag (spacious (spaces (Just (SpaceLines 4)) Nothing) 3) [para'] [] @?= "<figure style=\"margin-block-start: 4em\">"
+          -- only the blank lines beside them
+          tag (spaces (Just (SpaceLines 1)) (Just (SpaceLines 1))) [para', BlankLines 2] [BlankLines 2, para'] @?= "<figure style=\"margin-block-start: 0; margin-block-end: 0\">",
         testCase "root ADR 0509: number-style on span.number, title-style on a span of the title" $ do
           let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}

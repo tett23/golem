@@ -67,6 +67,7 @@ cfg0 =
       hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureAlign = FigCaptionStart,
+      hcFigureSpaces = const (Nothing, Nothing),
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
       hcIndexSectionHeadings = True,
