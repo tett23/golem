@@ -217,6 +217,8 @@ lines = 3
 # 図、表、リストの番号は「章.番号」でそろえる（手で振る Emet の図の番号と同じ形）。
 [figures]
 number = "図{chapter}.{n}"
+# 説明の長いキャプションなので、行の始まりにそろえる
+caption-align = "start"
 
 [tables]
 number = "表{chapter}.{n}"

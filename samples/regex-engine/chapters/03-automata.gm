@@ -31,15 +31,18 @@
 これを文字列に延ばして、δ[style sup: *]([italic: q], ε) = [italic: q]、δ[style sup: *]([italic: q], [italic: wa]) = δ(δ[style sup: *]([italic: q], [italic: w]), [italic: a]) と定める。
 M が文字列 [italic: w] を[index reading=じゅり: 受理]受理するとは、δ[style sup: *](q[style sub: 0], [italic: w]) ∈ F となることであり、M が受理する文字列の全体を L(M) と書く。
 
-具体例として、第[ref-number ch-languages]章で何度も使った [code: (a\|b)*abb] を受理する DFA を図 3.1 に、その遷移を表 [ref-number tbl-automata-dfa] に示す。
+具体例として、第[ref-number ch-languages]章で何度も使った [code: (a\|b)*abb] を受理する DFA を図 [ref-number fig-automata-dfa] に、その遷移を表 [ref-number tbl-automata-dfa] に示す。
 
+@label fig-automata-dfa
+@figure
+:::
 @dg.states 4 [= [3]] [= [[0,1],[0,0],[1,1],[1,2],[2,1],[2,3],[3,1],[3,0]]] [= ["a","b","a","b","a","b","a","b"]]
 
-@style caption
-図 3.1　(a|b)*abb を受理する DFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。右向きの直線の矢印は左から順に a、b、b。q[style sub: 0] の上のループは b、q[style sub: 1] の上のループは a。下の弧は、q[style sub: 2] と q[style sub: 3] から q[style sub: 1] へ向かうものが a、q[style sub: 3] から q[style sub: 0] へ向かうものが b。
+(a|b)*abb を受理する DFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。右向きの直線の矢印は左から順に a、b、b。q[style sub: 0] の上のループは b、q[style sub: 1] の上のループは a。下の弧は、q[style sub: 2] と q[style sub: 3] から q[style sub: 1] へ向かうものが a、q[style sub: 3] から q[style sub: 0] へ向かうものが b。
+:::
 
 @label tbl-automata-dfa
-@caption 図 3.1 の DFA の遷移表。→ は開始状態、* は受理状態
+@caption 図 [ref-number fig-automata-dfa] の DFA の遷移表。→ は開始状態、* は受理状態
 | 状態 | a | b |
 |---|---|---|
 | → q[style sub: 0] | q[style sub: 1] | q[style sub: 0] |
@@ -59,7 +62,7 @@ q[style sub: 3] で a を読むと q[style sub: 0] ではなく q[style sub: 1] 
 
 ## 非決定性有限オートマトン
 
-図 3.1 の DFA は、状態の意味を考えて手で作った。
+図 [ref-number fig-automata-dfa] の DFA は、状態の意味を考えて手で作った。
 q[style sub: 3] から a で q[style sub: 1] に戻すような細工は、正規表現が複雑になると手に負えなくなる。
 正規表現から機械を自動で作りたいなら、「次の状態が一つに決まる」という条件はきつすぎる。
 
@@ -69,14 +72,17 @@ q[style sub: 3] から a で q[style sub: 1] に戻すような細工は、正�
 @style definition
 定義 3.2　[strong: 非決定性有限オートマトン]（NFA）は五つ組 N = (Q, Σ, δ, q[style sub: 0], F) で、DFA との違いは遷移関数が δ: Q × Σ → 2[style sup: Q] であることだけである（2[style sup: Q] は Q の部分集合の全体）。状態の集合 S に対して δ[style sup: *](S, ε) = S、δ[style sup: *](S, [italic: wa]) = { [italic: p] ∣ [italic: p] ∈ δ([italic: q], [italic: a]), [italic: q] ∈ δ[style sup: *](S, [italic: w]) } と定め、δ[style sup: *]({q[style sub: 0]}, [italic: w]) が F と交わるとき N は [italic: w] を受理する。
 
-[index reading=ひけっていせいゆうげんおーとまとん: 非決定性有限オートマトン][index reading=えぬえふえー: NFA]図 3.2 は、[code: (a\|b)*abb] を受理する NFA である。
+[index reading=ひけっていせいゆうげんおーとまとん: 非決定性有限オートマトン][index reading=えぬえふえー: NFA]図 [ref-number fig-automata-nfa] は、[code: (a\|b)*abb] を受理する NFA である。
 q[style sub: 0] で a を読んだとき、q[style sub: 0] にとどまる道と q[style sub: 1] に進む道の二つがある。
 この a が末尾の abb の a なのかどうかを、機械は読んだ時点では知りようがない。
 
+@label fig-automata-nfa
+@figure
+:::
 @dg.states 4 [= [3]] [= [[0,0],[0,1],[1,2],[2,3]]] [= ["a, b","a","b","b"]]
 
-@style caption
-図 3.2　(a|b)*abb を受理する NFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。q[style sub: 0] の上のループは a と b の両方、右向きの矢印は左から順に a、b、b。q[style sub: 1] で a を読むときのように、行き先のない遷移もある。
+(a|b)*abb を受理する NFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。q[style sub: 0] の上のループは a と b の両方、右向きの矢印は左から順に a、b、b。q[style sub: 1] で a を読むときのように、行き先のない遷移もある。
+:::
 
 NFA には二通りの読み方がある。
 一つは「機械が正しい道を推測する」という読み方で、受理する道が一本でもあれば受理する。
@@ -121,10 +127,10 @@ Rabin と Scott はこの論文で非決定性の機械を導入し、それが�
 証明の中の D は、NFA の「状態の集合を同時に追う」読み方を、集合ごと一つの状態とみなして表にしたものにほかならない。
 
 実際に構成するときは、2[style sup: n] 個の集合をすべて作るのではなく、開始状態から到達できる集合だけを順に作る。
-図 3.2 の NFA に当てはめた結果が表 [ref-number tbl-automata-subset] である。
+図 [ref-number fig-automata-nfa] の NFA に当てはめた結果が表 [ref-number tbl-automata-subset] である。
 
 @label tbl-automata-subset
-@caption 図 3.2 の NFA の部分集合構成。状態は番号だけで書く
+@caption 図 [ref-number fig-automata-nfa] の NFA の部分集合構成。状態は番号だけで書く
 | DFA の状態 | a | b |
 |---|---|---|
 | → {0} | {0, 1} | {0} |
@@ -133,7 +139,7 @@ Rabin と Scott はこの論文で非決定性の機械を導入し、それが�
 | * {0, 3} | {0, 1} | {0} |
 
 到達できる集合は 4 個しかなく、{0}、{0, 1}、{0, 2}、{0, 3} を q[style sub: 0]〜q[style sub: 3] と読み替えると、表 [ref-number tbl-automata-dfa] とまったく同じ表になる。
-手で工夫した図 3.1 の DFA は、機械的な構成からも得られたわけである。
+手で工夫した図 [ref-number fig-automata-dfa] の DFA は、機械的な構成からも得られたわけである。
 
 いつもこううまくいくとは限らない。
 「末尾から [italic: n] 文字目が a」という言語は、[italic: n] + 1 個の状態の NFA で受理できる。
@@ -202,12 +208,15 @@ McNaughton と Yamada は、正規表現と状態の図を互いに変換する�
 受理する言語は、開始状態 1 と受理状態 [italic: j] の組についての [italic: R][style sup: n][style sub: 1j] の和である。（証明終）
 
 手で計算するときは、同じ考えを「状態を一つずつ消し、消した状態を通る道を辺の正規表現に書き込む」形で行うほうが楽である。
-図 3.3 の DFA は a を偶数個含む文字列を受理する。
+図 [ref-number fig-automata-even] の DFA は a を偶数個含む文字列を受理する。
 
+@label fig-automata-even
+@figure
+:::
 @dg.states 2 [= [0]] [= [[0,0],[0,1],[1,1],[1,0]]] [= ["b","a","b","a"]]
 
-@style caption
-図 3.3　a を偶数個含む文字列を受理する DFA。状態は左から q[style sub: 0]、q[style sub: 1] で、q[style sub: 0] が開始状態かつ受理状態。上のループはどちらも b、右向きの矢印と下の弧はどちらも a。
+a を偶数個含む文字列を受理する DFA。状態は左から q[style sub: 0]、q[style sub: 1] で、q[style sub: 0] が開始状態かつ受理状態。上のループはどちらも b、右向きの矢印と下の弧はどちらも a。
+:::
 
 q[style sub: 1] を消すと、q[style sub: 0] から q[style sub: 1] を経て q[style sub: 0] に戻る道は、a、b の繰り返し、a の順に読むので、q[style sub: 0] のループに ab[style sup: *]a が加わる。
 元からあるループ b と合わせて、q[style sub: 0] のループは b|ab[style sup: *]a になる。
@@ -221,7 +230,7 @@ q[style sub: 1] を消すと、q[style sub: 0] から q[style sub: 1] を経て 
 ## Myhill–Nerode の定理と最小 DFA
 
 同じ言語を受理する DFA はいくらでもある。
-図 3.1 の DFA の状態を複製して、同じ役割の状態を二つずつ持たせても、受理する言語は変わらない。
+図 [ref-number fig-automata-dfa] の DFA の状態を複製して、同じ役割の状態を二つずつ持たせても、受理する言語は変わらない。
 では、状態の数がいちばん少ない DFA はどれか。
 そもそも DFA の「状態」は、言語の側から見ると何なのだろうか。
 
@@ -252,7 +261,7 @@ q[style sub: 1] を消すと、q[style sub: 0] から q[style sub: 1] を経て 
 一つは正規でないことの証明で、ポンピング補題より直接的である。
 a[style sup: n]b[style sup: n] の言語では、[italic: i] ≠ [italic: j] のとき a[style sup: i] と a[style sup: j] は続ける文字列 b[style sup: i] で区別されるので、同値類が無限個ある。
 もう一つは最小性の証明で、[code: (a\|b)*abb] では、文字列の末尾が ε、a、ab、abb のどれと最長で一致するかで四つの類に分かれる。
-したがって図 3.1 の 4 状態の DFA は最小である。
+したがって図 [ref-number fig-automata-dfa] の 4 状態の DFA は最小である。
 
 ### 最小化の手続き
 
@@ -277,7 +286,7 @@ A と C はどちらも「abb の先頭と一致する部分がない」状態�
 | 3 | 変化なし | A と C は a でも b でも同じ組へ移る |
 
 組が四つ残り、A と C が一つにまとまる。
-まとめた結果は、名前を付け替えると図 3.1 の DFA に一致する。
+まとめた結果は、名前を付け替えると図 [ref-number fig-automata-dfa] の DFA に一致する。
 
 この手続きは、組を割るたびに組の数が増え、組の数は状態の数を超えないので、必ず止まる。
 素直に実装すると状態数の 2 乗程度の時間がかかる。
@@ -358,13 +367,13 @@ Rabin と Scott は、こうした[index reading=けっていもんだい: 決�
 問 3.2　[code: (a\|b)*a(a\|b)] を受理する 3 状態の NFA を書き、部分集合構成で DFA にせよ。到達できる状態はいくつあるか。
 
 @style exercise
-問 3.3　図 3.2 の NFA の受理状態と受理しない状態を入れ替えた機械は、L([code: (a\|b)*abb]) の補集合を受理しない。補集合に属さないのにこの機械が受理する文字列を一つ挙げ、理由を説明せよ。
+問 3.3　図 [ref-number fig-automata-nfa] の NFA の受理状態と受理しない状態を入れ替えた機械は、L([code: (a\|b)*abb]) の補集合を受理しない。補集合に属さないのにこの機械が受理する文字列を一つ挙げ、理由を説明せよ。
 
 @style exercise
 問 3.4　「末尾から [italic: n] 文字目が a」という {a, b} の上の言語を [italic: L][style sub: n] とする。長さ [italic: n] の異なる二つの文字列は ≡[style sub: L[style sub: n]] で同値でないことを示し、[italic: L][style sub: n] を受理する DFA が 2[style sup: n] 個以上の状態を持つことを導け。
 
 @style exercise
-問 3.5　図 3.1 の DFA の状態の組 q[style sub: 1] と q[style sub: 2] を区別する文字列を一つ挙げよ。また、最小化の手続きを図 3.1 の DFA に当てはめ、組が四つに割れることを確かめよ。
+問 3.5　図 [ref-number fig-automata-dfa] の DFA の状態の組 q[style sub: 1] と q[style sub: 2] を区別する文字列を一つ挙げよ。また、最小化の手続きを図 [ref-number fig-automata-dfa] の DFA に当てはめ、組が四つに割れることを確かめよ。
 
 @style exercise
 問 3.6　[code: (a\|b)*] と [code: (a*b)*a*] が等価であることを、それぞれの最小 DFA を作って確かめよ。
