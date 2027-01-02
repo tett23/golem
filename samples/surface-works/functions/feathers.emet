@@ -5,7 +5,7 @@ import "./base.emet"
 
 @block("feathers")
 pub feathers :: Int -> String -> Drawing
-feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : List.concatMap (plume seed) fan ++ List.concatMap (wet seed) fan ++ List.concatMap shine fan)
+feathers seed alt = spread alt (filled (:"plume-ground") (ground (2 * trimW)) : List.concatMap (plume seed) fan ++ List.concatMap pupil fan ++ List.concatMap (wet seed) fan ++ List.concatMap shine fan)
 
 -- Each feather grows from one point below the fold: its number, its distance
 -- and its angle there, and its size in percent. No eye comes near the fold.
@@ -65,12 +65,15 @@ barbInk n
 put :: (Int, Int) -> Int -> Int -> (Int, Int) -> (Int, Int)
 put (x, y) s lean (u, v) = (x + div (s * (along u (cos lean) - along v (sin lean))) 100, y + div (s * (along u (sin lean) + along v (cos lean))) 100)
 
+-- The inks of the eye, printed before any varnish.
+pupil :: (Int, (Int, Int), Int, Int) -> List DrawingItem
+pupil (_, p, s, lean) = [filled (:"plume-deep") (egg p s lean 17500), filled (:"plume-heart") (egg p s lean 9200)]
+
 -- A wet halo, a ring of copper, of gold and of changing colour, and a drop.
 -- The varnish leaves out the foils and the drop.
 shine :: (Int, (Int, Int), Int, Int) -> List DrawingItem
 shine (_, p, s, lean) =
-  [filled (:"plume-deep") (egg p s lean 17500), filled (:"plume-heart") (egg p s lean 9200),
-   filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 16400 ++ egg p s lean 14900 ++ inner p s lean 14300 ++ egg p s lean 12800 ++ inner p s lean 12200 ++ egg p s lean 9700 ++ inner p s lean 8600),
+  [filled (:"gloss") (egg p s lean 17500 ++ inner p s lean 16400 ++ egg p s lean 14900 ++ inner p s lean 14300 ++ egg p s lean 12800 ++ inner p s lean 12200 ++ egg p s lean 9700 ++ inner p s lean 8600),
    filled (:"copper") (egg p s lean 16400 ++ inner p s lean 14900),
    filled (:"gold") (egg p s lean 14300 ++ inner p s lean 12800),
    filled (:"film") (egg p s lean 12200 ++ inner p s lean 9700),
