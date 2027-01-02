@@ -112,6 +112,34 @@ sheetPdfTests =
         | alignment <- ["grid", "free"],
           (what, starts, sheets) <- besideSheets
         ],
+      testGroup
+        "root ADR 0830 I1: a sheet that page breaks start is on the side of the spread it has in the whole book"
+        [ testCase (what <> ", bound on the " <> T.unpack binding) $
+            withBook sheets $ \root -> do
+              style <- TE.decodeUtf8 <$> BS.readFile (root </> "style.toml")
+              BS.writeFile (root </> "style.toml") (TE.encodeUtf8 (T.replace "binding = \"left\"" ("binding = \"" <> binding <> "\"") style))
+              whole <- buildWhole root
+              values <- valuesOf root
+              fst (recorded (fst (last sheets)) values) @?= page
+              inServer root $ \client -> forM_ (map fst sheets) $ \sheet -> do
+                r <- ask client root sheet (Just (valuesPath root)) >>= built
+                assertEqual sheet (Just "current", Just "current") (textAt ["pageNumbers"] r, textAt ["position"] r)
+                assertEqual sheet (Just (J.Number (fromIntegral (fst (recorded sheet values))))) (at ["firstPage", "physical"] r)
+                pagesOf (outDir root </> "layout-map.json") >>= samePages sheet [p | p@(_, runs) <- whole, any (ofSheet sheet) runs]
+        | binding <- ["left", "right"],
+          (what, page, sheets) <- brokenSheets
+        ],
+      testCase "root ADR 0830 I1, I2: without the values of the whole book a sheet starts at page 1 whatever page breaks it starts with, and a break to the other side added to it moves it" $
+        withBook [("a.gm", linesOf 3), ("b.gm", "@page-break\n\n" <> linesOf 14)] $ \root -> do
+          inServer root $ \client -> do
+            r <- ask client root "b.gm" Nothing >>= built
+            (textAt ["position"] r, at ["firstPage", "physical"] r) @?= (Just "provisional", Just (J.Number 1))
+          _ <- buildWhole root
+          inServer root $ \client -> do
+            open client root "b.gm"
+            change client root "b.gm" ("@page-break recto\n\n" <> linesOf 14)
+            r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
+            (textAt ["pageNumbers"] r, at ["firstPage", "physical"] r) @?= (Just "provisional", Just (J.Number 3)),
       testCase "root ADR 0830 I2: without the values of the whole book the page numbers are none, and the sheet is drawn" $
         withBook severalSheets $ \root -> inServer root $ \client -> do
           r <- ask client root "b.gm" Nothing >>= built
@@ -277,6 +305,25 @@ sheetPdfTests =
 -- | A paragraph of a number of lines of the type area, 16 characters each.
 linesOf :: Int -> Text
 linesOf n = T.replicate (4 * n) "本文文字" <> "\n"
+
+{- | Books whose last sheet starts after page breaks, with the page it starts
+on in the book.
+-}
+brokenSheets :: [(String, Int, [(FilePath, Text)])]
+brokenSheets =
+  [ ("@page-break to an even page", 2, [first 3, ("b.gm", "@page-break\n\n" <> text)]),
+    ("@page-break to an odd page", 3, [first 14, ("b.gm", "@page-break\n\n" <> text)]),
+    ("@page-break recto after an empty page", 3, [first 3, ("b.gm", "@page-break recto\n\n" <> text)]),
+    ("@page-break verso", 2, [first 3, ("b.gm", "@page-break verso\n\n" <> text)]),
+    ("@page-break verso after an empty page", 4, [first 14, ("b.gm", "@page-break verso\n\n" <> text)]),
+    ("two breaks, which leave a page empty", 3, [first 3, ("b.gm", "@page-break\n\n@page-break\n\n" <> text)]),
+    ("@page-break recto and @page-break", 4, [first 3, ("b.gm", "@page-break recto\n\n@page-break\n\n" <> text)]),
+    ("the first sheet of the book", 2, [("b.gm", "@page-break\n\n" <> text)]),
+    ("a sheet laid out with the one that the break starts", 3, [first 3, ("b.gm", "@page-break\n\n" <> linesOf 14), ("c.gm", text)])
+  ]
+  where
+    first n = ("a.gm", linesOf n)
+    text = "本文\n\n" <> linesOf 14
 
 {- | Books whose first sheet ends with a wrapped figure, with the sheets of
 each that start a page: what follows the figure is of the sheets after it.

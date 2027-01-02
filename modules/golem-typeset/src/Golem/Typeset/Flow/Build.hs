@@ -12,6 +12,7 @@ module Golem.Typeset.Flow.Build
     fitCharacterWarnings,
     buildFlowCached,
     paraStartAndKeep,
+    unitHasContent,
   )
 where
 
@@ -1263,7 +1264,7 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
     markPage sp = Map.lookup sp (asMarks (feAssumed fe)) <|> (if Map.null (asMarks (feAssumed fe)) || isJust (piScope inp) then Just (asUnplaced (feAssumed fe)) else Nothing)
     -- the lines of the master frames, when a page of the book may have one (root ADR 0530)
     masterLines = if usesMasterFrames inp then Just (\fid selected -> masterFrameLines inp geom (bodyFrameOf inp (fid, selected))) else Nothing
-    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSetAny style geom) (docStyle inp) markPage (piBibliography inp) (Map.union firstInScope (Map.map secStart (bookSections inp))) masterLines
+    rawUnits = maybe id (openedInBook geom) (piScope inp) $ unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSetAny style geom) (docStyle inp) markPage (piBibliography inp) (Map.union firstInScope (Map.map secStart (bookSections inp))) masterLines
     -- a sheet laid out alone opens on a page of the side it has in the book, whatever its number (root ADR 0830)
     firstInScope = Map.fromList [(i, Just (toInteger (plIndex (scFirstPage scope)))) | Just scope <- [piScope inp], Just (i, _) <- [Set.minView (scDocuments scope)]]
     widths = listWidths (unitEnv fe) (pgFontSize geom) (lsGap (stLists style)) rawUnits
@@ -1274,6 +1275,42 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
           UTerm _ -> u {uKind = UTerm (Indent (listsOuter widths u) 0 0 ParaLeftJustified False)}
           UCode _ code -> u {uKind = UCode (listsOuter widths u) code}
           _ -> u
+
+{- | The units of a sheet laid out alone without the page breaks before its
+first block. The page it starts on in the book is the one after them, so that
+they have been counted (root ADR 0830 I1). They stay when they end on a page
+of the other side: they were changed after the book was laid out.
+-}
+openedInBook :: PageGeometry -> SheetScope -> [Unit] -> [Unit]
+openedInBook geom scope us
+  | maybe True (== odd (plIndex (scFirstPage scope))) side = filter (not . isBreak) leading <> rest
+  | otherwise = us
+  where
+    (leading, rest) = span (\u -> Just (uDocumentIndex u) <= Set.lookupMin (scDocuments scope) && not (unitHasContent u) && not (toColumn u)) us
+    isBreak u = case uKind u of
+      UBreak _ -> True
+      _ -> False
+    -- with one column a page, a break of the column is one of the page
+    toColumn u = case uKind u of
+      UBreak BreakColumn -> length (pgColumns geom) > 1
+      _ -> False
+    -- whether they end on an odd page, when one of them asks for a side
+    side = foldl' (\at k -> case k of BreakRecto -> Just True; BreakVerso -> Just False; _ -> not <$> at) Nothing [k | UBreak k <- map uKind leading]
+
+-- | Whether a unit puts something on a page, and is not only a break, a space or a control.
+unitHasContent :: Unit -> Bool
+unitHasContent u = case uKind u of
+  UBreak _ -> False
+  USection {} -> False
+  UMaster _ -> False
+  UGap _ -> False
+  UBlank _ -> False
+  UKeepNext _ -> False
+  UPageControl _ -> False
+  UHeldNeedLines {} -> False
+  UColumns _ -> False
+  USetColumns {} -> False
+  _ -> True
 
 {- | The units in the sets of columns of @@columns (root ADR 0717). A
 @@columns to a set equal to the one the units before it are in, or to a
