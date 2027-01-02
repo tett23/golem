@@ -175,7 +175,7 @@ That one module uses the same fuel on Linux and Windows is for the job
 compare of windows.yml (root ADR 0883 I6).
 -}
 fuelOfKinds :: Word64
-fuelOfKinds = 31_263_418
+fuelOfKinds = 31_317_238
 
 -- | All of an import but what became of each byte, which stays in the module.
 seen :: LatexImport -> (Maybe ByteString, [ConversionWarning], [Diagnostic], [(Text, ByteString)], [LatexTheorem])

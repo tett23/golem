@@ -260,8 +260,15 @@ importLatex reader figureAlts name fid bytes
           markOrigins = maybe id ((:) . outsideOrigin) (exOutside expansion) [origin | (sp, _) <- marks, Right origin <- [originOf expansion (spanPair sp)]]
           sources = expansionSources expansion
           (out, ws) = writeGm sources "tex" (lcUnwritten conversion) (lcBlocks conversion)
-          inMark at = any (\(ByteSpan from to, _) -> from <= at && at < to) marks
-          unused = concat [if all inMark (useCalls u) then [useNotice u] else [n | all inMark (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
+          -- a mark and the warning of a command that is left out have a call as it is written, and not what it becomes
+          written = sortOn fst (map spanPair (map fst marks <> lcLeftOut conversion))
+          -- a call is so only when nothing of what it became is outside them
+          asWritten (start, end) = any (\(from, to) -> from <= start && start < to) written && T.all isSpace (T.concat (outside start end written))
+          outside start end ((from, to) : more)
+            | to <= start = outside start end more
+            | from < end = expandedText expansion (ByteSpan start from) : outside (max start to) end more
+          outside start end _ = [expandedText expansion (ByteSpan start end)]
+          unused = concat [if all asWritten (useCalls u) then [useNotice u] else [n | all asWritten (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
           declarations = theoremDeclarations (exManuscript expansion)
           styles = declarationRemarks (theoremStyles expansion) (lcTheorems conversion) declarations
           -- what stands in a mark is in its source
@@ -693,6 +700,8 @@ data LatexConversion = LatexConversion
     lcUnwritten :: !(Map Int Unwritten),
     -- | the ranges of the marks in the text, and why
     lcMarks :: ![(ByteSpan, Text)],
+    -- | the ranges of the commands that are left out whole
+    lcLeftOut :: ![ByteSpan],
     lcNotices :: ![Remark],
     -- | the environments of @\\newtheorem@ that the text has, in marks too
     lcTheorems :: !(Set Text),
@@ -742,6 +751,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
           { lcBlocks = [IRBlock sp (IRRaw sp (markReason (rawAt sp) why)) | Just sp <- [whole]],
             lcUnwritten = Map.empty,
             lcMarks = [(sp, why) | Just sp <- [whole]],
+            lcLeftOut = [],
             lcNotices = [],
             lcTheorems = Set.empty,
             lcChapters = "section",
@@ -753,6 +763,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
           { lcBlocks = blocks,
             lcUnwritten = teUnwritten st,
             lcMarks = reverse (teMarks st),
+            lcLeftOut = [toByteSpan sp | TexDropped sp _ <- concatMap texSubnodes (parsedNodes doc)],
             lcNotices = renamed doc <> reverse (teNotices st),
             lcTheorems = Set.fromList [name | Just name <- map begun (concatMap texSubnodes (parsedNodes doc)), name `Map.member` manuscriptTheorems (exManuscript expansion)],
             lcChapters = if hasChapters doc then "chapter" else "section",

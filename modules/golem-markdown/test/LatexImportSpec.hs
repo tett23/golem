@@ -31,6 +31,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, decodeUtf8Lenient, encodeUtf8)
 import Data.Word (Word64)
+import Golem.Doc.Unconverted (commandChar)
 import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), LatexFile (..), LatexImport (..), LatexTheorem (..), Treatment (..), importLatex)
 import Golem.Parser (parseAst)
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (..))
@@ -533,6 +534,34 @@ latexImportTests fuzzing =
         -- a percent sign and a verb are text where the text is as it is written
         forM_ ["\\begin{lstlisting}\nf(\"%d\");\\end{lstlisting}", "\\begin{tabular}{l}\\begin{lstlisting}\n%\\verb|\\end{lstlisting}|\\end{tabular}"] $ \source ->
           let out = gm (source <> " 乙\n") in assertBool (T.unpack out) ("乙\n" `T.isSuffixOf` out),
+      testCase "root ADR 0834: a definition whose calls are all in commands that are left out is told of" $ do
+        let tells what source = length (filter (what `T.isInfixOf`) (map cwReason (liWarnings (importText source))))
+            unused = "の定義を読みましたが、使っていません"
+        forM_ ["\\pagestyle{\\y}", "\\emph{乙\\bibliographystyle{\\y}}", "\\begin{figure}\\pagestyle{\\y}\\includegraphics{a.png}\\end{figure}"] $ \dropped -> do
+          tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\n") @?= 1
+          tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\\y\n") @?= 0
+        tells "の既定値 `甲` は使っていません" "\\newcommand{\\y}[1][甲]{#1}\n\\pagestyle{\\y}\\y[乙]\n" @?= 1
+        -- a call that begins with such a command and has more is used
+        tells unused "\\newcommand{\\y}{\\pagestyle{plain}甲}\n\\y\n" @?= 0
+        tells unused "\\newcommand{\\y}{\\pagestyle{plain} \\pagestyle{empty}}\n\\y\n" @?= 1
+        tells unused "\\newcommand{\\y}{}\n甲\\y\n" @?= 0,
+      testCase "root ADR 0835 I1: the fuzzing knows a plant that ends the verb it is in, and a loss of it" $ do
+        let called = [Plants [] [("lab.cls", 0, form)] [(mainFile, 1, 0)] [] [] | form <- [0 .. length probeForms - 1]]
+            linked = [Plants [("a.tex", 1)] [] [] [(mainFile, 1, "a.tex", form)] [] | form <- [0 .. 3]]
+            tried plants =
+              [ (decodeUtf8 (plantedBytes main), out, lost planted out said, lost planted (without out) (map without said))
+              | delimiter <- ["}", "{", "\\", "."],
+                plant' <- plants,
+                let planted = plant plant' (Map.fromList [(mainFile, encodeUtf8 ("甲\\verb" <> delimiter <> "丙")), ("a.tex", encodeUtf8 "丁")])
+                    main = planted Map.! mainFile
+                    result = importWith (LatexFile . plantedBytes <$> Map.delete mainFile planted) (plantedBytes main)
+                    out = gmOf result
+                    said = map cwReason (liWarnings result)
+              ]
+            -- the marker of the call
+            without = T.replace "＜２００１＞" ""
+        [(source, out, missing) | (source, out, missing, _) <- tried (called <> linked), not (null missing)] @?= []
+        [source | (source, _, _, missing) <- tried called, null missing] @?= [],
       testCase "root ADR 0834: a command in the columns of a tabular is told of whole, and its name has no columns" $ do
         let r = importText "\\begin{tabular}{\\pcl{甲}l\\,r}\n甲 & 1\n\\end{tabular}\n"
         fmap decodeUtf8 (liSource r) @?= Just "| 甲 | 1 |\n|:---|---:|\n"
@@ -751,7 +780,7 @@ plant plants = Map.mapWithKey file
   where
     file path bytes
       | T.any (== '\xFFFD') text = Planted bytes [Trace [[quoted, "読みませんでした"]] | isStyle]
-      | otherwise = Planted (encodeUtf8 (T.concat (start : inserted 0 sites))) (startTraces <> [Trace [["`" <> c <> "`"]] | isStyle, c <- T.lines text, unreadCommand c] <> [trace | (at, _, Just trace) <- sites, not (commented (T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.take at text)))])
+      | otherwise = Planted (encodeUtf8 (T.concat (start : inserted text 0 sites))) (startTraces <> [Trace [["`" <> c <> "`"]] | isStyle, c <- T.lines text, unreadCommand c] <> [orCut (lineBefore at i) piece trace | (i, (at, piece, Just trace)) <- zip [0 ..] sites, not (commented (T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.take at text)))])
       where
         text = decodeUtf8Lenient bytes
         isStyle = path `elem` styleFiles
@@ -760,9 +789,11 @@ plant plants = Map.mapWithKey file
         nexts = [to | isStyle, (from, to) <- plantStyles plants, from == path]
         start = if isStyle then T.unlines (first : [loader (if ".cls" `T.isSuffixOf` T.pack to then "\\LoadClass" else "\\RequirePackage") to | to <- nexts]) else ""
         startTraces = if isStyle then Trace [["`" <> first <> "`"]] : map (ReadsFile []) nexts else []
-        inserted from = \case
-          (at, piece, _) : rest -> T.take (at - from) (T.drop from text) : piece : inserted at rest
-          [] -> [T.drop from text]
+        inserted t from = \case
+          (at, piece, _) : rest -> T.take (at - from) (T.drop from t) : piece : inserted t at rest
+          [] -> [T.drop from t]
+        -- the line before a plant, with the plants before it
+        lineBefore at i = T.takeWhileEnd (`notElem` ("\r\n" :: String)) (T.concat (inserted (T.take at text) 0 (take i sites)))
         -- what is put in, the marker of each being the number of its own
         sites =
           sortOn (\(at, _, _) -> at) . concat $
@@ -786,6 +817,27 @@ plant plants = Map.mapWithKey file
     -- a name without braces is not in the mark of its command, but after it
     asWritten l = [T.strip l] : [["[unconverted \"\\input\"", T.strip (T.drop 6 l)] | "\\input " `T.isPrefixOf` l]
     commented line = withoutComment line /= line
+    -- a plant with the delimiter of the verb it is in ends the verb, and is there in two parts
+    orCut before piece = \case
+      Trace ways -> Trace (ways <> cut before piece)
+      ReadsFile written to -> ReadsFile (written <> cut before piece) to
+    cut before piece =
+      [ ("[code: " <> content <> inside <> "]") : filter (not . T.null) (T.split (`elem` ("\\{} " :: String)) (T.drop 1 rest))
+      | Just (delimiter, content) <- [openVerb before],
+        let (inside, rest) = T.break (== delimiter) piece,
+        not (T.null rest)
+      ]
+
+-- | The delimiter of a verb that is open at the end of a line, and its text up to there.
+openVerb :: Text -> Maybe (Char, Text)
+openVerb line = case T.uncons (T.dropWhile (`notElem` ("\\%" :: String)) line) of
+  Just ('\\', rest)
+    | Just verb <- T.stripPrefix "verb" rest,
+      Just (delimiter, body) <- T.uncons (fromMaybe verb (T.stripPrefix "*" verb)),
+      not (isSpace delimiter || commandChar delimiter) ->
+        let (content, end) = T.break (== delimiter) body in if T.null end then Just (delimiter, content) else openVerb (T.drop 1 end)
+    | otherwise -> openVerb (T.drop 1 rest)
+  _ -> Nothing
 
 -- | A line up to its comment.
 withoutComment :: Text -> Text
