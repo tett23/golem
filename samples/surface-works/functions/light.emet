@@ -1,6 +1,7 @@
 -- Two Suns: circles spread from two sources that swing against each other.
--- Gold lies where the waves add up, so the line between the sources, where
--- they always cancel, stays dark. The fold of the book runs down that line.
+-- Foil lies where the waves add up, in streams of gold and silver by turns. The
+-- line between the sources, where they always cancel, stays dark, and the fold
+-- of the book runs down that line.
 import golem::layout::*
 import "./base.emet"
 
@@ -38,31 +39,35 @@ sparks :: Int -> Int -> List DrawingItem
 sparks seed i = List.concatMap (meeting seed i) (List.range 1 rings)
 
 meeting :: Int -> Int -> Int -> List DrawingItem
-meeting seed i j = pair seed (offset (half seed) (i * i - j * j)) i (glow (pick seed 1 2 0 6 8) i j)
+meeting seed i j = pair seed (offset (half seed) (i * i - j * j)) i (foil (pick seed 1 2 0 6 8) i j) (glow (pick seed 1 2 0 6 8) i j)
+
+-- The streams are counted from the fold, so both pages begin with gold.
+foil :: Int -> Int -> Int -> Symbol
+foil wave i j = div (Int.abs (i - j)) wave % 2 == 0 ? (:"gold") : (:"silver")
 
 -- How far to the right of the fold the two circles meet.
 offset :: Int -> Int -> Int
 offset d squares = div (squares * step * step) (4 * d)
 
--- The radius of the gold: the square of the swing, fading with the distance.
+-- The radius of the foil: the square of the swing, fading with the distance.
 glow :: Int -> Int -> Int -> Int
 glow wave i j = div (1350 * div (sin (div ((i - j) * 18000) wave) * sin (div ((i - j) * 18000) wave)) 1000000 * (1000 - div (1000 * (i + j)) (3 * rings))) 1000000000
 
-pair :: Int -> Int -> Int -> Int -> List DrawingItem
-pair seed u i size
+pair :: Int -> Int -> Int -> Symbol -> Int -> List DrawingItem
+pair seed u i metal size
   | size < 300 = []
   | i * step <= Int.abs (u + half seed) = []
-  | otherwise = twice seed u (root (i * step * (i * step) - (u + half seed) * (u + half seed))) size
+  | otherwise = twice seed u (root (i * step * (i * step) - (u + half seed) * (u + half seed))) metal size
 
-twice :: Int -> Int -> Int -> Int -> List DrawingItem
-twice seed u h size = spark size (trimW + u, height seed - h) ++ spark size (trimW + u, height seed + h)
+twice :: Int -> Int -> Int -> Symbol -> Int -> List DrawingItem
+twice seed u h metal size = spark metal size (trimW + u, height seed - h) ++ spark metal size (trimW + u, height seed + h)
 
 -- Foil keeps 4 mm from the trimmed edges and 5 mm from the fold.
-spark :: Int -> (Int, Int) -> List DrawingItem
-spark size (x, y)
+spark :: Symbol -> Int -> (Int, Int) -> List DrawingItem
+spark metal size (x, y)
   | x < 4000 + size = []
   | x > 2 * trimW - 4000 - size = []
   | y < 4000 + size = []
   | y > trimH - 4000 - size = []
   | x > trimW - 5000 - size && x < trimW + 5000 + size = []
-  | otherwise = [filled (:"gold") (circle (x, y) size)]
+  | otherwise = [filled metal (circle (x, y) size)]
