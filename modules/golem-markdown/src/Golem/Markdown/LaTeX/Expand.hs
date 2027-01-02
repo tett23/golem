@@ -821,16 +821,16 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           use t d c (callRest c) (expandInto ctx t (callRest c) frame (callText c))
           walk ctx at end
 
-        use from d c end expanding = do
+        use from d c end putText = do
           -- a default value that the text has no place for is not used by the call either
           let placed = 1 `elem` argumentNumbers (defBody d) || maybe True (T.null . T.strip) (defDefault d)
           let unused = [(k, v) | (k, v) <- zip [1 :: Int ..] (callArguments c), k `notElem` argumentNumbers (defBody d), not (T.null (T.strip v)), k > 1 || not (callTookDefault c)]
           unless (null unused) $ do
             Origin file range <- gets (position ctx from end)
             say (Remark "G10103" file range (shownName (defEnvironment d, defName d) <> " の展開で使わない" <> T.intercalate "、" ["引数 " <> tshow k <> " の `" <> oneLine v <> "`" | (k, v) <- unused] <> " を落としました"))
-          start <- gets eSize
-          expanding
-          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), (start, eSize s), callTookDefault c && placed) : eUses s}
+          textStart <- gets eSize
+          () <- putText
+          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), (textStart, eSize s), callTookDefault c && placed) : eUses s}
 
         include path end = do
           Origin file range <- gets (position ctx t end)
