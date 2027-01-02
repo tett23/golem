@@ -5,7 +5,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Geometry.Painted (Box (..), overlap, regionBounds)
+import Golem.Geometry.Painted (Box (..), Region, overlap, regionParts)
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Test.Tasty
@@ -53,6 +53,12 @@ areas = paintAreas glyphs . page
 -- | Every glyph of the page 1/2 em wide and high on the baseline, but code 32.
 glyphs :: Text -> Int -> Maybe (Rational, Rational, Rational, Rational)
 glyphs _ code = if code == 32 then Nothing else Just (0, 0, 1 / 2, 1 / 2)
+
+-- | The box around the parts of a region; nothing when it has no area.
+regionBounds :: Region -> Maybe Box
+regionBounds r = case regionParts r of
+  [] -> Nothing
+  bs -> Just (Box (minimum [x | Box x _ _ _ <- bs]) (minimum [y | Box _ y _ _ <- bs]) (maximum [x | Box _ _ x _ <- bs]) (maximum [y | Box _ _ _ y <- bs]))
 
 -- | The bounds of each area in pt.
 bounds :: ByteString -> [Maybe Box]
