@@ -17,6 +17,7 @@ import Golem.Lsp.Server (runGolemLspWithHandles)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import Support (noTypesetters)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing)
 import System.FilePath (makeRelative, takeDirectory, (</>))
 import System.IO (hClose)
@@ -44,7 +45,7 @@ session :: FilePath -> LT.Session a -> IO a
 session dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir s
   hClose clientOut
   pure r

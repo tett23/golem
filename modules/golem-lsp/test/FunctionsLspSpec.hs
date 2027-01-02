@@ -26,7 +26,7 @@ import Hedgehog.Range qualified as Range
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import Support (codesOf, renameAt, renameAtIO)
+import Support (codesOf, noTypesetters, renameAt, renameAtIO)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -604,7 +604,7 @@ typeDefinitionTests =
         withTypes $ \dir _ -> do
           (serverIn, clientOut) <- createPipe
           (clientIn, serverOut) <- createPipe
-          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
           (initialized, reply) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
             initialized <- LT.initializeResponse
             doc <- LT.openDoc "a.gm" "golem"
@@ -661,7 +661,7 @@ sessionTests =
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
       (tokens, names, kinds, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
         doc <- LT.openDoc "fn/book.emet" "emet"
         rsp <- LT.request M.SMethod_TextDocumentSemanticTokensFull (L.SemanticTokensParams Nothing Nothing doc)
@@ -756,7 +756,7 @@ prepareRenameTests =
     inSession dir caps act = do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
       LT.runSessionWithHandles clientOut clientIn LT.defaultConfig caps dir act
       hClose clientOut
     prepareProvider = do
@@ -778,7 +778,7 @@ quickFixTests =
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
       let uri = L.filePathToUri (dir </> "fn/lib.emet")
           doc = L.TextDocumentIdentifier uri
           unused = "pub twice :: Nat -> Nat -> Nat\ntwice n x = n * 2\n"

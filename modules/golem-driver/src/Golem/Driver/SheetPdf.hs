@@ -8,12 +8,18 @@ module Golem.Driver.SheetPdf
     PagesAre (..),
     buildSheetPdf,
     loadPageValues,
+
+    -- * For the PDF of the book
+    withTexts,
+    messageOf,
+    replaceTogether,
   )
 where
 
-import Control.Exception (IOException, evaluate, mask_, onException, try)
+import Control.Exception (IOException, catch, evaluate, mask_, onException, try)
 import Control.Monad (when)
 import Data.ByteString qualified as BS
+import Data.Foldable (for_)
 import Data.List (elemIndex)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -39,7 +45,7 @@ import Golem.Typeset (PreparedPdf (..))
 import Golem.Typeset.BookPages (BookPages (..), SheetPages (..), noPages, sheetInput)
 import Golem.Typeset.Draw (SourceMapUse (..), preparePdfOutputsWithSourceMapTimed)
 import Golem.Unicode.Undecided (withQuestionMarks)
-import System.Directory (createDirectoryIfMissing, doesFileExist, renameFile)
+import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile, renameFile)
 import System.FilePath ((</>))
 import System.IO.Temp (withTempDirectory)
 
@@ -120,13 +126,18 @@ buildSheetPdf request e = do
                   used <- layoutInputs opts e (map (T.unpack . fvPath) (vwFonts view))
                   let layoutMap = layoutMapFrom "final" e pdf view used
                   _ <- evaluate layoutMap
-                  (pdfPath, mapPath) <- replaceBoth (srOutputDir request) ("sheet.pdf", pdf) ("layout-map.json", layoutMap)
-                  pure (Right (SheetBuilt pdfPath mapPath (plIndex firstPage, withQuestionMarks (pageLabelText firstPage)) pagesAre (plKnown place)))
+                  -- the map first, so that a PDF is never there without its own
+                  replaceTogether (srOutputDir request) [("layout-map.json", layoutMap), ("sheet.pdf", pdf)]
+                  let placed name = srOutputDir request </> name
+                  pure (Right (SheetBuilt (placed "sheet.pdf") (placed "layout-map.json") (plIndex firstPage, withQuestionMarks (pageLabelText firstPage)) pagesAre (plKnown place)))
   where
     isFont = ("font:" `T.isPrefixOf`)
-    messageOf paths d =
-      let DiagnosticCode code = diagCode d
-       in code <> maybe "" (" " <>) (Map.lookup (spanFile (diagSpan d)) paths) <> ": " <> diagMessage d
+
+-- | A diagnostic as the reason of a request that failed, with the name of its file.
+messageOf :: Map FileId Text -> Diagnostic -> Text
+messageOf paths d =
+  let DiagnosticCode code = diagCode d
+   in code <> maybe "" (" " <>) (Map.lookup (spanFile (diagSpan d)) paths) <> ": " <> diagMessage d
 
 -- | What a page-values.json records; Nothing when it cannot be read.
 loadPageValues :: FilePath -> IO (Maybe PageValues)
@@ -146,23 +157,22 @@ withTexts texts files =
 styleFonts :: Style -> [FilePath]
 styleFonts style = Set.toList . Set.fromList $ map ffPath (fontFilesWithLicenses style) <> [ufFont rule | role <- Map.elems (stFonts style), rule <- frUnicodeFonts role]
 
-{- | Two files put in a folder at once: both are written beside those that are
-there before either takes its place, and the first goes back when the second
-cannot.
+{- | Files put in a folder together: all are written beside those that are
+there before any takes its place, and when one cannot, those that have are
+put back.
 -}
-replaceBoth :: FilePath -> (FilePath, BS.ByteString) -> (FilePath, BS.ByteString) -> IO (FilePath, FilePath)
-replaceBoth dir (nameA, bytesA) (nameB, bytesB) = do
+replaceTogether :: FilePath -> [(FilePath, BS.ByteString)] -> IO ()
+replaceTogether dir files = do
   createDirectoryIfMissing True dir
   withTempDirectory dir ".golem-sheet-" $ \temp -> do
-    let new name = temp </> name
-        old = temp </> "old"
+    let new name = temp </> ("new-" <> name)
+        old name = temp </> ("old-" <> name)
         move = renameWithRetry platformRetryDelays renameFile
-    BS.writeFile (new nameA) bytesA
-    BS.writeFile (new nameB) bytesB
-    mask_ $ do
-      exists <- doesFileExist (dir </> nameB)
-      when exists (move (dir </> nameB) old)
-      let restore = when exists (move old (dir </> nameB))
-      move (new nameB) (dir </> nameB) `onException` restore
-      move (new nameA) (dir </> nameA) `onException` restore
-  pure (dir </> nameA, dir </> nameB)
+        replace [] = pure ()
+        replace (name : rest) = do
+          exists <- doesFileExist (dir </> name)
+          when exists (move (dir </> name) (old name))
+          let restore = if exists then move (old name) (dir </> name) else removeFile (dir </> name) `catch` \(_ :: IOException) -> pure ()
+          (move (new name) (dir </> name) >> replace rest) `onException` restore
+    for_ files $ \(name, bytes) -> BS.writeFile (new name) bytes
+    mask_ (replace (map fst files))

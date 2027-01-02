@@ -37,6 +37,7 @@ import Golem.LayoutSpec (Rect (..))
 import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
 import Golem.Project.Style.Types (BoxSide (..), RuleStyle (..))
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Typeset.RuleShape (RuleShape, ruleMarks, ruleShapes)
 
 {- | Items into runs of boxes (docs/adr/0271, B4): an item with the key of
@@ -257,7 +258,7 @@ data BoxPaint = BoxPaint
     bpRadius :: !Sp
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The marks of a part of a box in its rectangle, with their swatches:
 those of the background and those of the border (docs/adr/0271). A part with no round

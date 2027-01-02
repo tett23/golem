@@ -56,11 +56,13 @@ import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (SrcSpan)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | What stays the same through one pagination: the most grid lines a
 column may have after 'FAdjustLines' (docs/adr ADR 0030), the grid lines
@@ -91,14 +93,16 @@ data Env = Env
 start of a section or a paragraph (docs/adr/0260, docs/adr/0261).
 -}
 data Pending = PendingBreak !BreakKind | PendingStart !StartOf !BreakKind
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | The box being placed (docs/adr/0271): its id, its grid lines before
 and after each part, the first grid line of its part in the column, and
 whether that part started at the top of an empty column.
 -}
 data BoxAt = BoxAt {baId :: !Int, baBefore :: !Int, baAfter :: !Int, baStart :: !Int, baTop :: !Bool}
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (SameKey)
 
 data St = St
   { sPage :: !Int,
@@ -178,7 +182,8 @@ data St = St
     -- | (page, body lines) for each non-blank column closed (root ADR 0656)
     sColumnBodyLines :: ![(Int, Int)]
   }
-  deriving stock (Eq)
+  deriving stock (Eq, Generic)
+  deriving anyclass (SameKey)
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St

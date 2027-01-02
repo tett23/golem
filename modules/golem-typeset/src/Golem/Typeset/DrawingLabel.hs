@@ -27,6 +27,7 @@ import Data.Maybe (fromMaybe)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR (MathExpr)
 import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..))
@@ -37,6 +38,7 @@ import Golem.Math.Syntax (mathExprToTex)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Typeset.Fonts (LoadedFonts (..), bodyRole)
 import Golem.Typeset.Label
 import Golem.Typeset.Svg (Matrix6 (..), layoutDrawing, paintSwatch, transformMatrix)
@@ -68,7 +70,8 @@ data SetLabel = SetLabel
     -- | the label as it is written, for messages
     sbSource :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The text a part stands for, and how far a part is above and below the baseline.
 data PartText = PartText
@@ -77,7 +80,8 @@ data PartText = PartText
     ltAbove :: !Rational,
     ltBelow :: !Rational
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 setLabel :: LoadedFonts -> Style -> D.LabelStyle D.Paint -> (Rational, Rational) -> [D.LabelPart MathExpr] -> SetLabel
 setLabel fonts style st (x, y) parts =

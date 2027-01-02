@@ -23,6 +23,8 @@ import Data.Text.Unsafe qualified as TU
 import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as MU
 import Data.Word (Word16, Word8)
+import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 data GlyphBuf = GlyphBuf
   { -- | the glyph of the font
@@ -45,7 +47,8 @@ data GlyphBuf = GlyphBuf
     -- | the horizontal scale in permille, or 'turnedRun'
     gbRunScale :: !(U.Vector Int32)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The scale of a run turned 90 degrees clockwise.
 turnedRun :: Int32

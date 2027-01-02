@@ -214,8 +214,11 @@ smallRounds =
     ("I1, I4: an interval moved to page 1", opened : rest, opening : rest, [False, False, True, False]),
     ("I1, I2: a line in the middle of a later interval", first 3 : rest, [first 3, laterA, laterB1, lastOne], [True, True, False, False]),
     ("I1, I2: a line in the first and one in a later interval", first 3 : rest, [first 4, laterA, laterB1, lastOne], [False, True, False, False]),
-    ("I1, I2: an interval after the last", [first 3, laterA, laterB], [first 4, laterA, laterB, lastOne], [False, True, False, False]),
-    ("I1, I2: the last interval gone", [first 3, laterA, laterB, lastOne], [first 4, laterA, laterB], [False, True, False]),
+    ("I1, I2: an interval after the last", [first 3, laterA, laterB], [first 4, laterA, laterB, lastOne], [False, False, False, False]),
+    ("I1, I2: the last interval gone", [first 3, laterA, laterB, lastOne], [first 4, laterA, laterB], [False, False, False]),
+    -- those after the ones in common are paired from the end (root ADR 0896)
+    ("I1, root ADR 0896 I1: an interval of two pages more after the first", first 3 : rest, first 3 : first 9 : rest, [True, False, True, True, False]),
+    ("I1, root ADR 0896 I1: an interval of two pages gone after the first", first 3 : first 9 : rest, first 3 : rest, [True, True, True, False]),
     ("I1, I3: figures wait over the end of an interval, the ids moved", [first 3, waiting, laterA, laterB, lastOne], [first 4, waiting, laterA, laterB, lastOne], [False, False, False, True, False]),
     ("I1, I3: figures wait over the end of an interval, the ids the same", [first 3, waiting, laterA, lastOne], [[loose 3, FSpace 1, pageBreak], waiting, laterA, lastOne], [False, True, True, True]),
     ("I1, I2: a note goes on over the end of an interval, the ids moved", [first 3, noted, laterA, lastOne], [first 4, noted, laterA, lastOne], [False, True, True, False]),

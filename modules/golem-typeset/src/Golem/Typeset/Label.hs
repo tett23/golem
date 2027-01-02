@@ -18,11 +18,13 @@ where
 import Data.List (mapAccumL)
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR (MathExpr)
 import Golem.Font (OutlineSegment (..))
 import Golem.Math.Layout qualified as ML
 import Golem.Math.Syntax (mathExprToNodes)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Typeset.Fonts (LoadedFonts (..), Shaped (..), Shaping (..))
 import Golem.Typeset.Math (mathFontOf)
 import Golem.Typeset.TextLayer (ClusterPart (..))
@@ -56,7 +58,8 @@ data Placed n
         pgCluster :: !ClusterPart
       }
   | PlacedRule !n !Rational !Rational !Rational !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | A part placed: where it starts and ends, what is drawn, and the characters of a formula no font has, with the face of the formula.
 data PlacedPart n = PlacedPart
@@ -65,7 +68,8 @@ data PlacedPart n = PlacedPart
     ppItems :: ![Placed n],
     ppMissing :: ![(Int, Char)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The parts of a label one after another from a start, each with its lengths from em.
 placeParts :: (Num n) => n -> [(Rational -> n, SetPiece)] -> [PlacedPart n]

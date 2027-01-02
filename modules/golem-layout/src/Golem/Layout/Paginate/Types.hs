@@ -49,7 +49,7 @@ import Golem.Syntax.SameKey (SameKey)
 
 data NoteBody = NoteBody {nbId :: !NoteId, nbLines :: !Int}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data LineBox = LineBox
   { lbId :: !Int,
@@ -63,7 +63,7 @@ data LineBox = LineBox
     -} lbOverhang :: !Sp
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | How a paragraph is broken between columns (docs/adr/0261): the
 fewest lines (verse lines of a stanza) of its first and last parts, and
@@ -71,7 +71,7 @@ whether it is not broken at all.
 -}
 data Keep = Keep {kFirst :: !Int, kLast :: !Int, kAll :: !Bool}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The rule before docs/adr/0261: no first or last line alone, broken anywhere.
 defaultKeep :: Keep
@@ -85,11 +85,11 @@ style with page-break, by its span.
 -- | The first or the last part of a paragraph broken between columns (docs/adr/0261).
 data Part = FirstPart | LastPart
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data StartOf = OfSection !Int | OfParagraph !SrcSpan
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 type Flow = FlowAt Int
 
@@ -229,7 +229,7 @@ data FlowAt position
     -}
     FBlank !SrcSpan !Int
   deriving stock (Eq, Ord, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | What a ruled block holds (golem-driver ADR 0027): the lines of a
 paragraph, or a heading (recto, grid lines, lines) as 'FHeading'.
@@ -240,7 +240,7 @@ data RuledBodyAt position
   = RuledLines !Keep ![LineBox]
   | RuledHeading {rhRecto :: !Bool, rhSpan :: !position, rhLines :: ![LineBox]}
   deriving stock (Eq, Ord, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A rule placed in a column (golem-driver ADR 0027): the block it
 belongs to, whether it is the rule before, and the place of the start of
@@ -249,7 +249,7 @@ first grid line of the page (negative out of the column).
 -}
 data PlacedRule = PlacedRule {prId :: !Int, prBefore :: !Bool, prAt :: !Sp}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A set of columns (docs/adr ADR 0025): from which grid line of the
 page, how many columns, of which measure and gap.
@@ -280,7 +280,7 @@ data Slotted
   | -- | a part of a code block: its first row, how many rows it has and the grid lines it takes (golem-driver ADR 0017)
     SCode !Int !Int !Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | How a heading sits on the line grid (golem-driver ADR 0003).
 data HeadingBlock = HeadingBlock
@@ -292,7 +292,7 @@ data HeadingBlock = HeadingBlock
     hbOffset :: !Sp
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | One column of a page (docs/adr ADR 0018).
 type PageOut = PageOutAt Int
@@ -326,7 +326,7 @@ data PageOutAt position = PageOut
     poBoxes :: ![BoxSegmentAt position]
   }
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Why @page-lines was cut short (docs/adr ADR 0030).
 data AdjustLimit
@@ -337,7 +337,7 @@ data AdjustLimit
   | -- | a column keeps at least one line
     AdjustOneLine
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A manual control of page breaks that could not be met (docs/adr ADR 0030).
 data Unmet
@@ -388,7 +388,7 @@ data Unmet
     -}
     ShortPart !Part !Int !Int !Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The part of a table on a page, in grid lines.
 type TableSegment = TableSegmentAt Int
@@ -401,7 +401,7 @@ data TableSegmentAt position = TableSegment
     tsLast :: !position
   }
   deriving stock (Eq, Ord, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The part of a box in a column (docs/adr/0271): the box, and the first
 and the last grid line it takes, the grid lines before its first line
@@ -415,7 +415,7 @@ data BoxSegmentAt position = BoxSegment
     bsLast :: !position
   }
   deriving stock (Eq, Ord, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The areas of a column that a block that cannot be shortened (a table,
 a code block or a figure) is not placed over (root ADR 0456): for the
@@ -450,7 +450,8 @@ data PageBreaking = PageBreaking
   { pbKeepFirstRows :: !Int,
     pbKeepLastRows :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | Dynamic programming page-breaking configuration from [composition]
 (root ADR 0655).
@@ -462,4 +463,5 @@ data PageOptConfig = PageOptConfig
     pocBalanceSpreads :: !Bool,
     pocSpreadWeight :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)

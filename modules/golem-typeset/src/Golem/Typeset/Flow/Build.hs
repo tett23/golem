@@ -5,6 +5,8 @@ module Golem.Typeset.Flow.Build
     lineSpacing,
     layoutPdfCached,
     layoutPrintPdfCached,
+    LayoutKept,
+    layoutPrintPdfKept,
     Settled (..),
     settlePages,
     numberPages,
@@ -24,6 +26,7 @@ import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (force, rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
@@ -73,7 +76,8 @@ import Golem.Pdf qualified as P
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
 import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), baselineRatio, borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
 import Golem.Syntax
-import Golem.Syntax.SameKey (sameKey)
+import Golem.Syntax.Reuse (Reuse (..), stateAfter, stateBefore)
+import Golem.Syntax.SameKey (forceKey, sameKey)
 import Golem.Tikz.IR (TikzFigure (..))
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
 import Golem.Typeset.Counts (composeCounts, flowCounts, paginateCounts)
@@ -131,6 +135,32 @@ numbers of the book, and the pages.
 -}
 data Settled = Settled PdfInput PageGeometry Built [PageOutAt Sp]
 
+{- | What the layout of a build leaves for the next of the same book (root ADR
+0896): the units composed in its last round with what each was composed from,
+and the page breaks of that round.
+-}
+data LayoutKept = LayoutKept !ComposedUnits !(Maybe GridRoundCache)
+
+{- | 'layoutPrintPdfCached' of a process that may stay: its first round takes
+the units and the page breaks that are the same from the state given, and
+it gives the state of its last round. The first round assumes the same
+pages with a state as without one (root ADR 0896 I9).
+-}
+layoutPrintPdfKept :: StageRunner -> Reuse LayoutKept -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] (PdfLayout, Maybe LayoutKept))
+layoutPrintPdfKept stages reuse inp geom fonts = do
+  settled <- settlePagesFrom lineSpacing stages Nothing reuse True inp geom fonts
+  pure (settled >>= \(book, after) -> (,after) <$> numberPagesWith True book)
+
+-- | The state of the last round, evaluated, so that it holds neither the state before it nor the rest of the layout.
+layoutState :: Maybe LayoutKept -> Built -> Maybe GridRoundCache -> LayoutKept
+layoutState before built grid = forceKey inputs `seq` forceKey grid `seq` LayoutKept (bComposed built) {cuInputs = inputs} grid
+  where
+    inputs = case before of
+      Just (LayoutKept old _) -> Map.mapWithKey (\i new -> maybe new (ifSame new) (Map.lookup i (cuInputs old))) (cuInputs (bComposed built))
+      Nothing -> cuInputs (bComposed built)
+    -- one that is the same is the one before, which is evaluated
+    ifSame new old = if sameKey old new then old else new
+
 {- | The first stage of 'layoutPdf': the units composed and the pages laid
 out until the page references settle (S2), the compositions of the units
 that did not change reused between the rounds (docs/adr ADR 0251).
@@ -139,16 +169,19 @@ settlePages :: Int -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Dia
 settlePages spacing = settlePagesWithCached spacing (stagesFor Nothing []) Nothing False
 
 settlePagesWithCached :: Int -> StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWithCached spacing stages cacheDir printed inp1 geom fonts =
+settlePagesWithCached spacing stages cacheDir printed inp1 geom fonts = fmap fst <$> settlePagesFrom spacing stages cacheDir FromScratch printed inp1 geom fonts
+
+settlePagesFrom :: Int -> StageRunner -> Maybe FilePath -> Reuse LayoutKept -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] (Settled, Maybe LayoutKept))
+settlePagesFrom spacing stages cacheDir reuse printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
     Right drawn -> case tikzBook printed inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
-      Right (drawn2, tikzMap) -> settlePagesOf spacing stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
+      Right (drawn2, tikzMap) -> settlePagesOf spacing stages cacheDir reuse printed tikzMap inp1 {piBook = drawn2} geom fonts
 
-settlePagesOf :: Int -> StageRunner -> Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesOf spacing stages cacheDir printed tikzMap inp0 geom fonts =
+settlePagesOf :: Int -> StageRunner -> Maybe FilePath -> Reuse LayoutKept -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] (Settled, Maybe LayoutKept))
+settlePagesOf spacing stages cacheDir reuse printed tikzMap inp0 geom fonts =
   let inp = codeInput inp0
       mathErrors
         | not (bookHasMath (piBook inp)) = []
@@ -170,17 +203,17 @@ settlePagesOf spacing stages cacheDir printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
-                  fmap (withNotices (unplatedNotices inp unchanged)) <$> layoutFigures spacing stages cacheDir printed inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  fmap (first (withNotices (unplatedNotices inp unchanged))) <$> layoutFigures spacing stages cacheDir reuse printed inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
   where
     withNotices notices (Settled i g built ps) = Settled i g built {bFigureNotices = notices} ps
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: Int -> StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
-layoutFigures spacing stages cacheDir printed inp geom fonts resolutions digests tikzMap figures = do
+layoutFigures :: Int -> StageRunner -> Maybe FilePath -> Reuse LayoutKept -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] (Settled, Maybe LayoutKept))
+layoutFigures spacing stages cacheDir reuse printed inp geom fonts resolutions digests tikzMap figures = do
   let images = Images figures printed digests tikzMap
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
-      then Just <$> newIORef Nothing
+      then Just <$> newIORef (stateBefore reuse >>= \(LayoutKept _ grid) -> grid)
       else pure Nothing
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
@@ -193,11 +226,12 @@ layoutFigures spacing stages cacheDir printed inp geom fonts resolutions digests
           )
   let capacity = length (pgLineGrid geom)
       globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
-      -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
+      -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251);
+      -- before the first, the last of the build before (root ADR 0896)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
-        built <- buildFlowCached spacing stages cacheDir globalKey inp geom fonts images prev assumed
-        (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reuse) -> either (const []) (\pages -> paginateCounts built pages reuse) result) $
+        built <- buildFlowCached spacing stages cacheDir globalKey inp geom fonts images ((bComposed <$> prev) <|> (composedBefore <$> stateBefore reuse)) assumed
+        (pagesResult, _) <- runStage stages PhaseLayoutPaginate (rnf . fst) (\(result, reused) -> either (const []) (\pages -> paginateCounts built pages reused) result) $
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
             Nothing -> (,GridReuse False 0 0) <$> paginateBuiltCached cacheDir inp geom capacity built
@@ -224,14 +258,19 @@ layoutFigures spacing stages cacheDir printed inp geom fonts resolutions digests
       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
       settled built assumed actual = if settledUnits inp geom fonts built assumed actual then Just built {bFlowEnv = withWidths (bWidths built) (flowEnv inp geom fonts images actual)} else Nothing
   result <- fixpointWith settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
-  pure $ case result of
-    Left ds -> Left ds
+  grid <- maybe (pure Nothing) readIORef roundCache
+  case result of
+    Left ds -> pure (Left ds)
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
     Right (built, pages)
       | isNothing (piScope inp),
         ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) ->
-          Left (sortDiagnostics ds <> bCaptionWarnings built)
-    Right (built, pages) -> Right (Settled inp geom built {bFrameImages = Map.mapWithKey (\(source, _) c -> (c, naturalSize (Map.lookup source resolutions) c)) figures, bFigureDigests = digests, bTikz = tikzMap} pages)
+          pure (Left (sortDiagnostics ds <> bCaptionWarnings built))
+    Right (built, pages) -> do
+      after <- traverse evaluate (layoutState (stateBefore reuse) built grid <$ stateAfter reuse ())
+      pure (Right (Settled inp geom built {bFrameImages = Map.mapWithKey (\(source, _) c -> (c, naturalSize (Map.lookup source resolutions) c)) figures, bFigureDigests = digests, bTikz = tikzMap} pages, after))
+  where
+    composedBefore (LayoutKept composed _) = composed
 
 {- | The second stage of 'layoutPdf', on the settled pages: the notes
 numbered per page (docs/adr/0383), the sidenotes, the table of contents
@@ -2119,7 +2158,7 @@ its lines are numbered ('causalFreeFlow', root ADR 0801).
 The lines of each file are numbered from a multiple of the spacing
 ('layoutPdfSpaced').
 -}
-buildFlowCached :: Int -> StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Images -> Maybe Built -> Assumed -> IO Built
+buildFlowCached :: Int -> StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Images -> Maybe ComposedUnits -> Assumed -> IO Built
 buildFlowCached spacing stages cacheDir globalKey inp geom fonts images prev assumed = do
   let fe0 = flowEnv inp geom fonts images assumed
   (units, widths, jobs, composed, _) <- runStage stages PhaseLayoutCompose forceUnits (\(units, _, _, composed, reused) -> composeCounts (piBook inp) units composed reused) (composeUnits cacheDir globalKey fe0 prev)
@@ -2160,7 +2199,7 @@ wrapped, and the units composed: a unit at a time, in parallel. The last are
 the units whose composition is that of the round before or of the cache,
 which only the counts of the detailed timings ask for (root ADR 0831).
 -}
-composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Maybe Built -> IO ([(UnitId, Unit)], Map Int Sp, [UnitId], ComposedUnits, Set.Set UnitId)
+composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Maybe ComposedUnits -> IO ([(UnitId, Unit)], Map Int Sp, [UnitId], ComposedUnits, Set.Set UnitId)
 composeUnits cacheDir globalKey fe0 prev = do
   let inp = feInput fe
       assumed = feAssumed fe
@@ -2170,7 +2209,7 @@ composeUnits cacheDir globalKey fe0 prev = do
       inputs = Map.map (unitInput fe) unitAt
       -- the units the round before composed from the same input (root ADR 0898)
       unchanged = case prev of
-        Just p | (first', _) : _ <- units, Just before <- Map.lookup first' (cuInputs (bComposed p)), sameKey (uiBook before) (seBook (feSet fe)) -> Map.keysSet (Map.filter id (Map.intersectionWith (\old new -> sameKey (uiOwn old) (uiOwn new)) (cuInputs (bComposed p)) inputs))
+        Just p | Just (before, _) <- Map.minView (cuInputs p), sameKey (uiBook before) (seBook (feSet fe)) -> Map.keysSet (Map.filter id (Map.intersectionWith (\old new -> sameKey (uiOwn old) (uiOwn new)) (cuInputs p) inputs))
         _ -> Set.empty
       docGroups = Map.toList (Map.fromListWith (<>) [(uDocumentIndex u, [(i, u)]) | (i, u) <- units])
       docKeyFor docUnits =
@@ -2202,11 +2241,11 @@ composeUnits cacheDir globalKey fe0 prev = do
           Map.unions [t | Just (Right (_, _, t)) <- loaded]
         )
   let reused :: (ComposedUnits -> Map UnitId a) -> UnitId -> Maybe a
-      reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
+      reused field i = if Set.member i unchanged then Map.lookup i . field =<< prev else Nothing
       -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
       reusedBeside i = do
         p <- prev
-        let before = cuBesides (bComposed p)
+        let before = cuBesides p
             js = besideParagraphs unitAt before i
             -- the figure, the paragraphs beside it, and the unit after them, if there is one
             end = unitAfter unitAt (fromMaybe i (listToMaybe (reverse js)))

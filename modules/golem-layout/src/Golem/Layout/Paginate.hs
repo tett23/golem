@@ -83,6 +83,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.List (find, groupBy, mapAccumL, sortOn)
 import Data.Map.Strict (Map)
@@ -94,6 +95,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import GHC.Conc (par, pseq)
+import GHC.Generics (Generic)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
@@ -108,6 +110,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..), ruleAfter, ruleAfter
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (HeadingBlockAlign (..), KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax (SrcSpan)
+import Golem.Syntax.SameKey (SameKey, sameKey)
 
 {- | The pitch, span and offset of a heading of size @s@ and @m@ lines on
 a grid of font size @fs@ and pitch @p@: the body's ratio of pitch to
@@ -254,14 +257,19 @@ paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separat
 frames. The key holds every non-flow input; the avoid function is empty.
 -}
 data GridRoundKey = GridRoundKey !PageOptConfig !Bool !PageBreaking !(Map Int (Int, SrcSpan)) !(Set SrcSpan) !Int !Int !ColumnSet !Int
-  deriving stock (Eq)
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 data GridRoundCache = GridRoundCache !GridRoundKey ![Flow] [PageOut] [GridInterval]
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 {- | An interval of a round: its flows and whether more intervals follow, the
 state before it, what it gave, and the shortfalls of the pages up to its end.
 -}
 data GridInterval = GridInterval !([Flow], Bool) !St !GridSolved !(Map Int Int)
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | What the search of a round reads of its key, no frame of wrap around among it.
 roundEnv :: GridRoundKey -> Env
@@ -278,16 +286,16 @@ paginateGridRound :: Maybe GridRoundCache -> PageOptConfig -> Bool -> PageBreaki
 paginateGridRound old optCfg balance breaking hard held maxLines separatorLines base capacity flows =
   case old of
     Just memo@(GridRoundCache oldKey oldFlows pages _)
-      | oldKey == key && oldFlows == flows -> (pages, memo)
+      | sameKey oldKey key && sameKey oldFlows flows -> (pages, memo)
     _ ->
       let oldCheckpoints = case old of
-            Just (GridRoundCache oldKey _ _ cps) | oldKey == key -> cps
+            Just (GridRoundCache oldKey _ _ cps) | sameKey oldKey key -> cps
             _ -> []
           prefix = takeCommon intervals oldCheckpoints
           (start, shortfalls) = case listToMaybe (reverse prefix) of
             Just (GridInterval _ _ (GridSolved st _) sf) -> (st, sf)
             Nothing -> (initialState env, Map.empty)
-          fresh = solveIntervals env optCfg (drop (length prefix) oldCheckpoints) start shortfalls (drop (length prefix) intervals)
+          fresh = solveIntervals env optCfg (drop (length prefix) (pairedWith (length prefix) (length intervals) oldCheckpoints)) start shortfalls (drop (length prefix) intervals)
           checkpoints = prefix <> fresh
           finalShortfalls = case listToMaybe (reverse fresh) of
             Just (GridInterval _ _ _ sf) -> sf
@@ -301,23 +309,34 @@ paginateGridRound old optCfg balance breaking hard held maxLines separatorLines 
       | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
       | otherwise = splitIntervals base flows
     takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _ _) : rest)
-      | input == previous = checkpoint : takeCommon inputs rest
+      | sameKey input previous = checkpoint : takeCommon inputs rest
     takeCommon _ _ = []
+
+{- | The interval before for each of @n@ intervals, the first @common@ of both
+being the same: the others are paired from the end, so that an interval more
+or less leaves those after it with their own (root ADR 0896).
+-}
+pairedWith :: Int -> Int -> [a] -> [Maybe a]
+pairedWith common n before = [if i < common then at i else fromEnd (i + length before - n) | i <- [0 .. n - 1]]
+  where
+    fromEnd i = if i < common then Nothing else at i
+    at i = IntMap.lookup i places
+    places = IntMap.fromDistinctAscList (zip [0 ..] before)
 
 {- | The intervals solved one after another from a state, in parallel: each
 is solved at once from the state that the pages of d = 0 alone give before
 it, and taken over when the state before it is that one, or that one an even
 number of pages on ('movedBy'); any other is solved again from the state
 before it. The result is that of solving them in turn (root ADR 0892). An
-interval takes what the one at its place in the round before gave, where it
+interval takes what the one paired with it in the round before gave, where it
 can ('solvedBefore').
 -}
-solveIntervals :: Env -> PageOptConfig -> [GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
+solveIntervals :: Env -> PageOptConfig -> [Maybe GridInterval] -> St -> Map Int Int -> [([Flow], Bool)] -> [GridInterval]
 solveIntervals env optCfg before start shortfalls intervals = case intervals of
   _ : _ : _ -> foldr seq () guesses `pseq` foldr (par . snd) () longestFirst `pseq` chained start shortfalls (zip3 guesses guessed asked)
   _ -> chained start shortfalls [(start, solveFrom start input, input) | input <- asked]
   where
-    asked = zip (map Just before <> repeat Nothing) intervals
+    asked = zip (before <> repeat Nothing) intervals
     solveFrom st (old, input) = fromMaybe (solveWith env optCfg st input) (old >>= solvedBefore env st input)
     full st input = let GridSolved st' _ = solveWith env optCfg {pocShortfall = 0} st input in st'
     guesses = scanl full start (take (length intervals - 1) intervals)
@@ -333,6 +352,8 @@ solveIntervals env optCfg before start shortfalls intervals = case intervals of
 
 -- | The state after an interval, and the d of each of its pages, the last first.
 data GridSolved = GridSolved !St ![(Int, Int)]
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 -- | An interval solved from a state.
 solveWith :: Env -> PageOptConfig -> St -> ([Flow], Bool) -> GridSolved
@@ -379,7 +400,7 @@ solvedBefore env st (flows, hasMore) (GridInterval (oldFlows, oldMore) from solv
   where
     k = firstId flows - firstId oldFlows
     firstId = fromMaybe 0 . listToMaybe . concatMap flowSlotIds
-    sameFlows (a : as) (b : bs) = moveIds k a == b && sameFlows as bs
+    sameFlows (a : as) (b : bs) = sameKey (if k == 0 then a else moveIds k a) b && sameFlows as bs
     sameFlows as bs = null as && null bs
 
 {- | Whether a state holds no id of a line or a block that the search reads
@@ -487,9 +508,10 @@ results 'solvedBefore' gives (root ADR 0893).
 gridRoundReuse :: Maybe GridRoundCache -> GridRoundCache -> GridReuse
 gridRoundReuse previous (GridRoundCache key flows _ intervals) = case previous of
   Just (GridRoundCache oldKey oldFlows _ oldIntervals)
-    | oldKey == key ->
-        let whole = oldFlows == flows
-            taken = length (filter id (zipWith takenOver oldIntervals intervals))
+    | sameKey oldKey key ->
+        let whole = sameKey oldFlows flows
+            common = length (takeWhile id (zipWith (\(GridInterval a _ _ _) (GridInterval b _ _ _) -> sameKey a b) oldIntervals intervals))
+            taken = length (filter id (zipWith (maybe (const False) takenOver) (pairedWith common (length intervals) oldIntervals) intervals))
          in GridReuse whole (length intervals) (if whole then length intervals else taken)
   _ -> GridReuse False (length intervals) 0
   where
@@ -1849,7 +1871,7 @@ a column of the same page or a no-break waits for what was placed in it
 ('checkNoBreak').
 -}
 samePlacing :: St -> St -> Bool
-samePlacing a b = bare a == bare b && afterPageFigure a == afterPageFigure b && ((null (sNoBreak a) && closedBefore a && closedBefore b) || take 1 (sDone a) == take 1 (sDone b))
+samePlacing a b = sameKey (bare a) (bare b) && afterPageFigure a == afterPageFigure b && ((null (sNoBreak a) && closedBefore a && closedBefore b) || sameKey (take 1 (sDone a)) (take 1 (sDone b)))
   where
     bare st = st {sDone = [], sUnmet = [], sPageShortfall = Map.empty, sColumnEmpties = [], sColumnBodyLines = []}
 

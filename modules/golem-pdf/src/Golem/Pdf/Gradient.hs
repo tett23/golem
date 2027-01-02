@@ -61,7 +61,7 @@ instance NFData GradientColors where
 
 data Gradient = Gradient !GradientGeometry !GradientColors
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The colours of stops in swatches (root ADR 0793): process colours
 without overprint in DeviceCMYK as they were; otherwise on the plates of

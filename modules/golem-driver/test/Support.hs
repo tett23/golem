@@ -687,6 +687,7 @@ fakeFonts =
       lfUnicodeFont = Nothing,
       lfEmBoxCentral = const (38 / 100),
       lfCapHeight = const (7 / 10),
+      lfFaceDigest = const "",
       lfFaceFile = const ("fonts/b.otf", "truetype"),
       lfInkBox = \ix g -> case ix of
         8 -> Nothing

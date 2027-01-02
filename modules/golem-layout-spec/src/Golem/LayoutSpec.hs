@@ -409,7 +409,8 @@ text of a text frame, which the frame sets ('Golem.Typeset.Flow.Frames'), or the
 image of a frame that holds one (root ADR 0527).
 -}
 data ShapeContent = NoContent | TextContent | ImageContent
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | A shape of the layout (root ADR 0525): its path in sp, the origin at
 the top of the trimmed page and y going down; where its x is measured
@@ -426,7 +427,8 @@ data Shape = Shape
     shLineStyle :: !(Maybe LineStyleDef),
     shContent :: !ShapeContent
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The shape of a path of [paths] (root ADR 0525), its line style looked up in [line-styles]; none without a path.
 pathShape :: Style -> PathDef -> Maybe Shape

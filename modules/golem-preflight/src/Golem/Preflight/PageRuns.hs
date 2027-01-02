@@ -19,13 +19,17 @@ import Data.Int (Int32)
 import Data.Vector.Unboxed (Vector, (!))
 import Data.Vector.Unboxed qualified as U
 import Data.Word (Word8)
+import GHC.Generics (Generic)
 import Golem.Length (Sp (..))
 import Golem.Pdf.GlyphBuf (toInt32)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | The runs of a page, moved by a length on both axes: in arrays, or as they are when a number of one does not fit.
 data PageRuns = Packed !Sp !Table | Listed ![SourceRun]
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 instance Eq PageRuns where
   a == b = pageRuns a == pageRuns b
@@ -47,11 +51,13 @@ data SourceRun = SourceRun
     srSources :: ![SrcSpan],
     srFirst :: !(Maybe SrcSpan)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | What a cluster is: of the body, of a ruby, of a line drawn again, or generated (root ADR 0663).
 data RunRole = RoleBody | RoleRuby | RoleCopy | RoleGenerated
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (SameKey)
 
 data Table = Table
   { -- | the column, 0 for none
@@ -73,6 +79,8 @@ data Table = Table
     tbStart :: !(Vector Int32),
     tbEnd :: !(Vector Int32)
   }
+  deriving stock (Generic)
+  deriving anyclass (SameKey)
 
 data Row = Row !Int32 !Int32 !Word8 !Int32 !Int32 !Int32 !Int32 !Place ![Place]
 

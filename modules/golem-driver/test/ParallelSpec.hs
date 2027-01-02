@@ -35,6 +35,7 @@ import Golem.Typeset (Shaping (..))
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import ResidentSpec (residentParallelTests)
 import Support
 import System.Directory (listDirectory)
 import System.Environment (getEnvironment, getExecutablePath)
@@ -111,7 +112,8 @@ parallelTests :: Int -> TestTree
 parallelTests race =
   testGroup
     "parallel composition on every capability (golem-driver ADR 0001, 0002; Medium)"
-    [ testPropertyNamed
+    [ residentParallelTests,
+      testPropertyNamed
         "a generated manuscript with the fake fonts gives the bytes and diagnostics of a sequential build"
         "prop_parallelFakeFontsMatchSequential"
         ( withTests (fromIntegral (25 * race)) . property $ do

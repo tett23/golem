@@ -20,11 +20,12 @@ where
 import Control.DeepSeq (NFData)
 import GHC.Generics (Generic)
 import Golem.Length (Sp (..), divSp)
+import Golem.Syntax.SameKey (SameKey)
 
 -- | The line pitch p and the height h of the em box of a grid line, in sp.
 data RuleGrid = RuleGrid {rgPitch :: !Sp, rgFace :: !Sp}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The measures of one rule, in sp.
 data RuleSide = RuleSide
@@ -39,7 +40,7 @@ data RuleSide = RuleSide
     rsdOutside :: !(Maybe Sp)
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The fewest whole lines that hold n sp, not fewer than 0.
 linesFor :: Sp -> Sp -> Int

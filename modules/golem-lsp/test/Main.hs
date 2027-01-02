@@ -3,6 +3,7 @@
 module Main (main) where
 
 import AliasLspSpec (aliasLspTests)
+import BookPdfSpec (bookPdfTests)
 import ConflictSpec (conflictTests)
 import Control.Concurrent (forkIO)
 import Control.Monad (forM_, void)
@@ -59,7 +60,7 @@ import SheetFirstSpec (sheetFirstTests)
 import SheetPdfSpec (sheetPdfTests)
 import StaleS1Spec (staleS1Tests)
 import StandaloneEmetSpec (standaloneEmetTests)
-import Support (codesOf, renameAt)
+import Support (codesOf, noTypesetters, renameAt)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute, removeFile)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, (</>))
@@ -856,10 +857,10 @@ tests =
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
             expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
-        (decode =<< rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 resp) @?= decode expected
-        rewriteInitializeResponse MoveV1 False (M.IdInt 2) Utf8 resp @?= Nothing
-        rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\",\"params\":{\"type\":3,\"message\":\"m\"}}" @?= Nothing
-        rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32600,\"message\":\"m\"}}" @?= Nothing,
+        (decode =<< rewriteInitializeResponse MoveV1 noTypesetters (M.IdInt 1) Utf8 resp) @?= decode expected
+        rewriteInitializeResponse MoveV1 noTypesetters (M.IdInt 2) Utf8 resp @?= Nothing
+        rewriteInitializeResponse MoveV1 noTypesetters (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\",\"params\":{\"type\":3,\"message\":\"m\"}}" @?= Nothing
+        rewriteInitializeResponse MoveV1 noTypesetters (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32600,\"message\":\"m\"}}" @?= Nothing,
       withResource (session utf16Session) (const (pure ())) $ \s16 ->
         withResource (session utf8Session) (const (pure ())) $ \s8 ->
           testGroup
@@ -892,6 +893,7 @@ tests =
       tableWatchTests,
       conflictTests,
       sheetPdfTests,
+      bookPdfTests,
       scheduleTests,
       sheetFirstTests,
       staleS1Tests,
@@ -939,7 +941,7 @@ session spec = do
   aSource <- TE.decodeUtf8 <$> BS.readFile (root </> "a.gm")
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) noTypesetters serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig (withEncodings (ssEncodings spec) LT.fullLatestClientCaps) absRoot $ do
     initResp <- LT.initializeResponse
     doc <- LT.openDoc "a.gm" "golem"

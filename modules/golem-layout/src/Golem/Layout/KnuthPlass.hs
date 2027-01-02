@@ -120,7 +120,7 @@ data BoxContent = BoxContent
     bcMath :: !(Maybe MathBox)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Typed payload for math boxes carried from composition to drawing (root ADR 0761).
 data MathBox
@@ -151,7 +151,7 @@ data MarkBox = MarkBox
     -} mbNumber :: !(Maybe MarkNumber)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The channel of a note mark numbered per page (docs/adr/0383): the
 notes and the sidenotes count apart. The endnotes are a channel of their
@@ -182,7 +182,7 @@ data MarkNumber
         mnCiteNotation :: !(Maybe Text)
       }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A leaf of the structure tree of the PDF (docs/adr ADR 0183): the place
 of the composition, which the caller names, and the leaf in it, numbered
@@ -193,7 +193,7 @@ data Leaf = Leaf
     leafIndex :: !Int
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The leaf of a box of no place.
 noLeaf :: Leaf
@@ -250,7 +250,7 @@ data Item
       }
   | Penalty {itemWidth :: !Sp, itemPenalty :: !Int, itemHyphen :: !Hyphen}
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A glue of no kind and no size ('OtherGlue').
 glue :: Sp -> Sp -> Sp -> Item
@@ -319,7 +319,7 @@ data GlueKind
   | OutlinedWordSpaceGlue !Int
   | OutlinedOtherSpaceGlue !Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The kinds that can have a named stage in line adjustment.
 adjustableGlueKinds :: [GlueKind]
@@ -359,7 +359,7 @@ data AdjustOrder
   = AdjustUniform
   | AdjustStaged {aoShrink :: [[GlueKind]], aoStretch :: [[GlueKind]]}
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A hyphen break, of any kind (of the patterns, written, soft; docs/adr
 ADR 0272): consecutive ones cost 'pDoubleHyphenDemerits'. A break with the
@@ -440,7 +440,7 @@ data Line = Line
     lineAdjustOrder :: !AdjustOrder
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The natural width exceeds the target even when fully shrunk: 'lineOverflow' is positive.
 lineOverfull :: Line -> Bool

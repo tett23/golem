@@ -45,6 +45,7 @@ testFonts =
       lfEmbed = \_ _ _ -> pure (Left []),
       lfEmBoxCentral = const (38 / 100),
       lfCapHeight = const (7 / 10),
+      lfFaceDigest = const "",
       lfFaceFile = const ("fonts/b.otf", "truetype"),
       lfInkBox = \_ _ -> Nothing,
       lfRoleFeatures = const [],

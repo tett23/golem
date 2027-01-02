@@ -37,6 +37,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Span
 
 {- | A notice is below a warning (golem-syntax ADR 0002): something the
@@ -47,7 +48,7 @@ code, and only notices and infos can be silenced.
 -}
 data Severity = Error | Warning | Notice | Info
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | @G@ followed by five digits (docs/adr 0061). The upper two digits name
 the source (01 syntax, 02 eval, 03 project, 04 document, 05 lint, 06 plugin,
@@ -62,14 +63,14 @@ numbers in a stage start at 100.
 -}
 newtype DiagnosticCode = DiagnosticCode Text
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Fix = Fix
   { fixTitle :: !Text,
     fixEdits :: ![(SrcSpan, Text)]
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A value a machine reads from a diagnostic (golem-cli ADR 0006): a page
 number, a measured value, a path, whether --force-print passed the error
@@ -77,7 +78,7 @@ number, a measured value, a path, whether --force-print passed the error
 -}
 data Fact = FactInt !Integer | FactText !Text | FactInts ![Integer] | FactTexts ![Text] | FactBool !Bool
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Diagnostic = Diagnostic
   { diagCode :: !DiagnosticCode,
@@ -90,7 +91,7 @@ data Diagnostic = Diagnostic
     diagFacts :: ![(Text, Fact)]
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Profile = Dev | Prod
   deriving stock (Eq, Ord, Show)
