@@ -19,6 +19,12 @@ identity = Affine 1 0 0 1 0 0
 pen :: Pen
 pen = Pen 10 ButtCap MiterJoin 10 [] 0
 
+-- | The box around the parts of a region; nothing when it has no area.
+regionBounds :: Region -> Maybe Box
+regionBounds r = case regionParts r of
+  [] -> Nothing
+  bs -> Just (Box (minimum [x | Box x _ _ _ <- bs]) (minimum [y | Box _ y _ _ <- bs]) (maximum [x | Box _ _ x _ <- bs]) (maximum [y | Box _ _ _ y <- bs]))
+
 bounds :: Shape -> Maybe Box
 bounds s = regionBounds (region [s])
 

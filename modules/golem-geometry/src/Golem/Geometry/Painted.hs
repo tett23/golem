@@ -25,7 +25,6 @@ module Golem.Geometry.Painted
     region,
     overlap,
     regionParts,
-    regionBounds,
     regionReach,
   )
 where
@@ -368,12 +367,6 @@ regionParts (Region shapes) = case (commonBox shapes, essential shapes) of
       (low, high, edges) <- uncrossed slab,
       (e, f) <- spans only ((low + high) / 2) edges
     ]
-
--- | The box around the region; nothing when it has no area.
-regionBounds :: Region -> Maybe Box
-regionBounds r = case regionParts r of
-  [] -> Nothing
-  b : bs -> Just (foldl' around b bs)
 
 {- | A box that holds the region, known without working out the outline of a
 stroke; nothing only when the region has no area.
