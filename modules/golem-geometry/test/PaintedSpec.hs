@@ -3,11 +3,11 @@ module PaintedSpec (tests) where
 
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Geometry.Painted
-import Hedgehog hiding (assert)
+import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Test.Tasty
-import Test.Tasty.HUnit
+import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog
 
 rect :: Rational -> Rational -> Rational -> Rational -> Shape
@@ -85,5 +85,28 @@ tests =
             hit (x, y) = overlap (region [a, b]) (region [rect x y 2 2])
             near (x, y) (Box x0 y0 x1 y1) = x < x1 && x + 2 > x0 && y < y1 && y + 2 > y0
         [c | c <- cells, hit c, not (any (near c) both)] === []
-        any hit cells === not (null both)
+        any hit cells === not (null both),
+      testProperty "the reach of a stroke holds its bounds" . property $ do
+        let small = fromInteger <$> Gen.integral (Range.linearFrom 0 (-9) 9)
+            thin = (/ 7) . fromInteger <$> Gen.integral (Range.linear 0 99)
+            line = Line <$> Gen.bool <*> Gen.list (Range.linear 1 5) ((,) . (/ 3) <$> small <*> small)
+        matrix <- forAll (Affine <$> small <*> small <*> small <*> small <*> small <*> small)
+        drawn <-
+          forAll $
+            Pen
+              <$> thin
+              <*> Gen.element [ButtCap, RoundCap, SquareCap]
+              <*> Gen.element [MiterJoin, RoundJoin, BevelJoin]
+              <*> Gen.element [1, 2, 10, 1000, 1001, 1000000]
+              <*> Gen.element [[], [2, 1], [0, 3]]
+              <*> thin
+        found <- forAll (region . (: []) . stroked matrix drawn <$> Gen.list (Range.linear 1 2) line)
+        case regionBounds found of
+          Nothing -> success
+          Just inner@(Box x0 y0 x1 y1) -> do
+            annotateShow inner
+            reach <- evalMaybe (regionReach found)
+            let Box u0 v0 u1 v1 = reach
+            annotateShow reach
+            assert (u0 <= x0 && v0 <= y0 && u1 >= x1 && v1 >= y1)
     ]
