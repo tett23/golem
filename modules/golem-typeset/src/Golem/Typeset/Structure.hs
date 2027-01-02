@@ -35,6 +35,7 @@ import Golem.Typeset.Flow.Figures (captionEnv, tableEnv)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle)
 import Golem.Typeset.Flow.Notes (noteEnv, sidenoteEnv, sidenotePrefix)
 import Golem.Typeset.Flow.Types (FlowEnv (..), Frame (..), FrameKind (..), Unit (..), UnitKind (..), captionSite, cellSite, codeFileSite, codeRowSite, figureSite, markerSite, noteMarkCount, noteParagraphSite, noteSite, sidenoteSite, unitEnv, unitSite, withNoteMark)
+import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Fonts
 import Golem.Unicode.Undecided (withQuestionMarks)
 
@@ -54,7 +55,7 @@ the Figure of each figure by its unit (its BBox, from the drawing),
 @tocNumber the page number of each entry of the table of contents by its
 unit, as set (docs/adr/0267).
 -}
-structureTree :: FlowEnv -> [(Int, Unit)] -> (Int -> [P.Attribute]) -> (P.LeafId -> [P.Attribute]) -> (Int -> T.Text) -> (Int -> [T.Text]) -> (P.StructElem, Map P.AnnotId T.Text)
+structureTree :: FlowEnv -> [(UnitId, Unit)] -> (UnitId -> [P.Attribute]) -> (P.LeafId -> [P.Attribute]) -> (UnitId -> T.Text) -> (UnitId -> [T.Text]) -> (P.StructElem, Map P.AnnotId T.Text)
 structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
   let body = [(uFrames u, n) | (i, u) <- units, not (isEndNote u), n <- unitNodes i u]
       kids = concatMap nodeKids (build body)

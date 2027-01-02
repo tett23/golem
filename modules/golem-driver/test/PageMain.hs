@@ -66,6 +66,7 @@ import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import TitleNotesSpec (titleNotesTests)
 import UnconvertedSpec (unconvertedTests)
+import UnitNumbersSpec qualified
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
 
@@ -168,6 +169,7 @@ tests =
       testGroup "the paths and the borders of frames (root ADR 0525)" shapePathsTests,
       paragraphPitchTests,
       paragraphWrapPitchTests,
+      UnitNumbersSpec.tests,
       WrapOutlineSpec.tests,
       FigureCaptionPlacementSpec.tests,
       FigurePageSpec.tests,

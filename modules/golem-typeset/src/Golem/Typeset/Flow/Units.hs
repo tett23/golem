@@ -52,6 +52,7 @@ import Golem.Project.Style.Types (Composition (..), Dim (..), ParaAlign (..), Pa
 import Golem.Syntax
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Fonts
 import Golem.Unicode.CharClass (isLatinClass)
 
@@ -486,7 +487,7 @@ anchorAt at = \case
 fitted, for its line breaks or for its graphemes wider than its width,
 once for each paragraph, at its block, in the order of the units.
 -}
-fitWarnings :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+fitWarnings :: FlowEnv -> [(UnitId, Unit)] -> [Diagnostic]
 fitWarnings fe units =
   [ diagnostic "G07144" Warning (uSpan u) ("段落の字が fit-characters の " <> T.pack (show n) <> " 字分の幅に収まらないので、字取りをしません")
   | u <- nubOrdOn uSpan [u' | (_, u') <- units, isJust (unitFit u')],
@@ -499,7 +500,7 @@ fit-characters, an error at the fill; then each [distribute] whose
 phrase is longer than its width, a warning once for each, at it. In the
 order of the units, of the units whose inlines hold them.
 -}
-fillDistributeWarnings :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+fillDistributeWarnings :: FlowEnv -> [(UnitId, Unit)] -> [Diagnostic]
 fillDistributeWarnings fe units =
   [ diagnostic "G07147" Error sp "fit-characters の段落には fill を置けません"
   | u <- nubOrdOn uSpan [u' | (_, u') <- units, isJust (unitFit u')],

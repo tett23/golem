@@ -19,6 +19,8 @@ module Golem.Pdf.Writer
     Turn (..),
     turnRect,
     Mark (..),
+    TextCluster (..),
+    marksWithin,
     OutlineDirection (..),
     Segment (..),
     SubPath (..),
@@ -199,6 +201,14 @@ data OutlineDirection = OutlineHorizontal | OutlineVertical
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
+{- | The glyphs of a cluster, in order, and its text: drawn in ActualText
+when the ToUnicode entries of the fonts do not give the text back
+(golem-driver ADR 0030).
+-}
+data TextCluster = TextCluster {tcGlyphs :: ![(FontRef, Int)], tcText :: !Text}
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
 data Mark
   = -- | font, size, glyphs with their origins
     GlyphRun !FontRef !Sp ![(GlyphId, Sp, Sp)]
@@ -276,6 +286,11 @@ data Mark
     ActualText !Text ![Mark]
   | -- | A shaped cluster and its ink bounds, before PDF serialization.
     ConcealableGlyphs !(Maybe Rect) ![(FontRef, Int, Text)] [Mark]
+  | {- | Marks drawn before the ToUnicode entries of the book are known: the
+    clusters of their glyphs, in order, whose text the entries may not give
+    back, and the marks of them all (root ADR 0898). Written as the marks.
+    -}
+    PendingText ![TextCluster] ![Mark]
   | -- | Outlined cluster, with selection bounds and logical text (root ADR 0588).
     OutlineCluster !OutlineDirection !Rect !Text ![Mark]
   | {- | Invisible extraction text outside the structure tree. Its empty
@@ -328,6 +343,7 @@ instance NFData Mark where
     Form ref rect -> rect `seq` rnf ref
     ActualText text marks -> rnf (text, marks)
     ConcealableGlyphs rect glyphs marks -> maybe () (`seq` ()) rect `seq` rnf (glyphs, marks)
+    PendingText clusters marks -> rnf (clusters, marks)
     OutlineCluster direction rect text marks -> rect `seq` rnf (direction, text, marks)
     PdfKitCarrier direction rect text -> rect `seq` rnf (direction, text)
     PdfKitFormula direction rect text marks -> rect `seq` rnf (direction, text, marks)
@@ -390,6 +406,24 @@ sliceMarks buf from to = \case
             then RotatedGlyphRun font size glyphs
             else if scale == 1000 then GlyphRun font size glyphs else ScaledGlyphRun font size (fromIntegral scale) glyphs
     spOf = Sp . toInteger
+
+{- | The marks in a mark that holds others, and the mark that holds the
+marks given in their place; none for a mark that holds no others.
+-}
+marksWithin :: Mark -> ([Mark], [Mark] -> Mark)
+marksWithin = \case
+  Saved ms -> (ms, Saved)
+  Clipped rect ms -> (ms, Clipped rect)
+  ClippedPath path ms -> (ms, ClippedPath path)
+  Translated x y ms -> (ms, Translated x y)
+  ActualText t ms -> (ms, ActualText t)
+  ConcealableGlyphs rect uses ms -> (ms, ConcealableGlyphs rect uses)
+  PendingText clusters ms -> (ms, PendingText clusters)
+  OutlineCluster direction rect t ms -> (ms, OutlineCluster direction rect t)
+  PdfKitFormula direction rect t ms -> (ms, PdfKitFormula direction rect t)
+  ColourGlyphBox rect uses ms -> (ms, ColourGlyphBox rect uses)
+  Turned turn rect ms -> (ms, Turned turn rect)
+  mark -> ([], const mark)
 
 -- | The marks of content, in order.
 contentMarks :: Content -> [Mark]
@@ -820,6 +854,7 @@ markWithCarrier digits fontNames imageNames forms shadingNames carrier = mark
       ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
       ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
+      PendingText _ ms -> mconcat (map mark ms)
       ColourGlyphBox _ _ ms -> mconcat (map mark ms)
       OutlineCluster dir rect t ms -> outlineCarrier False t dir rect t ms
       PdfKitCarrier dir rect t -> outlineCarrier True "" dir rect t []
@@ -1134,6 +1169,7 @@ markImages = \case
   Clipped _ ms -> concatMap markImages ms
   ClippedPath _ ms -> concatMap markImages ms
   ConcealableGlyphs _ _ ms -> concatMap markImages ms
+  PendingText _ ms -> concatMap markImages ms
   ColourGlyphBox _ _ ms -> concatMap markImages ms
   ActualText _ ms -> concatMap markImages ms
   OutlineCluster _ _ _ ms -> concatMap markImages ms
@@ -1178,6 +1214,7 @@ fontsOf = \case
   Clipped _ ms -> concatMap fontsOf ms
   ClippedPath _ ms -> concatMap fontsOf ms
   ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
+  PendingText _ ms -> concatMap fontsOf ms
   ColourGlyphBox _ _ ms -> concatMap fontsOf ms
   ActualText _ ms -> concatMap fontsOf ms
   OutlineCluster _ _ _ ms -> concatMap fontsOf ms
@@ -1392,6 +1429,7 @@ documentObjectsIn digits version people strategy imageDigests input =
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
       ConcealableGlyphs _ _ ms -> concatMap formsOf ms
+      PendingText _ ms -> concatMap formsOf ms
       ColourGlyphBox _ _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
       OutlineCluster _ _ _ ms -> concatMap formsOf ms
@@ -1745,6 +1783,7 @@ usesRgb = \case
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
   ConcealableGlyphs _ _ ms -> any usesRgb ms
+  PendingText _ ms -> any usesRgb ms
   ColourGlyphBox _ _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
   OutlineCluster _ _ _ ms -> any usesRgb ms
@@ -1760,6 +1799,7 @@ markGradients = \case
   Clipped _ ms -> concatMap markGradients ms
   ClippedPath _ ms -> concatMap markGradients ms
   ConcealableGlyphs _ _ ms -> concatMap markGradients ms
+  PendingText _ ms -> concatMap markGradients ms
   ColourGlyphBox _ _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
   OutlineCluster _ _ _ ms -> concatMap markGradients ms
@@ -1821,6 +1861,7 @@ alignVerticalGlyphs fonts = content
       Clipped r ms -> Clipped r (concatMap marks ms)
       ClippedPath p ms -> ClippedPath p (concatMap marks ms)
       ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (concatMap marks ms)
+      PendingText clusters ms -> PendingText clusters (concatMap marks ms)
       ColourGlyphBox r uses ms -> ColourGlyphBox r uses (concatMap marks ms)
       ActualText t ms -> ActualText t (concatMap marks ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (concatMap marks ms)
@@ -1843,6 +1884,7 @@ screenContent = \case
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)
       ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map screenMark ms)
+      PendingText clusters ms -> PendingText clusters (map screenMark ms)
       ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (map screenMark ms)
@@ -1867,6 +1909,7 @@ markOpacities = \case
   Clipped _ ms -> concatMap markOpacities ms
   ClippedPath _ ms -> concatMap markOpacities ms
   ConcealableGlyphs _ _ ms -> concatMap markOpacities ms
+  PendingText _ ms -> concatMap markOpacities ms
   ColourGlyphBox _ _ ms -> concatMap markOpacities ms
   ActualText _ ms -> concatMap markOpacities ms
   OutlineCluster _ _ _ ms -> concatMap markOpacities ms
@@ -1918,6 +1961,7 @@ usesRegistration = \case
   Clipped _ ms -> any usesRegistration ms
   ClippedPath _ ms -> any usesRegistration ms
   ConcealableGlyphs _ _ ms -> any usesRegistration ms
+  PendingText _ ms -> any usesRegistration ms
   ColourGlyphBox _ _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
   OutlineCluster _ _ _ ms -> any usesRegistration ms

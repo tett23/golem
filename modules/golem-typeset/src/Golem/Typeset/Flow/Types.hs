@@ -131,6 +131,7 @@ import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..))
+import Golem.Typeset.Flow.UnitId (DocumentIndex, UnitId, unitPath)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Math (decodeMathSlot, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathFontOf)
 
@@ -347,7 +348,7 @@ data PlacedFigure = PlacedFigure
     -- | how a figure turned onto a page of its own is turned
     pfTurn :: !(Maybe P.Turn),
     -- | the unit of the figure: the place of its image and caption in the structure tree (docs/adr ADR 0183)
-    pfUnit :: !Int,
+    pfUnit :: !UnitId,
     -- | where its caption is, after a side that does not fit went below (root ADR 0509)
     pfCaptionAt :: !FigureCaptionPosition,
     -- | from the first grid line of the figure across the lines to its image and to its caption (root ADR 0509)
@@ -459,7 +460,7 @@ data PdfLayout = PdfLayout
     -- | visible rule separators by the id of their occupied line (root ADR 0398)
     plSeparatorRules :: !(Map Int SeparatorAppearance),
     -- | the units of the book by their indices, and the composition: what the structure tree is made of (docs/adr ADR 0183)
-    plUnits :: ![(Int, Unit)],
+    plUnits :: ![(UnitId, Unit)],
     plFlowEnv :: FlowEnv,
     -- | the caption of each table by its first grid line (docs/adr/0262)
     plTableCaptions :: !(Map Int CodeCaption),
@@ -472,7 +473,7 @@ data PdfLayout = PdfLayout
     entries of the bibliography; those of notes are found from their marks
     -} plDestAnchors :: !(Map LinkDest DestAnchor),
     -- | the page number of each entry of the table of contents as set, by its unit (docs/adr/0267)
-    plTocNumbers :: !(Map Int Text),
+    plTocNumbers :: !(Map UnitId Text),
     -- | the text frames by page number (root ADR 0438)
     plFrames :: !(Map Int [PlacedFrame]),
     plFigureDigests :: !(Map Text ByteString)
@@ -483,7 +484,7 @@ data PdfLayout = PdfLayout
 of a row, the caption of a table or a code block above it), or the image
 of a figure by its unit.
 -}
-data DestAnchor = AnchorLine !Int | AnchorFigure !Int
+data DestAnchor = AnchorLine !Int | AnchorFigure !UnitId
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
@@ -500,7 +501,7 @@ data Built = Built
     -- | the span of each heading block by its first line (golem-driver ADR 0009)
     bHeadingSpans :: Map Int SrcSpan,
     -- | the heading and the end of the title of each table of contents entry, by its last line
-    bTocLines :: Map Int (SrcSpan, Sp, Int),
+    bTocLines :: Map Int (SrcSpan, Sp, UnitId),
     -- | the file of each unit by the id of its first line (golem-driver ADR 0014)
     bLineFiles :: Map Int FileId,
     -- | the code block of each row of code (golem-driver ADR 0017)
@@ -515,7 +516,7 @@ data Built = Built
     -- | the span and the name in messages of each heading by its first line (golem-layout ADR 0020)
     bHeadingNames :: Map Int (SrcSpan, Text),
     -- | the units by their indices, and the composition (docs/adr ADR 0183)
-    bUnits :: [(Int, Unit)],
+    bUnits :: [(UnitId, Unit)],
     bFlowEnv :: FlowEnv,
     -- | the units composed and the marker widths of the lists, for the next round of S2 to reuse (docs/adr ADR 0251)
     bComposed :: ComposedUnits,
@@ -535,7 +536,7 @@ data Built = Built
     bBoxPadding :: Map Int Sp,
     bWrappedBefore :: Map Int Sp,
     bFreePages :: Maybe (Either PhysicalFailure [PageOutAt Sp]),
-    bUnitFirsts :: Map Int Int,
+    bUnitFirsts :: Map UnitId Int,
     bRetainedFlow :: [FlowAt Sp],
     {- | the images the frames may hold, by file and page, each with its
     size at 100% in sp (root ADR 0527); set once the pages are settled
@@ -568,7 +569,7 @@ data Assumed = Assumed
   { asLabels :: !(Map Text PageLabel),
     asMarks :: !(Map SrcSpan PageLabel),
     -- | the cuts of the lines under the frames of wrap around, by unit and line (root ADR 0438)
-    asCuts :: !(Map Int (Map Int (Sp, Sp))),
+    asCuts :: !(Map UnitId (Map Int (Sp, Sp))),
     -- | the master page of each page, when a master page has frames of wrap around (root ADR 0456)
     asMasters :: !(Map Int (Maybe Text)),
     -- | the page of a label or a mark that has none yet: 1, or not known for a sheet laid out alone (root ADR 0830)
@@ -822,8 +823,8 @@ data Unit = Unit
     uSource :: SizeSource,
     -- | the frames of the structure tree around the unit, outermost first (docs/adr ADR 0183)
     uFrames :: [Frame],
-    -- | the place of the unit among the units of the book, from 0 (docs/adr ADR 0183)
-    uIndex :: Int,
+    -- | the number of the unit: its file and its place in it (docs/adr ADR 0183, root ADR 0898)
+    uIndex :: UnitId,
     -- | the /Lang of the element of the unit, of a block with a language (docs/adr ADR 0187)
     uLang :: Maybe Text,
     -- | the box of a paragraph at the top of the document of a style with one (docs/adr/0271)
@@ -831,7 +832,7 @@ data Unit = Unit
     -- | Explicit S1 note context of a chapter-note paragraph, when prepared.
     uNoteCitationContext :: Maybe NoteCitationContext,
     -- | The immutable occurrence of the source document in the book.
-    uDocumentIndex :: Int,
+    uDocumentIndex :: DocumentIndex,
     -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
     uColumnSet :: Maybe ColumnSet,
     -- | Typed display math box payloads referenced by slot keys in 'uInlines' (root ADR 0761).
@@ -945,32 +946,32 @@ data FrameKind
   deriving anyclass (NFData)
 
 -- | The place of the text of a unit (docs/adr ADR 0183).
-unitSite :: Int -> [Int]
-unitSite i = [i, 0]
+unitSite :: UnitId -> [Int]
+unitSite i = unitPath i <> [0]
 
 -- | The place of the marker of the first paragraph of a list item.
-markerSite :: Int -> [Int]
-markerSite i = [i, 1]
+markerSite :: UnitId -> [Int]
+markerSite i = unitPath i <> [1]
 
 -- | The place of a cell of a table: its row (the header row is 0) and its column.
-cellSite :: Int -> Int -> Int -> [Int]
-cellSite i r c = [i, 2, r, c]
+cellSite :: UnitId -> Int -> Int -> [Int]
+cellSite i r c = unitPath i <> [2, r, c]
 
 -- | The place of the caption of a figure or a code block.
-captionSite :: Int -> [Int]
-captionSite i = [i, 3]
+captionSite :: UnitId -> [Int]
+captionSite i = unitPath i <> [3]
 
 -- | The place of a line of code, its rows when it wraps.
-codeRowSite :: Int -> Int -> [Int]
-codeRowSite i j = [i, 4, j]
+codeRowSite :: UnitId -> Int -> [Int]
+codeRowSite i j = unitPath i <> [4, j]
 
 -- | The place of the file name of a code block.
-codeFileSite :: Int -> [Int]
-codeFileSite i = [i, 6]
+codeFileSite :: UnitId -> [Int]
+codeFileSite i = unitPath i <> [6]
 
 -- | The place of the image of a figure.
-figureSite :: Int -> [Int]
-figureSite i = [i, 7]
+figureSite :: UnitId -> [Int]
+figureSite i = unitPath i <> [7]
 
 -- | The place of the body of a footnote, by its key: the same wherever its mark is.
 noteSite :: NoteId -> [Int]
@@ -1413,16 +1414,16 @@ data TableRefusal
 
 -- | The units composed, by their indices: what the numbering of the lines reads.
 data ComposedUnits = ComposedUnits
-  { cuUnits :: Map Int Unit,
+  { cuUnits :: Map UnitId Unit,
     -- | the paragraphs set beside a wrapped figure, with the line of the exclusion they start at
-    cuBesides :: Map Int (Composed, Int),
+    cuBesides :: Map UnitId (Composed, Int),
     -- | the figures with their errors, notices and index marks
-    cuFigures :: Map Int (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]),
+    cuFigures :: Map UnitId (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]),
     -- | the other units of text
-    cuSingles :: Map Int Composed,
-    cuTables :: Map Int (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])),
-    cuCodeBlocks :: Map Int SetCode,
-    cuBesideControls :: Set.Set Int
+    cuSingles :: Map UnitId Composed,
+    cuTables :: Map UnitId (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])),
+    cuCodeBlocks :: Map UnitId SetCode,
+    cuBesideControls :: Set.Set UnitId
   }
   deriving stock (Generic)
   deriving anyclass (NFData)
@@ -1443,7 +1444,7 @@ data Numbered = Numbered
     nuTables :: Map Int TableGeometry,
     nuHeadingSpans :: Map Int SrcSpan,
     -- | the heading, the end of the title and the unit of each table of contents entry, by its last line
-    nuTocLines :: Map Int (SrcSpan, Sp, Int),
+    nuTocLines :: Map Int (SrcSpan, Sp, UnitId),
     -- | the caption of each table by its first grid line (docs/adr/0262)
     nuTableCaptions :: Map Int CodeCaption,
     -- | each box by its id, and its settings (docs/adr/0271)

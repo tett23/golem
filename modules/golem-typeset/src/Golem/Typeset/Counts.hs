@@ -23,12 +23,13 @@ import Golem.Layout.Table (SetCell (..), SetTable (..))
 import Golem.Length (Sp)
 import Golem.Pdf qualified as P
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.UnitId (UnitId)
 
 {- | The composition of the units of a round: the units, those composed and
 those whose composition is of an earlier round or the cache, and the lines
 in the two.
 -}
-composeCounts :: Book -> [(Int, Unit)] -> ComposedUnits -> Set Int -> [IrCount]
+composeCounts :: Book -> [(UnitId, Unit)] -> ComposedUnits -> Set UnitId -> [IrCount]
 composeCounts book units composed reused =
   [ IrCount "document.node" (documentNodeCount (bookDocs book)) 0 0,
     IrCount "unit" (length units) (length units) 0,
@@ -53,7 +54,7 @@ composeCounts book units composed reused =
         within ls = sum [1 | l <- ls, item <- lineItems l, is item]
 
 -- | Each composition by its unit: how many items it was broken from, and its lines, those of its notes and its caption too.
-compositionParts :: ComposedUnits -> [(Int, (Int, [Line]))]
+compositionParts :: ComposedUnits -> [(UnitId, (Int, [Line]))]
 compositionParts composed =
   [(i, text c) | (i, (c, _)) <- Map.toList (cuBesides composed)]
     <> [(i, text c) | (i, c) <- Map.toList (cuSingles composed)]
@@ -142,6 +143,7 @@ marksIn = \case
   P.Translated _ _ ms -> concatMap allMarks ms
   P.ActualText _ ms -> concatMap allMarks ms
   P.ConcealableGlyphs _ _ ms -> concatMap allMarks ms
+  P.PendingText _ ms -> concatMap allMarks ms
   P.OutlineCluster _ _ _ ms -> concatMap allMarks ms
   P.PdfKitFormula _ _ _ ms -> concatMap allMarks ms
   P.ColourGlyphBox _ _ ms -> concatMap allMarks ms

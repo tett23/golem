@@ -42,6 +42,7 @@ library
                     Golem.Typeset.Flow.Heads
                     Golem.Typeset.Flow.Notes
                     Golem.Typeset.Flow.Types
+                    Golem.Typeset.Flow.UnitId
                     Golem.Typeset.Flow.Units
                     Golem.Typeset.FoldMarks
                     Golem.Typeset.FontProvider
@@ -50,6 +51,7 @@ library
                     Golem.Typeset.GlyphRuns
                     Golem.Typeset.GlyphUse
                     Golem.Typeset.PageSummary
+                    Golem.Typeset.PageView
                     Golem.Typeset.PlainRun
                     Golem.Typeset.Label
                     Golem.Typeset.Math
@@ -66,6 +68,7 @@ library
                     Golem.Typeset.Tikz
                     Golem.Typeset.TikzText
                     Golem.Typeset.TextLayer
+                    Golem.Typeset.TextPass
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.Flow.Frames
@@ -168,6 +171,7 @@ test-suite golem-typeset-test
     RunningHeadSpec
     SvgColorSpec
     TcySpec
+    TextPassSpec
     UnicodeFontsSpec
     WrapMarkSpec
   build-depends:

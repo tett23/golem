@@ -181,11 +181,11 @@ data LabelGlyph = LabelGlyph
   }
 
 {- | The marks of a label of a drawing of a size placed on a rectangle of the
-page, and its glyphs. The function gives the code of a glyph, and the one
-before it whether the glyphs of a text read back as it.
+page, and its glyphs. The function gives the font of a face. A text waits for
+the ToUnicode entries in 'P.PendingText' (root ADR 0898).
 -}
-labelMarks :: LoadedFonts -> (Int -> P.FontRef) -> ([Placed Rational] -> Text) -> (Rational, Rational) -> Rect -> Matrix6 -> SetLabel -> ([P.Mark], [LabelGlyph])
-labelMarks fonts fontOf readBack (w, h) (Rect left bottom width height) m label =
+labelMarks :: LoadedFonts -> (Int -> P.FontRef) -> (Rational, Rational) -> Rect -> Matrix6 -> SetLabel -> ([P.Mark], [LabelGlyph])
+labelMarks fonts fontOf (w, h) (Rect left bottom width height) m label =
   ([P.Saved (P.SetColor (paintSwatch (sbPaint label)) : concatMap partMarks (sbParts label))], concatMap partGlyphs (sbParts label))
   where
     size = sbSize label
@@ -207,8 +207,7 @@ labelMarks fonts fontOf readBack (w, h) (Rect left bottom width height) m label 
     partMarks (of', part)
       | null marks = []
       | ltMath of' = if T.null (ltText of') then marks else [P.ActualText (ltText of') marks]
-      | readBack (ppItems part) == ltText of' = marks
-      | otherwise = [P.ActualText (ltText of') marks]
+      | otherwise = [P.PendingText [P.TextCluster [(fontOf (pgFace g), pgGlyph g) | g@PlacedGlyph {} <- ppItems part] (ltText of')] marks]
       where
         marks = concatMap run (NonEmpty.groupBy ((==) `on` runKey) (ppItems part))
     runKey = \case

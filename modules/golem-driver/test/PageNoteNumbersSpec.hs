@@ -14,7 +14,7 @@ import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Length (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
-import Golem.Typeset.Flow.Build (Settled (..), numberPages, settlePages)
+import Golem.Typeset.Flow.Build (Settled (..), lineSpacing, numberPages, settlePages)
 import Golem.Typeset.Flow.Types (Built (..))
 import Support
 import System.FilePath ((</>))
@@ -152,7 +152,7 @@ pageNoteNumbersTests =
       -- 12 notes: the marks before the numbering run to *12, those of the pages are short
       let src = sourceOf (concat (replicate 12 [WithNote, Filler, Filler, Filler, Filler, Filler]))
       -- the pages settled before the notes are numbered per page, then numbered on them as the product does
-      r <- withMiniInput fakeProvider miniManifest pageStyle src [] $ \inp geom fonts -> fmap (\settled -> (settled, numberPages settled)) <$> settlePages inp geom fonts
+      r <- withMiniInput fakeProvider miniManifest pageStyle src [] $ \inp geom fonts -> fmap (\settled -> (settled, numberPages settled)) <$> settlePages lineSpacing inp geom fonts
       case r of
         Right (Right (Settled _ _ built pages, Right numbered)) -> do
           let unnumbered = bLines built

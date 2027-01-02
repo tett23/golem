@@ -34,7 +34,7 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), indexLines, layoutPdf, tocPage)
-import Golem.Typeset.Flow.Build (Settled (..), numberPages, settlePages)
+import Golem.Typeset.Flow.Build (Settled (..), lineSpacing, numberPages, settlePages)
 import Golem.Typeset.Flow.Heads (bibliographyLinesWithLabels)
 import Golem.Typeset.Flow.Types (Built (bLines))
 import OnlyWithPlugins (onlyWithPlugins)
@@ -466,7 +466,7 @@ bibliographyFormatTests =
               prepared = Map.singleton (NoteCitationContext target FootnoteChannel (if usePieces then targetNumber + 1 else 999) 0) (citation, items, [piece])
               book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing nodes)]], bookNoteCitationPieces = prepared}
           -- the pages settled before the notes are numbered per page, then numbered on them as the product does
-          initial@(Settled _ _ _ initialPages) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          initial@(Settled _ _ _ initialPages) <- settlePages lineSpacing input {piBook = book} geom fonts >>= either (assertFailure . show) pure
           unless resetPage (length initialPages @?= 1)
           let final = numberPages initial
           if targetNumber == 50 || resetPage || not usePieces
@@ -499,7 +499,7 @@ bibliographyFormatTests =
             references lines' = [(mnNumber number, bcText box) | line <- allLines lines', Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber markBox]]
             calls lines' = length [() | line <- allLines lines', Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number <- [mbNumber markBox], mnCall number]
         -- the lines settled before the notes are numbered per page, and those numbered on them
-        initial@(Settled _ _ built _) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+        initial@(Settled _ _ built _) <- settlePages lineSpacing input {piBook = book} geom fonts >>= either (assertFailure . show) pure
         numbered <- either (assertFailure . show) pure (numberPages initial)
         references (bLines built) @?= [(2, "2"), (2, "2")]
         references (plLines numbered) @?= [(1, "1"), (1, "1")]
@@ -523,7 +523,7 @@ bibliographyFormatTests =
               text lines' = T.concat [bcText box | sl <- Map.elems lines', Box _ box <- lineItems (slLine sl)]
               pageLocal = numbering == "page" && not endnotes
           -- the lines settled before the notes are numbered per page, and those numbered on them
-          unnumbered@(Settled _ _ built _) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          unnumbered@(Settled _ _ built _) <- settlePages lineSpacing input {piBook = book} geom fonts >>= either (assertFailure . show) pure
           deferred (bLines built) @?= if pageLocal then [(1, "一"), (2, "二")] else []
           numberedLayout <- either (assertFailure . show) pure (numberPages unnumbered)
           assertBool "notes reach separate physical pages" (length (gridPages numberedLayout) >= 2)

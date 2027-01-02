@@ -28,6 +28,7 @@ module Golem.Typeset.Fonts
     PdfInput (..),
     bookLanguage,
     docStyle,
+    styleOfFile,
     bodyRole,
     bodyFontDiagnostics,
     usedRoles,
@@ -429,7 +430,11 @@ bookLanguage = mdLanguage . manifestMetadata . projectManifest . piProject
 
 -- | The style of a document: style.toml with the styles its file defines (docs/adr ADR 0014).
 docStyle :: PdfInput -> FileId -> Style
-docStyle inp fid = maybe (piStyle inp) (withLocalStyles (piStyle inp)) (Map.lookup fid (piLocalStyles inp))
+docStyle inp = styleOfFile (piStyle inp) (piLocalStyles inp)
+
+-- | 'docStyle' from style.toml and the styles of the files.
+styleOfFile :: Style -> Map FileId LocalStyles -> FileId -> Style
+styleOfFile style locals fid = maybe style (withLocalStyles style) (Map.lookup fid locals)
 
 -- | The body font role: @body@, or the first role when there is none.
 bodyRole :: Style -> Text
