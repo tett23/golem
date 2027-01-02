@@ -203,7 +203,7 @@ pageViews inp geom fonts layout sources = zipWith3 view pages (pageMasterNames i
     -- the first line with the mark of each footnote
     noteLines = Map.fromListWith (\_ old -> old) [(nid, lid) | (lid, sl) <- Map.toAscList (plLines layout), (nid, _) <- slNotes sl]
     spanOf lid = snd <$> Map.lookupLE lid (plLineSpans layout)
-    look name = masterLook (piStyle inp) (pgFontSize geom) name
+    look = masterLook (piStyle inp) (pgFontSize geom)
     setLine name = masterLine inp geom fonts (look name)
     view ps named bodyFrame = case ps of
       [] -> emptyPageView

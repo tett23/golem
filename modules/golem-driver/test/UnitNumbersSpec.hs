@@ -11,15 +11,15 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Driver
-import Golem.Layout.KnuthPlass (Item (..), Line (..))
+import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (pageGeometry)
+import Golem.Length (Sp)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..))
 import Golem.Typeset.Flow.Build (layoutPdfSpaced, lineSpacing)
-import Golem.Typeset.Flow.Types (BoxContent (..))
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
