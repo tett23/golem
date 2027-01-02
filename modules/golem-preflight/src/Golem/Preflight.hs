@@ -26,7 +26,7 @@ import Data.ByteString (ByteString)
 import Data.Char (isControl, isMark)
 import Data.List (minimumBy, nub, nubBy, sortOn, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing, maybeToList)
 import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -35,7 +35,7 @@ import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Geometry.Folds (Folds (..))
 import Golem.Geometry.Outline (Edge, dieTolerance, edgeDistance2, entersRect, insidePolygon, rectDistance2)
-import Golem.Geometry.Painted (Box (..), overlap, regionBounds, regionParts)
+import Golem.Geometry.Painted (Box (..), overlap, regionParts, regionReach)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintArea (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, swatchUse, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
@@ -919,14 +919,20 @@ finishingLimits r v
         | (plate, role, limit) <- limits,
           not (onEdges role),
           Just least <- [clearance limit],
-          (_, ps, ds@(_ : _)) <- groups [((), parPage a, Sp (floor d)) | (a, plates) <- finishingAreas v, plate `elem` plates, Just frame <- [Map.lookup (parPage a) frames], Just d <- [distances frame (parRegion a)], d < fromInteger (L.unSp least)]
+          (_, ps, ds@(_ : _)) <- groups [((), parPage a, Sp (floor d)) | (a, plates) <- finishingAreas v, plate `elem` plates, Just frame <- [Map.lookup (parPage a) frames], Just d <- [nearer (fromInteger (L.unSp least)) (distances frame) (parRegion a)]]
         ]
-    fromEdges frame covered = do
-      Box x0 y0 x1 y1 <- regionBounds covered
+    -- the distance when it is under the least; the box that the paint can reach is tried first, as the parts of a stroke take long
+    nearer least distance covered = do
+      let below d = if d < least then Just d else Nothing
+      _ <- distance (maybeToList (regionReach covered)) >>= below
+      distance (regionParts covered) >>= below
+    fromEdges frame covered =
       let Rect tx ty tw th = pfTrimBox frame
-      pure (max 0 (minimum [x0 - inSp tx, y0 - inSp ty, inSp (tx + tw) - x1, inSp (ty + th) - y1]))
+       in case [d | Box x0 y0 x1 y1 <- covered, d <- [x0 - inSp tx, y0 - inSp ty, inSp (tx + tw) - x1, inSp (ty + th) - y1]] of
+            [] -> Nothing
+            ds -> Just (max 0 (minimum ds))
     fromFolds frame covered =
-      case [d | Just (Folds xs ys) <- [pfFolds frame], Box x0 y0 x1 y1 <- regionParts covered, d <- [away (inSp x) x0 x1 | x <- xs] <> [away (inSp y) y0 y1 | y <- ys]] of
+      case [d | Just (Folds xs ys) <- [pfFolds frame], Box x0 y0 x1 y1 <- covered, d <- [away (inSp x) x0 x1 | x <- xs] <> [away (inSp y) y0 y1 | y <- ys]] of
         [] -> Nothing
         ds -> Just (minimum ds)
     -- the lines that cut, crease and perforate are on the edges and the folds (root ADR 0843)

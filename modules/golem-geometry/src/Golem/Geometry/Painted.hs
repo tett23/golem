@@ -25,7 +25,7 @@ module Golem.Geometry.Painted
     region,
     overlap,
     regionParts,
-    regionBounds,
+    regionReach,
   )
 where
 
@@ -78,11 +78,12 @@ boxOf ((x, y) : rest) = Just (foldl' (\b (u, v) -> around b (Box u v u v)) (Box 
 -- ------------------------------------------------------------------ shapes
 
 {- | What one path covers. 'Pieces' are convex and counterclockwise, and
-cover what any of them covers.
+cover what any of them covers; the first box is around them, and the second
+holds the first, and is known without working them out.
 -}
 data Shape
   = Filled !FillRule ![[RPoint]] !(Maybe Box)
-  | Pieces ![([RPoint], Box)] !(Maybe Box)
+  | Pieces [([RPoint], Box)] (Maybe Box) (Maybe Box)
   deriving stock (Eq, Show)
 
 snap :: RPoint -> RPoint
@@ -103,21 +104,28 @@ boxes :: [[RPoint]] -> Shape
 boxes = pieces
 
 pieces :: [[RPoint]] -> Shape
-pieces polygons = Pieces kept (case map snd kept of [] -> Nothing; b : bs -> Just (foldl' around b bs))
+pieces polygons = Pieces kept bounds bounds
   where
+    bounds = case map snd kept of [] -> Nothing; b : bs -> Just (foldl' around b bs)
     kept = [(p, b) | raw <- polygons, let q = map snap raw, area q /= 0, let p = if area q < 0 then reverse q else q, Just b <- [boxOf p]]
     area p = sum [x * v - u * y | ((x, y), (u, v)) <- zip p (drop 1 p <> take 1 p)]
 
 shapeBox :: Shape -> Maybe Box
 shapeBox = \case
   Filled _ _ b -> b
-  Pieces _ b -> b
+  Pieces _ b _ -> b
+
+-- | A box that holds the box of the shape, without the pieces of a stroke.
+shapeReach :: Shape -> Maybe Box
+shapeReach = \case
+  Filled _ _ b -> b
+  Pieces _ _ b -> b
 
 -- | Whether the shape is all of its box.
 isBox :: Shape -> Bool
 isBox shape = case shape of
   Filled _ [p] (Just b) -> corners b p
-  Pieces [(p, _)] (Just b) -> corners b p
+  Pieces [(p, _)] (Just b) _ -> corners b p
   _ -> False
   where
     corners (Box x0 y0 x1 y1) p =
@@ -155,8 +163,21 @@ extremes exact.
 stroked :: Affine -> Pen -> [Line] -> Shape
 stroked matrix pen lines' = case inverse matrix of
   Nothing -> pieces []
-  Just back -> pieces (map (map (transform matrix)) (concatMap (strokeLine disc pen) [l {linePoints = map (transform back) (linePoints l)} | l <- lines']))
+  Just back -> reaching (pieces (map (map (transform matrix)) (concatMap (strokeLine disc pen) [l {linePoints = map (transform back) (linePoints l)} | l <- lines'])))
     where
+      -- No piece goes farther from the line than a mitre, or twice the half
+      -- of the width. The hundredth and the sp are for the rounded roots and
+      -- the snapping; roots are too coarse for the corner of a mitre limit
+      -- above 1000, so there the pieces tell.
+      reaching shape = case shape of
+        Pieces ps bounds _ | penMiter pen <= 1000 -> Pieces ps bounds (widened <$> boxOf (concatMap linePoints lines'))
+        _ -> shape
+      widened (Box x0 y0 x1 y1) =
+        let Affine a b c d _ _ = matrix
+            far = penWidth pen / 2 * max 2 (penMiter pen) * 101 / 100
+            across = far * (abs a + abs c) + 1
+            along = far * (abs b + abs d) + 1
+         in Box (x0 - across) (y0 - along) (x1 + across) (y1 + along)
       -- the circle around the origin, flattened where it is in sp
       disc =
         let r = penWidth pen / 2
@@ -301,8 +322,12 @@ region = Region
 
 -- | The box every shape reaches into; nothing when it has no area.
 commonBox :: [Shape] -> Maybe Box
-commonBox shapes = do
-  bs <- mapM shapeBox shapes
+commonBox = meeting shapeBox
+
+-- | The box that the boxes of the shapes have in common, when it has an area.
+meeting :: (Shape -> Maybe Box) -> [Shape] -> Maybe Box
+meeting boxAround shapes = do
+  bs <- mapM boxAround shapes
   b <- case bs of
     [] -> Nothing
     first : rest -> Just (foldl' common first rest)
@@ -319,7 +344,7 @@ essential = go []
 
 -- | Whether two regions share a positive area.
 overlap :: Region -> Region -> Bool
-overlap (Region a) (Region b) = case commonBox (a <> b) of
+overlap (Region a) (Region b) = case regionReach (Region (a <> b)) >> commonBox (a <> b) of
   Nothing -> False
   Just _ -> let shapes = essential (a <> b) in all isBox shapes || any (anywhere shapes) (slabs shapes)
   where
@@ -335,7 +360,7 @@ regionParts :: Region -> [Box]
 regionParts (Region shapes) = case (commonBox shapes, essential shapes) of
   (Nothing, _) -> []
   (Just b, only) | all isBox only -> [b]
-  (_, [Pieces ps _]) -> map snd ps
+  (_, [Pieces ps _ _]) -> map snd ps
   (_, only) ->
     [ Box (min (xAt e low) (xAt e high)) low (max (xAt f low) (xAt f high)) high
     | slab <- slabs only,
@@ -343,11 +368,11 @@ regionParts (Region shapes) = case (commonBox shapes, essential shapes) of
       (e, f) <- spans only ((low + high) / 2) edges
     ]
 
--- | The box around the region; nothing when it has no area.
-regionBounds :: Region -> Maybe Box
-regionBounds r = case regionParts r of
-  [] -> Nothing
-  b : bs -> Just (foldl' around b bs)
+{- | A box that holds the region, known without working out the outline of a
+stroke; nothing only when the region has no area.
+-}
+regionReach :: Region -> Maybe Box
+regionReach (Region shapes) = meeting shapeReach shapes
 
 -- | An edge of the shape of a number, from its low end to its high end: 1 when the polygon goes up along it, −1 down.
 data Edge = Edge !Int !Int !RPoint !RPoint
@@ -390,7 +415,7 @@ slabs shapes = case commonBox shapes of
 polygonsNear :: Box -> Shape -> [[RPoint]]
 polygonsNear box = \case
   Filled _ ps _ -> ps
-  Pieces ps _ -> [p | (p, b) <- ps, hasArea (common b box)]
+  Pieces ps _ _ -> [p | (p, b) <- ps, hasArea (common b box)]
 
 -- | A slab cut at the heights where two of its edges cross, the edges of each part from the left.
 uncrossed :: (Rational, Rational, [Edge]) -> [(Rational, Rational, [Edge])]
