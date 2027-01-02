@@ -304,7 +304,7 @@ abb を読み終えたとき、集合は「繰り返しの中にいる」と「�
 
 第[ref-number ch-dfa]章の DFA は、その集合を前もって番号の振られた状態にまとめておく。
 このパターンの DFA は状態が四つで済み、照合のあいだは表を引いて次の状態の番号を得るだけである。
-状態の一つひとつの意味は、第[ref-number ch-automata]章の図 3.1 に書いてある。
+状態の一つひとつの意味は、第[ref-number ch-automata]章の図 [ref-number fig-automata-dfa] に書いてある。
 
 第[ref-number ch-derivatives]章の微分は、状態の代わりに「残りの入力が一致すべき正規表現」を持つ。
 a を読むと式は [code: (a\|b)*abb\|bb] になり、続けて b を読むと [code: (a\|b)*abb\|b]、もう一つ b を読むと [code: (a\|b)*abb] と ε の選択になる。

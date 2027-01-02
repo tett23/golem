@@ -50,10 +50,13 @@ Cox がのちの記事で「仮想機械による方法」として説明した�
 
 [code: a*b] を翻訳した命令の列で、この対応を確かめる。
 
+@label fig-thompson-nfa
+@figure
+:::
 @dg.states 7 [= [6]] [= [[0,1],[1,2],[1,4],[2,3],[3,1],[4,5],[5,6]]] [= ["ε","ε","ε","a","ε","b","ε"]]
 
-@style caption
-図 5.1　[code: a*b] の命令の列を状態の図にしたもの。状態は左から命令の番号 0〜6 にあたる q[style sub: 0]〜q[style sub: 6] で、q[style sub: 6] が受理状態。q[style sub: 2] から q[style sub: 3] への矢印が a、q[style sub: 4] から q[style sub: 5] への矢印が b を読む遷移で、ほかはすべて ε 遷移である。q[style sub: 1] から上の弧で q[style sub: 4] へ、q[style sub: 3] から下の弧で q[style sub: 1] へ戻る。
+[code: a*b] の命令の列を状態の図にしたもの。状態は左から命令の番号 0〜6 にあたる q[style sub: 0]〜q[style sub: 6] で、q[style sub: 6] が受理状態。q[style sub: 2] から q[style sub: 3] への矢印が a、q[style sub: 4] から q[style sub: 5] への矢印が b を読む遷移で、ほかはすべて ε 遷移である。q[style sub: 1] から上の弧で q[style sub: 4] へ、q[style sub: 3] から下の弧で q[style sub: 1] へ戻る。
+:::
 
 ```text
 0: save 0
@@ -65,7 +68,7 @@ Cox がのちの記事で「仮想機械による方法」として説明した�
 6: match
 ```
 
-図5.1 の q[style sub: 1] が [code: *] の分かれ道である。
+図 [ref-number fig-thompson-nfa] の q[style sub: 1] が [code: *] の分かれ道である。
 q[style sub: 2] に進めば [code: a] をもう一つ読み、q[style sub: 3] から q[style sub: 1] に戻ってもう一度分かれる。
 q[style sub: 4] に進めば繰り返しを抜けて [code: b] を読みに行く。
 [code: split 2, 4] の二つの飛び先のうち、先に書いた 2 を優先するという約束も、この命令に込めてある。
