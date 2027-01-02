@@ -561,11 +561,11 @@ data Expansion = Expansion
 data Outside = Outside {outsideOrigin :: !Origin, outsideSource :: !Text}
   deriving stock (Eq, Show)
 
-{- | A definition that is taken out of the manuscript: the places in the text
-of its calls, and of those that took its default, and what to say when no
-output has any.
+{- | A definition that is taken out of the manuscript: the ranges of the text
+that its calls became, and those that took its default, and what to say when
+no output has any.
 -}
-data DefinitionUse = DefinitionUse {useCalls :: ![Int], useDefaults :: ![Int], useNotice :: !Remark, useDefaultNotice :: !(Maybe Remark)}
+data DefinitionUse = DefinitionUse {useCalls :: ![(Int, Int)], useDefaults :: ![(Int, Int)], useNotice :: !Remark, useDefaultNotice :: !(Maybe Remark)}
 
 -- | A part of the text: its length, its frame, and its offset in the file of the frame.
 data Segment = Segment !Int !Int !Int
@@ -603,7 +603,7 @@ data Expanding = Expanding
     eTaken :: ![(Origin, Treatment)],
     eNotices :: ![Remark],
     eReasons :: !(Map Place Text),
-    eUses :: ![((Bool, Text), Int, Bool)],
+    eUses :: ![((Bool, Text), (Int, Int), Bool)],
     -- | the names that are defined before this place
     eDefined :: !(Set (Bool, Text))
   }
@@ -818,18 +818,19 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           take' ctx t (callRest c) Expanded
           take' ctx (callRest c) end CommentOrBlank
           frame <- enter ctx t (callRest c)
-          use t d c (callRest c)
-          expandInto ctx t (callRest c) frame (callText c)
+          use t d c (callRest c) (expandInto ctx t (callRest c) frame (callText c))
           walk ctx at end
 
-        use from d c end = do
+        use from d c end expanding = do
           -- a default value that the text has no place for is not used by the call either
           let placed = 1 `elem` argumentNumbers (defBody d) || maybe True (T.null . T.strip) (defDefault d)
-          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), eSize s, callTookDefault c && placed) : eUses s}
           let unused = [(k, v) | (k, v) <- zip [1 :: Int ..] (callArguments c), k `notElem` argumentNumbers (defBody d), not (T.null (T.strip v)), k > 1 || not (callTookDefault c)]
           unless (null unused) $ do
             Origin file range <- gets (position ctx from end)
             say (Remark "G10103" file range (shownName (defEnvironment d, defName d) <> " の展開で使わない" <> T.intercalate "、" ["引数 " <> tshow k <> " の `" <> oneLine v <> "`" | (k, v) <- unused] <> " を落としました"))
+          start <- gets eSize
+          expanding
+          modify' $ \s -> s {eUses = ((defEnvironment d, defName d), (start, eSize s), callTookDefault c && placed) : eUses s}
 
         include path end = do
           Origin file range <- gets (position ctx t end)
@@ -874,8 +875,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
                     Just (endAt, afterEnd) <- endOfEnvironment name (callRest c) -> do
                       take' ctx t (callRest c) Expanded
                       frame <- enter ctx t afterEnd
-                      use t d c (callRest c)
-                      expandInto ctx t (callRest c) frame (callText c)
+                      use t d c (callRest c) (expandInto ctx t (callRest c) frame (callText c))
                       walk ctx {cEnds = IntMap.insert (lengthWord8 endAt) (defEnding d, frame) (cEnds ctx)} at (callRest c)
                   | otherwise -> beginAsItIs (Just unread)
                 Just (Refuse why) -> beginAsItIs (Just why)

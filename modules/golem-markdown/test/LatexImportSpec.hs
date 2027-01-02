@@ -540,7 +540,11 @@ latexImportTests fuzzing =
         forM_ ["\\pagestyle{\\y}", "\\emph{乙\\bibliographystyle{\\y}}", "\\begin{figure}\\pagestyle{\\y}\\includegraphics{a.png}\\end{figure}"] $ \dropped -> do
           tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\n") @?= 1
           tells unused ("\\newcommand{\\y}{甲}\n" <> dropped <> "\\y\n") @?= 0
-        tells "の既定値 `甲` は使っていません" "\\newcommand{\\y}[1][甲]{#1}\n\\pagestyle{\\y}\\y[乙]\n" @?= 1,
+        tells "の既定値 `甲` は使っていません" "\\newcommand{\\y}[1][甲]{#1}\n\\pagestyle{\\y}\\y[乙]\n" @?= 1
+        -- a call that begins with such a command and has more is used
+        tells unused "\\newcommand{\\y}{\\pagestyle{plain}甲}\n\\y\n" @?= 0
+        tells unused "\\newcommand{\\y}{\\pagestyle{plain} \\pagestyle{empty}}\n\\y\n" @?= 1
+        tells unused "\\newcommand{\\y}{}\n甲\\y\n" @?= 0,
       testCase "root ADR 0835 I1: the fuzzing knows a plant that ends the verb it is in, and a loss of it" $ do
         let called = [Plants [] [("lab.cls", 0, form)] [(mainFile, 1, 0)] [] [] | form <- [0 .. length probeForms - 1]]
             linked = [Plants [("a.tex", 1)] [] [] [(mainFile, 1, "a.tex", form)] [] | form <- [0 .. 3]]

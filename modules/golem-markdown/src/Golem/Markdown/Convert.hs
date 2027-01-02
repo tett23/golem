@@ -261,7 +261,13 @@ importLatex reader figureAlts name fid bytes
           sources = expansionSources expansion
           (out, ws) = writeGm sources "tex" (lcUnwritten conversion) (lcBlocks conversion)
           -- a mark and the warning of a command that is left out have a call as it is written, and not what it becomes
-          asWritten at = any (\(ByteSpan from to) -> from <= at && at < to) (map fst marks <> lcLeftOut conversion)
+          written = sortOn fst (map spanPair (map fst marks <> lcLeftOut conversion))
+          -- a call is so only when nothing of what it became is outside them
+          asWritten (start, end) = any (\(from, to) -> from <= start && start < to) written && T.all isSpace (T.concat (outside start end written))
+          outside start end ((from, to) : more)
+            | to <= start = outside start end more
+            | from < end = expandedText expansion (ByteSpan start from) : outside (max start to) end more
+          outside start end _ = [expandedText expansion (ByteSpan start end)]
           unused = concat [if all asWritten (useCalls u) then [useNotice u] else [n | all asWritten (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
           declarations = theoremDeclarations (exManuscript expansion)
           styles = declarationRemarks (theoremStyles expansion) (lcTheorems conversion) declarations
