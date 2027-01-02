@@ -92,6 +92,20 @@ tests =
             near (x, y) (Box x0 y0 x1 y1) = x < x1 && x + 2 > x0 && y < y1 && y + 2 > y0
         [c | c <- cells, hit c, not (any (near c) both)] === []
         any hit cells === not (null both),
+      testProperty "root ADR 0838 I3: strokes overlap exactly when their outlines taken whole share an area" . property $ do
+        let coordinate = fromInteger <$> Gen.integral (Range.linearFrom 0 (-20) 20)
+            point = (,) <$> coordinate <*> coordinate
+            line = Line <$> Gen.bool <*> Gen.list (Range.linear 2 5) point
+            drawn = do
+              width <- fromInteger <$> Gen.integral (Range.linear 1 6)
+              cap <- Gen.element [ButtCap, RoundCap, SquareCap]
+              join' <- Gen.element [MiterJoin, RoundJoin, BevelJoin]
+              stroked identity pen {penWidth = width, penCap = cap, penJoin = join'} <$> Gen.list (Range.linear 1 2) line
+            area = filled <$> Gen.element [NonZero, EvenOdd] <*> Gen.list (Range.linear 1 2) (Gen.list (Range.linear 3 6) point)
+        a <- forAll drawn
+        b <- forAll (Gen.choice [area, drawn])
+        clip <- forAll (Gen.list (Range.linear 0 1) area)
+        overlap (region (a : clip)) (region [b]) === not (null (regionParts (region (a : b : clip)))),
       testProperty "the reach of a stroke holds its bounds" . property $ do
         let small = fromInteger <$> Gen.integral (Range.linearFrom 0 (-9) 9)
             thin = (/ 7) . fromInteger <$> Gen.integral (Range.linear 0 99)
