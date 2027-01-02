@@ -1,6 +1,6 @@
 # ADR 0590: CLI の起動時と処理中のメモリを減らす
 
-Status: accepted
+Status: superseded [{"part":"起動時の設定 の、`lsp` の既定の RTS オプション（`-T` を足す）","by":["docs/adr/0896-reuse-the-last-build-of-a-book-in-memory.md"],"kind":"replace"}]
 
 ## 文脈
 

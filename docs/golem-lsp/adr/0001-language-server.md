@@ -1,6 +1,6 @@
 # ADR 0001: LSP サーバー
 
-Status: superseded [{"by":["docs/golem-lsp/adr/0004-stale-s1-diagnostics.md"],"part":"再評価の規則"},{"by":["docs/adr/0830-build-only-the-open-sheet-in-the-language-server.md"],"part":"実装しないこと の、組版結果のプレビューと S2 の実行をしないこと（golem/sheetPdf に限る）"}]
+Status: superseded [{"by":["docs/golem-lsp/adr/0004-stale-s1-diagnostics.md"],"part":"再評価の規則"},{"by":["docs/adr/0830-build-only-the-open-sheet-in-the-language-server.md"],"part":"実装しないこと の、組版結果のプレビューと S2 の実行をしないこと（golem/sheetPdf に限る）"},{"part":"実装しないこと の、組版結果のプレビューと S2 の実行をしないこと（golem/bookPdf に限る）","by":["docs/adr/0897-build-the-whole-book-in-the-language-server.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0822: S2 の二周目から前の周の格子のページ割り付けを再利用する
 
-Status: superseded [{"part":"実装しないこと の 一致しなくなった区間より後ろの再利用と、不変条件 の I3","by":["docs/adr/0893-take-later-intervals-from-the-round-before.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装しないこと の 一致しなくなった区間より後ろの再利用と、不変条件 の I3","by":["docs/adr/0893-take-later-intervals-from-the-round-before.md"],"kind":"replace"},{"part":"実装すること と 実装しないこと の、再利用する元を同じ PDF の直前の周に限ること（最初の周に限る）","by":["docs/adr/0896-reuse-the-last-build-of-a-book-in-memory.md"],"kind":"replace"}]
 
 ## 文脈
 
