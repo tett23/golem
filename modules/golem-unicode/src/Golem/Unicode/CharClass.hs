@@ -1,6 +1,3 @@
-{-# LANGUAGE DeriveAnyClass #-}
-{-# LANGUAGE DerivingStrategies #-}
-
 {- | The JLReq character classes the composition uses (golem-layout ADR 0002),
 moved from golem-layout (docs/adr/0411).
 -}
@@ -31,7 +28,6 @@ import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
-import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.Undecided (undecidedMark)
 
 -- | JLReq character classes used by the rules (cl-01 … cl-27).
@@ -53,7 +49,6 @@ data CharClass
   | Western -- cl-27
   | Phonetic -- IPA, neither Japanese nor Western (root ADR 0601)
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (SameKey)
 
 {- | The classes as tables (docs/adr/0250): each list is made a set once,
 when it is first used, so that a character is looked up, not compared

@@ -97,6 +97,10 @@ pagesWith ls = [PageOut n 0 False [] [] l [] [] (ColumnSet 1 0 0 0) [] 10 [] [] 
 wrappedCaption :: Text -> Text
 wrappedCaption caption = "@figure images/tiny.jpg alt=\"t\" wrap=end width=4zw\n  " <> caption <> "\n\n"
 
+-- | 'horizontalStyle' with lines long enough to set paragraphs beside a figure 4zw or 6zw wide.
+wideStyle :: BS.ByteString
+wideStyle = TE.encodeUtf8 (T.replace "characters = 12" "characters = 30" (TE.decodeUtf8 horizontalStyle))
+
 {- | Texts of one book, each an edit of the first: of a paragraph before,
 beside and after a wrapped figure, of its caption and its width, and of the
 kind of the unit after those beside it, which takes their place beside it.
@@ -374,7 +378,7 @@ reuseTests =
     testCase "root ADR 0898 I1, I3: the flow with the compositions of another text of the book is that without them, whichever was edited" $ do
       img <- tinyImage
       flows <- forM editedBooks $ \source ->
-        withInput horizontalStyle source img $ \inp -> do
+        withInput wideStyle source img $ \inp -> do
           geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
           figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
           pure (\before -> buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fakeFonts noImages {imContents = figures} before emptyAssumed)
@@ -383,6 +387,8 @@ reuseTests =
       forM_ (zip3 editedBooks flows alone) $ \(source, flowOf, expected) ->
         forM_ (zip editedBooks alone) $ \(before, built) -> do
           reusing <- flowOf (Just built)
+          -- the paragraph after the wrapped figure is set beside it
+          assertBool (show source) (T.count "wrap=" source == 0 || not (Map.null (Flow.cuBesides (Flow.bComposed expected))))
           assertBool (show (before, source)) (shown reusing == shown expected),
     testCase "root ADR 0894 I4, I5: the book page-rounds, compared on capabilities and on wasm32, takes three rounds and reuses compositions in two" $ do
       style <- BS.readFile (bookDir "page-rounds" </> "style.toml")

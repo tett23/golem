@@ -15,9 +15,10 @@ types of the libraries here, are the ones of
 @scripts/ci/same-key-instances.txt@, which
 @scripts/ci/same-key-instances.sh@ checks.
 
-Those of the types of golem-color, golem-length and golem-numerals are here
-too, as these packages depend on no other of golem (root ADR 0474, root ADR
-0114, root ADR 0498).
+The types of the packages that do not depend on golem-syntax (golem-color,
+golem-geometry, golem-length, golem-numerals and golem-unicode) have no
+instance: every type with a 'Generic' and none of its own is compared field
+by field, as the derived instances do. A type with neither does not compile.
 -}
 module Golem.Syntax.SameKey
   ( SameKey (..),
@@ -43,12 +44,6 @@ import Data.Word (Word8)
 import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
 import GHC.Float (castDoubleToWord64)
 import GHC.Generics
-import Golem.Color (Rgb8)
-import Golem.Length (Sp)
-import Golem.Numerals.Format (MarkFormat, Piece)
-import Golem.Numerals.ListMarkers (ListNumberStyle, NumberFormat)
-import Golem.Numerals.Notation (Notation, Rule, Writer)
-import Golem.Numerals.Numbering (NoteNumbering, TitlePiece)
 import Numeric.Natural (Natural)
 
 class SameKey a where
@@ -86,6 +81,9 @@ instance (GSameKey f, GSameKey g) => GSameKey (f :+: g) where
 
 instance (SameKey a) => GSameKey (K1 i a) where
   gSameKey (K1 a) (K1 b) = sameKey a b
+
+-- | Every other type, by its fields: what an instance derived for it would be.
+instance {-# OVERLAPPABLE #-} (Generic a, GSameKey (Rep a)) => SameKey a
 
 instance SameKey Int where sameValue = (==)
 
@@ -141,25 +139,3 @@ instance SameKey IntSet where sameValue = (==)
 
 instance (SameKey a) => SameKey (IntMap a) where
   sameValue a b = IntMap.size a == IntMap.size b && sameValue (IntMap.toAscList a) (IntMap.toAscList b)
-
-deriving anyclass instance SameKey Rgb8
-
-deriving anyclass instance SameKey Sp
-
-deriving anyclass instance SameKey MarkFormat
-
-deriving anyclass instance (SameKey a) => SameKey (Piece a)
-
-deriving anyclass instance SameKey ListNumberStyle
-
-deriving anyclass instance SameKey NumberFormat
-
-deriving anyclass instance SameKey Notation
-
-deriving anyclass instance SameKey Rule
-
-deriving anyclass instance SameKey Writer
-
-deriving anyclass instance SameKey NoteNumbering
-
-deriving anyclass instance SameKey TitlePiece
