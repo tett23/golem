@@ -39,7 +39,8 @@ import Golem.Pdf qualified as P
 import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
 import Golem.Project.Style.Types (ColumnLayout (..), ColumnSetStyle (..), Dim (..), FitAnchor, FrameFit (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), columnLayout, dimToSp, fitAnchorFractions, hasBox, paraStyle)
 import Golem.Syntax
-import Golem.Typeset.Flow.Heads
+import Golem.Typeset.Flow.Built
+import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Fonts
 
@@ -84,11 +85,11 @@ sidenoteIndentDiagnostics fid marks style locals = case pageGeometry fid marks s
 over the inner width @w@, whose indents of caption in the style of its
 file leave no character; at the block of the unit.
 -}
-captionIndentWarnings :: FlowEnv -> Unit -> Sp -> [PartLine] -> [Diagnostic]
-captionIndentWarnings fe u w ls =
+captionIndentWarnings :: SetEnv -> Unit -> Sp -> [PartLine] -> [Diagnostic]
+captionIndentWarnings se u w ls =
   [ diagnostic "G07127" Warning (uSpan u) "キャプションの字下げが行の幅を使い切ります。段落スタイル caption の字下げを小さくしてください"
   | not (null ls),
-    let (lk, ind) = paraLook (uStyle u) (feGeom fe) (Just "caption"),
+    let (lk, ind) = paraLook (uStyle u) (biGeom (seBook se)) (Just "caption"),
     leavesNoCharacter w ind (lkSize lk)
   ]
 

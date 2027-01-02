@@ -24,7 +24,9 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..))
 import Golem.Typeset.Flow.Build (buildFlowCached, lineSpacing)
-import Golem.Typeset.Flow.Types (Built (..), emptyAssumed)
+import Golem.Typeset.Flow.Built (Built (..))
+import Golem.Typeset.Flow.Input (noImages)
+import Golem.Typeset.Flow.Types (emptyAssumed)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..))
 import PlainRunSpec (testFonts)
 import System.Mem (getAllocationCounter)
@@ -94,7 +96,7 @@ flowOf blocks = do
           PhaseLayoutFlow -> modifyIORef' spent (+ (atStart - atEnd))
           _ -> pure ()
         pure made
-  built <- buildFlowCached lineSpacing stages Nothing "" input geom testFonts Map.empty Nothing emptyAssumed
+  built <- buildFlowCached lineSpacing stages Nothing "" input geom testFonts noImages Nothing emptyAssumed
   (built,) <$> readIORef spent
 
 at :: Int -> SrcSpan

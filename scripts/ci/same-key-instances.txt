@@ -1,0 +1,21 @@
+# The instances of SameKey written by hand (root ADR 0898 I5), checked by
+# scripts/ci/same-key-instances.sh: FILE:HEAD # the reason. The only one of a
+# type of golem is that of the fonts; the others are of types of the
+# libraries that have no constructors to derive from, each compared whole.
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(Generic a, GSameKey (Rep a)) => SameKey a # every field, as a derived one: for the types of packages that do not depend on golem-syntax
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(Eq a) => SameKey (Ratio a) # abstract, in its lowest terms
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey (IntMap a) # the keys and the elements in order
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey (Set a) # the elements in order
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey a) => SameKey [a] # stops at the cells the two share
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:(SameKey k, SameKey a) => SameKey (Map k a) # the keys and the elements in order
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey ByteString # the bytes
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Char # primitive
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Double # the bits: the two zeros print apart
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Int # primitive
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Int64 # primitive
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey IntSet # the elements
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Integer # the number
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Natural # the number
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Text # the characters
+modules/golem-syntax/src/Golem/Syntax/SameKey.hs:SameKey Word8 # primitive
+modules/golem-typeset/src/Golem/Typeset/Fonts.hs:SameKey LoadedFonts # functions, compared by the number of their loading, lfGeneration

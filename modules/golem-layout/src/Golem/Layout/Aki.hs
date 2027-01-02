@@ -20,7 +20,9 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), defaultAkiSetName)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.CharClass
 
 -- | One side of a pair: a character of a class, or an edge.
@@ -29,7 +31,8 @@ data AkiPos = AkiChar !CharClass | AkiLineStart | AkiParagraphStart | AkiLineEnd
 
 -- | Minimum, optimum and maximum, in zw.
 data Aki = Aki {akiMinimum, akiOptimum, akiMaximum :: !Rational}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The aki of every pair a rule names; the other pairs have none.
 newtype AkiSet = AkiSet (Map (AkiPos, AkiPos) Aki)

@@ -37,6 +37,7 @@ import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Pdf.Gradient
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Swatch
+import Golem.Syntax.SameKey (SameKey)
 
 -- | A drawing: its width and height, and what it draws, y downwards from the top left.
 data Drawing = Drawing
@@ -48,7 +49,7 @@ data Drawing = Drawing
     -} drViewBox :: ![Rational]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Whether a drawing is of an SVG, and not one Emet returned or one the page draws itself (root ADR 0794).
 drawnFromSvg :: Drawing -> Bool
@@ -63,7 +64,8 @@ data DrawItem
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
   | DrawPdfOps ![PdfOp]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The colours of golem-color, which has no deepseq (root ADR 0474), are whole once they are evaluated.
 instance NFData DrawItem where
@@ -110,7 +112,8 @@ data PdfOp
   | PdfRgbShading !GradientGeometry ![(Rational, Rgb8)]
   | -- | the graphics state of overprint, put in by 'withOverprints' (root ADR 0792)
     PdfOverprint !Overprint
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData PdfOp where
   rnf = \case
@@ -151,7 +154,8 @@ data PathPaint = PathPaint
     ppFillRule :: !FillRule,
     ppStroke :: !(Maybe PathStroke)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData PathPaint where
   rnf (PathPaint fill rule stroke) = maybe () (`seq` ()) fill `seq` rule `seq` rnf stroke
@@ -168,7 +172,8 @@ data PathStroke = PathStroke
     psDash :: ![Rational],
     psDashOffset :: !Rational
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 instance NFData PathStroke where
   rnf (PathStroke color width cap join limit dash offset) = color `seq` cap `seq` join `seq` rnf (width, limit, dash, offset)
@@ -179,7 +184,7 @@ data PathSeg
   | SegCurve !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
   | SegClose
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A number rounded to 1/65536.
 fixed :: Rational -> B.Builder

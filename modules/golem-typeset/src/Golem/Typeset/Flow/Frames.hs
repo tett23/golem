@@ -57,9 +57,11 @@ import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
 import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaAlign (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameBaselineTop, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
+import Golem.Typeset.Flow.Built
 import Golem.Typeset.Flow.FrameMarkup (fillMarkup)
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
+import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.UnitId (UnitId, unitAfter, unitsBetween)
 import Golem.Typeset.Flow.Units
@@ -381,7 +383,7 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
         vertical = frameVertical geom f
         pitch = fromMaybe (pgLinePitch geom) (paraStyle st para >>= resolvedParagraphPitch st)
         -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
-        env = ownStyles (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceKinsokuSet = kinsokuSetOf st para, ceSizeSource = paraSizeSource st para}
+        env = ownStyles (withDocStyle st (lookEnv (feSet fe) {seBook = (seBook (feSet fe)) {biGeom = (feGeom fe) {pgVertical = vertical}}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceKinsokuSet = kinsokuSetOf st para, ceSizeSource = paraSizeSource st para}
         -- a style in a heading is of the file of the heading, as in the running head beside the type area (root ADR 0809)
         ownStyles e
           | markedUp = e {ceRestyle = \lk i -> restyle (styleAt i) lk i, ceSizeSourceOf = \src i -> restyleSource (styleAt i) src i}
@@ -395,7 +397,7 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
         ofStyle = \case
           Box w c | markedUp -> Box w c {bcSource = (fst (bcSource c), faSpan a), bcAt = -1, bcLeaf = noLeaf}
           item -> item
-        params = adjustedParams st para (feParams fe)
+        params = adjustedParams st para (seParams (feSet fe))
         -- the drop cap of the paragraph style, and its indent (root ADR 0510)
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
         Indent {inStart = indent, inAlign = align} = snd (paraLook st geom (Just (fromMaybe "body" para)))
@@ -547,13 +549,13 @@ besideLines built =
       free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput (bFlowEnv built))) >>= pageGrid)
       narrow = Map.fromList [(lbId l, fid) | FWrapped {fwId = fid, fwBeside = ls} <- bFlow built, l <- ls]
       -- what line k of a paragraph loses to the exclusion of the figure (root ADR 0464)
-      exclusionOf u off distance k fid = Map.lookup fid (bFigures built) >>= fmap (\ex -> (exSide ex, besideTake (bFlowEnv built) ex u off distance k)) . pfExclusion
+      exclusionOf u off distance k fid = Map.lookup fid (bFigures built) >>= fmap (\ex -> (exSide ex, besideTake (feSet (bFlowEnv built)) ex u off distance k)) . pfExclusion
       -- the lines of the paragraphs beside each figure, from the line after it (in free placement, by their own units)
       paragraphs =
         [ (u, firstLine, length (cLines c), off, distance)
         | (i, _) <- Map.toList (cuFigures cu),
           Just figureFirst <- [Map.lookup i (bUnitFirsts built)],
-          (j, c, off, distance, _) <- besideRows (bFlowEnv built) cu i,
+          (j, c, off, distance, _) <- besideRows (feSet (bFlowEnv built)) cu i,
           let firstLine = if free then Map.findWithDefault (figureFirst + 1 + off) j (bUnitFirsts built) else figureFirst + 1 + off,
           Just u <- [Map.lookup j units]
         ]
@@ -778,12 +780,12 @@ by its index, its composition, the line of the exclusion it starts at, its
 distance from the top of the exclusion (in free placement, the gaps
 between them counted) and the gap before it.
 -}
-besideRows :: FlowEnv -> ComposedUnits -> UnitId -> [(UnitId, Composed, Int, Sp, Sp)]
-besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
+besideRows :: SetEnv -> ComposedUnits -> UnitId -> [(UnitId, Composed, Int, Sp, Sp)]
+besideRows se cu i = snd (mapAccumL step (i, 0) paras)
   where
     besides = cuBesides cu
     unitAt = cuUnits cu
-    pagePitch = pgLinePitch (feGeom fe)
+    pagePitch = pgLinePitch (biGeom (seBook se))
     unitPitch j = fromMaybe pagePitch (unitParaStyle (unitAt Map.! j) >>= resolvedParagraphPitch (uStyle (unitAt Map.! j)))
     paras = [(j, c, off) | j <- besideParagraphs unitAt besides i, let (c, off) = besides Map.! j]
     gapBetween prior j = sum [gap | Unit {uKind = UGap gap} <- unitsBetween unitAt prior j]
@@ -798,11 +800,11 @@ box, from the start of grid line @offset + k@ of the exclusion on the
 grid, and in free placement from @distance@ and k of its pitches, the face
 in the middle of its row.
 -}
-besideTake :: FlowEnv -> Exclusion -> Unit -> Int -> Sp -> Int -> Sp
-besideTake fe ex u offset distance k = lineTake ex start size
+besideTake :: SetEnv -> Exclusion -> Unit -> Int -> Sp -> Int -> Sp
+besideTake se ex u offset distance k = lineTake ex start size
   where
-    geom = feGeom fe
-    free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+    geom = biGeom (seBook se)
+    free = maybe False ((== AlignFree) . gridAlignment) (stPage (biStyle (seBook se)) >>= pageGrid)
     size = lkSize (uLook u)
     pitch = fromMaybe (pgLinePitch geom) (unitParaStyle u >>= resolvedParagraphPitch (uStyle u))
     start

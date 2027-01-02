@@ -22,6 +22,7 @@ import Golem.Layout.Paginate (FlowAt (..), GridReuse (..), LineBox, PageOutAt (.
 import Golem.Layout.Table (SetCell (..), SetTable (..))
 import Golem.Length (Sp)
 import Golem.Pdf qualified as P
+import Golem.Typeset.Flow.Built
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.UnitId (UnitId)
 

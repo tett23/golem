@@ -35,11 +35,12 @@ import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest
 import Golem.Typeset (ClusterPart (..), IndexLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), TocPage (..), layoutLabels, layoutPdf, runningHeads)
 import Golem.Typeset.Draw (folioText)
 import Golem.Typeset.Flow.Build (buildFlowCached, lineSpacing)
+import Golem.Typeset.Flow.Built qualified as Flow
 import Golem.Typeset.Flow.Figures (loadFigures)
 import Golem.Typeset.Flow.Geometry (checkedGeometry)
 import Golem.Typeset.Flow.Heads (drawsFolio, pageMasters, pagesOf)
-import Golem.Typeset.Flow.Types (FlowEnv (..), emptyAssumed)
-import Golem.Typeset.Flow.Types qualified as Flow
+import Golem.Typeset.Flow.Input (FlowEnv (..), Images (..), noImages)
+import Golem.Typeset.Flow.Types (emptyAssumed)
 import Golem.Typeset.Fonts (codeInput)
 import Golem.Unicode.CharClass (charClass)
 import Numeric (readHex)
@@ -178,7 +179,7 @@ flowLines provider inp0 = case checkedGeometry inp of
       Left ds -> pure (Left ds)
       Right fonts -> do
         figures <- Map.mapMaybe (either (const Nothing) Just) . fst <$> loadFigures False inp
-        built <- buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fonts figures Nothing emptyAssumed
+        built <- buildFlowCached lineSpacing (stagesFor Nothing []) Nothing "" inp geom fonts noImages {imContents = figures} Nothing emptyAssumed
         pure (Right (Flow.bFlow built, [(lineTarget (slLine sl), slIndent sl) | sl <- Map.elems (Flow.bLines built)]))
   where
     inp = codeInput inp0
@@ -699,6 +700,7 @@ fakeFonts =
       lfPunctuationProportional = const False,
       lfHasFeature = \_ _ -> True,
       lfFontOf = const Nothing,
+      lfGeneration = 0,
       lfEmbed = \_ vertical used ->
         pure . Right $
           (Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 (filter (not . T.null . snd) used) ("Adobe", "Identity", 0), False)

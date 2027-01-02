@@ -33,8 +33,9 @@ import Golem.Project.Style.Types (CaptionPosition (..), Style (..))
 import Golem.Syntax
 import Golem.Typeset.Flow.Figures (captionEnv, tableEnv)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle)
+import Golem.Typeset.Flow.Input (FlowEnv (..), SetEnv (..), unitEnv)
 import Golem.Typeset.Flow.Notes (noteEnv, sidenoteEnv, sidenotePrefix)
-import Golem.Typeset.Flow.Types (FlowEnv (..), Frame (..), FrameKind (..), Unit (..), UnitKind (..), captionSite, cellSite, codeFileSite, codeRowSite, figureSite, markerSite, noteMarkCount, noteParagraphSite, noteSite, sidenoteSite, unitEnv, unitSite, withNoteMark)
+import Golem.Typeset.Flow.Types (Frame (..), FrameKind (..), Unit (..), UnitKind (..), captionSite, cellSite, codeFileSite, codeRowSite, figureSite, markerSite, noteMarkCount, noteParagraphSite, noteSite, sidenoteSite, titleForms, unitSite, withNoteMark)
 import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Fonts
 import Golem.Unicode.Undecided (withQuestionMarks)
@@ -67,7 +68,7 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
     geom = feGeom fe
     book = piBook inp
     lang = bookLanguage inp
-    atEnd = feNotesAtEnd fe
+    atEnd = seNotesAtEnd (feSet fe)
     isEndNote u = any (\case Frame _ FEndNote {} _ -> True; Frame _ (FEndNoteMore _) _ -> True; _ -> False) (uFrames u)
     -- the units of the notes at the end of chapters by their spans, in order: each note its first paragraph and the others (docs/adr/0263)
     endNotes = Map.map groupNotes (Map.fromListWith (flip (<>)) [(sp, [(isFirst, (i, u))]) | (i, u) <- units, (sp, isFirst) <- endNoteOf u])
@@ -138,22 +139,22 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
           let key = NoteId sp k
               st = piStyle inp
               vertical = pgVertical geom
-              env = noteEnv fe (styleOfSpan sp)
+              env = noteEnv (feSet fe) (styleOfSpan sp)
            in case nbody of
                 first : more -> withMore (noteFrom (content env {ceLabelInlines = noteMarkCount st vertical (noteIdSpan key) num, ceLabelLink = Just (LinkTo (DestNoteMark key))} (noteSite key) (withNoteMark st vertical (noteIdSpan key) num first))) [content env {ceLabelInlines = 0} (noteParagraphSite key j) para | (j, para) <- zip [1 ..] more]
                 [] -> P.structElem P.SNote []
     -- a note whose paragraphs are units of a list at the end of a chapter
     listedNote sp k = case drop k (Map.findWithDefault [] sp endNotes) of
-      ((j, u) : more) : _ -> withMore (noteFrom (content (unitEnv fe u) (unitSite j) (uInlines u))) [content (unitEnv fe mu) (unitSite mj) (uInlines mu) | (mj, mu) <- more]
+      ((j, u) : more) : _ -> withMore (noteFrom (content (unitEnv (feSet fe) u) (unitSite j) (uInlines u))) [content (unitEnv (feSet fe) mu) (unitSite mj) (uInlines mu) | (mj, mu) <- more]
       _ -> P.structElem P.SNote []
     sidenoteElem sp num snBody =
       let st = styleOfSpan sp
-          prefix = sidenotePrefix fe sp num
-       in noteFrom (content ((sidenoteEnv fe st) {ceLabelInlines = length prefix}) (sidenoteSite sp num) (prefix <> snBody))
+          prefix = sidenotePrefix (feSet fe) sp num
+       in noteFrom (content ((sidenoteEnv (feSet fe) st) {ceLabelInlines = length prefix}) (sidenoteSite sp num) (prefix <> snBody))
     styleOfSpan sp = docStyle inp (spanFile sp)
     -- the nodes of one unit
     unitNodes i u =
-      let env = unitEnv fe u
+      let env = unitEnv (feSet fe) u
           text = content env (unitSite i) (uInlines u)
           marker = [NMarker (P.structElem P.SLbl (content env (markerSite i) m)) | Just m <- [uMarker u]]
           -- the element of a block with a language has its /Lang (docs/adr ADR 0187)
@@ -189,11 +190,11 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
     0008, 0031), and its caption the first child, or the last below the
     table, in the order it is set (docs/adr/0262) -}
     tableElem i u tbl =
-      let env = tableEnv fe (uStyle u) (lkLang (uLook u)) tbl
+      let env = tableEnv (feSet fe) (uStyle u) (lkLang (uLook u)) tbl
           h = tableHeader tbl
           rows = tableRows tbl
           caption = case tableCaption tbl of
-            Just is -> [P.KidElem (P.structElem P.SCaption (content (captionEnv fe u) (captionSite i) (bookNumberedTitle book Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookTables book)) is)))]
+            Just is -> [P.KidElem (P.structElem P.SCaption (content (captionEnv (feSet fe) u) (captionSite i) (bookNumberedTitle (titleForms book) Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookTables book)) is)))]
             Nothing -> []
           below = stTableCaption (piStyle inp) == CaptionBelow
           blankRow = all (T.all isSpace . T.concat . map inlineText) h
@@ -205,18 +206,18 @@ structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
     -- a code block: its caption, its file name and each line a P of Code (golem-driver ADR 0017, 0023)
     codeElem i u code =
       let caption = case codeCaption code of
-            Just is -> [P.KidElem (P.structElem P.SCaption (content (captionEnv fe u) (captionSite i) (bookNumberedTitle book Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookListings book)) is)))]
+            Just is -> [P.KidElem (P.structElem P.SCaption (content (captionEnv (feSet fe) u) (captionSite i) (bookNumberedTitle (titleForms book) Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookListings book)) is)))]
             Nothing -> []
           file = [P.KidElem (P.structElem P.SP [P.KidElem (P.structElem P.SCode [P.KidLeaf (P.LeafId (codeFileSite i <> [0]))])]) | isJust (codeFile code)]
           linesOf = [P.KidElem (P.structElem P.SP [P.KidElem (P.structElem P.SCode [P.KidLeaf (P.LeafId (codeRowSite i j <> [0]))])]) | j <- [0 .. max 1 (length (codeLines code)) - 1]]
        in P.structElem P.SDiv (caption <> file <> linesOf)
     -- a figure: its alternate text, label Span, then caption (root ADR 0828)
     figureElem i u fig =
-      let captionInlines = bookNumberedTitle book Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookFigures book)) (concat [is | Block _ _ _ (Paragraph _ is) <- figCaption fig])
+      let captionInlines = bookNumberedTitle (titleForms book) Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookFigures book)) (concat [is | Block _ _ _ (Paragraph _ is) <- figCaption fig])
           figure = (P.structElem P.SFigure [P.KidLeaf (P.LeafId (figureSite i <> [0]))]) {P.seAlt = Just (figAlt fig), P.seAttrs = figureAttrs i}
           labels = T.intercalate " " (filter (not . T.null) (figureLabels i))
           labelSpan = [P.KidElem ((P.structElem P.SSpan [P.KidLeaf (P.LeafId (figureSite i <> [1]))]) {P.seActualText = Just labels}) | not (T.null labels)]
-       in P.structElem P.SDiv (P.KidElem figure : labelSpan <> [P.KidElem (P.structElem P.SCaption (content (captionEnv fe u) (captionSite i) captionInlines)) | not (null captionInlines)])
+       in P.structElem P.SDiv (P.KidElem figure : labelSpan <> [P.KidElem (P.structElem P.SCaption (content (captionEnv (feSet fe) u) (captionSite i) captionInlines)) | not (null captionInlines)])
     -- the units in their frames, the frames made elements
     build = \case
       [] -> []

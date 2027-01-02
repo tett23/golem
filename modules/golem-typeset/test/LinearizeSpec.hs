@@ -12,7 +12,7 @@ import Golem.Doc.IR qualified as IR
 import Golem.Numerals.Numbering (TitlePiece (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import Golem.Typeset.Flow.Heads (numberedParagraphs)
-import Golem.Typeset.Flow.Types (scriptExtraFeatures)
+import Golem.Typeset.Flow.Types (scriptExtraFeatures, titleForms)
 import Golem.Typeset.Fonts (normalTexts)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -131,7 +131,7 @@ linearizeTests =
                     assertEqual
                       (show (fmt, ps))
                       (refFormat fmt "1.2" ": " ps)
-                      (numberedParagraphs (bookWithFormat fmt) "ja" sp (Nothing, Nothing) (Just "1.2") ps)
+                      (numberedParagraphs (titleForms (bookWithFormat fmt)) "ja" sp (Nothing, Nothing) (Just "1.2") ps)
                 )
                 paraInputs
           )

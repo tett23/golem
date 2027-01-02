@@ -27,6 +27,7 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Numerals.Format (Count)
+import Golem.Syntax.SameKey (SameKey)
 
 data Numbering sheet = Numbering
   { -- | the numbered headings of level 1 in the book
@@ -64,7 +65,7 @@ data NumberWritten = NumberValue !Integer | NumberText !Text
 -- | The channels of notes a label can be on (root ADR 0422).
 data NoteChannelKind = FootnoteChannel | SidenoteChannel | EndnoteChannel
   deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data SheetNumbering sheet = SheetNumbering
   { snSheet :: !sheet,

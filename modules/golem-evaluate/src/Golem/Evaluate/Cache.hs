@@ -73,6 +73,8 @@ import Golem.Project.Style.Types
     RuleStyle (..),
     RunningRef (..),
     TitleFormatPart (..),
+    anchorScopes,
+    anchorSteps,
   )
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Fact (..), Fix (..), Severity (..))
 import Golem.Syntax.Sha256 (sha256)
@@ -1188,7 +1190,7 @@ putPathDef pd = do
   putMap putText putGeoPoint (pdAnchors pd)
   putList putIssue (pdAnchorIssues pd)
   where
-    putIssue (AnchorIssue a scopes b c) = putText a >> putList putScope scopes >> putText b >> putText c
+    putIssue (AnchorIssue a scopes b c) = putText a >> putList putScope (anchorScopes scopes) >> putText b >> putText c
     putScope = \case
       ScopeKey t -> putWord8 0 >> putText t
       ScopeIndex i -> putWord8 1 >> put i
@@ -1204,7 +1206,7 @@ getPathDef =
     <*> getMap getText getGeoPoint
     <*> getList getIssue
   where
-    getIssue = AnchorIssue <$> getText <*> getList getScope <*> getText <*> getText
+    getIssue = AnchorIssue <$> getText <*> (anchorSteps <$> getList getScope) <*> getText <*> getText
     getScope =
       getWord8 >>= \case
         0 -> ScopeKey <$> getText

@@ -107,6 +107,7 @@ import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, synt
 import Golem.Project.TomlSchema (Node, unknownKeys)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Syntax.SameKey (SameKey)
 import Numeric.Natural (Natural)
 import Toml qualified
 import Toml.Schema
@@ -453,7 +454,7 @@ pdfVersionFor targets screen = case (screen, tgPdfVersion targets, tgPdfScreenVe
 -- | A directory component shared by the manifest and the target selector.
 newtype PdfOutputName = PdfOutputName {pdfOutputNameText :: Text}
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 pdfOutputName :: Text -> Maybe PdfOutputName
 pdfOutputName name = case T.uncons name of

@@ -1,3 +1,6 @@
+{-# LANGUAGE DeriveAnyClass #-}
+{-# LANGUAGE DerivingStrategies #-}
+
 {- | Page geometry from style.toml (golem-layout-spec ADR 0001): the type
 area, its position, the line grid, columns, the sidenote column and the
 positions of running heads and folios. All lengths are sp; the origin
@@ -32,20 +35,24 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), MasterPlace (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), baselineRatio, charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey)
 
 data Side = SideLeft | SideRight
   deriving stock (Eq, Show)
 
 data Align = AlignStart | AlignCenter | AlignEnd
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | A point and how text is aligned to it horizontally.
 data PageAnchor = PageAnchor {anX :: !Sp, anY :: !Sp, anAlign :: !Align}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 data MasterGeometry = MasterGeometry
   { -- | the contents of odd and even pages and their anchors (golem-driver ADR 0014); no anchors for a head the markup of a frame puts (root ADR 0809)
@@ -57,7 +64,8 @@ data MasterGeometry = MasterGeometry
     -- | the character style of the folio (docs/adr/0364)
     mgFolioStyle :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 data PageGeometry = PageGeometry
   { pgPageSize :: !(Sp, Sp),
@@ -86,7 +94,8 @@ data PageGeometry = PageGeometry
     -- | the grid lines between the text and the footnotes (golem-driver ADR 0024)
     pgNoteSeparator :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 -- | The hidden folios of a PDF with crop marks (golem-driver ADR 0021).
 data HiddenFolioGeometry = HiddenFolioGeometry
@@ -97,7 +106,8 @@ data HiddenFolioGeometry = HiddenFolioGeometry
     -- | on every page, not only on the pages without a folio
     hgAll :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)
 
 {- | Which side of the page the gutter is on. Pages of a right-bound book
 turn to the left, so an odd page is the left page of a spread and its

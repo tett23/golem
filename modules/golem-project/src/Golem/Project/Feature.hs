@@ -21,6 +21,7 @@ import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Syntax (SrcSpan)
 import Golem.Syntax.OpenType (featureText, isFeatureTag, maxFeatureValue, parseFeature)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | Where a feature was written, for G08103 (docs/adr/0268): a value of
 style.toml by its line and column, a @style-def, or nowhere (a feature
@@ -33,7 +34,7 @@ data FeatureSite
   | -- | the line of a @style-def
     SiteSource !SrcSpan
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A feature: its tag of four characters and its value, 0 to 65535.
 data Feature = Feature
@@ -42,7 +43,7 @@ data Feature = Feature
     ftSite :: !FeatureSite
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The last value of each tag, at the place of its last value
 (docs/adr/0268): HarfBuzz takes the last feature of a tag, so the list

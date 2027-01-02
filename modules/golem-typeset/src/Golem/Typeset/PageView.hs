@@ -40,6 +40,7 @@ import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint)
 import Golem.Typeset.DrawingLabel (Matrix6, SetLabel)
+import Golem.Typeset.Flow.Built
 import Golem.Typeset.Flow.Frames (layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Types

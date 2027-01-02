@@ -80,6 +80,7 @@ import Golem.Pdf.Object
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
 import Golem.Pdf.Swatch (Swatch)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Text (tshow)
 import Text.Printf (printf)
 
@@ -95,7 +96,7 @@ data ColorUse
     UseIcc !Integer !ByteString
   | UseLab
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | The number of an object of a PDF read, and the key of an object of
 an 'ImportedPage': an 'Int64' on every target, so that the numbers of up
@@ -135,7 +136,7 @@ data ImportedPage = ImportedPage
     ipBeforePlates :: !(Maybe (ImportedPage, Swatch))
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | Why a PDF cannot be placed (golem-pdf ADR 0008).
 data ImportError
@@ -168,7 +169,7 @@ data FigureContent
   | VectorFigure !ImportedPage
   | SvgFigure !Drawing
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | What a Form XObject is: a page of a PDF figure, or the drawing of an SVG figure (ADR 0009).
 data FormContent

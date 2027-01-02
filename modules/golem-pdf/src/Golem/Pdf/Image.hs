@@ -30,6 +30,7 @@ import Data.List (sortOn)
 import Data.Word (Word8)
 import GHC.Generics (Generic)
 import Golem.Pdf.Swatch (Overprint, SpotInk)
+import Golem.Syntax.SameKey (SameKey)
 
 data ColorSpace
   = CsGray
@@ -42,7 +43,7 @@ data ColorSpace
     -}
     CsInks ![SpotInk] !Overprint
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A soft mask: DeviceGray samples, one per pixel (golem-pdf ADR 0014).
 data Alpha = Alpha
@@ -50,7 +51,7 @@ data Alpha = Alpha
     alphaSamples :: !ByteString
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data ImageData = ImageData
   { imgWidth :: !Int,
@@ -67,7 +68,7 @@ data ImageData = ImageData
     imgAlpha :: !(Maybe Alpha)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 readImage :: ByteString -> Either String ImageData
 readImage b

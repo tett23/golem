@@ -1069,6 +1069,65 @@ expect "root ADR 0427 I7: the back-off of the runner before it retries is allowe
 run lw "$HERE/warnings-allowed.tsv" "$JD/download-elsewhere.txt"
 expect "root ADR 0427 I5: a failed download of an action from elsewhere is not allowed" 1
 
+# ---------------------------------------------------------------- same-key-instances.sh
+
+same_key() { sh "$HERE/same-key-instances.sh" "$@"; }
+: >"$WORK/in"
+run same_key "$HERE/../.."
+expect "root ADR 0898 I5: same-key-instances: the repository" 0
+K=$WORK/same-key
+mkdir -p "$K/modules/x/src/X" "$K/scripts/ci"
+printf '# the fonts\nmodules/x/src/X/A.hs:SameKey Kept # functions\n' >"$K/scripts/ci/same-key-instances.txt"
+cat >"$K/modules/x/src/X/A.hs" <<'EOF'
+module X.A where
+
+import Golem.Syntax.SameKey (SameKey (..))
+
+-- instance SameKey Comment where
+{- instance SameKey Block where {- nested -}
+instance SameKey Block where -}
+data Derived = Derived Int
+  deriving stock (Generic)
+  deriving anyclass (NFData, SameKey)
+
+deriving anyclass instance SameKey Other
+
+instance SameKey Kept where
+  sameValue a b = number a == number b
+
+instance (SameKey a) => Shown (T a) where
+  shown = id
+EOF
+run same_key "$K"
+expect "root ADR 0898 I5: same-key-instances: the allowed one, derived ones, comments and contexts" 0
+# same_key_case NAME HEAD TEXT: A.hs is the allowed one, then TEXT; the script fails and names HEAD
+same_key_case() {
+  cp "$K/modules/x/src/X/A.hs" "$WORK/same-key-kept"
+  printf '%s\n' "$3" >>"$K/modules/x/src/X/A.hs"
+  run same_key "$K"
+  expect "root ADR 0898 I5: same-key-instances: $1" 1
+  if grep -qxF "same-key-instances: not in scripts/ci/same-key-instances.txt: modules/x/src/X/A.hs:$2" "$WORK/err"; then ok; else ng "same-key-instances: $1: $2 is named"; fi
+  cp "$WORK/same-key-kept" "$K/modules/x/src/X/A.hs"
+}
+same_key_case "one not in the list" 'SameKey Added' '
+instance SameKey Added where sameValue _ _ = True'
+same_key_case "a head of several lines, qualified, with a pragma" '(Eq a) => S.SameKey (Added a)' '
+instance {-# OVERLAPPING #-}
+  (Eq a) =>
+  S.SameKey (Added a)
+  where
+  sameValue _ _ = True'
+same_key_case "a deriving newtype" 'deriving newtype (Eq, SameKey)' '
+newtype Added = Added Int
+  deriving newtype (Eq, SameKey)'
+same_key_case "a deriving via" 'deriving (SameKey) via Int' '
+newtype Added = Added Int
+  deriving (SameKey) via Int'
+printf 'modules/x/src/X/A.hs:SameKey Kept # functions\nmodules/x/src/X/A.hs:SameKey Gone # removed\n' >"$K/scripts/ci/same-key-instances.txt"
+run same_key "$K"
+expect "root ADR 0898 I5: same-key-instances: a listed one that is gone" 1
+if grep -q 'modules/x/src/X/A.hs:SameKey Gone' "$WORK/err"; then ok; else ng "same-key-instances: the gone one is named"; fi
+
 # ---------------------------------------------------------------- unsafe-io.sh
 
 unsafe_io() { sh "$HERE/unsafe-io.sh" "$@"; }

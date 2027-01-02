@@ -17,6 +17,7 @@ import Data.Maybe (catMaybes, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Text (tshow)
 
 -- | A name of CSL-JSON: family and given, or one literal string.
@@ -65,7 +66,7 @@ data EntryPart a
   | EntryUrl !Text
   | EntryStyled !Text ![EntryPart a]
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | The parts joined: the text of the entry.
 entryText :: [EntryPart a] -> Text

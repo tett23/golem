@@ -39,6 +39,7 @@ import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
 import Golem.Project.TomlMessage (schemaMessage)
 import Golem.Project.TomlSchema
+import Golem.Syntax.SameKey (SameKey)
 import Numeric (readFloat, readSigned)
 import Toml.Schema
 import Prelude hiding (fail)
@@ -58,7 +59,7 @@ data LocalStyles = LocalStyles
     lsGradients :: !(Map Text GradientDef)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 noLocalStyles :: LocalStyles
 noLocalStyles = LocalStyles Map.empty Map.empty Map.empty Map.empty Map.empty

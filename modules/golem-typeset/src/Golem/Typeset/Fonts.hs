@@ -114,6 +114,7 @@ import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousPa
 import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
 import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey (..))
 import Golem.Typeset.SheetScope (SheetScope)
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (isDualCharacter, isLatinClass, spanIsJapanese)
@@ -192,8 +193,14 @@ data LoadedFonts = LoadedFonts
     -- | whether the GSUB or GPOS table of a face number lists a feature tag (docs/adr/0268)
     lfHasFeature :: Int -> Text -> Bool,
     -- | the underlying font handle of a face number, if available (root ADR 0640)
-    lfFontOf :: Int -> Maybe F.Font
+    lfFontOf :: Int -> Maybe F.Font,
+    -- | the number of the loading: fonts of one number were made from the same roles, axes and files (root ADR 0898)
+    lfGeneration :: Int
   }
+
+-- | The other fields are functions; they follow from what the number stands for (root ADR 0898, @scripts/ci/same-key-instances.txt@).
+instance SameKey LoadedFonts where
+  sameValue a b = lfGeneration a == lfGeneration b
 
 {- | The colour glyphs of a face (root ADR 0596, root ADR 0594): its units
 per em, and for a glyph number its paint, its bitmap image, and its

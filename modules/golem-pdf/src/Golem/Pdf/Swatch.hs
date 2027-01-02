@@ -34,6 +34,7 @@ import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Sha256 (sha256)
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Text (tshow)
 import Text.Printf (printf)
 
@@ -46,16 +47,16 @@ data Swatch
     -}
     BlackTint !Int
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A colorant name and its 16-bit alternate process color.
 data SpotInk = SpotInk !Text !(Int, Int, Int, Int)
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Overprint = Overprint !Bool !Bool !Int
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 alternateSwatch :: Swatch -> (Int, Int, Int, Int)
 alternateSwatch (Swatch c m y k) = (c, m, y, k)

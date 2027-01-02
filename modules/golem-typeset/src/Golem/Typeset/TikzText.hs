@@ -17,6 +17,7 @@ import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Assemble (linePictureSize)
 import Golem.Doc.IR (Inline, InlineF (..))
 import Golem.Layout.Align qualified as A
 import Golem.Layout.Hyphenation.Languages (exceptionPatterns)
@@ -32,7 +33,8 @@ import Golem.Project.Style.Types (Composition (..), Style (..))
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Tikz (TextLine (..))
 import Golem.Tikz.IR (LabelPart (..), LabelRun (..))
-import Golem.Typeset.Flow.Types (adjustedParams, bodyLook, composeEnv, emptyAssumed, kpParams, withMath)
+import Golem.Typeset.Flow.Input (withMath)
+import Golem.Typeset.Flow.Types (adjustedParams, bodyLook, composeEnv, emptyAssumed, kpParams)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Math (inlineMathBoxOf, mathFontOf)
 
@@ -128,7 +130,7 @@ textLines inp pageGeom fonts fid width align runs = map lineOf (brLines (A.break
     composed = composeEnv (bookLanguage inp) style geom fonts emptyAssumed (bodyLook style (sized (maybe 1 lrScale (listToMaybe runs))))
     env =
       withMath
-        (piBook inp)
+        (linePictureSize (piBook inp))
         fonts
         IntMap.empty
         composed

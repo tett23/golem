@@ -27,6 +27,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Unicode.Undecided (undecidedMark)
 
 -- | JLReq character classes used by the rules (cl-01 … cl-27).
@@ -47,7 +48,7 @@ data CharClass
   | Ideograph -- cl-19 and other full-width characters
   | Western -- cl-27
   | Phonetic -- IPA, neither Japanese nor Western (root ADR 0601)
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
 
 {- | The classes as tables (docs/adr/0250): each list is made a set once,
 when it is first used, so that a character is looked up, not compared

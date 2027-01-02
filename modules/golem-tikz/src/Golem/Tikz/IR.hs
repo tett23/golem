@@ -23,6 +23,7 @@ import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Doc.Drawing (PrintInks (..))
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Syntax.Span (FileId, SrcSpan)
 
 type Point = (Double, Double)
@@ -35,7 +36,7 @@ data CmykColor = CmykColor
     ccBlack :: !Int
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 {- | A colour with what the PDF for print paints it with (root ADR 0837): the
 process colour is that of the PDF for the screen and of SVG, and the plates
@@ -47,7 +48,7 @@ data TikzColor = TikzColor
     tcPrint :: !(Maybe PrintInks)
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 processColor :: CmykColor -> TikzColor
 processColor c = TikzColor c Nothing
@@ -58,11 +59,11 @@ tikzPlates c = [name | Just inks <- [tcPrint c], (name, _, _) <- piPlates inks]
 
 data LineCapStyle = TikzCapButt | TikzCapRound | TikzCapSquare
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data LineJoinStyle = TikzJoinMiter | TikzJoinRound | TikzJoinBevel
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data LineStyle = LineStyle
   { lsDash :: ![Double],
@@ -71,7 +72,7 @@ data LineStyle = LineStyle
     lsJoin :: !LineJoinStyle
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data Segment
   = Move !Point
@@ -79,7 +80,7 @@ data Segment
   | Curve !Point !Point !Point
   | Close
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data TikzPath = TikzPath
   { tpShape :: ![Segment],
@@ -91,7 +92,7 @@ data TikzPath = TikzPath
     tpClip :: ![Segment]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data LabelPart
   = Literal !Text
@@ -99,7 +100,7 @@ data LabelPart
   | -- | a piece of a formula, from 0, between the places where a line can break in it (root ADR 0805)
     FormulaPiece !Int !Text
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A part of a label (root ADR 0804, 0805).
 data LabelRun = LabelRun
@@ -114,7 +115,7 @@ data LabelRun = LabelRun
     lrPart :: !LabelPart
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | One line of the text of a node.
 data TikzLabel = TikzLabel
@@ -131,13 +132,13 @@ data TikzLabel = TikzLabel
     tlContent :: ![LabelRun]
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data TikzItem
   = PathItem !TikzPath
   | LabelItem !TikzLabel
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data TikzFigure = TikzFigure
   { tfWidth :: !Double,
@@ -151,7 +152,7 @@ data TikzFigure = TikzFigure
     tfFile :: !FileId
   }
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data TikzDiagnostic = TikzDiagnostic
   { tdCode :: !Text,
@@ -159,4 +160,5 @@ data TikzDiagnostic = TikzDiagnostic
     tdMessage :: !Text,
     tdRelated :: ![(SrcSpan, Text)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (SameKey)

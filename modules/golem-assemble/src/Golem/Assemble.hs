@@ -44,6 +44,7 @@ module Golem.Assemble
     resolvedCitationPieces,
     citationPiecesInNoteFor,
     resolvedNoteCitationPieces,
+    resolvedNoteCitationPiecesIn,
     bookCitationItems,
     indexAt,
     channelAt,
@@ -97,6 +98,7 @@ import Golem.Numerals.Format (Count, Unwritable (..), formatCounts, formatRefCou
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
+import Golem.Syntax.SameKey (SameKey)
 import Golem.Unicode.Undecided (undecidedText)
 
 data TheoremSpec = TheoremSpec
@@ -228,7 +230,7 @@ data NoteCitationContext
         nccDocumentIndex :: !Int
       }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data TocEntry = TocEntry
   { teLevel :: !Int,
@@ -292,7 +294,7 @@ data SeparatorAppearance
   = SeparatorTextAppearance !Int !Int !Text !Text !(Maybe Text)
   | SeparatorRuleAppearance !Int !Int !Text !(Maybe Integer) !Integer !(Maybe Text) !SeparatorStroke
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 data SeparatorStroke
   = StrokeSolid
@@ -302,7 +304,7 @@ data SeparatorStroke
   | StrokeJapaneseDots !Integer
   | StrokeWavy
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | A declared hanging indent: keep font-relative values until output.
 data BibliographyHangingIndent = BibliographyIndentSp !Integer | BibliographyIndentZw !Rational
@@ -451,12 +453,15 @@ citationPiecesInNoteFor book context sp items =
 
 -- | A document-scoped key precedes an old key; either must match source and items.
 resolvedNoteCitationPieces :: Book -> NoteCitationContext -> SrcSpan -> [CiteItem r] -> Maybe [CitePiece]
-resolvedNoteCitationPieces book context sp items =
+resolvedNoteCitationPieces book = resolvedNoteCitationPiecesIn (bookNoteCitationPieces book)
+
+-- | 'resolvedNoteCitationPieces' in a table of them.
+resolvedNoteCitationPiecesIn :: Map NoteCitationContext (SrcSpan, [CiteItem ()], [CitePiece]) -> NoteCitationContext -> SrcSpan -> [CiteItem r] -> Maybe [CitePiece]
+resolvedNoteCitationPiecesIn table context sp items =
   case Map.lookup context table <|> legacy of
     Just (at, expected, pieces) | at == sp && expected == map void items -> Just pieces
     _ -> Nothing
   where
-    table = bookNoteCitationPieces book
     legacy = case context of
       NoteCitationContextInDocument {} -> Map.lookup (NoteCitationContext (nccNoteSpan context) (nccChannel context) (nccNumber context) (nccOccurrence context)) table
       NoteCitationContext {} -> Nothing

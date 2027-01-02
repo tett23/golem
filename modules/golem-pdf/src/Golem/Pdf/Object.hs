@@ -12,6 +12,7 @@ import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import GHC.Generics (Generic)
+import Golem.Syntax.SameKey (SameKey)
 
 {- | An object whose references are @r@: the numbers of the PDF written
 ('Obj'), or the keys of the objects of an imported PDF
@@ -30,7 +31,7 @@ data ObjOf r
   | OStream ![(Text, ObjOf r)] !ByteString
   | ONull
   deriving stock (Eq, Show, Functor, Generic)
-  deriving anyclass (NFData)
+  deriving anyclass (NFData, SameKey)
 
 -- | An object of the PDF written, its references numbered from 1.
 type Obj = ObjOf Int

@@ -19,7 +19,6 @@ module Golem.Typeset.Flow.Figures
     tableCaptionOf,
     codeBlockOfUnit,
     deepListErrors,
-    figureKey,
     fitFigure,
     fitAcross,
     CaptionGeometry (..),
@@ -92,11 +91,13 @@ import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins, withOrigins)
 import Golem.Typeset.FigureColor (Cmyk, FigureTint (..), RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes, seeThrough)
+import Golem.Typeset.Flow.Built
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
+import Golem.Typeset.Flow.Input
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
-import Golem.Typeset.Flow.UnitId (UnitId, unitAfter)
+import Golem.Typeset.Flow.UnitId (UnitId)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
@@ -118,41 +119,41 @@ listsOuter widths u = sum [Map.findWithDefault 0 lid widths | lid <- uLists u]
 and size of the paragraph style caption (golem-driver ADR 0010), at the
 place of the caption (docs/adr ADR 0183).
 -}
-captionEnv :: FlowEnv -> Unit -> ComposeEnv
-captionEnv fe u =
-  let (captionRole, cs) = paraFace (uStyle u) (feGeom fe) "caption"
-   in (withFileExceptions fe (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv fe ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceKinsokuSet = kinsokuSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
+captionEnv :: SetEnv -> Unit -> ComposeEnv
+captionEnv se u =
+  let (captionRole, cs) = paraFace (uStyle u) (biGeom (seBook se)) "caption"
+   in (withFileExceptions se (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv se ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceKinsokuSet = kinsokuSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
 
 {- | The composition of the cells of a table: the role, the size, the aki
 set and the keys of the paragraph style of its cells, table when it has
 none (docs/adr/0262), no hanging punctuation (golem-driver ADR 0008), in
 the language of the table (docs/adr ADR 0187).
 -}
-tableEnv :: FlowEnv -> Style -> Maybe Text -> Table -> ComposeEnv
-tableEnv fe st lang t =
+tableEnv :: SetEnv -> Style -> Maybe Text -> Table -> ComposeEnv
+tableEnv se st lang t =
   let name = tableCellStyle t
-      (role, ts) = paraFace st (feGeom fe) name
-   in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceKinsokuSet = kinsokuSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
+      (role, ts) = paraFace st (biGeom (seBook se)) name
+   in (withDocStyle st (lookEnv se ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceKinsokuSet = kinsokuSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
 
 -- | The paragraph style of the cells of a table (docs/adr/0262).
 tableCellStyle :: Table -> Text
 tableCellStyle = fromMaybe "table" . styleRefNameOf . tableStyle
 
 -- | The size of the cells of a table (docs/adr/0262).
-tableCellSize :: FlowEnv -> Style -> Table -> Sp
-tableCellSize fe st t = snd (paraFace st (feGeom fe) (tableCellStyle t))
+tableCellSize :: SetEnv -> Style -> Table -> Sp
+tableCellSize se st t = snd (paraFace st (biGeom (seBook se)) (tableCellStyle t))
 
 {- | The rules of a table by its table style (root ADR 0526), and how far
 its first column starts from the start of the line: half the gap between
 columns when it has the rule frame-start, else 0. The columns share the
 line less half the gap for each of frame-start and frame-end.
 -}
-tableFrame :: FlowEnv -> Style -> Table -> (TableRules, Sp, Sp)
-tableFrame fe st t =
+tableFrame :: SetEnv -> Style -> Table -> (TableRules, Sp, Sp)
+tableFrame se st t =
   let rules = tableRulesOf st (tableStyleName t)
-      half = Sp (unSp (tableCellSize fe st t) `div` 2)
+      half = Sp (unSp (tableCellSize se st t) `div` 2)
       edges = length (filter isJust [trFrameStart rules, trFrameEnd rules])
-   in (rules, if isJust (trFrameStart rules) then half else 0, feMeasure fe - half * fromIntegral edges)
+   in (rules, if isJust (trFrameStart rules) then half else 0, seMeasure se - half * fromIntegral edges)
 
 {- | The frame of a figure turned onto a page of its own (golem-driver ADR
 0034): the type area turned, its length along the lines, and the lines
@@ -168,24 +169,30 @@ figurePageFrame geom = (frameAlong, fromInteger (unSp (max 0 (frameAcross - pgFo
 (golem-driver ADR 0005), with its errors, its notices and the index marks
 of its caption.
 -}
-placeFigure :: FlowEnv -> Unit -> Figure -> P.FigureContent -> (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan])
-placeFigure fe u fig content =
-  let inp = feInput fe
-      geom = feGeom fe
-      style = piStyle inp
+placeFigure :: UnitInput -> Maybe (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan])
+placeFigure input = case uKind u of
+  UFigure fig -> placeFigureIn (unitSetEnv input) u fig <$> uoImage (uiOwn input)
+  _ -> Nothing
+  where
+    u = uoUnit (uiOwn input)
+
+placeFigureIn :: SetEnv -> Unit -> Figure -> P.FigureContent -> (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan])
+placeFigureIn se u fig content =
+  let geom = biGeom (seBook se)
+      style = biStyle (seBook se)
       fs = pgFontSize geom
       pitch = pgLinePitch geom
       capacity = length (pgLineGrid geom)
       free = maybe False ((== AlignFree) . gridAlignment) (stPage style >>= pageGrid)
       height = fromIntegral (max 0 (capacity - 1)) * pitch + fs
-      measure = feMeasure fe
+      measure = seMeasure se
       (frameAlong, frameLines) = figurePageFrame geom
       -- a figure turned onto a page of its own is set in its frame (golem-driver ADR 0034)
       turned = figRotate fig && isNothing (figWrap fig)
       -- the measure of the column, or of the frame (golem-driver ADR 0034)
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
-      written = case figureFileSource (figSource fig) >>= (`Map.lookup` bookDrawings (piBook inp)) of
+      written = case figureFileSource (figSource fig) >>= (`Map.lookup` brDrawings (seRefs se)) of
         Just drawing
           | not (D.isFigureDrawingSource (fromMaybe "" (figureFileSource (figSource fig)))) -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
         _ -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
@@ -195,16 +202,16 @@ placeFigure fe u fig content =
       (w, h) = figureProportions content
       -- across the lines for each sp along them
       ratio = if pgVertical geom then w / h else h / w
-      number = Map.lookup (uSpan u) (bookFigures (piBook inp))
+      number = Map.lookup (uSpan u) (brFigures (seRefs se))
       -- the paragraphs of the caption, the number before the first (docs/adr/0367);
       -- the separator only when some paragraph has text (Golem ADR 0372)
       paras = [is | Block _ _ _ (Paragraph _ is) <- figCaption fig]
-      captionParas = numberedParagraphs (piBook inp) (bookLanguage inp) (uSpan u) (stFigureNumberStyle style, stFigureTitleStyle style) number paras
+      captionParas = numberedParagraphs (biTitles (seBook se)) (biLanguage (seBook se)) (uSpan u) (stFigureNumberStyle style, stFigureTitleStyle style) number paras
       captionInlines = concat captionParas
       -- the caption in the role and size of the paragraph style caption (golem-driver ADR 0010)
       (_, cs) = paraFace (uStyle u) geom "caption"
-      captionParams = (adjustedParams style (Just "caption") (feParams fe)) {pEmergencyStretch = dimToSp cs (compEmergencyStretch (stComposition style))}
-      captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
+      captionParams = (adjustedParams style (Just "caption") (seParams se)) {pEmergencyStretch = dimToSp cs (compEmergencyStretch (stComposition style))}
+      captionAnchors = snd (composeInlines (captionEnv se u) captionInlines)
       -- the arguments of root ADR 0509, or those of [figures]
       placement = figPlacement fig
       -- not written, by the place the caption is written at, side for a figure of a page of its own below (root ADR 0645)
@@ -212,7 +219,7 @@ placeFigure fe u fig content =
       captionGap = maybe (dimToSp fs (stFigureCaptionGap style)) (figureGapSp fs) (fpCaptionGap placement >>= parseCaptionGap)
       -- the caption as paragraphs of caption over the inner width (docs/adr/0367)
       -- in the style of the file of the caption (docs/adr/0389), each line aligned as caption-align asks (root ADR 0509)
-      captionAt len = alignCaption captionAlign (partLines (uStyle u) geom "caption" len (\_ width is -> captionLines captionAlign captionParams width (fst (composeInlines (captionEnv fe u) is))) captionParas)
+      captionAt len = alignCaption captionAlign (partLines (uStyle u) geom "caption" len (\_ width is -> captionLines captionAlign captionParams width (fst (composeInlines (captionEnv se u) is))) captionParas)
       -- the grid lines a caption of k lines takes: the fewest that hold it, its pitch in the body's ratio of pitch to size
       captionSpanOf k = if k == 0 then (pitch, 0) else let cb' = headingBlock fs pitch cs k 1 in (hbPitch cb', hbSpan cb')
       -- a caption beside the image (root ADR 0509): the image as without a caption, the caption over what it leaves
@@ -520,52 +527,59 @@ its exclusion: each by its index, with the line of the exclusion it starts
 at. A paragraph with rules is not set beside a figure (golem-driver ADR
 0027).
 -}
-composeBeside :: FlowEnv -> Map Int Sp -> Map UnitId Unit -> UnitId -> PlacedFigure -> IO [(UnitId, (Composed, Int))]
-composeBeside fe widths unitAt i pf = after i 0 0
+composeBeside :: UnitInput -> PlacedFigure -> [UnitInput] -> IO [(UnitId, (Composed, Int))]
+composeBeside figure pf following = go following 0 0
   where
+    book = uiBook figure
+    figureUnit = uoUnit (uiOwn figure)
     itemPath u = case [take (n + 1) (uFrames u) | (n, Frame _ FItem _) <- zip [0 ..] (uFrames u)] of
       [] -> []
       contexts -> fromMaybe [] (listToMaybe (reverse contexts))
-    sameItem u = compKeepParts (stComposition (piStyle (feInput fe))) == KeepColumn || itemPath u == maybe [] itemPath (Map.lookup i unitAt)
+    sameItem u = compKeepParts (stComposition (biStyle book)) == KeepColumn || itemPath u == itemPath figureUnit
     ex = fromMaybe (error "composeBeside: figure without exclusion") (pfExclusion pf)
-    pagePitch = pgLinePitch (feGeom fe)
-    pageFace = pgFontSize (feGeom fe)
-    free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+    pagePitch = pgLinePitch (biGeom book)
+    pageFace = pgFontSize (biGeom book)
+    free = maybe False ((== AlignFree) . gridAlignment) (stPage (biStyle book) >>= pageGrid)
     outside = (0, pfExclusionLength pf)
     unitPitch u = fromMaybe pagePitch (unitParaStyle u >>= resolvedParagraphPitch (uStyle u))
     narrowed u distance k =
       if free
         then intersects (rowExtent (distance + fromIntegral k * unitPitch u) (unitPitch u) (lkSize (uLook u))) outside
         else distance + fromIntegral k * pagePitch < fromIntegral (exLines ex) * pagePitch
-    after j offset distance = maybe (pure []) (\next -> go next offset distance) (unitAfter unitAt j)
-    go j offset distance
+    go [] _ _ = pure []
+    go (input : after) offset distance
       | not free && offset >= exLines ex = pure []
-      | Just u@Unit {uKind = UPara _, uRules = (Nothing, Nothing), uBox = Nothing} <- Map.lookup j unitAt,
+      | Unit {uKind = UPara _, uRules = (Nothing, Nothing), uBox = Nothing} <- u,
         sameItem u = do
           -- the exclusion and the frames of wrap around, the larger on each side (root ADR 0456)
           let lineCuts =
-                [ let (s, e) = besideCut fe i j offset k
-                      narrow = if narrowed u distance k then besideTake fe ex u offset distance k else 0
+                [ let (s, e) = besideCut se (uIndex figureUnit) (uIndex u) offset k
+                      narrow = if narrowed u distance k then besideTake se ex u offset distance k else 0
                    in if exSide ex == WrapStart then (max narrow s, e) else (s, max narrow e)
                 | k <- [0 ..]
                 ]
               -- each line's width once: the line breaking asks for it again and again (root ADR 0464)
-              lineWidths = [feMeasure fe - uncurry (+) (lineCuts !! k) - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
-          c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
-          ((j, (c, offset)) :) <$> after j (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
-      | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = after j offset (distance + sum [gap | FSpace gap <- controls])
+              lineWidths = [columnMeasure (biGeom book) - uncurry (+) (lineCuts !! k) - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
+          c <- forceComposed (composeUnitIn se (lineWidths !!) (fst . (lineCuts !!)) u)
+          ((uIndex u, (c, offset)) :) <$> go after (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
+      | free, Just controls <- besideControlFlow u = go after offset (distance + sum [gap | FSpace gap <- controls])
       | otherwise = pure []
+      where
+        u = uoUnit (uiOwn input)
+        -- on the grid, the lines beside the figure are cut as those after it
+        own = unitSetEnv input
+        se = own {seRefs = (seRefs own) {brCuts = Map.union (brCuts (seRefs own)) (brCuts (uoRefs (uiOwn figure)))}}
 
 {- | The cuts of the frames of wrap around of line k of the paragraph j
 set beside the wrapped figure of the unit i, from line @offset@ of its
 side lines (root ADR 0456): by the unit of the paragraph in free
 placement, by the unit of the figure on the grid, whose lines follow it.
 -}
-besideCut :: FlowEnv -> UnitId -> UnitId -> Int -> Int -> (Sp, Sp)
-besideCut fe i j offset k =
-  let free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+besideCut :: SetEnv -> UnitId -> UnitId -> Int -> Int -> (Sp, Sp)
+besideCut se i j offset k =
+  let free = maybe False ((== AlignFree) . gridAlignment) (stPage (biStyle (seBook se)) >>= pageGrid)
       (unit, line) = if free then (j, k) else (i, offset + k + 1)
-   in fromMaybe (0, 0) (Map.lookup unit (asCuts (feAssumed fe)) >>= Map.lookup line)
+   in fromMaybe (0, 0) (Map.lookup unit (brCuts (seRefs se)) >>= Map.lookup line)
 
 -- | A composed unit evaluated, so that the work is done where it is run.
 forceComposed :: Composed -> IO Composed
@@ -575,14 +589,18 @@ forceComposed c = evaluate (length (show (map lineRatio (cLines c))) + length (c
 (golem-driver ADR 0008), with the notes, sidenotes and index marks of each
 line of each row, the header row first.
 -}
-composeTable :: FlowEnv -> UnitId -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
-composeTable fe i fid st lang t
-  -- counted before any cell is composed (docs/adr/0224)
-  | cells > maxTableCells = Left (TooManyCells cells)
-  | otherwise = first LayoutRefused (composeTableCells fe i fid st lang t)
+composeTable :: UnitInput -> Maybe (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]]))
+composeTable input = case uKind u of
+  UTable t
+    -- counted before any cell is composed (docs/adr/0224)
+    | cells > maxTableCells -> Just (Left (TooManyCells cells))
+    | otherwise -> Just (first LayoutRefused (composeTableCells (unitSetEnv input) (uIndex u) (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t))
+    where
+      -- a header row of empty cells too, which is composed
+      cells = length (tableHeader t) + sum (map length (tableRows t))
+  _ -> Nothing
   where
-    -- a header row of empty cells too, which is composed
-    cells = length (tableHeader t) + sum (map length (tableRows t))
+    u = uoUnit (uiOwn input)
 
 {- | The most cells of a table set in PDF, the header row's included
 (docs/adr/0224, G07108).
@@ -609,9 +627,9 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
     spine :: [b] -> ()
     spine = foldr seq ()
 
-composeTableCells :: FlowEnv -> UnitId -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
-composeTableCells fe i fid st lang t =
-  let env = withFileExceptions fe fid (tableEnv fe st lang t)
+composeTableCells :: SetEnv -> UnitId -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
+composeTableCells se i fid st lang t =
+  let env = withFileExceptions se fid (tableEnv se st lang t)
       h = tableHeader t
       rows = tableRows t
       -- no break between the last two Japanese characters of a cell (golem-driver ADR 0037); each cell its place (docs/adr ADR 0183)
@@ -622,7 +640,7 @@ composeTableCells fe i fid st lang t =
       rowAttached cells setCells =
         [ [(Map.findWithDefault [] k ns, Map.findWithDefault [] k sn, Map.findWithDefault [] k ms) | k <- [0 .. length (scLines sc) - 1]]
         | ((items, anchors), sc) <- zip cells setCells,
-          let (ns, sn, ms) = anchoredByLine fe st items anchors (scLines sc)
+          let (ns, sn, ms) = anchoredByLine se st items anchors (scLines sc)
         ]
       {- a header row of empty cells: a table without a header row
       (golem-driver ADR 0031) -}
@@ -635,10 +653,10 @@ composeTableCells fe i fid st lang t =
         Right (hs, bs) | any (any (/= CellOrigin 1 1)) (hs : bs) -> [hs | not (null header)] <> bs
         _ -> []
       -- the line less half a gap at each edge with a rule, the columns from half a gap after frame-start (root ADR 0526)
-      (_, shift, measure) = tableFrame fe st t
+      (_, shift, measure) = tableFrame se st t
       shifted c = c {scOffset = scOffset c + shift}
    in -- the gap between columns: one character of the cells (docs/adr/0262)
-      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) spans (map fst header) (map (map fst) rCells) of
+      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (seParams se)) measure (tableCellSize se st t) (tableWidths t) (tableAligns t) spans (map fst header) (map (map fst) rCells) of
         Left e -> Left e
         Right set0 ->
           let set = set0 {stHeader = map shifted (stHeader set0), stRows = map (map shifted) (stRows set0)}
@@ -648,31 +666,31 @@ composeTableCells fe i fid st lang t =
 separator of the language of the book (golem-driver ADR 0042) and the
 caption, set as the caption of a code block over the measure.
 -}
-tableCaptionOf :: FlowEnv -> Unit -> Table -> CodeCaption
-tableCaptionOf fe u t = captionLinesOf fe u 0 (Map.lookup (uSpan u) (bookTables (piBook (feInput fe)))) (tableCaption t)
+tableCaptionOf :: SetEnv -> Unit -> Table -> CodeCaption
+tableCaptionOf se u t = captionLinesOf se u 0 (Map.lookup (uSpan u) (brTables (seRefs se))) (tableCaption t)
 
 {- | The caption of a code block: the listing number, the separator of the
 language of the book (golem-driver ADR 0042) and the caption, set as the
 caption of a figure over the width of the block (golem-driver ADR 0023).
 -}
-codeCaptionOf :: FlowEnv -> Unit -> Sp -> Code -> CodeCaption
-codeCaptionOf fe u lead code = captionLinesOf fe u lead (Map.lookup (uSpan u) (bookListings (piBook (feInput fe)))) (codeCaption code)
+codeCaptionOf :: SetEnv -> Unit -> Sp -> Code -> CodeCaption
+codeCaptionOf se u lead code = captionLinesOf se u lead (Map.lookup (uSpan u) (brListings (seRefs se))) (codeCaption code)
 
 -- | A caption of a code block or a table: its number, if any, and its inlines, over the measure less the lead.
-captionLinesOf :: FlowEnv -> Unit -> Sp -> Maybe Text -> Maybe [Inline] -> CodeCaption
-captionLinesOf fe u lead number = \case
+captionLinesOf :: SetEnv -> Unit -> Sp -> Maybe Text -> Maybe [Inline] -> CodeCaption
+captionLinesOf se u lead number = \case
   Nothing -> CodeCaption [] fs pitch 0 []
   Just is ->
-    let inp = feInput fe
-        captionInlines = bookNumberedTitle (piBook inp) Nothing (bookLanguage inp) (uSpan u) number is
-        (_, cs) = paraFace (uStyle u) (feGeom fe) "caption"
-        captionParams = (adjustedParams (piStyle inp) (Just "caption") (feParams fe)) {pEmergencyStretch = dimToSp cs (compEmergencyStretch (stComposition (piStyle inp)))}
-        captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
+    let style = biStyle (seBook se)
+        captionInlines = bookNumberedTitle (biTitles (seBook se)) Nothing (biLanguage (seBook se)) (uSpan u) number is
+        (_, cs) = paraFace (uStyle u) (biGeom (seBook se)) "caption"
+        captionParams = (adjustedParams style (Just "caption") (seParams se)) {pEmergencyStretch = dimToSp cs (compEmergencyStretch (stComposition style))}
+        captionAnchors = snd (composeInlines (captionEnv se u) captionInlines)
         -- a paragraph of caption over the measure less the lead (docs/adr/0367)
         -- in the style of the file of the caption (docs/adr/0389)
-        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure (forUnit fe u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
+        ls = partLines (uStyle u) (biGeom (seBook se)) "caption" (seMeasure (forUnit se u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv se u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
-        attached = unitAttached fe u captionAnchors
+        attached = unitAttached se u captionAnchors
         notes = [(key, body) | (_, key, body) <- attachedNotes attached]
         lineOf = lineIndexOfItems [] (map ptLine ls)
         sidenotes = [(ptRow row, sp, body) | (i, sp, body) <- attachedSidenotes attached, Just row <- [listToMaybe (drop (lineOf i) ls)]]
@@ -682,21 +700,26 @@ captionLinesOf fe u lead number = \case
           then CodeCaptionSidenotes ls cs (hbPitch cb) spanRows marks notes sidenotes
           else if null notes then CodeCaption ls cs (hbPitch cb) spanRows marks else CodeCaptionNotes ls cs (hbPitch cb) spanRows marks notes
   where
-    fs = pgFontSize (feGeom fe)
-    pitch = pgLinePitch (feGeom fe)
+    fs = pgFontSize (biGeom (seBook se))
+    pitch = pgLinePitch (biGeom (seBook se))
 
 -- | The code block of a unit, set line by line (golem-driver ADR 0017): how far it starts from the line start, and its code.
-codeBlockOfUnit :: FlowEnv -> Unit -> Sp -> Code -> SetCode
-codeBlockOfUnit fe u lead code =
-  codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)
+codeBlockOfUnit :: UnitInput -> Maybe SetCode
+codeBlockOfUnit input = case uKind u of
+  UCode lead code -> Just (codeBlockOf (seSourceAt se) geom (biFonts (seBook se)) (seMeasure se) (length (pgLineGrid geom)) u lead code (codeCaptionOf se u lead code))
+  _ -> Nothing
+  where
+    u = uoUnit (uiOwn input)
+    se = unitSetEnv input
+    geom = biGeom (seBook se)
 
 -- | G07027: the text of a list item leaves 8 characters of the type area (golem-driver ADR 0013).
 listTooDeep :: SrcSpan -> Diagnostic
 listTooDeep sp = diagnostic "G07027" Error sp "リストの入れ子が深く、項目の本文の行長が足りません。行長を本文の文字の大きさの 8 字分以上残してください"
 
 -- | G07027 for each paragraph and term in lists too deep for the measure.
-deepListErrors :: FlowEnv -> Map Int Sp -> [(UnitId, Unit)] -> [Diagnostic]
-deepListErrors fe widths units =
+deepListErrors :: SetEnv -> Map Int Sp -> [(UnitId, Unit)] -> [Diagnostic]
+deepListErrors se widths units =
   nub
     [ listTooDeep (uSpan u)
     | (_, u) <- units,
@@ -705,7 +728,7 @@ deepListErrors fe widths units =
         UPara _ -> True
         UTerm _ -> True
         _ -> False,
-      feMeasure (forUnit fe u) - listsOuter widths u < 8 * pgFontSize (feGeom fe)
+      seMeasure (forUnit se u) - listsOuter widths u < 8 * pgFontSize (biGeom (seBook se))
     ]
 
 {- | Sets a code block of a unit that starts @lead@ from the line start in
@@ -945,10 +968,6 @@ codeRowStarts atoms rows = zipWith startOf [0 :: Int ..] (scanl (+) 0 (map glyph
           _ -> go (i + 1) g rest
     startOf 0 _ = 0
     startOf _ g = maybe total snd (listToMaybe [x | x@(g', _) <- glyphAt, g' == g])
-
--- | A figure by its file and its page (1 unless a PDF figure says otherwise).
-figureKey :: Figure -> (Text, Int)
-figureKey f = (fromMaybe "" (figureFileSource (figSource f)), maybe 1 fromIntegral (figPage f))
 
 {- | The width and the height of a figure, by which its size is worked out:
 the pixels of an image, the crop box of a PDF figure after its rotation
