@@ -21,6 +21,7 @@ import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..)
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Epub
+import Golem.Highlight (builtIn)
 import Golem.Html
 import Golem.Numerals.Notation (arabic)
 import Golem.Syntax.Span
@@ -107,7 +108,7 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 
 htmlConfig :: HtmlConfig
 htmlConfig =
-  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow (Just FigCaptionStart) (WidthLength 0) FigCaptionStart Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing False Nothing
+  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow (Just FigCaptionStart) (WidthLength 0) FigCaptionStart Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty builtIn) Map.empty Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing False Nothing
 
 -- | A face that sets neither a font nor a size.
 noFace :: Face

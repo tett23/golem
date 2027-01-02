@@ -1,0 +1,119 @@
+%module GdScript
+%import Kinds.hpeg
+
+# GDScript, from the documentation of Godot Engine 4 (stable branch),
+# https://docs.godotengine.org/en/stable/ . "Reference": GDScript reference,
+# tutorials/scripting/gdscript/gdscript_basics.html. "Doc comments": GDScript
+# documentation comments, tutorials/scripting/gdscript/
+# gdscript_documentation_comments.html. "@GDScript" and "@GlobalScope": the
+# pages of those classes, classes/class_@gdscript.html and
+# classes/class_@globalscope.html.
+Toks <- Tok*
+Tok <- Pl<White+> / Comment / Text / Word / Number / Node / Annotation / Close / Operator / Pl<.>
+White <- [ \t\r\n]
+Blank <- [ \t]
+Rest <- (![\n] .)*
+
+# "Reference", Comments, Code regions. "Doc comments": the tags stand at the
+# start of a line.
+Comment <- Do<'##' Blank*> (An<Tag> / An<'[param ' Ident ']'> / Do<![\n] .>) DocPart*
+         / Do<'##' Blank*>
+         / Re<'#' ('region' / 'endregion') !IdPart Rest>
+         / Co<'#' Rest>
+DocPart <- An<'[param ' Ident ']'> / Do<(![\n\[] .)+> / Do<![\n] .>
+Tag <- '@' ('tutorial' / 'deprecated' / 'experimental') !IdPart
+
+# "Reference", Keywords and Identifiers. "%" after an operand is the
+# remainder, and elsewhere begins the name of a node.
+Word <- Dt<Type !IdPart>
+      / Cf<Control !IdPart>
+      / Kw<Reserved !IdPart>
+      / (Cn<Constant !IdPart> / Kw<('self' / 'super') !IdPart> / Bu<Global &'('> / Fu<Ident &'('> / Pl<Ident>) Remainder?
+Control <- 'if' / 'elif' / 'else' / 'for' / 'while' / 'match' / 'when'
+         / 'break' / 'continue' / 'pass' / 'return' / 'await'
+Reserved <- 'and' / 'assert' / 'as' / 'breakpoint' / 'class_name' / 'class'
+          / 'const' / 'enum' / 'extends' / 'func' / 'in' / 'is' / 'not' / 'or'
+          / 'preload' / 'signal' / 'static' / 'var' / 'void' / 'yield'
+Constant <- 'true' / 'false' / 'null' / 'PI' / 'TAU' / 'INF' / 'NAN'
+Remainder <- Pl<Blank+>? Op<'%' '='?>
+Ident <- [a-zA-Z_\u{80}-\u{10FFFF}] IdPart*
+IdPart <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+
+# "Reference", Built-in types.
+Type <- 'bool' / 'int' / 'float' / 'StringName' / 'String' / 'NodePath'
+      / 'Vector' [234] 'i'? / 'Rect2' 'i'? / 'Transform2D' / 'Transform3D'
+      / 'Plane' / 'Quaternion' / 'AABB' / 'Basis' / 'Projection' / 'Color'
+      / 'RID' / 'Object' / 'Array' / 'Dictionary' / 'Signal' / 'Callable'
+      / 'Packed' ('Byte' / 'Int32' / 'Int64' / 'Float32' / 'Float64'
+                  / 'String' / 'Vector2' / 'Vector3' / 'Vector4' / 'Color') 'Array'
+
+# "@GDScript" and "@GlobalScope", Methods. A longer name is before its start.
+Global <- 'wrapi' / 'wrapf' / 'wrap' / 'weakref' / 'var_to_str'
+       / 'var_to_bytes_with_objects' / 'var_to_bytes' / 'typeof'
+       / 'type_string' / 'type_exists' / 'type_convert' / 'tanh' / 'tan'
+       / 'str_to_var' / 'str' / 'step_decimals' / 'sqrt' / 'snappedi'
+       / 'snappedf' / 'snapped' / 'smoothstep' / 'sinh' / 'sin' / 'signi'
+       / 'signf' / 'sign' / 'seed' / 'roundi' / 'roundf' / 'round'
+       / 'rotate_toward' / 'rid_from_int64' / 'rid_allocate_id' / 'remap'
+       / 'range' / 'randomize' / 'randi_range' / 'randi' / 'randfn'
+       / 'randf_range' / 'randf' / 'rand_from_seed' / 'rad_to_deg'
+       / 'push_warning' / 'push_error' / 'printt' / 'prints' / 'printraw'
+       / 'printerr' / 'print_verbose' / 'print_stack' / 'print_rich'
+       / 'print_debug' / 'print' / 'pow' / 'posmod' / 'pingpong' / 'ord'
+       / 'nearest_po2' / 'move_toward' / 'mini' / 'minf' / 'min' / 'maxi'
+       / 'maxf' / 'max' / 'log' / 'load' / 'linear_to_db' / 'lerpf'
+       / 'lerp_angle' / 'lerp' / 'len' / 'is_zero_approx' / 'is_same'
+       / 'is_nan' / 'is_instance_valid' / 'is_instance_of'
+       / 'is_instance_id_valid' / 'is_inf' / 'is_finite' / 'is_equal_approx'
+       / 'inverse_lerp' / 'instance_from_id' / 'inst_to_dict' / 'hash'
+       / 'get_stack' / 'fposmod' / 'fmod' / 'floori' / 'floorf' / 'floor'
+       / 'exp' / 'error_string' / 'ease' / 'dict_to_inst' / 'deg_to_rad'
+       / 'db_to_linear' / 'cubic_interpolate_in_time'
+       / 'cubic_interpolate_angle_in_time' / 'cubic_interpolate_angle'
+       / 'cubic_interpolate' / 'cosh' / 'cos' / 'convert' / 'clampi'
+       / 'clampf' / 'clamp' / 'char' / 'ceili' / 'ceilf' / 'ceil'
+       / 'bytes_to_var_with_objects' / 'bytes_to_var' / 'bezier_interpolate'
+       / 'bezier_derivative' / 'atanh' / 'atan2' / 'atan' / 'asinh' / 'asin'
+       / 'angle_difference' / 'acosh' / 'acos' / 'absi' / 'absf' / 'abs'
+       / 'Color8'
+
+# "Reference", Literals: numbers, with "_" between their digits. "13." and
+# ".234" are in the GDScript style guide, Numbers, which advises against them,
+# tutorials/scripting/gdscript/gdscript_styleguide.html.
+Number <- (Bn<'0' ('x' [0-9a-fA-F_]+ / 'b' [01_]+)>
+          / Fl<Digits ('.' Digits? Exponent? / Exponent)>
+          / Fl<'.' Digits Exponent?>
+          / Dv<Digits>) Remainder?
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [+\-]? Digits
+
+# "Reference", Literals and the table of the escape sequences. A raw string
+# keeps its backslashes, and one before a quotation mark still hides it. The
+# names of nodes and signals (^"a" and &"a") are strings of their own.
+Text <- (Vs<'r' (Long<'"""'> / Long<"'''"> / Short<'"'> / Short<"'">)>
+        / Ss<[&^] (Short<'"'> / Short<"'">)>
+        / LongText<'"""'> / LongText<"'''"> / Quoted<'"'> / Quoted<"'">) Remainder?
+Long<q> :: ()
+Long<q> <- q ('\\' . / !q .)* q?
+Short<q> :: ()
+Short<q> <- q ('\\' . / !q ![\n] .)* q?
+LongText<q> :: ()
+LongText<q> <- St<q> (Sc<Escape> / St<!q .>)* St<q>?
+Quoted<q> :: ()
+Quoted<q> <- St<q> (Sc<Escape> / St<!q ![\n] .>)* St<q>?
+Escape <- '\\' ('u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex / .)?
+Hex <- [0-9a-fA-F]
+
+# "Reference", Literals: $NodePath and %UniqueNode, which get a node. The names
+# of a path are apart by "/": Nodes and scene instances,
+# tutorials/scripting/nodes_and_scene_instances.html, and Scene Unique Nodes,
+# tutorials/scripting/scene_unique_nodes.html.
+Node <- Va<'$' Step ('/' Step)* / '%' Ident ('/' Step)*> Remainder?
+Step <- '%'? Ident
+
+# "Reference", Annotations.
+Annotation <- At<'@' Ident>
+
+# "Reference", Operators.
+Close <- Pl<[)\]}]> Remainder?
+Operator <- Op<[+\-*/%~&|^<>=!]> / Op<':='>

@@ -1,0 +1,90 @@
+%module Jinja
+%import Kinds.hpeg
+
+# Jinja, from "Template Designer Documentation" (the stable release),
+# https://jinja.palletsprojects.com/en/stable/templates/ . The headings below
+# name its sections. The text around the tags has no kind. Line statements are
+# not read, since the prefix of theirs is a setting of the program.
+Toks <- Tok*
+Tok <- Pl<(!'{' .)+> / Comment / Raw / Statement / Output / Pl<.>
+
+# "Comments".
+Comment <- Co<'{#' (!'#}' .)* '#}'?>
+
+# "Synopsis" and "Whitespace Control": the delimiters. Those that are not
+# closed go on to the end of the code.
+Statement <- Re<StartTag> Pl<White+>? Tag? (!EndTag Item)* Re<EndTag>?
+Output <- Re<'{{' [\-+]?> (!('-'? '}}') Item)* Re<'-'? '}}'>?
+StartTag <- '{%' [\-+]?
+EndTag <- [\-+]? '%}'
+White <- [ \t\r\n]
+
+# "Escaping": what is between raw and endraw is text.
+Raw <- Re<StartTag> Pl<White+>? Kw<'raw' !IdPart> Pl<White+>? Re<EndTag> Pl<(!RawEnd .)+>?
+RawEnd <- StartTag White* 'endraw' !IdPart
+
+# "List of Control Structures", "Import Context Behavior" and "Extensions".
+# The first name of a tag says what it is.
+Tag <- Cf<('if' / 'elif' / 'else' / 'endif' / 'for' / 'endfor' / 'break' / 'continue') !IdPart>
+     / Im<('include' / 'import' / 'from') !IdPart> (!EndTag ImportItem)*
+     / Kw<'filter' !IdPart> Pl<White+>? FilterName?
+     / Kw<'trans' !IdPart> (Pl<White+> Kw<('trimmed' / 'notrimmed') !IdPart>)?
+     / Kw<('autoescape' / 'block' / 'call' / 'debug' / 'do'
+          / 'endautoescape' / 'endblock' / 'endcall' / 'endfilter' / 'endmacro'
+          / 'endraw' / 'endset' / 'endtrans' / 'endwith' / 'extends' / 'macro'
+          / 'pluralize' / 'set' / 'with') !IdPart>
+ImportItem <- Im<('import' / 'as' / 'ignore' / 'missing' / 'without' / 'with' / 'context') !IdPart> / Item
+
+# "Expressions". "Block Nesting and Scope", "Required Blocks" and "For": the
+# words after the name or the expression of a tag.
+Item <- Pl<White+> / Text / Number / Group / Member / Word / FilterCall / Operator / Pl<.>
+Word <- Op<'is' !IdPart> (Pl<White+> Op<'not' !IdPart>)? (Pl<White+> Bu<Test !IdPart>)?
+      / Op<('and' / 'or' / 'not' / 'in') !IdPart>
+      / Cf<('if' / 'else' / 'recursive') !IdPart>
+      / Kw<('scoped' / 'required') !IdPart>
+      / Cn<('true' / 'false' / 'none' / 'True' / 'False' / 'None') !IdPart>
+      / Bu<Special !IdPart>
+      / Bu<Global &'('>
+      / Fu<Ident &'('>
+      / Pl<Ident>
+Member <- Op<'.'> (Fu<Ident &'('> / Pl<Ident>)?
+Ident <- [a-zA-Z_\u{80}-\u{10FFFF}] IdPart*
+IdPart <- [a-zA-Z0-9_\u{80}-\u{10FFFF}]
+
+# "Literals": a string is everything between two quotation marks, and numbers
+# have "_" between their digits.
+Text <- St<'"' (!["\n] .)* '"'?> / St<"'" (!['\n] .)* "'"?>
+Number <- Fl<Digits ('.' Digits Exponent? / Exponent)> / Dv<Digits>
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [+\-]? [0-9]+
+
+# A brace inside a tag, so that "}}" after it does not close the tag.
+Group <- Op<'{'> (!('}' / '%}') Item)* Op<'}'>?
+
+# "Math", "Comparisons", "Logic" and "Other Operators".
+Operator <- Op<[+\-/*%=!<>~()\[\]]>
+
+# "Filters" and "List of Builtin Filters".
+FilterCall <- Op<'|'> Pl<White+>? FilterName?
+FilterName <- Bu<Filter !IdPart> / Fu<Ident>
+Filter <- 'xmlattr' / 'wordwrap' / 'wordcount' / 'urlize' / 'urlencode'
+       / 'upper' / 'unique' / 'truncate' / 'trim' / 'tojson' / 'title' / 'sum'
+       / 'striptags' / 'string' / 'sort' / 'slice' / 'selectattr' / 'select'
+       / 'safe' / 'round' / 'reverse' / 'replace' / 'rejectattr' / 'reject'
+       / 'random' / 'pprint' / 'min' / 'max' / 'map' / 'lower' / 'list'
+       / 'length' / 'last' / 'join' / 'items' / 'int' / 'indent' / 'groupby'
+       / 'format' / 'forceescape' / 'float' / 'first' / 'filesizeformat'
+       / 'escape' / 'e' / 'dictsort' / 'default' / 'd' / 'count' / 'center'
+       / 'capitalize' / 'batch' / 'attr' / 'abs'
+
+# "List of Builtin Tests".
+Test <- 'upper' / 'undefined' / 'true' / 'test' / 'string' / 'sequence'
+     / 'sameas' / 'odd' / 'number' / 'none' / 'ne' / 'mapping' / 'lt'
+     / 'lower' / 'le' / 'iterable' / 'integer' / 'in' / 'gt' / 'ge' / 'float'
+     / 'filter' / 'false' / 'even' / 'escaped' / 'eq' / 'divisibleby'
+     / 'defined' / 'callable' / 'boolean'
+
+# "List of Global Functions", and the names that loops, blocks and macros
+# define ("For", "Super Blocks", "Block Assignments", "Macros", "Call").
+Global <- 'range' / 'lipsum' / 'dict' / 'cycler' / 'joiner' / 'namespace' / 'super' / 'caller'
+Special <- 'loop' / 'self' / 'varargs' / 'kwargs'

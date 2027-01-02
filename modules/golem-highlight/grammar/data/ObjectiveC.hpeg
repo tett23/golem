@@ -1,0 +1,72 @@
+%module ObjectiveC
+%import Kinds.hpeg
+
+# Objective-C. Its own part follows Programming with Objective-C (Apple),
+# https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/ ,
+# "Objective-C Literals", "Automatic Reference Counting", "Modules" (@import),
+# "Language Specification for Blocks" (__block), "Clang Language Extensions"
+# (instancetype) and "Attributes in Clang" (_Nonnull) of Clang,
+# https://clang.llvm.org/docs/ObjectiveCLiterals.html and beside it,
+# "How Messaging Works" (SEL, _cmd) of the Objective-C Runtime Guide (Apple),
+# and "Objective-C" of the GCC manual,
+# https://gcc.gnu.org/onlinedocs/gcc/Objective-C.html .
+# The part of C follows the C Language Reference of Microsoft Learn,
+# https://learn.microsoft.com/en-us/cpp/c-language/ .
+Toks <- LineStart (Tok / '\n' LineStart)*
+LineStart <- [ \t]* (Include / Pp<Directive>)?
+Tok <- Pl<[ \t\r]+> / Word / Number / Comment / String / Character / AtSign / Sign / Pl<!'\n' .>
+
+# The preprocessor: The C Preprocessor of GCC, "Index of Directives". A
+# backslash joins the next line.
+Include <- Pp<'#' [ \t]* ('import' / 'include_next' / 'include') !Part> (Pl<[ \t]+>)? Im<'<' (![>\n] .)* '>'? / '"' (!["\n] .)* '"'?>?
+Directive <- '#' (!('//' / '/*') ('\\' '\r'? '\n' / !'\n' .))*
+
+Comment <- Co<'//' (!'\n' .)* / '/*' (!'*/' .)* '*/'?>
+
+# "C Identifiers".
+Name <- [a-zA-Z_] Part*
+Part <- [a-zA-Z0-9_]
+Word <- &[A-Z_a-w] (Kw<Keyword !Part> / Dt<Type !Part> / Cn<Constant !Part>) / Pl<Name>
+
+# "C Keywords", without the names of types; the receivers self and super and
+# the argument _cmd; the qualifiers of ownership and of nullability (Clang).
+Keyword <- 'break' / 'case' / 'continue' / 'default' / 'do' / 'else' / 'enum' / 'for' / 'goto' / 'if' / 'return' / 'sizeof' / 'struct'
+      / 'switch' / 'typedef' / 'typeof' / 'union' / 'while' / 'self' / 'super' / '_cmd' / '_Alignas' / '_Alignof' / '_Generic' / '_Static_assert'
+      / '__block' / '__strong' / '__weak' / '__autoreleasing' / '__unsafe_unretained' / '__bridge' ('_retained' / '_transfer')?
+      / '_Nonnull' / '_Nullable' / '_Null_unspecified'
+
+# The types and the qualifiers of a declaration.
+Type <- 'auto' / 'char' / 'const' / 'double' / 'extern' / 'float' / 'inline' / 'int' / 'long' / 'register' / 'restrict' / 'short' / 'signed' / 'static'
+      / 'unsigned' / 'void' / 'volatile' / '_Atomic' / '_Bool' / '_Complex' / '_Imaginary' / '_Noreturn' / '_Thread_local'
+      / 'id' / 'instancetype' / 'BOOL' / 'Class' / 'SEL' / 'NSInteger' / 'NSUInteger' / 'CGFloat'
+# NULL: https://learn.microsoft.com/en-us/cpp/c-runtime-library/null-crt
+Constant <- 'YES' / 'NO' / 'nil' / 'NULL'
+
+# The directives of the compiler start with "@". The attributes of a property
+# ("Encapsulating Data") count only in the list after @property. Before a
+# literal, "@" makes an object of it.
+AtSign <- Property / Im<'@import' !Part> / Cn<'@' ('YES' / 'NO') !Part> / Kw<'@' Name> / Op<'@'>
+Property <- Kw<'@property' !Part> (Gap* Op<'('> (Gap / At<Attribute !Part> / Pl<Name> / Op<[,=:]>)* Op<')'>?)?
+Gap <- Pl<[ \t\r\n]+>
+Attribute <- 'readonly' / 'readwrite' / 'getter' / 'atomic' / 'nonatomic' / 'strong' / 'weak' / 'copy' / 'assign' / 'retain'
+      / 'unsafe_unretained' / 'nonnull' / 'nullable'
+
+# "C Integer Constants", "C Floating-Point Constants" and "Hex Floats" of GCC.
+Number <- &('.'? [0-9]) (Fl<('0' [xX] Hex* '.'? Hex* [pP] [-+]? Digits / Digits '.' [0-9]* Exponent? / '.' Digits Exponent? / Digits Exponent) [fFlL]? !Part>
+        / Bn<'0' ([xX] Hex+ / [0-7]+) Suffix* !Part>
+        / Dv<Digits Suffix* !Part>
+        / Pl<'.'? [0-9] Part*>)
+Digits <- [0-9]+
+Hex <- [0-9a-fA-F]
+Exponent <- [eE] [-+]? Digits
+Suffix <- [uUlL]
+
+# "C String Literals", "C Character Constants" and "Escape Sequences"; @"..."
+# is an NSString. \u and \U: "Tokens and character sets",
+# https://learn.microsoft.com/en-us/cpp/cpp/character-sets
+String <- St<[@L]? '"'> (Sc<Escape> / St<(!["\\\n] .)+> / St<'\\' (!'\n' .)?>)* St<'"'>?
+Escape <- '\\' (['"\\?abfnrtv] / [0-7] [0-7]? [0-7]? / 'x' Hex+ / 'u' Hex Hex Hex Hex / 'U' Hex Hex Hex Hex Hex Hex Hex Hex / '\r'? '\n')
+Character <- Ch<'L'? '\'' ('\\' !'\n' . / !['\\\n] .)* '\''?>
+
+# The operators of C, with "^" of a block literal, and the punctuation.
+Sign <- Op<(!('//' / '/*' / '.' [0-9]) [-+*/%<>|&^!~=?:;,.(){}\[\]])+>

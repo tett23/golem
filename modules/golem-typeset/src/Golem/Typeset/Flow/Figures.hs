@@ -775,11 +775,11 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       avail = full - (if T.null wrapMark then 0 else widthOf wrapMark)
       swatchOf name = do
         pdfSwatch st name
-      -- the tokens of each line in their swatches; the colour of the text without [code.colors]
-      tokens = case codeLang code >>= languageOf of
+      -- the tokens of each line in their swatches; the colour of the text without [code.colors], and for code that its grammar does not read (root ADR 0873)
+      tokens = case codeLang code >>= languageOf (cdLanguages cs) of
         Just language
           | not (Map.null (cdColors cs)),
-            tls <- tokenize language (T.intercalate "\n" (map clText ls)),
+            Right tls <- tokenize (cdLanguages cs) language (T.intercalate "\n" (map clText ls)),
             length tls == length ls ->
               [[(kind >>= (`Map.lookup` cdColors cs) . kindName, t) | Token kind t <- tl] | tl <- tls]
         _ -> [[(Nothing, clText l)] | l <- ls]

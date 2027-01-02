@@ -1,0 +1,60 @@
+%module Protobuf
+%import Kinds.hpeg
+
+# Protocol Buffers, https://protobuf.dev/ . "Spec": the language specifications
+# of proto2, proto3 and the editions 2023 and 2024,
+# /reference/protobuf/proto2-spec/, /proto3-spec/, /edition-2023-spec/ and
+# /edition-2024-spec/. "Guide": Language Guide (editions),
+# /programming-guides/editions/.
+Toks <- Tok*
+Tok <- Pl<White+> / Comment / Field / Word / Number / Text / Op<[=+\-]> / Pl<.>
+White <- [ \t\r\n]
+
+# Guide, Adding Comments.
+Comment <- Co<'//' (![\n] .)* / '/*' (!'*/' .)* '*/'?>
+
+# Spec, Fields: the scalar types. The name of the field after one can be a
+# keyword.
+Field <- Dt<Scalar !IdPart !'.'> (Pl<White+> Pl<Ident>)?
+Scalar <- 'double' / 'float' / 'int32' / 'int64' / 'uint32' / 'uint64'
+        / 'sint32' / 'sint64' / 'fixed32' / 'fixed64' / 'sfixed32'
+        / 'sfixed64' / 'bool' / 'string' / 'bytes'
+
+# Spec, the productions from Syntax to Proto file. They are not reserved: a
+# name before "=", and a part of a name with dots, are no keywords, except for
+# the statements "syntax =" and "edition =", which a string follows.
+Word <- Kw<('syntax' / 'edition') &(White* '=' White* ["'])>
+      / Assigned
+      / Kw<Reserved !IdPart !'.'>
+      / Cn<('true' / 'false') !IdPart !'.'>
+      / Fl<('inf' / 'nan') !IdPart !'.'>
+      / Pl<'.'? Ident ('.' Ident)*>
+      / Pl<'_' IdPart*>
+Assigned <- Pl<Ident &(White* '=')>
+Reserved <- 'enum' / 'export' / 'extend' / 'extensions' / 'group' / 'import'
+          / 'local' / 'map' / 'max' / 'message' / 'oneof' / 'optional'
+          / 'option' / 'package' / 'public' / 'repeated' / 'required'
+          / 'reserved' / 'returns' / 'rpc' / 'service' / 'stream' / 'to'
+          / 'weak'
+
+# Spec, Identifiers: a letter comes first. What begins with "_" is read whole, so
+# that no word inside it has a kind.
+Ident <- [a-zA-Z] IdPart*
+IdPart <- [a-zA-Z0-9_]
+
+# Spec, Integer Literals and Floating-point Literals.
+Number <- (Bn<'0' [xX] [0-9a-fA-F]+>
+          / Fl<([0-9]+ '.' [0-9]* / '.' [0-9]+) Exponent? / [0-9]+ Exponent>
+          / Bn<'0' [0-7]+>
+          / Dv<[0-9]+>) Pl<IdPart+>?
+Exponent <- [eE] [+\-]? [0-9]+
+
+# Spec, String Literals.
+Text <- St<'"'> (Sc<Escape> / St<(![\\"\n] .)+>)* St<'"'>?
+      / St<"'"> (Sc<Escape> / St<(![\\'\n] .)+>)* St<"'">?
+Escape <- '\\' ([xX] Hex Hex?
+               / [0-7] [0-7]? [0-7]?
+               / 'u' Hex Hex Hex Hex
+               / 'U' Hex Hex Hex Hex Hex Hex Hex Hex
+               / ![\n] .)?
+Hex <- [0-9a-fA-F]

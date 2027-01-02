@@ -1,0 +1,90 @@
+%module Nasm
+%import Kinds.hpeg
+
+# NASM, the Netwide Assembler. NASM 3.02 documentation,
+# chapter 3 "The NASM Language" https://www.nasm.us/doc/nasm03.html ,
+# chapter 5 "The NASM Preprocessor" https://www.nasm.us/doc/nasm05.html ,
+# chapter 6 "Standard Macros" https://www.nasm.us/doc/nasm06.html ,
+# chapter 8 "Assembler Directives" https://www.nasm.us/doc/nasm08.html ,
+# chapter 13 "Writing 64-bit Code" https://www.nasm.us/doc/nasm13.html
+
+# 3.1 "Layout of a NASM Source Line": label, instruction, operands, comment.
+# The colon of a label may be left out: a name before a pseudo-instruction is
+# a label too. A directive has the form of an instruction, or is in brackets.
+Toks <- Line ('\n' Line)*
+Line <- Blank* (Directive / (Label Blank*)* Start?) Item*
+Blank <- [ \t\r]
+Label <- Fu<(Name / '%%' WordPart+ / '%' '$'+ WordPart+) ':'>
+Start <- Kw<Prefix !WordPart> (Blank+ Kw<Prefix !WordPart>)* (Blank+ Opcode)?
+       / Pseudo
+       / Pl<Name Blank+ &(Pseudo)>
+       / Op<'['> Blank* Kw<Name>
+       / Opcode
+Opcode <- !Float (Cf<Jump !WordPart> / Kw<[a-zA-Z] WordPart*>)
+Prefix <- [Ll][Oo][Cc][Kk] / [Rr][Ee][Pp] ([Nn]? [EeZz])? / [Xx][Aa][Cc][Qq][Uu][Ii][Rr][Ee] / [Xx][Rr][Ee][Ll][Ee][Aa][Ss][Ee] / [Nn][Oo]? [Bb][Nn][Dd] / [AaOo] ('16' / '32' / '64')
+
+Item <- Blank+ / Comment / Continued / Known / Pl<Name> / Number / String / Macro / Sign / Pl<!'\n' .>
+Known <- &[a-zA-Z_] (Register / Size / Pseudo / Word / Float)
+
+# 3.1: the characters of an identifier; "$" before a name keeps it from being
+# a reserved word. 3.9 "Local Labels": a name may start with a dot.
+WordPart <- [a-zA-Z0-9_$#@~.?]
+Name <- '$'? [a-zA-Z_.?] WordPart*
+Comment <- Co<';' (!'\n' .)*>
+Continued <- Op<'\\' '\r'? '\n'>
+
+# 3.2 "Pseudo-Instructions". The manual writes these, the sizes, the registers
+# and the instructions both in upper and in lower case.
+Pseudo <- Dt<([Dd] [BbWwDdQqTtOoYyZz] / [Rr][Ee][Ss] [BbWwDdQqTtOoYyZz] / [Ee][Qq][Uu] / [Tt][Ii][Mm][Ee][Ss] / [Ii][Nn][Cc][Bb][Ii][Nn]) !WordPart>
+
+# The sizes of an operand, and the words of 3.3 "Effective Addresses",
+# 3.6 "SEG and WRT", 3.7 "STRICT" and 8.2 "DEFAULT".
+Size <- Dt<([Bb][Yy][Tt][Ee] / [DdQqTtOoYyZz]? [Ww][Oo][Rr][Dd] / [Dd][Uu][Pp] / [Ss][Hh][Oo][Rr][Tt] / [Nn][Ee][Aa][Rr] / [Ff][Aa][Rr]) !WordPart>
+Word <- Kw<([Ss][Ee][Gg] / [Ww][Rr][Tt] / [Ss][Tt][Rr][Ii][Cc][Tt] / [Nn][Oo][Ss][Pp][Ll][Ii][Tt] / [Rr][Ee][Ll] / [Aa][Bb][Ss]) !WordPart>
+
+# 13.1 "Register Names in 64-bit Mode", 4.6.1 "Extended General Purpose
+# Registers", and st0 of 2.2. The manual has no table of the others: they are of
+# Table 1.2 and 2.1.24 of the flat assembler 1.73 Programmer's Manual,
+# https://flatassembler.net/docs.php?article=manual , and of "i386-Regs",
+# https://sourceware.org/binutils/docs/as/i386_002dRegs.html
+Register <- Kw<([ABCDabcd] [LHlh] / ([SBsb] [Pp] / [SDsd] [Ii]) [Ll] / [ERer]? ([ABCDabcd] [Xx] / [SBsb] [Pp] / [SDsd] [Ii])
+      / [CDEFGScdefgs] [Ss] / [Rr] ('3' [01] / '2' [0-9] / '1' [0-9] / [89]) [BWDLbwdl]? / [Cc][Rr] [02348] / [Dd][Rr] [0-367] / [Tt][Rr] [67] / [Ss][Tt] [0-7]
+      / [Mm][Mm] [0-7] / [XYZxyz] [Mm][Mm] ('3' [01] / [12] [0-9] / [0-9]) / [Kk] [0-7] / [Bb][Nn][Dd] [0-3]) !WordPart>
+
+# The jumps, calls and returns of appendix F "Instruction List",
+# https://www.nasm.us/doc/nasmaf.html . It writes Jcc: the conditions are those
+# of Table 2.1 in the manual of the flat assembler.
+Jump <- [Jj] ([Mm][Pp] ([Aa][Bb][Ss] / [Ee])? / [EeRr]? [Cc][Xx][Zz] / [Pp] [EeOo] / [Nn]? ([AaBbGgLl] [Ee]? / [CcEeOoPpSsZz])) / [Cc][Aa][Ll][Ll]
+      / [Ss][Yy][Ss] ([Cc][Aa][Ll][Ll] / [Rr][Ee][Tt] / [Ee][Nn][Tt][Ee][Rr] / [Ee][Xx][Ii][Tt]) / [Ii][Nn][Tt][Oo] / [Ii][Nn][Tt] ('0'? [13])?
+      / [Ii][Rr][Ee][Tt] [WwDdQq]? / [Rr][Ee][Tt] [NnFf]? [WwDdQq]? / [Ll][Oo][Oo][Pp] ([Nn]? [EeZz])? [WwDdQq]?
+
+# 3.4.1 "Numeric Constants", 3.4.6 "Floating-Point Constants" and 3.4.7
+# "Packed BCD Constants": the base is a prefix or a suffix.
+Number <- &[0-9$] (Fl<Real !WordPart> / Bn<Based !WordPart> / Dv<('0' [dDtTpP] Digits / Digits [dDtTpP]?) !WordPart> / Op<'$' '$'? !WordPart> / Pl<WordPart+>)
+Based <- [0-9] Hex* [hHxX] !WordPart / '0' ([xXhH] Hex+ / [oOqQ] [0-7_]+ / [bByY] [01_]+) / '$' [0-9] Hex* / [0-7] [0-7_]* [oOqQ] / [01] [01_]* [bByY]
+Real <- '0' [xXhH] Hex+ ('.' Hex* ([pP] [-+]? Digits)? / [pP] [-+]? Digits) / Digits '.' [0-9_]* ([eE] [-+]? Digits)?
+Digits <- [0-9] [0-9_]*
+Hex <- [0-9a-fA-F_]
+Float <- Bu<'__?' [a-zA-Z0-9_]+ '?__'>
+
+# 3.4.2 "Character Strings": only the backquoted one has escapes.
+String <- St<'\'' (!['\n] .)* '\''? / '"' (!["\n] .)* '"'?>
+        / St<'`'> (Sc<Escape> / St<(![`\\\n] .)+> / St<'\\' (!'\n' .)?>)* St<'`'>?
+Escape <- '\\' (['"`\\?abtnvfre] / [0-7] [0-7]? [0-7]? / [xodu] '{' (![}`\n] .)* '}' / 'x' HexDigit HexDigit?
+        / 'u' HexDigit HexDigit HexDigit HexDigit / 'U' HexDigit HexDigit HexDigit HexDigit HexDigit HexDigit HexDigit HexDigit
+        / 'o' [0-7] [0-7]? [0-7]? / 'd' [0-9] [0-9]? [0-9]? / '^' ![`\n] .)
+HexDigit <- [0-9a-fA-F]
+
+# Chapter 5: a directive of the preprocessor starts its line.
+Directive <- Pp<'%' [a-zA-Z]+ !WordPart !'('>
+
+# 5.5 "Preprocessor Functions"; 5.6 "Multi-Line Macros": %1, %{1}, %+1, %-1
+# and %0 are the parameters, %%name a label of the macro; 5.10 "The Context
+# Stack": %$name; 5.3 "Single-Line Macros": %+ joins tokens, %?, %??, %*? and %!name are the names.
+Macro <- &'%' (Bu<'%' [a-zA-Z] [a-zA-Z0-9_]* &'('>
+       / Va<'%' ([-+]? [0-9]+ / '{' (![}\n] .)* '}'? / '*'? '?' '?'? / '!' [a-zA-Z_] WordPart*)>
+       / Fu<'%' ('%' / '$'+) [a-zA-Z_.] WordPart*>
+       / Op<'%+' / '%%' / '%'>)
+
+# 3.5 "Expressions" and the punctuation of the operands.
+Sign <- Op<[-+*/|^&<>=!~?:,()\[\]{}]+>

@@ -1,0 +1,122 @@
+%module Scala
+%import Kinds.hpeg
+
+# Scala 3: the Scala 3 Reference, "Scala 3 Syntax Summary"
+# (https://docs.scala-lang.org/scala3/reference/syntax.html), and Scala 2.13:
+# the Scala Language Specification, chapters 1 "Lexical Syntax" and 12 "The
+# Scala Standard Library" (https://www.scala-lang.org/files/archive/spec/2.13/).
+Toks <- Tok*
+
+Tok <- [ \t\r\n]+
+     / DocComment
+     / Co<'//' Char* / Block>
+     / Text
+     / Word
+     / Number
+     / Ch<'\'' ('\\' Escaped / !['\\\n] .) '\''>
+     / Cn<'\'' Plain>
+     / At<'@' Plain ('.' Plain)*>
+     / Member
+     / Op<'\'' &[{\[] / OpName / [.()\[\]{};,]>
+     / Quoted
+     / .
+
+Char <- !'\n' .
+Gap <- [ \t\r\n]+
+
+# 1.1 "Identifiers": letters and digits, and signs after an underscore; signs
+# only; or any text between backquotes. Any character beyond ASCII counts as a letter.
+Letter <- [A-Za-z$\u{80}-\u{10FFFF}]
+IdStart <- Letter / '_'
+IdPart <- [A-Za-z0-9_$\u{80}-\u{10FFFF}]
+Plain <- Letter (Letter / [0-9] / '_' !Sign)* ('_' Sign+)? / '_' IdPart*
+Sign <- !'//' !'/*' [!#%&*+\-/:<=>?@\\^|~]
+OpName <- Sign+
+Quoted <- '`' (!'`' Char)* '`'?
+Ident <- Plain / Quoted
+End <- !IdPart
+
+Word <- &IdStart ( Definition / Known / Fu<Plain> &'(' / Plain )
+Known <- Cf<ControlWord End>
+       / Kw<KeyWord End / SoftKeyWord>
+       / Cn<('true' / 'false' / 'null') End>
+       / Dt<BasicType End>
+       / Bu<Builtin End>
+
+# The name after def is a function, and the one after these other words is a type.
+Definition <- Kw<'def' End> Gap (Kw<'this' End> / Fu<Ident / OpName>)
+            / Kw<('class' / 'trait' / 'object' / 'enum' / 'new' / 'extends') End>
+              Gap !(KeyWord End) !(BasicType End) Ident
+
+# A name after a dot is no keyword, but the type of a value is x.type.
+Member <- Op<'.'> (Kw<'type' End> / Fu<Plain> &'(' / Plain)
+
+# "Keywords", Regular keywords; 1.1 of Scala 2.13 for forSome and macro.
+ControlWord <- 'case' / 'catch' / 'do' / 'else' / 'finally' / 'for' / 'if' / 'match' / 'return'
+  / &'t' ('then' / 'throw' / 'try')
+  / 'while' / 'yield'
+
+KeyWord <- 'abstract' / 'class' / 'def'
+  / &'e' ('enum' / 'export' / 'extends')
+  / 'final' / 'forSome' / 'given' / 'implicit' / 'import' / 'lazy' / 'macro' / 'new' / 'object'
+  / 'override'
+  / &'p' ('package' / 'private' / 'protected')
+  / 'sealed' / 'super'
+  / &'t' ('this' / 'trait' / 'type')
+  / 'val' / 'var' / 'with'
+
+# "Keywords", Soft keywords, known by what follows them.
+SoftKeyWord <- ('infix' / 'inline' / 'opaque' / 'open' / 'transparent') End
+                 &([ \t]+ ('infix' / 'inline' / 'opaque' / 'open' / 'transparent' / 'if' / 'case'
+                           / KeyWord) End)
+             / 'inline' End &([ \t]+ IdStart)
+             / 'extension' End &([ \t]* [(\[])
+             / ('using' / 'as' / 'derives') End &([ \t]+ (IdStart / '`'))
+             / 'end' End &([ \t]+ Ident [ \t]* ('\n' / !.))
+
+# 12 "The Scala Standard Library": the root classes, the value classes and the
+# types of Predef; and the methods of Predef. Nothing and Null are of the Scala 3
+# Book, "A First Look at Types"
+# (https://docs.scala-lang.org/scala3/book/first-look-at-types.html).
+BasicType <- &'A' ('AnyRef' / 'AnyVal' / 'Any')
+  / 'Boolean' / 'Byte' / 'Char' / 'Double' / 'Float' / 'Int' / 'Long' / 'Nothing' / 'Null' / 'Short'
+  / 'String' / 'Unit'
+
+Builtin <- 'assert' / 'assume' / 'classOf' / 'identity' / 'implicitly' / 'locally'
+  / &'p' ('printf' / 'println' / 'print')
+  / 'require' / 'valueOf'
+
+# 1.3.1 and 1.3.2: integers and floating point numbers. A dot before a name is
+# no part of a number.
+Number <- Bn<'0' ([xX] [0-9A-Fa-f_]+ / [bB] [01_]+) [lL]?>
+        / Fl<(Digits? '.' Digits Exponent? / Digits Exponent) [fFdD]? / Digits [fFdD] End>
+        / Dv<Digits [lL]?>
+Digits <- [0-9] ('_'* [0-9])*
+Exponent <- [eE] [+\-]? Digits
+
+# 1.3.5 to 1.3.8: strings, those of more than one line, and interpolated ones.
+# raw is the interpolator that keeps the escapes as they are.
+Text <- Vs<'"""' (!'"""' .)* ('"""' '"'*)?>
+      / St<'"'> (Sc<Escape> / St<(!["\\\n] .)+>)* St<'"'>?
+      / Vs<'raw"""'> (Sc<'$$' / '$"'> / Splice / Vs<(!'"""' !'$' .)+ / '$'>)* Vs<'"""' '"'*>?
+      / Vs<'raw"'> (Sc<'$$' / '$"'> / Splice / Vs<(!["$\n] .)+ / '$'>)* Vs<'"'>?
+      / St<Prefix '"""'> (Sc<'$$' / '$"' / Escape> / Splice / St<(!'"""' ![$\\] .)+ / '$'>)* St<'"""' '"'*>?
+      / St<Prefix '"'> (Sc<'$$' / '$"' / Escape> / Splice / St<(!["$\\\n] .)+ / '$'>)* St<'"'>?
+Prefix <- Letter IdPart*
+Splice <- Ss<'${'> Inner* Ss<'}'>?
+        / Ss<'$' [A-Za-z_\u{80}-\u{10FFFF}] [A-Za-z0-9_\u{80}-\u{10FFFF}]*>
+Inner <- Op<'{'> Inner* Op<'}'>? / !'}' Tok
+
+# 1.3.6 "Escape Sequences".
+Escape <- '\\' Escaped?
+Escaped <- 'u'+ Hex Hex Hex Hex / Char
+Hex <- [0-9A-Fa-f]
+
+# 1.4 "Comments": they nest.
+Block <- '/*' (Block / !'*/' .)* '*/'?
+
+# Scaladoc (https://docs.scala-lang.org/style/scaladoc.html): a tag begins a line.
+DocComment <- Do<'/**' !'/' DocLead> DocTag? DocPart* Do<'*/'>?
+DocPart <- Do<'\n' DocLead> DocTag / Do<(Block / !'*/' !('\n' DocLead '@' [a-z]) .)+>
+DocLead <- ('*' !'/' / [ \t])*
+DocTag <- An<('@param' / '@tparam') End> Do<[ \t]+> Cv<Ident> / An<'@' [a-z]+>

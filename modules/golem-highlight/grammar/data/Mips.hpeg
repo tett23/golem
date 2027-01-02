@@ -1,0 +1,54 @@
+%module Mips
+%import Kinds.hpeg
+
+# MIPS assembly. Using as (GNU Binutils), "Syntax", "Pseudo-Ops", "Infix-Ops",
+# "Prefix-Ops" and 9.28 "MIPS Dependent Features",
+# https://sourceware.org/binutils/docs/as/MIPS_002dDependent.html ,
+# and the macros of MARS, https://dpetersanderson.github.io/Help/MacrosHelp.html
+
+# "Statements" and "MIPS-Chars": a statement ends at a newline or at ";". It is
+# labels, then the key symbol: a directive starts with a dot, an instruction
+# with a letter.
+Toks <- LineStart Statement (End Statement)*
+End <- '\n' LineStart / Pl<';'>
+LineStart <- Pp<Cpp>?
+Statement <- Space* (Label Space*)* Key? Item*
+Space <- [ \t\r]+ / Co<'/*' (!'*/' .)* '*/'?>
+Label <- Ot<(Symbol / Digits) ':'>
+Key <- Pl<Symbol [ \t]* &'='> / Dt<'.' [a-zA-Z0-9] SymbolPart*> / Kw<&[a-zA-Z] Symbol>
+
+Item <- Space / Pl<Symbol> / Register / Number / Comment / String / Character / Argument / Sign / Pl<![\n;] .>
+
+# "Symbol Names".
+Symbol <- [a-zA-Z_.] SymbolPart*
+SymbolPart <- [a-zA-Z0-9_.$]
+
+# "MIPS-Chars": "#" starts a comment, and may be a line of the C preprocessor
+# when it is the first character of a line.
+Comment <- Co<'#' (!'\n' .)*>
+# Its names: https://gcc.gnu.org/onlinedocs/cpp/Index-of-Directives.html
+Cpp <- '#' ('define' / 'undef' / 'include' / 'ifdef' / 'ifndef' / 'if' / 'elif' / 'else' / 'endif' / 'error' / 'line' / 'pragma') !SymbolPart (!'\n' .)*
+
+# "MIPS-Macros": a register has the prefix "$", before its number or its name.
+Register <- Dt<'$' [a-zA-Z0-9]+>
+
+# "Integers" and "Flonums"; Nb and Nf are the uses of a local label.
+Number <- Bn<'0' ([xX] [0-9a-fA-F]+ / [bB] [01]+ / [0-7]+) !SymbolPart>
+        / Fl<(Digits '.' [0-9]* Exponent? / '.' Digits Exponent? / Digits Exponent) !SymbolPart>
+        / Dv<Digits !SymbolPart>
+        / Ot<Digits [bf] !SymbolPart>
+        / Pl<Digits SymbolPart*>
+Digits <- [0-9]+
+Exponent <- [eE] [-+]? Digits
+
+# "Strings" and "Characters".
+String <- St<'"'> (Sc<Escape> / St<(!["\\\n] .)+> / St<'\\' (!'\n' .)?>)* St<'"'>?
+Escape <- '\\' ([bfnrt"\\] / [0-9] [0-9]? [0-9]? / [xX] [0-9a-fA-F]+)
+Character <- Ch<'\'' ('\\' !'\n' . / !['\\\n] .) '\''?>
+
+# "MIPS-Small-Data": a relocation operator, as %hi(x) and %gp_rel(x); the parameters of a macro are \name in as
+# and %name in MARS.
+Argument <- Bu<'%' [a-zA-Z_] [a-zA-Z0-9_]* &'('> / Va<'%' [a-zA-Z_] [a-zA-Z0-9_]* / '\\' ([a-zA-Z_] [a-zA-Z0-9_]* / [@+] / '()')>
+
+# "Infix Operators" and "Prefix Operators".
+Sign <- Op<(!'/*' [-+*/<>|&^!~=])+>

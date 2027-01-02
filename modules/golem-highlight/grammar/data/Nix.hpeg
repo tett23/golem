@@ -1,0 +1,60 @@
+%module Nix
+%import Kinds.hpeg
+
+# Nix language. Nix Reference Manual, version 2.28,
+# https://nix.dev/manual/nix/2.28/language/
+# "Syntax and semantics", "String literals", "String interpolation",
+# "Identifiers", "Lookup path", "Operators", "Built-ins".
+Toks <- Tok*
+Tok <- Gap / Comment / Path / Run / String / Indented / Lookup / Comma / Formals / Sign / Pl<.>
+
+# What the characters of a path begin and no path is: no later part of it can
+# be a path either, so that paths are tried once in a run.
+Run <- Plain (&PathPart Plain)*
+Plain <- Word / Number / Op<(!('.' [0-9]) [-.])+>
+Gap <- Pl<Blank+>
+Blank <- [ \t\r\n]
+
+# "Syntax and semantics", Comments: a block does not nest.
+Comment <- Co<'#' (!'\n' .)* / '/*' (!'*/' .)* '*/'?>
+
+# "Identifiers", with the reserved words. A name before "=", ":" or "@" is
+# defined. Only the arguments of a function have commas between names.
+Name <- [a-zA-Z_] Part*
+Part <- [a-zA-Z0-9_'\-]
+Word <- &[a-zA-Z_] (Kw<Keyword !Part> / Cn<('true' / 'false' / 'null') !Part> / Defined / BuiltIn / Pl<Name ('.' Name)*>)
+Keyword <- 'assert' / 'else' / 'if' / 'inherit' / 'in' / 'let' / 'or' / 'rec' / 'then' / 'with'
+Defined <- Va<Name ('.' Name)*> &(Blank* ('=' !'=' / ':' / '@'))
+Formals <- Op<'{'> Gap? Va<Name> &(Blank* [,?])
+Comma <- Op<','> Gap? (Va<Name>)?
+
+# "Built-ins": the names of the global scope; the others are in builtins.
+BuiltIn <- Bu<('derivation' / 'import' / 'abort' / 'throw') !Part / 'builtins' ('.' Name)? !Part>
+
+# "Numbers".
+Number <- Fl<([0-9]+ '.' [0-9]* / '.' [0-9]+) ([eE] [-+]? [0-9]+)?> / Dv<[0-9]+>
+
+# "Paths": one slash at least, before any interpolation; "~" is the home.
+# The manual gives no list of the characters of a path: these are those of its
+# examples and of an identifier.
+# "String literals": a URI needs no quotes. Its characters are those of RFC
+# 2396, 2 "URI Characters", https://www.rfc-editor.org/rfc/rfc2396 , without
+# ";" and the parentheses, which are signs of the language.
+Path <- Ss<Uri> / Ss<('~' / PathPart*) '/' PathPart+> PathRest* / Ss<('~' / PathPart*) '/'> Interpolation PathRest*
+PathRest <- Ss<'/'? PathPart+> / Ss<'/'> &'${' / Interpolation
+PathPart <- [a-zA-Z0-9._\-]
+Uri <- [a-zA-Z] [a-zA-Z0-9+.\-]* ':' [a-zA-Z0-9%/?:@&=+$,\-_.!~*']+
+
+# "Lookup path".
+Lookup <- Ss<'<' Name ('/' Name)* '>'>
+
+# "String literals": both kinds may have many lines; $$ is no interpolation.
+String <- St<'"'> (Sc<'\\' .> / Interpolation / St<(!["\\$] . / '$$' / '$' !'{')+>)* St<'"'>?
+Indented <- St<'\'\''> (Sc<'\'\'$' / '\'\'\'' / '\'\'\\' .> / Interpolation / St<(!['$] . / '$$' / '$' !'{' / '\'' !'\'')+>)* St<'\'\''>?
+
+# "String interpolation": an expression, whose braces nest.
+Interpolation <- Sc<'${'> Inner* Sc<'}'>?
+Inner <- (Formals / Op<'{'>) Inner* Op<'}'>? / !'}' Tok
+
+# "Operators", and the punctuation of lists, sets and functions.
+Sign <- Interpolation / Op<!'/*' [+*/<>|&!=?:;@(){}\[\]]>

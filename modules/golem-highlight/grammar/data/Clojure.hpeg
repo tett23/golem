@@ -1,0 +1,200 @@
+%module Clojure
+%import Kinds.hpeg
+
+# Clojure 1.12: the reference of clojure.org: "The Reader"
+# (https://clojure.org/reference/reader), "Special Forms"
+# (https://clojure.org/reference/special_forms), "Macros"
+# (https://clojure.org/reference/macros) and the "Clojure Cheatsheet"
+# (https://clojure.org/api/cheatsheet).
+Toks <- Tok*
+
+Tok <- Gap
+     / Co<';' Char*>
+     / Text
+     / Definition
+     / Word
+     / Number
+     / At<Keyword>
+     / Dispatch
+     / Ch<Character>
+     / Op<'~@' / ['`~@^]>
+     / .
+
+Gap <- [ \t\r\n,]+
+Char <- !'\n' .
+
+# "The Reader", Symbols, with the characters that edn adds (". & $ % #",
+# https://github.com/edn-format/edn, "symbols"). Any character beyond ASCII
+# counts as a letter.
+SymStart <- [A-Za-z*+!\-_?<>=.&$%/\u{80}-\u{10FFFF}]
+SymPart <- [A-Za-z0-9*+!\-_?<>=.&$%/'#:\u{80}-\u{10FFFF}]
+Symbol <- !([+\-] [0-9]) SymStart SymPart*
+
+Word <- !([+\-] [0-9]) &SymStart (Known / SymStart SymPart*)
+Known <- Cn<('true' / 'false' / 'nil') !SymPart>
+       / Kw<KeyWord !SymPart>
+       / Bu<Builtin !SymPart>
+       / Va<Argument !SymPart>
+
+# "The Reader", Dispatch: the arguments of #(...).
+Argument <- '%' ([0-9]+ / '&')?
+
+# The name that a definition gives, after its metadata.
+Definition <- Kw<FunctionMaker !SymPart> Gap (Meta Gap)* Fu<Symbol>
+            / Kw<('defonce' / 'def' / 'declare') !SymPart> Gap (Meta Gap)* Va<Symbol>
+            / Kw<TypeMaker !SymPart> Gap (Meta Gap)* Dt<Symbol>
+FunctionMaker <- 'defn-' / 'defn' / 'defmacro' / 'defmethod' / 'defmulti' / 'definline'
+TypeMaker <- 'defprotocol' / 'defrecord' / 'definterface' / 'deftype'
+Meta <- Op<'^'> (At<Keyword> / Symbol)
+
+# "Special Forms", and the macros of "Macros" and of the cheatsheet.
+KeyWord <- '->>' / '->' / '..' / '.'
+  / &'a' ('amap' / 'and' / 'areduce' / 'as->' / 'assert')
+  / 'binding' / 'bound-fn'
+  / &'c' ('case' / 'catch' / 'comment' / 'cond->>' / 'cond->' / 'condp' / 'cond')
+  / &'d' ('declare' / 'definline' / 'definterface' / 'defmacro' / 'defmethod' / 'defmulti' /
+        'defn-' / 'defn' / 'defonce' / 'defprotocol' / 'defrecord' / 'defstruct' / 'deftype' /
+        'def' / 'delay' / 'doc' / 'doseq' / 'dosync' / 'dotimes' / 'doto' / 'do')
+  / 'extend-protocol' / 'extend-type'
+  / &'f' ('finally' / 'fn' / 'for' / 'future')
+  / 'gen-class' / 'gen-interface'
+  / &'i' ('if-let' / 'if-not' / 'if-some' / 'if' / 'import' / 'io!')
+  / &'l' ('lazy-cat' / 'lazy-seq' / 'letfn' / 'let' / 'locking' / 'loop')
+  / &'m' ('memfn' / 'monitor-enter' / 'monitor-exit')
+  / 'new' / 'ns' / 'or'
+  / &'p' ('proxy-super' / 'proxy' / 'pvalues')
+  / 'quote'
+  / &'r' ('recur' / 'refer-clojure' / 'reify')
+  / &'s' ('set!' / 'some->>' / 'some->' / 'sync')
+  / &'t' ('throw' / 'time' / 'try')
+  / 'var' / 'vswap!'
+  / &'w' ('when-first' / 'when-let' / 'when-not' / 'when-some' / 'when' / 'while' / 'with-in-str' /
+        'with-local-vars' / 'with-open' / 'with-out-str' / 'with-precision' / 'with-redefs')
+
+# The functions and the variables of clojure.core in the cheatsheet.
+Builtin <- &'*' ('*\'' / '*1' / '*2' / '*3' / '*agent*' / '*clojure-version*' /
+        '*command-line-args*' / '*compile-files*' / '*compile-path*' / '*data-readers*' /
+        '*default-data-reader-fn*' / '*err*' / '*e' / '*file*' / '*in*' / '*ns*' / '*out*' /
+        '*print-dup*' / '*print-length*' / '*print-level*' / '*print-meta*' / '*print-readably*' /
+        '*unchecked-math*' / '*warn-on-reflection*' / '*')
+  / '+\'' / '+' / '-\'' / '-' / '/' / '<=' / '<' / '==' / '=' / '>=' / '>' / 'NaN?'
+  / 'StackTraceElement->vec' / 'Throwable->map'
+  / &'a' ('abs' / 'aclone' / 'add-tap' / 'add-watch' / 'agent-error' / 'agent' / 'aget' /
+        'alength' / 'alias' / 'all-ns' / 'alter-meta!' / 'alter-var-root' / 'alter' / 'ancestors' /
+        'any?' / 'apply' / 'array-map' / 'aset-boolean' / 'aset-byte' / 'aset-char' /
+        'aset-double' / 'aset-float' / 'aset-int' / 'aset-long' / 'aset-short' / 'aset' /
+        'assoc!' / 'assoc-in' / 'associative?' / 'assoc' / 'atom' / 'await-for' / 'await')
+  / &'b' ('bases' / 'bean' / 'bigdec' / 'biginteger' / 'bigint' / 'bit-and-not' / 'bit-and' /
+        'bit-clear' / 'bit-flip' / 'bit-not' / 'bit-or' / 'bit-set' / 'bit-shift-left' /
+        'bit-shift-right' / 'bit-test' / 'bit-xor' / 'boolean-array' / 'boolean?' / 'booleans' /
+        'boolean' / 'bound-fn*' / 'bound?' / 'bounded-count' / 'butlast' / 'byte-array' /
+        'bytes?' / 'bytes' / 'byte')
+  / &'c' ('cast' / 'cat' / 'char-array' / 'char-escape-string' / 'char-name-string' / 'char?' /
+        'chars' / 'char' / 'class?' / 'class' / 'clojure-version' / 'coll?' / 'commute' /
+        'comparator' / 'compare-and-set!' / 'compare' / 'compile' / 'complement' / 'completing' /
+        'comp' / 'concat' / 'conj!' / 'conj' / 'constantly' / 'construct-proxy' / 'cons' /
+        'contains?' / 'counted?' / 'count' / 'create-ns' / 'cycle')
+  / &'d' ('dec\'' / 'decimal?' / 'dec' / 'dedupe' / 'default-data-readers' / 'deliver' / 'deref' /
+        'derive' / 'descendants' / 'disj!' / 'disj' / 'dissoc!' / 'dissoc' / 'distinct?' /
+        'distinct' / 'doall' / 'dorun' / 'double-array' / 'double?' / 'doubles' / 'double' /
+        'drop-last' / 'drop-while' / 'drop')
+  / &'e' ('eduction' / 'empty?' / 'empty' / 'ensure-reduced' / 'ensure' / 'enumeration-seq' /
+        'error-handler' / 'error-mode' / 'eval' / 'even?' / 'every-pred' / 'every?' / 'ex-cause' /
+        'ex-data' / 'ex-info' / 'ex-message' / 'extenders' / 'extends?' / 'extend')
+  / &'f' ('false?' / 'ffirst' / 'file-seq' / 'filterv' / 'filter' / 'find-keyword' / 'find-ns' /
+        'find-var' / 'find' / 'first' / 'flatten' / 'float-array' / 'float?' / 'floats' / 'float' /
+        'flush' / 'fn?' / 'fnext' / 'fnil' / 'force' / 'format' / 'frequencies' / 'future-call' /
+        'future-cancelled?' / 'future-cancel' / 'future-done?' / 'future?')
+  / &'g' ('gensym' / 'get-in' / 'get-method' / 'get-proxy-class' / 'get-thread-bindings' /
+        'get-validator' / 'get' / 'group-by')
+  / &'h' ('halt-when' / 'hash-map' / 'hash-set' / 'hash')
+  / &'i' ('ident?' / 'identical?' / 'identity' / 'ifn?' / 'in-ns' / 'inc\'' / 'inc' / 'indexed?' /
+        'infinite?' / 'init-proxy' / 'inst?' / 'instance?' / 'int-array' / 'int?' / 'integer?' /
+        'interleave' / 'intern' / 'interpose' / 'into-array' / 'into' / 'ints' / 'int' / 'isa?' /
+        'iterate' / 'iteration' / 'iterator-seq')
+  / 'juxt'
+  / &'k' ('keep-indexed' / 'keep' / 'keys' / 'keyword?' / 'keyword' / 'key')
+  / &'l' ('last' / 'line-seq' / 'list*' / 'list?' / 'list' / 'load-file' / 'load-reader' /
+        'load-string' / 'loaded-libs' / 'load' / 'long-array' / 'longs' / 'long')
+  / &'m' ('macroexpand-1' / 'macroexpand' / 'make-array' / 'make-hierarchy' / 'map-entry?' /
+        'map-indexed' / 'map?' / 'mapcat' / 'mapv' / 'map' / 'max-key' / 'max' / 'memoize' /
+        'merge-with' / 'merge' / 'meta' / 'methods' / 'min-key' / 'min' / 'mod')
+  / &'n' ('namespace' / 'name' / 'nat-int?' / 'neg-int?' / 'neg?' / 'newline' / 'next' / 'nfirst' /
+        'nil?' / 'nnext' / 'not-any?' / 'not-empty' / 'not-every?' / 'not=' / 'not' /
+        'ns-aliases' / 'ns-imports' / 'ns-interns' / 'ns-map' / 'ns-name' / 'ns-publics' /
+        'ns-refers' / 'ns-resolve' / 'ns-unalias' / 'ns-unmap' / 'nthnext' / 'nthrest' / 'nth' /
+        'number?' / 'num')
+  / 'object-array' / 'odd?'
+  / &'p' ('parents' / 'parse-boolean' / 'parse-double' / 'parse-long' / 'parse-uuid' / 'partial' /
+        'partition-all' / 'partition-by' / 'partition' / 'pcalls' / 'peek' / 'persistent!' /
+        'pmap' / 'pop!' / 'pop-thread-bindings' / 'pop' / 'pos-int?' / 'pos?' / 'pr-str' /
+        'prefer-method' / 'prefers' / 'print-str' / 'printf' / 'println-str' / 'println' /
+        'print' / 'prn-str' / 'prn' / 'promise' / 'proxy-mappings' / 'pr' / 'push-thread-bindings')
+  / &'q' ('qualified-ident?' / 'qualified-keyword?' / 'qualified-symbol?' / 'quot')
+  / &'r' ('rand-int' / 'rand-nth' / 'random-sample' / 'random-uuid' / 'rand' / 'range' / 'ratio?' /
+        'rational?' / 'rationalize' / 're-find' / 're-groups' / 're-matcher' / 're-matches' /
+        're-pattern' / 're-seq' / 'read-line' / 'read-string' / 'read' / 'realized?' / 'record?' /
+        'reduce-kv' / 'reduced?' / 'reduced' / 'reduce' / 'reductions' / 'ref-history-count' /
+        'ref-max-history' / 'ref-min-history' / 'ref-set' / 'refer' / 'ref' /
+        'release-pending-sends' / 'remove-all-methods' / 'remove-method' / 'remove-ns' /
+        'remove-tap' / 'remove-watch' / 'remove' / 'rem' / 'repeatedly' / 'repeat' / 'replace' /
+        'require' / 'requiring-resolve' / 'reset!' / 'reset-meta!' / 'reset-vals!' / 'resolve' /
+        'restart-agent' / 'rest' / 'resultset-seq' / 'reverse' / 'reversible?' / 'rseq' /
+        'rsubseq' / 'run!')
+  / &'s' ('satisfies?' / 'second' / 'select-keys' / 'send-off' / 'send-via' / 'send' / 'seq?' /
+        'seqable?' / 'sequence' / 'sequential?' / 'seque' / 'seq' / 'set-agent-send-executor!' /
+        'set-agent-send-off-executor!' / 'set-error-handler!' / 'set-error-mode!' /
+        'set-validator!' / 'set?' / 'set' / 'short-array' / 'shorts' / 'short' / 'shuffle' /
+        'shutdown-agents' / 'simple-ident?' / 'simple-keyword?' / 'simple-symbol?' / 'slurp' /
+        'some-fn' / 'some?' / 'some' / 'sort-by' / 'sorted-map-by' / 'sorted-map' /
+        'sorted-set-by' / 'sorted-set' / 'sorted?' / 'sort' / 'spit' / 'split-at' / 'split-with' /
+        'string?' / 'str' / 'subseq' / 'subs' / 'subvec' / 'supers' / 'swap!' / 'swap-vals!' /
+        'symbol?' / 'symbol')
+  / &'t' ('take-last' / 'take-nth' / 'take-while' / 'take' / 'tap>' / 'test' / 'the-ns' /
+        'thread-bound?' / 'to-array-2d' / 'to-array' / 'trampoline' / 'transduce' / 'transient' /
+        'tree-seq' / 'true?' / 'type')
+  / &'u' ('unchecked-add' / 'unchecked-dec' / 'unchecked-inc' / 'unchecked-multiply' /
+        'unchecked-negate' / 'unchecked-subtract' / 'underive' / 'unreduced' /
+        'unsigned-bit-shift-right' / 'update-in' / 'update-keys' / 'update-proxy' / 'update-vals' /
+        'update' / 'uri?' / 'use' / 'uuid?')
+  / &'v' ('vals' / 'val' / 'var-get' / 'var-set' / 'var?' / 'vary-meta' / 'vector-of' / 'vector?' /
+        'vector' / 'vec' / 'volatile!' / 'volatile?' / 'vreset!')
+  / 'with-meta' / 'with-redefs-fn' / 'xml-seq' / 'zero?' / 'zipmap'
+
+# "The Reader", Literals: numbers. An octal number, a hexadecimal one and one
+# with a radix; the exponent is that of edn, "floating point numbers".
+Number <- Bn<Sign ('0' [xX] [0-9A-Fa-f]+ 'N'? / [0-9] [0-9]? [rR] [0-9A-Za-z]+ / '0' [0-7]+ 'N'? !NumberPart)>
+        / Fl<Sign Digits ('.' Digits? Exponent? 'M'? / Exponent 'M'? / 'M')>
+        / Dv<Sign Digits ('/' Digits / 'N')?>
+Sign <- [+\-]?
+Digits <- [0-9]+
+Exponent <- [eE] [+\-]? Digits
+NumberPart <- [0-9.eEM/]
+
+# "The Reader", Literals: strings of more than one line, with the escapes of Java.
+Text <- St<'"'> (Sc<'\\' ('u' Hex Hex Hex Hex / [0-7]+ / .)> / St<(!["\\] .)+ / '\\'>)* St<'"'>?
+Hex <- [0-9A-Fa-f]
+
+# "The Reader", Literals: characters.
+Character <- '\\' ( ('newline' / 'space' / 'tab' / 'formfeed' / 'backspace' / 'return') !SymPart
+                  / 'u' Hex Hex Hex Hex / 'o' [0-7]+ / ![ \t\r\n] . )
+
+# "The Reader", Literals: keywords.
+Keyword <- ':' ':'? SymPart+
+
+# "The Reader", Dispatch, Tagged Literals and Reader Conditionals. #_ takes the
+# form that the reader skips.
+Dispatch <- Ss<'#"' ('\\' . / !["\\] .)* '\\'? '"'?>
+          / Co<'#_' (Gap* Form)?>
+          / Cn<'##' '-'? [A-Za-z]+>
+          / Pp<'#?@' / '#?'>
+          / At<'#' (Keyword / '::' / [A-Za-z] SymPart*)>
+          / Op<'#\''>
+
+Form <- '#_' Gap* Form? Gap* Form?
+      / ('#?@' / '#?' / '#' / ['`~@]+)? [(\[{] Inner* [)\]}]?
+      / '#'? '"' ('\\' . / !["\\] .)* '"'?
+      / Character
+      / ['`~@^#]+ Form?
+      / (SymPart / ':')+
+Inner <- Gap / ';' Char* / Form / ![)\]}] .

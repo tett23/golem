@@ -13,6 +13,7 @@ module Golem.Project.Style.Checks
     exceptionWordErrors,
     regexStyleErrors,
     styleSpanAt,
+    styleKeySpanAt,
     pathStyleWarnings,
     displayMathStyleWarnings,
     masterFrameProblems,
@@ -1528,6 +1529,16 @@ regexStyleErrors owner s para i (RegexStyleDef p st box width) =
         <> [("G03338", path, "箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | not boxed]
     -- the key of the i-th regex style of the paragraph style (golem-project ADR 0008)
     at k = [ScopeKey "paragraph-styles", ScopeKey para, ScopeKey "regex-styles", ScopeIndex i, ScopeKey k]
+
+-- | The span of the name of the key at a path of style.toml, or the start of the file (root ADR 0873).
+styleKeySpanAt :: FileId -> Text -> [Text] -> Text -> SrcSpan
+styleKeySpanAt fid src tables key = case either (const Nothing) Just (Toml.parse src) >>= go tables of
+  Just (Position _ l c) | Just off <- lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) -> mkSpan fid off off
+  _ -> mkSpan fid 0 0
+  where
+    go path (MkTable t) = case path of
+      [] -> fst <$> Map.lookup key t
+      name : rest -> Map.lookup name t >>= \case (_, Table' _ inner) -> go rest inner; _ -> Nothing
 
 -- | The span of the value at a path of style.toml, of its table, or the start of the file.
 styleSpanAt :: FileId -> Text -> [Scope] -> SrcSpan

@@ -1,0 +1,89 @@
+%module Golem.Highlight.Grammar.Mandoc
+%import Troff.hpeg
+%language OverloadedStrings
+%nomemo Mark
+%nomemo TroffBlank
+%nomemo End
+%nomemo TroffName
+%nomemo Name1
+%nomemo Control
+%nomemo Rest
+%nomemo Ignored
+%nomemo IgnoredEnd
+%nomemo Condition
+%nomemo Compared
+%nomemo Character1
+%nomemo StringCharacter
+%nomemo PlainCharacter
+%nomemo Closing
+%nomemo Expression
+%nomemo Then
+%nomemo Brace
+%nomemo Measure
+%nomemo Unit
+%nomemo Argument
+%nomemo FirstWord
+%nomemo QuotedPart
+%nomemo TextPart
+%nomemo TextRest
+%nomemo TroffEscape
+%nomemo Prefix
+%nomemo EscapeName
+%nomemo Two
+%nomemo EscapePart
+%nomemo TroffTok
+
+%{
+import Data.Foldable (fold)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Highlight.Token
+
+-- A piece with a kind, and one without; none if the text is empty.
+is :: TokenKind -> Text -> Pieces
+is kind t = if T.null t then mempty else piece (Piece (Just kind) t)
+
+plain :: Text -> Pieces
+plain t = if T.null t then mempty else piece (Piece Nothing t)
+
+-- roff(7) of mandoc, "REQUEST REFERENCE", without TS, TE, EQ, EN and the
+-- like, which start and end a table and an equation. Any other name is that
+-- of a macro of mdoc(7) or man(7), or of the manual itself.
+requestKind :: Text -> TokenKind
+requestKind name
+  | name `elem` T.words "break continue el ie if return while" = ControlFlow
+  | name `elem` T.words "mso so" = Import
+  | name `elem` T.words requests = Keyword
+  | otherwise = Function
+
+requests :: Text
+requests =
+  "ab ad af aln als am am1 ami ami1 as as1 asciify backtrace bd bleedat blm box boxa bp br breakchar brnl brp brpnl c2 cc ce cf \
+  \cflags ch char chop class close color composite cp cropat cs cu da dch de de1 defcolor dei dei1 device devicem di do ds ds1 dwh \
+  \dt ec ecr ecs em eo errprint ev evc ex fallback fam fc fchar fcolor fdeferlig feature fi fkern fl flig fp fps fschar \
+  \fspacewidth fspecial ft ftr fzoom gcolor hc hcode hidechar hla hlm hpf hpfa hpfcode hw hy hylang hylen hym hypp hys ig in \
+  \index it itc kern kernafter kernbefore kernpair lc lc_ctype lds length letadj lf lg lhang linetabs ll lnr lnrf lpfx ls lsm lt \
+  \mc mediasize minss mk na ne nf nh nhychar nm nn nop nr nrf nroff ns nx open opena os output padj papersize pc pev pi pl pm pn \
+  \pnr po ps psbb pshape pso ptr pvs rchar rd recursionlimit rfschar rhang rj rm rn rnn rr rs rt schar sentchar shc shift sizes sp \
+  \spacewidth special spreadwarn ss sty substring sv sy ta tc ti tkf tl tm tm1 tmc tr track transchar trf trimat trin trnt troff \
+  \uf ul unformat unwatch unwatchn vpt vs warn warnscale watch watchlength watchn wh write writec writem xflag"
+
+-- mdoc(7) of mandoc, "MACRO SYNTAX": after a macro that is parsed, the names of
+-- those that are callable; after Bl and Bd, the options of a list and a display.
+argumentKind :: Text -> Text -> Maybe TokenKind
+argumentKind name word
+  | name `elem` ["Bl", "Bd", "Bf", "Bk", "Ex", "Rv", "An"] && T.length word > 1 && T.take 1 word == "-" = Just Attribute
+  | word `elem` T.words callable && (name `elem` T.words "It Nm Sh Ss D1 Dl St" || name `elem` T.words callable) = Just Function
+  | otherwise = Nothing
+
+callable :: Text
+callable =
+  "Ac Ad An Ao Ap Aq Ar At Bc Bo Bq Brc Bro Brq Bsx Bx Cd Cm Dc Do Dq Dv Dx Ec Em En Eo Er Es Ev Fa Fc Fl Fn Fr Ft Fx Ic Li Lk \
+  \Ms Mt Nm No Ns Nx Oc Oo Op Ot Ox Pa Pc Pf Po Pq Qc Ql Qo Qq Sc So Sq Sx Sy Ta Tn Ux Va Vt Xc Xo Xr"
+}%
+
+# mdoc(7), man(7) and roff(7) of mandoc, https://mandoc.bsd.lv/man/mdoc.7.html,
+# https://mandoc.bsd.lv/man/man.7.html and
+# https://mandoc.bsd.lv/man/roff.7.html. The rules are in Troff.hpeg.
+Toks :: Pieces
+Toks <- ts:TroffTok* { mconcat ts }

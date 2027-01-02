@@ -4814,7 +4814,7 @@ for c in 'A <- [^"]' "A <- '\"' [^x]* '\"'" "Ch' <- Float' [^x]" 'A <- [a] [^\]]
   run sh "$HERE/negated-classes.sh" "$NC"
   if [ "$CODE" = 1 ] && grep -qF "$NC:1: $c" "$WORK/err"; then ok; else ng "root ADR 0856 I10: $c fails, with its place (exit code $CODE)"; fi
 done
-run sh "$HERE/negated-classes.sh" "$HERE"/../../modules/golem-highlight/grammar/*.hpeg
+run sh "$HERE/negated-classes.sh" "$HERE"/../../modules/golem-highlight/grammar/*.hpeg "$HERE"/../../modules/golem-highlight/grammar/data/*.hpeg
 expect "root ADR 0856 I10: no grammar of golem-highlight has a negated class" 0 ""
 # gen-parser.sh stops before peg-hs runs
 GP=$WORK/gen-parser
@@ -6689,8 +6689,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0795 adds the check of the shape of the grammar model and its Node.
 # Root ADR 0829 adds the check of a new project for print.
 # Root ADR 0832 adds the reference: its build and its artifact.
-# Root ADR 0856 adds the check of the licenses and golem-highlight-test.
-grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e '(root ADR 0856)' -e 'golem-highlight:test:golem-highlight-test' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# Root ADR 0856 adds the check of the licenses and golem-highlight-test,
+# root ADR 0873 golem-highlight-second-test.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e '(root ADR 0832)' -e '(root ADR 0856)' -e 'golem-highlight:test:golem-highlight-test' -e 'golem-highlight:test:golem-highlight-second-test' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \

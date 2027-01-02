@@ -1,0 +1,74 @@
+%module Octave
+%import Kinds.hpeg
+
+# GNU Octave, from its manual (the latest release),
+# https://docs.octave.org/latest/. The headings below name its pages.
+Toks <- Head? Tok*
+Tok <- NewLine / Pl<Blank+> / Comment / Continued / Word / Number / Text / Close / Field / Operator / Pl<.>
+Blank <- [ \t\r]
+Rest <- (![\n] .)*
+
+# "Block Comments": the marks stand alone on their lines.
+# "Single Line Comments": "#" or "%" up to the end of the line.
+NewLine <- Pl<'\n'> Head?
+Head <- Pl<Blank*> BlockComment
+BlockComment <- Co<[#%] '{' Blank* &('\n' / !.) ('\n' !BlockEnd Rest)* ('\n' BlockEnd)?>
+BlockEnd <- Blank* [#%] '}' Blank* &('\n' / !.)
+Comment <- Co<[#%] Rest>
+
+# "Continuation Lines": the text after the ellipsis is not read.
+Continued <- Op<'...'> Co<(![\n] .)+>?
+
+# "Keywords": the reserved names. Those of statements that choose, repeat or
+# leave are apart from those that declare.
+Word <- Function
+      / Cf<Control !IdPart>
+      / Kw<Reserved !IdPart>
+      / Cn<Constant !IdPart> Transpose?
+      / Pl<Ident> Transpose?
+Control <- 'break' / 'case' / 'catch' / 'continue' / 'do'
+         / 'elseif' / 'else' / 'end_try_catch' / 'end_unwind_protect'
+         / 'endfor' / 'endif' / 'endparfor' / 'endswitch' / 'endwhile' / 'end'
+         / 'for' / 'if' / 'otherwise' / 'parfor' / 'return' / 'switch' / 'try'
+         / 'until' / 'unwind_protect_cleanup' / 'unwind_protect' / 'while'
+Reserved <- '__FILE__' / '__LINE__' / 'arguments' / 'classdef'
+          / 'endarguments' / 'endclassdef' / 'endenumeration' / 'endevents'
+          / 'endfunction' / 'endmethods' / 'endproperties' / 'enumeration'
+          / 'events' / 'function' / 'global' / 'methods' / 'persistent'
+          / 'properties'
+Ident <- [a-zA-Z_] IdPart*
+IdPart <- [a-zA-Z0-9_]
+
+# "Mathematical Constants", and "Logical Values": true and false. "e", "i" and "j"
+# are left out: they are mostly variables.
+Constant <- 'true' / 'false' / 'pi' / 'Inf' / 'NaN' / 'eps' / 'realmax' / 'realmin'
+
+# The name that a function definition gives, after its outputs.
+Function <- Kw<'function' !IdPart> Pl<Blank+>? Outputs? Fu<Ident ('.' Ident)*>?
+Outputs <- &(('[' (![\]\n] .)* ']' / Ident) Blank* '=') Pl<(![=\n] .)*> Op<'='> Pl<Blank+>?
+
+# "Numeric Data Types": decimal, hexadecimal and binary numbers, with "_"
+# between the digits, and the imaginary unit after them. A point that begins an
+# operator (.* ./ .\ .^ .') or an ellipsis is not of the number. The size after
+# a hexadecimal or binary number is in the news of version 7,
+# https://octave.org/NEWS-7.html, Binary and hexadecimal constants.
+Number <- (Bn<'0' ([xX] [0-9a-fA-F_]+ / [bB] [01_]+) ([us] ('8' / '16' / '32' / '64') !IdPart)?>
+          / Fl<(Digits '.' ![*/\\^'.] Digits? / '.' Digits) Exponent? Unit?>
+          / Fl<Digits (Exponent Unit? / Unit)>
+          / Dv<Digits>) Transpose?
+Digits <- [0-9] [0-9_]*
+Exponent <- [eE] [+\-]? [0-9]+
+Unit <- [ijIJ] !IdPart
+
+# "Escape Sequences in String Constants": a string in apostrophes has none but
+# the doubled apostrophe. An apostrophe right after an operand is a transpose
+# ("Arithmetic Operators").
+Text <- St<"'" (![\n'] . / "''")* "'"?>
+      / St<'"'> (St<(![\n"\\] . / '""')+> / Sc<Escape>)* St<'"'>?
+Escape <- '\\' ([0-7] [0-7]? [0-7]? / 'x' [0-9a-fA-F]+ / '\n' / ![\n] . / !.)
+Transpose <- Op<"'"+>
+Close <- Pl<[)\]}]> Transpose?
+Field <- Pl<'.' Ident> Transpose?
+
+# "Operator Index".
+Operator <- Op<".'" "'"* / '.' [*/\\^] / [+\-*/\\^=<>~&|!@:;,]>

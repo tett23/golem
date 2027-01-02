@@ -1,0 +1,106 @@
+%module Swift
+%import Kinds.hpeg
+
+# Swift. The Swift Programming Language, main branch of
+# https://github.com/swiftlang/swift-book (read on 2027-01-01),
+# Language Reference: "Lexical Structure" (TSPL.docc/ReferenceManual/
+# LexicalStructure.md), "Attributes", "Declarations", "Types", "Statements";
+# Language Guide: "The Basics", "Strings and Characters" (Character),
+# "Functions" (Void), "Concurrency" (actor), "Macros" (macro).
+Toks <- Tok*
+Tok <- Pl<'\n'> / InLine
+
+# What an interpolation can hold: all but the end of the line.
+InLine <- Gap / Comment / Associativity / Operand (Gap? Op<!('//' / '/*') OpChar+>)? / Reserved / String / Attribute / Hash / Regex / Sign / Pl<!'\n' .>
+Gap <- Pl<[ \t\r]+>
+
+# "Whitespace and Comments": the comments of many lines nest.
+Comment <- Co<'//' (!'\n' .)* / Block>
+Block <- '/*' (Block / !'*/' .)* '*/'?
+
+# "Identifiers": between backticks any text is a name; $0 is a parameter of a
+# closure, $name a projection.
+Name <- Head Part*
+Head <- [a-zA-Z_] / ![\u{0}-\u{7F}] [\u{A8}\u{AA}\u{AD}\u{AF}\u{B2}-\u{B5}\u{B7}-\u{BA}\u{BC}-\u{BE}\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{FF}\u{100}-\u{2FF}\u{370}-\u{167F}\u{1681}-\u{180D}\u{180F}-\u{1DBF}\u{1E00}-\u{1FFF}\u{200B}-\u{200D}\u{202A}-\u{202E}\u{203F}-\u{2040}\u{2054}\u{2060}-\u{206F}\u{2070}-\u{20CF}\u{2100}-\u{218F}\u{2460}-\u{24FF}\u{2776}-\u{2793}\u{2C00}-\u{2DFF}\u{2E80}-\u{2FFF}\u{3004}-\u{3007}\u{3021}-\u{302F}\u{3031}-\u{303F}\u{3040}-\u{D7FF}\u{F900}-\u{FD3D}\u{FD40}-\u{FDCF}\u{FDF0}-\u{FE1F}\u{FE30}-\u{FE44}\u{FE47}-\u{FFFD}\u{10000}-\u{1FFFD}\u{20000}-\u{2FFFD}\u{30000}-\u{3FFFD}\u{40000}-\u{4FFFD}\u{50000}-\u{5FFFD}\u{60000}-\u{6FFFD}\u{70000}-\u{7FFFD}\u{80000}-\u{8FFFD}\u{90000}-\u{9FFFD}\u{A0000}-\u{AFFFD}\u{B0000}-\u{BFFFD}\u{C0000}-\u{CFFFD}\u{D0000}-\u{DFFFD}\u{E0000}-\u{EFFFD}]
+Part <- [a-zA-Z0-9_] / Head / [\u{300}-\u{36F}\u{1DC0}-\u{1DFF}\u{20D0}-\u{20FF}\u{FE20}-\u{FE2F}]
+
+# What may stand before an infix operator, so that "/" after it divides and
+# starts no regular expression.
+Operand <- Number / Va<'$' Part+> / Pl<'`' (![`\n] .)* '`'?> / Member / Dt<Type !Part> / Plain / Op<[)\]}]>
+Plain <- !Keyword Pl<Name>
+
+# After a point, and before the colon of an argument, a keyword is a name.
+Member <- Op<'.'> (Kw<('self' / 'init') !Part> / Pl<Name / [0-9]+>)
+Reserved <- Import / Function / Keyword
+
+# "Keywords and Punctuation". The words that are reserved in a context count
+# when the word that follows makes the context.
+Keyword <- &[A-Z_a-w] (Cf<Control !Part !':'> / Cf<'default' !Part> / Kw<Declaration !Part !':'> / Kw<('self' / 'Self' / 'Any' / 'super') !Part> / Cn<('true' / 'false' / 'nil') !Part>
+        / Kw<Modifier !Part &([ \t]+ [a-zA-Z@_])> / Kw<'async' !Part &([ \t]* ('->' / '{' / [a-z]))> / Kw<('unowned' ('(safe)' / '(unsafe)')?) !Part &([ \t]+ [a-zA-Z_])>
+        / Kw<Accessor !Part &([ \t]* ('{' / '(' Name ')' [ \t]* '{' / '}' / ')' / 'get' / 'set' / 'async' / 'throws'))>)
+Control <- 'await' / 'break' / 'case' / 'catch' / 'continue' / 'defer' / 'do' / 'else' / 'fallthrough' / 'for' / 'guard' / 'if' / 'in' / 'repeat' / 'return'
+        / 'switch' / 'throw' / 'try' / 'where' / 'while'
+Declaration <- 'associatedtype' / 'as' / 'borrowing' / 'class' / 'consuming' / 'deinit' / 'enum' / 'extension' / 'fileprivate' / 'func' / 'import' / 'init'
+        / 'inout' / 'internal' / 'is' / 'let' / 'nonisolated' / 'open' / 'operator' / 'precedencegroup' / 'private' / 'protocol' / 'public' / 'rethrows'
+        / 'static' / 'struct' / 'subscript' / 'throws' / 'typealias' / 'var'
+Modifier <- 'actor' / 'any' / 'convenience' / 'dynamic' / 'final' / 'indirect' / 'infix' / 'lazy' / 'macro' / 'mutating' / 'nonmutating' / 'optional'
+        / 'override' / 'package' / 'postfix' / 'prefix' / 'required' / 'some' / 'weak'
+Accessor <- 'get' / 'set' / 'willSet' / 'didSet'
+Associativity <- Kw<'associativity'> Op<':'> Gap? Kw<('left' / 'right' / 'none') !Part>
+
+# "Import Declaration" and "Function Declaration": the names they give.
+Import <- Kw<'import' !Part> Gap (Kw<('typealias' / 'struct' / 'class' / 'enum' / 'protocol' / 'let' / 'var' / 'func') !Part> Gap)? Im<Name ('.' Name)*>?
+Function <- Kw<'func' !Part> Gap Fu<Name>
+
+# The types of the standard library that the Language Guide names.
+Type <- &[A-Z] ('U'? 'Int' ('8' / '16' / '32' / '64')? / 'Float' ('16' / '32' / '64' / '80')? / 'Double' / 'Bool' / 'String' / 'Character' / 'Array' / 'Dictionary'
+        / 'Set' / 'Optional' / 'Void' / 'Regex')
+
+# "Integer Literals" and "Floating-Point Literals": a point needs a digit
+# after it, as 0..<9 is a range.
+Number <- &[0-9] (Fl<('0x' HexDigits ('.' HexDigits)? [pP] [-+]? Digits / Digits ('.' Digits Exponent? / Exponent)) !Part>
+        / Bn<'0' ('x' HexDigits / 'o' [0-7] [0-7_]* / 'b' [01] [01_]*) !Part>
+        / Dv<Digits !Part>
+        / Pl<[0-9] Part*>)
+Digits <- [0-9] [0-9_]*
+HexDigits <- [0-9a-fA-F] [0-9a-fA-F_]*
+Exponent <- [eE] [-+]? Digits
+
+# "String Literals": of one line and of many, and between one to six "#",
+# where an escape has as many "#" after its backslash.
+String <- &["#] (Many<'"""', '"""', '\\'> / One<'"', '"', '\\'>
+        / RawMany<'#"""', '"""#', '\\#'> / RawOne<'#"', '"#', '\\#'>
+        / RawMany<'##"""', '"""##', '\\##'> / RawOne<'##"', '"##', '\\##'>
+        / RawMany<'###"""', '"""###', '\\###'> / RawOne<'###"', '"###', '\\###'>
+        / RawMany<'####"""', '"""####', '\\####'> / RawOne<'####"', '"####', '\\####'>
+        / RawMany<'#####"""', '"""#####', '\\#####'> / RawOne<'#####"', '"#####', '\\#####'>
+        / RawMany<'######"""', '"""######', '\\######'> / RawOne<'######"', '"######', '\\######'>)
+One<open, close, back> :: ()
+One<open, close, back> <- St<open> (Escape<back> / St<(!(close / '\n' / back) .)+> / St<back>)* St<close>?
+Many<open, close, back> :: ()
+Many<open, close, back> <- St<open> (Escape<back> / St<(!(close / back) .)+> / St<back>)* St<close>?
+RawOne<open, close, back> :: ()
+RawOne<open, close, back> <- Vs<open> (Escape<back> / Vs<(!(close / '\n' / back) .)+> / Vs<back>)* Vs<close>?
+RawMany<open, close, back> :: ()
+RawMany<open, close, back> <- Vs<open> (Escape<back> / Vs<(!(close / back) .)+> / Vs<back>)* Vs<close>?
+Escape<back> :: ()
+Escape<back> <- Sc<back '('> Inner* Sc<')'>? / Sc<back ([0\\tnr"'] / 'u{' [0-9a-fA-F]* '}'? / [ \t\r]* '\n')>
+Inner <- Op<'('> Inner* Op<')'>? / !')' InLine
+
+# "Regular Expression Literals": the plain one ends on its line and starts with
+# no blank; the extended one has many lines when its first line is empty.
+Regex <- Ss<'/' ![ \t/*] RegexChar+ '/'>
+RegexChar <- '\\' !'\n' . / ![/\\\n] .
+Hash <- &'#' (Ss<Extended<'#/', '/#'> / Extended<'##/', '/##'> / Extended<'###/', '/###'> / Extended<'####/', '/####'> / Extended<'#####/', '/#####'> / Extended<'######/', '/######'>> / Directive / Bu<'#' Name>)
+Extended<open, close> :: ()
+Extended<open, close> <- open ([ \t\r]* '\n' (!close .)* / (!(close / '\n') .)*) close?
+
+# "Attributes" start with "@". "Compiler Control Statements" and the keywords
+# with a "#"; the other names after "#" are macros.
+Attribute <- At<'@' Name>
+Directive <- Pp<'#' ('if' / 'elseif' / 'else' / 'endif' / 'sourceLocation' / 'error' / 'warning') !Part>
+        / Kw<'#' ('available' / 'unavailable' / 'selector' / 'keyPath' / 'colorLiteral' / 'fileLiteral' / 'imageLiteral') !Part>
+
+# "Operators", and the punctuation.
+OpChar <- [-+*/=<>!&|^~?%]
+Sign <- Op<(!('//' / '/*') OpChar)+ / '...' / '..<' / [,:;.(){}\[\]\\]>
