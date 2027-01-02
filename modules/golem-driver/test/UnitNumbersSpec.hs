@@ -6,7 +6,7 @@ the product's 'layoutPdfSpaced', which 'layoutPdf' runs with its spacing.
 -}
 module UnitNumbersSpec (tests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -68,6 +68,9 @@ acrossFiles =
     ("two files are beside the figure", ["前の段落。\n\n" <> wrappedFigure, "短い段落。\n", "脇" <> longPara 30], "脇")
   ]
 
+twoFiles :: String
+twoFiles = "every kind of block in two files"
+
 tests :: TestTree
 tests =
   testGroup
@@ -81,12 +84,12 @@ tests =
         pl <- layoutBook lineSpacing ["前の段落。\n", "二つめの段落。\n\n" <> wrappedFigure]
         length [() | p <- plPages pl, (_, s) <- poSlots p, isFigure s] @?= 1,
       testCase "root ADR 0898 I4: the pages are the same with the lines of the files next to each other and far apart" $
-        forM_ (("every kind of block in two files", [everyBlock, "# 二つめ\n\n" <> everyBlock]) : [(name, sources) | (name, sources, _) <- acrossFiles]) $ \(name, sources) -> do
+        forM_ ((twoFiles, [everyBlock, "# 二つめ\n\n" <> everyBlock]) : [(name, sources) | (name, sources, _) <- acrossFiles]) $ \(name, sources) -> do
           near <- layoutBook 1 sources
           far <- layoutBook 1048576 sources
           assertEqual name (placedOn near) (placedOn far)
-          -- the numbers themselves are apart
-          assertBool name (fmap fst (Map.lookupMax (plLines near)) < fmap fst (Map.lookupMax (plLines far)))
+          -- the numbers themselves are apart; a paragraph beside a figure takes those after the figure's
+          when (name == twoFiles) $ assertBool name (fmap fst (Map.lookupMax (plLines near)) < fmap fst (Map.lookupMax (plLines far)))
     ]
   where
     isFigure = \case

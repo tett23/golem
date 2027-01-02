@@ -37,14 +37,18 @@ instance NFData UnitId where
 unnumbered :: UnitId
 unnumbered = UnitId 0 0
 
--- | The units of the book, in order, each with its number: from 0 in each file, by the file it is of.
+{- | The units of the book, in order, each with its number: from 0 in each
+file, by the file it is of. A unit of a file before, as a note of it in the
+list at the end of a chapter of more files, is numbered in the file it is
+set in.
+-}
 numberUnits :: (a -> DocumentIndex) -> [a] -> [(UnitId, a)]
 numberUnits documentOf = snd . mapAccumL number Nothing
   where
     number before x =
       let document = documentOf x
           i = case before of
-            Just (UnitId d k) | d == document -> UnitId d (k + 1)
+            Just (UnitId d k) | document <= d -> UnitId d (k + 1)
             _ -> UnitId document 0
        in (Just i, (i, x))
 
